@@ -8,6 +8,7 @@
 import 'dotenv/config';
 import assert from 'node:assert/strict';
 import type { Types } from 'mongoose';
+import type { ITalent } from '../db/classes/class.d';
 import { connectDB } from '../lib/db';
 import type { ILevelPlan, ISealChoices } from '../lib/levelUp';
 import { earnedLevel } from '../lib/xp';
@@ -452,6 +453,27 @@ async function main() {
       )!;
       const id = await seed(c._id, 2);
       assert.equal((await svc.getLevelPlan(id, owner)).cantrips.need, 0);
+    });
+
+    // ── 6b. talento de classe com nível de classe exigido ──
+    await test('Atirador 2 → 3 não recebe as opções de Atirador 4 e 8', async () => {
+      const shooter = await Cls.findOne({ slug: 'atirador' }).lean<Doc>();
+      assert.ok(shooter, 'classe Atirador no banco');
+      const { optionRequiredLevel } = await import('../lib/talentRequirement');
+      const { talentRequiredLevel } = await import('../lib/talentRequirement');
+      const all = (shooter.talents ?? []) as ITalent[];
+      const gated = all.filter(
+        (t) => talentRequiredLevel(t, shooter.name as string) > 3
+      );
+      assert.ok(gated.length > 0, 'há talentos de Atirador 4+ no catálogo');
+      const id = await seed(shooter._id, 3);
+      const plan = await svc.getLevelPlan(id, owner);
+      assert.equal(plan.level, 3);
+      const names = new Set(plan.talentOptions.map((o) => o.name));
+      for (const t of gated)
+        assert.ok(!names.has(t.name), `"${t.name}" não devia aparecer`);
+      for (const o of plan.talentOptions)
+        assert.ok(optionRequiredLevel(o, shooter.name as string) <= 3);
     });
 
     // ── 7. permissões ──

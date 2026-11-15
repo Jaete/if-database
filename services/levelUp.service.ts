@@ -43,7 +43,7 @@ import {
   type IPlanTalent,
   type ISealChoices,
 } from '../lib/levelUp';
-import { requiredLevel } from '../lib/talentPrerequisite';
+import { optionRequiredLevel } from '../lib/talentRequirement';
 import { talentScheduleOf } from './talentSlots';
 import { getTalentOptions } from './talent.service';
 import { assertSpellLimits } from './playerSheetLinks.service';
@@ -542,11 +542,8 @@ async function buildPlanFor(
     for (const t of snap.talents) taken.set(t.key, (taken.get(t.key) ?? 0) + 1);
     for (const o of options) {
       const missing: string[] = [];
-      if (requiredLevel(o.prerequisites, klass.name) > level) {
-        missing.push(
-          `${klass.name} ${requiredLevel(o.prerequisites, klass.name)}`
-        );
-      }
+      // Nível exigido acima do que a ficha terá neste level up: nem aparece.
+      if (optionRequiredLevel(o, klass.name) > level) continue;
       if (!o.stackable && taken.has(o.key)) missing.push('já escolhido');
       talentOptions.push({
         stackable: !!o.stackable,

@@ -12,7 +12,7 @@
     "format": "prettier --write .",
     "type-check": "tsc --noEmit",
     "test:parser": "npx tsx __tests__/classTopic.test.ts",
-    "test:talents": "npx tsx __tests__/classTalentNames.test.ts",
+    "test:talents": "npx tsx __tests__/classTalentNames.test.ts && npx tsx __tests__/talentRequirement.test.ts",
     "test:items": "npx tsx __tests__/itemTopic.test.ts && npx tsx __tests__/itemCatalog.test.ts",
     "test:items:db": "npx tsx __tests__/itemImport.db.test.ts && npx tsx __tests__/itemServices.db.test.ts && npx tsx __tests__/itemRoutes.db.test.ts",
     "seed:monsters": "npx tsx ./scripts/seedMonsters.ts",

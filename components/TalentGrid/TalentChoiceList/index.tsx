@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import type { ITalentChoice } from '@/lib/catalogChoice';
 import { classSlug } from '@/db/l10n/classes';
-import { requiredLevel } from '@/lib/talentPrerequisite';
+import { optionRequiredLevel } from '@/lib/talentRequirement';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import ChoiceTag from '../../ChoiceTag';
 import TalentChoiceListHandles from './handles';
@@ -32,7 +32,7 @@ const TalentChoiceList = ({ choice }: IProps) => {
   const eligible = useMemo(
     () =>
       choice.options.filter(
-        (o) => requiredLevel(o.prerequisites, choice.className) <= choice.level
+        (o) => optionRequiredLevel(o, choice.className) <= choice.level
       ),
     [choice.options, choice.className, choice.level]
   );

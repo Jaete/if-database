@@ -167,6 +167,7 @@ const CatalogSchema = new Schema<IClassCatalog>(
 const TalentSchema = new Schema<ITalent>(
   {
     name: { type: String, required: true },
+    level: Number,
     requirement: String,
     description: String,
     tables: [TableSchema],

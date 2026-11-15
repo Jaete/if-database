@@ -185,6 +185,11 @@ export interface IClassCatalog {
 
 export interface ITalent {
   name: string;
+  /**
+   * Nível de classe exigido, quando corrigido à mão. Vence o que a leitura do
+   * pré-requisito no texto encontra (`lib/talentRequirement.ts`).
+   */
+  level?: number;
   /** O que vinha depois de "– Requer ". */
   requirement?: string;
   description?: string;

@@ -23,7 +23,7 @@ import {
   type ITalentOption,
 } from './talentCatalog';
 import { talentSlotsOf } from './talentSlots';
-import { requiredLevel } from '../lib/talentPrerequisite';
+import { optionRequiredLevel } from '../lib/talentRequirement';
 import { getClassCasting } from './classSpells.service';
 import SpellModel from '../db/spells/spells';
 
@@ -155,7 +155,13 @@ const readStoredTalents = (raw: unknown): IStoredTalent[] =>
 
 export type ClassForTalents = Pick<
   ICharacterClass,
-  'slug' | 'name' | 'talents' | 'levels' | 'features' | 'talentLevels'
+  | 'slug'
+  | 'name'
+  | 'aliases'
+  | 'talents'
+  | 'levels'
+  | 'features'
+  | 'talentLevels'
 >;
 
 /**
@@ -172,6 +178,7 @@ export async function loadClassForTalents(classId: unknown) {
       $project: {
         slug: 1,
         name: 1,
+        aliases: 1,
         talents: 1,
         levels: 1,
         talentLevels: 1,
@@ -321,10 +328,10 @@ async function sanitizeTalents(
       option &&
       characterLevel &&
       count > storedCount(entry.key) &&
-      requiredLevel(option.prerequisites, klass?.name) > characterLevel
+      optionRequiredLevel(option, klass?.name) > characterLevel
     ) {
       throw new PlayerSheetError(
-        `"${option.name}" pede nível ${requiredLevel(option.prerequisites, klass?.name)}, acima do nível do personagem.`
+        `"${option.name}" pede nível ${optionRequiredLevel(option, klass?.name)}, acima do nível do personagem.`
       );
     }
     const allowed = option?.stackable

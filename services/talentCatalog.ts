@@ -1,6 +1,11 @@
 import type ICharacterClass from '../db/classes/class.d';
 import type ITalentDoc from '../db/talents/talent.d';
 import { classSlug } from '../db/l10n/classes';
+import {
+  classNameVariants,
+  talentRequirementText,
+  talentRequiredLevel,
+} from '../lib/talentRequirement';
 import { isStackableTalent } from '../lib/stackableTalent';
 import { classForbidsRepeatedTalent } from './talentSlots';
 
@@ -23,6 +28,12 @@ export interface ITalentOption {
   scope: 'general' | 'class';
   category?: string;
   prerequisites?: string;
+  /**
+   * Nível exigido, já resolvido (campo gravado ou lido do pré-requisito). Nos de
+   * classe conta com o nome e os apelidos da classe; ausente = ler de
+   * `prerequisites`.
+   */
+  requiredLevel?: number;
   description?: string;
   /** Só nos de classe: o conjunto a que pertence e a regra que o destrava. */
   group?: string;
@@ -83,7 +94,8 @@ const classTalentKey = (slug: string, name: string) =>
  */
 export function classTalentOptions(
   klass:
-    | Pick<ICharacterClass, 'slug' | 'name' | 'talents' | 'features'>
+    | (Pick<ICharacterClass, 'slug' | 'name' | 'talents' | 'features'> &
+        Partial<Pick<ICharacterClass, 'aliases'>>)
     | null
     | undefined
 ): ITalentOption[] {
@@ -93,6 +105,7 @@ export function classTalentOptions(
   // selecionar o mesmo talento mais de uma vez") só é registrada em
   // `repeatForbiddenByClass`, para a tela explicar o motivo.
   const classForbids = classForbidsRepeatedTalent(klass?.features);
+  const names = classNameVariants(klass?.name ?? '', klass?.aliases);
   const seen = new Map<string, number>();
   return (klass?.talents ?? []).map((talent) => {
     const base = classTalentKey(klass?.slug ?? 'classe', talent.name);
@@ -103,7 +116,8 @@ export function classTalentOptions(
       name: talent.name,
       scope: 'class',
       category: klass?.name,
-      prerequisites: talent.requirement,
+      prerequisites: talentRequirementText(talent),
+      requiredLevel: talentRequiredLevel(talent, names),
       description: talent.description,
       group: talent.group,
       unlock: talent.unlock,
