@@ -47,7 +47,9 @@
     "migrate:race-grants": "npx tsx scripts/applyRaceCreationGrants.ts",
     "migrate:catalog-picks": "npx tsx scripts/applyCatalogPickOverrides.ts",
     "test:levelup:db": "npx tsx __tests__/levelUp.db.test.ts",
-    "test:talentgrants": "npx tsx __tests__/talentGrantParse.test.ts",
+    "test:talentgrants": "npx tsx __tests__/talentGrantParse.test.ts && npx tsx __tests__/grantedTalents.test.ts",
+    "test:talentgrants:db": "npx tsx __tests__/talentGrants.db.test.ts",
+    "test:missingtalents:db": "npx tsx __tests__/createMissingTalents.db.test.ts",
     "preview:talentgrants": "npx tsx scripts/previewTalentGrants.ts"
   },
   "dependencies": {

@@ -2,7 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import type { ITalentOption } from '@/services/talentCatalog';
-import { buildKnownTalentNames, talentLockReasons } from '@/lib/talentLock';
+import {
+  buildKnownTalentNames,
+  ownedTalentNames,
+  talentLockReasons,
+} from '@/lib/talentLock';
 import { loadTalentOptions } from '../../catalogs';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { sheetSounds } from '@/lib/sheetSounds';
@@ -21,7 +25,7 @@ import { useStep } from '../useStep';
 const Level1Step = () => {
   const lu = useCssHandles(LevelUpViewHandles);
   const handles = useCssHandles(CreationViewHandles);
-  const { creation, data, d } = useStep();
+  const { creation, data, d, player } = useStep();
   const k = d.klass;
   const [hover, setHover] = useState<string | null>(null);
   const [talents, setTalents] = useState<ITalentOption[] | null>(null);
@@ -59,9 +63,12 @@ const Level1Step = () => {
       reasons: talentLockReasons(t, {
         level: 1,
         known,
-        owned: general
-          .filter((o) => o.key !== t.key && d.grants.talents.includes(o.key))
-          .map((o) => o.name),
+        owned: ownedTalentNames(
+          general.filter(
+            (o) => o.key !== t.key && d.grants.talents.includes(o.key)
+          ),
+          player.grantedTalents ?? []
+        ),
       }),
     }))
     .sort(

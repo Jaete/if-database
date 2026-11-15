@@ -10,6 +10,7 @@ import { useCatalogRequest } from '../CatalogLayerContext';
 import { useEditing } from '../EditingContext';
 import { useTalents } from '../useTalents';
 import type { ITalentGroup } from '../useTalents';
+import type { IGrantedTalent, IPendingGrant } from '@/lib/grantedTalents';
 import { requiredLevel, shortCategory } from '../sheetData';
 import TalentsPanelHandles from './handles';
 
@@ -27,6 +28,20 @@ const joinLevels = (levels: number[]) =>
  * A contagem só informa: um marco sem talento pode ter ido para atributos, e a
  * ficha não sabe disso — por isso nada aqui bloqueia a escolha.
  */
+/** De onde a concessão vem, como a linha a escreve. */
+const originText = (by: IGrantedTalent['grantedBy']) => {
+  switch (by.kind) {
+    case 'feature':
+      return `característica ${by.label} · nv ${by.level}`;
+    case 'arch':
+      return `habilidade de arquétipo ${by.label} · nv ${by.level}`;
+    case 'race':
+      return `característica racial ${by.label}`;
+    default:
+      return `concedido por ${by.label} · nv ${by.level}`;
+  }
+};
+
 const TalentsPanel = () => {
   const handles = useCssHandles(TalentsPanelHandles);
   const { editable, isDirtyUnder, revertField } = useEditing();
@@ -37,6 +52,7 @@ const TalentsPanel = () => {
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
 
   const { progress, groups, slots, level, className } = talents;
+  const { granted, pendingGrants } = talents;
   const { nodes, reached, taken, over } = progress;
   const firstOpen = nodes.find((n) => n.state === 'open');
   const actionable = nodes.filter(
@@ -174,6 +190,8 @@ const TalentsPanel = () => {
             {over
               ? `${taken} escolhidos para ${reached} marcos: confira com o mestre`
               : `${taken} ${taken === 1 ? 'escolhido' : 'escolhidos'}`}
+            {granted.length > 0 &&
+              ` · ${granted.length} ${granted.length === 1 ? 'concedido' : 'concedidos'}, fora das vagas`}
           </span>
         </div>
         {/* Os marcos vêm da tabela da classe GRAVADA; com a classe trocada no
@@ -262,6 +280,28 @@ const TalentsPanel = () => {
               </span>
             )}
           </div>
+          {(granted.length > 0 || pendingGrants.length > 0) && (
+            <div
+              className={handles.sheetMasterGroup}
+              role="group"
+              aria-label="Talentos concedidos"
+            >
+              <span className={handles.sheetCaption}>
+                {`Concedidos · ${granted.length}`}
+                {pendingGrants.length > 0 &&
+                  ` · ${pendingGrants.length} ${pendingGrants.length === 1 ? 'pendente' : 'pendentes'}`}
+              </span>
+              {granted.map((item, i) => (
+                <GrantedRow
+                  key={`${item.grantedBy.ref}:${item.name}:${i}`}
+                  item={item}
+                />
+              ))}
+              {pendingGrants.map((item) => (
+                <PendingRow key={item.id} item={item} />
+              ))}
+            </div>
+          )}
         </div>
 
         {shown && (
@@ -472,6 +512,122 @@ const Row = ({
           <p>{talent.description || 'Sem descrição.'}</p>
         </div>
       )}
+    </div>
+  );
+};
+
+interface IGrantedRowProps {
+  item: IGrantedTalent;
+}
+
+/** Um talento concedido: só leitura, não ocupa vaga. */
+const GrantedRow = ({ item }: IGrantedRowProps) => {
+  const handles = useCssHandles(TalentsPanelHandles);
+  const [open, setOpen] = useState(false);
+  const detail = item.offCatalog && item.excerpt;
+  return (
+    <div
+      className={`${handles.sheetTalentRow} ${applyModifiers(handles.sheetTalentRow, 'granted')}`}
+    >
+      <span
+        className={handles.sheetTalentSeal}
+        title={`Concedido no nível ${item.level}`}
+        aria-label={`Nível ${item.level}`}
+      >
+        {item.level}
+      </span>
+      <span className={handles.sheetTalentMain}>
+        <span className={handles.sheetTalentName}>{item.name}</span>
+        <span className={handles.sheetTalentTags}>
+          <span
+            className={`${handles.sheetTalentScope} ${applyModifiers(handles.sheetTalentScope, 'grant')}`}
+          >
+            concedido
+          </span>
+          <span>{originText(item.grantedBy)}</span>
+          {item.offCatalog && (
+            <span
+              className={`${handles.sheetTalentScope} ${applyModifiers(handles.sheetTalentScope, 'off')}`}
+            >
+              fora do catálogo
+            </span>
+          )}
+          {item.alreadyOwned && (
+            <span className={handles.sheetTalentFlag}>já possuía</span>
+          )}
+        </span>
+        {item.note && (
+          <span className={handles.sheetTalentPrereq}>
+            <b>Condição:</b> {item.note}
+          </span>
+        )}
+        {item.treatAs && (
+          <span className={handles.sheetTalentPrereq}>
+            Tratado como se tivesse o talento, para pré-requisitos.
+          </span>
+        )}
+        {open && detail && (
+          <span className={handles.sheetGrantMore}>{item.excerpt}</span>
+        )}
+      </span>
+      <span className={handles.sheetTalentActions}>
+        {detail && (
+          <button
+            type="button"
+            className={handles.sheetMasterRead}
+            aria-expanded={open}
+            aria-label={`${open ? 'Fechar' : 'Ler'} o texto da origem de ${item.name}`}
+            onClick={() => setOpen((v) => !v)}
+          >
+            <ChevronDownIcon />
+          </button>
+        )}
+      </span>
+    </div>
+  );
+};
+
+interface IPendingRowProps {
+  item: IPendingGrant;
+}
+
+/** Uma concessão sem resposta: só informa; escolher é da próxima fase. */
+const PendingRow = ({ item }: IPendingRowProps) => {
+  const handles = useCssHandles(TalentsPanelHandles);
+  const flags = [
+    item.ignorePrerequisites === true ? 'ignora pré-requisitos' : '',
+    item.treatAs ? 'tratado como se tivesse' : '',
+    item.note ?? '',
+  ].filter(Boolean);
+  return (
+    <div
+      className={`${handles.sheetTalentRow} ${applyModifiers(handles.sheetTalentRow, 'pending')}`}
+    >
+      <span
+        className={handles.sheetTalentSeal}
+        aria-label={`Nível ${item.level}`}
+      >
+        {item.level}
+      </span>
+      <span className={handles.sheetTalentMain}>
+        <span className={handles.sheetTalentName}>
+          {item.because === 'already-owned'
+            ? 'Alternativa pendente'
+            : 'Escolha pendente'}
+        </span>
+        <span className={handles.sheetTalentTags}>
+          <span
+            className={`${handles.sheetTalentScope} ${applyModifiers(handles.sheetTalentScope, 'grant')}`}
+          >
+            concedido
+          </span>
+          <span>{originText(item.grantedBy)}</span>
+        </span>
+        <span className={handles.sheetTalentPrereq}>
+          <b>Falta escolher:</b> {item.label}
+          {flags.length > 0 && ` · ${flags.join(' · ')}`}
+        </span>
+      </span>
     </div>
   );
 };

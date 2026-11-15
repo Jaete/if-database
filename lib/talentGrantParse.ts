@@ -180,7 +180,11 @@ interface INameList {
  * possua…"). Com `known`, "Criar Armas e Armaduras Mágicas" fica inteiro.
  */
 function parseNameList(text: string, known?: ReadonlySet<string>): INameList {
-  const cut = stripParens(text).split(/\s[—–]\s|[.;]/)[0] ?? '';
+  // "Destruição Aprimorada no 3º nível": o nível depois do nome não é do nome.
+  const cut = (stripParens(text).split(/\s[—–]\s|[.;]/)[0] ?? '').replace(
+    /\s+(?:no|na|ao)\s+\d{1,2}\s*[ºo°]?(?:\s+n[ií]vel)?\b.*$/i,
+    ''
+  );
   const normalized = cut.replace(/,\s+(e|ou)\s+/g, ' $1 ');
   const parts = normalized.split(/(,\s*|\s+ou\s+|\s+e\s+)/);
   const pieces: { text: string; sep: string }[] = [];

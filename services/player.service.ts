@@ -73,7 +73,7 @@ function stripProgression<T extends object>(data: T): T {
 
 // O que a escrita de raça e talentos precisa do documento antes da alteração.
 const LINK_FIELDS =
-  '_id slug class race raceId raceChoice classId level talents playerSpellcasting';
+  '_id slug class race raceId raceChoice classId level talents archetype featureChoices catalogPicks playerSpellcasting';
 
 export async function createPlayer(incoming: IPlayer, actor?: IAuditActor) {
   // Ficha de jogador nasce pelo app já pronta; o estado de criação só nasce em
@@ -264,7 +264,7 @@ async function resolveLinks<T extends IPublicPlayer | null>(
   // A raça e os talentos seguem o mesmo contrato: a ficha guarda a escolha, e a
   // leitura resolve o que ela significa.
   const raceLink = await resolveRaceLink(player);
-  const talentLink = await resolveTalents(player, klass);
+  const talentLink = await resolveTalents(player, klass, raceLink.book);
   const fromCodex = [...fromClass, ...raceLink.abilities];
 
   // Com classe ligada, os círculos e os limites vêm da tabela dela; sem ela, a
@@ -305,6 +305,14 @@ async function resolveLinks<T extends IPublicPlayer | null>(
       : {}),
     ...(talentLink.talents ? { talents: talentLink.talents } : {}),
     ...(talentLink.talentSlots ? { talentSlots: talentLink.talentSlots } : {}),
+    // Derivados: não são `talents`, não entram em PLAYER_PUBLIC_FIELDS nem em
+    // PLAYER_WRITABLE_FIELDS e nunca vão para o banco.
+    ...(talentLink.grantedTalents
+      ? { grantedTalents: talentLink.grantedTalents }
+      : {}),
+    ...(talentLink.pendingGrants
+      ? { pendingGrants: talentLink.pendingGrants }
+      : {}),
   };
 }
 

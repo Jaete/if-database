@@ -425,7 +425,10 @@ export const buildMenu = (
     player.talentMilestones ?? []
   );
   const talentsHidden =
-    !editable && talents.reached === 0 && talents.taken === 0;
+    !editable &&
+    talents.reached === 0 &&
+    talents.taken === 0 &&
+    (player.grantedTalents?.length ?? 0) === 0;
 
   return [
     {

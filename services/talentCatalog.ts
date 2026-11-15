@@ -64,14 +64,16 @@ function describeGeneral(talent: ITalentDoc): string {
 }
 
 export const GENERAL_TALENT_FIELDS =
-  'name slug category prerequisites benefit normal special slotIncrease description stackable';
+  'name slug category classSlug prerequisites benefit normal special slotIncrease description stackable';
 
 export function generalTalentOption(talent: ITalentDoc): ITalentOption {
   const description = describeGeneral(talent);
   return {
     key: talent.slug,
     name: talent.name,
-    scope: 'general',
+    // Um documento com `classSlug` é de classe, mas a chave continua sendo o
+    // slug: é por ele que a ficha o resolve.
+    scope: talent.classSlug ? 'class' : 'general',
     category: talent.category,
     prerequisites: talent.prerequisites,
     description,

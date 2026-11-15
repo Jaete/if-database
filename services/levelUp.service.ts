@@ -43,10 +43,15 @@ import {
   type IPlanTalent,
   type ISealChoices,
 } from '../lib/levelUp';
-import { buildKnownTalentNames, talentLockReasons } from '../lib/talentLock';
+import {
+  buildKnownTalentNames,
+  grantedOwning,
+  ownedTalentNames,
+  talentLockReasons,
+} from '../lib/talentLock';
 import { talentScheduleOf } from './talentSlots';
 import { getTalentOptions } from './talent.service';
-import { assertSpellLimits } from './playerSheetLinks.service';
+import { assertSpellLimits, deriveGrantsFor } from './playerSheetLinks.service';
 
 /**
  * Experiência e subida de nível da ficha.
@@ -541,7 +546,22 @@ async function buildPlanFor(
     const taken = new Map<string, number>();
     for (const t of snap.talents) taken.set(t.key, (taken.get(t.key) ?? 0) + 1);
     const known = buildKnownTalentNames(options.map((o) => o.name));
-    const owned = snap.talents.map((t) => t.name);
+    // Possuído é um só: os escolhidos e os concedidos (classe, arquétipo,
+    // raça, outros talentos) até o nível que está sendo selado.
+    const { granted } = await deriveGrantsFor(
+      {
+        classId: klass._id,
+        level,
+        talents: snap.talents,
+        archetype: snap.archetype,
+        featureChoices: snap.featureChoices,
+        catalogPicks: snap.catalogPicks,
+        raceId: player.raceId,
+        raceChoice: player.raceChoice,
+      },
+      klass
+    );
+    const owned = ownedTalentNames(snap.talents, granted);
     for (const o of options) {
       // Pré-requisito de nível ou de talento não cumprido: aparece, travado,
       // com o motivo. A staff sela pelo mesmo plano e vê o mesmo travamento.
@@ -552,6 +572,12 @@ async function buildPlanFor(
         owned,
       });
       if (!o.stackable && taken.has(o.key)) missing.push('já escolhido');
+      else if (!o.stackable) {
+        const given = grantedOwning(granted, o);
+        if (given) {
+          missing.push(`já possui (concedido por ${given.grantedBy.label})`);
+        }
+      }
       talentOptions.push({
         stackable: !!o.stackable,
         key: o.key,

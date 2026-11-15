@@ -8,6 +8,9 @@ import {
   parseTalentRequirement,
   talentLockReasons,
   talentNameKey,
+  grantedOwning,
+  ownedTalentNames,
+  unresolvedTalentNames,
 } from '../lib/talentLock';
 
 let failed = 0;
@@ -177,6 +180,44 @@ test('um talento não se exige a si mesmo', () => {
     talentLockReasons(
       { name: 'Provocar', prerequisites: 'talento Provocar' },
       ctx(1)
+    ),
+    []
+  );
+});
+test('categoria ou adjetivo de uma palavra não é nome de talento', () => {
+  assert.deepEqual(unresolvedTalentNames('talento Metamágico'), []);
+  assert.deepEqual(unresolvedTalentNames('talento Gerais'), []);
+  assert.deepEqual(unresolvedTalentNames('talento Crítico'), []);
+  assert.deepEqual(unresolvedTalentNames('talento de Mago Branco'), []);
+  assert.deepEqual(unresolvedTalentNames('talento Metacanto'), []);
+  // Uma palavra que é nome de verdade continua sendo.
+  assert.deepEqual(unresolvedTalentNames('talento Antagonizar'), [
+    'Antagonizar',
+  ]);
+});
+test('a classe da ficha também sai da lista de nomes', () => {
+  assert.deepEqual(
+    unresolvedTalentNames('talento de Xamã Lunar', ['Lunar']),
+    []
+  );
+});
+test('o sufixo "de nível N" não faz parte do nome', () => {
+  assert.deepEqual(
+    unresolvedTalentNames('talento Furtivo Aprimorado de nível 3'),
+    ['Furtivo Aprimorado']
+  );
+});
+test('"tratado como se tivesse" não conta como já possuir', () => {
+  const option = { key: 'c:saque', name: 'Saque Fantasma' };
+  const treat = { name: 'Saque Fantasma', key: 'c:saque', treatAs: true };
+  assert.equal(grantedOwning([treat], option), undefined);
+  const real = { name: 'Saque Fantasma', key: 'c:saque' };
+  assert.equal(grantedOwning([treat, real], option), real);
+  // Mas continua valendo para o pré-requisito.
+  assert.deepEqual(
+    talentLockReasons(
+      { name: 'Z', prerequisites: 'talento Saque Fantasma' },
+      { ...ctx(1), owned: ownedTalentNames([], [treat]) }
     ),
     []
   );

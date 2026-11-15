@@ -3,7 +3,11 @@
 import { useMemo, useState } from 'react';
 import type { ITalentChoice } from '@/lib/catalogChoice';
 import { classSlug } from '@/db/l10n/classes';
-import { buildKnownTalentNames, talentLockReasons } from '@/lib/talentLock';
+import {
+  buildKnownTalentNames,
+  ownedTalentNames,
+  talentLockReasons,
+} from '@/lib/talentLock';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import ChoiceTag from '../../ChoiceTag';
 import TalentChoiceListHandles from './handles';
@@ -34,8 +38,12 @@ const TalentChoiceList = ({ choice }: IProps) => {
   const eligible = useMemo(() => {
     const known = buildKnownTalentNames(choice.options.map((o) => o.name));
     const nameOf = new Map(choice.options.map((o) => [o.key, o.name]));
-    const owned = Object.entries(choice.taken).flatMap(([key, n]) =>
-      n > 0 && nameOf.has(key) ? [nameOf.get(key) as string] : []
+    // Possuído é um só: os escolhidos (rascunho incluído) e os concedidos.
+    const owned = ownedTalentNames(
+      Object.entries(choice.taken).flatMap(([key, n]) =>
+        n > 0 && nameOf.has(key) ? [{ name: nameOf.get(key) as string }] : []
+      ),
+      choice.granted
     );
     return choice.options.map((option) => ({
       ...option,
@@ -46,7 +54,13 @@ const TalentChoiceList = ({ choice }: IProps) => {
         owned,
       }),
     }));
-  }, [choice.options, choice.className, choice.level, choice.taken]);
+  }, [
+    choice.options,
+    choice.className,
+    choice.level,
+    choice.taken,
+    choice.granted,
+  ]);
 
   const categories = useMemo(
     () =>

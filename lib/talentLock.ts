@@ -29,6 +29,46 @@ export const nameTokens = (s: string): string[] =>
 /** A chave de comparação de um nome de talento. */
 export const talentNameKey = (s: string): string => nameTokens(s).join(' ');
 
+/**
+ * As chaves pelas quais um nome de talento é citado: ele inteiro e, em
+ * "Pontaria: Saque Rápido", só "Saque Rápido" (como os pré-requisitos o citam).
+ */
+export const talentNameKeys = (name: string): string[] => {
+  const keys = [talentNameKey(name)];
+  if (name.includes(':')) keys.push(talentNameKey(name.split(':').pop()!));
+  return keys.filter(Boolean);
+};
+
+/**
+ * Os talentos que a ficha possui para fins de pré-requisito: os escolhidos mais
+ * os CONCEDIDOS (um só conjunto, para toda trava e todo "já possui"). O que a
+ * origem manda "tratar como se tivesse" também conta; "ganha os benefícios de
+ * X" nunca chega aqui, porque não é concessão.
+ */
+export const ownedTalentNames = (
+  talents: readonly { name: string }[],
+  granted: readonly { name: string }[] = []
+): string[] => [
+  ...new Set([...talents.map((t) => t.name), ...granted.map((g) => g.name)]),
+];
+
+/**
+ * A concessão que já entrega ESTE talento (o "já possui"). "Tratado como se
+ * tivesse" fica de fora: só vale para pré-requisito, e a jogadora ainda pode
+ * pegar o talento de verdade.
+ */
+export function grantedOwning<
+  G extends { key?: string; name: string; treatAs?: boolean },
+>(granted: readonly G[], option: { key: string; name: string }): G | undefined {
+  const keys = talentNameKeys(option.name);
+  return granted.find(
+    (g) =>
+      !g.treatAs &&
+      (g.key === option.key ||
+        talentNameKeys(g.name).some((k) => keys.includes(k)))
+  );
+}
+
 export interface IKnownTalentNames {
   byFirst: Map<string, { tokens: string[]; name: string }[]>;
 }
@@ -185,6 +225,68 @@ export function parseTalentRequirement(
   return out;
 }
 
+// "talento de artilharia Passo do X" → "Passo do X": o nome que o pré-requisito
+// cita e que o catálogo não conhece.
+const guessName = (piece: string) =>
+  piece
+    .replace(/^.*?\btalentos?\b/i, '')
+    .replace(/\s+antes de\b.*$/i, '')
+    .trim()
+    .replace(/^ou\s+\S+(?:\s+de\s+classe)?\s+/i, '')
+    .replace(/^(?:de|do|da)\s+\S+\s+(?=\S+\s+\S)/i, '')
+    .replace(/^(?:avançados?|temporal|de\s+\S+)\s+(?=\S)/i, '')
+    // "Furtivo Aprimorado de nível 3": o nível é do pré-requisito, não do nome.
+    .replace(/\s+de\s+n[ií]vel\s+\d+\s*$/i, '')
+    .trim();
+
+/**
+ * Palavras soltas que NÃO são nome de talento: as categorias reais da coleção
+ * `talents` (Metacanto, Talento de Combate, Talentos Gerais…), adjetivos que o
+ * texto usa para classificar ("talento crítico") e as palavras dos nomes de
+ * classe ("talento de Mago Branco" deixa "Branco" para trás). Sem acento, em
+ * minúsculas, no singular (`nameTokens`).
+ */
+const NOT_A_TALENT_WORD = new Set(
+  [
+    // categorias
+    'metacanto metamagia metamagico metamagica tecnologia trabalho equipe',
+    // "gerai" é "gerais" já singularizado por `nameTokens`.
+    'combate estilo reserva geral gerai critico',
+    // classes
+    'espadachim arqueiro mago branco monge negro druida cavaleiro trevas',
+    'guerreiro tempo dragoon berserker dancarino atirador clerigo geomante',
+    'ilusionista bardo ladrao invocador necromante paladino',
+  ]
+    .join(' ')
+    .split(' ')
+);
+
+/**
+ * Os nomes que um pedaço "talento …" sem nome conhecido exige. Vazio quando é
+ * regra de CATEGORIA ("três talentos de metacanto", "talento de técnica de arma
+ * de nível 3"): sem nome, não trava, só informa.
+ */
+export function unresolvedTalentNames(
+  piece: string,
+  // Palavras a mais que não são nome (ex.: a classe da ficha).
+  extraWords: readonly string[] = []
+): string[] {
+  const name = guessName(piece).trim();
+  if (!/^[A-ZÀ-Þ]/.test(name)) return [];
+  const extra = new Set(extraWords.flatMap(nameTokens));
+  return name
+    .split(/\s+ou\s+/)
+    .map((n) => n.trim())
+    .filter((n) => {
+      const tokens = nameTokens(n);
+      if (tokens.length === 0) return false;
+      return !(
+        tokens.length === 1 &&
+        (NOT_A_TALENT_WORD.has(tokens[0]) || extra.has(tokens[0]))
+      );
+    });
+}
+
 export interface ILockContext {
   /** O nível que a ficha terá ao pegar o talento. */
   level: number;
@@ -219,22 +321,38 @@ export function talentLockReasons(
         : `${ctx.className} ${need}`
     );
   }
-  const { groups } = parseTalentRequirement(
+  const parsed = parseTalentRequirement(
     option.prerequisites,
     ctx.known,
     ctx.className
   );
-  const owned = new Set(ctx.owned.map(talentNameKey));
-  const self = option.name ? talentNameKey(option.name) : '';
+  const { groups } = parsed;
+  const owned = new Set(ctx.owned.flatMap(talentNameKeys));
+  const self = option.name ? talentNameKeys(option.name) : [];
+  const has = (n: string) => talentNameKeys(n).some((k) => owned.has(k));
+  const isSelf = (n: string) => talentNameKeys(n).some((k) => self.includes(k));
+  const push = (names: string[]) =>
+    reasons.push(
+      names.length === 1
+        ? `talento ${names[0]}`
+        : `um destes talentos: ${names.join(' ou ')}`
+    );
   for (const group of groups) {
     // Um talento não se exige a si mesmo (o nome se repete em outra lista).
-    if (group.some((n) => talentNameKey(n) === self)) continue;
-    if (group.some((n) => owned.has(talentNameKey(n)))) continue;
-    reasons.push(
-      group.length === 1
-        ? `talento ${group[0]}`
-        : `um destes talentos: ${group.join(' ou ')}`
+    if (group.some(isSelf)) continue;
+    if (group.some(has)) continue;
+    push(group);
+  }
+  // Nome que o catálogo não conhece TRAVA também: o talento concedido pode ser
+  // criado depois, e a ficha que o tem destrava na hora. Regra de categoria
+  // (sem nome) segue só informando.
+  for (const piece of parsed.unresolved) {
+    const names = unresolvedTalentNames(
+      piece,
+      ctx.className ? [ctx.className] : []
     );
+    if (names.length === 0 || names.some(isSelf) || names.some(has)) continue;
+    push(names);
   }
   return reasons;
 }

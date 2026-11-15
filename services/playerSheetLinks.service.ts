@@ -23,7 +23,21 @@ import {
   type ITalentOption,
 } from './talentCatalog';
 import { talentSlotsOf } from './talentSlots';
-import { buildKnownTalentNames, talentLockReasons } from '../lib/talentLock';
+import {
+  buildKnownTalentNames,
+  ownedTalentNames,
+  talentLockReasons,
+  talentNameKeys,
+} from '../lib/talentLock';
+import {
+  deriveGrantedTalents,
+  type IDeriveOptions,
+  type IDerivedGrants,
+  type IGrantedTalent,
+  type IPendingGrant,
+} from '../lib/grantedTalents';
+import { classSlug as slugOf } from '../db/l10n/classes';
+import { loadGrantsForSheet } from './talentGrants.service';
 import { getClassCasting } from './classSpells.service';
 import SpellModel from '../db/spells/spells';
 
@@ -53,6 +67,7 @@ export class UniqueConflictError extends PlayerSheetError {
 }
 
 const OBJECT_ID = /^[0-9a-f]{24}$/i;
+const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const MAX_TALENTS = 100;
 const MAX_TALENT_LEVEL = 30;
 
@@ -108,13 +123,18 @@ async function loadRaceBookFor(
 export async function resolveRaceLink(player: {
   raceId?: unknown;
   raceChoice?: unknown;
-}): Promise<{ abilities: ICitizenAbility[]; lineage?: IPlayerLineage }> {
+}): Promise<{
+  abilities: ICitizenAbility[];
+  lineage?: IPlayerLineage;
+  /** O códice que já foi carregado, para as concessões raciais não o relerem. */
+  book?: IRaceBook;
+}> {
   const id = String(player.raceId ?? '');
   if (!OBJECT_ID.test(id)) return { abilities: [] };
 
   const book = await loadRaceBookFor(id, player.raceChoice);
   const race = book.byId.get(id);
-  if (!race) return { abilities: [] };
+  if (!race) return { abilities: [], book };
 
   const choice = isRecord(player.raceChoice)
     ? (player.raceChoice as ICitizenRaceChoice)
@@ -123,6 +143,7 @@ export async function resolveRaceLink(player: {
   return {
     abilities: traits.map(raceAbility),
     lineage: buildLineage(race, choice, book.bySlug, traits),
+    book,
   };
 }
 
@@ -162,7 +183,136 @@ export type ClassForTalents = Pick<
   | 'levels'
   | 'features'
   | 'talentLevels'
->;
+> &
+  // Só a leitura da ficha carrega os arquétipos (as concessões deles).
+  Partial<Pick<ICharacterClass, 'archetypes'>>;
+
+/** O que as concessões de talento leem de uma ficha. */
+interface IGrantSource {
+  classId?: unknown;
+  level?: unknown;
+  talents?: unknown;
+  archetype?: unknown;
+  featureChoices?: unknown;
+  catalogPicks?: unknown;
+  raceId?: unknown;
+  raceChoice?: unknown;
+}
+
+/** As refs `race:…` das habilidades que a raça da ficha concede. */
+async function raceGrantRefs(
+  source: IGrantSource,
+  loaded?: IRaceBook
+): Promise<string[]> {
+  const id = String(source.raceId ?? '');
+  if (!OBJECT_ID.test(id)) return [];
+  const book = loaded ?? (await loadRaceBookFor(id, source.raceChoice));
+  const race = book.byId.get(id);
+  if (!race) return [];
+  const choice = isRecord(source.raceChoice)
+    ? (source.raceChoice as ICitizenRaceChoice)
+    : {};
+  return resolveRaceTraits(race, choice, book.bySlug).flatMap((trait) => {
+    const name = slugOf(trait.name ?? '');
+    return [
+      `race:${race.slug}:${name}`,
+      ...(choice.subrace
+        ? [`race:${race.slug}/${choice.subrace}:${name}`]
+        : []),
+    ];
+  });
+}
+
+/**
+ * Os talentos CONCEDIDOS da ficha, derivados: nada aqui é gravado. Uma consulta
+ * indexada pelas definições; os nomes concedidos são casados com o catálogo
+ * (talentos da classe e gerais) para saber a chave e o que está fora dele.
+ */
+export async function deriveGrantsFor(
+  source: IGrantSource,
+  initialClass: ClassForTalents | null,
+  raceBook?: IRaceBook
+): Promise<IDerivedGrants> {
+  const empty: IDerivedGrants = { granted: [], pending: [] };
+  let klass = initialClass;
+  const talents = readStoredTalents(source.talents);
+  const hasRace = OBJECT_ID.test(String(source.raceId ?? ''));
+  if (!klass && talents.length === 0 && !hasRace) return empty;
+  const raceRefs = hasRace ? await raceGrantRefs(source, raceBook) : [];
+  const defs = await loadGrantsForSheet({
+    classSlug: klass?.slug,
+    talentKeys: talents.map((t) => t.key),
+    raceRefs,
+  });
+  if (defs.length === 0) return empty;
+
+  const level = Math.max(1, Math.round(Number(source.level)) || 1);
+  const options = classTalentOptions(klass);
+  const sheet = {
+    level,
+    talents,
+    archetype: isRecord(source.archetype)
+      ? (source.archetype as { slug?: string; features?: string[] })
+      : null,
+    featureChoices: Array.isArray(source.featureChoices)
+      ? (source.featureChoices as { level: number; name: string }[])
+      : [],
+    catalogPicks: Array.isArray(source.catalogPicks)
+      ? (source.catalogPicks as {
+          catalog: string;
+          item: string;
+          level: number;
+        }[])
+      : [],
+    raceRefs,
+  };
+  const classTalentKeys = new Set(options.map((o) => o.key));
+  // As habilidades de arquétipo só são lidas quando a ficha tem arquétipo e a
+  // classe veio sem eles (a escrita carrega a classe enxuta).
+  if (klass && !klass.archetypes && sheet.archetype?.slug) {
+    const withArch = await CharacterClassModel.findOne({ slug: klass.slug })
+      .select('archetypes')
+      .lean<Pick<ICharacterClass, 'archetypes'>>();
+    klass = { ...klass, archetypes: withArch?.archetypes ?? [] };
+  }
+  const run = (extra: IDeriveOptions = {}) =>
+    deriveGrantedTalents(sheet, klass, defs, { classTalentKeys, ...extra });
+
+  const first = run();
+  if (first.granted.length === 0) return first;
+
+  // O catálogo que a ficha enxerga: os da classe e os gerais (só carregados
+  // quando algum nome concedido não é da classe).
+  const index = new Map<string, { key: string; name: string }>();
+  const addOption = (name: string, key: string) => {
+    for (const k of talentNameKeys(name)) {
+      if (!index.has(k)) index.set(k, { key, name });
+    }
+  };
+  for (const o of options) addOption(o.name, o.key);
+  const wanted = first.granted.map((g) => g.name);
+  if (!wanted.every((n) => talentNameKeys(n).some((k) => index.has(k)))) {
+    // Só os nomes que faltam. O catálogo escreve "Pontaria: Saque Rápido" e o
+    // texto cita só o fim, então a variante depois de ":" também casa.
+    const found = await TalentModel.find({
+      $or: [
+        { name: { $in: wanted } },
+        ...wanted.map((n) => ({
+          name: new RegExp(`:\\s*${escapeRegex(n)}$`, 'i'),
+        })),
+      ],
+    })
+      .select('name slug -_id')
+      .lean<ITalentDoc[]>();
+    for (const doc of found) addOption(doc.name, doc.slug);
+  }
+  return run({
+    resolve: (name) => {
+      const [full, ...rest] = talentNameKeys(name);
+      return index.get(full) ?? rest.map((k) => index.get(k)).find(Boolean);
+    },
+  });
+}
 
 /**
  * A classe como talentos e vagas a precisam: só as características cujo nome
@@ -203,18 +353,29 @@ export async function loadClassForTalents(classId: unknown) {
 
 /** Os talentos da ficha com escopo, descrição e marcos resolvidos do códice. */
 export async function resolveTalents(
-  player: {
-    classId?: unknown;
-    talents?: unknown;
-  },
+  player: IGrantSource,
   // A leitura carrega a classe uma vez; `undefined` = buscar aqui.
-  preloaded?: ClassForTalents | null
-): Promise<{ talents?: ICitizenTalent[]; talentSlots?: ITalentSlots }> {
+  preloaded?: ClassForTalents | null,
+  raceBook?: IRaceBook
+): Promise<{
+  talents?: ICitizenTalent[];
+  talentSlots?: ITalentSlots;
+  grantedTalents?: IGrantedTalent[];
+  pendingGrants?: IPendingGrant[];
+}> {
   const stored = readStoredTalents(player.talents);
   const klass =
     preloaded === undefined
       ? await loadClassForTalents(player.classId)
       : preloaded;
+
+  // Derivados na leitura, fora de `talents`: não ocupam vaga e nunca voltam
+  // para o banco (o cliente não os reenvia como escolha).
+  const derived = await deriveGrantsFor(player, klass, raceBook);
+  const grants = {
+    ...(derived.granted.length > 0 ? { grantedTalents: derived.granted } : {}),
+    ...(derived.pending.length > 0 ? { pendingGrants: derived.pending } : {}),
+  };
 
   const talentSlots: ITalentSlots | undefined = klass
     ? {
@@ -223,7 +384,9 @@ export async function resolveTalents(
       }
     : undefined;
 
-  if (stored.length === 0) return talentSlots ? { talentSlots } : {};
+  if (stored.length === 0) {
+    return { ...(talentSlots ? { talentSlots } : {}), ...grants };
+  }
 
   const classOptions = new Map(
     classTalentOptions(klass).map((option) => [option.key, option])
@@ -260,7 +423,7 @@ export async function resolveTalents(
     };
   });
 
-  return { talents, ...(talentSlots ? { talentSlots } : {}) };
+  return { talents, ...(talentSlots ? { talentSlots } : {}), ...grants };
 }
 
 /** Só o que é escolha vai para o documento: sai tudo o que foi derivado. */
@@ -273,7 +436,9 @@ async function sanitizeTalents(
   classId: unknown,
   storedRaw: unknown,
   characterLevel?: number,
-  isStaff = false
+  isStaff = false,
+  // O resto da ficha, para os talentos concedidos (arquétipo, escolhas, raça).
+  grantSource: IGrantSource = {}
 ): Promise<IStoredTalent[]> {
   if (!Array.isArray(raw)) {
     throw new PlayerSheetError('Os talentos precisam ser uma lista.');
@@ -299,13 +464,16 @@ async function sanitizeTalents(
       incoming.filter((t) => !classOptions.has(t.key)).map((t) => t.key)
     ),
   ];
-  const general = new Map(
+  const generalDocs = new Map(
     (generalKeys.length > 0
       ? await TalentModel.find({ slug: { $in: generalKeys } })
           .select(GENERAL_TALENT_FIELDS)
           .lean<ITalentDoc[]>()
       : []
-    ).map((doc) => [doc.slug, generalTalentOption(doc)])
+    ).map((doc) => [doc.slug, doc])
+  );
+  const general = new Map(
+    [...generalDocs].map(([slug, doc]) => [slug, generalTalentOption(doc)])
   );
 
   // Os nomes que o pré-requisito pode citar (todos os gerais e os da classe) e
@@ -316,8 +484,28 @@ async function sanitizeTalents(
     knownNames.push(...all.map((d) => d.name));
   }
   const known = buildKnownTalentNames(knownNames);
-  const ownedNames = incoming.map(
+  const chosenNames = incoming.map(
     (t) => (classOptions.get(t.key) ?? general.get(t.key))?.name ?? t.name
+  );
+  // Possuído é um conjunto só: os escolhidos mais os concedidos por eles, pela
+  // classe, pelo arquétipo e pela raça. Só a trava da jogadora o consulta.
+  const granted =
+    !isStaff && characterLevel
+      ? (
+          await deriveGrantsFor(
+            {
+              ...grantSource,
+              classId,
+              level: characterLevel,
+              talents: incoming,
+            },
+            klass
+          )
+        ).granted
+      : [];
+  const ownedNames = ownedTalentNames(
+    chosenNames.map((name) => ({ name })),
+    granted
   );
 
   const counts = new Map<string, number>();
@@ -332,6 +520,21 @@ async function sanitizeTalents(
 
     const count = (counts.get(entry.key) ?? 0) + 1;
     counts.set(entry.key, count);
+
+    // Talento de classe do catálogo geral (`classSlug`) só serve à classe dele.
+    // Regra da jogadora; a staff pode tudo, e o que já estava gravado fica.
+    const ownerClass = generalDocs.get(entry.key)?.classSlug;
+    if (
+      option &&
+      !isStaff &&
+      ownerClass &&
+      ownerClass !== klass?.slug &&
+      count > storedCount(entry.key)
+    ) {
+      throw new PlayerSheetError(
+        `"${option.name}" é um talento de outra classe.`
+      );
+    }
 
     // Pré-requisito de NÍVEL e de TALENTO é regra dura para a jogadora: o que
     // está travado não entra (os já gravados ficam, como acima). A staff pode
@@ -445,6 +648,9 @@ export interface IStoredSheetLinks {
   classId?: unknown;
   level?: unknown;
   talents?: unknown;
+  archetype?: unknown;
+  featureChoices?: unknown;
+  catalogPicks?: unknown;
   playerSpellcasting?: { spellRefs?: unknown };
 }
 
@@ -533,7 +739,27 @@ export async function prepareSheetLinksWrite(
       classId,
       stored?.talents,
       Number.isFinite(level) && level > 0 ? level : undefined,
+      options.isStaff === true,
+      // A trava da jogadora lê as concessões só do que JÁ está gravado: o mesmo
+      // PATCH não pode trazer o arquétipo ou a raça que destrava o talento.
+      // A staff pode tudo e a trava dela não é consultada.
       options.isStaff === true
+        ? {
+            archetype:
+              'archetype' in update ? update.archetype : stored?.archetype,
+            featureChoices: stored?.featureChoices,
+            catalogPicks: stored?.catalogPicks,
+            raceId: 'raceId' in update ? update.raceId : stored?.raceId,
+            raceChoice:
+              'raceChoice' in update ? update.raceChoice : stored?.raceChoice,
+          }
+        : {
+            archetype: stored?.archetype,
+            featureChoices: stored?.featureChoices,
+            catalogPicks: stored?.catalogPicks,
+            raceId: stored?.raceId,
+            raceChoice: stored?.raceChoice,
+          }
     );
   }
 }

@@ -125,6 +125,18 @@
   &--editing {
     grid-template-columns: 3.5rem minmax(0, 1fr) auto;
   }
+
+  // Concedidos são só leitura; a pendência é uma linha tracejada, sem ação.
+  &--pending .sheetTalentSeal {
+    border-style: dashed;
+    border-color: $color-border-strong;
+    color: $color-text-muted;
+  }
+
+  &--pending .sheetTalentName {
+    font-style: italic;
+    color: $color-text-muted;
+  }
 }
 
 .sheetTalentSeal {
@@ -195,6 +207,24 @@
     border-color: with-alpha($color-accent-line, 0.55);
     color: $color-accent;
   }
+
+  &--grant {
+    border-color: with-alpha($color-accent-line, 0.55);
+    background: $accent-overlay-hover;
+    color: $color-accent;
+  }
+
+  // Concedido que o catálogo ainda não tem.
+  &--off {
+    border-style: dashed;
+  }
+}
+
+// O texto da origem de um concedido fora do catálogo (aberto na própria linha,
+// também no painel largo, que não tem leitor para ele).
+.sheetGrantMore {
+  white-space: pre-line;
+  @include main-xs($color-text, $font-weight-regular, 1.6);
 }
 
 .sheetTalentPrereq {

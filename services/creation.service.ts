@@ -58,7 +58,11 @@ import { featureKey } from '../db/l10n/classes';
 import TalentModel from '../db/talents/talents';
 import type ITalentDoc from '../db/talents/talent.d';
 import { GENERAL_TALENT_FIELDS, generalTalentOption } from './talentCatalog';
-import { buildKnownTalentNames, talentLockReasons } from '../lib/talentLock';
+import {
+  buildKnownTalentNames,
+  ownedTalentNames,
+  talentLockReasons,
+} from '../lib/talentLock';
 import { getRaceCatalog } from './race.service';
 import { getPlayerById, updatePlayerById } from './player.service';
 import { normalizeSkills, normalizeSpellDC, normalizeStats } from './sheetEdit';
@@ -67,7 +71,9 @@ import { getClassCasting } from './classSpells.service';
 import {
   PlayerSheetError,
   assertSpellLimits,
+  deriveGrantsFor,
   guardUniqueAfterWrite,
+  loadClassForTalents,
   prepareSheetLinksWrite,
   type IStoredSheetLinks,
 } from './playerSheetLinks.service';
@@ -609,9 +615,12 @@ async function recompute(id: string) {
   // ocupa vaga de marco nem conta como acima do limite. No nível 1 não há
   // outros talentos, então a lista inteira vem das concessões.
   if (grants.talents.length > 0) {
-    const docs = await TalentModel.find({ slug: { $in: grants.talents } })
-      .select(GENERAL_TALENT_FIELDS)
-      .lean<ITalentDoc[]>();
+    // Só os gerais: um talento de classe (`classSlug`) não é racial.
+    const docs = (
+      await TalentModel.find({ slug: { $in: grants.talents } })
+        .select(GENERAL_TALENT_FIELDS)
+        .lean<ITalentDoc[]>()
+    ).filter((d) => !d.classSlug);
     set.talents = grants.talents.flatMap((key) => {
       const doc = docs.find((d) => d.slug === key);
       return doc
@@ -1225,14 +1234,38 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
           (d) => d.name
         )
       );
+      // Possuído é um só: os outros talentos raciais e o que a classe e a raça
+      // já concedem no nível 1.
+      const { granted } = await deriveGrantsFor(
+        {
+          classId: sheet.classId,
+          level: 1,
+          talents: sheet.talents,
+          featureChoices: (creation.featureChoices ?? []).map((name) => ({
+            level: 1,
+            name,
+          })),
+          raceId: sheet.raceId,
+          raceChoice: sheet.raceChoice,
+        },
+        await loadClassForTalents(sheet.classId)
+      );
       for (const key of next.talents) {
         const doc = docs.find((d) => d.slug === key);
         if (!doc) throw new CreationError(`Talento desconhecido: "${key}".`);
+        if (doc.classSlug) {
+          throw new CreationError(
+            `"${doc.name}" é um talento de classe e não pode ser o talento racial.`
+          );
+        }
         const option = generalTalentOption(doc);
         const reasons = talentLockReasons(option, {
           level: 1,
           known,
-          owned: docs.filter((d) => d.slug !== key).map((d) => d.name),
+          owned: ownedTalentNames(
+            docs.filter((d) => d.slug !== key),
+            granted
+          ),
         });
         if (reasons.length > 0) {
           throw new CreationError(

@@ -89,6 +89,8 @@ export interface ITalentChoice {
   slots?: ITalentSlots;
   /** `key` → quantas vezes já foi pego (rascunho incluído). */
   taken: Record<string, number>;
+  /** Os talentos concedidos à ficha: contam como possuídos nos pré-requisitos. */
+  granted: { name: string }[];
   /** Vagas livres, por tipo. */
   open: { general: number; class: number };
   /** Nível em que a escolha entra na ficha. */

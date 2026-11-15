@@ -35,6 +35,15 @@ test('recebe X como talento bônus', () => {
   assert.equal(g.confidence, 'alta');
 });
 
+test('o nível depois do nome não entra no nome', () => {
+  const r = parseTalentGrants(
+    'O quebra-inimigos recebe Destruição Aprimorada no 3º nível como um talento bônus, mesmo que não atenda aos pré-requisitos normalmente.'
+  );
+  assert.deepEqual(r.grants[0]?.grant.target, {
+    kind: 'named',
+    names: ['Destruição Aprimorada'],
+  });
+});
 test('recebe X e Y como talentos bônus (e a condição de arma)', () => {
   const [g] = read(
     'O Atirador recebe Saque Rápido e Guarda Rápida como talentos bônus, mas só funcionam para armas de fogo.'

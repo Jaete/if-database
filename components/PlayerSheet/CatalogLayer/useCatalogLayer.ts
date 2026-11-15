@@ -24,6 +24,7 @@ import {
   resolveRaceTraits,
 } from '@/services/raceTraits.service';
 import type { ITalentOption } from '@/services/talentCatalog';
+import type { IGrantedTalent } from '@/lib/grantedTalents';
 import type { IClassOption } from '../../ClassGrid/useClassGrid';
 import type { IRaceView } from '../../RaceData/types';
 import { loadRaceCatalog, loadTalentOptions, pickedSpells } from '../catalogs';
@@ -400,6 +401,7 @@ export const useCatalogLayerState = (
           className: slots?.className ?? '',
           slots,
           taken: takenCounts,
+          granted: read<IGrantedTalent[]>('grantedTalents') ?? [],
           open: {
             general: openNodes.filter((n) => n.kind === 'general').length,
             class: openNodes.filter((n) => n.kind === 'class').length,
