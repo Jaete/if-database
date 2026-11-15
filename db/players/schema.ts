@@ -51,6 +51,11 @@ const PlayerSchema = new Schema<IPlayer>(
       ac: { type: Schema.Types.Mixed },
       hp: { type: Schema.Types.Mixed },
       speed: { type: Schema.Types.Mixed },
+      // A conta da CA da ficha de jogador (lib/combatMath.ts). Sem estas
+      // declarações o Mongoose descarta o campo na escrita, em silêncio.
+      acAdjustments: { type: Schema.Types.Mixed },
+      acOverride: { type: Schema.Types.Mixed },
+      acLegacyAck: { type: Boolean },
     },
 
     // ── Atributos (valor único, sem breakdown — compatibilidade) ──

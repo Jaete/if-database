@@ -5,8 +5,11 @@ import assert from 'node:assert/strict';
 import { classAcRules } from '../lib/armorClassRules';
 import {
   computeArmorClass,
+  computeUnarmedLine,
   computeWeaponLine,
+  isOffhandEmpty,
   isProficientWith,
+  sanitizeWeaponOverrides,
   sanitizeAcAdjustments,
   sanitizeAcOverride,
   type AbilityMods,
@@ -343,6 +346,65 @@ test('ajustes somam; a CA fixada vence tudo; texto antigo vira legacy', () => {
   );
 });
 
+test('CA: grupos por origem, "não somam" e a conta que sobra sob a CA fixada', () => {
+  const r = computeArmorClass({
+    slots: {
+      torso: copy(chainMail),
+      offhand: copy(buckler, 1),
+      head: copy(cottonRobe),
+    },
+    mods: { dex: 2, cha: 3 },
+    level: 5,
+    classRules: classAcRules('dancarino', null, 5),
+    adjustments: [{ value: 2, reason: 'Bênção' }],
+  });
+  assert.deepEqual(
+    r.groups.map((g) => [g.key, g.slot, g.subtotal]),
+    [
+      ['armor', 'torso', 16],
+      ['shield', 'offhand', 3],
+      ['adjustments', null, 2],
+    ]
+  );
+  assert.equal(r.groups[0].absolute, true);
+  assert.equal(r.groups[2].adjustment, true);
+  assert.equal(r.total, 21);
+  assert.equal(r.calculated, 21);
+  assert.deepEqual(
+    r.skipped.map((x) => x.names),
+    [['Cotton Robe'], ['Dançarino']]
+  );
+  const dexNote = computeArmorClass({
+    slots: { torso: copy(diamondVest) },
+    mods: { dex: 4 },
+    level: 1,
+  }).groups[0].parts.find((p) => p.term === 'DES');
+  assert.equal(dexNote?.note, 'máx 2 · DES é +4');
+
+  const fixed = computeArmorClass({
+    slots: { torso: copy(chainMail) },
+    mods: {},
+    level: 1,
+    override: { value: 30, reason: 'Forma de dragão' },
+  });
+  assert.equal(fixed.total, 30);
+  assert.equal(fixed.calculated, 16);
+  assert.equal(fixed.groups.length, 1);
+  assert.equal(fixed.override?.reason, 'Forma de dragão');
+  const legacy = computeArmorClass({
+    slots: { torso: 'Cota de malha' },
+    mods: {},
+    level: 1,
+    override: { value: 30, reason: 'x' },
+  });
+  assert.equal(legacy.calculated, null);
+  assert.deepEqual(
+    computeArmorClass({ slots: { torso: 'Cota de malha' }, mods: {}, level: 1 })
+      .legacyNames,
+    ['Cota de malha']
+  );
+});
+
 test('sanitize: limites dos ajustes e da CA fixada', () => {
   assert.deepEqual(sanitizeAcAdjustments(undefined), []);
   assert.deepEqual(sanitizeAcAdjustments([{ value: 3, reason: '  Anel  ' }]), [
@@ -617,10 +679,11 @@ test('Rapiera E sem +1 por engano', () => {
 });
 
 test('alcance com refino, só à distância', () => {
-  assert.equal(rangeWithRefine('45m a 182m', 2), '47m a 184m');
+  // O refino soma só na distância MÁXIMA; a mínima se mantém.
+  assert.equal(rangeWithRefine('45m a 182m', 2), '45m a 184m');
   assert.equal(rangeWithRefine('45m a 182m', 0), '45m a 182m');
   assert.equal(rangeWithRefine('4m', 3), '7m');
-  assert.equal(line(copy(longbow, 2), { dex: 0 }).range, '47m a 184m');
+  assert.equal(line(copy(longbow, 2), { dex: 0 }).range, '45m a 184m');
   assert.equal(line(copy(longbow, 2), { dex: 0 }).rangeBase, '45m a 182m');
   const dirk = weapon(
     'Dirk',
@@ -673,6 +736,106 @@ test('proficiência: reconhecida, "todas as armas" e desconhecida', () => {
   assert.equal(unknown.attack.proficient, false);
   assert.equal(unknown.attack.total, 1 + 2);
   assert.ok(unknown.warnings.some((w) => w.type === 'proficiency-unknown'));
+});
+
+test('proficiência: a decisão da staff por categoria vale antes do texto', () => {
+  const opts = { weaponProficiencies: 'Cajados', proficiencyBonus: 3 };
+  const key = sword.categoryKey;
+  // O texto não reconhece, a staff diz que é proficiente.
+  const yes = line(
+    copy(sword),
+    { str: 1 },
+    { ...opts, weaponOverrides: { [key]: true } }
+  );
+  assert.equal(yes.attack.proficient, true);
+  assert.equal(yes.attack.recognized, false);
+  assert.equal(yes.attack.override, true);
+  assert.equal(yes.attack.total, 1 + 3 + 2);
+  assert.equal(yes.warnings.length, 0);
+  // O texto reconhece, a staff diz que não é.
+  const no = line(
+    copy(sword),
+    { str: 1 },
+    {
+      weaponProficiencies: 'Espadas',
+      proficiencyBonus: 3,
+      weaponOverrides: { [key]: false },
+    }
+  );
+  assert.equal(no.attack.proficient, false);
+  assert.equal(no.attack.recognized, true);
+  assert.equal(no.attack.total, 1 + 2);
+  // Decisão de outra categoria não vale.
+  const other = line(
+    copy(sword),
+    { str: 1 },
+    { ...opts, weaponOverrides: { 't17:facas': true } }
+  );
+  assert.equal(other.attack.proficient, false);
+  assert.ok(other.warnings.some((w) => w.type === 'proficiency-unknown'));
+  assert.equal(isProficientWith('Cajados', 'Espadas', true), true);
+  assert.equal(isProficientWith('Espadas', 'Espadas', false), false);
+});
+
+test('sanitize: decisões de proficiência por categoria', () => {
+  assert.deepEqual(sanitizeWeaponOverrides(undefined), {});
+  assert.deepEqual(
+    sanitizeWeaponOverrides({ 't17:arcos': true, facas: false }),
+    {
+      't17:arcos': true,
+      facas: false,
+    }
+  );
+  for (const bad of [
+    [true],
+    'x',
+    { 't17:arcos': 'sim' },
+    { 't17:arcos': 1 },
+    { 'a.b': true },
+    { $where: true },
+    { '': true },
+  ]) {
+    assert.throws(() => sanitizeWeaponOverrides(bad), EquipmentError);
+  }
+});
+
+test('desarmado: 1d4 + FOR, acerto FOR + proficiência', () => {
+  const r = computeUnarmedLine({
+    mods: { str: 3, dex: 5 },
+    proficiencyBonus: 2,
+  });
+  assert.equal(r.damage.expression, '1d4+3');
+  assert.equal(r.damage.text, '1d4 + FOR 3 = 1d4+3');
+  assert.equal(r.attack.total, 3 + 2);
+  assert.equal(r.attack.proficient, true);
+  assert.equal(r.range, null);
+  assert.equal(r.versatile, null);
+  const weak = computeUnarmedLine({ mods: { str: -1 }, proficiencyBonus: 2 });
+  assert.equal(weak.damage.expression, '1d4-1');
+  assert.equal(weak.attack.total, 1);
+});
+
+test('versátil: a mão secundária ocupada (escudo, arma ou texto) trava as duas mãos', () => {
+  const slot = (c: ISlotCopy) => ({
+    snapshot: c.snapshot,
+    refine: c.refine,
+    itemId: 'a'.repeat(24),
+  });
+  assert.equal(isOffhandEmpty({}), true);
+  assert.equal(isOffhandEmpty({ offhand: null }), true);
+  assert.equal(isOffhandEmpty({ offhand: slot(copy(buckler)) }), false);
+  assert.equal(isOffhandEmpty({ offhand: slot(copy(sword)) }), false);
+  assert.equal(isOffhandEmpty({ offhand: 'Escudo velho' }), false);
+  const withShield = line(
+    copy(sword, 1),
+    { str: 3 },
+    {
+      grip: 'two',
+      offhandEmpty: isOffhandEmpty({ offhand: slot(copy(buckler)) }),
+    }
+  );
+  assert.equal(withShield.grip, 'one');
+  assert.ok(withShield.warnings.some((w) => w.type === 'two-hand-blocked'));
 });
 
 test('não arma devolve null', () => {

@@ -16,6 +16,7 @@ import SlotPlate from './SlotPlate';
 import SlotReader from './SlotReader';
 import { useEquipmentPanel } from './useEquipmentPanel';
 import { useEditing } from '../EditingContext';
+import { useCombatNumbers } from '../useCombatNumbers';
 import EquipmentPanelHandles from './handles';
 
 interface IProps {
@@ -44,12 +45,13 @@ const EquipmentPanel = ({ player }: IProps) => {
   const handles = useCssHandles(EquipmentPanelHandles);
   const panel = useEquipmentPanel(player);
   const { value } = useEditing();
+  const numbers = useCombatNumbers(player);
   const readerId = useId();
   const inlineId = useId();
+  const ledgerId = useId();
 
   const { editable, slots } = panel;
   const gil = value('equipment.gil');
-  const hand = readSlot(slots.hand);
 
   const readerFor = (slot: (typeof SHEET_SLOTS)[number]['key'], id: string) => {
     const read = readSlot(slots[slot]);
@@ -68,6 +70,10 @@ const EquipmentPanel = ({ player }: IProps) => {
         onPick={panel.openPicker}
         onEdit={panel.openCopyEdit}
         onRemoveLegacy={panel.removeLegacy}
+        numbers={numbers}
+        ledgerId={ledgerId}
+        ledgerOpen={panel.ledgerOpen}
+        onToggleLedger={panel.toggleLedger}
       />
     );
   };
@@ -83,7 +89,15 @@ const EquipmentPanel = ({ player }: IProps) => {
             Para equipar ou mexer no inventário, fale com a staff.
           </p>
         )}
-        <CombatLine ac={value('combat.ac.value')} hand={hand} />
+        <CombatLine
+          playerName={player.name}
+          numbers={numbers}
+          editable={editable}
+          ledgerId={ledgerId}
+          ledgerOpen={panel.ledgerOpen}
+          onToggleLedger={panel.toggleLedger}
+          onPick={panel.openPicker}
+        />
       </div>
 
       <div className={handles.sheetEquipStage}>
@@ -113,6 +127,7 @@ const EquipmentPanel = ({ player }: IProps) => {
                   }
                   current={panel.shown === s.key}
                   locked={panel.locked === s.key}
+                  counted={panel.ledgerOpen && numbers.countedSlots.has(s.key)}
                   right={i % 2 === 1}
                   readerId={readerId}
                   editable={editable}
@@ -128,7 +143,10 @@ const EquipmentPanel = ({ player }: IProps) => {
             );
           })}
           <div className={handles.sheetDollFigure} aria-hidden="true">
-            <PaperDollIcon activeSlot={panel.shown} />
+            <PaperDollIcon
+              activeSlot={panel.shown}
+              caSlots={panel.ledgerOpen ? [...numbers.countedSlots] : []}
+            />
           </div>
         </div>
 

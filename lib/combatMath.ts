@@ -2,10 +2,12 @@ import type { ItemAbility, ItemEffect } from '../services/itemTopic.service';
 import type { IAcClassRule } from './armorClassRules';
 import { flatBonusAt } from './armorClassRules';
 import { ABILITY_LABELS, ELEMENT_LABELS, rangeWithRefine } from './itemFormat';
+import type { ItemSlot } from '../db/items/item.d';
 import {
   EquipmentError,
   copyTitle,
   readSlot,
+  slotLabel,
   type Equipment,
   type IItemSnapshot,
   type ISlotCopy,
@@ -117,6 +119,44 @@ export function sanitizeAcOverride(raw: unknown): IAcAdjustment | null {
   };
 }
 
+// ─── Decisão da staff sobre proficiência ───────────────────────────────────
+
+export type WeaponOverrides = Record<string, boolean>;
+
+export const MAX_WEAPON_OVERRIDES = 80;
+const CATEGORY_KEY = /^[a-z0-9][a-z0-9_-]{0,60}(:[a-z0-9][a-z0-9_-]{0,60})?$/i;
+
+/**
+ * Valida a decisão de proficiência por categoria de arma
+ * (`proficiencies.weaponOverrides`): chave de categoria, valor booleano.
+ * Ausente ou nulo vale `{}`.
+ */
+export function sanitizeWeaponOverrides(raw: unknown): WeaponOverrides {
+  if (raw === undefined || raw === null) return {};
+  if (!isRecord(raw)) {
+    throw new EquipmentError('Proficiência de arma: formato inválido.');
+  }
+  const entries = Object.entries(raw);
+  if (entries.length > MAX_WEAPON_OVERRIDES) {
+    throw new EquipmentError('Proficiência de arma: categorias demais.');
+  }
+  const out: WeaponOverrides = {};
+  for (const [key, value] of entries) {
+    if (!CATEGORY_KEY.test(key)) {
+      throw new EquipmentError(
+        'Proficiência de arma: categoria de arma inválida.'
+      );
+    }
+    if (typeof value !== 'boolean') {
+      throw new EquipmentError(
+        'Proficiência de arma: o valor deve ser verdadeiro ou falso.'
+      );
+    }
+    out[key] = value;
+  }
+  return out;
+}
+
 // ─── Classe de armadura ────────────────────────────────────────────────────
 
 export interface IArmorClassInput {
@@ -132,27 +172,78 @@ export interface IArmorClassInput {
   legacyAc?: unknown;
 }
 
+/** Uma parcela da conta, já com a procedência e o nome curto da linha. */
+export interface IAcPart extends IPart {
+  /** O nome da parcela dentro do grupo: "base", "DES", "refino". */
+  term: string;
+  /** Observação curta: "máx 2 · DES é +3". */
+  note?: string;
+}
+
+/** As parcelas de uma mesma origem: a armadura, o escudo, um efeito, a classe. */
+export interface IAcGroup {
+  key: string;
+  /** "Armadura · torso", "Regra de classe", "Ajustes da staff". */
+  kind: string;
+  name: string;
+  /** O espaço que origina o grupo (para destacar a placa); null nos outros. */
+  slot: ItemSlot | null;
+  /** Mostrado sem sinal: a armadura e a base substituem, não acrescentam. */
+  absolute: boolean;
+  adjustment: boolean;
+  subtotal: number;
+  parts: IAcPart[];
+}
+
+/** O que existe na ficha mas não soma na CA, e por quê ("Não somam"). */
+export interface IAcSkipped {
+  names: string[];
+  reason: string;
+}
+
 export interface IArmorClass {
   total: number;
   mode: 'computed' | 'override' | 'legacy';
-  parts: IPart[];
+  parts: IAcPart[];
+  groups: IAcGroup[];
+  skipped: IAcSkipped[];
+  /** A CA do cálculo, mesmo com a fixada por cima; null em ficha antiga. */
+  calculated: number | null;
+  /** A CA fixada pela staff, quando há. */
+  override: IAcAdjustment | null;
   legacyValue?: number;
+  /** O texto antigo no torso ou no escudo, quando a ficha é antiga. */
+  legacyNames: string[];
   warnings: ICombatWarning[];
 }
 
+interface IAcEffect {
+  label: string;
+  term: string;
+  value: number;
+}
+
 /** Efeitos de CA de um espaço: "modificador de CA" dos efeitos e dos nomeados. */
-function acEffects(copy: ISlotCopy): IPart[] {
-  const out: IPart[] = [];
-  const push = (effects: readonly ItemEffect[], label: string) => {
+function acEffects(copy: ISlotCopy): IAcEffect[] {
+  const out: IAcEffect[] = [];
+  const push = (
+    effects: readonly ItemEffect[],
+    label: string,
+    term: string
+  ) => {
     for (const e of effects) {
       if (e.type === 'modifier' && e.target === 'ac' && e.unit !== 'percent') {
-        out.push({ label, value: e.value, source: 'effect' });
+        out.push({ label, term, value: e.value });
       }
     }
   };
-  push(copy.snapshot.effects, copyTitle(copy));
+  push(copy.snapshot.effects, copyTitle(copy), 'efeito de CA');
   for (const named of copy.snapshot.namedEffects) {
-    push(named.mechanics ?? [], `${named.name} (${copyTitle(copy)})`);
+    push(
+      named.mechanics ?? [],
+      `${named.name} (${copyTitle(copy)})`,
+      named.name
+    );
   }
   return out;
 }
@@ -168,27 +259,24 @@ const SLOT_ORDER = [
   'accessory2',
 ] as const;
 
-/**
- * CA = (armadura no torso, ou 10 + DES) + escudo na mão secundária + efeitos
- * de CA de qualquer item equipado + regras de classe + ajustes da staff. A CA
- * fixada vence tudo; texto antigo no torso ou no escudo mostra a CA digitada.
- */
-export function computeArmorClass(input: IArmorClassInput): IArmorClass {
+const NON_COMBAT_SLOTS: readonly string[] = [
+  'head',
+  'legs',
+  'feet',
+  'accessory1',
+  'accessory2',
+];
+
+/** "+3" / "−1" / "0": o número com sinal, como a mesa lê. */
+export const signed = (n: number): string =>
+  n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '0';
+
+function baseArmorClass(
+  input: IArmorClassInput,
+  adjustments: IAcAdjustment[]
+): IArmorClass {
   const { slots, mods, level } = input;
   const warnings: ICombatWarning[] = [];
-  const adjustments = sanitizeAcAdjustments(input.adjustments);
-  const override = sanitizeAcOverride(input.override);
-
-  if (override) {
-    return {
-      total: override.value,
-      mode: 'override',
-      parts: [
-        { label: override.reason, value: override.value, source: 'override' },
-      ],
-      warnings,
-    };
-  }
 
   const reads = Object.fromEntries(
     SLOT_ORDER.map((slot) => [slot, readSlot(slots[slot])])
@@ -207,12 +295,41 @@ export function computeArmorClass(input: IArmorClassInput): IArmorClass {
       total: legacyValue ?? 0,
       mode: 'legacy',
       parts: [],
+      groups: [],
+      skipped: [],
+      calculated: null,
+      override: null,
       ...(legacyValue !== undefined ? { legacyValue } : {}),
+      legacyNames: [reads.torso, reads.offhand].flatMap((r) =>
+        r.kind === 'legacy' ? [r.name] : []
+      ),
       warnings,
     };
   }
 
-  const parts: IPart[] = [];
+  const parts: IAcPart[] = [];
+  const groups: IAcGroup[] = [];
+  const add = (
+    group: Pick<IAcGroup, 'key' | 'kind' | 'name'> &
+      Partial<Pick<IAcGroup, 'slot' | 'absolute' | 'adjustment'>>,
+    part: IAcPart
+  ) => {
+    let found = groups.find((g) => g.key === group.key);
+    if (!found) {
+      found = {
+        slot: null,
+        absolute: false,
+        adjustment: false,
+        ...group,
+        subtotal: 0,
+        parts: [],
+      };
+      groups.push(found);
+    }
+    found.parts.push(part);
+    found.subtotal += part.value;
+    parts.push(part);
+  };
   const dex = modOf(mods, 'dex');
 
   const torso = reads.torso.kind === 'copy' ? reads.torso.copy : null;
@@ -221,93 +338,206 @@ export function computeArmorClass(input: IArmorClassInput): IArmorClass {
       ? torso.snapshot.armor
       : null;
   if (torso && armor && armor.base !== null) {
-    parts.push({
+    const group = {
+      key: 'armor',
+      kind: 'Armadura · torso',
+      name: copyTitle(torso),
+      slot: 'torso' as ItemSlot,
+      absolute: true,
+    };
+    add(group, {
       label: copyTitle(torso),
       value: armor.base,
       source: 'armor',
+      term: 'base',
     });
     if (armor.addDex) {
-      parts.push({
+      const applied = armor.dexCap !== null ? Math.min(dex, armor.dexCap) : dex;
+      add(group, {
         label: armor.dexCap !== null ? `DES (máx ${armor.dexCap})` : 'DES',
-        value: armor.dexCap !== null ? Math.min(dex, armor.dexCap) : dex,
+        value: applied,
         source: 'ability',
+        term: 'DES',
+        ...(armor.dexCap !== null
+          ? {
+              note: `máx ${armor.dexCap}${dex > armor.dexCap ? ` · DES é ${signed(dex)}` : ''}`,
+            }
+          : {}),
       });
     }
     if (armor.bonus) {
-      parts.push({
+      add(group, {
         label: 'Bônus do tier',
         value: armor.bonus,
         source: 'armor',
+        term: 'bônus da armadura',
       });
     }
     if (torso.refine > 0) {
-      parts.push({ label: 'Refino', value: torso.refine, source: 'refine' });
+      add(group, {
+        label: 'Refino',
+        value: torso.refine,
+        source: 'refine',
+        term: 'refino',
+      });
     }
   } else {
-    parts.push({ label: 'Base', value: 10, source: 'base' });
-    parts.push({ label: 'DES', value: dex, source: 'ability' });
+    const group = {
+      key: 'base',
+      kind: 'Sem armadura',
+      name: 'Base',
+      absolute: true,
+    };
+    add(group, { label: 'Base', value: 10, source: 'base', term: 'base' });
+    add(group, { label: 'DES', value: dex, source: 'ability', term: 'DES' });
   }
 
   const offhand = reads.offhand.kind === 'copy' ? reads.offhand.copy : null;
   const hasShield = !!offhand && offhand.snapshot.kind === 'shield';
   if (offhand && hasShield) {
-    parts.push({
+    const group = {
+      key: 'shield',
+      kind: 'Escudo · mão secundária',
+      name: copyTitle(offhand),
+      slot: 'offhand' as ItemSlot,
+    };
+    add(group, {
       label: copyTitle(offhand),
       value: offhand.snapshot.armor?.bonus ?? 2,
       source: 'shield',
+      term: 'escudo',
     });
     if (offhand.refine > 0) {
-      parts.push({
+      add(group, {
         label: 'Refino do escudo',
         value: offhand.refine,
         source: 'refine',
+        term: 'refino',
       });
     }
   }
 
+  const skipped: IAcSkipped[] = [];
+  const noEffect: string[] = [];
   for (const slot of SLOT_ORDER) {
     const read = reads[slot];
-    if (read.kind === 'copy') parts.push(...acEffects(read.copy));
+    if (read.kind !== 'copy') continue;
+    const effects = acEffects(read.copy);
+    for (const e of effects) {
+      add(
+        {
+          key: `effect:${slot}`,
+          kind: `Efeito · ${slotLabel(slot).toLowerCase()}`,
+          name: copyTitle(read.copy),
+          slot,
+        },
+        { label: e.label, value: e.value, source: 'effect', term: e.term }
+      );
+    }
+    if (effects.length === 0 && NON_COMBAT_SLOTS.includes(slot)) {
+      noEffect.push(copyTitle(read.copy));
+    }
+  }
+  if (noEffect.length > 0) {
+    skipped.push({
+      names: noEffect,
+      reason: 'cabeça, pernas, pés e acessórios só entram por efeito de CA',
+    });
+  }
+  if (offhand && !hasShield && offhand.snapshot.weapon) {
+    skipped.push({
+      names: [copyTitle(offhand)],
+      reason: 'arma na mão secundária não dá CA',
+    });
   }
 
   for (const rule of input.classRules ?? []) {
     if (level < rule.minLevel) continue;
-    if (rule.requires.noArmor && armor) continue;
-    if (rule.requires.noShield && hasShield) continue;
+    if (
+      (rule.requires.noArmor && armor) ||
+      (rule.requires.noShield && hasShield)
+    ) {
+      skipped.push({
+        names: [rule.label],
+        reason: 'só sem armadura e sem escudo',
+      });
+      continue;
+    }
+    const group = {
+      key: `class:${rule.key}`,
+      kind: 'Regra de classe',
+      name: rule.label,
+    };
     // "Se houver": modificador negativo não tira CA.
     const ability = Math.max(0, modOf(mods, rule.ability));
     if (ability > 0) {
-      parts.push({
-        label: `${rule.label}: ${ABILITY_LABELS[rule.ability] ?? rule.ability}`,
+      const abbr = ABILITY_LABELS[rule.ability] ?? rule.ability;
+      add(group, {
+        label: `${rule.label}: ${abbr}`,
         value: ability,
         source: 'class',
+        term: abbr,
       });
     }
     const flat = flatBonusAt(rule, level);
     if (flat > 0) {
-      parts.push({
+      add(group, {
         label: `${rule.label}: nível ${level}`,
         value: flat,
         source: 'class',
+        term: `nível ${level}`,
       });
     }
   }
 
   for (const adjustment of adjustments) {
-    parts.push({
-      label: adjustment.reason,
-      value: adjustment.value,
-      source: 'adjustment',
-    });
+    add(
+      {
+        key: 'adjustments',
+        kind: 'Ajustes da staff',
+        name: 'Ajustes',
+        adjustment: true,
+      },
+      {
+        label: adjustment.reason,
+        value: adjustment.value,
+        source: 'adjustment',
+        term: adjustment.reason,
+      }
+    );
   }
 
+  const total = parts.reduce((sum, p) => sum + p.value, 0);
   return {
-    total: parts.reduce((sum, p) => sum + p.value, 0),
+    total,
     mode: 'computed',
     parts,
+    groups,
+    skipped,
+    calculated: total,
+    override: null,
+    legacyNames: [],
     warnings,
   };
 }
+
+/**
+ * CA = (armadura no torso, ou 10 + DES) + escudo na mão secundária + efeitos
+ * de CA de qualquer item equipado + regras de classe + ajustes da staff. A CA
+ * fixada vence tudo, mas a conta continua em `groups` (para aparecer riscada);
+ * texto antigo no torso ou no escudo mostra a CA digitada.
+ */
+export function computeArmorClass(input: IArmorClassInput): IArmorClass {
+  const adjustments = sanitizeAcAdjustments(input.adjustments);
+  const override = sanitizeAcOverride(input.override);
+  const base = baseArmorClass(input, adjustments);
+  if (!override) return base;
+  return { ...base, total: override.value, mode: 'override', override };
+}
+
+/** A mão secundária está livre: nada nela (nem escudo, arma ou texto antigo). */
+export const isOffhandEmpty = (slots: Equipment): boolean =>
+  readSlot(slots.offhand).kind === 'empty';
 
 // ─── Linha da arma ─────────────────────────────────────────────────────────
 
@@ -329,11 +559,16 @@ const CATEGORY_ALIASES: Record<string, string[]> = {
   'arma de fogo antiga e moderna': ['arma de fogo'],
 };
 
-/** O texto livre de proficiências reconhece a categoria da arma ou "todas as armas". */
+/**
+ * O texto livre de proficiências reconhece a categoria da arma ou "todas as
+ * armas". A decisão da staff (`override`) vale antes do texto.
+ */
 export function isProficientWith(
   weapons: string | readonly string[] | null | undefined,
-  categoryName: string
+  categoryName: string,
+  override?: boolean | null
 ): boolean {
+  if (typeof override === 'boolean') return override;
   const text = Array.isArray(weapons) ? weapons.join(', ') : (weapons ?? '');
   if (typeof text !== 'string' || !text.trim()) return false;
   if (/\btodas as armas\b/.test(fold(text))) return true;
@@ -392,6 +627,10 @@ export interface IWeaponLine {
     total: number;
     parts: IPart[];
     proficient: boolean;
+    /** O texto das proficiências reconhece a categoria (sem a decisão da staff). */
+    recognized: boolean;
+    /** A decisão da staff para a categoria, ou null. */
+    override: boolean | null;
   };
   /** O atributo que entrou na conta, e por quê; null em arma sem atributo. */
   ability: {
@@ -413,6 +652,8 @@ export interface IWeaponLineOptions {
   proficiencyBonus: number;
   /** O texto livre de `proficiencies.weapons` da classe. */
   weaponProficiencies?: string | readonly string[] | null;
+  /** Decisão da staff por categoria (`proficiencies.weaponOverrides`). */
+  weaponOverrides?: Readonly<Record<string, boolean>> | null;
   offhandEmpty: boolean;
   grip?: 'one' | 'two';
 }
@@ -554,11 +795,14 @@ export function computeWeaponLine(
 
   // Sem atributo na fórmula (fogo antigo, rifles), o acerto usa DES.
   const attackKey: ItemAbility = ability?.key ?? 'dex';
-  const proficient = isProficientWith(
+  const override = options.weaponOverrides?.[snapshot.categoryKey];
+  const decided = typeof override === 'boolean' ? override : null;
+  const recognized = isProficientWith(
     options.weaponProficiencies,
     snapshot.categoryName
   );
-  if (!proficient) {
+  const proficient = decided ?? recognized;
+  if (decided === null && !recognized) {
     warnings.push({
       type: 'proficiency-unknown',
       message: `Proficiência com ${snapshot.categoryName} não reconhecida no texto da classe; o acerto vai sem ela.`,
@@ -604,6 +848,8 @@ export function computeWeaponLine(
       total: attackParts.reduce((sum, p) => sum + p.value, 0),
       parts: attackParts,
       proficient,
+      recognized,
+      override: decided,
     },
     ability,
     range: range ?? null,
@@ -611,5 +857,53 @@ export function computeWeaponLine(
     grip,
     versatile: twoHand ? { oneHand, twoHand } : null,
     warnings,
+  };
+}
+
+// ─── Ataque desarmado ──────────────────────────────────────────────────────
+
+export const UNARMED_DICE = '1d4';
+
+/**
+ * O soco de quem não tem arma em nenhuma mão: 1d4 + FOR, acerto FOR +
+ * proficiência. Mesma forma da linha da arma, para a tela tratar igual.
+ */
+export function computeUnarmedLine(options: {
+  mods: AbilityMods;
+  proficiencyBonus: number;
+}): IWeaponLine {
+  const ability = {
+    key: 'str' as ItemAbility,
+    label: labelOf('str'),
+    mod: modOf(options.mods, 'str'),
+    reason: 'fixed' as const,
+  };
+  const damage = damageLine(UNARMED_DICE, 0, ability, 0, 0);
+  const attackParts: IPart[] = [
+    { label: ability.label, value: ability.mod, source: 'ability' },
+    {
+      label: 'Proficiência',
+      value: options.proficiencyBonus,
+      source: 'proficiency',
+    },
+  ];
+  return {
+    damage,
+    extras: [],
+    critExtras: [],
+    critMultiplier: 2,
+    attack: {
+      total: attackParts.reduce((sum, p) => sum + p.value, 0),
+      parts: attackParts,
+      proficient: true,
+      recognized: true,
+      override: null,
+    },
+    ability,
+    range: null,
+    rangeBase: null,
+    grip: 'one',
+    versatile: null,
+    warnings: [],
   };
 }

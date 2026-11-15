@@ -8,6 +8,7 @@ import {
   type IPublicPlayer,
 } from '../db/players/publicFields';
 import type { AttributeKey } from '../lib/stats';
+import { classAcRules } from '../lib/armorClassRules';
 import { castingNumbers } from '../lib/creation';
 import { ATTRIBUTE_LABELS } from '../lib/levelUp';
 import type { IAuditActor } from '../db/sheetAudit/sheetAudit.d';
@@ -15,6 +16,7 @@ import { rawSheet, recordAudit } from './sheetAudit';
 import { createEntityService } from './createEntityService';
 import { resolveSpellRefs } from './spellLink.service';
 import { goneItemIds, prepareEquipmentWrite } from './sheetEquipment';
+import { COMBAT_STORED_FIELDS, prepareCombatWrite } from './sheetCombat';
 import {
   getCatalogPickAbilities,
   getChosenClassAbilities,
@@ -277,9 +279,17 @@ async function resolveLinks<T extends IPublicPlayer | null>(
   );
 
   const itemsGone = await goneItemIds(player.equipment);
+  // As regras de CA da classe saem da classe ligada: no topo, nunca em `combat`,
+  // que o cliente reenvia inteiro.
+  const acRules = classAcRules(
+    klass?.slug,
+    player.archetype?.slug,
+    Number(player.level) || 1
+  );
 
   return {
     ...player,
+    ...(acRules.length > 0 ? { acRules } : {}),
     ...(itemsGone.length > 0 ? { itemsGone } : {}),
     ...(spellcasting
       ? { playerSpellcasting: await resolveSpellRefs(spellcasting) }
@@ -379,6 +389,13 @@ async function updatePlayerWrite(slug: string, incoming: Partial<IPlayer>) {
     ) as IPlayer['archetype'];
   }
 
+  if ('combat' in updateData || 'proficiencies' in updateData) {
+    const stored = await PlayerModel.findOne({ slug })
+      .select(COMBAT_STORED_FIELDS)
+      .lean();
+    prepareCombatWrite(stored, updateData as Record<string, unknown>);
+  }
+
   if ('equipment' in updateData) {
     const stored = await PlayerModel.findOne({ slug })
       .select('equipment')
@@ -461,6 +478,13 @@ export async function updatePlayerById(
   // tabela da classe a cada leitura.
   if ('archetype' in updateData) {
     updateData.archetype = stripDerivedArchetype(updateData.archetype);
+  }
+
+  if ('combat' in updateData || 'proficiencies' in updateData) {
+    const stored = await PlayerModel.findById(id)
+      .select(COMBAT_STORED_FIELDS)
+      .lean();
+    prepareCombatWrite(stored, updateData);
   }
 
   if ('equipment' in updateData) {

@@ -61,7 +61,7 @@
   @include elevation(2);
 }
 
-// ── Topo: dono e linha de combate ───────────────────────────
+// ── Topo: dono e linha de combate (a linha: _combatLine.scss) ───
 .sheetEquipTop {
   display: flex;
   flex-direction: column;
@@ -75,53 +75,6 @@
   border: 1px solid $color-border;
   border-radius: $radius-full;
   @include main-xs($color-text-muted, $font-weight-regular);
-}
-
-.sheetCombat {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: $spacing-3 $spacing-5;
-  align-items: end;
-  padding: $spacing-3 0;
-  border-block: 1px solid $color-border;
-}
-
-.sheetCombatCell {
-  display: grid;
-  gap: $spacing-1;
-  min-width: 0;
-}
-
-.sheetCombatCap {
-  @include caption($color-text-muted, $font-weight-semibold);
-}
-
-.sheetCombatValue {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  @include mono-xl($color-text, $font-weight-bold, 1.2);
-
-  small {
-    margin-left: $spacing-1;
-    @include main-xs($color-text-subtle, $font-weight-regular, 1);
-  }
-}
-
-.sheetCombatHint {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  @include main-xs($color-text-muted, $font-weight-regular);
-}
-
-.sheetCombatPhase {
-  justify-self: end;
-  padding: $spacing-1 $spacing-3;
-  border: 1px dashed $color-border-strong;
-  border-radius: $radius-full;
-  white-space: nowrap;
-  @include caption($color-text-subtle, $font-weight-semibold);
 }
 
 // ── Espaços ─────────────────────────────────────────────────

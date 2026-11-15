@@ -1,4 +1,6 @@
-import ICreature from '../creatures/creatures';
+import ICreature, { type ICombat } from '../creatures/creatures';
+import type { IAcClassRule } from '../../lib/armorClassRules';
+import type { IAcAdjustment } from '../../lib/combatMath';
 import type {
   IInventoryLine,
   ILegacyItem,
@@ -359,7 +361,18 @@ export interface ITalentSlots {
 // Interface Principal — ICitizen
 // ============================================================
 
+/** O que a staff põe na conta da CA (lib/combatMath.ts). */
+export interface ICitizenCombat extends ICombat {
+  /** Ajustes da staff somados à CA calculada; o motivo é público. */
+  acAdjustments?: IAcAdjustment[];
+  /** CA fixada pela staff: vence o cálculo. */
+  acOverride?: IAcAdjustment | null;
+  /** A staff confirmou "usar o cálculo": some o aviso "a ficha dizia N". */
+  acLegacyAck?: boolean;
+}
+
 export default interface ICitizen extends ICreature {
+  combat?: ICitizenCombat;
   // ── Identidade ──
   race: string;
   gender: string;
@@ -429,6 +442,11 @@ export default interface ICitizen extends ICreature {
    * catálogo (a cópia continua completa; é só a marca "fora do catálogo").
    */
   itemsGone?: string[];
+  /**
+   * Derivado na leitura: as regras de CA da classe (e do arquétipo) no nível
+   * da ficha. Fica no topo, nunca em `combat`, que o cliente reenvia inteiro.
+   */
+  acRules?: IAcClassRule[];
 
   // ── Aparência e História ──
   appearance?: string;

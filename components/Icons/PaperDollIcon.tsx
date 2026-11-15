@@ -3,14 +3,18 @@ import { SVGProps } from 'react';
 interface IProps extends SVGProps<SVGSVGElement> {
   // Equipment slot key to highlight (head, torso, hand, ...).
   activeSlot?: string;
+  // Slots whose item counts toward the armor class (gold outline, set by the
+  // owning stylesheet through `data-ca`).
+  caSlots?: readonly string[];
 }
 
 // Each zone carries `data-zone`; the active one gets `data-active="true"` so
 // the owning stylesheet can highlight it without this icon knowing any class.
-const PaperDollIcon = ({ activeSlot, ...props }: IProps) => {
+const PaperDollIcon = ({ activeSlot, caSlots, ...props }: IProps) => {
   const zone = (slot: string) => ({
     'data-zone': slot,
     'data-active': activeSlot === slot ? 'true' : 'false',
+    'data-ca': caSlots?.includes(slot) ? 'true' : 'false',
   });
 
   return (

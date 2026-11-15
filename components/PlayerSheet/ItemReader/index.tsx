@@ -31,6 +31,8 @@ interface IProps {
   actions?: ReactNode;
   /** Trancado: quem vê sabe por que o painel não acompanha o mouse. */
   lock?: ReactNode;
+  /** Os números calculados nesta ficha (dano, acerto, CA), antes das linhas. */
+  calc?: ReactNode;
 }
 
 /**
@@ -48,6 +50,7 @@ const ItemReader = ({
   note,
   actions,
   lock,
+  calc,
 }: IProps) => {
   const handles = useCssHandles(ItemReaderHandles);
   const weapon = snapshot.weapon;
@@ -124,6 +127,8 @@ const ItemReader = ({
       </div>
 
       {note && <p className={handles.sheetItemNote}>{note}</p>}
+
+      {calc}
 
       {rows.length > 0 && (
         <dl className={handles.sheetItemRows}>

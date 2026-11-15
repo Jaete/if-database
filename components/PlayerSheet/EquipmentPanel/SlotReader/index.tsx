@@ -17,6 +17,8 @@ import {
   TrashIcon,
 } from '../../../Icons';
 import ItemReader from '../../ItemReader';
+import type { ICombatNumbers } from '../../useCombatNumbers';
+import SlotCalc from './Calc';
 import SlotReaderHandles from './handles';
 
 interface IProps {
@@ -31,6 +33,10 @@ interface IProps {
   onPick: (slot: ItemSlot) => void;
   onEdit: (slot: ItemSlot, remove?: boolean) => void;
   onRemoveLegacy: (slot: ItemSlot) => void;
+  numbers: ICombatNumbers;
+  ledgerId: string;
+  ledgerOpen: boolean;
+  onToggleLedger: () => void;
 }
 
 /**
@@ -50,6 +56,10 @@ const SlotReader = ({
   onPick,
   onEdit,
   onRemoveLegacy,
+  numbers,
+  ledgerId,
+  ledgerOpen,
+  onToggleLedger,
 }: IProps) => {
   const handles = useCssHandles(SlotReaderHandles);
   const headingId = `${id}-title`;
@@ -95,6 +105,16 @@ const SlotReader = ({
           customName={copy.customName}
           gone={gone}
           lock={lock}
+          calc={
+            <SlotCalc
+              slot={slot}
+              copy={copy}
+              numbers={numbers}
+              ledgerId={ledgerId}
+              ledgerOpen={ledgerOpen}
+              onToggleLedger={onToggleLedger}
+            />
+          }
           note={
             gone
               ? `Este item saiu do catálogo. A ficha guardou a cópia completa, então nada se perdeu.${
@@ -143,7 +163,14 @@ const SlotReader = ({
         )}
         <p className={handles.sheetSlotNote}>
           Texto da ficha antiga: o espaço guardava só o nome.
-          {editable ? ' Equipar um item do catálogo substitui este texto.' : ''}
+          {slot === 'torso' || slot === 'offhand'
+            ? ` Enquanto este espaço for texto, a CA não é calculada: vale a digitada (${numbers.typedAc ?? '—'}).`
+            : ' Não entra em conta nenhuma.'}
+          {editable
+            ? slot === 'torso' || slot === 'offhand'
+              ? ' Troque pelo item do catálogo para a CA sair do equipamento.'
+              : ' Equipar um item do catálogo substitui este texto.'
+            : ''}
         </p>
         {editable && (
           <div className={handles.sheetSlotActs}>

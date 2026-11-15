@@ -138,6 +138,37 @@ test('labels for finer paths', () => {
   assert.equal(labelOf('playerStats.str.base'), 'Atributo · Força');
   assert.equal(labelOf('backstory'), 'História');
 });
+test('combat math fields get readable labels and values', () => {
+  assert.equal(labelOf('combat.acAdjustments'), 'Ajustes de CA');
+  assert.equal(labelOf('combat.acOverride'), 'CA fixada');
+  assert.equal(labelOf('combat.acLegacyAck'), 'CA: usar o cálculo');
+  assert.equal(labelOf('combat.ac.value'), 'Classe de armadura');
+  assert.equal(
+    labelOf('proficiencies.weaponOverrides.t17:armas-de-haste'),
+    'Proficiência de arma · armas de haste'
+  );
+  const changes = diffSheet(
+    { combat: { ac: { value: 15 }, acAdjustments: [] } },
+    {
+      combat: {
+        ac: { value: 15 },
+        acAdjustments: [
+          { value: 2, reason: 'Bênção de Kokar' },
+          { value: -1, reason: 'Maldição' },
+        ],
+        acOverride: { value: 18, reason: 'Armadura divina' },
+        acLegacyAck: true,
+      },
+      proficiencies: { weaponOverrides: { 't17:arcos': true } },
+    }
+  );
+  const by = Object.fromEntries(changes.map((c) => [c.label, c]));
+  assert.equal(by['Ajustes de CA'].before, null);
+  assert.equal(by['Ajustes de CA'].after, '+2 Bênção de Kokar; −1 Maldição');
+  assert.equal(by['CA fixada'].after, '18 · Armadura divina');
+  assert.equal(by['CA: usar o cálculo'].after, true);
+  assert.equal(by['Proficiência de arma · arcos'].after, true);
+});
 test('merge keeps the FIRST before and the LAST after; a reverted field leaves', () => {
   const prev = [
     { path: 'name', label: 'Nome', before: 'A', after: 'B' },

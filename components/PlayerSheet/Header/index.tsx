@@ -1,5 +1,5 @@
 import type { IPublicPlayer } from '@/db/players/publicFields';
-import { useCssHandles } from '@/hooks/useCssHandles';
+import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import { formatModifier } from '@/lib/stats';
 import Portrait from '../Portrait';
 import { DASH, formatMeters } from '../sheetData';
@@ -9,6 +9,7 @@ import EditableText from '../EditableText';
 import { useCatalogRequest } from '../CatalogLayerContext';
 import ChooserField from '../ChooserField';
 import { useRaceChoice } from '../useRaceChoice';
+import AcCell from '../AcCell';
 import XpBlock from '../XpBlock';
 import LevelUpPill from '../LevelUpPill';
 import { noveltyActive } from '@/lib/levelUp';
@@ -207,28 +208,10 @@ const Header = ({ player, onOpenScreen }: IProps) => {
       </div>
 
       <div className={handles.sheetStrip}>
-        <div className={handles.sheetStripCell} title={combat?.ac?.formula}>
-          <span className={handles.sheetStripKey}>CA</span>
-          <span className={handles.sheetStripValue}>
-            <EditableText
-              path="combat.ac.value"
-              label="Classe de armadura"
-              as="number"
-            >
-              {combat?.ac?.value ?? DASH}
-            </EditableText>
-          </span>
-          {(editable || combat?.ac?.formula) && (
-            <span className={handles.sheetStripNote}>
-              <EditableText
-                path="combat.ac.formula"
-                label="Fórmula da classe de armadura"
-                placeholder="Fórmula"
-              >
-                {combat?.ac?.formula}
-              </EditableText>
-            </span>
-          )}
+        <div
+          className={`${handles.sheetStripCell} ${applyModifiers(handles.sheetStripCell, 'ca')}`}
+        >
+          <AcCell player={player} />
         </div>
         <div className={handles.sheetStripCell}>
           <span className={handles.sheetStripKey}>Velocidade</span>

@@ -137,16 +137,20 @@ export const armorText = (armor: IItemArmorClass | null | undefined) =>
   prettyFormula(armor?.raw);
 
 /**
- * Soma o refino ao alcance de arma à distância (+1m por nível):
- * "45m a 182m" com refino 2 vira "47m a 184m". Quem chama decide se a arma é à
- * distância; o texto sem metros fica como está.
+ * Soma o refino ao alcance de arma à distância (+1m por nível), só na distância
+ * MÁXIMA: "45m a 182m" com refino 2 vira "45m a 184m". A mínima fica, porque
+ * abaixo dela se atira com desvantagem, e acima da máxima também. Quem chama
+ * decide se a arma é à distância; o texto sem metros fica como está.
  */
 export function rangeWithRefine(range: string, refine: number): string {
   if (!range || refine <= 0) return range;
-  return range.replace(
-    /(?<![\d.,])(\d+)(?![.,]\d)(\s*m\b)/g,
-    (_, n: string, unit: string) => `${Number(n) + refine}${unit}`
-  );
+  const metres = [...range.matchAll(/(?<![\d.,])(\d+)(?![.,]\d)(\s*m\b)/g)];
+  const last = metres[metres.length - 1];
+  if (!last || last.index === undefined) return range;
+  const [whole, n, unit] = last;
+  return `${range.slice(0, last.index)}${Number(n) + refine}${unit}${range.slice(
+    last.index + whole.length
+  )}`;
 }
 
 /** O texto de uma linha de efeito, como a mesa lê. */

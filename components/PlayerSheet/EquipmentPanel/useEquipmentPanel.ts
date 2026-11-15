@@ -38,6 +38,8 @@ export const useEquipmentPanel = (player: IPublicPlayer) => {
   const [hovered, setHovered] = useState<ItemSlot>('hand');
   const [locked, setLocked] = useState<ItemSlot | null>(null);
   const [copyEdit, setCopyEdit] = useState<ICopyEdit | null>(null);
+  // A conta da CA aberta: as placas que entram nela ganham a borda dourada.
+  const [ledgerOpen, setLedgerOpen] = useState(false);
   // Quanto cada linha tinha antes de ir a 0, para o "Desfazer".
   const [lastQty, setLastQty] = useState<Record<string, number>>({});
 
@@ -105,6 +107,8 @@ export const useEquipmentPanel = (player: IPublicPlayer) => {
     toggleLock: (slot: ItemSlot) =>
       setLocked((prev) => (prev === slot ? null : slot)),
     unlock: () => setLocked(null),
+    ledgerOpen,
+    toggleLedger: () => setLedgerOpen((open) => !open),
     copyEdit,
     openCopyEdit: (slot: ItemSlot, remove = false) =>
       setCopyEdit({ slot, remove }),

@@ -1,10 +1,18 @@
 const CombatLineHandles = [
   'sheetCombat',
-  'sheetCombatCell',
+  'sheetCombatCa',
   'sheetCombatCap',
-  'sheetCombatValue',
-  'sheetCombatHint',
-  'sheetCombatPhase',
+  'sheetCombatRow',
+  'sheetCombatNum',
+  'sheetCombatTag',
+  'sheetCombatSrc',
+  'sheetCombatWhy',
+  'sheetCombatNote',
+  'sheetCombatActs',
+  'sheetCombatDisc',
+  'sheetCombatBtn',
+  'sheetCombatArms',
+  'sheetCombatLedger',
 ] as const;
 
 export default CombatLineHandles;

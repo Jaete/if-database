@@ -82,7 +82,11 @@ const PATH_LABELS: [RegExp, string][] = [
   [/^equipment\.(\w+)$/, 'Equipamento'],
   [/^combat\.hp/, 'Vida'],
   [/^combat\.speed/, 'Deslocamento'],
+  [/^combat\.acAdjustments/, 'Ajustes de CA'],
+  [/^combat\.acOverride/, 'CA fixada'],
+  [/^combat\.acLegacyAck/, 'CA: usar o cálculo'],
   [/^combat\.ac/, 'Classe de armadura'],
+  [/^proficiencies\.weaponOverrides/, 'Proficiência de arma'],
   [/^playerStats\.(\w+)/, 'Atributo'],
   [/^proficiencies\.skills/, 'Perícia'],
   [/^proficiencies\.savingThrows/, 'Resistência'],
@@ -98,6 +102,33 @@ const ATTR = {
   cha: 'Carisma',
 } as Record<string, string>;
 
+/** "t17:armas-de-haste" → "armas de haste". */
+const categoryText = (key: string) =>
+  (key.split(':').pop() ?? key).replace(/-/g, ' ');
+
+/** Um ajuste de CA como a mesa lê: "+2 Bênção de Kokar". */
+const adjustmentText = (item: unknown): string => {
+  if (!isObject(item)) return String(item);
+  const value = Number(item.value);
+  const sign = value > 0 ? '+' : value < 0 ? '−' : '';
+  return `${sign}${Math.abs(value)} ${String(item.reason ?? '')}`.trim();
+};
+
+/** Ajustes e CA fixada viram texto legível em vez de objeto cru. */
+function readableAc(path: string, value: unknown): unknown {
+  if (path === 'combat.acAdjustments') {
+    return Array.isArray(value) && value.length > 0
+      ? value.map(adjustmentText).join('; ')
+      : null;
+  }
+  if (path === 'combat.acOverride') {
+    return isObject(value)
+      ? `${String(value.value)} · ${String(value.reason ?? '')}`
+      : null;
+  }
+  return value;
+}
+
 export const labelOf = (path: string): string => {
   const hit = PATH_LABELS.find(([re]) => re.test(path));
   if (hit) {
@@ -105,6 +136,8 @@ export const labelOf = (path: string): string => {
     if (attr && ATTR[attr]) return `Atributo · ${ATTR[attr]}`;
     const skill = /^proficiencies\.skills\[(.+?)\]/.exec(path)?.[1];
     if (skill) return `Perícia · ${skill}`;
+    const weapon = /^proficiencies\.weaponOverrides\.(.+)$/.exec(path)?.[1];
+    if (weapon) return `Proficiência de arma · ${categoryText(weapon)}`;
     return hit[1];
   }
   return FIELD_LABELS[path.split(/[.[]/)[0]] ?? path;
@@ -200,6 +233,15 @@ function walkEquipment(before: unknown, after: unknown, out: IChange[]) {
 
 function walk(path: string, before: unknown, after: unknown, out: IChange[]) {
   if (same(before, after)) return;
+  if (path === 'combat.acAdjustments' || path === 'combat.acOverride') {
+    out.push({
+      path,
+      label: labelOf(path),
+      before: clip(readableAc(path, before)),
+      after: clip(readableAc(path, after)),
+    });
+    return;
+  }
   if (path === 'equipment') {
     walkEquipment(before, after, out);
     return;

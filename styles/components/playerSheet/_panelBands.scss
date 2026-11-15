@@ -61,15 +61,6 @@
     }
   }
 
-  .sheetCombat {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-
-  .sheetCombatPhase {
-    grid-column: 1 / -1;
-    justify-self: start;
-  }
-
   .sheetChronicle {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -22,6 +22,8 @@ interface IProps {
   current: boolean;
   /** O painel está trancado neste espaço. */
   locked: boolean;
+  /** Com a conta da CA aberta: este espaço entra na CA (borda dourada). */
+  counted: boolean;
   right: boolean;
   readerId: string;
   editable: boolean;
@@ -41,6 +43,7 @@ const SlotPlate = ({
   gone,
   current,
   locked,
+  counted,
   right,
   readerId,
   editable,
@@ -54,6 +57,7 @@ const SlotPlate = ({
   if (right) modifiers += m('right');
   if (current) modifiers += m('current');
   if (locked) modifiers += m('locked');
+  if (counted) modifiers += m('ca');
   if (read.kind === 'empty') {
     modifiers += occupiedBy ? m('occupied') : m('empty');
     if (!occupiedBy && editable) modifiers += m('add');
