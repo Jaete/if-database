@@ -287,13 +287,35 @@ export const packOf = (snapshot: Pick<IItemSnapshot, 'packSize'>): number =>
 export const isService = (snapshot: Pick<IItemSnapshot, 'kind'>): boolean =>
   snapshot.kind === 'service';
 
-/** O espaço aceita o item: está nos `slots` dele, e duas mãos só na principal. */
+/** A arma é Versátil ("Versátil (2d6)"): pede as duas mãos para o dano maior. */
+export const isVersatile = (snapshot: Pick<IItemSnapshot, 'properties'>) =>
+  snapshot.properties.some((p) =>
+    /^versatil/.test(
+      p
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim()
+        .toLowerCase()
+    )
+  );
+
+/**
+ * O espaço aceita o item: está nos `slots` dele. Duas mãos só na principal; na
+ * secundária cabe escudo ou arma de uma mão que não seja Versátil (duas armas).
+ */
 export function fitsSlot(
-  snapshot: Pick<IItemSnapshot, 'slots' | 'twoHanded'>,
+  snapshot: Pick<IItemSnapshot, 'slots' | 'twoHanded' | 'kind' | 'properties'>,
   slot: ItemSlot
 ): boolean {
-  if (!snapshot.slots.includes(slot)) return false;
-  return !(snapshot.twoHanded && slot === 'offhand');
+  if (slot === 'offhand') {
+    if (snapshot.twoHanded) return false;
+    if (snapshot.kind === 'weapon') {
+      if (isVersatile(snapshot)) return false;
+      return snapshot.slots.includes('hand') || snapshot.slots.includes(slot);
+    }
+    return snapshot.slots.includes(slot);
+  }
+  return snapshot.slots.includes(slot);
 }
 
 // ─── Retrato do catálogo ───────────────────────────────────────────────────

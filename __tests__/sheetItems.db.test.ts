@@ -116,6 +116,17 @@ async function main() {
   const sword = await one({ kind: 'weapon', twoHanded: false, slots: 'hand' });
   const bow = await one({ kind: 'weapon', twoHanded: true });
   const shield = await one({ kind: 'shield' });
+  const light = await one({
+    kind: 'weapon',
+    twoHanded: false,
+    slots: 'hand',
+    properties: { $not: /^vers/i },
+  });
+  const versatile = await one({
+    kind: 'weapon',
+    twoHanded: false,
+    properties: /^vers/i,
+  });
   const armor = await one({ kind: 'armor', slots: 'torso' });
   const potion = await one({ kind: 'consumable' });
   const ammo = await one({ kind: 'ammo', packSize: { $gt: 1 } });
@@ -166,6 +177,37 @@ async function main() {
       );
       await put(id, { hand: { itemId: bow.id }, offhand: null });
       assert.equal(readSlot((await stored(id)).equipment?.hand).kind, 'copy');
+    });
+
+    await test('two weapons: a non-versatile one-hander goes off hand, versatile does not', async () => {
+      const { id } = await make();
+      await refused(
+        put(id, { offhand: { itemId: versatile.id } }),
+        /não cabe em Mão secundária/
+      );
+      await put(id, {
+        hand: { itemId: sword.id },
+        offhand: { itemId: light.id },
+      });
+      const eq = (await stored(id)).equipment as unknown as IEq & {
+        offhand: ICopyDoc;
+      };
+      assert.equal(eq.offhand.itemId, light.id);
+    });
+
+    await test('inventory: equippable items (refined, named) are accepted', async () => {
+      const { id } = await make();
+      await put(id, {
+        inventory: [
+          { itemId: sword.id, qty: 1 },
+          { itemId: sword.id, qty: 1, refine: 2, customName: 'Reserva' },
+          { itemId: armor.id, qty: 1 },
+        ],
+      });
+      const eq = (await stored(id)).equipment as unknown as IEq;
+      assert.equal(eq.inventory.length, 3);
+      assert.equal(eq.inventory[1].refine, 2);
+      assert.equal(eq.inventory[1].customName, 'Reserva');
     });
 
     await test('refine: integer 0..9 and only on equippable items', async () => {

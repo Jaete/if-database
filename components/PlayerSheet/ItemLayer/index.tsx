@@ -90,13 +90,12 @@ const ItemLayer = ({ request, onClose }: IProps) => {
       ))}
       {slot === 'offhand' && (
         <p className={handles.sheetPickRailNote}>
-          Armas de duas mãos se escolhem pela mão principal.
+          Armas de duas mãos e Versáteis se escolhem pela mão principal.
         </p>
       )}
       {!slot && (
         <p className={handles.sheetPickRailNote}>
           Serviços (refeições, passagens, hospedagem) não entram no inventário.
-          O que se equipa entra por um espaço.
         </p>
       )}
     </nav>
@@ -193,7 +192,7 @@ const ItemLayer = ({ request, onClose }: IProps) => {
           </span>
         </td>
         <td className={handles.sheetPickCell} data-label={column(statKind)}>
-          <span className={handles.sheetPickMono}>{stat || '—'}</span>
+          <span className={handles.sheetPickStat}>{stat || '—'}</span>
         </td>
         <td className={handles.sheetPickCell} data-label="Gil">
           <span className={handles.sheetPickMono}>{gil(item.price)}</span>

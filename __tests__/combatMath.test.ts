@@ -513,6 +513,32 @@ const diamondBow = weapon(
   '45m a 182m'
 );
 
+test('duas armas: a da secundária tem dano e acerto, sem Versátil em duas mãos', () => {
+  const pistol = weapon('Pistola', 'Armas de fogo', {
+    die: 6,
+    abilities: ['dex'],
+  });
+  const r = line(
+    copy(pistol),
+    { dex: 3 },
+    { grip: 'one', offhandEmpty: false }
+  );
+  assert.equal(r.damage.expression, '1d6+3');
+  assert.equal(r.attack.total, 3 + 2);
+  const spear = weapon(
+    'Lança',
+    'Armas de Haste',
+    { die: 6, abilities: ['str'] },
+    { properties: ['Versátil (2d6)'] }
+  );
+  const off = line(
+    copy(spear),
+    { str: 2 },
+    { grip: 'one', offhandEmpty: false }
+  );
+  assert.equal(off.damage.expression, '1d6+2');
+});
+
 test('arma: Longbow d12 + DES', () => {
   const r = line(copy(longbow), { dex: 3 });
   assert.equal(r.damage.expression, '1d12+3');

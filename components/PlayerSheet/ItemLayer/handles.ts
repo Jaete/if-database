@@ -23,6 +23,7 @@ const ItemLayerHandles = [
   'sheetPickTag',
   'sheetPickCell',
   'sheetPickMono',
+  'sheetPickStat',
   'sheetPickInfo',
   'sheetPickEmpty',
   'sheetPickDrawer',

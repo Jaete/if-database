@@ -98,6 +98,13 @@ const sword = snap({
   tier: 'E',
   slots: ['hand', 'offhand'],
 });
+const dagger = snap({ name: 'Adaga', kind: 'weapon', slots: ['hand'] });
+const spear = snap({
+  name: 'Lança',
+  kind: 'weapon',
+  slots: ['hand', 'offhand'],
+  properties: ['Versátil (2d6)'],
+});
 const buckler = snap({ name: 'Buckler', kind: 'shield', slots: ['offhand'] });
 const potion = snap({ name: 'Potion', kind: 'consumable' });
 const arrow = snap({ name: 'Fire Arrow', kind: 'ammo', packSize: 10 });
@@ -115,6 +122,8 @@ const catalog = new Map<string, IItemSnapshot>([
   [id(5), arrow],
   [id(6), meal],
   [id(7), ring],
+  [id(8), dagger],
+  [id(9), spear],
 ]);
 
 const copy = (
@@ -310,6 +319,72 @@ test('servidor: duas mãos só na principal, e a secundária fica vazia', () => 
         catalog
       ),
     /duas mãos/
+  );
+});
+
+test('duas armas: arma de uma mão não Versátil vai na secundária', () => {
+  assert.equal(fitsSlot(dagger, 'hand'), true);
+  assert.equal(fitsSlot(dagger, 'offhand'), true);
+  assert.equal(fitsSlot(spear, 'hand'), true);
+  assert.equal(fitsSlot(spear, 'offhand'), false);
+  assert.equal(fitsSlot(bow, 'offhand'), false);
+  assert.equal(fitsSlot(ring, 'offhand'), false);
+  const out = sanitizeEquipment(
+    { hand: { itemId: id(8) }, offhand: { itemId: id(2) } },
+    {},
+    catalog
+  );
+  assert.equal((out.offhand as ISlotCopy).itemId, id(2));
+  refuses(
+    () => sanitizeEquipment({ offhand: { itemId: id(9) } }, {}, catalog),
+    /não cabe em Mão secundária/
+  );
+  refuses(
+    () =>
+      sanitizeEquipment(
+        { hand: { itemId: id(1) }, offhand: { itemId: id(8) } },
+        {},
+        catalog
+      ),
+    /duas mãos/
+  );
+  const plan = planEquip(
+    { hand: copy(id(1), bow) },
+    'offhand',
+    copy(id(8), dagger)
+  );
+  assert.equal(readSlot(plan.equipment.hand).kind, 'empty');
+  assert.equal(readSlot(plan.equipment.offhand).kind, 'copy');
+});
+
+test('inventário: equipável entra, com refino e nome próprio; serviço não', () => {
+  const out = sanitizeEquipment(
+    {
+      inventory: [
+        { itemId: id(2), qty: 1 },
+        { itemId: id(2), qty: 1, refine: 2, customName: 'Aurora' },
+        { itemId: id(3), qty: 2 },
+      ],
+    },
+    {},
+    catalog
+  );
+  const lines = out.inventory as {
+    itemId: string;
+    refine?: number;
+    customName?: string;
+  }[];
+  assert.equal(lines.length, 3);
+  assert.equal(lines[1].refine, 2);
+  assert.equal(lines[1].customName, 'Aurora');
+  refuses(
+    () =>
+      sanitizeEquipment(
+        { inventory: [{ itemId: id(6), qty: 1 }] },
+        {},
+        catalog
+      ),
+    /serviço/
   );
 });
 

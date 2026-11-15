@@ -5,11 +5,12 @@
   place-items: center;
   min-width: $spacing-6;
   height: $spacing-6;
-  padding: 0 $spacing-1;
+  padding: 0;
   border-radius: $radius-sm;
   border: 1px solid with-alpha($color-accent-line, 0.45);
   background: $surface;
   @include cinzel-sm($color-accent, $font-weight-bold, 1);
+  text-align: center;
 
   // O topo da escala ganha preenchimento.
   &--S {
@@ -22,6 +23,7 @@
     border-style: dashed;
     border-color: $color-border-strong;
     @include main-xs($color-text-subtle, $font-weight-semibold, 1);
+    text-align: center;
   }
 }
 

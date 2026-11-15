@@ -30,14 +30,8 @@ import type {
   ITrayInfo,
 } from '../CatalogLayer/types';
 
-/** O que entra no inventário pelo catálogo: tudo, menos o que se equipa e o serviço. */
-const fitsInventory = (item: IItemView): boolean =>
-  item.kind !== 'service' &&
-  (item.kind === 'grimoire' ||
-    (item.slots.length === 0 &&
-      item.kind !== 'weapon' &&
-      item.kind !== 'armor' &&
-      item.kind !== 'shield'));
+/** O que entra no inventário pelo catálogo: tudo, menos o serviço. */
+const fitsInventory = (item: IItemView): boolean => item.kind !== 'service';
 
 export interface IPickCategory {
   key: string;
