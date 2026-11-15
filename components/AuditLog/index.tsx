@@ -26,6 +26,7 @@ const VIA: Record<string, string> = {
   reopen: 'reabertura de nível',
   'edit-level': 'edição de nível selado',
   xp: 'experiência',
+  'legacy-items-convert': 'conversão de itens das fichas antigas',
 };
 
 const LIMIT = 140;

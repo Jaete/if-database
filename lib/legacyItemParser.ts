@@ -31,6 +31,8 @@ export interface ILegacyProposal {
   raw: string;
   /** Todas as linhas do texto que a entrada ocupa (cabeça + detalhes). */
   lines: string[];
+  /** O cabeçalho da seção ("Armas:") a que a entrada pertence, na mochila. */
+  headerLine?: string | null;
   /** De onde veio: a mochila ou o espaço cujo texto foi lido. */
   source: 'backpack' | ItemSlot;
   match: string | null;
@@ -1069,6 +1071,7 @@ export function planLegacySheet(
   const byProposal = new Map<ILegacyProposal, ILegacyEntry>();
   for (const entry of entries) {
     const p = proposeEntry(entry, items, 'backpack');
+    p.headerLine = entry.headerLine;
     proposals.push(p);
     byProposal.set(p, entry);
   }
@@ -1128,13 +1131,29 @@ export function planLegacySheet(
     () => !holderItem?.twoHanded
   );
 
-  const dropped = proposals.filter(
-    (p) =>
-      p.target !== 'notes' && p.confidence >= min && p.source === 'backpack'
+  const goes = new Set(
+    proposals.filter(
+      (p) =>
+        p.target !== 'notes' && p.confidence >= min && p.source === 'backpack'
+    )
   );
-  const goes = new Set(dropped);
-  // Uma linha só sai quando todas as entradas que a usam saíram: "Uso Único"
-  // aparece em várias, e "Long Bow ... c/ 20 Flechas" em duas.
+  return {
+    proposals,
+    backpackAfter: backpackLeftover(backpack, proposals, goes),
+  };
+}
+
+/**
+ * O texto da mochila sem as linhas das propostas em `goes`. Uma linha só sai
+ * quando todas as entradas que a usam saíram: "Uso Único" aparece em várias, e
+ * "Long Bow ... c/ 20 Flechas" em duas. Um cabeçalho ("Armas:") sai junto
+ * quando todas as suas entradas saíram.
+ */
+export function backpackLeftover(
+  backpack: string,
+  proposals: readonly ILegacyProposal[],
+  goes: ReadonlySet<ILegacyProposal>
+): string {
   const owners = new Map<string, boolean>();
   for (const p of proposals) {
     if (p.source !== 'backpack') continue;
@@ -1144,18 +1163,14 @@ export function planLegacySheet(
     }
   }
   const drop = [...owners].filter(([, all]) => all).map(([line]) => line);
-  // Um cabeçalho ("Armas:") sai junto quando todas as suas entradas saíram.
   const headers = new Map<string, boolean>();
-  for (const [p, entry] of byProposal) {
-    if (!entry.headerLine) continue;
+  for (const p of proposals) {
+    if (p.source !== 'backpack' || !p.headerLine) continue;
     headers.set(
-      entry.headerLine,
-      (headers.get(entry.headerLine) ?? true) && goes.has(p)
+      p.headerLine,
+      (headers.get(p.headerLine) ?? true) && goes.has(p)
     );
   }
   for (const [line, empty] of headers) if (empty) drop.push(line);
-  return {
-    proposals,
-    backpackAfter: backpackWithout(backpack, drop),
-  };
+  return backpackWithout(backpack, drop);
 }

@@ -34,6 +34,8 @@
     "test:combat:db": "npx tsx __tests__/combat.db.test.ts",
     "test:legacyitems": "npx tsx __tests__/legacyItemParser.test.ts",
     "preview:legacyitems": "npx tsx scripts/legacyItemsPreview.ts",
+    "apply:legacyitems": "npx tsx scripts/legacyItemsApply.ts",
+    "test:legacyitems:db": "npx tsx __tests__/legacyItems.db.test.ts",
     "test:sheetitems": "npx tsx __tests__/sheetItems.test.ts",
     "test:sheetitems:db": "npx tsx __tests__/sheetItems.db.test.ts",
     "test:audit:db": "npx tsx __tests__/sheetAudit.db.test.ts",

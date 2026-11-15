@@ -15,7 +15,8 @@ export type AuditVia =
   | 'level-up'
   | 'reopen'
   | 'edit-level'
-  | 'xp';
+  | 'xp'
+  | 'legacy-items-convert';
 
 export interface IAuditActor {
   username: string;
