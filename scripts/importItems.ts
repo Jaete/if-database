@@ -1,18 +1,18 @@
+import 'dotenv/config';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fetchTopicHtml, parseTopicUrl } from '../services/forumSheet.service';
 import {
-  assignUniqueSlugs,
-  decode,
+  importItems,
+  loadItemSources,
+  type IEntityReport,
+  type IImportReport,
+  type IShopResult,
+} from '../services/itemImport.service';
+import {
   excerpt,
-  parseEffectsTopic,
-  parseShopTopic,
-  resolveEffectRefs,
-  slugify,
   type IEffectsTopicResult,
   type IForumEffect,
   type IItemArmorClass,
-  type IItemCategory,
   type IItemDamage,
   type IItemWarning,
   type IParsedItem,
@@ -20,86 +20,18 @@ import {
 } from '../services/itemTopic.service';
 
 /**
- * FASE 0 dos itens: lê as lojas do Mercado e o tópico de efeitos e escreve um
- * preview em Markdown. NADA é gravado e não há acesso ao banco.
+ * Importa as lojas do Mercado e o tópico de efeitos (t280).
  *
- *   npx tsx ./scripts/importItems.ts
+ *   npx tsx ./scripts/importItems.ts                       # dry-run
  *   npx tsx ./scripts/importItems.ts --preview itens-preview.md
- *   npx tsx ./scripts/importItems.ts --fixtures --preview itens-preview.md
+ *   npx tsx ./scripts/importItems.ts --fixtures            # páginas salvas
+ *   npx tsx ./scripts/importItems.ts --apply               # grava
  *
- * `--fixtures` lê as páginas salvas em __tests__/fixtures/items em vez de ir
- * ao fórum. Não existe `--apply` nesta fase.
+ * Sem `--apply` é só leitura (o banco é consultado para o antes/depois, mas
+ * nada é gravado). Com `--apply` cria e atualiza categorias, efeitos e itens;
+ * nunca apaga (o que sumiu do fórum vira `offShop`), não toca em item do app e
+ * não sobrescreve campo em `curatedFields`.
  */
-
-const FORUM_ORIGIN = 'https://isekaifantasy.forumbrasil.net';
-const FIXTURES = path.join(__dirname, '..', '__tests__', 'fixtures', 'items');
-
-const SHOPS = [
-  { id: 't17', slug: 't17-loja-de-armas', title: 'Loja de Armas' },
-  { id: 't18', slug: 't18-loja-de-armaduras', title: 'Armaduras' },
-  { id: 't20', slug: 't20-loja-de-itens', title: 'Itens' },
-  { id: 't24', slug: 't24-lojas-diversas', title: 'Lojas Diversas' },
-  { id: 't53', slug: 't53-livraria', title: 'Livraria' },
-] as const;
-const EFFECTS_SLUG = 't280-refinamento-e-efeitos-de-equipamentos';
-
-async function load(slug: string, offline: boolean): Promise<string> {
-  if (offline)
-    return fs.readFileSync(path.join(FIXTURES, `${slug}.html`), 'utf8');
-  return fetchTopicHtml(parseTopicUrl(`${FORUM_ORIGIN}/${slug}`));
-}
-
-// ─── Item de evento (origem: app) ──────────────────────────────────────────
-
-/**
- * "Dado Oogie Boogie", do ItemDB do app. A imagem é um link do Discord que
- * expira: o item entra marcado para reenvio e a imagem NÃO é baixada aqui.
- */
-function eventItems(): { items: IParsedItem[]; warnings: IItemWarning[] } {
-  const name = 'Dado Oogie Boogie';
-  const description = decode(
-    'Um dado verde de 12 lados que é lançado em meio ao campo, seu resultado é um completo mistério até que seu número seja revelado.\n\nEfeito: Uma vez por dia, o jogador pode rolar o Dado do Oogie Boogie. O efeito será um dos mesmos que ocorreu durante o evento, mas todos voltados ao jogador que o utilizou, podendo ser uma sorte grande ou um azar infortuno'
-  );
-  const item: IParsedItem = {
-    name,
-    baseSlug: slugify(name),
-    slug: slugify(name),
-    kind: 'event',
-    category: 'Itens de evento',
-    categorySlug: 'itens-de-evento',
-    topic: 'app',
-    source: 'app',
-    tier: null,
-    tierRaw: null,
-    price: null,
-    availability: null,
-    damage: null,
-    armorClass: null,
-    target: null,
-    twoHanded: false,
-    description,
-    contentsText: null,
-    contents: null,
-    extra: {},
-    effectText: null,
-    effects: [],
-    notes: [],
-    imageUrl:
-      'https://media.discordapp.net/attachments/809553569464320030/1441550953689124874/ChatGPT_Image_21_de_nov._de_2025_19_07_55.png',
-    flags: ['needs-image-reupload'],
-  };
-  return {
-    items: [item],
-    warnings: [
-      {
-        type: 'app-item',
-        topic: 'app',
-        item: name,
-        message: `${name}: a imagem é um link do Discord que expira; reenviar para o storage do app (não foi baixada).`,
-      },
-    ],
-  };
-}
 
 // ─── Formatação do preview ─────────────────────────────────────────────────
 
@@ -240,13 +172,6 @@ function grimoireSections(items: IParsedItem[]): string[] {
   return out;
 }
 
-interface IShopResult {
-  id: string;
-  title: string;
-  categories: IItemCategory[];
-  items: IParsedItem[];
-}
-
 function renderPreview(args: {
   shops: IShopResult[];
   events: IParsedItem[];
@@ -368,47 +293,41 @@ function renderPreview(args: {
 
 // ─── Execução ──────────────────────────────────────────────────────────────
 
+function printReport(report: IEntityReport) {
+  const r = report;
+  console.log(`\n${r.label}`);
+  console.log(
+    `  antes:  ${r.before.total} registros (${r.before.offShop} fora da loja)`
+  );
+  console.log(
+    `  criados ${r.created} · atualizados ${r.updated} · protegidos ${r.protected} (${r.blockedFields} campos travados) · fora da loja ${r.offShop} · voltaram ${r.restored} · inalterados ${r.unchanged} · app intocados ${r.appUntouched} · adotados ${r.adopted}`
+  );
+  console.log(
+    `  depois: ${r.after.total} registros (${r.after.offShop} fora da loja)`
+  );
+  if (r.protectedList.length) {
+    console.log(`  protegidos: ${r.protectedList.join(', ')}`);
+  }
+}
+
 async function main() {
   const offline = process.argv.includes('--fixtures');
+  const apply = process.argv.includes('--apply');
   const previewIndex = process.argv.indexOf('--preview');
   const previewFile =
     previewIndex !== -1 ? process.argv[previewIndex + 1] : undefined;
   if (previewIndex !== -1 && !previewFile) {
     throw new Error('--preview precisa do caminho do arquivo .md.');
   }
-  if (process.argv.includes('--apply')) {
-    throw new Error('Esta fase não grava nada: --apply chega na fase 1.');
-  }
-
-  const shops: IShopResult[] = [];
-  const warnings: IItemWarning[] = [];
-
-  for (const shop of SHOPS) {
-    const html = await load(shop.slug, offline);
-    const result = parseShopTopic(html, `${FORUM_ORIGIN}/${shop.slug}`);
-    shops.push({ ...shop, categories: result.categories, items: result.items });
-    // Colisões de slug são recalculadas sobre todas as lojas juntas, abaixo.
-    warnings.push(
-      ...result.warnings.filter(
-        (w) => w.type !== 'duplicate-name' && w.type !== 'slug-collision'
-      )
+  if (apply && offline) {
+    throw new Error(
+      '--apply não roda com --fixtures: grava só do fórum ao vivo.'
     );
   }
 
-  const effects = parseEffectsTopic(
-    await load(EFFECTS_SLUG, offline),
-    `${FORUM_ORIGIN}/${EFFECTS_SLUG}`
-  );
-  warnings.push(...effects.warnings);
+  const sources = await loadItemSources({ offline });
+  const { shops, effects, warnings } = sources;
 
-  const events = eventItems();
-  warnings.push(...events.warnings);
-
-  const everything = [...shops.flatMap((s) => s.items), ...events.items];
-  warnings.push(...assignUniqueSlugs(everything));
-  warnings.push(...resolveEffectRefs(everything, effects.effects));
-
-  // Contagens
   for (const shop of shops) {
     console.log(`${shop.title} (${shop.id}): ${shop.items.length} itens`);
     for (const c of shop.categories) {
@@ -429,11 +348,41 @@ async function main() {
     const target = path.resolve(previewFile);
     fs.writeFileSync(
       target,
-      renderPreview({ shops, events: events.items, effects, warnings })
+      renderPreview({
+        shops,
+        events: sources.events.items,
+        effects,
+        warnings,
+      })
     );
     console.log(`\nPreview escrito em ${target}`);
   }
-  console.log('\nNada gravado. (Fase 0: sem banco.)');
+
+  let report: IImportReport;
+  if (offline && !process.env.MONGODB_HOST) {
+    console.log('\nNada gravado (sem banco configurado).');
+    return;
+  }
+  const { connectDB, disconnectDB } = await import('../lib/db');
+  await connectDB();
+  try {
+    report = await importItems(sources, { apply });
+  } finally {
+    await disconnectDB();
+  }
+
+  console.log(
+    `\n${apply ? 'APLICADO' : 'DRY-RUN (nada gravado)'} — antes e depois`
+  );
+  printReport(report.categories);
+  printReport(report.effects);
+  printReport(report.items);
+  if (report.droppedEffects.length) {
+    console.log(
+      `\nEfeitos com chave repetida, só o primeiro vale (${report.droppedEffects.length}): ${report.droppedEffects.join('; ')}`
+    );
+  }
+  console.log(`\n${report.changed ? 'Houve alterações.' : '0 alterações.'}`);
 }
 
 main().catch((error) => {

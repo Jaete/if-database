@@ -1,5 +1,6 @@
 import ICreature from '../creatures/creatures';
-import { IItem } from '../items/item.d';
+// Um espaço do equipamento: texto cru ou { name, description } (ver db/players).
+type IItem = string | { name?: string; description?: string };
 
 // ============================================================
 // Atributos com Breakdown (Valor / +Raça / +Classe / Total / Mod)
