@@ -14,9 +14,16 @@
 
   &:hover .itemPropsTip,
   &:focus-within .itemPropsTip {
+    display: grid;
     opacity: 1;
     visibility: visible;
     transform: translateY(0);
+
+    // Entra animada mesmo saindo de display: none.
+    @starting-style {
+      opacity: 0;
+      transform: translateY(-#{$spacing-1});
+    }
   }
 
   // As últimas chips ancoram a dica pela direita: não saem da tela.
@@ -57,7 +64,9 @@
   z-index: 30;
   width: 18rem;
   max-width: min(18rem, 80vw);
-  display: grid;
+  // Escondida, fica fora do layout: com visibility apenas, as dicas das
+  // chips do meio da linha ainda alargavam a página no celular.
+  display: none;
   gap: $spacing-1;
   padding: $spacing-2 $spacing-3;
   border: 1px solid with-alpha($color-accent-line, 0.35);
@@ -74,7 +83,8 @@
   transition:
     opacity 0.15s ease,
     transform 0.15s ease,
-    visibility 0.15s ease;
+    visibility 0.15s ease,
+    display 0.15s ease allow-discrete;
 }
 
 .itemPropsTipName {
