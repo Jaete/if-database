@@ -8,6 +8,8 @@ import type {
 } from '@/db/citizens/citizen';
 import { attributeKeyOf, modifierOf } from '@/lib/stats';
 import type { AttributeKey } from '@/lib/stats';
+import type { ItemSlot } from '@/db/items/item.d';
+import { SHEET_SLOTS, copyLabel, readSlot } from '@/lib/sheetItems';
 
 export const DASH = '—';
 
@@ -91,18 +93,11 @@ export const SKILL_GROUPS: readonly { attr: AttrKey; skills: string[] }[] = [
   },
 ];
 
-export const EQUIPMENT_SLOTS = [
-  { key: 'head', label: 'Cabeça' },
-  { key: 'accessory1', label: 'Acessório I' },
-  { key: 'torso', label: 'Torso' },
-  { key: 'accessory2', label: 'Acessório II' },
-  { key: 'hand', label: 'Mão principal' },
-  { key: 'offhand', label: 'Mão secundária' },
-  { key: 'legs', label: 'Pernas' },
-  { key: 'feet', label: 'Pés' },
-] as const;
+// Os 8 espaços na ordem do boneco; a lista vive em lib/sheetItems.ts, que o
+// servidor também usa.
+export const EQUIPMENT_SLOTS = SHEET_SLOTS;
 
-export type SlotKey = (typeof EQUIPMENT_SLOTS)[number]['key'];
+export type SlotKey = ItemSlot;
 
 // ── Text helpers ────────────────────────────────────────────
 
@@ -188,22 +183,17 @@ export interface IItemView {
   description?: string;
 }
 
-/** Equipment slots are stored as a plain name (current schema) or an object. */
+/** O nome e o texto de um espaço: cópia do catálogo, texto antigo ou nada. */
 export const readItem = (raw: unknown): IItemView | null => {
-  if (typeof raw === 'string') {
-    const name = raw.trim();
-    return name ? { name } : null;
-  }
-  if (raw && typeof raw === 'object' && 'name' in raw) {
-    const { name, description } = raw as {
-      name?: unknown;
-      description?: unknown;
-    };
-    if (typeof name !== 'string' || !name.trim()) return null;
+  const read = readSlot(raw);
+  if (read.kind === 'copy') {
     return {
-      name: name.trim(),
-      description: typeof description === 'string' ? description : undefined,
+      name: copyLabel(read.copy),
+      description: read.copy.snapshot.description ?? undefined,
     };
+  }
+  if (read.kind === 'legacy') {
+    return { name: read.name, description: read.description };
   }
   return null;
 };
@@ -491,7 +481,7 @@ export const buildMenu = (
     {
       id: 'equipamento',
       label: 'Equipamento',
-      desc: 'Itens equipados, gil e mochila',
+      desc: 'Itens equipados, inventário e gil',
       meta: `${countEquipped(player)}/${EQUIPMENT_SLOTS.length}`,
       disabled: false,
     },
@@ -528,6 +518,8 @@ const CHANGE_LABELS: readonly [prefix: string, label: string][] = [
   ['talentMilestones', 'Talentos'],
   ['playerSpellcasting.spellRefs', 'Magias'],
   ['abilities', 'Habilidades'],
+  ['equipment.inventory', 'Inventário'],
+  ['equipment.backpack', 'Anotações'],
   ['equipment', 'Equipamento'],
   ['professions', 'Profissões'],
   ['stats', 'Atributos'],

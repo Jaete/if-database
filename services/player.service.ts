@@ -14,6 +14,7 @@ import type { IAuditActor } from '../db/sheetAudit/sheetAudit.d';
 import { rawSheet, recordAudit } from './sheetAudit';
 import { createEntityService } from './createEntityService';
 import { resolveSpellRefs } from './spellLink.service';
+import { goneItemIds, prepareEquipmentWrite } from './sheetEquipment';
 import {
   getCatalogPickAbilities,
   getChosenClassAbilities,
@@ -78,6 +79,7 @@ export async function createPlayer(incoming: IPlayer, actor?: IAuditActor) {
   const data = stripProgression(incoming) as IPlayer;
   const body = data as unknown as Record<string, unknown>;
   await prepareSheetLinksCreate(body);
+  await prepareEquipmentWrite(null, body, { creating: true });
   const result = await service.create(data);
   const created = result.data as unknown as { _id?: unknown } | undefined;
   if (created?._id && (body.classId || body.raceId)) {
@@ -274,8 +276,11 @@ async function resolveLinks<T extends IPublicPlayer | null>(
     player
   );
 
+  const itemsGone = await goneItemIds(player.equipment);
+
   return {
     ...player,
+    ...(itemsGone.length > 0 ? { itemsGone } : {}),
     ...(spellcasting
       ? { playerSpellcasting: await resolveSpellRefs(spellcasting) }
       : {}),
@@ -374,6 +379,16 @@ async function updatePlayerWrite(slug: string, incoming: Partial<IPlayer>) {
     ) as IPlayer['archetype'];
   }
 
+  if ('equipment' in updateData) {
+    const stored = await PlayerModel.findOne({ slug })
+      .select('equipment')
+      .lean<{ equipment?: unknown }>();
+    await prepareEquipmentWrite(
+      stored?.equipment,
+      updateData as Record<string, unknown>
+    );
+  }
+
   if (
     'raceId' in updateData ||
     'raceChoice' in updateData ||
@@ -446,6 +461,13 @@ export async function updatePlayerById(
   // tabela da classe a cada leitura.
   if ('archetype' in updateData) {
     updateData.archetype = stripDerivedArchetype(updateData.archetype);
+  }
+
+  if ('equipment' in updateData) {
+    const stored = await PlayerModel.findById(id)
+      .select('equipment')
+      .lean<{ equipment?: unknown }>();
+    await prepareEquipmentWrite(stored?.equipment, updateData);
   }
 
   let prevLinks: IStoredSheetLinks | null = null;

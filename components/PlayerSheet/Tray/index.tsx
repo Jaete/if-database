@@ -1,7 +1,8 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
-import type { ITrayInfo } from '../types';
+import type { ITrayInfo } from '../CatalogLayer/types';
 import TrayHandles from './handles';
 
 interface IProps {
@@ -13,6 +14,8 @@ interface IProps {
   onConfirmRemoval: () => void;
   onKeep: () => void;
   onDiscardAndLeave: () => void;
+  /** Controles próprios da escolha (refino, nome próprio), sob a linha do antes e depois. */
+  controls?: ReactNode;
 }
 
 /**
@@ -28,6 +31,7 @@ const Tray = ({
   onConfirmRemoval,
   onKeep,
   onDiscardAndLeave,
+  controls,
 }: IProps) => {
   const handles = useCssHandles(TrayHandles);
 
@@ -72,6 +76,8 @@ const Tray = ({
             )}
           </p>
         )}
+
+        {!leaving && controls}
 
         {tray.changed && tray.gains.length > 0 && (
           <div className={handles.sheetCodexGains}>

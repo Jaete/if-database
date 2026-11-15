@@ -1,5 +1,19 @@
+import type { ItemSlot } from '@/db/items/item.d';
+
+/** Os pedidos de item: um espaço do equipamento, ou o inventário. */
+export type ItemRequest =
+  { kind: 'item-slot'; slot: ItemSlot } | { kind: 'inventory' };
+
 /** O que a ficha pede ao abrir a camada de escolha. */
-export type CatalogRequest =
+export type CatalogRequest = ClassicRequest | ItemRequest;
+
+export const isItemRequest = (
+  request: CatalogRequest
+): request is ItemRequest =>
+  request.kind === 'item-slot' || request.kind === 'inventory';
+
+/** Os pedidos dos catálogos de classe, raça, magia e talento. */
+export type ClassicRequest =
   | {
       kind: 'race';
       /**

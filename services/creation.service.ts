@@ -791,17 +791,9 @@ const SCALARS: Record<string, number> = {
   narrationStyle: 6000,
 };
 const MAX_FREE_SKILLS = 20;
-const EQUIPMENT_KEYS = [
-  'head',
-  'torso',
-  'legs',
-  'feet',
-  'hand',
-  'offhand',
-  'accessory1',
-  'accessory2',
-  'backpack',
-];
+// O rascunho só toca a mochila (texto). Os espaços e o inventário são da
+// staff e passam por sanitizeEquipment.
+const EQUIPMENT_KEYS = ['backpack'];
 
 const asciiFold = (text: string) =>
   text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();

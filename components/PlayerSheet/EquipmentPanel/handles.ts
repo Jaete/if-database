@@ -1,17 +1,19 @@
 const EquipmentPanelHandles = [
   'sheetEquip',
+  'sheetEquipTop',
+  'sheetEquipOwner',
+  'sheetEquipStage',
+  'sheetEquipCell',
+  'sheetEquipInline',
+  'sheetEquipReader',
   'sheetEquipBag',
   'sheetDoll',
   'sheetDollFigure',
-  'sheetEquipSlot',
-  'sheetEquipSlotName',
   'sheetPurse',
   'sheetGil',
   'sheetGilValue',
-  'sheetPack',
-  'sheetPackItem',
   'sheetCaption',
-  'sheetEmpty',
+  'sheetBagRest',
 ] as const;
 
 export default EquipmentPanelHandles;

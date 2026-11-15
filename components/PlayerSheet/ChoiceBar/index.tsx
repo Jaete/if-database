@@ -1,8 +1,8 @@
 'use client';
 
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
-import { ArrowLeftIcon } from '../../../Icons';
-import type { ICatalogScreen } from '../types';
+import { ArrowLeftIcon } from '../../Icons';
+import type { ICatalogScreen } from '../CatalogLayer/types';
 import ChoiceBarHandles from './handles';
 
 interface IProps {

@@ -195,6 +195,26 @@ async function main() {
     assert.notEqual(s.equipment.gil, 99999, 'gil só muda pela rolagem');
     assert.equal(s.level, 1);
   });
+  await test('draft ignores equipment slots: the staff copy stays', async () => {
+    const id = await blank();
+    const copy = {
+      itemId: 'a'.repeat(24),
+      snapshot: { name: 'Lâmina da staff', slots: ['hand'] },
+      refine: 2,
+    };
+    await Player.updateOne(
+      { _id: id },
+      { $set: { status: 'returned', 'equipment.hand': copy } }
+    );
+    await svc.saveDraft(
+      id,
+      { fields: { equipment: { hand: 'Espada de papel', head: 'Elmo' } } },
+      ownerActor
+    );
+    const s = await raw(id);
+    assert.equal(s.equipment.hand.snapshot.name, 'Lâmina da staff');
+    assert.equal(s.equipment.head, undefined);
+  });
   await test('draft cannot touch level, xp or status', async () => {
     const id = await blank();
     await svc.saveDraft(

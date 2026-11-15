@@ -1,6 +1,8 @@
 'use client';
 
 import CatalogLayer from './CatalogLayer';
+import { isItemRequest } from './CatalogLayer/types';
+import ItemLayer from './ItemLayer';
 import { useCatalogRequest } from './CatalogLayerContext';
 import { useCreation } from './CreationContext';
 import { useEditing } from './EditingContext';
@@ -22,6 +24,9 @@ const CatalogLayerHost = ({ inCreation = false }: IProps) => {
   const { view } = useCreation();
   if (!request || !editable) return null;
   if (!inCreation && view === 'wizard') return null;
+  if (isItemRequest(request)) {
+    return <ItemLayer request={request} onClose={close} />;
+  }
   return <CatalogLayer request={request} onClose={close} />;
 };
 

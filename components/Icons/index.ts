@@ -26,6 +26,8 @@ export { default as ShieldIcon } from './ShieldIcon';
 export { default as StarIcon } from './StarIcon';
 export { default as SunIcon } from './SunIcon';
 export { default as SyncIcon } from './SyncIcon';
+export { default as SwapIcon } from './SwapIcon';
+export { default as InfoIcon } from './InfoIcon';
 export { default as SpellbookIcon } from './SpellbookIcon';
 export { default as TableIcon } from './TableIcon';
 export { default as SwordIcon } from './SwordIcon';

@@ -203,10 +203,10 @@ const PlayerSchema = new Schema<IPlayer>(
     novelties: { type: Schema.Types.Mixed },
 
     // ── Equipamento (slots + mochila + moedas) ──
-    // Os slots são Mixed porque existem nas duas formas no banco: a string crua
-    // que este schema declarava antes, e o objeto { name, description } que a
-    // interface IEquipment descreve. readItem() (PlayerSheet/sheetData.ts) já lê
-    // as duas; tipar como String aqui descartaria a descrição dos itens-objeto.
+    // Os slots são Mixed porque existem em três formas no banco: a string crua
+    // que este schema declarava antes, o objeto { name, description } e a cópia
+    // de item do catálogo. readSlot() (lib/sheetItems.ts) lê as três; tipar
+    // como String aqui descartaria o resto.
     equipment: {
       head: { type: Schema.Types.Mixed },
       torso: { type: Schema.Types.Mixed },
@@ -217,7 +217,12 @@ const PlayerSchema = new Schema<IPlayer>(
       accessory1: { type: Schema.Types.Mixed },
       accessory2: { type: Schema.Types.Mixed },
       gil: { type: Number },
+      // O texto antigo da mochila, hoje "Anotações".
       backpack: { type: String },
+      // Linhas de inventário `{ itemId, snapshot, qty, refine?, customName? }`.
+      // Cada espaço acima, quando é de ficha nova, guarda `{ itemId, snapshot,
+      // refine, customName? }` (ver lib/sheetItems.ts).
+      inventory: { type: Schema.Types.Mixed },
     },
 
     // ── Aparência e História ──

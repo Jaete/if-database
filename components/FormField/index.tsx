@@ -15,6 +15,7 @@ interface IProps {
   required?: boolean;
   isTextarea?: boolean;
   type?: string;
+  readOnly?: boolean;
 }
 
 const FormField = ({
@@ -27,6 +28,7 @@ const FormField = ({
   required,
   isTextarea,
   type,
+  readOnly,
 }: IProps) => {
   const handles = useCssHandles(FormFieldHandles);
 
@@ -43,6 +45,7 @@ const FormField = ({
           value={value}
           onChange={onChange}
           required={required}
+          readOnly={readOnly}
         />
       ) : (
         <input
@@ -54,6 +57,7 @@ const FormField = ({
           onChange={onChange}
           onBlur={onBlur}
           required={required}
+          readOnly={readOnly}
           onWheel={
             type === 'number'
               ? (e) => (e.target as HTMLInputElement).blur()

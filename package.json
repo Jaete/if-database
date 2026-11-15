@@ -28,6 +28,8 @@
     "test:catalogs": "npx tsx __tests__/catalogPicks.test.ts",
     "test:skills": "npx tsx __tests__/skills.test.ts",
     "test:audit": "npx tsx __tests__/sheetAudit.test.ts",
+    "test:sheetitems": "npx tsx __tests__/sheetItems.test.ts",
+    "test:sheetitems:db": "npx tsx __tests__/sheetItems.db.test.ts",
     "test:audit:db": "npx tsx __tests__/sheetAudit.db.test.ts",
     "test:creation:db": "npx tsx __tests__/creation.db.test.ts",
     "test:catalogs:db": "npx tsx __tests__/catalogPicks.db.test.ts",

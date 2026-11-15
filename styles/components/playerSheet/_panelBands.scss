@@ -29,8 +29,45 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
+  // Celular: os espaços viram uma lista (cabeça aos pés), sem o boneco, e o
+  // leitor abre dentro da placa escolhida.
   .sheetDoll {
-    grid-template-columns: minmax(0, 1fr) 4.5rem minmax(0, 1fr);
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-2;
+  }
+
+  .sheetEquipCell {
+    grid-row: auto !important;
+    grid-column: auto !important;
+  }
+
+  .sheetDollFigure,
+  .sheetEquipReader {
+    display: none;
+  }
+
+  .sheetEquipInline {
+    display: block;
+  }
+
+  .sheetEquipSlot {
+    min-height: 0;
+    text-align: left;
+
+    &--right .sheetEquipSlotCap,
+    &--right .sheetEquipSlotMain {
+      flex-direction: row;
+    }
+  }
+
+  .sheetCombat {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .sheetCombatPhase {
+    grid-column: 1 / -1;
+    justify-self: start;
   }
 
   .sheetChronicle {
@@ -220,24 +257,41 @@
     @include main-xs($color-text-muted, $font-weight-regular, 1.5);
   }
 
-  // Equipment: doll and detail side by side, the bag below.
+  // Equipment: the combat line on top, doll and reader side by side (the stage,
+  // which also bounds the sticky reader), the bag below.
   .sheetEquip {
     display: grid;
-    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
-      'doll detail'
-      'bag bag';
+      'top'
+      'stage'
+      'bag';
     gap: $spacing-6 $spacing-7;
     align-items: start;
   }
 
-  .sheetEquip > .sheetDoll {
-    grid-area: doll;
+  .sheetEquipTop {
+    grid-area: top;
+  }
+
+  .sheetEquipStage {
+    grid-area: stage;
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: $spacing-6 $spacing-7;
+    align-items: start;
+    min-width: 0;
+  }
+
+  .sheetEquipStage > .sheetDoll {
     grid-template-columns: minmax(0, 1fr) 8.5rem minmax(0, 1fr);
   }
 
-  .sheetEquip > .sheetDetail {
-    grid-area: detail;
+  // The reader follows the pointer while the list scrolls.
+  .sheetEquipReader {
+    position: sticky;
+    top: 0;
+    min-width: 0;
   }
 
   .sheetEquipBag {
@@ -250,7 +304,7 @@
   }
 
   .sheetEquipSlot {
-    min-height: $spacing-15;
+    min-height: $spacing-20;
   }
 
   .sheetPack {
@@ -318,11 +372,14 @@
   }
 
   .sheetEquip {
-    grid-template-columns:
-      minmax(0, 1.3fr)
-      minmax(0, 1fr)
-      minmax(0, 1fr);
-    grid-template-areas: 'doll detail bag';
+    grid-template-columns: minmax(0, 2.3fr) minmax(0, 1fr);
+    grid-template-areas:
+      'top top'
+      'stage bag';
+  }
+
+  .sheetEquipStage {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
   }
 
   .sheetPurse,

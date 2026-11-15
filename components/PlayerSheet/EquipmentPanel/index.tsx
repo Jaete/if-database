@@ -1,109 +1,141 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import type { IPublicPlayer } from '@/db/players/publicFields';
 import { useCssHandles } from '@/hooks/useCssHandles';
+import { readSlot, SHEET_SLOTS } from '@/lib/sheetItems';
 import { PaperDollIcon } from '../../Icons';
 import Block from '../Block';
-import DetailCard from '../DetailCard';
-import {
-  DASH,
-  EQUIPMENT_SLOTS,
-  formatNumber,
-  readItem,
-  splitBackpack,
-} from '../sheetData';
-import EquipmentPanelHandles from './handles';
-import { useEditing } from '../EditingContext';
 import EditableText from '../EditableText';
+import { DASH, formatNumber } from '../sheetData';
+import CombatLine from './CombatLine';
+import CopyEditor from './CopyEditor';
+import Inventory from './Inventory';
+import Notes from './Notes';
+import SlotPlate from './SlotPlate';
+import SlotReader from './SlotReader';
+import { useEquipmentPanel } from './useEquipmentPanel';
+import { useEditing } from '../EditingContext';
+import EquipmentPanelHandles from './handles';
 
 interface IProps {
   player: IPublicPlayer;
 }
 
+// No celular a lista segue o corpo (cabeça aos pés) e os acessórios vão ao fim.
+const NARROW_ORDER = [
+  'head',
+  'torso',
+  'hand',
+  'offhand',
+  'legs',
+  'feet',
+  'accessory1',
+  'accessory2',
+];
+
+/**
+ * O painel de equipamento: os 8 espaços em volta do boneco, o leitor do item
+ * ao lado (que acompanha o mouse e o foco, e tranca no clique), a bolsa com o
+ * inventário e as Anotações. Em edição, só a staff mexe: tudo cai no rascunho
+ * e a SaveBar grava.
+ */
 const EquipmentPanel = ({ player }: IProps) => {
   const handles = useCssHandles(EquipmentPanelHandles);
-  const { editable } = useEditing();
-  const detailId = useId();
-  const [selected, setSelected] = useState(0);
+  const panel = useEquipmentPanel(player);
+  const { value } = useEditing();
+  const readerId = useId();
+  const inlineId = useId();
 
-  const equipment = player.equipment;
-  const slot = EQUIPMENT_SLOTS[selected];
-  const item = readItem(equipment?.[slot.key]);
-  const pack = splitBackpack(equipment?.backpack);
+  const { editable, slots } = panel;
+  const gil = value('equipment.gil');
+  const hand = readSlot(slots.hand);
 
-  // Os slots existem no banco como string crua OU como objeto { name,
-  // description }. Escrever uma string por cima de um objeto apagaria a
-  // descrição, então o caminho editado depende da forma que já está lá.
-  const slotPath = (key: string) => {
-    const raw = equipment?.[key as keyof typeof equipment];
-    return raw && typeof raw === 'object'
-      ? `equipment.${key}.name`
-      : `equipment.${key}`;
+  const readerFor = (slot: (typeof SHEET_SLOTS)[number]['key'], id: string) => {
+    const read = readSlot(slots[slot]);
+    const occupiedBy =
+      slot === 'offhand' && read.kind === 'empty' ? panel.holder : null;
+    return (
+      <SlotReader
+        id={id}
+        slot={slot}
+        read={read}
+        occupiedBy={occupiedBy}
+        gone={read.kind === 'copy' && panel.gone.has(read.copy.itemId)}
+        editable={editable}
+        locked={panel.locked === slot}
+        onUnlock={panel.unlock}
+        onPick={panel.openPicker}
+        onEdit={panel.openCopyEdit}
+        onRemoveLegacy={panel.removeLegacy}
+      />
+    );
   };
+
+  const editing = panel.copyEdit;
+  const editingRead = editing ? readSlot(slots[editing.slot]) : null;
 
   return (
     <div className={handles.sheetEquip}>
-      <div className={handles.sheetDoll} data-listnav>
-        {EQUIPMENT_SLOTS.map((s, i) => {
-          const it = readItem(equipment?.[s.key]);
-          const isRight = i % 2 === 1;
-          const className = `${handles.sheetEquipSlot}${
-            isRight ? ` ${handles.sheetEquipSlot}--right` : ''
-          }${it ? '' : ` ${handles.sheetEquipSlot}--empty`}`;
-          const gridRow = Math.floor(i / 2) + 1;
-
-          // Em edição o slot deixa de ser <button>: um input dentro de um botão
-          // é HTML inválido, e o onFocus/onMouseEnter do botão roubaria a
-          // seleção assim que o campo recebesse foco.
-          if (editable) {
-            return (
-              <div key={s.key} className={className} style={{ gridRow }}>
-                <span className={handles.sheetCaption}>{s.label}</span>
-                <span className={handles.sheetEquipSlotName}>
-                  <EditableText
-                    path={slotPath(s.key)}
-                    label={s.label}
-                    placeholder="Vazio"
-                  >
-                    {it ? it.name : 'Vazio'}
-                  </EditableText>
-                </span>
-              </div>
-            );
-          }
-
-          return (
-            <button
-              key={s.key}
-              type="button"
-              className={className}
-              style={{ gridRow }}
-              data-opt
-              aria-pressed={i === selected}
-              aria-controls={detailId}
-              onFocus={() => setSelected(i)}
-              onMouseEnter={() => setSelected(i)}
-              onClick={() => setSelected(i)}
-            >
-              <span className={handles.sheetCaption}>{s.label}</span>
-              <span className={handles.sheetEquipSlotName}>
-                {it ? it.name : 'Vazio'}
-              </span>
-            </button>
-          );
-        })}
-        <div className={handles.sheetDollFigure} aria-hidden="true">
-          <PaperDollIcon activeSlot={slot.key} />
-        </div>
+      <div className={handles.sheetEquipTop}>
+        {panel.isOwner && (
+          <p className={handles.sheetEquipOwner}>
+            Para equipar ou mexer no inventário, fale com a staff.
+          </p>
+        )}
+        <CombatLine ac={value('combat.ac.value')} hand={hand} />
       </div>
 
-      <DetailCard
-        id={detailId}
-        kicker={slot.label}
-        title={item ? item.name : 'Espaço vazio'}
-        text={item ? item.description : 'Nenhum item equipado neste espaço.'}
-      />
+      <div className={handles.sheetEquipStage}>
+        <div className={handles.sheetDoll} data-listnav>
+          {SHEET_SLOTS.map((s, i) => {
+            const read = readSlot(slots[s.key]);
+            const occupiedBy =
+              s.key === 'offhand' && read.kind === 'empty'
+                ? panel.holder
+                : null;
+            return (
+              <div
+                key={s.key}
+                className={handles.sheetEquipCell}
+                style={{
+                  gridRow: Math.floor(i / 2) + 1,
+                  gridColumn: i % 2 === 1 ? 3 : 1,
+                  order: NARROW_ORDER.indexOf(s.key),
+                }}
+              >
+                <SlotPlate
+                  label={s.label}
+                  read={read}
+                  occupiedBy={occupiedBy}
+                  gone={
+                    read.kind === 'copy' && panel.gone.has(read.copy.itemId)
+                  }
+                  current={panel.shown === s.key}
+                  locked={panel.locked === s.key}
+                  right={i % 2 === 1}
+                  readerId={readerId}
+                  editable={editable}
+                  onHover={() => panel.hover(s.key)}
+                  onToggleLock={() => panel.toggleLock(s.key)}
+                />
+                {panel.shown === s.key && (
+                  <div className={handles.sheetEquipInline}>
+                    {readerFor(s.key, `${inlineId}-${s.key}`)}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          <div className={handles.sheetDollFigure} aria-hidden="true">
+            <PaperDollIcon activeSlot={panel.shown} />
+          </div>
+        </div>
+
+        <div className={handles.sheetEquipReader}>
+          {readerFor(panel.shown, readerId)}
+        </div>
+      </div>
 
       <div className={handles.sheetEquipBag}>
         <Block title="Bolsa">
@@ -112,43 +144,56 @@ const EquipmentPanel = ({ player }: IProps) => {
               <span className={handles.sheetCaption}>Gil</span>
               <b className={handles.sheetGilValue}>
                 <EditableText path="equipment.gil" label="Gil" as="number">
-                  {equipment?.gil !== undefined
-                    ? formatNumber(equipment.gil)
-                    : DASH}
+                  {typeof gil === 'number' ? formatNumber(gil) : DASH}
                 </EditableText>
               </b>
             </div>
-            <div>
-              <span className={handles.sheetCaption}>
-                Mochila · {pack.length} {pack.length === 1 ? 'item' : 'itens'}
-              </span>
-              {/* A mochila é um texto só, separado por ";" ou quebra de linha —
-                por isso edita como textarea e não como lista. */}
-              <EditableText
-                path="equipment.backpack"
-                label="Mochila"
-                as="multiline"
-                placeholder="Mochila vazia"
-              >
-                {pack.length > 0 ? (
-                  <ul className={handles.sheetPack}>
-                    {pack.map((entry, i) => (
-                      <li
-                        key={`${entry}:${i}`}
-                        className={handles.sheetPackItem}
-                      >
-                        {entry}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className={handles.sheetEmpty}>Mochila vazia.</p>
-                )}
-              </EditableText>
+            <div className={handles.sheetBagRest}>
+              <Inventory
+                lines={panel.inventory}
+                saved={panel.saved}
+                gone={panel.gone}
+                editable={editable}
+                hasNotes={panel.backpack.trim().length > 0}
+                onQty={panel.setQty}
+                onUndo={panel.undoOut}
+                onAdd={panel.openInventoryPicker}
+              />
+              <Notes
+                text={panel.backpack}
+                inventory={panel.inventory}
+                onConvert={(lines, notes) => {
+                  panel.writeInventory(lines);
+                  panel.setNotes(notes);
+                }}
+              />
             </div>
           </div>
         </Block>
       </div>
+
+      {editable && editing && editingRead?.kind === 'copy' && (
+        <CopyEditor
+          key={`${editing.slot}:${editing.remove}`}
+          slot={editing.slot}
+          copy={editingRead.copy}
+          gone={panel.gone.has(editingRead.copy.itemId)}
+          startRemoving={editing.remove}
+          onApply={(next) => {
+            panel.editCopy(editing.slot, next);
+            panel.closeCopyEdit();
+          }}
+          onRemove={(keep) => {
+            panel.clearSlot(editing.slot, keep);
+            panel.closeCopyEdit();
+          }}
+          onSwap={() => {
+            panel.closeCopyEdit();
+            panel.openPicker(editing.slot);
+          }}
+          onClose={panel.closeCopyEdit}
+        />
+      )}
     </div>
   );
 };

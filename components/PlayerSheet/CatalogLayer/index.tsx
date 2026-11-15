@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
-import type { CatalogRequest } from './types';
+import { useId, useState } from 'react';
+import type { ClassicRequest } from './types';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import ClassData from '../../ClassData';
 import ClassGrid from '../../ClassGrid';
@@ -9,14 +9,15 @@ import RaceData from '../../RaceData';
 import RaceGrid from '../../RaceGrid';
 import SpellGrid from '../../SpellGrid';
 import TalentGrid from '../../TalentGrid';
-import ChoiceBar from './ChoiceBar';
-import Tray from './Tray';
+import ChoiceBar from '../ChoiceBar';
+import Tray from '../Tray';
 import { useCatalogLayerState } from './useCatalogLayer';
+import { useLayerFrame } from './useLayerFrame';
 import CatalogLayerHandles from './handles';
 import '@/styles/components/sheetCodex.scss';
 
 interface IProps {
-  request: CatalogRequest;
+  request: ClassicRequest;
   onClose: () => void;
 }
 
@@ -34,7 +35,6 @@ const CatalogLayer = ({ request, onClose }: IProps) => {
   const state = useCatalogLayerState(request, onClose);
   const { stack, tray } = state;
   const [leaving, setLeaving] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
   const labelId = useId();
 
   const leave = () => (tray.changed ? setLeaving(true) : onClose());
@@ -43,42 +43,8 @@ const CatalogLayer = ({ request, onClose }: IProps) => {
     else leave();
   };
 
-  // O foco entra na camada e volta para a ficha ao sair. O Esc volta uma tela.
-  const backRef = useRef(back);
-  useEffect(() => {
-    backRef.current = back;
-  });
-  useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
-    const root = rootRef.current;
-    root?.focus({ preventScroll: true });
-    // Armadilha de foco: o resto da ficha (menu, painel, cabeçalho) fica inerte
-    // enquanto a camada está aberta, e volta ao fechar.
-    const inerted = Array.from(root?.parentElement?.children ?? []).filter(
-      (el): el is HTMLElement => el !== root && el instanceof HTMLElement
-    );
-    for (const el of inerted) {
-      el.inert = true;
-      el.setAttribute('aria-hidden', 'true');
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return;
-      // Um modal ou um detalhe do próprio catálogo (a roda da classe, um
-      // aviso) fica com o Esc.
-      if (document.querySelector('.modal--open')) return;
-      event.preventDefault();
-      backRef.current();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown);
-      for (const el of inerted) {
-        el.inert = false;
-        el.removeAttribute('aria-hidden');
-      }
-      opener?.focus?.({ preventScroll: true });
-    };
-  }, []);
+  // O foco entra na camada, o resto da ficha fica inerte e o Esc volta uma tela.
+  const rootRef = useLayerFrame(back);
 
   const renderBody = () => {
     if (state.failed) {

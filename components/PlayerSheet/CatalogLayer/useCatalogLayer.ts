@@ -31,7 +31,7 @@ import { useEditing } from '../EditingContext';
 import { talentProgress } from '../sheetData';
 import { talentSlotsOf } from '@/services/talentSlots';
 import { REFS_PATH } from '../SpellsPanel/useSpellsPanel';
-import type { CatalogRequest, ICatalogScreen, ITrayInfo } from './types';
+import type { ClassicRequest, ICatalogScreen, ITrayInfo } from './types';
 import { sheetSounds } from '@/lib/sheetSounds';
 
 const fetchJson = async <T>(url: string): Promise<T> => {
@@ -46,7 +46,7 @@ interface IClassPick {
   slug: string;
 }
 
-const TITLE: Record<CatalogRequest['kind'], string> = {
+const TITLE: Record<ClassicRequest['kind'], string> = {
   race: 'Raça',
   class: 'Classe',
   archetype: 'Arquétipo',
@@ -62,7 +62,7 @@ const TITLE: Record<CatalogRequest['kind'], string> = {
  * e a SaveBar continua sendo o único salvamento.
  */
 export const useCatalogLayerState = (
-  request: CatalogRequest,
+  request: ClassicRequest,
   onClose: () => void
 ) => {
   const { value, read, objects, setField, isDirtyUnder } = useEditing();

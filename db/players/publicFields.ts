@@ -69,14 +69,14 @@ export const PLAYER_PUBLIC_FIELDS = [
   'updatedAt',
 ] as const;
 
-// `lineage` e `talentSlots` não estão na lista de propósito: são derivados na
+// `lineage`, `talentSlots` e `itemsGone` não estão na lista de propósito: são derivados na
 // leitura (services/player.service.ts), então não são projetados do banco e
 // também não são graváveis.
 export type IPublicPlayer = Pick<
   IPlayer,
   (typeof PLAYER_PUBLIC_FIELDS)[number]
 > &
-  Pick<IPlayer, 'lineage' | 'talentSlots'>;
+  Pick<IPlayer, 'lineage' | 'talentSlots' | 'itemsGone'>;
 
 // Campos que a edição embutida pode gravar: a projeção pública menos as chaves
 // e a trilha de procedência. `_id` e `slug` identificam o documento, e o bloco

@@ -6,6 +6,15 @@
 // vai a público: o que ele decide aparece nos campos da ficha. As observações da
 // revisão (`review`) viram só "Observações enviadas", nunca o texto.
 
+import {
+  SHEET_SLOTS,
+  copyLabel,
+  describeSlot,
+  lineKey,
+  readInventory,
+  type IInventoryLine,
+} from './sheetItems';
+
 export interface IChange {
   path: string;
   label: string;
@@ -69,7 +78,7 @@ export const FIELD_LABELS: Record<string, string> = {
 /** Rótulos mais finos para alguns caminhos. */
 const PATH_LABELS: [RegExp, string][] = [
   [/^equipment\.gil$/, 'Gil'],
-  [/^equipment\.backpack$/, 'Mochila'],
+  [/^equipment\.backpack$/, 'Anotações'],
   [/^equipment\.(\w+)$/, 'Equipamento'],
   [/^combat\.hp/, 'Vida'],
   [/^combat\.speed/, 'Deslocamento'],
@@ -135,8 +144,66 @@ const keyOf = (item: unknown): string | null => {
   return null;
 };
 
+const qtyText = (line: IInventoryLine | undefined) =>
+  line ? `×${line.qty}` : null;
+
+/**
+ * O equipamento lido como a mesa o lê: um espaço vira uma linha ("Equipamento
+ * · Mão principal": Killer Bow +2 → Long Sword), uma linha do inventário vira
+ * o nome e a quantidade ("Inventário · Potion": ×2 → ×3). O retrato da cópia
+ * nunca aparece campo a campo. O resto (gil, anotações) segue o diff comum.
+ */
+function walkEquipment(before: unknown, after: unknown, out: IChange[]) {
+  const b = isObject(before) ? before : {};
+  const a = isObject(after) ? after : {};
+
+  for (const { key, label } of SHEET_SLOTS) {
+    const was = describeSlot(b[key]);
+    const now = describeSlot(a[key]);
+    if (was === now) continue;
+    out.push({
+      path: `equipment.${key}`,
+      label: `Equipamento · ${label}`,
+      before: was,
+      after: now,
+    });
+  }
+
+  const wasLines = new Map(
+    readInventory(b.inventory).map((l) => [lineKey(l), l])
+  );
+  const nowLines = new Map(
+    readInventory(a.inventory).map((l) => [lineKey(l), l])
+  );
+  for (const key of new Set([...wasLines.keys(), ...nowLines.keys()])) {
+    const was = wasLines.get(key);
+    const now = nowLines.get(key);
+    if (was?.qty === now?.qty) continue;
+    const line = (now ?? was) as IInventoryLine;
+    out.push({
+      path: `equipment.inventory[${key}]`,
+      label: `Inventário · ${copyLabel(line)}`,
+      before: qtyText(was),
+      after: qtyText(now),
+    });
+  }
+
+  const SPECIAL = new Set<string>([
+    ...SHEET_SLOTS.map((s) => s.key),
+    'inventory',
+  ]);
+  for (const key of new Set([...Object.keys(b), ...Object.keys(a)])) {
+    if (SPECIAL.has(key)) continue;
+    walk(`equipment.${key}`, b[key], a[key], out);
+  }
+}
+
 function walk(path: string, before: unknown, after: unknown, out: IChange[]) {
   if (same(before, after)) return;
+  if (path === 'equipment') {
+    walkEquipment(before, after, out);
+    return;
+  }
   if (isObject(before) || isObject(after)) {
     const b = isObject(before) ? before : {};
     const a = isObject(after) ? after : {};

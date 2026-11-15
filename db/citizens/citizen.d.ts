@@ -1,6 +1,12 @@
 import ICreature from '../creatures/creatures';
-// Um espaço do equipamento: texto cru ou { name, description } (ver db/players).
-type IItem = string | { name?: string; description?: string };
+import type {
+  IInventoryLine,
+  ILegacyItem,
+  ISlotCopy,
+} from '../../lib/sheetItems';
+// Um espaço do equipamento: a cópia de um item do catálogo (ficha nova) ou o
+// texto cru / { name, description } das fichas antigas (ver lib/sheetItems.ts).
+type IItem = ISlotCopy | ILegacyItem;
 
 // ============================================================
 // Atributos com Breakdown (Valor / +Raça / +Classe / Total / Mod)
@@ -150,7 +156,10 @@ export interface IEquipment {
   accessory1?: IItem;
   accessory2?: IItem;
   gil?: number;
+  // O texto antigo da mochila; na tela é "Anotações".
   backpack?: string;
+  // O inventário de itens do catálogo (só fichas de jogador).
+  inventory?: IInventoryLine[];
 }
 
 // ============================================================
@@ -415,6 +424,11 @@ export default interface ICitizen extends ICreature {
 
   // ── Equipamento (slots + mochila + moedas) ──
   equipment?: IEquipment;
+  /**
+   * Derivado na leitura: os `itemId` de cópias da ficha que já não estão no
+   * catálogo (a cópia continua completa; é só a marca "fora do catálogo").
+   */
+  itemsGone?: string[];
 
   // ── Aparência e História ──
   appearance?: string;
