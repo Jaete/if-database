@@ -1424,7 +1424,8 @@ $radiance: with-alpha($color-accent-line, 0.28);
 }
 
 .luChoiceGlyph {
-  grid-row: span 3;
+  grid-column: 1;
+  grid-row: 1 / span 4;
   width: 2.75rem;
   height: 2.75rem;
   display: grid;
@@ -1439,6 +1440,15 @@ $radiance: with-alpha($color-accent-line, 0.28);
   .luChoice[aria-disabled='true'] & {
     opacity: 0.55;
   }
+}
+
+.luChoiceName,
+.luChoiceDesc,
+.luChoiceTags,
+.luChoiceReq {
+  // Todo o texto fica na coluna larga; sem isso, a linha do requisito caía
+  // na coluna estreita do glifo.
+  grid-column: 2;
 }
 
 .luChoiceName {
@@ -1465,7 +1475,13 @@ $radiance: with-alpha($color-accent-line, 0.28);
 }
 
 .luChoiceReq {
-  @include main-xs($color-warning, $font-weight-regular);
+  justify-self: start;
+  max-width: 100%;
+  padding: 0.125rem $spacing-2;
+  border: 1px solid $warning-border;
+  border-radius: $radius-sm;
+  background: $warning-bg;
+  @include main-xs($color-warning, $font-weight-medium, 1.4);
 }
 
 .luChoiceTick {
