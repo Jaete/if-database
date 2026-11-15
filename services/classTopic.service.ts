@@ -133,6 +133,7 @@ const EXACT_SECTION_MARKERS = new Set(['caracteristicas', 'caracteristica']);
 const PROSE_LABELS = new Set([
   'descricao',
   'beneficio',
+  'beneficios',
   'normal',
   'especial',
   'pre-requisito',
@@ -244,8 +245,25 @@ export function classPostBodies(html: string): string[] {
 }
 
 /** HTML → linhas, com o negrito marcado nas duas pontas. */
+/**
+ * Promove a negrito o nome de talento escrito em itálico.
+ *
+ * O tópico do mago do tempo escreve metade dos talentos como
+ * "<i>Acelerar</i>*" em vez de negrito. Sem negrito o nome não abria bloco, e
+ * o primeiro negrito que aparecia — o rótulo "Pré-requisitos:" — virava o
+ * nome do talento. A âncora é a linha seguinte ser "Pré-requisito(s):", que é
+ * o que separa um nome de um itálico qualquer dentro de prosa.
+ */
+export function boldItalicTalentNames(html: string): string {
+  return html.replace(
+    /<i>([^<>]{1,70})<\/i>(\s*\*)?(\s*<br\s*\/?>\s*)(?=<(?:strong|b)\b[^>]*>\s*Pr(?:é|&eacute;|e)-?requisitos?)/gi,
+    (_m, name: string, star = '', br: string) =>
+      `<strong>${name}${star.trim()}</strong>${br}`
+  );
+}
+
 export function classTopicLines(html: string): string[] {
-  const withBreaks = html
+  const withBreaks = boldItalicTalentNames(html)
     // As fronteiras do spoiler são sinal, não ruído: no bloco de arquétipos é
     // o que separa o NOME do arquétipo (fora) das características que ele
     // concede (dentro).
