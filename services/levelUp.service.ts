@@ -43,7 +43,7 @@ import {
   type IPlanTalent,
   type ISealChoices,
 } from '../lib/levelUp';
-import { optionRequiredLevel } from '../lib/talentRequirement';
+import { buildKnownTalentNames, talentLockReasons } from '../lib/talentLock';
 import { talentScheduleOf } from './talentSlots';
 import { getTalentOptions } from './talent.service';
 import { assertSpellLimits } from './playerSheetLinks.service';
@@ -540,10 +540,17 @@ async function buildPlanFor(
     const options = await getTalentOptions(String(klass._id));
     const taken = new Map<string, number>();
     for (const t of snap.talents) taken.set(t.key, (taken.get(t.key) ?? 0) + 1);
+    const known = buildKnownTalentNames(options.map((o) => o.name));
+    const owned = snap.talents.map((t) => t.name);
     for (const o of options) {
-      const missing: string[] = [];
-      // Nível exigido acima do que a ficha terá neste level up: nem aparece.
-      if (optionRequiredLevel(o, klass.name) > level) continue;
+      // Pré-requisito de nível ou de talento não cumprido: aparece, travado,
+      // com o motivo. A staff sela pelo mesmo plano e vê o mesmo travamento.
+      const missing = talentLockReasons(o, {
+        level,
+        className: klass.name,
+        known,
+        owned,
+      });
       if (!o.stackable && taken.has(o.key)) missing.push('já escolhido');
       talentOptions.push({
         stackable: !!o.stackable,
@@ -875,6 +882,10 @@ export function canonicalizeChoices(
   if (!isRecord(raw)) return { error: 'Escolhas inválidas.' };
   const c = raw;
   const bad = (error: string): CanonResult => ({ error });
+  // Nível e talento exigidos travam a jogadora; a staff pode tudo, menos
+  // repetir o que não se repete.
+  const pickable = (t: ILevelPlan['talentOptions'][number]) =>
+    t.ok || (actor.isStaff && !t.missing.includes('já escolhido'));
 
   // Característica: uma opção por concessão com escolha (nenhuma, sem elas).
   const features = asArray<unknown>(c.features);
@@ -931,7 +942,7 @@ export function canonicalizeChoices(
   // Talentos só da classe: únicos, salvo os que se repetem.
   const classKeys = asArray<unknown>(c.classTalentKeys);
   const classOptions = plan.talentOptions.filter(
-    (t) => t.scope === 'class' && t.ok
+    (t) => t.scope === 'class' && pickable(t)
   );
   const classWant = classOptions.length > 0 ? plan.classTalentSlots : 0;
   if (classKeys.length !== classWant) {
@@ -973,7 +984,7 @@ export function canonicalizeChoices(
       milestone = { use: 'attribute', points };
     } else if (m.use === 'talent') {
       const t = plan.talentOptions.find((x) => x.key === m.talentKey);
-      if (!t || !t.ok) {
+      if (!t || !pickable(t)) {
         return bad('Talento do marco inválido ou com requisito pendente.');
       }
       if ((classKeys as string[]).includes(t.key) && !t.stackable) {

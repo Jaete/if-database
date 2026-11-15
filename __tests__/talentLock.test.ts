@@ -1,0 +1,185 @@
+/**
+ * Pré-requisito de talento: nomes exigidos, "X ou Y" e o que trava. Puro, sem
+ * banco: `npm run test:talents`. As frases são as reais dos tópicos do fórum.
+ */
+import assert from 'node:assert/strict';
+import {
+  buildKnownTalentNames,
+  parseTalentRequirement,
+  talentLockReasons,
+  talentNameKey,
+} from '../lib/talentLock';
+
+let failed = 0;
+const test = (name: string, fn: () => void) => {
+  try {
+    fn();
+    console.log(`  ok  ${name}`);
+  } catch (e) {
+    failed += 1;
+    console.error(`FAIL  ${name}\n`, e);
+  }
+};
+
+const known = buildKnownTalentNames([
+  'Pontaria: Saque Rápido',
+  'Tiro à Queima-Roupa',
+  'Combate em Falange',
+  'Apoio de Lança',
+  'Foco em Magia',
+  'Foco Elemental',
+  'Foco em Luz',
+  'Foco em Trevas',
+  'Ira Divina',
+  'Julgamento Divino',
+  'Provocar',
+  'Antagonizar',
+]);
+const parse = (text: string, cls: string[] = ['Atirador']) =>
+  parseTalentRequirement(text, known, cls);
+
+test('o nome casa sem acento, sem caixa e no plural', () => {
+  assert.equal(
+    talentNameKey('Tiro à Queima-Roupa'),
+    talentNameKey('tiro a queima roupa')
+  );
+  assert.equal(
+    talentNameKey('Combate em Falange'),
+    talentNameKey('combates em falanges')
+  );
+  assert.equal(
+    talentNameKey('Foco Elemental (Terra)'),
+    talentNameKey('Foco Elemental')
+  );
+});
+test('"talento X" resolve; "Pontaria: X" é citado só por "X"', () => {
+  assert.deepEqual(parse('talento Saque Rápido').groups, [
+    ['Pontaria: Saque Rápido'],
+  ]);
+  assert.deepEqual(parse('Talento Tiro à Queima Roupa').groups, [
+    ['Tiro à Queima-Roupa'],
+  ]);
+});
+test('"talentos X e Y" pede os dois', () => {
+  assert.deepEqual(
+    parse('talentos Combate em Falange e Apoio de Lança').groups,
+    [['Combate em Falange'], ['Apoio de Lança']]
+  );
+  assert.deepEqual(
+    parse(
+      'habilidade de classe Fé, talentos de fé Ira Divina e Julgamento Divino'
+    ).groups,
+    [['Ira Divina'], ['Julgamento Divino']]
+  );
+});
+test('"X ou Y" vale com qualquer um', () => {
+  assert.deepEqual(parse('talento Ira Divina ou Julgamento Divino').groups, [
+    ['Ira Divina', 'Julgamento Divino'],
+  ]);
+  assert.deepEqual(
+    parse('Foco em Magia, Foco Elemental, Foco em Luz ou Foco em Trevas')
+      .groups,
+    [['Foco em Magia', 'Foco Elemental', 'Foco em Luz', 'Foco em Trevas']]
+  );
+});
+test('qualificador antes do nome é ignorado', () => {
+  assert.deepEqual(parse('talento de artilharia Saque Rápido').groups, [
+    ['Pontaria: Saque Rápido'],
+  ]);
+  assert.deepEqual(parse('Atirador 8, talento Saque Rápido').groups, [
+    ['Pontaria: Saque Rápido'],
+  ]);
+});
+test('nível, atributo e perícia não são talento', () => {
+  const r = parse(
+    'Atirador 8, Destreza 13, 5 graduações em Intimidar, talento Antagonizar'
+  );
+  assert.deepEqual(r.groups, [['Antagonizar']]);
+  assert.deepEqual(r.level, ['Atirador 8']);
+  assert.deepEqual(r.other, ['Destreza 13', '5 graduações em Intimidar']);
+});
+test('talento ou característica: só informa (a ficha não vê a outra origem)', () => {
+  const r = parse('Talento ou característica Provocar');
+  assert.deepEqual(r.groups, []);
+  assert.equal(r.other.length, 1);
+});
+test('talento que não existe em lugar nenhum não trava: fica como não resolvido', () => {
+  const r = parse('talento Usar Arma Finesse');
+  assert.deepEqual(r.groups, []);
+  assert.deepEqual(r.unresolved, ['talento Usar Arma Finesse']);
+});
+
+const ctx = (level: number, owned: string[] = []) => ({
+  level,
+  className: 'Atirador',
+  known,
+  owned,
+});
+test('nível de classe acima trava e diz qual', () => {
+  assert.deepEqual(
+    talentLockReasons(
+      { name: 'X', prerequisites: 'Atirador 8', requiredLevel: 8 },
+      ctx(3)
+    ),
+    ['Atirador 8']
+  );
+  assert.deepEqual(
+    talentLockReasons(
+      { name: 'X', prerequisites: 'Atirador 8', requiredLevel: 8 },
+      ctx(8)
+    ),
+    []
+  );
+});
+test('"Nível N" genérico diz nível', () => {
+  assert.deepEqual(
+    talentLockReasons({ name: 'X', prerequisites: 'Nível 5' }, ctx(3)),
+    ['nível 5']
+  );
+});
+test('talento exigido: travado sem ele, livre com ele', () => {
+  const option = {
+    name: 'Disparo Reflexivo',
+    prerequisites: 'talento Saque Rápido',
+  };
+  assert.deepEqual(talentLockReasons(option, ctx(2)), [
+    'talento Pontaria: Saque Rápido',
+  ]);
+  assert.deepEqual(
+    talentLockReasons(option, ctx(2, ['Pontaria: Saque Rápido'])),
+    []
+  );
+});
+test('"X ou Y": qualquer um destrava; senão o motivo lista os dois', () => {
+  const option = {
+    name: 'Z',
+    prerequisites: 'talento Ira Divina ou Julgamento Divino',
+  };
+  assert.deepEqual(talentLockReasons(option, ctx(2)), [
+    'um destes talentos: Ira Divina ou Julgamento Divino',
+  ]);
+  assert.deepEqual(
+    talentLockReasons(option, ctx(2, ['julgamento divino'])),
+    []
+  );
+});
+test('atributo e perícia não travam', () => {
+  assert.deepEqual(
+    talentLockReasons(
+      { name: 'Z', prerequisites: 'Destreza 13, Intimidar' },
+      ctx(1)
+    ),
+    []
+  );
+});
+test('um talento não se exige a si mesmo', () => {
+  assert.deepEqual(
+    talentLockReasons(
+      { name: 'Provocar', prerequisites: 'talento Provocar' },
+      ctx(1)
+    ),
+    []
+  );
+});
+
+if (failed > 0) process.exit(1);

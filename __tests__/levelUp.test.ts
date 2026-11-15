@@ -272,6 +272,26 @@ async function canonical() {
         )
     );
   });
+  await test('talento travado por nível ou talento: a jogadora é recusada, a staff passa', () => {
+    const locked = {
+      ...talent('a'),
+      ok: false,
+      missing: ['talento Saque Rápido'],
+    };
+    const plan = basePlan({
+      classTalentSlots: 1,
+      talentOptions: [locked, talent('b')],
+    });
+    const pick = { classTalentKeys: ['a'], hp: { mode: 'fixed' } };
+    assert.ok('error' in canonicalizeChoices(plan, pick, owner));
+    assert.ok('choices' in canonicalizeChoices(plan, pick, admin));
+    // Repetir o que não se repete a staff também não pode.
+    const dup = basePlan({
+      classTalentSlots: 1,
+      talentOptions: [{ ...locked, missing: ['já escolhido'] }],
+    });
+    assert.ok('error' in canonicalizeChoices(dup, pick, admin));
+  });
   await test('o talento do marco não repete um já escolhido na vaga da classe', () => {
     const plan = basePlan({
       classTalentSlots: 1,

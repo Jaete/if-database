@@ -144,7 +144,7 @@ export async function staffEditSheet(
   const before = await rawSheet(id);
   let updated;
   try {
-    updated = await updatePlayerById(id, data);
+    updated = await updatePlayerById(id, data, { isStaff: true });
   } catch (error) {
     if (error instanceof PlayerSheetError) {
       throw new SheetEditError(

@@ -358,7 +358,7 @@ export async function updatePlayer(
     .select('_id')
     .lean<{ _id: unknown }>();
   const before = found ? await rawSheet(found._id) : null;
-  const result = await updatePlayerWrite(slug, incoming);
+  const result = await updatePlayerWrite(slug, incoming, actor?.isStaff);
   if (found && result.success) {
     await recordAudit(
       found._id,
@@ -371,7 +371,11 @@ export async function updatePlayer(
   return result;
 }
 
-async function updatePlayerWrite(slug: string, incoming: Partial<IPlayer>) {
+async function updatePlayerWrite(
+  slug: string,
+  incoming: Partial<IPlayer>,
+  isStaff = false
+) {
   const updateData = stripProgression(incoming);
   // O editor do app lê a ficha crua e não vê as características da classe, mas
   // a limpeza vale pelos dois caminhos de escrita: uma entrada de classe que
@@ -419,7 +423,13 @@ async function updatePlayerWrite(slug: string, incoming: Partial<IPlayer>) {
     const stored = await PlayerModel.findOne({ slug })
       .select(LINK_FIELDS)
       .lean<IStoredSheetLinks>();
-    await prepareSheetLinksWrite(stored, updateData as Record<string, unknown>);
+    await prepareSheetLinksWrite(
+      stored,
+      updateData as Record<string, unknown>,
+      {
+        isStaff,
+      }
+    );
     const casting = updateData.playerSpellcasting as
       { spellRefs?: unknown } | undefined;
     if (casting && 'spellRefs' in casting) {
@@ -454,6 +464,8 @@ export interface IUpdateByIdOptions {
   where?: Record<string, unknown>;
   set?: Record<string, unknown>;
   push?: Record<string, unknown>;
+  /** Poder de staff nesta escrita: libera talento travado por pré-requisito. */
+  isStaff?: boolean;
   /** O que desfazer, além dos vínculos, se a guarda da raça/classe única perder. */
   revert?: { set?: Record<string, unknown>; pull?: Record<string, unknown> };
 }
@@ -507,7 +519,9 @@ export async function updatePlayerById(
     prevLinks = await PlayerModel.findById(id)
       .select(LINK_FIELDS)
       .lean<IStoredSheetLinks>();
-    await prepareSheetLinksWrite(prevLinks, updateData);
+    await prepareSheetLinksWrite(prevLinks, updateData, {
+      isStaff: options.isStaff,
+    });
   }
 
   if ('playerSpellcasting' in updateData) {

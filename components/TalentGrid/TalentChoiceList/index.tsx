@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import type { ITalentChoice } from '@/lib/catalogChoice';
 import { classSlug } from '@/db/l10n/classes';
-import { optionRequiredLevel } from '@/lib/talentRequirement';
+import { buildKnownTalentNames, talentLockReasons } from '@/lib/talentLock';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import ChoiceTag from '../../ChoiceTag';
 import TalentChoiceListHandles from './handles';
@@ -19,9 +19,10 @@ const CLASS_FILTER = '__classe';
  * A lista de talentos do catálogo quando a ficha está escolhendo um.
  *
  * Mostra os gerais e os da classe juntos (é o que a regra do jogo soma numa
- * vaga). Um talento que pede nível acima do personagem não aparece: a ficha
- * sabe o nível, então não há o que avisar, só o que esconder. Pré-requisito em
- * texto livre fica na descrição, como aviso.
+ * vaga). Um talento que pede nível acima do personagem, ou outro talento que a
+ * ficha não tem, aparece TRAVADO, com o motivo (o jogador se planeja por ele) e
+ * depois dos livres. Pré-requisito em texto livre (atributo, perícia…) só
+ * informa.
  */
 const TalentChoiceList = ({ choice }: IProps) => {
   const handles = useCssHandles(TalentChoiceListHandles);
@@ -29,13 +30,23 @@ const TalentChoiceList = ({ choice }: IProps) => {
   const [category, setCategory] = useState('');
   const [openKey, setOpenKey] = useState<string | null>(null);
 
-  const eligible = useMemo(
-    () =>
-      choice.options.filter(
-        (o) => optionRequiredLevel(o, choice.className) <= choice.level
-      ),
-    [choice.options, choice.className, choice.level]
-  );
+  // Cada opção com o que a trava ("Atirador 4", "talento Saque Rápido").
+  const eligible = useMemo(() => {
+    const known = buildKnownTalentNames(choice.options.map((o) => o.name));
+    const nameOf = new Map(choice.options.map((o) => [o.key, o.name]));
+    const owned = Object.entries(choice.taken).flatMap(([key, n]) =>
+      n > 0 && nameOf.has(key) ? [nameOf.get(key) as string] : []
+    );
+    return choice.options.map((option) => ({
+      ...option,
+      locks: talentLockReasons(option, {
+        level: choice.level,
+        className: choice.className,
+        known,
+        owned,
+      }),
+    }));
+  }, [choice.options, choice.className, choice.level, choice.taken]);
 
   const categories = useMemo(
     () =>
@@ -61,6 +72,7 @@ const TalentChoiceList = ({ choice }: IProps) => {
       )
       .sort(
         (a, b) =>
+          Number(a.locks.length > 0) - Number(b.locks.length > 0) ||
           Number(b.scope === 'class') - Number(a.scope === 'class') ||
           a.name.localeCompare(b.name, 'pt-BR')
       );
@@ -109,7 +121,7 @@ const TalentChoiceList = ({ choice }: IProps) => {
       </div>
 
       <p className={handles.talentPickCount}>
-        {`${visible.length} de ${eligible.length} talentos disponíveis para o nível ${choice.level}`}
+        {`${visible.filter((o) => o.locks.length === 0).length} livres e ${visible.filter((o) => o.locks.length > 0).length} travados (de ${eligible.length}) no nível ${choice.level}`}
       </p>
 
       <ul className={handles.talentPickList}>
@@ -121,7 +133,8 @@ const TalentChoiceList = ({ choice }: IProps) => {
         {visible.map((option) => {
           const times = choice.taken[option.key] ?? 0;
           const repeated = times > 0 && !option.stackable;
-          const blocked = repeated || !fits(option.scope);
+          const locked = option.locks.length > 0;
+          const blocked = locked || repeated || !fits(option.scope);
           const isOpen = openKey === option.key;
           return (
             <li
@@ -129,6 +142,10 @@ const TalentChoiceList = ({ choice }: IProps) => {
               className={`${handles.talentPickItem}${
                 isOpen
                   ? ` ${applyModifiers(handles.talentPickItem, 'open')}`
+                  : ''
+              }${
+                locked
+                  ? ` ${applyModifiers(handles.talentPickItem, 'locked')}`
                   : ''
               }`}
             >
@@ -153,6 +170,11 @@ const TalentChoiceList = ({ choice }: IProps) => {
                     ? (option.group ?? choice.className)
                     : option.category}
                 </span>
+                {locked && (
+                  <ChoiceTag kind="blocked">
+                    {`Requer ${option.locks.join(', ')}`}
+                  </ChoiceTag>
+                )}
                 {times > 0 && (
                   <ChoiceTag kind="chosen">
                     {times > 1 ? `Escolhido ×${times}` : 'Escolhido'}
@@ -175,13 +197,15 @@ const TalentChoiceList = ({ choice }: IProps) => {
                       disabled={blocked}
                       onClick={() => choice.onPick(option)}
                     >
-                      {repeated
-                        ? option.repeatForbiddenByClass
-                          ? 'A classe não deixa repetir este talento'
-                          : 'Este talento não se repete'
-                        : !fits(option.scope)
-                          ? `Sem vaga geral livre no nível ${choice.at}`
-                          : `Escolher para o nível ${choice.at}`}
+                      {locked
+                        ? `Requer ${option.locks.join(', ')}`
+                        : repeated
+                          ? option.repeatForbiddenByClass
+                            ? 'A classe não deixa repetir este talento'
+                            : 'Este talento não se repete'
+                          : !fits(option.scope)
+                            ? `Sem vaga geral livre no nível ${choice.at}`
+                            : `Escolher para o nível ${choice.at}`}
                     </button>
                     {option.stackable && times > 0 && (
                       <ChoiceTag kind="warn">pode se repetir</ChoiceTag>

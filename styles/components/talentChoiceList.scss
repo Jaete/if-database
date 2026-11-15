@@ -69,6 +69,16 @@
     border-color: $color-accent-line;
     background: $surface;
   }
+
+  // Travado: segue legível e abre o detalhe, mas o nome e o escopo recuam.
+  &--locked {
+    border-style: dashed;
+  }
+
+  &--locked .talentPickName,
+  &--locked .talentPickScope {
+    color: $color-text-subtle;
+  }
 }
 
 .talentPickRow {

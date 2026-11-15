@@ -456,24 +456,127 @@ async function main() {
     });
 
     // ── 6b. talento de classe com nível de classe exigido ──
-    await test('Atirador 2 → 3 não recebe as opções de Atirador 4 e 8', async () => {
+    await test('Atirador 1 → 2 mostra as opções de Atirador 4 e 8, travadas, com o motivo', async () => {
       const shooter = await Cls.findOne({ slug: 'atirador' }).lean<Doc>();
       assert.ok(shooter, 'classe Atirador no banco');
-      const { optionRequiredLevel } = await import('../lib/talentRequirement');
       const { talentRequiredLevel } = await import('../lib/talentRequirement');
       const all = (shooter.talents ?? []) as ITalent[];
       const gated = all.filter(
-        (t) => talentRequiredLevel(t, shooter.name as string) > 3
+        (t) => talentRequiredLevel(t, shooter.name as string) > 2
       );
       assert.ok(gated.length > 0, 'há talentos de Atirador 4+ no catálogo');
-      const id = await seed(shooter._id, 3);
+      // O Atirador só tem vaga de talento nos níveis pares: 3 não oferece nenhum.
+      const id = await seed(shooter._id, 2);
       const plan = await svc.getLevelPlan(id, owner);
-      assert.equal(plan.level, 3);
-      const names = new Set(plan.talentOptions.map((o) => o.name));
-      for (const t of gated)
-        assert.ok(!names.has(t.name), `"${t.name}" não devia aparecer`);
-      for (const o of plan.talentOptions)
-        assert.ok(optionRequiredLevel(o, shooter.name as string) <= 3);
+      assert.equal(plan.level, 2);
+      assert.ok(plan.classTalentSlots > 0, 'o nível 2 oferece talento');
+      for (const t of gated) {
+        const need = talentRequiredLevel(t, shooter.name as string);
+        const option = plan.talentOptions.find((o) => o.name === t.name);
+        assert.ok(option, `"${t.name}" devia aparecer`);
+        assert.equal(option.ok, false, `"${t.name}" devia estar travado`);
+        assert.ok(
+          option.missing.includes(`${shooter.name} ${need}`),
+          `"${t.name}": ${option.missing.join(' | ')}`
+        );
+      }
+      // Travado não se escolhe: nem a jogadora (400); a staff passa.
+      const locked = plan.talentOptions.find(
+        (o) =>
+          o.scope === 'class' && !o.ok && !o.missing.includes('já escolhido')
+      );
+      if (plan.classTalentSlots > 0 && locked) {
+        await reject(
+          () =>
+            svc.sealLevel(
+              id,
+              { ...auto(plan), classTalentKeys: [locked.key] },
+              owner
+            ),
+          400,
+          'jogadora não escolhe talento travado'
+        );
+      }
+    });
+
+    await test('talento que exige outro fica travado sem ele e livre com ele', async () => {
+      const shooter = await Cls.findOne({ slug: 'atirador' }).lean<Doc>();
+      assert.ok(shooter);
+      const all = (shooter.talents ?? []) as ITalent[];
+      const quick = all.find((t) => t.name === 'Pontaria: Saque Rápido');
+      const needs = all.find((t) => t.name === 'Disparo Reflexivo');
+      assert.ok(quick && needs, 'Saque Rápido e Disparo Reflexivo no catálogo');
+      const { classTalentOptions } = await import('../services/talentCatalog');
+      const quickKey = classTalentOptions(
+        shooter as unknown as Parameters<typeof classTalentOptions>[0]
+      ).find((o) => o.name === quick.name)!.key;
+
+      const without = await create(shooter._id, 1);
+      await give(without, 100_000);
+      const planA = await svc.getLevelPlan(without, owner);
+      const a = planA.talentOptions.find((o) => o.name === needs.name);
+      assert.ok(a, 'Disparo Reflexivo aparece');
+      assert.equal(a.ok, false);
+      assert.ok(
+        a.missing.includes(`talento ${quick.name}`),
+        a.missing.join('|')
+      );
+
+      const withIt = await create(shooter._id, 1, {
+        talents: [{ key: quickKey, level: 1, name: quick.name }],
+      });
+      await give(withIt, 100_000);
+      const planB = await svc.getLevelPlan(withIt, owner);
+      const b = planB.talentOptions.find((o) => o.name === needs.name);
+      assert.ok(b);
+      assert.equal(b.ok, true, b.missing.join('|'));
+    });
+
+    await test('a gravação da jogadora recusa talento travado; a staff passa', async () => {
+      const shooter = await Cls.findOne({ slug: 'atirador' }).lean<Doc>();
+      assert.ok(shooter);
+      const { classTalentOptions } = await import('../services/talentCatalog');
+      const { prepareSheetLinksWrite } =
+        await import('../services/playerSheetLinks.service');
+      const options = classTalentOptions(
+        shooter as unknown as Parameters<typeof classTalentOptions>[0]
+      );
+      const reflex = options.find((o) => o.name === 'Disparo Reflexivo')!;
+      const quick = options.find((o) => o.name === 'Pontaria: Saque Rápido')!;
+      const stored = {
+        classId: shooter._id,
+        level: 4,
+        talents: [],
+      };
+      const write = (talents: unknown[], isStaff = false) =>
+        prepareSheetLinksWrite(
+          stored as never,
+          { classId: String(shooter._id), level: 4, talents },
+          { isStaff }
+        );
+      const entry = (o: { key: string; name: string }) => ({
+        key: o.key,
+        level: 4,
+        name: o.name,
+      });
+      await assert.rejects(
+        () => write([entry(reflex)]),
+        /travado.*Saque Rápido/,
+        'sem Saque Rápido'
+      );
+      await write([entry(reflex)], true);
+      await write([entry(quick), entry(reflex)]);
+      const high = options.find(
+        (o) =>
+          (o.requiredLevel ?? 0) > 4 && !o.prerequisites?.includes('alento')
+      );
+      if (high) {
+        await assert.rejects(
+          () => write([entry(high)]),
+          /travado/,
+          'nível acima'
+        );
+      }
     });
 
     // ── 7. permissões ──

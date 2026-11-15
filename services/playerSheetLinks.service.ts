@@ -23,7 +23,7 @@ import {
   type ITalentOption,
 } from './talentCatalog';
 import { talentSlotsOf } from './talentSlots';
-import { optionRequiredLevel } from '../lib/talentRequirement';
+import { buildKnownTalentNames, talentLockReasons } from '../lib/talentLock';
 import { getClassCasting } from './classSpells.service';
 import SpellModel from '../db/spells/spells';
 
@@ -272,7 +272,8 @@ async function sanitizeTalents(
   raw: unknown,
   classId: unknown,
   storedRaw: unknown,
-  characterLevel?: number
+  characterLevel?: number,
+  isStaff = false
 ): Promise<IStoredTalent[]> {
   if (!Array.isArray(raw)) {
     throw new PlayerSheetError('Os talentos precisam ser uma lista.');
@@ -307,6 +308,18 @@ async function sanitizeTalents(
     ).map((doc) => [doc.slug, generalTalentOption(doc)])
   );
 
+  // Os nomes que o pré-requisito pode citar (todos os gerais e os da classe) e
+  // os talentos que a ficha terá depois da gravação.
+  const knownNames = [...classOptions.values()].map((o) => o.name);
+  if (!isStaff && characterLevel) {
+    const all = await TalentModel.find({}).select('name').lean<ITalentDoc[]>();
+    knownNames.push(...all.map((d) => d.name));
+  }
+  const known = buildKnownTalentNames(knownNames);
+  const ownedNames = incoming.map(
+    (t) => (classOptions.get(t.key) ?? general.get(t.key))?.name ?? t.name
+  );
+
   const counts = new Map<string, number>();
   return incoming.map((entry) => {
     const option = classOptions.get(entry.key) ?? general.get(entry.key);
@@ -320,19 +333,28 @@ async function sanitizeTalents(
     const count = (counts.get(entry.key) ?? 0) + 1;
     counts.set(entry.key, count);
 
-    // Pré-requisito de NÍVEL é regra dura: um talento que pede nível acima do
-    // personagem não entra (os já gravados ficam, como acima). Já o número de
-    // vagas de talento é só informativo e não bloqueia: um bônus de classe ou
-    // decisão do mestre pode dar mais talentos do que a tabela diz.
+    // Pré-requisito de NÍVEL e de TALENTO é regra dura para a jogadora: o que
+    // está travado não entra (os já gravados ficam, como acima). A staff pode
+    // tudo. Já o número de vagas de talento é só informativo e não bloqueia: um
+    // bônus de classe ou decisão do mestre pode dar mais talentos do que a
+    // tabela diz.
     if (
       option &&
+      !isStaff &&
       characterLevel &&
-      count > storedCount(entry.key) &&
-      optionRequiredLevel(option, klass?.name) > characterLevel
+      count > storedCount(entry.key)
     ) {
-      throw new PlayerSheetError(
-        `"${option.name}" pede nível ${optionRequiredLevel(option, klass?.name)}, acima do nível do personagem.`
-      );
+      const reasons = talentLockReasons(option, {
+        level: characterLevel,
+        className: klass?.name,
+        known,
+        owned: ownedNames,
+      });
+      if (reasons.length > 0) {
+        throw new PlayerSheetError(
+          `"${option.name}" está travado: requer ${reasons.join(', ')}.`
+        );
+      }
     }
     const allowed = option?.stackable
       ? Infinity
@@ -438,7 +460,10 @@ export interface IStoredSheetLinks {
  */
 export async function prepareSheetLinksWrite(
   stored: IStoredSheetLinks | null,
-  update: Record<string, unknown>
+  update: Record<string, unknown>,
+  // `isStaff`: poder de staff NESTA ficha (nunca a dona). Sem ele valem as
+  // regras da jogadora, inclusive os talentos travados.
+  options: { isStaff?: boolean } = {}
 ): Promise<void> {
   const touchesRace = 'raceId' in update || 'raceChoice' in update;
 
@@ -507,7 +532,8 @@ export async function prepareSheetLinksWrite(
       update.talents,
       classId,
       stored?.talents,
-      Number.isFinite(level) && level > 0 ? level : undefined
+      Number.isFinite(level) && level > 0 ? level : undefined,
+      options.isStaff === true
     );
   }
 }

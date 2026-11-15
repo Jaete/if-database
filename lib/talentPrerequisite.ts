@@ -9,8 +9,8 @@ const normalize = (s: string) =>
  * O nível de personagem que o pré-requisito pede, ou 0 se não pede nenhum.
  *
  * Só "Nível N" e "<Classe> N" contam: "Nível de Conjurador 2" é outra grandeza
- * e a ficha não a sabe. Um talento que pede um nível acima do personagem nem aparece na escolha;
- * pré-requisito em texto livre só avisa.
+ * e a ficha não a sabe. Um talento que pede um nível acima do personagem aparece travado
+ * (`lib/talentLock.ts`); pré-requisito em texto livre só avisa.
  */
 export const requiredLevel = (
   prereq?: string,

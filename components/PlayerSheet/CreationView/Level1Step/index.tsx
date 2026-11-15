@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import type { ITalentOption } from '@/services/talentCatalog';
-import { requiredLevel } from '@/lib/talentPrerequisite';
+import { buildKnownTalentNames, talentLockReasons } from '@/lib/talentLock';
 import { loadTalentOptions } from '../../catalogs';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { sheetSounds } from '@/lib/sheetSounds';
@@ -50,6 +50,23 @@ const Level1Step = () => {
   const con = d.totals.con;
   const picks = data.creation.featureChoices ?? [];
   const options = k.featureChoices.flatMap((g) => g.options);
+  // Talento travado por nível ou por outro talento aparece, mas não se escolhe.
+  const general = (talents ?? []).filter((t) => t.scope === 'general');
+  const known = buildKnownTalentNames(general.map((t) => t.name));
+  const racial = general
+    .map((t) => ({
+      t,
+      reasons: talentLockReasons(t, {
+        level: 1,
+        known,
+        owned: general
+          .filter((o) => o.key !== t.key && d.grants.talents.includes(o.key))
+          .map((o) => o.name),
+      }),
+    }))
+    .sort(
+      (a, b) => Number(a.reasons.length > 0) - Number(b.reasons.length > 0)
+    );
   const focus = hover ?? picks.find(Boolean) ?? options[0] ?? k.autoFeatures[0];
 
   return (
@@ -145,35 +162,31 @@ const Level1Step = () => {
               role="group"
               aria-label="Talento racial"
             >
-              {(talents ?? [])
-                .filter(
-                  (t) =>
-                    t.scope === 'general' &&
-                    requiredLevel(t.prerequisites, k.name) <= 1
-                )
-                .map((t) => {
-                  const picked = d.grants.talents.includes(t.key);
-                  return (
-                    <LevelUpChoice
-                      key={t.key}
-                      name={t.name}
-                      description={t.description}
-                      selected={picked}
-                      onHover={() => setHover(`talent:${t.key}`)}
-                      onSelect={() => {
-                        if (!creation.canEdit) return;
-                        const cur = d.grants.talents;
-                        const next = picked
-                          ? cur.filter((x) => x !== t.key)
-                          : cur.length >= talentTotal
-                            ? [...cur.slice(1), t.key]
-                            : [...cur, t.key];
-                        creation.patch({ grants: { talents: next } });
-                        sheetSounds.play(picked ? 'unpick' : 'pick');
-                      }}
-                    />
-                  );
-                })}
+              {racial.map(({ t, reasons }) => {
+                const picked = d.grants.talents.includes(t.key);
+                return (
+                  <LevelUpChoice
+                    key={t.key}
+                    name={t.name}
+                    description={t.description}
+                    selected={picked}
+                    locked={reasons.length > 0}
+                    requirement={reasons.join(', ') || undefined}
+                    onHover={() => setHover(`talent:${t.key}`)}
+                    onSelect={() => {
+                      if (!creation.canEdit) return;
+                      const cur = d.grants.talents;
+                      const next = picked
+                        ? cur.filter((x) => x !== t.key)
+                        : cur.length >= talentTotal
+                          ? [...cur.slice(1), t.key]
+                          : [...cur, t.key];
+                      creation.patch({ grants: { talents: next } });
+                      sheetSounds.play(picked ? 'unpick' : 'pick');
+                    }}
+                  />
+                );
+              })}
               {talents === null && <div className={lu.luNote}>Carregando…</div>}
             </div>
           </div>

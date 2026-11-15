@@ -58,7 +58,7 @@ import { featureKey } from '../db/l10n/classes';
 import TalentModel from '../db/talents/talents';
 import type ITalentDoc from '../db/talents/talent.d';
 import { GENERAL_TALENT_FIELDS, generalTalentOption } from './talentCatalog';
-import { requiredLevel } from '../lib/talentPrerequisite';
+import { buildKnownTalentNames, talentLockReasons } from '../lib/talentLock';
 import { getRaceCatalog } from './race.service';
 import { getPlayerById, updatePlayerById } from './player.service';
 import { normalizeSkills, normalizeSpellDC, normalizeStats } from './sheetEdit';
@@ -1220,13 +1220,23 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
       const docs = await TalentModel.find({ slug: { $in: next.talents } })
         .select(GENERAL_TALENT_FIELDS)
         .lean<ITalentDoc[]>();
+      const known = buildKnownTalentNames(
+        (await TalentModel.find({}).select('name').lean<ITalentDoc[]>()).map(
+          (d) => d.name
+        )
+      );
       for (const key of next.talents) {
         const doc = docs.find((d) => d.slug === key);
         if (!doc) throw new CreationError(`Talento desconhecido: "${key}".`);
         const option = generalTalentOption(doc);
-        if (requiredLevel(option.prerequisites, undefined) > 1) {
+        const reasons = talentLockReasons(option, {
+          level: 1,
+          known,
+          owned: docs.filter((d) => d.slug !== key).map((d) => d.name),
+        });
+        if (reasons.length > 0) {
           throw new CreationError(
-            `"${option.name}" pede nível acima do 1 e não pode ser o talento racial.`
+            `"${option.name}" requer ${reasons.join(', ')} e não pode ser o talento racial.`
           );
         }
       }
@@ -1661,6 +1671,7 @@ export async function approveSheet(
   let updated;
   try {
     updated = await updatePlayerById(id, data, {
+      isStaff: true,
       where: {
         status: { $in: ['submitted', 'returned'] },
         // Se foi dado, a ficha tem de estar como o narrador a abriu.
