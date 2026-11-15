@@ -1,0 +1,226 @@
+'use client';
+
+import type { KeyboardEvent } from 'react';
+import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
+import {
+  extraColumnsOf,
+  hasEffect,
+  statOf,
+  type ICategoryView,
+  type IItemView,
+} from '@/lib/itemCatalog';
+import { effectText } from '@/lib/itemFormat';
+import { AlertIcon, PencilIcon, TrashIcon } from '../../../Icons';
+import ItemIcon from '../../../ItemIcon';
+import ItemIconButton from '../../../ItemButton/IconButton';
+import ItemTier from '../../../ItemTier';
+import ItemTableHandles from './handles';
+
+interface IProps {
+  category: ICategoryView;
+  items: IItemView[];
+  // Todos os itens da categoria: decidem quais colunas existem.
+  all: IItemView[];
+  canEdit: boolean;
+  selected: string | null;
+  onOpen: (slug: string) => void;
+  onEdit: (slug: string) => void;
+  onDelete: (slug: string) => void;
+}
+
+const gil = (value: number | null) =>
+  value === null ? '—' : value.toLocaleString('pt-BR');
+
+/** Armas e armaduras em tabela, com as colunas da própria categoria. */
+const Table = ({
+  category,
+  items,
+  all,
+  canEdit,
+  selected,
+  onOpen,
+  onEdit,
+  onDelete,
+}: IProps) => {
+  const handles = useCssHandles(ItemTableHandles);
+  const extras = extraColumnsOf(category);
+  const showAvailability = all.some((i) => i.availability !== null);
+  const showEffect = all.some(hasEffect);
+  const statLabel =
+    all.map((i) => statOf(i)).find(Boolean)?.label ??
+    (category.kind === 'weapon' ? 'Dano' : 'CA');
+
+  const keyOpen = (event: KeyboardEvent, slug: string) => {
+    if (event.target !== event.currentTarget) return;
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      onOpen(slug);
+    }
+  };
+
+  const curated = (item: IItemView, field: string) =>
+    canEdit && item.curatedFields?.includes(field);
+  const curatedProps = (on: boolean | undefined) =>
+    on
+      ? {
+          className: `${handles.itemMono} ${handles.itemCurated}`,
+          title: 'Editado no app: a importação do fórum não o sobrescreve.',
+        }
+      : { className: handles.itemMono };
+
+  return (
+    <div className={handles.itemTableWrap}>
+      <table className={handles.itemTable}>
+        <thead>
+          <tr>
+            <th scope="col">Tier</th>
+            <th scope="col">Item</th>
+            <th scope="col">Custo</th>
+            {showAvailability && <th scope="col">Dispon.</th>}
+            <th scope="col">{statLabel}</th>
+            {showEffect && <th scope="col">Efeito</th>}
+            {extras.map((column) => (
+              <th key={column.key} scope="col">
+                {column.label}
+              </th>
+            ))}
+            {canEdit && (
+              <th scope="col">
+                <span className={handles.itemRowActs}>Ações</span>
+              </th>
+            )}
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((item) => {
+            const stat = statOf(item);
+            const statField = item.weapon ? 'weapon' : 'armor';
+            const [first, ...rest] = item.effects;
+            const flagged = canEdit && (item.warnings?.length ?? 0) > 0;
+            return (
+              <tr
+                key={item.slug}
+                className={handles.itemRow}
+                tabIndex={0}
+                aria-current={selected === item.slug ? 'true' : undefined}
+                onClick={() => onOpen(item.slug)}
+                onKeyDown={(e) => keyOpen(e, item.slug)}
+              >
+                <td className={handles.itemCellTier}>
+                  <ItemTier tier={item.tier} />
+                </td>
+                <td className={handles.itemCellName}>
+                  <span className={handles.itemName}>
+                    <ItemIcon
+                      icon={item.icon}
+                      fallback={category.banner}
+                      size="sm"
+                    />
+                    <b>{item.name}</b>
+                    {flagged && (
+                      <span
+                        className={handles.itemFlag}
+                        title={item.warnings?.map((w) => w.message).join('\n')}
+                      >
+                        <AlertIcon />
+                        revisar
+                      </span>
+                    )}
+                  </span>
+                </td>
+                <td className={handles.itemCellCost}>
+                  <span {...curatedProps(curated(item, 'price'))}>
+                    {gil(item.price)}
+                  </span>
+                </td>
+                {showAvailability && (
+                  <td className={handles.itemCellAvail}>
+                    <span
+                      className={`${handles.itemMono} ${handles.itemMuted}`}
+                    >
+                      {item.availability === null
+                        ? '—'
+                        : `${item.availability}%`}
+                    </span>
+                  </td>
+                )}
+                <td className={handles.itemCellX} data-label={statLabel}>
+                  {stat ? (
+                    <span {...curatedProps(curated(item, statField))}>
+                      {stat.value}
+                    </span>
+                  ) : (
+                    <span className={handles.itemDash}>—</span>
+                  )}
+                </td>
+                {showEffect && (
+                  <td
+                    className={`${handles.itemCellX}${
+                      first
+                        ? ''
+                        : ` ${applyModifiers(handles.itemCellX, 'empty')}`
+                    }`}
+                    data-label="Efeito"
+                  >
+                    {first ? (
+                      <span className={handles.itemFxName}>
+                        {effectText(first)}
+                        {rest.length > 0 && ` +${rest.length}`}
+                      </span>
+                    ) : (
+                      <span className={handles.itemDash}>—</span>
+                    )}
+                  </td>
+                )}
+                {extras.map((column) => {
+                  const value = item.extra[column.key];
+                  return (
+                    <td
+                      key={column.key}
+                      className={`${handles.itemCellX}${
+                        value
+                          ? ''
+                          : ` ${applyModifiers(handles.itemCellX, 'empty')}`
+                      }`}
+                      data-label={column.label}
+                    >
+                      {value ? (
+                        <span className={handles.itemMono}>{value}</span>
+                      ) : (
+                        <span className={handles.itemDash}>—</span>
+                      )}
+                    </td>
+                  );
+                })}
+                {canEdit && (
+                  <td
+                    className={handles.itemCellAct}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <span className={handles.itemRowActs}>
+                      <ItemIconButton
+                        label={`Editar ${item.name}`}
+                        onClick={() => onEdit(item.slug)}
+                      >
+                        <PencilIcon />
+                      </ItemIconButton>
+                      <ItemIconButton
+                        danger
+                        label={`Excluir ${item.name}`}
+                        onClick={() => onDelete(item.slug)}
+                      >
+                        <TrashIcon />
+                      </ItemIconButton>
+                    </span>
+                  </td>
+                )}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+};
+
+export default Table;

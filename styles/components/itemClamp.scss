@@ -1,0 +1,45 @@
+@use '../../styles/globals' as *;
+
+.itemClamp {
+  min-width: 0;
+}
+
+.itemClampText {
+  margin: 0;
+  max-height: calc(1.5em * var(--item-clamp-lines, 4));
+  overflow: hidden;
+  white-space: pre-line;
+  transition: max-height 0.35s ease;
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+
+  // A última linha some num degradê no lugar das reticências.
+  &--clamped {
+    mask-image: linear-gradient(to bottom, $neutral-100 60%, transparent);
+  }
+}
+
+.itemClampMore {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-1;
+  margin-top: $spacing-1;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  border-bottom: 1px dotted $color-accent-line;
+  @include main-xs($color-accent, $font-weight-medium, 1.4);
+  @include focus-ring;
+
+  svg {
+    width: $spacing-3;
+    height: $spacing-3;
+  }
+
+  &:hover {
+    border-bottom-style: solid;
+  }
+}

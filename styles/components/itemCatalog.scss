@@ -1,0 +1,1038 @@
+@use '../../styles/globals' as *;
+
+// Catálogo de itens: cabeçalho, régua de lojas, ferramentas, categorias,
+// tabela, cartões e a aba de efeitos. Os componentes aninhados em
+// components/ItemCatalog dividem esta folha.
+
+.itemCatalog {
+  min-height: 100dvh;
+  background-color: $color-bg;
+  color: $color-text;
+}
+
+.itemPage {
+  max-width: 75rem;
+  margin: 0 auto;
+  // O topo livra o botão fixo do menu.
+  padding: $spacing-16 $spacing-7 $spacing-16;
+
+  @include mobile {
+    padding: $spacing-14 $spacing-4 $spacing-16;
+  }
+}
+
+// ── Cabeçalho ──────────────────────────────────────────────
+
+.itemHead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: $spacing-4;
+  align-items: end;
+  margin-bottom: $spacing-5;
+
+  @include mobile {
+    grid-template-columns: minmax(0, 1fr);
+    gap: $spacing-3;
+  }
+}
+
+.itemTitle {
+  margin: 0;
+  text-transform: uppercase;
+  @include cinzel-3xl($color-text, $font-weight-bold, 1.15, 0.08em);
+  @include gold-gradient-text;
+
+  @include mobile {
+    @include cinzel-2xl($color-text, $font-weight-bold, 1.15, 0.08em);
+    @include gold-gradient-text;
+  }
+}
+
+.itemSub {
+  margin: $spacing-2 0 0;
+  max-width: 62ch;
+  @include main-md($color-text-muted, $font-weight-regular, 1.5);
+
+  @include mobile {
+    @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+  }
+}
+
+.itemTabs {
+  display: inline-flex;
+  gap: $spacing-1;
+  margin-top: $spacing-4;
+  border-bottom: 1px solid $color-border;
+}
+
+.itemTab {
+  margin-bottom: -1px;
+  padding: $spacing-2 $spacing-3;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  cursor: pointer;
+  @include cinzel-sm($color-text-muted, $font-weight-bold, 1, 0.08em);
+  @include focus-ring;
+  transition: color 0.2s ease;
+
+  &:hover {
+    color: $color-text;
+  }
+
+  &[aria-selected='true'] {
+    color: $color-accent;
+    border-bottom-color: $color-accent-line;
+  }
+}
+
+.itemTabCount {
+  margin-left: $spacing-2;
+  @include mono-xs($color-text-subtle, $font-weight-semibold, 1);
+  letter-spacing: 0;
+}
+
+.itemActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: $spacing-2;
+
+  @include mobile {
+    justify-content: stretch;
+
+    > * {
+      flex: 1;
+    }
+  }
+}
+
+// ── Régua de lojas + coluna ────────────────────────────────
+
+.itemLayout {
+  display: grid;
+  grid-template-columns: 12.5rem minmax(0, 1fr);
+  gap: $spacing-7;
+  align-items: start;
+
+  @include mobile {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+
+.itemMain {
+  min-width: 0;
+}
+
+.itemRail {
+  position: sticky;
+  top: $spacing-16;
+  display: grid;
+  gap: 0.125rem;
+
+  @include mobile {
+    top: $spacing-14;
+    z-index: 5;
+    display: flex;
+    gap: $spacing-2;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin: 0 (-$spacing-4);
+    padding: $spacing-2 $spacing-4;
+    background: $color-bg;
+    border-bottom: 1px solid $color-border;
+  }
+}
+
+.itemRailGroup {
+  display: grid;
+
+  @include mobile {
+    display: contents;
+  }
+}
+
+.itemRailHead {
+  margin: 0 0 $spacing-2 $spacing-3;
+  @include caption($color-text-subtle, $font-weight-semibold, 1.3, 0.12em);
+
+  @include mobile {
+    display: none;
+  }
+}
+
+.itemRailShop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-2;
+  width: 100%;
+  padding: $spacing-2 $spacing-3;
+  border: 1px solid transparent;
+  border-radius: $radius-md;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+  @include cinzel-sm($color-text-muted, $font-weight-bold, 1.3, 0.04em);
+  @include focus-ring;
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease;
+
+  &:hover {
+    color: $color-text;
+    background: $accent-overlay;
+  }
+
+  &[aria-current='true'] {
+    color: $color-accent;
+    border-color: with-alpha($color-accent-line, 0.35);
+    background: $surface-raised;
+  }
+
+  @include mobile {
+    flex: none;
+    width: auto;
+    padding: $spacing-2 $spacing-3;
+    border-color: $color-border;
+    border-radius: $radius-full;
+    @include cinzel-xs($color-text-muted, $font-weight-bold, 1.3, 0.04em);
+
+    &[aria-current='true'] {
+      color: $color-accent;
+    }
+  }
+}
+
+.itemRailCount {
+  @include mono-xs($color-text-subtle, $font-weight-semibold, 1);
+  letter-spacing: 0;
+}
+
+.itemRailCats {
+  display: grid;
+  gap: 0.125rem;
+  margin: 0.125rem 0 $spacing-2 $spacing-3;
+  padding-left: $spacing-2;
+  border-left: 1px solid $color-border;
+
+  @include mobile {
+    display: none;
+  }
+}
+
+.itemRailCat {
+  display: flex;
+  justify-content: space-between;
+  gap: $spacing-2;
+  padding: $spacing-1 $spacing-2;
+  border: 0;
+  border-radius: $radius-sm;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.4);
+  @include focus-ring;
+
+  &:hover {
+    color: $color-text;
+  }
+
+  &[aria-current='true'] {
+    color: $color-accent;
+    font-weight: $font-weight-semibold;
+  }
+}
+
+// ── Ferramentas ────────────────────────────────────────────
+
+.itemTools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-3 $spacing-4;
+  padding-bottom: $spacing-4;
+  border-bottom: 1px solid $color-border;
+
+  @include mobile {
+    padding-top: $spacing-3;
+  }
+}
+
+.itemToolsDesktop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-3 $spacing-4;
+
+  @include mobile {
+    display: none;
+  }
+}
+
+.itemToolGroup {
+  display: flex;
+  align-items: center;
+  gap: $spacing-2;
+}
+
+.itemToolLabel {
+  @include caption($color-text-subtle, $font-weight-semibold, 1.2, 0.12em);
+}
+
+.itemTierPick {
+  display: inline-flex;
+  gap: $spacing-1;
+}
+
+.itemTierButton {
+  display: grid;
+  place-items: center;
+  width: $spacing-7;
+  height: $spacing-8;
+  padding: 0;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-sm;
+  background: $surface;
+  cursor: pointer;
+  @include cinzel-sm($color-text-muted, $font-weight-bold, 1);
+  @include focus-ring;
+  transition:
+    color 0.2s ease,
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+
+  &:hover {
+    color: $color-text;
+    border-color: $color-border-control;
+  }
+
+  &[aria-pressed='true'] {
+    color: $color-accent;
+    border-color: $color-accent-line;
+    background: $accent-overlay-hover;
+  }
+}
+
+.itemPrice {
+  display: flex;
+  align-items: center;
+  gap: $spacing-1;
+  color: $color-text-subtle;
+
+  input {
+    width: 4.75rem;
+    padding: $spacing-2;
+    border-radius: $radius-md;
+    @include field-input;
+    @include mono-xs($color-text, $font-weight-regular, 1.2);
+  }
+}
+
+.itemCheck {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-2;
+  cursor: pointer;
+  user-select: none;
+  border: 0;
+  background: none;
+  padding: 0;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.4);
+
+  input {
+    width: $spacing-4;
+    height: $spacing-4;
+    accent-color: $color-accent-fill;
+  }
+}
+
+.itemSheetButton {
+  display: none;
+
+  @include mobile {
+    display: inline-flex;
+  }
+}
+
+.itemSheetBody {
+  display: grid;
+  gap: $spacing-4;
+  padding: $spacing-1 0;
+}
+
+.itemSheetActions {
+  display: flex;
+  gap: $spacing-2;
+
+  > * {
+    flex: 1;
+  }
+}
+
+.itemMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-3;
+  padding: $spacing-3 0 $spacing-1;
+}
+
+.itemMetaCount {
+  @include caption($color-text-subtle, $font-weight-semibold, 1.2, 0.12em);
+}
+
+.itemActive {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-2;
+}
+
+.itemChip {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-1;
+  padding: 0.125rem $spacing-1 0.125rem $spacing-3;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-full;
+  background: $surface;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+
+  button {
+    display: grid;
+    place-items: center;
+    width: $spacing-4;
+    height: $spacing-4;
+    padding: 0;
+    border: 0;
+    border-radius: $radius-full;
+    background: none;
+    color: $color-text-subtle;
+    cursor: pointer;
+    @include focus-ring;
+
+    svg {
+      width: $spacing-3;
+      height: $spacing-3;
+    }
+
+    &:hover {
+      color: $color-text;
+    }
+  }
+}
+
+.itemLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.1875rem;
+  @include main-xs($color-accent, $font-weight-regular, 1.4);
+  @include focus-ring;
+}
+
+.itemLoading {
+  display: grid;
+  gap: $spacing-5;
+  padding-top: $spacing-5;
+
+  > div {
+    display: grid;
+    gap: $spacing-2;
+  }
+}
+
+.itemToast {
+  position: fixed;
+  left: 50%;
+  bottom: $spacing-6;
+  translate: -50% 0;
+  z-index: 1200;
+  max-width: calc(100% - #{$spacing-8});
+  padding: $spacing-3 $spacing-4;
+  border: 1px solid $success-border;
+  border-radius: $radius-md;
+  background: $surface-float;
+  @include elevation(3);
+  @include main-sm($color-text, $font-weight-regular, 1.4);
+  animation: slideUp 0.2s ease;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+// ── Categoria ──────────────────────────────────────────────
+
+.itemCat {
+  margin-top: $spacing-7;
+  scroll-margin-top: $spacing-16;
+}
+
+.itemCatHead {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr) auto;
+  gap: $spacing-4;
+  align-items: start;
+  margin-bottom: $spacing-3;
+
+  @include mobile {
+    grid-template-columns: 4rem minmax(0, 1fr);
+    gap: $spacing-3;
+  }
+}
+
+// A prancha: o banner 392×588 inteiro, sem cortar o retrato.
+.itemCatPlate {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  border-radius: $radius-md;
+  border: 1px solid with-alpha($color-accent-line, 0.35);
+  background: $surface-raised center / cover no-repeat;
+  @include elevation(2);
+}
+
+.itemCatBody {
+  display: grid;
+  gap: $spacing-2;
+  min-width: 0;
+  align-content: start;
+}
+
+.itemCatShop {
+  display: flex;
+  align-items: center;
+  gap: $spacing-2;
+  margin: 0;
+  @include caption($color-text-subtle, $font-weight-semibold, 1.3, 0.12em);
+}
+
+.itemCatOrn {
+  @include caption($color-accent-line, $font-weight-regular, 1, 0);
+}
+
+.itemCatName {
+  margin: 0;
+  @include cinzel-xl($color-text, $font-weight-bold, 1.2, 0.06em);
+
+  @include mobile {
+    @include cinzel-lg($color-text, $font-weight-bold, 1.2, 0.06em);
+  }
+}
+
+.itemCatDesc {
+  max-width: 78ch;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+}
+
+.itemCatEmpty {
+  margin: 0;
+  font-style: italic;
+  @include main-sm($color-text-subtle, $font-weight-regular, 1.5);
+}
+
+.itemCatEdit {
+  @include mobile {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
+
+// ── Tabela (armas e armaduras) ─────────────────────────────
+
+.itemTableWrap {
+  overflow: hidden;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  background: $surface;
+  overflow-x: auto;
+}
+
+.itemTable {
+  width: 100%;
+  border-collapse: collapse;
+
+  th {
+    padding: $spacing-2 $spacing-3;
+    border-bottom: 1px solid $color-border;
+    background: $surface-raised;
+    text-align: left;
+    white-space: nowrap;
+    @include caption($color-text-subtle, $font-weight-semibold, 1.3, 0.12em);
+  }
+
+  td {
+    height: $spacing-11;
+    padding: 0 $spacing-3;
+    border-bottom: 1px solid $color-border;
+    vertical-align: middle;
+  }
+
+  tr:last-child td {
+    border-bottom: 0;
+  }
+
+  @include mobile {
+    thead {
+      display: none;
+    }
+
+    &,
+    tbody {
+      display: block;
+    }
+
+    // `:where` zera a especificidade: as regras de célula abaixo mandam.
+    :where(td) {
+      display: block;
+      height: auto;
+      padding: 0;
+      border: 0;
+    }
+  }
+}
+
+.itemRow {
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+  @include focus-ring;
+
+  &:hover {
+    background: $surface-raised;
+
+    .itemName b {
+      color: $color-accent;
+    }
+  }
+
+  &[aria-current='true'] {
+    background: $accent-overlay-hover;
+  }
+
+  &:hover .itemRowActs,
+  &:focus-within .itemRowActs {
+    opacity: 1;
+  }
+
+  @include mobile {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: $spacing-3;
+    row-gap: 0.125rem;
+    padding: $spacing-3;
+    border-bottom: 1px solid $color-border;
+
+    &:last-child {
+      border-bottom: 0;
+    }
+  }
+}
+
+.itemCellTier {
+  width: $spacing-12;
+
+  @include mobile {
+    grid-row: 1;
+    grid-column: 1;
+    align-self: center;
+  }
+}
+
+.itemCellName {
+  @include mobile {
+    grid-row: 1;
+    grid-column: 2;
+    min-width: 0;
+
+    .itemIcon {
+      display: none;
+    }
+  }
+}
+
+.itemName {
+  display: flex;
+  align-items: center;
+  gap: $spacing-3;
+  min-width: 0;
+
+  b {
+    white-space: nowrap;
+    transition: color 0.15s ease;
+    @include cinzel-sm($color-text, $font-weight-bold, 1.2, 0.04em);
+
+    @include mobile {
+      white-space: normal;
+    }
+  }
+}
+
+.itemCellCost {
+  text-align: right;
+
+  @include mobile {
+    grid-row: 1;
+    grid-column: 3;
+  }
+}
+
+.itemCellAvail {
+  text-align: right;
+
+  @include mobile {
+    display: none;
+  }
+}
+
+.itemCellX {
+  @include main-sm($color-text, $font-weight-regular, 1.4);
+
+  @include mobile {
+    grid-column: 2 / -1;
+    @include main-xs($color-text, $font-weight-regular, 1.4);
+
+    &::before {
+      content: attr(data-label) ' ';
+      @include caption($color-text-subtle, $font-weight-semibold, 1, 0.1em);
+    }
+
+    &--empty {
+      display: none;
+    }
+  }
+}
+
+.itemCellAct {
+  width: 5rem;
+  text-align: right;
+  white-space: nowrap;
+
+  @include mobile {
+    display: none;
+  }
+}
+
+.itemRowActs {
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+// O cabeçalho "Ações" só existe para leitor de tela.
+th .itemRowActs {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.itemMono {
+  white-space: nowrap;
+  @include mono-sm($color-text, $font-weight-regular, 1.2);
+}
+
+.itemMuted {
+  color: $color-text-muted;
+}
+
+.itemFxName {
+  @include main-sm($color-accent, $font-weight-semibold, 1.4);
+}
+
+.itemDash {
+  color: $color-text-subtle;
+}
+
+.itemCurated {
+  text-decoration: underline dotted;
+  text-decoration-color: $color-accent-line;
+  text-underline-offset: 0.25rem;
+}
+
+.itemFlag,
+.itemCardFlag {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-1;
+  padding: 0.125rem $spacing-2;
+  border: 1px solid $warning-border;
+  border-radius: $radius-full;
+  background: $warning-bg;
+  white-space: nowrap;
+  @include main-xs($color-warning, $font-weight-semibold, 1.5);
+
+  svg {
+    width: $spacing-3;
+    height: $spacing-3;
+  }
+}
+
+// ── Cartões ────────────────────────────────────────────────
+
+.itemCards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr));
+  gap: $spacing-2;
+
+  &--books {
+    grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+  }
+
+  @include mobile {
+    &,
+    &--books {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  > li {
+    min-width: 0;
+  }
+}
+
+.itemCard {
+  position: relative;
+  display: grid;
+  grid-template-columns: $spacing-10 minmax(0, 1fr);
+  gap: $spacing-1 $spacing-3;
+  width: 100%;
+  height: 100%;
+  padding: $spacing-3;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  background: linear-gradient(180deg, $surface-raised, $surface);
+  cursor: pointer;
+  text-align: left;
+  color: inherit;
+  @include focus-ring;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+
+  > .itemIcon {
+    grid-row: 1 / span 2;
+  }
+
+  &:hover {
+    border-color: with-alpha($color-accent-line, 0.3);
+    box-shadow: $glow-gold;
+
+    .itemCardName {
+      color: $color-accent;
+    }
+  }
+
+  &[aria-current='true'] {
+    border-color: $color-accent-line-2;
+  }
+
+  &--book {
+    grid-template-columns: $spacing-14 minmax(0, 1fr);
+  }
+}
+
+.itemCardTop {
+  display: flex;
+  align-items: center;
+  gap: $spacing-2;
+  min-width: 0;
+}
+
+.itemCardName {
+  flex: 1;
+  min-width: 0;
+  @include cinzel-sm($color-text, $font-weight-bold, 1.25, 0.03em);
+  transition: color 0.2s ease;
+}
+
+.itemCardLine {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+}
+
+.itemCardFoot {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-2;
+  margin-top: $spacing-1;
+}
+
+.itemCardGil {
+  white-space: nowrap;
+  @include mono-xs($color-text, $font-weight-semibold, 1);
+
+  small {
+    font-weight: $font-weight-regular;
+    color: $color-text-subtle;
+  }
+}
+
+.itemCardTag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.125rem $spacing-2;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-full;
+  background: $surface-raised;
+  white-space: nowrap;
+  @include main-xs($color-text-muted, $font-weight-semibold, 1.5);
+}
+
+.itemCardRank {
+  white-space: nowrap;
+  @include mono-xs($color-text-subtle, $font-weight-regular, 1);
+}
+
+// ── Aba de efeitos ─────────────────────────────────────────
+
+.itemFxTools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-3;
+  padding-bottom: $spacing-4;
+  border-bottom: 1px solid $color-border;
+}
+
+.itemFxScopes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2;
+}
+
+.itemFxScopeChip {
+  padding: $spacing-1 $spacing-3;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-full;
+  background: $surface;
+  cursor: pointer;
+  white-space: nowrap;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+  @include focus-ring;
+
+  &[aria-pressed='true'] {
+    color: $color-accent;
+    border-color: $color-accent-line;
+    background: $accent-overlay-hover;
+    font-weight: $font-weight-semibold;
+  }
+}
+
+.itemFxMeta {
+  margin: 0;
+  padding: $spacing-3 0 $spacing-1;
+  @include caption($color-text-subtle, $font-weight-semibold, 1.2, 0.12em);
+}
+
+.itemFxGroup {
+  margin-top: $spacing-5;
+}
+
+.itemFxGroupHead {
+  display: flex;
+  align-items: center;
+  gap: $spacing-3;
+  margin-bottom: $spacing-3;
+  @include caption($color-text-subtle, $font-weight-semibold, 1.2, 0.12em);
+
+  h3 {
+    margin: 0;
+    white-space: nowrap;
+    @include cinzel-md($color-accent, $font-weight-bold, 1.4, 0.06em);
+  }
+}
+
+.itemFxGroupRule {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    with-alpha($color-accent-line, 0.35),
+    transparent
+  );
+}
+
+.itemFxList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: $spacing-2;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  @include mobile {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.itemFxEntry {
+  position: relative;
+  display: grid;
+  gap: $spacing-2;
+  align-content: start;
+  padding: $spacing-3 $spacing-4;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  background: $surface;
+  min-width: 0;
+
+  h4 {
+    margin: 0;
+    padding-right: $spacing-14;
+    @include cinzel-sm($color-text, $font-weight-bold, 1.3, 0.04em);
+  }
+}
+
+.itemFxEntryActs {
+  position: absolute;
+  top: $spacing-2;
+  right: $spacing-2;
+  display: flex;
+}
+
+.itemFxEntryText {
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+}
+
+.itemFxMech {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2;
+
+  > span {
+    padding: 0.125rem $spacing-2;
+    border: 1px solid $color-border-strong;
+    border-radius: $radius-full;
+    background: $surface-raised;
+    @include main-xs($color-text-muted, $font-weight-semibold, 1.5);
+  }
+}
+
+.itemFxUsed {
+  @include main-xs($color-text-subtle, $font-weight-regular, 1.5);
+}
+
+.itemFxUsedLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.1875rem;
+  @include main-xs($color-accent, $font-weight-regular, 1.5);
+  @include focus-ring;
+}

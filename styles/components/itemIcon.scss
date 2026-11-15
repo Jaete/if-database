@@ -1,0 +1,33 @@
+@use '../../styles/globals' as *;
+
+.itemIcon {
+  flex: none;
+  display: block;
+  border-radius: $radius-sm;
+  border: 1px solid $color-border-strong;
+  background: $surface-raised center 40% / cover no-repeat;
+
+  &--sm {
+    width: $spacing-7;
+    height: $spacing-7;
+  }
+
+  &--md {
+    width: $spacing-10;
+    height: $spacing-10;
+  }
+
+  &--lg {
+    width: $spacing-18;
+    height: $spacing-18;
+    border-radius: $radius-md;
+    border-color: with-alpha($color-accent-line, 0.35);
+    @include elevation(2);
+  }
+
+  // Livro: retrato 2:3.
+  &--book {
+    width: $spacing-14;
+    height: $spacing-20;
+  }
+}

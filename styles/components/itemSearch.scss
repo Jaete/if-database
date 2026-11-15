@@ -1,0 +1,36 @@
+@use '../../styles/globals' as *;
+
+.itemSearch {
+  position: relative;
+  flex: 1 1 14rem;
+  min-width: 0;
+
+  svg {
+    position: absolute;
+    left: $spacing-3;
+    top: 50%;
+    translate: 0 -50%;
+    width: $spacing-4;
+    height: $spacing-4;
+    color: $color-text-muted;
+    pointer-events: none;
+  }
+
+  input {
+    width: 100%;
+    padding: $spacing-2 $spacing-3 $spacing-2 $spacing-9;
+    border-radius: $radius-md;
+    @include field-input;
+    @include main-sm($color-text, $font-weight-regular, 1.4);
+  }
+}
+
+// Só para leitor de tela.
+.itemSearchHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

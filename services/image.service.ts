@@ -2,6 +2,8 @@ import sharp, { type OutputInfo } from 'sharp';
 import CharacterClassModel from '../db/classes/classes';
 import CitizenModel from '../db/citizens/citizens';
 import ImageModel from '../db/images/images';
+import ItemCategoryModel from '../db/itemCategories/itemCategories';
+import ItemModel from '../db/items/items';
 import MonsterModel from '../db/monsters/monsters';
 import PlayerModel from '../db/players/players';
 import RaceModel from '../db/races/races';
@@ -133,6 +135,8 @@ export async function deleteUnreferencedImages(ids: Iterable<string>) {
         MonsterModel.exists({ $or: [{ image: url }, { icon: url }] }),
         CitizenModel.exists({ $or: [{ image: url }, { icon: url }] }),
         PlayerModel.exists({ $or: [{ image: url }, { icon: url }] }),
+        ItemModel.exists({ icon: url }),
+        ItemCategoryModel.exists({ banner: url }),
       ]);
       if (used.some(Boolean)) continue;
       await ImageModel.deleteOne({ _id: id });

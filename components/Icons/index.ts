@@ -1,3 +1,5 @@
+export { default as AlertIcon } from './AlertIcon';
+export { default as FilterIcon } from './FilterIcon';
 export { default as ArrowLeftIcon } from './ArrowLeftIcon';
 export { default as ChevronDownIcon } from './ChevronDownIcon';
 export { default as ChevronRightIcon } from './ChevronRightIcon';

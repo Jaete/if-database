@@ -1,0 +1,98 @@
+@use '../../styles/globals' as *;
+
+.itemField {
+  display: grid;
+  gap: $spacing-1;
+  min-width: 0;
+  align-content: start;
+
+  input:not([type='checkbox']),
+  select,
+  textarea {
+    width: 100%;
+    padding: $spacing-2 $spacing-3;
+    border-radius: $radius-md;
+    @include field-input;
+    @include main-sm($color-text, $font-weight-regular, 1.4);
+  }
+
+  textarea {
+    resize: vertical;
+    min-height: $spacing-18;
+    line-height: 1.5;
+  }
+
+  select {
+    // Acompanha o tema sem seta desenhada à mão.
+    color-scheme: inherit;
+  }
+
+  &--invalid {
+    input:not([type='checkbox']),
+    select,
+    textarea {
+      border-color: $color-error;
+    }
+  }
+}
+
+.itemFieldLabel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-1;
+  @include caption($color-text-muted, $font-weight-semibold, 1.4, 0.12em);
+}
+
+.itemFieldReq {
+  color: $color-error;
+}
+
+.itemFieldHelp {
+  @include main-xs($color-text-subtle, $font-weight-regular, 1.4);
+}
+
+.itemFieldError {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-1;
+  @include main-xs($color-error, $font-weight-regular, 1.4);
+
+  svg {
+    width: $spacing-3;
+    height: $spacing-3;
+    flex: none;
+    margin-top: 0.15em;
+  }
+}
+
+.itemFieldCurated {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-1 $spacing-2;
+  @include main-xs($color-text-subtle, $font-weight-regular, 1.6);
+
+  b {
+    padding: 0 $spacing-2;
+    border: 1px solid with-alpha($color-accent-line, 0.45);
+    border-radius: $radius-full;
+    white-space: nowrap;
+    @include main-xs($color-accent, $font-weight-semibold, 1.6);
+  }
+}
+
+.itemFieldRelease {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.1875rem;
+  @include main-xs($color-text-muted, $font-weight-medium, 1.4);
+  @include focus-ring;
+
+  &:hover {
+    color: $color-accent;
+  }
+}

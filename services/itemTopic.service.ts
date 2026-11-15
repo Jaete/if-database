@@ -47,7 +47,9 @@ export type ItemEffect =
       type: 'condition';
       condition: string;
       mode: 'apply' | 'cure';
+      // Atributo do teste de resistência ("sab") e a CD dele.
       save?: string;
+      saveDc?: number;
       duration?: string;
       touch?: boolean;
     }

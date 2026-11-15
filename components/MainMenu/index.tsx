@@ -45,6 +45,11 @@ const MainMenu = () => {
             Talentos
           </Link>
         </div>
+        <div className={handles.menuItem}>
+          <Link href="/items" className={handles.menuLink} prefetch={false}>
+            Itens
+          </Link>
+        </div>
       </nav>
     </div>
   );

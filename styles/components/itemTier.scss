@@ -1,0 +1,32 @@
+@use '../../styles/globals' as *;
+
+.itemTier {
+  display: inline-grid;
+  place-items: center;
+  min-width: $spacing-6;
+  height: $spacing-6;
+  padding: 0 $spacing-1;
+  border-radius: $radius-sm;
+  border: 1px solid with-alpha($color-accent-line, 0.45);
+  background: $surface;
+  @include cinzel-sm($color-accent, $font-weight-bold, 1);
+
+  // O topo da escala ganha preenchimento.
+  &--S {
+    background: $color-accent-fill;
+    border-color: $color-accent-fill;
+    color: $color-text-on-accent;
+  }
+
+  &--none {
+    border-style: dashed;
+    border-color: $color-border-strong;
+    @include main-xs($color-text-subtle, $font-weight-semibold, 1);
+  }
+}
+
+.itemTierRank {
+  margin-left: $spacing-1;
+  white-space: nowrap;
+  @include mono-xs($color-text-subtle, $font-weight-regular, 1);
+}

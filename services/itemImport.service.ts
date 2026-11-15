@@ -6,6 +6,7 @@ import ItemModel from '../db/items/items';
 import ItemEffectModel from '../db/itemEffects/itemEffects';
 import ItemCategoryModel from '../db/itemCategories/itemCategories';
 import { fetchTopicHtml, parseTopicUrl } from './forumSheet.service';
+import { FIELD_LABELS, describeValue } from '../lib/itemFormat';
 import {
   assignUniqueSlugs,
   decode,
@@ -334,7 +335,9 @@ function itemIncoming(
       enhancementBonus: bonus,
       price: item.price,
       availability: item.availability,
-      description: item.description,
+      // O que o kit traz vem na coluna "Conteúdo": é a descrição dele.
+      description:
+        item.description ?? (item.kind === 'kit' ? item.contentsText : null),
       slots: defaultSlots(item.kind, item.twoHanded),
       twoHanded: item.twoHanded,
       properties: category?.properties ?? [],
@@ -433,11 +436,35 @@ export interface ISyncCounts {
   adopted: number;
 }
 
+/** Uma mudança de campo para a prévia: texto curto antes e depois. */
+export interface IImportChange {
+  field: string;
+  label: string;
+  before: string;
+  after: string;
+  /** A staff editou o campo no app: a importação não o grava. */
+  protected: boolean;
+}
+
+export type ImportStatus =
+  'created' | 'updated' | 'protected' | 'offShop' | 'unchanged';
+
+/** Um registro na prévia: o que acontece com ele e campo a campo o porquê. */
+export interface IImportDetail {
+  status: ImportStatus;
+  key: string;
+  name: string;
+  /** Categoria (item), escopo (efeito) ou tópico (categoria). */
+  group: string;
+  changes: IImportChange[];
+}
+
 export interface IEntityReport extends ISyncCounts {
   label: string;
   before: { total: number; offShop: number };
   after: { total: number; offShop: number };
   protectedList: string[];
+  details: IImportDetail[];
 }
 
 interface IExisting extends Doc {
@@ -448,6 +475,28 @@ interface IExisting extends Doc {
   curatedFields?: string[];
   source?: IItemSource;
 }
+
+const groupOf = (managed: Doc): string =>
+  String(managed.categoryName ?? managed.scope ?? managed.topic ?? '');
+
+// Campo sem rótulo (controle interno: chave, slug, ids) fica fora do antes →
+// depois; o registro continua contando como atualizado.
+const changeOf = (
+  field: string,
+  before: unknown,
+  after: unknown,
+  isProtected: boolean
+): IImportChange | null => {
+  const label = FIELD_LABELS[field];
+  if (!label) return null;
+  return {
+    field,
+    label,
+    before: describeValue(field, before),
+    after: describeValue(field, after),
+    protected: isProtected,
+  };
+};
 
 interface IPlan {
   report: IEntityReport;
@@ -487,6 +536,7 @@ async function planSync(
     adopted: 0,
   };
   const protectedList: string[] = [];
+  const details: IImportDetail[] = [];
   const ops: AnyBulkWriteOperation<Doc>[] = [];
   const idByKey = new Map<string, Types.ObjectId>();
   const matched = new Set<string>();
@@ -558,6 +608,15 @@ async function planSync(
       const _id = new Types.ObjectId();
       idByKey.set(entry.key, _id);
       counts.created += 1;
+      details.push({
+        status: 'created',
+        key: entry.key,
+        name: String(managed.name ?? entry.key),
+        group: groupOf(managed),
+        changes: Object.entries(managed)
+          .map(([field, value]) => changeOf(field, null, value, false))
+          .filter((c): c is IImportChange => c !== null && c.after !== '—'),
+      });
       insertOps.push({
         insertOne: { document: { _id, ...entry.initial, ...managed } },
       });
@@ -574,13 +633,24 @@ async function planSync(
 
     const curated = new Set(doc.curatedFields ?? []);
     const set: Doc = {};
+    const changes: IImportChange[] = [];
     let blocked = 0;
     for (const [field, value] of Object.entries(managed)) {
       if (stable(doc[field]) === stable(value)) continue;
-      if (curated.has(field)) blocked += 1;
+      const isBlocked = curated.has(field);
+      if (isBlocked) blocked += 1;
       else set[field] = value;
+      const change = changeOf(field, doc[field], value, isBlocked);
+      if (change) changes.push(change);
     }
     counts.blockedFields += blocked;
+    const detail = (status: ImportStatus): IImportDetail => ({
+      status,
+      key: entry.key,
+      name: String(doc.name ?? entry.key),
+      group: groupOf(managed),
+      changes,
+    });
 
     if (Object.keys(set).length) {
       if (adopted) counts.adopted += 1;
@@ -597,11 +667,14 @@ async function planSync(
       updateOps.push({
         updateOne: { filter: { _id: doc._id }, update: { $set: set } },
       });
+      details.push(detail('updated'));
     } else if (blocked) {
       counts.protected += 1;
       protectedList.push(String(doc.name ?? entry.key));
+      details.push(detail('protected'));
     } else {
       counts.unchanged += 1;
+      details.push(detail('unchanged'));
     }
   }
 
@@ -612,6 +685,13 @@ async function planSync(
     if (incomingKeys.has(key) || matched.has(key)) continue;
     if (doc.offShop === true) continue;
     newOffShop += 1;
+    details.push({
+      status: 'offShop',
+      key,
+      name: String(doc.name ?? key),
+      group: String(doc.categoryName ?? doc.scope ?? doc.topic ?? ''),
+      changes: [],
+    });
     updateOps.push({
       updateOne: {
         filter: { _id: doc._id },
@@ -633,6 +713,7 @@ async function planSync(
       offShop: beforeOff + newOffShop - restored,
     },
     protectedList,
+    details,
   };
   return { report, ops, idByKey };
 }
