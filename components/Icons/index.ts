@@ -1,3 +1,4 @@
+export { default as ArchiveIcon } from './ArchiveIcon';
 export { default as AlertIcon } from './AlertIcon';
 export { default as FilterIcon } from './FilterIcon';
 export { default as ArrowLeftIcon } from './ArrowLeftIcon';

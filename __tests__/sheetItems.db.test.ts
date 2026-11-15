@@ -326,17 +326,22 @@ async function main() {
       await put(id, {
         gil: 5,
         head: { itemId: goneId, refine: 4, snapshot: { name: 'FORJADO' } },
-        inventory: [{ itemId: goneId, qty: 9 }],
+        inventory: [{ itemId: goneId, qty: 1 }],
       });
       const eq = (await stored(id)).equipment as unknown as IEq;
       assert.equal(eq.head.refine, 4);
       assert.equal(eq.head.snapshot.name, 'Relíquia Antiga');
-      assert.equal(eq.inventory[0].qty, 9);
+      assert.equal(eq.inventory[0].qty, 1);
+      // fora do catálogo as unidades só diminuem: subir a quantidade é recusado
+      await refused(
+        put(id, { inventory: [{ itemId: goneId, qty: 9 }] }),
+        /não está mais no catálogo/
+      );
       // e o item que sai do espaço pode ir para o inventário sem o catálogo
       await put(id, {
         gil: 5,
         head: null,
-        inventory: [{ itemId: goneId, qty: 9 }],
+        inventory: [{ itemId: goneId, qty: 2 }],
       });
       assert.equal((await stored(id)).equipment?.head, null);
       // um item fora do catálogo que NÃO estava na ficha é recusado
@@ -491,7 +496,7 @@ async function main() {
         [
           [null, '×3'],
           ['×3', '×5'],
-          ['×5', null],
+          ['×5', '×0'],
         ]
       );
       assert.equal(
@@ -517,6 +522,134 @@ async function main() {
       assert.equal(eq.hand.itemId, sword.id);
       await put(id, { hand: null });
       assert.equal((await stored(id)).equipment?.hand, null);
+    });
+
+    await test('moving between slots and inventory keeps the stored snapshot and never duplicates', async () => {
+      const goneId = String(new Types.ObjectId());
+      const goneSnap = {
+        name: 'Manto Antigo',
+        slug: 'manto-antigo',
+        kind: 'armor',
+        categoryKey: 'x',
+        categoryName: 'X',
+        tier: 'C',
+        enhancementBonus: null,
+        description: 'Some do catálogo.',
+        icon: null,
+        banner: null,
+        slots: ['torso'],
+        twoHanded: false,
+        properties: [],
+        weapon: null,
+        armor: null,
+        target: null,
+        extra: {},
+        packSize: null,
+        effects: [],
+        namedEffects: [],
+        notes: [],
+      };
+      const { id } = await make({
+        equipment: {
+          inventory: [
+            { itemId: goneId, snapshot: goneSnap, qty: 1, refine: 2 },
+          ],
+        },
+      });
+      await put(id, {
+        inventory: [
+          { itemId: goneId, qty: 1, refine: 2 },
+          { itemId: armor.id, qty: 1 },
+        ],
+      });
+      // inventário -> torso: o item fora do catálogo se move, e o retrato fica
+      await put(id, {
+        torso: { itemId: goneId, refine: 2 },
+        inventory: [{ itemId: armor.id, qty: 1 }],
+      });
+      let eq = (await stored(id)).equipment as unknown as IEq & {
+        torso: ICopyDoc;
+      };
+      assert.equal(eq.torso.snapshot.name, 'Manto Antigo');
+      assert.equal(eq.torso.refine, 2);
+      // a cópia que se move guarda o retrato da ficha, não o do catálogo
+      assert.equal(eq.inventory.length, 1);
+      // torso -> inventário: volta com refino
+      await put(id, {
+        torso: null,
+        inventory: [
+          { itemId: goneId, qty: 1, refine: 2 },
+          { itemId: armor.id, qty: 1 },
+        ],
+      });
+      eq = (await stored(id)).equipment as unknown as IEq & {
+        torso: ICopyDoc;
+      };
+      assert.equal(eq.torso, null);
+      assert.equal(eq.inventory[0].snapshot.name, 'Manto Antigo');
+      assert.equal(eq.inventory[0].refine, 2);
+      // duplicar a cópia fora do catálogo (espaço E inventário) é recusado
+      await refused(
+        put(id, {
+          torso: { itemId: goneId, refine: 2 },
+          inventory: [
+            { itemId: goneId, qty: 1, refine: 2 },
+            { itemId: armor.id, qty: 1 },
+          ],
+        }),
+        /não está mais no catálogo/
+      );
+      // item do catálogo: de uma linha para o espaço (mão principal)
+      await put(id, {
+        hand: { itemId: sword.id },
+        inventory: [
+          { itemId: goneId, qty: 1, refine: 2 },
+          { itemId: sword.id, qty: 1 },
+        ],
+      });
+      await put(id, {
+        hand: null,
+        offhand: null,
+        inventory: [
+          { itemId: goneId, qty: 1, refine: 2 },
+          { itemId: sword.id, qty: 2 },
+        ],
+      });
+      assert.equal(
+        readInventory((await stored(id)).equipment?.inventory).find(
+          (l) => l.itemId === sword.id
+        )?.qty,
+        2
+      );
+    });
+
+    await test('the audit reads a move as slot and inventory lines', async () => {
+      const { id } = await make();
+      await put(id, { inventory: [{ itemId: armor.id, qty: 1 }] });
+      await put(id, { torso: { itemId: armor.id }, inventory: [] });
+      const rows = await Audit.find({ playerId: id }).lean<
+        {
+          changes?: {
+            label: string;
+            before: string | null;
+            after: string | null;
+          }[];
+        }[]
+      >();
+      const all = rows.flatMap((r) => r.changes ?? []);
+      assert.ok(
+        all.some(
+          (c) => c.label === `Equipamento · Torso` && c.after === armor.name
+        )
+      );
+      assert.ok(
+        all.some(
+          (c) =>
+            c.label === `Inventário · ${armor.name}` &&
+            c.before === '×1' &&
+            c.after === '×0'
+        )
+      );
     });
   } finally {
     await cleanup();

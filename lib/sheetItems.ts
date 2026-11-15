@@ -530,6 +530,141 @@ export function groupOf(line: IInventoryLine): InventoryGroup {
   return 'other';
 }
 
+// ─── Mover entre a mochila e os espaços ────────────────────────────────────
+
+/** Os espaços onde o item cabe: só eles aparecem como opção ao equipar. */
+export const slotsFor = (
+  snapshot: Pick<IItemSnapshot, 'slots' | 'twoHanded' | 'kind' | 'properties'>
+): ItemSlot[] =>
+  isService(snapshot as Pick<IItemSnapshot, 'kind'>)
+    ? []
+    : SLOT_KEYS.filter((slot) => fitsSlot(snapshot, slot));
+
+export interface IMovePlan {
+  equipment: Equipment;
+  inventory: IInventoryLine[];
+  warnings: string[];
+}
+
+/** Devolve ao inventário o que a troca tirou dos espaços. */
+const stowLeaving = (
+  lines: IInventoryLine[],
+  leaving: IEquipPlan['leaving']
+): IInventoryLine[] => {
+  let next = lines;
+  for (const { copy } of leaving) {
+    if (!copy) continue;
+    next = addToInventory(next, {
+      itemId: copy.itemId,
+      snapshot: copy.snapshot,
+      qty: 1,
+      refine: copy.refine,
+      customName: copy.customName,
+    });
+  }
+  return next;
+};
+
+/**
+ * Equipar uma unidade de uma linha do inventário. A linha perde 1 (fica em 0,
+ * que sai ao salvar), a cópia leva refino e nome próprio, e o que estava no
+ * espaço (mais a arma de duas mãos que libera a secundária) volta para o
+ * inventário. `null` quando o espaço não aceita o item ou a linha está vazia.
+ */
+export function planEquipFromInventory(
+  equipment: Equipment,
+  lines: readonly IInventoryLine[],
+  key: string,
+  slot: ItemSlot
+): IMovePlan | null {
+  const line = lines.find((l) => lineKey(l) === key);
+  if (!line || line.qty <= 0 || !fitsSlot(line.snapshot, slot)) return null;
+  const copy: ISlotCopy = {
+    itemId: line.itemId,
+    snapshot: line.snapshot,
+    refine: line.refine ?? 0,
+    ...(line.customName ? { customName: line.customName } : {}),
+  };
+  const plan = planEquip(equipment, slot, copy);
+  return {
+    equipment: plan.equipment,
+    // A última unidade tira a linha do rascunho: um "Desfazer" não pode
+    // devolver a unidade que agora está no espaço.
+    inventory: stowLeaving(
+      line.qty <= 1
+        ? lines.filter((l) => lineKey(l) !== key)
+        : setLineQty(lines, key, line.qty - 1),
+      plan.leaving
+    ),
+    warnings: plan.warnings,
+  };
+}
+
+/** Guardar a cópia do espaço na mochila, com refino e nome próprio. */
+export function planStow(
+  equipment: Equipment,
+  lines: readonly IInventoryLine[],
+  slot: ItemSlot
+): IMovePlan | null {
+  const read = readSlot(equipment[slot]);
+  if (read.kind !== 'copy' || isService(read.copy.snapshot)) return null;
+  return {
+    equipment: { ...equipment, [slot]: null },
+    inventory: addToInventory(lines, {
+      itemId: read.copy.itemId,
+      snapshot: read.copy.snapshot,
+      qty: 1,
+      refine: read.copy.refine,
+      customName: read.copy.customName,
+    }),
+    warnings: [],
+  };
+}
+
+/** Os espaços para onde a cópia de `from` pode ir direto. */
+export function moveTargets(equipment: Equipment, from: ItemSlot): ItemSlot[] {
+  const read = readSlot(equipment[from]);
+  if (read.kind !== 'copy') return [];
+  return slotsFor(read.copy.snapshot).filter((slot) => slot !== from);
+}
+
+/**
+ * Mover a cópia de um espaço para outro. Quem estava no destino troca de lugar
+ * com ela quando cabe no espaço que ficou livre; senão volta para o inventário.
+ */
+export function planMoveSlot(
+  equipment: Equipment,
+  lines: readonly IInventoryLine[],
+  from: ItemSlot,
+  to: ItemSlot
+): IMovePlan | null {
+  const read = readSlot(equipment[from]);
+  if (read.kind !== 'copy' || from === to) return null;
+  if (!fitsSlot(read.copy.snapshot, to)) return null;
+  const plan = planEquip({ ...equipment, [from]: null }, to, read.copy);
+  const next = { ...plan.equipment };
+  let rest: IEquipPlan['leaving'] = [];
+  for (const out of plan.leaving) {
+    // Só a peça que estava no destino troca de lugar; o resto vai à mochila.
+    if (
+      out.from === to &&
+      out.copy &&
+      next[from] == null &&
+      fitsSlot(out.copy.snapshot, from) &&
+      readSlot(next[from]).kind === 'empty'
+    ) {
+      next[from] = out.copy;
+    } else {
+      rest = [...rest, out];
+    }
+  }
+  return {
+    equipment: next,
+    inventory: stowLeaving([...lines], rest),
+    warnings: plan.warnings,
+  };
+}
+
 // ─── Mochila antiga → inventário (conversão assistida) ─────────────────────
 
 const normalize = (text: string) =>
@@ -702,6 +837,32 @@ export function sanitizeEquipment(
     if (!known.has(line.itemId)) known.set(line.itemId, line.snapshot);
   }
 
+  // Cópias que a ficha já tem (espaços e linhas): mover uma delas não pede o
+  // catálogo de novo, e o retrato é o que a ficha guardou.
+  const held = new Map<string, IItemSnapshot>();
+  const heldKey = (c: {
+    itemId: string;
+    refine?: unknown;
+    customName?: unknown;
+  }) =>
+    lineKey({
+      itemId: c.itemId,
+      refine: Number.isInteger(c.refine) ? (c.refine as number) : 0,
+      customName:
+        typeof c.customName === 'string' && c.customName.trim()
+          ? c.customName.trim()
+          : undefined,
+    });
+  for (const slot of SLOT_KEYS) {
+    const read = readSlot(before[slot]);
+    if (read.kind === 'copy') {
+      held.set(heldKey(read.copy), read.copy.snapshot);
+    }
+  }
+  for (const line of readInventory(before.inventory)) {
+    if (!held.has(heldKey(line))) held.set(heldKey(line), line.snapshot);
+  }
+
   const lookup = (itemId: string, prefer?: IItemSnapshot): IItemSnapshot => {
     if (!isItemId(itemId)) throw new EquipmentError('Item inválido.');
     const found = prefer ?? catalog.get(itemId) ?? known.get(itemId);
@@ -728,7 +889,9 @@ export function sanitizeEquipment(
         storedRead.kind === 'copy' && storedRead.copy.itemId === raw.itemId;
       const snapshot = lookup(
         String(raw.itemId),
-        sameItem ? (storedRead as { copy: ISlotCopy }).copy.snapshot : undefined
+        sameItem
+          ? (storedRead as { copy: ISlotCopy }).copy.snapshot
+          : held.get(heldKey(raw as { itemId: string }))
       );
       if (!sameItem && !fitsSlot(snapshot, slot)) {
         throw new EquipmentError(
@@ -776,11 +939,13 @@ export function sanitizeEquipment(
   // ── Inventário ──
   if (!('inventory' in incoming)) {
     if ('inventory' in before) out.inventory = before.inventory;
+    assertNoConjuring(before, out, catalog);
     return out;
   }
   const rawLines = incoming.inventory;
   if (rawLines === null || rawLines === undefined) {
     out.inventory = [];
+    assertNoConjuring(before, out, catalog);
     return out;
   }
   if (!Array.isArray(rawLines)) {
@@ -818,7 +983,10 @@ export function sanitizeEquipment(
       customName,
     };
     const sameLine = storedLines.get(lineKey(probe));
-    const snapshot = lookup(raw.itemId, sameLine?.snapshot);
+    const snapshot = lookup(
+      raw.itemId,
+      sameLine?.snapshot ?? held.get(lineKey(probe))
+    );
     if (isService(snapshot)) {
       throw new EquipmentError(
         `${snapshot.name} é um serviço e não entra no inventário.`
@@ -838,5 +1006,41 @@ export function sanitizeEquipment(
     else merged[at] = { ...merged[at], qty: merged[at].qty + line.qty };
   }
   out.inventory = merged;
+  assertNoConjuring(before, out, catalog);
   return out;
+}
+
+/** Unidades de cada item na ficha: uma por espaço com cópia, mais as linhas. */
+function unitsByItem(equipment: Record<string, unknown>): Map<string, number> {
+  const units = new Map<string, number>();
+  const add = (id: string, n: number) =>
+    units.set(id, (units.get(id) ?? 0) + n);
+  for (const slot of SLOT_KEYS) {
+    const read = readSlot(equipment[slot]);
+    if (read.kind === 'copy') add(read.copy.itemId, 1);
+  }
+  for (const line of readInventory(equipment.inventory)) {
+    add(line.itemId, line.qty);
+  }
+  return units;
+}
+
+/**
+ * Mover entre espaço e inventário não cria nem some unidade: um item que não
+ * está no catálogo só pode ficar igual ou diminuir. Do catálogo, sobe à vontade.
+ */
+function assertNoConjuring(
+  before: Record<string, unknown>,
+  after: Record<string, unknown>,
+  catalog: ReadonlyMap<string, IItemSnapshot>
+) {
+  const was = unitsByItem(before);
+  for (const [itemId, now] of unitsByItem(after)) {
+    if (catalog.has(itemId)) continue;
+    if (now > (was.get(itemId) ?? 0)) {
+      throw new EquipmentError(
+        'Esse item não está mais no catálogo: não dá para aumentar as unidades.'
+      );
+    }
+  }
 }

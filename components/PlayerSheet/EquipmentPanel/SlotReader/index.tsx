@@ -10,12 +10,14 @@ import {
   type SlotRead,
 } from '@/lib/sheetItems';
 import {
+  ArchiveIcon,
   LockIcon,
   PencilIcon,
   PlusIcon,
   SwapIcon,
   TrashIcon,
 } from '../../../Icons';
+import SlotMenu from '../SlotMenu';
 import ItemReader from '../../ItemReader';
 import type { ICombatNumbers } from '../../useCombatNumbers';
 import SlotCalc from './Calc';
@@ -32,6 +34,10 @@ interface IProps {
   onUnlock: () => void;
   onPick: (slot: ItemSlot) => void;
   onEdit: (slot: ItemSlot, remove?: boolean) => void;
+  onStow: (slot: ItemSlot) => void;
+  onMove: (from: ItemSlot, to: ItemSlot) => void;
+  /** Para onde a cópia pode ir direto, sem passar pela mochila. */
+  moveTargets: ItemSlot[];
   onRemoveLegacy: (slot: ItemSlot) => void;
   numbers: ICombatNumbers;
   ledgerId: string;
@@ -55,6 +61,9 @@ const SlotReader = ({
   onUnlock,
   onPick,
   onEdit,
+  onStow,
+  onMove,
+  moveTargets,
   onRemoveLegacy,
   numbers,
   ledgerId,
@@ -129,6 +138,17 @@ const SlotReader = ({
               <>
                 {button('Trocar', <SwapIcon />, () => onPick(slot))}
                 {button('Editar cópia', <PencilIcon />, () => onEdit(slot))}
+                {button('Guardar na mochila', <ArchiveIcon />, () =>
+                  onStow(slot)
+                )}
+                <SlotMenu
+                  text="Mover"
+                  icon={<SwapIcon />}
+                  slots={moveTargets}
+                  label={copyLabel(copy)}
+                  triggerClassName={`${handles.sheetSlotBtn} ${applyModifiers(handles.sheetSlotBtn, 'secondary')}`}
+                  onChoose={(to) => onMove(slot, to)}
+                />
                 {button(
                   'Remover',
                   <TrashIcon />,

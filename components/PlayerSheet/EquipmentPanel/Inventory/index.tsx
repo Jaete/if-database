@@ -9,13 +9,16 @@ import {
   lineKey,
   packOf,
   ruleLine,
+  slotsFor,
   type IInventoryLine,
 } from '@/lib/sheetItems';
-import { PlusIcon } from '../../../Icons';
+import type { ItemSlot } from '@/db/items/item.d';
+import { PlusIcon, SwapIcon } from '../../../Icons';
 import ItemIcon from '../../../ItemIcon';
 import ItemTier from '../../../ItemTier';
 import CopyMarks from '../../CopyMarks';
 import QtyStepper from '../../QtyStepper';
+import SlotMenu from '../SlotMenu';
 import InventoryHandles from './handles';
 
 interface IProps {
@@ -29,6 +32,7 @@ interface IProps {
   onQty: (line: IInventoryLine, qty: number) => void;
   onUndo: (line: IInventoryLine) => void;
   onAdd: () => void;
+  onEquip: (line: IInventoryLine, slot: ItemSlot) => void;
 }
 
 /** O inventário: linhas agrupadas por tipo, com quantidade. */
@@ -41,6 +45,7 @@ const Inventory = ({
   onQty,
   onUndo,
   onAdd,
+  onEquip,
 }: IProps) => {
   const handles = useCssHandles(InventoryHandles);
   const live = lines.filter((l) => l.qty > 0);
@@ -67,6 +72,7 @@ const Inventory = ({
     const rule = ruleLine(line.snapshot, line.refine ?? 0);
     const pack = packOf(line.snapshot);
     const title = copyTitle(line);
+    const fitsSlots = slotsFor(line.snapshot);
     const isCopy = !!line.refine || !!line.customName;
     const sub = [
       isCopy
@@ -96,6 +102,18 @@ const Inventory = ({
           </span>
           {sub.length > 0 && (
             <small className={handles.sheetInvSub}>{sub.join(' · ')}</small>
+          )}
+          {editable && !out && fitsSlots.length > 0 && (
+            <div className={handles.sheetInvActs}>
+              <SlotMenu
+                text="Equipar"
+                icon={<SwapIcon />}
+                slots={fitsSlots}
+                label={title}
+                triggerClassName={`${handles.sheetInvBtn} ${applyModifiers(handles.sheetInvBtn, 'secondary')}`}
+                onChoose={(slot) => onEquip(line, slot)}
+              />
+            </div>
           )}
         </span>
         {out ? (

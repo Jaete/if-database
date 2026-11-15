@@ -14,6 +14,8 @@ const InventoryHandles = [
   'sheetInvOut',
   'sheetInvUndo',
   'sheetInvEmpty',
+  'sheetInvActs',
+  'sheetInvBtn',
 ] as const;
 
 export default InventoryHandles;

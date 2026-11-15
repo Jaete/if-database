@@ -18,6 +18,11 @@ import {
   packOf,
   parseBackpackLine,
   planEquip,
+  planEquipFromInventory,
+  planMoveSlot,
+  planStow,
+  slotsFor,
+  moveTargets,
   readInventory,
   readSlot,
   ruleLine,
@@ -519,11 +524,11 @@ test('servidor: item que já estava na ficha passa mesmo fora do catálogo', () 
     (out.inventory as { snapshot: IItemSnapshot }[])[0].snapshot.name,
     'Elixir'
   );
-  // mexer só na quantidade ou no refino também passa
+  // mexer no refino e diminuir a quantidade também passa
   const out2 = sanitizeEquipment(
     {
       head: { itemId: id(50), refine: 4 },
-      inventory: [{ itemId: id(51), qty: 9 }],
+      inventory: [{ itemId: id(51), qty: 1 }],
     },
     stored,
     new Map()
@@ -704,7 +709,7 @@ test('auditoria: refino e remoção do inventário aparecem; sem mudança, nada'
   const labels = changes.map((c) => [c.label, c.before, c.after]);
   assert.deepEqual(labels, [
     ['Equipamento · Mão principal', 'Long Sword +1', 'Long Sword +2'],
-    ['Inventário · Long Sword +1', '×1', null],
+    ['Inventário · Long Sword +1', '×1', '×0'],
   ]);
   assert.deepEqual(
     diffSheet(
@@ -875,6 +880,189 @@ test('espaço antigo idêntico passa; alterado é recusado', () => {
 test('mochila: as linhas que sobram mantêm o separador original', () => {
   assert.equal(backpackWithout('A\nB\nC', ['B']), 'A\nC');
   assert.equal(backpackWithout('A; B\nC; D', ['A', 'D']), 'B\nC');
+});
+
+const robe = snap({ name: 'Silk Robe', kind: 'armor', slots: ['torso'] });
+const line = (
+  itemId: string,
+  snapshot: IItemSnapshot,
+  qty = 1,
+  extra = {}
+) => ({
+  itemId,
+  snapshot,
+  qty,
+  ...extra,
+});
+
+test('mover: os espaços que cabem são os únicos oferecidos', () => {
+  assert.deepEqual(slotsFor(robe), ['torso']);
+  assert.deepEqual(slotsFor(sword), ['hand', 'offhand']);
+  assert.deepEqual(slotsFor(spear), ['hand']);
+  assert.deepEqual(slotsFor(bow), ['hand']);
+  assert.deepEqual(slotsFor(ring), ['accessory1', 'accessory2']);
+  assert.deepEqual(slotsFor(potion), []);
+  assert.deepEqual(slotsFor(meal), []);
+});
+
+test('mover: armadura da mochila vai ao torso e o que estava lá volta', () => {
+  const old = snap({ name: 'Couro', kind: 'armor', slots: ['torso'] });
+  const lines = [line(id(10), robe, 2), line(id(11), old, 0)];
+  const plan = planEquipFromInventory(
+    { torso: copy(id(11), old, 1) },
+    lines,
+    lineKey(lines[0]),
+    'torso'
+  );
+  assert.ok(plan);
+  assert.equal((plan.equipment.torso as ISlotCopy).snapshot.name, 'Silk Robe');
+  const q = Object.fromEntries(plan.inventory.map((l) => [l.snapshot.name, l]));
+  assert.equal(q['Silk Robe'].qty, 1);
+  assert.equal(q['Couro'].qty, 1);
+  assert.equal(q['Couro'].refine, 1);
+  // não cabe: recusa
+  assert.equal(
+    planEquipFromInventory({}, lines, lineKey(lines[0]), 'head'),
+    null
+  );
+});
+
+test('mover: refino e nome próprio da cópia vão junto; a última unidade tira a linha', () => {
+  const l = line(id(2), sword, 1, { refine: 3, customName: 'Aurora' });
+  const plan = planEquipFromInventory({}, [l], lineKey(l), 'offhand');
+  assert.ok(plan);
+  const off = plan.equipment.offhand as ISlotCopy;
+  assert.equal(off.refine, 3);
+  assert.equal(off.customName, 'Aurora');
+  assert.equal(plan.inventory.length, 0);
+});
+
+test('mover: arma de duas mãos libera a secundária para a mochila', () => {
+  const l = line(id(1), bow);
+  const plan = planEquipFromInventory(
+    { hand: copy(id(2), sword), offhand: copy(id(3), buckler) },
+    [l],
+    lineKey(l),
+    'hand'
+  );
+  assert.ok(plan);
+  assert.equal(plan.equipment.offhand, null);
+  const names = plan.inventory.map((x) => `${x.snapshot.name}×${x.qty}`).sort();
+  assert.deepEqual(names, ['Buckler×1', 'Long Sword×1']);
+  assert.ok(plan.warnings.length > 0);
+  // sanitize aceita o resultado como está
+  const out = sanitizeEquipment(
+    { ...plan.equipment, inventory: plan.inventory },
+    {
+      hand: copy(id(2), sword),
+      offhand: copy(id(3), buckler),
+      inventory: [l],
+    },
+    new Map()
+  );
+  assert.equal((out.hand as ISlotCopy).snapshot.name, 'Killer Bow');
+});
+
+test('mover: guardar na mochila leva refino e nome; soma na linha igual', () => {
+  const c = { ...copy(id(2), sword, 2), customName: 'Aurora' };
+  const plan = planStow({ hand: c }, [], 'hand');
+  assert.ok(plan);
+  assert.equal(plan.equipment.hand, null);
+  assert.deepEqual(
+    [plan.inventory[0].refine, plan.inventory[0].customName],
+    [2, 'Aurora']
+  );
+  const more = planStow(
+    { hand: copy(id(2), sword) },
+    [line(id(2), sword, 0)],
+    'hand'
+  );
+  assert.equal(more?.inventory[0].qty, 1);
+  assert.equal(planStow({}, [], 'hand'), null);
+});
+
+test('mover: entre espaços, com troca de lugar quando cabe', () => {
+  const eq = { hand: copy(id(2), sword), offhand: copy(id(8), dagger) };
+  assert.deepEqual(moveTargets(eq, 'hand'), ['offhand']);
+  const swap = planMoveSlot(eq, [], 'hand', 'offhand');
+  assert.ok(swap);
+  assert.equal((swap.equipment.hand as ISlotCopy).snapshot.name, 'Adaga');
+  assert.equal(
+    (swap.equipment.offhand as ISlotCopy).snapshot.name,
+    'Long Sword'
+  );
+  assert.equal(swap.inventory.length, 0);
+  // destino ocupado por escudo: não cabe na principal, vai para a mochila
+  const sh = planMoveSlot(
+    { hand: copy(id(2), sword), offhand: copy(id(3), buckler) },
+    [],
+    'hand',
+    'offhand'
+  );
+  assert.equal(sh?.equipment.hand, null);
+  assert.equal(sh?.inventory[0].snapshot.name, 'Buckler');
+  // duas mãos e Versátil nunca vão para a secundária
+  assert.equal(
+    planMoveSlot({ hand: copy(id(1), bow) }, [], 'hand', 'offhand'),
+    null
+  );
+  assert.equal(
+    planMoveSlot({ hand: copy(id(9), spear) }, [], 'hand', 'offhand'),
+    null
+  );
+});
+
+test('servidor: mover entre inventário e espaço mantém o retrato e a soma', () => {
+  const relic = snap({ name: 'Relíquia', slots: ['head'] });
+  const stored = {
+    inventory: [{ itemId: id(50), snapshot: relic, qty: 1, refine: 2 }],
+  };
+  // inventário -> espaço, fora do catálogo
+  const out = sanitizeEquipment(
+    { head: { itemId: id(50), refine: 2 }, inventory: [] },
+    stored,
+    new Map()
+  );
+  assert.equal((out.head as ISlotCopy).snapshot.name, 'Relíquia');
+  assert.equal((out.head as ISlotCopy).refine, 2);
+  // e de volta
+  const back = sanitizeEquipment(
+    { head: null, inventory: [{ itemId: id(50), qty: 1, refine: 2 }] },
+    out,
+    new Map()
+  );
+  assert.equal(back.head, null);
+  assert.equal(readInventory(back.inventory)[0].snapshot.name, 'Relíquia');
+  // não cabe no espaço: recusa
+  refuses(
+    () =>
+      sanitizeEquipment(
+        { torso: { itemId: id(50), refine: 2 } },
+        stored,
+        new Map()
+      ),
+    /não cabe/
+  );
+  // duplicar fora do catálogo: recusa; diminuir passa
+  refuses(
+    () =>
+      sanitizeEquipment(
+        {
+          head: { itemId: id(50), refine: 2 },
+          inventory: [{ itemId: id(50), qty: 1, refine: 2 }],
+        },
+        stored,
+        new Map()
+      ),
+    /não está mais no catálogo/
+  );
+  sanitizeEquipment({ inventory: [] }, stored, new Map());
+  // do catálogo, a soma pode subir
+  sanitizeEquipment(
+    { inventory: [{ itemId: id(4), qty: 5 }] },
+    { inventory: [{ itemId: id(4), snapshot: potion, qty: 1 }] },
+    catalog
+  );
 });
 
 console.log(`\n${passed} passed`);

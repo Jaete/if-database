@@ -3,7 +3,7 @@
 import { useId } from 'react';
 import type { IPublicPlayer } from '@/db/players/publicFields';
 import { useCssHandles } from '@/hooks/useCssHandles';
-import { readSlot, SHEET_SLOTS } from '@/lib/sheetItems';
+import { moveTargets, readSlot, SHEET_SLOTS } from '@/lib/sheetItems';
 import { PaperDollIcon } from '../../Icons';
 import Block from '../Block';
 import EditableText from '../EditableText';
@@ -69,6 +69,9 @@ const EquipmentPanel = ({ player }: IProps) => {
         onUnlock={panel.unlock}
         onPick={panel.openPicker}
         onEdit={panel.openCopyEdit}
+        onStow={panel.stow}
+        onMove={panel.moveSlot}
+        moveTargets={moveTargets(slots, slot)}
         onRemoveLegacy={panel.removeLegacy}
         numbers={numbers}
         ledgerId={ledgerId}
@@ -176,6 +179,7 @@ const EquipmentPanel = ({ player }: IProps) => {
                 onQty={panel.setQty}
                 onUndo={panel.undoOut}
                 onAdd={panel.openInventoryPicker}
+                onEquip={panel.equipFromInventory}
               />
               <Notes
                 text={panel.backpack}

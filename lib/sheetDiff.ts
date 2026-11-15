@@ -217,7 +217,8 @@ function walkEquipment(before: unknown, after: unknown, out: IChange[]) {
       path: `equipment.inventory[${key}]`,
       label: `Inventário · ${copyLabel(line)}`,
       before: qtyText(was),
-      after: qtyText(now),
+      // A linha que sai de vez (foi para um espaço, ou zerou) lê ×0.
+      after: qtyText(now) ?? '×0',
     });
   }
 

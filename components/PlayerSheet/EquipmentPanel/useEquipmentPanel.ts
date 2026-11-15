@@ -6,9 +6,14 @@ import type { IPublicPlayer } from '@/db/players/publicFields';
 import {
   addToInventory,
   lineKey,
+  planEquipFromInventory,
+  planMoveSlot,
+  planStow,
   readInventory,
   readSlot,
   setLineQty,
+  SLOT_KEYS,
+  type IMovePlan,
   twoHandedHolder,
   type IInventoryLine,
 } from '@/lib/sheetItems';
@@ -78,6 +83,40 @@ export const useEquipmentPanel = (player: IPublicPlayer) => {
     sheetSounds.play('crumple');
   };
 
+  /** Grava no rascunho só o que o movimento mudou. */
+  const applyMove = (plan: IMovePlan) => {
+    for (const key of SLOT_KEYS) {
+      const next = plan.equipment[key] ?? null;
+      if (JSON.stringify(next) !== JSON.stringify(slots[key] ?? null)) {
+        setField(`equipment.${key}`, next);
+      }
+    }
+    writeInventory(plan.inventory);
+    sheetSounds.play('stampLight');
+  };
+
+  /** Uma unidade da linha vai para o espaço; o que estava lá volta à mochila. */
+  const equipFromInventory = (line: IInventoryLine, slot: ItemSlot) => {
+    const plan = planEquipFromInventory(slots, inventory, lineKey(line), slot);
+    if (!plan) return;
+    applyMove(plan);
+    setLocked(slot);
+    setHovered(slot);
+  };
+
+  const stow = (slot: ItemSlot) => {
+    const plan = planStow(slots, inventory, slot);
+    if (plan) applyMove(plan);
+  };
+
+  const moveSlot = (from: ItemSlot, to: ItemSlot) => {
+    const plan = planMoveSlot(slots, inventory, from, to);
+    if (!plan) return;
+    applyMove(plan);
+    setLocked(to);
+    setHovered(to);
+  };
+
   const editCopy = (
     slot: ItemSlot,
     next: { refine: number; customName?: string }
@@ -122,6 +161,9 @@ export const useEquipmentPanel = (player: IPublicPlayer) => {
         lastQty[lineKey(line)] ?? saved.get(lineKey(line))?.qty ?? 1
       ),
     clearSlot,
+    equipFromInventory,
+    stow,
+    moveSlot,
     editCopy,
     writeInventory,
     setNotes: (text: string) => setField('equipment.backpack', text),
