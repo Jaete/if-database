@@ -46,7 +46,9 @@
     "migrate:creation-data": "npx tsx scripts/applyCreationClassData.ts",
     "migrate:race-grants": "npx tsx scripts/applyRaceCreationGrants.ts",
     "migrate:catalog-picks": "npx tsx scripts/applyCatalogPickOverrides.ts",
-    "test:levelup:db": "npx tsx __tests__/levelUp.db.test.ts"
+    "test:levelup:db": "npx tsx __tests__/levelUp.db.test.ts",
+    "test:talentgrants": "npx tsx __tests__/talentGrantParse.test.ts",
+    "preview:talentgrants": "npx tsx scripts/previewTalentGrants.ts"
   },
   "dependencies": {
     "dotenv": "^17.3.1",
