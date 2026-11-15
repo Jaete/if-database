@@ -136,6 +136,19 @@ export const damageText = (damage: IItemDamage | null | undefined) =>
 export const armorText = (armor: IItemArmorClass | null | undefined) =>
   prettyFormula(armor?.raw);
 
+/**
+ * Soma o refino ao alcance de arma à distância (+1m por nível):
+ * "45m a 182m" com refino 2 vira "47m a 184m". Quem chama decide se a arma é à
+ * distância; o texto sem metros fica como está.
+ */
+export function rangeWithRefine(range: string, refine: number): string {
+  if (!range || refine <= 0) return range;
+  return range.replace(
+    /(?<![\d.,])(\d+)(?![.,]\d)(\s*m\b)/g,
+    (_, n: string, unit: string) => `${Number(n) + refine}${unit}`
+  );
+}
+
 /** O texto de uma linha de efeito, como a mesa lê. */
 export function effectText(effect: ItemEffect): string {
   switch (effect.type) {

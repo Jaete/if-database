@@ -15,6 +15,7 @@ import path from 'node:path';
 import { extractPostBodies } from '../services/forumSheet.service';
 import {
   assignUniqueSlugs,
+  extractMechanics,
   parseArmorClass,
   parseDamage,
   parseEffectText,
@@ -523,8 +524,27 @@ describe('ligação com o t280', () => {
       element: 'fogo',
       when: 'crit',
     });
+    const melee = effects.effects.find(
+      (e) => e.scope === 'efeitosMelee' && e.name === 'Explosão Elétrica'
+    );
+    assert.deepEqual(melee?.mechanics, [
+      { type: 'damage', dice: '1d6', element: 'eletricidade' },
+      { type: 'damage', dice: '1d10', element: 'eletricidade', when: 'crit' },
+    ]);
     const dominant = effects.effects.find((e) => e.name === 'Dominadora');
     assert.deepEqual(dominant?.mechanics, []);
+  });
+
+  test('gatilho de crítico depois do dado, na mesma frase', () => {
+    assert.deepEqual(
+      extractMechanics(
+        'A arma causa +1d6 de dano de gelo normalmente e +1d10 de dano de gelo em acertos críticos.'
+      ),
+      [
+        { type: 'damage', dice: '1d6', element: 'gelo' },
+        { type: 'damage', dice: '1d10', element: 'gelo', when: 'crit' },
+      ]
+    );
   });
 
   test('"Sagrada" repetida na mesma seção é avisada', () => {

@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import type { ItemSlot } from '@/db/items/item.d';
-import { KIND_LABELS, tierBonus } from '@/lib/itemFormat';
+import { KIND_LABELS } from '@/lib/itemFormat';
 import {
   MAX_CUSTOM_NAME,
   armorOf,
@@ -93,14 +93,16 @@ const CopyEditor = ({
     }
   };
 
-  const base = snapshot.enhancementBonus ?? tierBonus(snapshot.tier);
+  const base = bonusOf(snapshot);
   const result: { key: string; value: string; hint?: string }[] = [];
   if (snapshot.tier || refine > 0) {
     result.push({
       key: 'Bônus',
       value: `+${bonusOf(snapshot, refine)}`,
-      hint: `${snapshot.tier ? `tier ${snapshot.tier} +${base}` : ''}${
-        refine > 0 ? `${snapshot.tier ? ' + ' : ''}refino +${refine}` : ''
+      hint: `${snapshot.tier && base > 0 ? `tier ${snapshot.tier} +${base}` : ''}${
+        refine > 0
+          ? `${snapshot.tier && base > 0 ? ' + ' : ''}refino +${refine}`
+          : ''
       }`,
     });
   }

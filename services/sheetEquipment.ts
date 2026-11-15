@@ -58,7 +58,7 @@ export async function loadSnapshots(
   ];
   const defs = keys.length
     ? await ItemEffectModel.find({ key: { $in: keys } })
-        .select('key scope name description')
+        .select('key scope name description mechanics')
         .lean<IItemEffectDef[]>()
     : [];
   const byKey = new Map(defs.map((d) => [d.key, d]));
@@ -75,6 +75,7 @@ export async function loadSnapshots(
               scope: def.scope,
               name: def.name,
               description: def.description,
+              mechanics: [...(def.mechanics ?? [])],
             },
           ]
         : [];

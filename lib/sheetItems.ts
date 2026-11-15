@@ -6,7 +6,7 @@ import type {
 } from '../services/itemTopic.service';
 import type { IItemWeapon, ItemSlot } from '../db/items/item.d';
 import type { ICatalog, IItemView } from './itemCatalog';
-import { armorText, damageText, effectText, tierBonus } from './itemFormat';
+import { armorText, damageText, effectText } from './itemFormat';
 
 /**
  * Itens na ficha do jogador: o que cada espaço de equipamento e o inventário
@@ -50,6 +50,9 @@ export interface INamedEffect {
   scope: string;
   name: string;
   description: string;
+  // Mecânica lida do texto (dano extra, modificador de CA…). Cópia antiga não
+  // tem o campo: vale `[]`.
+  mechanics?: ItemEffect[];
 }
 
 export interface IItemSnapshot {
@@ -236,11 +239,20 @@ export const armorOf = (
 ): string =>
   snapshot.armor ? withRefine(armorText(snapshot.armor), refine) : '';
 
-/** O bônus total: o do tier (ou o gravado) mais o refino. */
+/**
+ * O bônus mostrado do item: arma = `damage.bonus` + refino; armadura =
+ * `armor.bonus` + refino; escudo = só o refino (o +2 é a CA, não bônus). O
+ * `enhancementBonus` não entra: vale null em linhas inteiras e 2 em todo escudo.
+ */
 export const bonusOf = (
-  snapshot: Pick<IItemSnapshot, 'enhancementBonus' | 'tier'>,
+  snapshot: Pick<IItemSnapshot, 'kind' | 'weapon' | 'armor'>,
   refine = 0
-): number => (snapshot.enhancementBonus ?? tierBonus(snapshot.tier)) + refine;
+): number => {
+  if (snapshot.kind === 'shield') return refine;
+  if (snapshot.weapon) return snapshot.weapon.damage.bonus + refine;
+  if (snapshot.armor) return snapshot.armor.bonus + refine;
+  return refine;
+};
 
 /**
  * A linha de regra de uma cópia: o número que se consulta em combate (dano ou
@@ -341,6 +353,7 @@ export function snapshotFromCatalog(
             scope: def.scope,
             name: def.name,
             description: def.description,
+            mechanics: [...def.mechanics],
           },
         ]
       : [];

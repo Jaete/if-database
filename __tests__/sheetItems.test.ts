@@ -7,6 +7,8 @@ import {
   addToInventory,
   buildSnapshot,
   backpackWithout,
+  bonusOf,
+  snapshotFromCatalog,
   collectItemIds,
   copyLabel,
   fitsSlot,
@@ -26,7 +28,7 @@ import {
   type ISlotCopy,
 } from '../lib/sheetItems';
 import { diffSheet } from '../lib/sheetDiff';
-import type { IItemView } from '../lib/itemCatalog';
+import type { ICatalog, IItemView } from '../lib/itemCatalog';
 
 let passed = 0;
 const test = (name: string, fn: () => void) => {
@@ -678,6 +680,110 @@ test('retrato: guarda todos os campos de dado do item', () => {
   for (const key of ['curatedFields', 'warnings', 'flags', 'source']) {
     assert.equal(key in s, false);
   }
+});
+
+test('retrato: o efeito nomeado leva a mecânica; cópia antiga vale []', () => {
+  const mech = [{ type: 'damage', dice: '1d6', element: 'fogo' }] as const;
+  const item = {
+    _id: id(9),
+    name: 'Espada',
+    slug: 'espada',
+    kind: 'weapon',
+    categoryId: 'c1',
+    categoryKey: 'k',
+    categoryName: 'K',
+    tier: null,
+    enhancementBonus: null,
+    slots: ['hand'],
+    twoHanded: false,
+    properties: [],
+    weapon: null,
+    armor: null,
+    extra: {},
+    effects: [
+      {
+        type: 'ref',
+        scope: 'efeitosMelee',
+        forumKey: 'f',
+        name: 'Flamejante',
+        effectId: 'efeitosMelee.flamejante',
+      },
+      {
+        type: 'ref',
+        scope: 'efeitosMelee',
+        forumKey: 'g',
+        name: 'Sem mecânica',
+        effectId: 'efeitosMelee.sem',
+      },
+    ],
+    notes: [],
+    contents: null,
+  } as unknown as IItemView;
+  const catalog = {
+    categories: [{ _id: 'c1', banner: null }],
+    effects: [
+      {
+        key: 'efeitosMelee.flamejante',
+        scope: 'efeitosMelee',
+        name: 'Flamejante',
+        description: 'd',
+        mechanics: [...mech],
+      },
+      {
+        key: 'efeitosMelee.sem',
+        scope: 'efeitosMelee',
+        name: 'Sem',
+        description: 'd',
+        mechanics: [],
+      },
+    ],
+  } as unknown as Pick<ICatalog, 'categories' | 'effects'>;
+  const s = snapshotFromCatalog(catalog, item);
+  assert.deepEqual(s.namedEffects[0].mechanics, mech);
+  assert.deepEqual(s.namedEffects[1].mechanics, []);
+  // Cópia antiga, sem o campo, continua legível.
+  const old = snap({
+    namedEffects: [{ key: 'k', scope: 's', name: 'n', description: 'd' }],
+  });
+  assert.deepEqual(old.namedEffects[0].mechanics ?? [], []);
+});
+
+test('bônus mostrado: arma e armadura pelo +N, escudo só pelo refino', () => {
+  const weaponWith = (bonus: number, enhancementBonus: number | null) =>
+    snap({
+      kind: 'weapon',
+      tier: 'E',
+      enhancementBonus,
+      weapon: {
+        damage: {
+          count: 1,
+          die: 10,
+          abilities: ['dex'],
+          bonus,
+          raw: 'd10 + DEX',
+        },
+        range: null,
+        extraRange: null,
+        shots: null,
+        reload: null,
+      },
+    });
+  // Swift Rapier E: enhancementBonus nulo, +N zero. Não cai no tier.
+  assert.equal(bonusOf(weaponWith(0, null)), 0);
+  assert.equal(bonusOf(weaponWith(6, 6), 3), 9);
+  const mail = snap({
+    kind: 'armor',
+    armor: { base: 16, addDex: false, dexCap: null, bonus: 3, raw: '16+3' },
+  });
+  assert.equal(bonusOf(mail, 2), 5);
+  const shield = snap({
+    kind: 'shield',
+    tier: 'S',
+    enhancementBonus: 2,
+    armor: { base: null, addDex: false, dexCap: null, bonus: 2, raw: '+2' },
+  });
+  assert.equal(bonusOf(shield), 0);
+  assert.equal(bonusOf(shield, 4), 4);
 });
 
 test('espaço antigo idêntico passa; alterado é recusado', () => {

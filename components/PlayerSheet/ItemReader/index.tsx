@@ -2,12 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { useCssHandles } from '@/hooks/useCssHandles';
-import {
-  KIND_LABELS,
-  SLOT_LABELS,
-  effectText,
-  tierBonus,
-} from '@/lib/itemFormat';
+import { KIND_LABELS, SLOT_LABELS, effectText } from '@/lib/itemFormat';
 import { splitProperty } from '@/lib/itemCatalog';
 import {
   armorOf,
@@ -64,12 +59,14 @@ const ItemReader = ({
   if (damage) rows.push({ key: 'Dano', value: <b>{damage}</b> });
   if (armor) rows.push({ key: 'CA', value: <b>{armor}</b> });
   if (snapshot.tier || refine > 0) {
-    const base = snapshot.enhancementBonus ?? tierBonus(snapshot.tier);
+    const base = bonusOf(snapshot);
     rows.push({
       key: 'Bônus',
       value: <b>+{bonusOf(snapshot, refine)}</b>,
-      hint: `${snapshot.tier ? `tier ${snapshot.tier} +${base}` : ''}${
-        refine > 0 ? `${snapshot.tier ? ' · ' : ''}refino +${refine}` : ''
+      hint: `${snapshot.tier && base > 0 ? `tier ${snapshot.tier} +${base}` : ''}${
+        refine > 0
+          ? `${snapshot.tier && base > 0 ? ' · ' : ''}refino +${refine}`
+          : ''
       }`,
     });
   }
