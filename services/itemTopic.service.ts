@@ -692,11 +692,11 @@ export function extractMechanics(description: string): ItemEffect[] {
     const before = text.slice(Math.max(0, m.index - 70), m.index);
     // Só vale como "em crítico" se não houver ponto entre o gatilho e o dano.
     // O gatilho também pode vir depois do dado ("+1d10 de dano … em acertos
-    // críticos"), desde que não haja ponto nem outro "+" entre os dois.
+    // críticos"), desde que não haja ponto, ";" nem outro "+" entre os dois, e perto.
     const after = text.slice(m.index + m[0].length);
     const crit =
       /cr[ií]tico[^.]*$/i.test(before) ||
-      /^[^.+]*\bem acertos? cr[ií]ticos?\b/i.test(after);
+      /^[^.+;]{0,40}\bem acertos? cr[ií]ticos?\b/i.test(after);
     const key = `${m[1]}|${element}|${crit}`;
     if (seen.has(key)) continue;
     seen.add(key);

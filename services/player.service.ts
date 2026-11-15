@@ -82,6 +82,7 @@ export async function createPlayer(incoming: IPlayer, actor?: IAuditActor) {
   const body = data as unknown as Record<string, unknown>;
   await prepareSheetLinksCreate(body);
   await prepareEquipmentWrite(null, body, { creating: true });
+  prepareCombatWrite(null, body);
   const result = await service.create(data);
   const created = result.data as unknown as { _id?: unknown } | undefined;
   if (created?._id && (body.classId || body.raceId)) {

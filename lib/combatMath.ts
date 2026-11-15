@@ -271,6 +271,15 @@ const NON_COMBAT_SLOTS: readonly string[] = [
 export const signed = (n: number): string =>
   n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '0';
 
+const fold = (text: string) =>
+  text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+/** Texto antigo que é escudo (o resto na mão secundária é arma). */
+const LEGACY_SHIELD = /\b(escudo|broquel|paves|shield)\b/;
+
+export const isLegacyShield = (name: string): boolean =>
+  LEGACY_SHIELD.test(fold(name));
+
 function baseArmorClass(
   input: IArmorClassInput,
   adjustments: IAcAdjustment[]
@@ -282,7 +291,11 @@ function baseArmorClass(
     SLOT_ORDER.map((slot) => [slot, readSlot(slots[slot])])
   ) as Record<(typeof SLOT_ORDER)[number], ReturnType<typeof readSlot>>;
 
-  if (reads.torso.kind === 'legacy' || reads.offhand.kind === 'legacy') {
+  // Texto antigo na mão secundária só trava a CA se for escudo; arma não dá CA.
+  const legacyShield =
+    reads.offhand.kind === 'legacy' && isLegacyShield(reads.offhand.name);
+  const legacyOffhand = legacyShield ? reads.offhand : null;
+  if (reads.torso.kind === 'legacy' || legacyOffhand) {
     const typed = Number(input.legacyAc);
     const legacyValue =
       input.legacyAc !== null &&
@@ -300,8 +313,8 @@ function baseArmorClass(
       calculated: null,
       override: null,
       ...(legacyValue !== undefined ? { legacyValue } : {}),
-      legacyNames: [reads.torso, reads.offhand].flatMap((r) =>
-        r.kind === 'legacy' ? [r.name] : []
+      legacyNames: [reads.torso, legacyOffhand].flatMap((r) =>
+        r?.kind === 'legacy' ? [r.name] : []
       ),
       warnings,
     };
@@ -540,9 +553,6 @@ export const isOffhandEmpty = (slots: Equipment): boolean =>
   readSlot(slots.offhand).kind === 'empty';
 
 // ─── Linha da arma ─────────────────────────────────────────────────────────
-
-const fold = (text: string) =>
-  text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 /** "Bastões" → "bastao", "Armas de Haste" → "arma de haste". */
 const singular = (text: string) =>

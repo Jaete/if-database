@@ -335,6 +335,11 @@ test('ajustes somam; a CA fixada vence tudo; texto antigo vira legacy', () => {
   );
   assert.equal(legacyShield.mode, 'legacy');
   assert.equal(ac({ torso: 'x' }).legacyValue, undefined);
+  // Arma em texto antigo na mão secundária não trava a CA.
+  const legacyOffWeapon = ac({ offhand: 'Adaga' }, { dex: 2 });
+  assert.equal(legacyOffWeapon.mode, 'computed');
+  assert.equal(legacyOffWeapon.total, 12);
+
   // A CA fixada vence até o modo antigo.
   assert.equal(
     ac(

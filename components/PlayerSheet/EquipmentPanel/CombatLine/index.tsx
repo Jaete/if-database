@@ -106,13 +106,20 @@ const CombatLine = ({
                   Converta a armadura para calcular a CA: troque o texto pelo
                   item do catálogo.
                 </p>
-                {editable && numbers.legacySlot && (
+                {editable && (
                   <div className={handles.sheetCombatActs}>
+                    {numbers.legacySlot &&
+                      button(
+                        'Trocar pelo catálogo',
+                        <SwapIcon />,
+                        () => onPick(numbers.legacySlot as ItemSlot),
+                        'secondary'
+                      )}
                     {button(
-                      'Trocar pelo catálogo',
-                      <SwapIcon />,
-                      () => onPick(numbers.legacySlot as ItemSlot),
-                      'secondary'
+                      'Ajustar CA',
+                      <PencilIcon />,
+                      () => setAdjusting(true),
+                      'ghost'
                     )}
                   </div>
                 )}

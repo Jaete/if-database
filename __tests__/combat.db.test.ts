@@ -324,6 +324,56 @@ async function main() {
       assert.equal(by('CA: usar o cálculo')?.after, true);
       assert.equal(by('Proficiência de arma · arcos')?.after, true);
     });
+    await test('createPlayer validates the combat fields too', async () => {
+      const slug = `zz-combat-create-${Date.now()}`;
+      const body = (extra: Record<string, unknown>, suffix: string) =>
+        ({
+          slug: `${slug}-${suffix}`,
+          name: 'Criada',
+          race: 'Elfo',
+          gender: 'x',
+          class: 'Teste',
+          description: MARK,
+          combat: { ...baseCombat, ...extra },
+        }) as never;
+      await assert.rejects(
+        ps.createPlayer(
+          body({ acAdjustments: [{ value: 0, reason: 'x' }] }, 'a'),
+          staff
+        ),
+        /valor/
+      );
+      await assert.rejects(
+        ps.createPlayer(
+          body({ acOverride: { value: 99, reason: 'x' } }, 'b'),
+          staff
+        ),
+        /CA fixada/
+      );
+      await assert.rejects(
+        ps.createPlayer(body({ acLegacyAck: 'sim' }, 'c'), staff),
+        /confirmação/
+      );
+      await assert.rejects(
+        ps.createPlayer(
+          {
+            ...(body({}, 'd') as object),
+            proficiencies: { weaponOverrides: { 'ARCOS!': true } },
+          } as never,
+          staff
+        ),
+        /categoria/
+      );
+      const made = await ps.createPlayer(
+        body({ acAdjustments: [{ value: 1, reason: ' ok ' }] }, 'e'),
+        staff
+      );
+      const id = String((made.data as unknown as { _id: unknown })._id);
+      ids.add(id);
+      assert.deepEqual((await stored(id)).combat?.acAdjustments, [
+        { value: 1, reason: 'ok' },
+      ]);
+    });
   } finally {
     await cleanup();
   }

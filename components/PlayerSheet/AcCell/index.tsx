@@ -33,6 +33,7 @@ const AcCell = ({ player }: IProps) => {
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
+  const wasAdjusting = useRef(false);
   const popId = useId();
   const titleId = useId();
 
@@ -55,6 +56,17 @@ const AcCell = ({ player }: IProps) => {
     };
   }, [open]);
 
+  // The editor was opened from the popover, which is gone by the time it
+  // closes: hand focus back to the cell itself.
+  useEffect(() => {
+    if (adjusting) {
+      wasAdjusting.current = true;
+    } else if (wasAdjusting.current) {
+      wasAdjusting.current = false;
+      triggerRef.current?.focus({ preventScroll: true });
+    }
+  }, [adjusting]);
+
   const { ac, isStaff } = numbers;
   const legacy = ac.mode === 'legacy';
   const fixed = ac.mode === 'override';
@@ -73,12 +85,39 @@ const AcCell = ({ player }: IProps) => {
   const noteClass = `${handles.sheetAcCellNote}${tone ? ` ${applyModifiers(handles.sheetAcCellNote, tone)}` : ''}`;
   const value = legacy && !fixed ? (ac.legacyValue ?? '—') : ac.total;
 
+  const editor = editable && adjusting && (
+    <AcEditor
+      playerName={player.name}
+      adjustments={numbers.adjustments}
+      override={numbers.override}
+      calculated={ac.calculated}
+      preview={numbers.previewAc}
+      onApply={(adjustments, override) => {
+        numbers.setAcAdjustments(adjustments, override);
+        setAdjusting(false);
+      }}
+      onClose={() => setAdjusting(false)}
+    />
+  );
+
   if (legacy && !fixed) {
     return (
       <div className={handles.sheetAcCell}>
         <span className={handles.sheetAcCellKey}>CA</span>
         <span className={handles.sheetAcCellValue}>{value}</span>
         <span className={noteClass}>{note}</span>
+        {editable && (
+          <button
+            ref={triggerRef}
+            type="button"
+            className={handles.sheetAcPopBtn}
+            onClick={() => setAdjusting(true)}
+          >
+            <PencilIcon />
+            Ajustar CA
+          </button>
+        )}
+        {editor}
       </div>
     );
   }
@@ -152,20 +191,7 @@ const AcCell = ({ player }: IProps) => {
         </div>
       )}
 
-      {editable && adjusting && (
-        <AcEditor
-          playerName={player.name}
-          adjustments={numbers.adjustments}
-          override={numbers.override}
-          calculated={ac.calculated}
-          preview={numbers.previewAc}
-          onApply={(adjustments, override) => {
-            numbers.setAcAdjustments(adjustments, override);
-            setAdjusting(false);
-          }}
-          onClose={() => setAdjusting(false)}
-        />
-      )}
+      {editor}
     </div>
   );
 };

@@ -49,6 +49,7 @@ const ProfMark = ({
           ? event.key === 'Escape'
           : !rootRef.current?.contains(event.target as Node)
       ) {
+        if (event instanceof KeyboardEvent) event.stopPropagation();
         setOpen(false);
       }
     };

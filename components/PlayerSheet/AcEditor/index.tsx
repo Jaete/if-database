@@ -79,6 +79,10 @@ const AcEditor = ({
     return () => opener?.focus?.({ preventScroll: true });
   }, []);
 
+  // Sem CA calculada (ficha com armadura ou escudo em texto antigo) não há
+  // conta para somar: só a CA fixada vale.
+  const legacyBase = calculated === null;
+
   const rowError = (row: IRow): string | null => {
     if (!row.reason.trim()) return 'Escreva o motivo; ele aparece na ficha.';
     if (row.value === 0) {
@@ -225,6 +229,13 @@ const AcEditor = ({
             <span className={handles.sheetAcLabel}>
               Ajustes <small>somam ao cálculo</small>
             </span>
+            {legacyBase && (
+              <span className={handles.sheetAcHelp}>
+                Os ajustes só valem com a CA calculada. Esta ficha tem armadura
+                ou escudo em texto antigo; troque pelo item do catálogo para
+                usá-los. Por enquanto, só a CA fixada vale.
+              </span>
+            )}
             {rows.length === 0 ? (
               <p className={handles.sheetAcEmpty}>
                 Nenhum ajuste. A CA é só a do equipamento.
@@ -294,7 +305,10 @@ const AcEditor = ({
                   ]);
                 },
                 'secondary',
-                { disabled: rows.length >= MAX_AC_ADJUSTMENTS, icon: true }
+                {
+                  disabled: legacyBase || rows.length >= MAX_AC_ADJUSTMENTS,
+                  icon: true,
+                }
               )}
             </span>
             <span className={handles.sheetAcHelp}>

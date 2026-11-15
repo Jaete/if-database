@@ -547,6 +547,15 @@ describe('ligação com o t280', () => {
     );
   });
 
+  test('gatilho de crítico distante ou após ";" não marca o dano', () => {
+    assert.deepEqual(
+      extractMechanics(
+        '+1d6 de dano de fogo ao atacar; dano em acertos críticos dobra'
+      ),
+      [{ type: 'damage', dice: '1d6', element: 'fogo' }]
+    );
+  });
+
   test('"Sagrada" repetida na mesma seção é avisada', () => {
     assert.ok(
       effects.warnings.some(

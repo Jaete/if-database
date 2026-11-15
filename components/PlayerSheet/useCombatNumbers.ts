@@ -7,6 +7,7 @@ import {
   computeArmorClass,
   computeUnarmedLine,
   computeWeaponLine,
+  isLegacyShield,
   isOffhandEmpty,
   type AbilityMods,
   type IAcAdjustment,
@@ -126,7 +127,7 @@ export const useCombatNumbers = (player: IPublicPlayer) => {
   const legacySlot: ItemSlot | null =
     readSlot(slots.torso).kind === 'legacy'
       ? 'torso'
-      : offhandRead.kind === 'legacy'
+      : offhandRead.kind === 'legacy' && isLegacyShield(offhandRead.name)
         ? 'offhand'
         : null;
   // Quem ocupa a mão secundária (escudo, arma ou texto antigo), para dizer por
