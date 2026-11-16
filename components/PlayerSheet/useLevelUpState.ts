@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { IPublicPlayer } from '@/db/players/publicFields';
 import type { IEventView } from '@/services/levelUp.service';
 import type { ILevelPlan, ISealChoices } from '@/lib/levelUp';
+import type { IPickAnswers } from '@/services/pendingPicks.service';
 import { xpProgress } from '@/lib/xp';
 import { sheetSounds } from '@/lib/sheetSounds';
 import type {
@@ -294,6 +295,23 @@ export const useLevelUpState = (args: {
     [access.isOwner, id, onPlayer, player.novelties]
   );
 
+  const answerPicks = useCallback(
+    async (answers: IPickAnswers): Promise<string | null> => {
+      try {
+        const data = await send<{ player: IPublicPlayer }>(
+          api(id, 'picks'),
+          answers
+        );
+        onPlayer(data.player);
+        sheetSounds.play('pick');
+        return null;
+      } catch (e) {
+        return e instanceof Error ? e.message : 'Não foi possível concluir.';
+      }
+    },
+    [id, onPlayer]
+  );
+
   return {
     access,
     history,
@@ -315,6 +333,7 @@ export const useLevelUpState = (args: {
     seal,
     reopen,
     markSeen,
+    answerPicks,
     clearError: () => setError(''),
     player,
   };

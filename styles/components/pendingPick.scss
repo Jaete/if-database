@@ -1,0 +1,40 @@
+@use '../../styles/globals' as *;
+
+// Escolha pendente respondida direto na ficha (modal sobre os painéis de
+// Talentos e Habilidades). As cartas e o campo de texto livre são os da subida
+// de nível (levelUp.scss); aqui ficam só o respiro, a dica, o erro e a barra de
+// ações.
+
+.pendingPickBody {
+  display: grid;
+  gap: $spacing-4;
+  padding: $spacing-4;
+}
+
+.pendingPickHint {
+  margin: 0;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.6);
+
+  b {
+    color: $color-text;
+    font-weight: $font-weight-semibold;
+  }
+}
+
+// Um motivo por opção travada que a staff escolheu.
+.pendingPickReasons {
+  display: grid;
+  gap: $spacing-3;
+}
+
+.pendingPickError {
+  margin: 0;
+  @include main-sm($color-error, $font-weight-medium, 1.5);
+}
+
+.pendingPickActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: $spacing-2;
+}

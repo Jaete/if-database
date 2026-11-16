@@ -25,6 +25,7 @@ const VIA: Record<string, string> = {
   'level-up': 'subida de nível',
   reopen: 'reabertura de nível',
   'edit-level': 'edição de nível selado',
+  'pending-pick': 'escolha pendente',
   xp: 'experiência',
   'legacy-items-convert': 'conversão de itens das fichas antigas',
 };

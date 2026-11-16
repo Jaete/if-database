@@ -2,6 +2,7 @@ import ICreature, { type ICombat } from '../creatures/creatures';
 import type { IAcClassRule } from '../../lib/armorClassRules';
 import type { IAcAdjustment } from '../../lib/combatMath';
 import type { IGrantedTalent, IPendingGrant } from '../../lib/grantedTalents';
+import type { IPendingFeaturePick } from '../../lib/pendingPicks';
 import type {
   IInventoryLine,
   ILegacyItem,
@@ -438,6 +439,8 @@ export default interface ICitizen extends ICreature {
   grantedTalents?: IGrantedTalent[];
   /** Concessões sem resposta ainda (lista, categoria, texto livre). Derivado. */
   pendingGrants?: IPendingGrant[];
+  /** Características com escolha já ganhas e sem resposta. Derivado; nunca gravado. */
+  pendingFeaturePicks?: IPendingFeaturePick[];
   /**
    * O que foi feito com cada marco geral. Gravado: a ficha não tem como saber
    * se um "+2 em um atributo ou um Talento" foi para atributos ou talento.

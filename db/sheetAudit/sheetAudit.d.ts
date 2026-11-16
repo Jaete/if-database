@@ -15,6 +15,7 @@ export type AuditVia =
   | 'level-up'
   | 'reopen'
   | 'edit-level'
+  | 'pending-pick'
   | 'xp'
   | 'legacy-items-convert';
 

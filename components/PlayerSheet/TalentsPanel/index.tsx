@@ -9,8 +9,16 @@ import { useSideReader } from '../useSideReader';
 import { useCatalogRequest } from '../CatalogLayerContext';
 import { useEditing } from '../EditingContext';
 import { useTalents } from '../useTalents';
+import { useLevelUp } from '../LevelUpContext';
+import {
+  isOpenGrant,
+  usePendingGrantPlans,
+  usePendingPicks,
+} from '../usePendingPicks';
+import PendingGrantPick from '../PendingGrantPick';
 import type { ITalentGroup } from '../useTalents';
 import type { IGrantedTalent, IPendingGrant } from '@/lib/grantedTalents';
+import type { IPlanGrant } from '@/lib/levelUp';
 import { requiredLevel, shortCategory } from '../sheetData';
 import TalentsPanelHandles from './handles';
 
@@ -53,6 +61,13 @@ const TalentsPanel = () => {
 
   const { progress, groups, slots, level, className } = talents;
   const { granted, pendingGrants } = talents;
+  const picks = usePendingPicks();
+  const { player } = useLevelUp();
+  const { plans, failed } = usePendingGrantPlans(
+    String(player._id),
+    pendingGrants.filter(isOpenGrant).map((g) => g.id),
+    picks.canAnswer
+  );
   const { nodes, reached, taken, over } = progress;
   const firstOpen = nodes.find((n) => n.state === 'open');
   const actionable = nodes.filter(
@@ -298,7 +313,18 @@ const TalentsPanel = () => {
                 />
               ))}
               {pendingGrants.map((item) => (
-                <PendingRow key={item.id} item={item} />
+                <PendingRow
+                  key={item.id}
+                  item={item}
+                  canAnswer={picks.canAnswer && isOpenGrant(item)}
+                  staff={picks.viaDraft}
+                  plan={plans.find((p) => p.id === item.id)}
+                  failed={failed}
+                  draftNames={picks.draftGrantNames(item.id)}
+                  onChoose={(names, reasons) =>
+                    picks.chooseGrant(item, names, reasons)
+                  }
+                />
               ))}
             </div>
           )}
@@ -589,11 +615,35 @@ const GrantedRow = ({ item }: IGrantedRowProps) => {
 
 interface IPendingRowProps {
   item: IPendingGrant;
+  /** Quem vê pode responder esta concessão agora (dono, ou staff em edição). */
+  canAnswer: boolean;
+  /** Staff em edição: a resposta vai para o rascunho. */
+  staff: boolean;
+  plan: IPlanGrant | undefined;
+  failed: boolean;
+  /** O que o rascunho já escolheu aqui, ainda não salvo. */
+  draftNames: string[];
+  onChoose: (
+    names: string[],
+    reasons: Record<string, string>
+  ) => Promise<string | null>;
 }
 
-/** Uma concessão sem resposta: só informa; escolher é da próxima fase. */
-const PendingRow = ({ item }: IPendingRowProps) => {
+/**
+ * Uma concessão sem resposta. A de lista (`oneOf`) se responde aqui mesmo (o
+ * dono grava na hora; a staff, pelo rascunho); as demais só informam.
+ */
+const PendingRow = ({
+  item,
+  canAnswer,
+  staff,
+  plan,
+  failed,
+  draftNames,
+  onChoose,
+}: IPendingRowProps) => {
   const handles = useCssHandles(TalentsPanelHandles);
+  const [choosing, setChoosing] = useState(false);
   const flags = [
     item.ignorePrerequisites === true ? 'ignora pré-requisitos' : '',
     item.treatAs ? 'tratado como se tivesse' : '',
@@ -627,7 +677,33 @@ const PendingRow = ({ item }: IPendingRowProps) => {
           <b>Falta escolher:</b> {item.label}
           {flags.length > 0 && ` · ${flags.join(' · ')}`}
         </span>
+        {draftNames.length > 0 && (
+          <span className={handles.sheetTalentPrereq}>
+            <b>Escolhido (não salvo):</b> {draftNames.join(', ')}
+          </span>
+        )}
       </span>
+      {canAnswer && (
+        <span className={handles.sheetTalentActions}>
+          <button
+            type="button"
+            className={handles.sheetTalentNodeBtn}
+            onClick={() => setChoosing(true)}
+          >
+            {draftNames.length > 0 ? 'Trocar escolha' : 'Escolher'}
+          </button>
+        </span>
+      )}
+      {choosing && (
+        <PendingGrantPick
+          item={item}
+          plan={plan}
+          failed={failed}
+          staff={staff}
+          onChoose={onChoose}
+          onClose={() => setChoosing(false)}
+        />
+      )}
     </div>
   );
 };
