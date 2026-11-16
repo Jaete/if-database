@@ -5,6 +5,7 @@
  *
  *   npx tsx scripts/applyTalentGrants.ts                 # dry-run (padrão)
  *   npx tsx scripts/applyTalentGrants.ts --apply         # grava na coleção real
+ *   npx tsx scripts/applyTalentGrants.ts --class=atirador # só uma classe
  *   npx tsx scripts/applyTalentGrants.ts --collection=zz_test_x --apply
  *
  * - Dry-run por padrão: SÓ LEITURA, mostra antes e depois e não grava nada.
@@ -40,6 +41,10 @@ const APPLY = args.includes('--apply');
 const COLLECTION = args
   .find((a) => a.startsWith('--collection='))
   ?.slice('--collection='.length);
+/** `--class=atirador`: só as origens dessa classe, para curar uma por vez. */
+const ONLY_CLASS = args
+  .find((a) => a.startsWith('--class='))
+  ?.slice('--class='.length);
 
 const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim();
 const MAX_TEXT = 700;
@@ -123,7 +128,13 @@ async function main() {
   const general = await Talent.find({}).lean<ITalentDoc[]>();
   const races = await Race.find({}).lean<IRaceDoc[]>();
 
-  const origins = buildOrigins(classes, general, races);
+  const allOrigins = buildOrigins(classes, general, races);
+  const origins = ONLY_CLASS
+    ? allOrigins.filter((o) => o.classSlug === ONLY_CLASS)
+    : allOrigins;
+  if (ONLY_CLASS && origins.length === 0) {
+    throw new Error(`Nenhuma origem para a classe "${ONLY_CLASS}".`);
+  }
   const allTalentNames = [
     ...classes.flatMap((c) => (c.talents ?? []).map((t) => t.name)),
     ...general.map((t) => t.name),
@@ -151,7 +162,7 @@ async function main() {
 
   const existing = new Map(
     (
-      await Grants.find({})
+      await Grants.find(ONLY_CLASS ? { classSlug: ONLY_CLASS } : {})
         .select(
           'ref classSlug sourceKind sourceName sourceLevel grants sourceText curated -_id'
         )
@@ -173,7 +184,8 @@ async function main() {
   const stale = [...existing.keys()].filter((r) => !wanted.has(r));
 
   console.log(
-    `${APPLY ? 'APLICANDO' : 'DRY-RUN (nada será gravado)'} em "${Grants.collection.name}"`
+    `${APPLY ? 'APLICANDO' : 'DRY-RUN (nada será gravado)'} em "${Grants.collection.name}"` +
+      (ONLY_CLASS ? ` — só a classe "${ONLY_CLASS}"` : '')
   );
   console.log(
     `Origens lidas: ${origins.length}; com concessão: ${wanted.size}; ` +

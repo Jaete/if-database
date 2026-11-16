@@ -390,8 +390,8 @@
     "scope": "class",
     "classSlug": "atirador",
     "category": "Atirador",
-    "description": "Você conhece os segredos de reparar e restaurar armas de fogo e armas mecânicas.\n\nEfeito: Se você tiver acesso a um kit de armeiro, pode criar e restaurar armas de fogo/armas mecânicas, fabricar balas e misturar pólvora negra para todos os tipos de armas de fogo. Você não precisa fazer um teste de Ofício para criar armas de fogo, armas mecânicas ou munição, nem para restaurar armas de fogo.",
-    "descriptionSource": "texto da origem",
+    "description": "No 1º nível, um atirador recebe uma das seguintes armas de fogo à sua escolha: pistola de aprendiz, rifle de aprendiz ou espingarda de aprendiz. Sua arma inicial é desgastada, e somente ele sabe usá-la adequadamente. Todas as outras criaturas tratam sua arma como se estivesse com a condição quebrada. Se a arma já tiver a condição quebrada, ela simplesmente não funciona para mais ninguém que tente usá-la. Essa arma inicial só pode ser vendida como sucata (vale 4d10 gil quando vendida). O atirador também recebe Armeiro como talento bônus.\n\nArmeiro\nVocê conhece os segredos de reparar e restaurar armas de fogo e armas mecânicas.\n\nEfeito: Se você tiver acesso a um kit de armeiro, pode criar e restaurar armas de fogo/armas mecânicas, fabricar balas e misturar pólvora negra para todos os tipos de armas de fogo. Você não precisa fazer um teste de Ofício para criar armas de fogo, armas mecânicas ",
+    "descriptionSource": "característica de mesmo nome",
     "grantedBy": [
       {
         "ref": "feature:atirador:armeiro",
@@ -567,7 +567,9 @@
         "ref": "arch:cavaleiro/quebra-inimigos:destruicao-aprimorada",
         "label": "Cavaleiro / Quebra-Inimigos / Destruição Aprimorada"
       }
-    ]
+    ],
+    "asFeature": ["habilidade do arquétipo Quebra-Inimigos (Cavaleiro)"],
+    "note": "nome lido com confiança menor que alta: conferir a grafia"
   },
   {
     "name": "Reflexos de Combate",

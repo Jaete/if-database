@@ -45,6 +45,10 @@ export interface IPlannedTalent {
 
 /** Gerais: nome -> [categoria, motivo]. Os demais são de classe. */
 const GENERAL: Record<string, [string, string]> = {
+  'Saque Rápido': [
+    CAT_COMBAT,
+    'talento clássico de combate; sem ele o nome casa com "Pontaria: Saque Rápido"',
+  ],
   'Tiro Certeiro': [CAT_COMBAT, 'talento clássico de tiro (Tiro Certeiro)'],
   'Tiro Longo': [
     CAT_COMBAT,
@@ -170,16 +174,87 @@ const WARN: Record<string, string> = {
   'Luta com Duas Armas':
     'possível duplicata de "Combater com Duas Armas" e "Combate com Duas Armas"',
   'Disparo em Movimento':
-    'possível duplicata de "Tiro em Movimento" (também a criar)',
-  'Tiro em Movimento':
-    'possível duplicata de "Disparo em Movimento" (também a criar)',
+    'unificado: "Tiro em Movimento" (Maestria do Atirador) é a mesma coisa',
   'Invocação Aprimorada':
     'possível duplicata de "Aprimorar Invocação" (já existe)',
   'Sonhador Lúcido': 'parecido com "Sonho Lúcido" (geral, já existe)',
   Ágil: 'a característica diz "o atirador": conferir se é mesmo de Guerreiros',
 };
 
-export function buildPlan(raw: IRawMissing[]): IPlannedTalent[] {
+/**
+ * Nomes que são o MESMO talento escrito de dois jeitos. O da esquerda deixa de
+ * ser criado e as origens dele passam para o da direita.
+ *
+ * "Tiro em Movimento" aparece UMA vez no mundo inteiro, na Maestria no Estilo
+ * Atirador — que é uma cópia quase literal da característica Mestre do Estilo
+ * de Arco do Arqueiro, e essa escreve "Disparo em Movimento". Os pares batem um
+ * a um (Mira Precisa ↔ Mira Precisa Avançada). Nenhum dos dois tem regra escrita
+ * em lugar nenhum, então a decisão é de quem joga, e foi unificar.
+ */
+export const ALIAS: Record<string, string> = {
+  'Tiro em Movimento': 'Disparo em Movimento',
+};
+
+/**
+ * Junta os apelidos no nome canônico: o apelido some da lista e o que ele
+ * concedia entra como origem do canônico. Apelido sem canônico na lista some
+ * do mesmo jeito — o canônico já existe no catálogo e não há o que criar.
+ */
+export function mergeAliases(raw: IRawMissing[]): IRawMissing[] {
+  const byName = new Map(raw.map((t) => [t.name, t]));
+  const out: IRawMissing[] = [];
+  for (const item of raw) {
+    const canonical = ALIAS[item.name];
+    if (!canonical) {
+      out.push(item);
+      continue;
+    }
+    const target = byName.get(canonical);
+    if (!target) continue;
+    for (const g of item.grantedBy) {
+      if (!target.grantedBy.some((x) => x.ref === g.ref))
+        target.grantedBy.push(g);
+    }
+  }
+  return out;
+}
+
+/**
+ * Talentos que a prévia NÃO enxerga como faltando, porque o nome casa por
+ * engano com outro do catálogo, e que mesmo assim precisam existir.
+ *
+ * `resolve` (services/playerSheetLinks.service.ts) casa o nome citado com o
+ * sufixo depois de ":" — de propósito, para "Pontaria: Saque Rápido" atender
+ * quem cita só "Saque Rápido". Só que no Atirador isso credita o talento
+ * errado: *Pontaria: Saque Rápido* é um talento de artilharia que CONCEDE
+ * Saque Rápido, e o leitor passa a entender que ele concede a si mesmo.
+ * Criar o geral resolve sozinho: `resolve` tenta o nome exato primeiro.
+ */
+const EXTRA: IRawMissing[] = [
+  {
+    name: 'Saque Rápido',
+    scope: 'general',
+    descriptionSource: '',
+    grantedBy: [
+      {
+        ref: 'feature:atirador:estilo-do-atirador',
+        label: 'Atirador / Estilo do Atirador',
+      },
+      {
+        ref: 'talent:atirador:pontaria-saque-rapido',
+        label: 'Atirador / Pontaria: Saque Rápido',
+      },
+    ],
+    note: 'não aparecia na prévia: o nome casava com "Pontaria: Saque Rápido"',
+  },
+];
+
+export function buildPlan(input: IRawMissing[]): IPlannedTalent[] {
+  const known = new Set(input.map((t) => t.name));
+  const raw = mergeAliases([
+    ...input,
+    ...EXTRA.filter((t) => !known.has(t.name)),
+  ]);
   return raw.map((item): IPlannedTalent => {
     const general = GENERAL[item.name];
     const text =

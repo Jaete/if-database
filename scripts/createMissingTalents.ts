@@ -6,6 +6,9 @@
  * Idempotente: nome (ou slug) já existente é pulado. Tudo o que cria leva
  * `source: 'grant-gap'`; para desfazer: `--undo` (também dry-run sem --apply).
  * Roda com `npx tsx scripts/createMissingTalents.ts [--apply|--undo]`.
+ * `--class=<slug>` restringe aos talentos concedidos por origens daquela classe.
+ * `--scope=class|general` restringe a um escopo.
+ * `--only="Nome, Outro"` restringe a nomes exatos.
  */
 import 'dotenv/config';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -158,10 +161,64 @@ async function main() {
     return;
   }
 
-  const raw = JSON.parse(
+  const all = JSON.parse(
     readFileSync('talentos-a-criar.json', 'utf8')
   ) as IRawMissing[];
-  const plan = buildPlan(raw);
+  // `--class=atirador`: só os talentos que alguma origem DESSA classe concede,
+  // para curar uma classe por vez. O filtro é pela `ref` da origem
+  // (`talent:<slug>:…`, `feature:<slug>:…`, `arch:<slug>/…`) e não pelo rótulo,
+  // que é texto livre e não distingue a classe do arquétipo de mesmo nome.
+  const onlyClass = process.argv
+    .find((a) => a.startsWith('--class='))
+    ?.slice('--class='.length);
+  const raw = onlyClass
+    ? all.filter((t) =>
+        t.grantedBy.some((g) =>
+          new RegExp(`^(talent|feature|arch|cat):${onlyClass}[:/]`).test(g.ref)
+        )
+      )
+    : all;
+  if (onlyClass) {
+    console.log(
+      `Filtro --class=${onlyClass}: ${raw.length} de ${all.length} talento(s).`
+    );
+    if (raw.length === 0) throw new Error(`Nada concedido por "${onlyClass}".`);
+  }
+  // `--scope=class` / `--scope=general`: criar só um dos dois escopos. Os
+  // gerais são compartilhados por várias classes, então é comum querer os de
+  // classe primeiro e deixar os gerais para quando as outras forem remapeadas.
+  const onlyScope = process.argv
+    .find((a) => a.startsWith('--scope='))
+    ?.slice('--scope='.length);
+  if (onlyScope && onlyScope !== 'class' && onlyScope !== 'general') {
+    throw new Error('--scope aceita "class" ou "general".');
+  }
+  // `--only="Nome, Outro"`: exatamente estes, para destravar um caso pontual
+  // sem arrastar a leva inteira junto.
+  const onlyNames = process.argv
+    .find((a) => a.startsWith('--only='))
+    ?.slice('--only='.length)
+    .split(',')
+    .map((n) => n.trim())
+    .filter(Boolean);
+  const full = buildPlan(raw);
+  let plan = onlyScope ? full.filter((t) => t.scope === onlyScope) : full;
+  if (onlyNames?.length) {
+    const wanted = new Set(onlyNames.map(talentNameKey));
+    plan = plan.filter((t) => wanted.has(talentNameKey(t.name)));
+    const missing = onlyNames.filter(
+      (n) => !plan.some((t) => talentNameKey(t.name) === talentNameKey(n))
+    );
+    if (missing.length) {
+      throw new Error(`Fora do plano: ${missing.join(', ')}.`);
+    }
+    console.log(`Filtro --only: ${plan.length} talento(s).`);
+  }
+  if (onlyScope) {
+    console.log(
+      `Filtro --scope=${onlyScope}: ${plan.length} de ${full.length} talento(s).`
+    );
+  }
 
   const known = new Set<string>();
   for (const d of await TalentModel.find({})
@@ -178,7 +235,14 @@ async function main() {
     `${apply ? 'Criados' : 'A criar'}: ${result.created.length}; pulados: ${result.skipped.length}`
   );
   for (const s of result.skipped) console.log(`  pulado: ${s.name} (${s.why})`);
-  if (!apply) writeFileSync('talentos-a-criar-preview.md', renderPreview(plan));
+  // Filtrado, a prévia vai para um arquivo próprio: não pode sobrescrever a
+  // prévia completa com um recorte.
+  const previewFile = onlyNames?.length
+    ? `talentos-a-criar-avulsos-preview.md`
+    : onlyClass || onlyScope
+      ? `talentos-a-criar${onlyClass ? `-${onlyClass}` : ''}${onlyScope ? `-${onlyScope}` : ''}-preview.md`
+      : 'talentos-a-criar-preview.md';
+  if (!apply) writeFileSync(previewFile, renderPreview(plan));
   const after = await snapshot(TalentModel);
   console.log(
     apply ? 'Depois:' : 'Depois (projetado, nada gravado):',
@@ -194,7 +258,7 @@ async function main() {
           grantGap: after.grantGap + result.created.length,
         }
   );
-  if (!apply) console.log('Prévia: talentos-a-criar-preview.md');
+  if (!apply) console.log(`Prévia: ${previewFile}`);
   await disconnectDB();
 }
 
