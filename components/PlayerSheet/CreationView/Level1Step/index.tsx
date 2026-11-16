@@ -10,9 +10,11 @@ import {
 import { loadTalentOptions } from '../../catalogs';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { sheetSounds } from '@/lib/sheetSounds';
+import { FREE_TEXT_MAX } from '@/lib/catalogPicks';
 import { formatModifier, modifierOf } from '@/lib/stats';
 import LevelUpChoice from '../../LevelUpChoice';
 import LevelUpDetail from '../../LevelUpDetail';
+import LevelUpPill from '../../LevelUpPill';
 import LevelUpViewHandles from '../../LevelUpView/handles';
 import CreationViewHandles from '../handles';
 import { useStep } from '../useStep';
@@ -29,6 +31,8 @@ const Level1Step = () => {
   const k = d.klass;
   const [hover, setHover] = useState<string | null>(null);
   const [talents, setTalents] = useState<ITalentOption[] | null>(null);
+  // Texto livre em digitação, por característica.
+  const [free, setFree] = useState<Record<string, string>>({});
   const classId = d.klass?.id;
   const talentTotal = d.grantTotals.talents;
   useEffect(() => {
@@ -75,6 +79,44 @@ const Level1Step = () => {
       (a, b) => Number(a.reasons.length > 0) - Number(b.reasons.length > 0)
     );
   const focus = hover ?? picks.find(Boolean) ?? options[0] ?? k.autoFeatures[0];
+
+  // Escolhas de característica (Armeiro) e de concessão de talento (Estilo do
+  // Atirador): gravadas no mesmo formato do selo da subida, sem o nível.
+  const featurePicks = data.creation.featurePicks ?? [];
+  const grantPicks = data.creation.grantPicks ?? [];
+  const setFeature = (feature: string, value: string) => {
+    if (!creation.canEdit) return;
+    const rest = featurePicks.filter((p) => p.feature !== feature);
+    creation.patch({
+      creation: {
+        featurePicks: value ? [...rest, { feature, value }] : rest,
+      },
+    });
+  };
+  const setGrant = (grant: string, names: string[]) => {
+    if (!creation.canEdit) return;
+    const rest = grantPicks.filter((p) => p.grant !== grant);
+    creation.patch({
+      creation: {
+        grantPicks: [...rest, ...names.map((name) => ({ grant, name }))],
+      },
+    });
+  };
+  // O detalhe ao lado acompanha a opção sob o mouse: `grant:<id>|<nome>` ou
+  // `feature:<chave>`.
+  const hoverGrant = hover?.startsWith('grant:')
+    ? hover.slice('grant:'.length).split('|')
+    : null;
+  const grantDetail = hoverGrant
+    ? (() => {
+        const g = k.grantPicks.find((x) => x.id === hoverGrant[0]);
+        const o = g?.options.find((x) => x.name === hoverGrant[1]);
+        return g && o ? { g, o } : null;
+      })()
+    : null;
+  const featureDetail = hover?.startsWith('feature:')
+    ? k.featurePicks.find((p) => p.feature === hover.slice('feature:'.length))
+    : undefined;
 
   return (
     <div className={lu.luContent}>
@@ -151,6 +193,162 @@ const Level1Step = () => {
             </div>
           </div>
         ))}
+        {k.featurePicks.map((item) => {
+          const value =
+            featurePicks.find((p) => p.feature === item.feature)?.value ?? '';
+          // Um valor que não é opção da lista foi escrito à mão: vira o chip.
+          const written = value && !item.options.includes(value) ? value : '';
+          const text = free[item.feature] ?? '';
+          const add = () => {
+            if (!text.trim()) return;
+            setFeature(item.feature, text.trim());
+            setFree({ ...free, [item.feature]: '' });
+            sheetSounds.play('pick');
+          };
+          return (
+            <div key={item.feature} className={lu.luPane}>
+              <div className={lu.luPaneHead}>
+                <h3>{item.label}</h3>
+                <p>
+                  <b>{item.name}</b>: escolha <b>uma</b>
+                  {item.options.length > 0 && item.freeText
+                    ? ' opção da lista ou escreva a sua.'
+                    : item.options.length > 0
+                      ? ' opção da lista.'
+                      : '.'}
+                </p>
+              </div>
+              {item.options.length > 0 && (
+                <div
+                  className={lu.luChoices}
+                  role="radiogroup"
+                  aria-label={item.label}
+                >
+                  {item.options.map((o) => (
+                    <LevelUpChoice
+                      key={o}
+                      name={o}
+                      selected={value === o}
+                      onHover={() => setHover(`feature:${item.feature}`)}
+                      onSelect={() => {
+                        // Escolher de novo a mesma opção desfaz.
+                        setFeature(item.feature, value === o ? '' : o);
+                        sheetSounds.play(value === o ? 'unpick' : 'pick');
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
+              {item.freeText && (
+                <div className={lu.luFreeRow}>
+                  <label className={lu.luFreeLabel}>
+                    <span>{item.label}</span>
+                    <input
+                      className={lu.luFreeInput}
+                      value={text}
+                      maxLength={FREE_TEXT_MAX}
+                      disabled={!creation.canEdit}
+                      placeholder="Escreva e tecle Enter"
+                      onChange={(e) =>
+                        setFree({ ...free, [item.feature]: e.target.value })
+                      }
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          add();
+                        }
+                      }}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className={lu.luFreeAdd}
+                    disabled={!creation.canEdit || !text.trim()}
+                    onClick={add}
+                  >
+                    Usar este
+                  </button>
+                  {written && (
+                    <span className={lu.luFreeChips}>
+                      <button
+                        type="button"
+                        className={lu.luFreeChip}
+                        disabled={!creation.canEdit}
+                        onClick={() => setFeature(item.feature, '')}
+                        aria-label={`Remover ${written}`}
+                      >
+                        {written} ×
+                      </button>
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+        {k.grantPicks.map((grant) => {
+          const mine = grantPicks
+            .filter((p) => p.grant === grant.id)
+            .map((p) => p.name);
+          const full = mine.length >= grant.need;
+          const flags = [
+            grant.ignorePrerequisites === true ? 'ignora pré-requisitos' : '',
+            grant.treatAs ? 'tratado como se tivesse (não ocupa vaga)' : '',
+            grant.note ?? '',
+          ].filter(Boolean);
+          return (
+            <div key={grant.id} className={lu.luPane}>
+              <div className={lu.luPaneHead}>
+                <h3>{grant.origin}</h3>
+                <p>
+                  Escolha{' '}
+                  <b>
+                    {grant.need} {grant.need === 1 ? 'talento' : 'talentos'}
+                  </b>
+                  .{flags.length > 0 && ` ${flags.join(' · ')}.`}
+                </p>
+              </div>
+              <div
+                className={lu.luChoices}
+                role="group"
+                aria-label={grant.origin}
+              >
+                {grant.options.map((o) => {
+                  const on = mine.includes(o.name);
+                  return (
+                    <LevelUpChoice
+                      key={o.name}
+                      name={o.name}
+                      description={
+                        o.offCatalog
+                          ? 'Este talento ainda não está no catálogo.'
+                          : o.description
+                      }
+                      selected={on}
+                      locked={!o.ok || (!on && full)}
+                      tags={
+                        o.offCatalog ? (
+                          <LevelUpPill>fora do catálogo</LevelUpPill>
+                        ) : undefined
+                      }
+                      requirement={o.ok ? undefined : o.missing.join(', ')}
+                      onHover={() => setHover(`grant:${grant.id}|${o.name}`)}
+                      onSelect={() => {
+                        setGrant(
+                          grant.id,
+                          on
+                            ? mine.filter((n) => n !== o.name)
+                            : [...mine, o.name]
+                        );
+                        sheetSounds.play(on ? 'unpick' : 'pick');
+                      }}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
         {talentTotal > 0 && (
           <div className={lu.luPane}>
             <div className={lu.luPaneHead}>
@@ -199,7 +397,31 @@ const Level1Step = () => {
           </div>
         )}
       </div>
-      {focus && (
+      {grantDetail ? (
+        <LevelUpDetail
+          kind={grantDetail.g.origin}
+          title={grantDetail.o.name}
+          body={
+            grantDetail.o.offCatalog
+              ? 'Este talento ainda não está no catálogo.'
+              : grantDetail.o.description
+          }
+          meta={
+            grantDetail.o.ok ? undefined : (
+              <dl>
+                <dt>Situação</dt>
+                <dd>Falta: {grantDetail.o.missing.join(', ')}</dd>
+              </dl>
+            )
+          }
+        />
+      ) : featureDetail ? (
+        <LevelUpDetail
+          kind={featureDetail.label}
+          title={featureDetail.name}
+          body={featureDetail.description}
+        />
+      ) : focus ? (
         <LevelUpDetail
           kind="Característica · nível 1"
           title={
@@ -214,7 +436,7 @@ const Level1Step = () => {
               : k.featureText[focus]
           }
         />
-      )}
+      ) : null}
     </div>
   );
 };

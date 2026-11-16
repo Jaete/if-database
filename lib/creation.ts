@@ -6,6 +6,11 @@
 import { modifierOf, spellSaveDC, type AttributeKey } from './stats';
 import { sourcesIssue, type ISkillSource } from './skills';
 import {
+  normalizeFeaturePick,
+  type IPlanFeaturePick,
+  type IPlanGrant,
+} from './levelUp';
+import {
   type IGrantEntry,
   type IGrantTotals,
   checkRacialPicks,
@@ -369,6 +374,10 @@ export interface ICreationInput {
     skills: ISkillChoice;
     /** Concessões do nível 1 que são escolha (uma opção por concessão). */
     featureChoiceCount: number;
+    /** Características do nível 1 que mandam escolher algo (Armeiro). */
+    featurePicks?: IPlanFeaturePick[];
+    /** Concessões `oneOf` do nível 1 (Estilo do Atirador). */
+    grantPicks?: IPlanGrant[];
     cantripsKnown: number;
     preparedLimit: number;
     caster: boolean;
@@ -378,6 +387,10 @@ export interface ICreationInput {
   rollSums?: readonly number[];
   racialPicks: string[];
   featureChoices: string[];
+  /** As respostas às características com escolha (mesmo formato do selo). */
+  featurePicks?: ILevel1FeaturePick[];
+  /** As respostas às concessões de talento com escolha. */
+  grantPicks?: ILevel1GrantPick[];
   /** As perícias da CLASSE escolhidas (as raciais ficam em `grants`). */
   skills: string[];
   /** Truques e magias preparadas escolhidos. */
@@ -389,6 +402,97 @@ export interface ICreationInput {
     portrait?: boolean;
     extraLanguage?: boolean;
   };
+}
+
+/** Rascunho da escolha de uma característica (`player.featurePicks` sem o nível). */
+export interface ILevel1FeaturePick {
+  /** `IPlanFeaturePick.feature` (a `featureKey` do nome). */
+  feature: string;
+  value: string;
+}
+
+/** Rascunho da escolha de uma concessão (`player.grantPicks` sem o nível). */
+export interface ILevel1GrantPick {
+  /** `IPlanGrant.id`. */
+  grant: string;
+  name: string;
+}
+
+export interface ILevel1PicksCheck {
+  ok: boolean;
+  message?: string;
+  /** Respostas limpas (valor aparado, sem repetição), prontas para gravar. */
+  featurePicks: ILevel1FeaturePick[];
+  grantPicks: ILevel1GrantPick[];
+}
+
+/**
+ * Confere o rascunho das escolhas do nível 1 contra o que a classe pede. É
+ * rascunho: pode faltar resposta, mas o que veio tem de ser válido. Lista
+ * fechada recusa valor fora dela; com `freeText`, vale uma opção ou um texto
+ * até `FREE_TEXT_MAX`. Opção travada por pré-requisito só a staff escolhe (como
+ * na subida de nível). Puro: o servidor revalida com esta mesma função.
+ */
+export function checkLevel1Picks(
+  klass: Pick<
+    NonNullable<ICreationInput['klass']>,
+    'featurePicks' | 'grantPicks'
+  >,
+  featurePicks: unknown,
+  grantPicks: unknown,
+  isStaff = false
+): ILevel1PicksCheck {
+  const bad = (message: string): ILevel1PicksCheck => ({
+    ok: false,
+    message,
+    featurePicks: [],
+    grantPicks: [],
+  });
+  const records = (raw: unknown) =>
+    (Array.isArray(raw) ? raw : []).filter(
+      (r): r is Record<string, unknown> =>
+        typeof r === 'object' && r !== null && !Array.isArray(r)
+    );
+
+  const features: ILevel1FeaturePick[] = [];
+  for (const raw of records(featurePicks)) {
+    const item = (klass.featurePicks ?? []).find(
+      (p) => p.feature === raw.feature
+    );
+    if (!item)
+      return bad('Esta classe não pede essa escolha de característica.');
+    if (features.some((f) => f.feature === item.feature)) {
+      return bad(`"${item.name}": escolha repetida.`);
+    }
+    const value = normalizeFeaturePick(item, raw.value);
+    if (value === null) {
+      return bad(`Escolha válida em "${item.name}" (${item.label}).`);
+    }
+    features.push({ feature: item.feature, value });
+  }
+
+  const grants: ILevel1GrantPick[] = [];
+  for (const raw of records(grantPicks)) {
+    const grant = (klass.grantPicks ?? []).find((g) => g.id === raw.grant);
+    if (!grant) return bad('Esta classe não pede essa escolha de talento.');
+    const name = typeof raw.name === 'string' ? raw.name : '';
+    const option = grant.options.find((o) => o.name === name);
+    const mine = grants.filter((g) => g.grant === grant.id);
+    if (
+      !option ||
+      mine.some((g) => g.name === name) ||
+      !(option.ok || isStaff)
+    ) {
+      return bad(
+        `"${grant.origin}": escolha inválida ou repetida${name ? ` ("${name}")` : ''}.`
+      );
+    }
+    if (mine.length >= grant.need) {
+      return bad(`"${grant.origin}": escolha só ${grant.need}.`);
+    }
+    grants.push({ grant: grant.id, name });
+  }
+  return { ok: true, featurePicks: features, grantPicks: grants };
 }
 
 /** Os mesmos critérios no cliente e no servidor. */
@@ -445,6 +549,31 @@ export function creationIssues(input: ICreationInput): IIssue[] {
   if (k) {
     if (input.featureChoices.filter(Boolean).length < k.featureChoiceCount) {
       need('nivel1', 'Falta uma escolha de característica do nível 1.');
+    }
+    for (const item of k.featurePicks ?? []) {
+      const answer = (input.featurePicks ?? []).find(
+        (p) => p.feature === item.feature
+      );
+      if (normalizeFeaturePick(item, answer?.value) === null) {
+        need('nivel1', `Falta escolher: ${item.name} (${item.label}).`);
+      }
+    }
+    for (const grant of k.grantPicks ?? []) {
+      const got = new Set(
+        (input.grantPicks ?? [])
+          .filter(
+            (p) =>
+              p.grant === grant.id &&
+              grant.options.some((o) => o.name === p.name)
+          )
+          .map((p) => p.name)
+      );
+      if (got.size < grant.need) {
+        need(
+          'nivel1',
+          `Falta escolher o talento de ${grant.origin} (${got.size} de ${grant.need}).`
+        );
+      }
     }
     const n = k.skills.n;
     if (n !== null ? input.skills.length !== n : input.skills.length === 0) {

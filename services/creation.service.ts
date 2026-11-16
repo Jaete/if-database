@@ -7,6 +7,7 @@ import SpellModel from '../db/spells/spells';
 import PlayerEventModel from '../db/playerProgress/playerEvents';
 import CreationRollModel from '../db/playerProgress/creationRolls';
 import type ICharacterClass from '../db/classes/class.d';
+import type { IClassLevel } from '../db/classes/class.d';
 import type { IRaceCatalogEntry } from '../db/races/race.d';
 import type { ICreationState, IReviewEntry } from '../db/players/player.d';
 import type { PlayerEventKind } from '../db/playerProgress/playerProgress';
@@ -16,7 +17,11 @@ import { OWN_SHEET_MESSAGE } from '../lib/sheetAccess';
 import { isImageUrl, isUploadedImageUrl } from '../lib/imageUrl';
 import { modifierOf, type AttributeKey } from '../lib/stats';
 import { xpToNext } from '../lib/xp';
-import { parseHitDie } from '../lib/levelUp';
+import {
+  parseHitDie,
+  type IPlanFeaturePick,
+  type IPlanGrant,
+} from '../lib/levelUp';
 import {
   ATTRIBUTES,
   SKILL_ATTR,
@@ -29,6 +34,7 @@ import {
   type ICreationGrantPicks,
   castingNumbers,
   checkBase,
+  checkLevel1Picks,
   creationIssues,
   level1Hp,
   parseGilFormula,
@@ -54,7 +60,18 @@ import {
   type IRaceRulesInput,
 } from '../lib/raceRules';
 import { ATTRIBUTE_LABELS } from '../lib/levelUp';
-import { featureKey } from '../db/l10n/classes';
+import {
+  archetypePickOf,
+  classSlug as grantClassSlug,
+  featureKey,
+} from '../db/l10n/classes';
+import {
+  resolveOneOfNames,
+  type IGrantDefinition,
+} from '../lib/grantedTalents';
+import { featureSourceRef } from '../lib/talentGrants';
+import { loadGrantsForSheet } from './talentGrants.service';
+import { getTalentOptions } from './talent.service';
 import TalentModel from '../db/talents/talents';
 import type ITalentDoc from '../db/talents/talent.d';
 import { GENERAL_TALENT_FIELDS, generalTalentOption } from './talentCatalog';
@@ -62,6 +79,7 @@ import {
   buildKnownTalentNames,
   ownedTalentNames,
   talentLockReasons,
+  talentNameKeys,
 } from '../lib/talentLock';
 import { getRaceCatalog } from './race.service';
 import { getPlayerById, updatePlayerById } from './player.service';
@@ -135,6 +153,8 @@ interface ISheet extends Doc {
   review?: IReviewEntry[];
   equipment?: Doc;
   level?: number;
+  featurePicks?: unknown;
+  grantPicks?: unknown;
   proficiencies?: Doc;
   playerSpellcasting?: { spellRefs?: { spellId: string }[] } & Doc;
   ownerForumUserId?: number;
@@ -229,6 +249,14 @@ export interface IClassInfo {
   autoFeatures: string[];
   /** Texto de cada característica do nível 1 (opção ou garantida), por nome. */
   featureText: Record<string, string>;
+  /**
+   * Características garantidas do nível 1 que mandam escolher algo que não é
+   * talento (`choice`: a arma do Armeiro). Só as de opção única: as de várias
+   * opções já são o passo "Característica".
+   */
+  featurePicks: IPlanFeaturePick[];
+  /** Concessões `oneOf` do nível 1 (Estilo do Atirador), com as opções resolvidas. */
+  grantPicks: IPlanGrant[];
   cantripsKnown: number;
   slots: number[];
   preparedLimit: number;
@@ -244,6 +272,138 @@ export interface ICreationContext {
 
 const CLASS_FIELDS =
   'name slug hitDie hpAtFirstLevel hpPerLevel startingGil spellcastingAbility proficiencies levels features isSpellcaster';
+
+const cleanName = (raw: string) =>
+  raw.replace(/\s*\((?:escolha|escolher)[^)]*\)/i, '').trim();
+
+/**
+ * As escolhas do nível 1 que a tabela não mostra como "uma OU outra": as
+ * características com `choice` e as concessões `oneOf`. Só valem as
+ * características GARANTIDAS (célula de opção única), as mesmas que a derivação
+ * da ficha considera alcançadas no nível 1; o selo da subida faz o equivalente
+ * para os níveis seguintes.
+ */
+async function loadLevel1Picks(
+  klass: ICharacterClass & Doc,
+  row: IClassLevel | undefined
+): Promise<Pick<IClassInfo, 'featurePicks' | 'grantPicks'>> {
+  const features = new Map(
+    (klass.features ?? []).map((f) => [featureKey(f.name), f] as const)
+  );
+  // Os nomes garantidos no nível 1, na ordem da tabela, sem repetir.
+  const reached: string[] = [];
+  for (const cell of row?.grants ?? []) {
+    if (cell.options.length !== 1) continue;
+    const [option] = cell.options;
+    if (option.requiresPrerequisite) continue;
+    const pick = archetypePickOf(option.name);
+    const name = pick ? pick.rest : cleanName(option.name);
+    if (name && !reached.some((n) => featureKey(n) === featureKey(name))) {
+      reached.push(name);
+    }
+  }
+
+  const featurePicks: IPlanFeaturePick[] = [];
+  for (const name of reached) {
+    const key = featureKey(name);
+    const feature = features.get(key);
+    if (!feature?.choice) continue;
+    featurePicks.push({
+      feature: key,
+      name: feature.name,
+      description: feature.description ?? '',
+      label: feature.choice.label,
+      options: feature.choice.options ?? [],
+      freeText: feature.choice.freeText === true,
+    });
+  }
+
+  const refs = new Set(
+    reached.map((name) =>
+      featureSourceRef(
+        klass.slug,
+        grantClassSlug(features.get(featureKey(name))?.name ?? name)
+      )
+    )
+  );
+  const defs = (await loadGrantsForSheet({
+    classSlug: klass.slug,
+  })) as IGrantDefinition[];
+  const due = defs.filter(
+    (d) =>
+      d.sourceKind === 'feature' &&
+      (d.sourceLevel ?? 1) === 1 &&
+      refs.has(d.ref) &&
+      d.grants.some((g) => g.target.kind === 'oneOf')
+  );
+  if (due.length === 0) return { featurePicks, grantPicks: [] };
+
+  // Nome do catálogo (ou fora dele) e pré-requisito, como no plano da subida.
+  const catalog = await getTalentOptions(String(klass._id));
+  const byName = new Map<string, (typeof catalog)[number]>();
+  for (const o of catalog) {
+    for (const k of talentNameKeys(o.name)) {
+      if (!byName.has(k)) byName.set(k, o);
+    }
+  }
+  const known = buildKnownTalentNames(catalog.map((o) => o.name));
+  const grantPicks: IPlanGrant[] = [];
+  for (const def of due) {
+    for (const g of def.grants) {
+      if (g.target.kind !== 'oneOf') continue;
+      // Uma concessão com `levels` só vale aqui se alcança o nível 1.
+      const levels = g.levels?.length ? g.levels.filter((l) => l <= 1) : [1];
+      for (const l of levels) {
+        const names = resolveOneOfNames(def.ref, g.target, defs);
+        const options = names.map((name) => {
+          const [full, ...rest] = talentNameKeys(name);
+          const found =
+            byName.get(full) ?? rest.map((k) => byName.get(k)).find(Boolean);
+          // Fora do catálogo escolhe-se pelo nome: não há texto para conferir.
+          if (!found) {
+            return {
+              name,
+              description: '',
+              offCatalog: true,
+              ok: true,
+              missing: [] as string[],
+            };
+          }
+          // Com `ignorePrerequisites` nada trava; sem ele, o pré-requisito não
+          // cumprido aparece desabilitado com o motivo, nunca some. No nível 1
+          // a ficha ainda não possui talento algum.
+          const missing =
+            g.ignorePrerequisites === true
+              ? []
+              : talentLockReasons(found, {
+                  level: 1,
+                  className: klass.name,
+                  known,
+                  owned: ownedTalentNames([]),
+                });
+          return {
+            name: found.name,
+            description: found.description ?? '',
+            ok: missing.length === 0,
+            missing,
+          };
+        });
+        grantPicks.push({
+          id: `${def.ref}#${g.id}${g.levels?.length ? `@${Math.max(l, 1)}` : ''}`,
+          origin: def.sourceName,
+          need: g.count && g.count > 1 ? g.count : 1,
+          ...(g.ignorePrerequisites !== undefined
+            ? { ignorePrerequisites: g.ignorePrerequisites }
+            : {}),
+          ...(g.treatAs ? { treatAs: true } : {}),
+          ...(g.note ? { note: g.note } : {}),
+          options,
+        });
+      }
+    }
+  }
+  return { featurePicks, grantPicks };
+}
 
 export async function loadClassInfo(
   classId: unknown
@@ -285,6 +445,7 @@ export async function loadClassInfo(
         ])
       )
     ),
+    ...(await loadLevel1Picks(klass, row)),
     cantripsKnown: casting?.cantripsKnown ?? 0,
     slots: casting?.slots ?? [],
     preparedLimit: casting?.preparedLimit ?? 0,
@@ -385,6 +546,8 @@ export async function evaluateSheet(sheet: ISheet, ctx?: ICreationContext) {
       ? {
           skills: context.klass.skills,
           featureChoiceCount: context.klass.featureChoices.length,
+          featurePicks: context.klass.featurePicks,
+          grantPicks: context.klass.grantPicks,
           cantripsKnown: context.klass.cantripsKnown,
           preparedLimit: context.klass.preparedLimit,
           caster: context.klass.caster,
@@ -396,6 +559,8 @@ export async function evaluateSheet(sheet: ISheet, ctx?: ICreationContext) {
       creation.method === 'roll' ? await rollSumsOf(sheet._id) : undefined,
     racialPicks: creation.racialPicks ?? [],
     featureChoices: creation.featureChoices ?? [],
+    featurePicks: creation.featurePicks ?? [],
+    grantPicks: creation.grantPicks ?? [],
     skills: classSkillsOf(sheet),
     cantrips: counts.cantrips,
     prepared: counts.prepared,
@@ -556,6 +721,28 @@ async function recompute(id: string) {
     set.featureChoices = (creation.featureChoices ?? [])
       .filter(Boolean)
       .map((name) => ({ level: 1, name }));
+    // As escolhas do nível 1 vão para o mesmo lugar e no mesmo formato que o
+    // selo da subida grava (`level: 1`), então a ficha deriva e exibe sem nada
+    // a mais. Só o nível 1 é refeito: as de níveis acima (a staff pode editar
+    // uma ficha já subida) ficam como estão. Revalida contra a classe de agora.
+    const picks = checkLevel1Picks(
+      ctx.klass,
+      creation.featurePicks,
+      creation.grantPicks,
+      true
+    );
+    const keep = <T extends { level?: number }>(stored: unknown): T[] =>
+      (Array.isArray(stored) ? (stored as T[]) : []).filter(
+        (p) => p?.level !== 1
+      );
+    set.featurePicks = [
+      ...keep(sheet.featurePicks),
+      ...(picks.ok ? picks.featurePicks : []).map((p) => ({ ...p, level: 1 })),
+    ];
+    set.grantPicks = [
+      ...keep(sheet.grantPicks),
+      ...(picks.ok ? picks.grantPicks : []).map((p) => ({ ...p, level: 1 })),
+    ];
 
     if (ctx.klass.caster && ctx.klass.spellcastingAbility) {
       const key = ctx.klass.spellcastingAbility;
@@ -979,6 +1166,10 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
   if (classChanged) {
     creation.featureChoices = [];
     update['creation.featureChoices'] = [];
+    creation.featurePicks = [];
+    update['creation.featurePicks'] = [];
+    creation.grantPicks = [];
+    update['creation.grantPicks'] = [];
     creation.classSkills = [];
     update['creation.classSkills'] = [];
   }
@@ -1110,6 +1301,35 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
     });
     creation.featureChoices = picks;
     update['creation.featureChoices'] = picks;
+  }
+
+  // As escolhas das características e das concessões do nível 1: o rascunho
+  // inteiro de cada lista, revalidado contra a classe (o cliente não manda).
+  if ('featurePicks' in incoming || 'grantPicks' in incoming) {
+    const info = await loadClassInfo(nextClass);
+    const featureIn =
+      'featurePicks' in incoming
+        ? incoming.featurePicks
+        : creation.featurePicks;
+    const grantIn =
+      'grantPicks' in incoming ? incoming.grantPicks : creation.grantPicks;
+    const check = checkLevel1Picks(
+      info ?? {},
+      featureIn,
+      grantIn,
+      actor.isStaff
+    );
+    if (!check.ok) {
+      throw new CreationError(check.message ?? 'Escolha do nível 1 inválida.');
+    }
+    if ('featurePicks' in incoming) {
+      creation.featurePicks = check.featurePicks;
+      update['creation.featurePicks'] = check.featurePicks;
+    }
+    if ('grantPicks' in incoming) {
+      creation.grantPicks = check.grantPicks;
+      update['creation.grantPicks'] = check.grantPicks;
+    }
   }
 
   if ('extraLanguage' in incoming) {
@@ -1244,6 +1464,10 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
           featureChoices: (creation.featureChoices ?? []).map((name) => ({
             level: 1,
             name,
+          })),
+          grantPicks: (creation.grantPicks ?? []).map((p) => ({
+            ...p,
+            level: 1,
           })),
           raceId: sheet.raceId,
           raceChoice: sheet.raceChoice,

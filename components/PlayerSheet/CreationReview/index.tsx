@@ -116,6 +116,20 @@ const CreationReview = () => {
       'Características escolhidas',
       (data.creation.featureChoices ?? []).join(', '),
     ],
+    // Escolhas do nível 1 que não são "uma OU outra": uma linha por escolha,
+    // com o rótulo da característica ou o nome da origem da concessão.
+    ...(d.klass?.featurePicks ?? []).map((item): [string, string] => [
+      item.label,
+      (data.creation.featurePicks ?? []).find((p) => p.feature === item.feature)
+        ?.value ?? '',
+    ]),
+    ...(d.klass?.grantPicks ?? []).map((grant): [string, string] => [
+      grant.origin,
+      (data.creation.grantPicks ?? [])
+        .filter((p) => p.grant === grant.id)
+        .map((p) => p.name)
+        .join(', '),
+    ]),
     ['Perícias', skills.join(', ')],
     ['Idiomas', ((player.languages ?? []) as string[]).join(', ')],
     ['Magias', spells.join(', ')],
