@@ -1213,6 +1213,27 @@ $radiance: with-alpha($color-accent-line, 0.28);
   }
 }
 
+// "Ler completo" abre o texto inteiro no Modal, que é portado para o body:
+// por isso o texto completo tem estilo próprio (`.luDetail p` não alcança).
+.luDetailMore {
+  justify-self: start;
+  margin-top: $spacing-1;
+  padding: $spacing-1 $spacing-3;
+  border-radius: $radius-md;
+  cursor: pointer;
+  @include btn-secondary;
+  @include main-sm($color-text, $font-weight-semibold);
+}
+
+.luDetailFull {
+  display: grid;
+  gap: $spacing-3;
+  p {
+    margin: 0;
+    @include main-md($color-text, $font-weight-regular, 1.6);
+  }
+}
+
 .luDetailKind {
   @include caption($color-text-muted, $font-weight-semibold);
   letter-spacing: 0.14em;
