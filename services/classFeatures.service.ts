@@ -191,6 +191,33 @@ export function getCatalogPickAbilities(
 }
 
 /**
+ * As escolhas de características com `choice` (a arma inicial do Armeiro)
+ * viradas em habilidades da ficha. A ficha guarda só `{ feature, value, level }`;
+ * o rótulo e o nome da característica vêm da classe, na leitura, então
+ * reimportar a classe não desencontra o que foi gravado.
+ */
+export function getFeaturePickAbilities(
+  picks: unknown,
+  klass: Pick<ICharacterClass, 'features'> | null
+): ICitizenAbility[] {
+  if (!Array.isArray(picks) || !klass) return [];
+  const described = describeBy(klass.features);
+  const out: ICitizenAbility[] = [];
+  for (const pick of picks) {
+    const value = String(pick?.value ?? '').trim();
+    const feature = described.get(String(pick?.feature ?? ''));
+    if (!value || !feature?.choice) continue;
+    out.push({
+      name: `${feature.choice.label}: ${value}`,
+      description: `Escolha feita em ${feature.name}.`,
+      source: 'class',
+      level: Number(pick?.level) || undefined,
+    });
+  }
+  return out;
+}
+
+/**
  * Funde as características da classe na lista da ficha.
  *
  * Uma entrada manual de mesmo nome é substituída pela da classe, no lugar em

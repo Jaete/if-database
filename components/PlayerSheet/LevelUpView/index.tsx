@@ -12,6 +12,8 @@ import ArchetypeStep from './ArchetypeStep';
 import AttributeStep from './AttributeStep';
 import CantripStep from './CantripStep';
 import CatalogPickStep from './CatalogPickStep';
+import GrantPickStep from './GrantPickStep';
+import FeatureChoiceStep from './FeatureChoiceStep';
 import FeatureStep from './FeatureStep';
 import GainsStep from './GainsStep';
 import HpStep from './HpStep';
@@ -165,6 +167,17 @@ const LevelUpInner = ({ plan }: IInnerProps) => {
             ? picked.join(', ')
             : `${need} para escolher`;
         }
+        if (id.startsWith('grant:')) {
+          const picked = draft.grantPicks[id.slice(6)] ?? [];
+          const need =
+            plan.grantPicks.find((g) => `grant:${g.id}` === id)?.need ?? 0;
+          return picked.length > 0
+            ? picked.join(', ')
+            : `${need} para escolher`;
+        }
+        if (id.startsWith('feat:')) {
+          return draft.featurePicks[id.slice(5)] || 'Falta escolher';
+        }
         return allDone
           ? 'Pronto para selar'
           : `${required.length - doneCount} pendente${required.length - doneCount === 1 ? '' : 's'}`;
@@ -236,6 +249,15 @@ const LevelUpInner = ({ plan }: IInnerProps) => {
         out.push({ text: item, kind: c.name })
       );
     }
+    for (const g of plan.grantPicks) {
+      (draft.grantPicks[g.id] ?? []).forEach((name) =>
+        out.push({ text: name, kind: 'talento' })
+      );
+    }
+    for (const f of plan.featurePicks) {
+      const value = draft.featurePicks[f.feature];
+      if (value) out.push({ text: value, kind: f.label.toLowerCase() });
+    }
     draft.cantripIds.forEach((id) =>
       out.push({
         text: plan.cantrips.options.find((o) => o.id === id)?.name ?? id,
@@ -290,6 +312,14 @@ const LevelUpInner = ({ plan }: IInnerProps) => {
       default:
         if (step.id.startsWith('cat:')) {
           return <CatalogPickStep {...common} slug={step.id.slice(4)} />;
+        }
+        if (step.id.startsWith('grant:')) {
+          return <GrantPickStep {...common} grantId={step.id.slice(6)} />;
+        }
+        if (step.id.startsWith('feat:')) {
+          return (
+            <FeatureChoiceStep {...common} featureKey={step.id.slice(5)} />
+          );
         }
         return <ReviewStep {...common} onGo={goTo} />;
     }

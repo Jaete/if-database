@@ -3,7 +3,7 @@
  * `npm run test:talentgrants`.
  */
 import assert from 'node:assert/strict';
-import { deriveGrantedTalents } from '../lib/grantedTalents';
+import { deriveGrantedTalents, resolveOneOfNames } from '../lib/grantedTalents';
 import type { IGrantClass, IGrantDefinition } from '../lib/grantedTalents';
 import {
   buildKnownTalentNames,
@@ -365,6 +365,174 @@ test('regras de categoria (sem nome) NÃO travam', () => {
       prerequisites
     );
   }
+});
+
+// ── Concessão com escolha (`oneOf`) ──
+const oneOfDefs: IGrantDefinition[] = [
+  {
+    ref: 'feature:atirador:estilo',
+    sourceKind: 'feature',
+    sourceName: 'Estilo',
+    sourceLevel: 1,
+    grants: [
+      {
+        id: 'g1',
+        target: { kind: 'oneOf', names: ['A', 'B', 'C'] },
+        ignorePrerequisites: true,
+        treatAs: true,
+      },
+    ],
+  },
+  {
+    // Fora de ordem de propósito: a ordenação é por nível, não por posição.
+    ref: 'feature:atirador:maestria',
+    sourceKind: 'feature',
+    sourceName: 'Maestria',
+    sourceLevel: 16,
+    grants: [
+      {
+        id: 'g1',
+        target: {
+          kind: 'oneOf',
+          names: ['F', 'A'],
+          includeFrom: ['previous:1', 'previous:2'],
+        },
+      },
+    ],
+  },
+  {
+    ref: 'feature:atirador:aprimorado',
+    sourceKind: 'feature',
+    sourceName: 'Aprimorado',
+    sourceLevel: 13,
+    grants: [
+      {
+        id: 'g1',
+        target: {
+          kind: 'oneOf',
+          names: ['D', 'E'],
+          includeFrom: ['previous:1'],
+        },
+      },
+    ],
+  },
+  // Outra classe e outra origem sem `oneOf`: não entram na cadeia.
+  {
+    ref: 'feature:outra:estilo',
+    sourceKind: 'feature',
+    sourceName: 'Outra',
+    sourceLevel: 10,
+    grants: [{ id: 'g1', target: { kind: 'oneOf', names: ['Z'] } }],
+  },
+  {
+    ref: 'feature:atirador:fixa',
+    sourceKind: 'feature',
+    sourceName: 'Fixa',
+    sourceLevel: 14,
+    grants: [{ id: 'g1', target: { kind: 'named', names: ['Y'] } }],
+  },
+];
+const oneOfKlass = {
+  slug: 'atirador',
+  levels: [
+    { level: 1, grants: [{ options: [opt('Estilo')] }] },
+    { level: 13, grants: [{ options: [opt('Aprimorado')] }] },
+    { level: 16, grants: [{ options: [opt('Maestria')] }] },
+  ],
+  features: [{ name: 'Estilo' }, { name: 'Aprimorado' }, { name: 'Maestria' }],
+} as unknown as IGrantClass;
+const deriveOneOf = (level: number, grantPicks: object[] = []) =>
+  deriveGrantedTalents(
+    { level, talents: [], grantPicks } as never,
+    oneOfKlass,
+    oneOfDefs
+  );
+const target = (ref: string) => {
+  const t = oneOfDefs.find((d) => d.ref === ref)!.grants[0].target;
+  assert.equal(t.kind, 'oneOf');
+  return t as Extract<typeof t, { kind: 'oneOf' }>;
+};
+
+test('includeFrom: previous:N resolve por nível, só nos nomes próprios', () => {
+  assert.deepEqual(
+    resolveOneOfNames(
+      'feature:atirador:aprimorado',
+      target('feature:atirador:aprimorado'),
+      oneOfDefs
+    ),
+    ['D', 'E', 'A', 'B', 'C']
+  );
+  // Maestria: F, A, + Aprimorado (D, E) + Estilo (A, B, C), sem repetir o A.
+  assert.deepEqual(
+    resolveOneOfNames(
+      'feature:atirador:maestria',
+      target('feature:atirador:maestria'),
+      oneOfDefs
+    ),
+    ['F', 'A', 'D', 'E', 'B', 'C']
+  );
+});
+test('previous:N sem origem correspondente é ignorado', () => {
+  assert.deepEqual(
+    resolveOneOfNames(
+      'feature:atirador:estilo',
+      { kind: 'oneOf', names: ['A'], includeFrom: ['previous:1'] },
+      oneOfDefs
+    ),
+    ['A']
+  );
+});
+test('oneOf sem escolha fica pendente com as opções; named segue sozinho', () => {
+  const r = deriveOneOf(1);
+  assert.deepEqual(r.granted, []);
+  assert.equal(r.pending.length, 1);
+  assert.equal(r.pending[0].id, 'feature:atirador:estilo#g1');
+  assert.deepEqual(r.pending[0].options, ['A', 'B', 'C']);
+});
+test('oneOf com escolha gravada vira concedido e some dos pendentes', () => {
+  const r = deriveOneOf(1, [
+    { grant: 'feature:atirador:estilo#g1', name: 'B', level: 1 },
+  ]);
+  assert.deepEqual(r.pending, []);
+  assert.deepEqual(
+    r.granted.map((g) => g.name),
+    ['B']
+  );
+  assert.equal(r.granted[0].treatAs, true);
+  assert.equal(r.granted[0].level, 1);
+  assert.equal(r.granted[0].grantedBy.label, 'Estilo');
+});
+test('escolha de concessão anterior sai das opções da seguinte', () => {
+  const r = deriveOneOf(13, [
+    { grant: 'feature:atirador:estilo#g1', name: 'B', level: 1 },
+  ]);
+  assert.deepEqual(
+    r.pending.map((p) => p.id),
+    ['feature:atirador:aprimorado#g1']
+  );
+  assert.deepEqual(r.pending[0].options, ['D', 'E', 'A', 'C']);
+});
+test('escolha órfã (origem não alcançada) é ignorada', () => {
+  const r = deriveOneOf(1, [
+    { grant: 'feature:atirador:maestria#g1', name: 'F', level: 16 },
+  ]);
+  assert.deepEqual(r.granted, []);
+});
+test('nome fora do catálogo concedido por escolha fica offCatalog', () => {
+  const r = deriveGrantedTalents(
+    {
+      level: 1,
+      talents: [],
+      grantPicks: [
+        { grant: 'feature:atirador:estilo#g1', name: 'B', level: 1 },
+      ],
+    } as never,
+    oneOfKlass,
+    oneOfDefs,
+    { resolve: () => undefined }
+  );
+  assert.equal(r.granted[0].offCatalog, true);
+  assert.equal(r.granted[0].key, undefined);
 });
 
 if (failed > 0) process.exit(1);

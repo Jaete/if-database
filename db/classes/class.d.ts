@@ -72,11 +72,29 @@ export interface IFeatureTable {
   rows: string[][];
 }
 
+/**
+ * Uma característica que manda ESCOLHER algo que não é talento nem magia
+ * ("uma das seguintes armas de fogo", "um tipo específico de arma de fogo").
+ */
+export interface IClassFeatureChoice {
+  /** Rótulo do passo e da linha na ficha ("Arma inicial"). */
+  label: string;
+  /** Lista fechada; com `freeText`, viram sugestões. */
+  options?: string[];
+  /** Aceita um valor escrito à mão, além (ou no lugar) das opções. */
+  freeText?: boolean;
+}
+
 export interface IClassFeature {
   name: string;
   level?: number;
   description?: string;
   tables?: IFeatureTable[];
+  /**
+   * A característica manda escolher algo que não é talento nem magia. Sem ele,
+   * a característica é só texto.
+   */
+  choice?: IClassFeatureChoice;
 }
 
 export interface IArchetype {

@@ -6,6 +6,7 @@ import { sheetSounds } from '@/lib/sheetSounds';
 import {
   ATTRIBUTE_KEYS,
   hpGainOf,
+  normalizeFeaturePick,
   type ILevelPlan,
   type ISealChoices,
 } from '@/lib/levelUp';
@@ -22,7 +23,11 @@ export type StepId =
   | 'vida'
   | 'revisao'
   // Uma lista de escolha da classe com escolhas neste nível: `cat:<slug>`.
-  | `cat:${string}`;
+  | `cat:${string}`
+  // Uma concessão de talento com escolha (`oneOf`) deste nível: `grant:<id>`.
+  | `grant:${string}`
+  // Uma característica com escolha (`choice`) deste nível: `feat:<featureKey>`.
+  | `feat:${string}`;
 
 export interface IStep {
   id: StepId;
@@ -42,6 +47,10 @@ export interface IDraft {
   cantripIds: string[];
   /** Itens escolhidos em cada lista da classe, por slug da lista. */
   catalogPicks: Record<string, string[]>;
+  /** Nomes escolhidos em cada concessão de talento, por `IPlanGrant.id`. */
+  grantPicks: Record<string, string[]>;
+  /** A resposta de cada característica com escolha, por `featureKey`. */
+  featurePicks: Record<string, string>;
   hpMode: 'fixed' | 'roll' | 'manual' | null;
   manualHp: string;
   seenGains: boolean;
@@ -90,6 +99,12 @@ export function stepsOf(plan: ILevelPlan, d: IDraft | null = null): IStep[] {
   }
   for (const c of activeCatalogs(plan, d)) {
     steps.push({ id: `cat:${c.slug}`, title: c.name, required: true });
+  }
+  for (const g of plan.grantPicks) {
+    steps.push({ id: `grant:${g.id}`, title: g.origin, required: true });
+  }
+  for (const f of plan.featurePicks) {
+    steps.push({ id: `feat:${f.feature}`, title: f.label, required: true });
   }
   steps.push({ id: 'vida', title: 'Vida', required: true });
   steps.push({ id: 'revisao', title: 'Revisão', required: false });
@@ -165,6 +180,17 @@ export function stepDone(plan: ILevelPlan, d: IDraft, id: StepId): boolean {
         const cat = plan.catalogPicks.find((c) => `cat:${c.slug}` === id);
         return !!cat && (d.catalogPicks[cat.slug] ?? []).length === cat.need;
       }
+      if (id.startsWith('grant:')) {
+        const grant = plan.grantPicks.find((g) => `grant:${g.id}` === id);
+        return !!grant && (d.grantPicks[grant.id] ?? []).length === grant.need;
+      }
+      if (id.startsWith('feat:')) {
+        const item = plan.featurePicks.find((f) => `feat:${f.feature}` === id);
+        return (
+          !!item &&
+          normalizeFeaturePick(item, d.featurePicks[item.feature]) !== null
+        );
+      }
       return false;
     }
   }
@@ -191,6 +217,13 @@ export function buildChoices(plan: ILevelPlan, d: IDraft): ISealChoices {
     catalogPicks: activeCatalogs(plan, d).flatMap((c) =>
       (d.catalogPicks[c.slug] ?? []).map((item) => ({ catalog: c.slug, item }))
     ),
+    grantPicks: plan.grantPicks.flatMap((g) =>
+      (d.grantPicks[g.id] ?? []).map((name) => ({ grant: g.id, name }))
+    ),
+    featurePicks: plan.featurePicks.map((f) => ({
+      feature: f.feature,
+      value: (d.featurePicks[f.feature] ?? '').trim(),
+    })),
     hp:
       plan.hp.mode === 'manual'
         ? { mode: 'manual', manual: Number(d.manualHp) }
@@ -210,6 +243,8 @@ function initialDraft(plan: ILevelPlan, saved: Partial<IDraft> | null): IDraft {
     spellIds: [],
     cantripIds: [],
     catalogPicks: {},
+    grantPicks: {},
+    featurePicks: {},
     hpMode: null,
     manualHp: '',
     seenGains: false,
@@ -234,6 +269,14 @@ function initialDraft(plan: ILevelPlan, saved: Partial<IDraft> | null): IDraft {
     base.catalogPicks = {};
     for (const pick of sealed.catalogPicks ?? []) {
       (base.catalogPicks[pick.catalog] ??= []).push(pick.item);
+    }
+    base.grantPicks = {};
+    for (const pick of sealed.grantPicks ?? []) {
+      (base.grantPicks[pick.grant] ??= []).push(pick.name);
+    }
+    base.featurePicks = {};
+    for (const pick of sealed.featurePicks ?? []) {
+      base.featurePicks[pick.feature] = pick.value;
     }
     base.hpMode = sealed.hp.mode;
     base.manualHp = sealed.hp.manual ? String(sealed.hp.manual) : '';

@@ -1,6 +1,7 @@
 // Tipos e regras PURAS da subida de nível: o servidor valida com elas e a tela
 // de subida usa os mesmos tipos. Sem banco, sem React.
 
+import { FREE_TEXT_MAX } from './catalogPicks';
 import { modifierOf, type AttributeKey } from './stats';
 
 export const ATTRIBUTE_KEYS: readonly AttributeKey[] = [
@@ -43,6 +44,17 @@ export interface ISealChoices {
   spellIds: string[];
   /** Itens das listas de escolha da classe (opcional: selos antigos não têm). */
   catalogPicks?: { catalog: string; item: string }[];
+  /**
+   * A resposta a cada concessão de talento com escolha (`oneOf`) do nível;
+   * `grant` é o `IPendingGrant.id`. Opcional: selos antigos não têm.
+   */
+  grantPicks?: { grant: string; name: string }[];
+  /**
+   * A resposta a cada característica de classe que manda escolher algo que não
+   * é talento (`IClassFeature.choice`); `feature` é a `featureKey`. Opcional:
+   * selos antigos não têm.
+   */
+  featurePicks?: { feature: string; value: string }[];
   /** Truques novos do nível (opcional: selos antigos não têm). */
   cantripIds?: string[];
   hp: { mode: HpMode; manual?: number };
@@ -81,6 +93,17 @@ export interface ILevelLock {
     reason: string;
   };
   editedBy?: { byUsername: string; at: string };
+}
+
+/**
+ * O que a ficha guarda de uma escolha de característica. `feature` é a
+ * `featureKey` do nome (dobra acento e caixa): sobrevive a reimportação da
+ * classe e a variação de grafia.
+ */
+export interface IFeaturePick {
+  feature: string;
+  value: string;
+  level: number;
 }
 
 export interface IFeatureChoiceRecord {
@@ -139,6 +162,44 @@ export interface IPlanCatalog {
   taken: string[];
 }
 
+export interface IPlanGrantOption {
+  name: string;
+  description: string;
+  /** O nome não existe no catálogo de talentos (ainda): escolhe-se pelo nome. */
+  offCatalog?: boolean;
+  /** Pré-requisito não cumprido: aparece travado, com o motivo em `missing`. */
+  ok: boolean;
+  missing: string[];
+}
+
+/** Uma concessão de talento com escolha (`oneOf`) que abre neste nível. */
+export interface IPlanGrant {
+  /** `IPendingGrant.id`: estável, é a chave da escolha gravada. */
+  id: string;
+  /** A origem da concessão ("Estilo do Atirador"). */
+  origin: string;
+  /** Quantos talentos a concessão dá. */
+  need: number;
+  ignorePrerequisites?: boolean;
+  /** "é tratado como se tivesse": conta como possuir, sem ocupar vaga. */
+  treatAs?: boolean;
+  note?: string;
+  options: IPlanGrantOption[];
+}
+
+/** Uma característica ganha neste nível que manda escolher algo (`choice`). */
+export interface IPlanFeaturePick {
+  /** `featureKey` da característica: é a chave da escolha gravada. */
+  feature: string;
+  /** Nome da característica ("Armeiro"). */
+  name: string;
+  description: string;
+  /** Rótulo do passo e da linha na ficha ("Arma inicial"). */
+  label: string;
+  options: string[];
+  freeText: boolean;
+}
+
 export interface ILevelPlan {
   level: number;
   /** Nível alcançado por XP (o plano é do `level` selado + 1). */
@@ -168,6 +229,16 @@ export interface ILevelPlan {
    * Investida"): `need` itens, fora os já escolhidos antes.
    */
   catalogPicks: IPlanCatalog[];
+  /**
+   * As concessões de talento com escolha (`oneOf`) que abrem neste nível: as
+   * características que dão "um destes talentos" (Estilo do Atirador).
+   */
+  grantPicks: IPlanGrant[];
+  /**
+   * As características ganhas neste nível que mandam escolher algo que não é
+   * talento (Armeiro: a arma inicial).
+   */
+  featurePicks: IPlanFeaturePick[];
   milestone: { text: string } | null;
   talentOptions: IPlanTalent[];
   attributes: Record<AttributeKey, { total: number; base: number }>;
@@ -233,6 +304,23 @@ export function parseHitDie(
     die: sides,
     fixed: fixed ? Number(fixed) : Math.floor(sides / 2) + 1,
   };
+}
+
+/**
+ * Confere a resposta a uma característica com escolha e devolve o valor limpo,
+ * ou `null` se for inválida. Lista fechada: só uma das opções. Com `freeText`:
+ * uma opção OU um texto não vazio de até `FREE_TEXT_MAX`. O servidor usa isto
+ * no selo; a tela só o espelha.
+ */
+export function normalizeFeaturePick(
+  item: Pick<IPlanFeaturePick, 'options' | 'freeText'>,
+  raw: unknown
+): string | null {
+  const value = typeof raw === 'string' ? raw.trim() : '';
+  if (!value) return null;
+  if (item.options.includes(value)) return value;
+  if (item.freeText && value.length <= FREE_TEXT_MAX) return value;
+  return null;
 }
 
 /** Os ganhos de espaços de um nível sobre o anterior, por círculo. */

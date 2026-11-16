@@ -1,5 +1,6 @@
 import ICitizen from '../citizens/citizen';
 import type { ICatalogPick } from '../../lib/catalogPicks';
+import type { IGrantPick } from '../../lib/grantedTalents';
 import type {
   AttributeMethod,
   Base,
@@ -8,6 +9,7 @@ import type {
 } from '../../lib/creation';
 import type {
   IFeatureChoiceRecord,
+  IFeaturePick,
   ILevelLock,
   INovelty,
 } from '../../lib/levelUp';
@@ -23,6 +25,16 @@ export interface ICreationState {
   racialPicks?: string[];
   /** As opções "ou" do nível 1, uma por concessão com escolha. */
   featureChoices?: string[];
+  /**
+   * A resposta às características do nível 1 que mandam escolher algo (Armeiro:
+   * a arma). Mesmo formato de `player.featurePicks`, sem o nível (é sempre 1).
+   */
+  featurePicks?: { feature: string; value: string }[];
+  /**
+   * A resposta às concessões de talento com escolha do nível 1 (Estilo do
+   * Atirador). Mesmo formato de `player.grantPicks`, sem o nível.
+   */
+  grantPicks?: { grant: string; name: string }[];
   /** O gil rolado (a rolagem em si fica em `creationrolls`). */
   startingGil?: number;
   /** As perícias da CLASSE escolhidas; as raciais ficam em `grants`. */
@@ -72,5 +84,7 @@ export default interface IPlayer extends ICitizen {
   levelLocks?: ILevelLock[];
   featureChoices?: IFeatureChoiceRecord[];
   catalogPicks?: ICatalogPick[];
+  grantPicks?: IGrantPick[];
+  featurePicks?: IFeaturePick[];
   novelties?: INovelty[];
 }

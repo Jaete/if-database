@@ -34,6 +34,7 @@ import {
   type IDeriveOptions,
   type IDerivedGrants,
   type IGrantedTalent,
+  type IGrantPick,
   type IPendingGrant,
 } from '../lib/grantedTalents';
 import { classSlug as slugOf } from '../db/l10n/classes';
@@ -195,6 +196,7 @@ interface IGrantSource {
   archetype?: unknown;
   featureChoices?: unknown;
   catalogPicks?: unknown;
+  grantPicks?: unknown;
   raceId?: unknown;
   raceChoice?: unknown;
 }
@@ -263,6 +265,9 @@ export async function deriveGrantsFor(
           item: string;
           level: number;
         }[])
+      : [],
+    grantPicks: Array.isArray(source.grantPicks)
+      ? (source.grantPicks as IGrantPick[])
       : [],
     raceRefs,
   };
@@ -651,6 +656,7 @@ export interface IStoredSheetLinks {
   archetype?: unknown;
   featureChoices?: unknown;
   catalogPicks?: unknown;
+  grantPicks?: unknown;
   playerSpellcasting?: { spellRefs?: unknown };
 }
 
@@ -749,6 +755,7 @@ export async function prepareSheetLinksWrite(
               'archetype' in update ? update.archetype : stored?.archetype,
             featureChoices: stored?.featureChoices,
             catalogPicks: stored?.catalogPicks,
+            grantPicks: stored?.grantPicks,
             raceId: 'raceId' in update ? update.raceId : stored?.raceId,
             raceChoice:
               'raceChoice' in update ? update.raceChoice : stored?.raceChoice,
@@ -757,6 +764,7 @@ export async function prepareSheetLinksWrite(
             archetype: stored?.archetype,
             featureChoices: stored?.featureChoices,
             catalogPicks: stored?.catalogPicks,
+            grantPicks: stored?.grantPicks,
             raceId: stored?.raceId,
             raceChoice: stored?.raceChoice,
           }

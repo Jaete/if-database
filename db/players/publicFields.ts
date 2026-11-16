@@ -55,6 +55,8 @@ export const PLAYER_PUBLIC_FIELDS = [
   'levelLocks',
   'featureChoices',
   'catalogPicks',
+  'grantPicks',
+  'featurePicks',
   'novelties',
   'equipment',
   'professions',
@@ -69,7 +71,7 @@ export const PLAYER_PUBLIC_FIELDS = [
   'updatedAt',
 ] as const;
 
-// `lineage`, `talentSlots`, `grantedTalents`, `pendingGrants`, `itemsGone` e `acRules` não estão na lista de propósito: são derivados na
+// `lineage`, `talentSlots`, `grantedTalents`, `pendingGrants`, `pendingFeaturePicks`, `itemsGone` e `acRules` não estão na lista de propósito: são derivados na
 // leitura (services/player.service.ts), então não são projetados do banco e
 // também não são graváveis.
 export type IPublicPlayer = Pick<
@@ -82,6 +84,7 @@ export type IPublicPlayer = Pick<
     | 'talentSlots'
     | 'grantedTalents'
     | 'pendingGrants'
+    | 'pendingFeaturePicks'
     | 'itemsGone'
     | 'acRules'
   >;
@@ -106,6 +109,8 @@ export const PLAYER_WRITABLE_FIELDS = PLAYER_PUBLIC_FIELDS.filter(
       'levelLocks',
       'featureChoices',
       'catalogPicks',
+      'grantPicks',
+      'featurePicks',
       'novelties',
     ].includes(field)
 ) as readonly string[];

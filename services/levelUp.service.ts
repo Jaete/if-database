@@ -30,11 +30,13 @@ import {
   ATTRIBUTE_LABELS,
   addAttributePoints,
   hpGainOf,
+  normalizeFeaturePick,
   parseHitDie,
   rollDie,
   spellAdds,
   spellNeed,
   type IFeatureChoiceRecord,
+  type IFeaturePick,
   type ILevelLock,
   type ILevelPlan,
   type INovelty,
@@ -49,9 +51,15 @@ import {
   ownedTalentNames,
   talentLockReasons,
 } from '../lib/talentLock';
+import type { IGrantPick } from '../lib/grantedTalents';
 import { talentScheduleOf } from './talentSlots';
 import { getTalentOptions } from './talent.service';
 import { assertSpellLimits, deriveGrantsFor } from './playerSheetLinks.service';
+import { buildGrantPlans } from './pendingPicks.service';
+import {
+  checkGrantNames,
+  cleanFeatureName as cleanName,
+} from '../lib/pendingPicks';
 
 /**
  * Experiência e subida de nível da ficha.
@@ -345,10 +353,6 @@ export async function grantXp(
 const ATTRIBUTE_TEXT = /atributo/i;
 const TALENT_TEXT = /talent/i;
 
-/** "Aura do medo (escolha 2)" → "Aura do medo": o parêntese é anotação da tabela. */
-const cleanName = (raw: string) =>
-  raw.replace(/\s*\((?:escolha|escolher)[^)]*\)/i, '').trim();
-
 interface ISnapshot {
   /** Versão do documento lida: o selo só grava se ela ainda for a atual. */
   updatedAt: Date | undefined;
@@ -367,6 +371,8 @@ interface ISnapshot {
   spellRefs: { spellId: string; prepared?: boolean }[];
   featureChoices: IFeatureChoiceRecord[];
   catalogPicks: ICatalogPick[];
+  grantPicks: IGrantPick[];
+  featurePicks: IFeaturePick[];
   /** As perícias gravadas (`proficiencies.skills`): o bônus de proficiência as move. */
   skills: Doc[];
   levelLocks: ILevelLock[];
@@ -404,6 +410,8 @@ function snapshotOf(p: IPlayerDoc): ISnapshot {
     ),
     featureChoices: asArray<IFeatureChoiceRecord>(p.featureChoices),
     catalogPicks: asArray<ICatalogPick>(p.catalogPicks),
+    grantPicks: asArray<IGrantPick>(p.grantPicks),
+    featurePicks: asArray<IFeaturePick>(p.featurePicks),
     skills: asArray<Doc>(
       isRecord(p.proficiencies) ? (p.proficiencies as Doc).skills : []
     ),
@@ -556,6 +564,7 @@ async function buildPlanFor(
         archetype: snap.archetype,
         featureChoices: snap.featureChoices,
         catalogPicks: snap.catalogPicks,
+        grantPicks: snap.grantPicks,
         raceId: player.raceId,
         raceChoice: player.raceChoice,
       },
@@ -715,6 +724,70 @@ async function buildPlanFor(
     });
   }
 
+  // ── Concessões de talento com escolha (`oneOf`) ──
+  // Só as que ABREM neste nível (a origem foi alcançada agora) e ainda não têm
+  // resposta gravada; as de níveis anteriores sem resposta ficam só informativas
+  // na ficha. A derivação já resolve `includeFrom` e tira o que foi escolhido
+  // numa concessão anterior (`pending.options`).
+  const grantPicks: ILevelPlan['grantPicks'] = [];
+  const derivedGrants = await deriveGrantsFor(
+    {
+      classId: klass._id,
+      level,
+      talents: snap.talents,
+      archetype: snap.archetype,
+      featureChoices: snap.featureChoices,
+      catalogPicks: snap.catalogPicks,
+      grantPicks: snap.grantPicks,
+      raceId: player.raceId,
+      raceChoice: player.raceChoice,
+    },
+    klass
+  );
+  const dueGrants = derivedGrants.pending.filter(
+    (g) =>
+      g.target.kind === 'oneOf' && !g.because && g.level === level && g.options
+  );
+  grantPicks.push(
+    ...(await buildGrantPlans(dueGrants, {
+      klass,
+      level,
+      talents: snap.talents,
+      granted: derivedGrants.granted,
+    }))
+  );
+
+  // ── Características com escolha (`choice`) ──
+  // Ganha-se a característica quando o nome dela está na célula da tabela do
+  // nível: o mesmo casamento por `featureKey` que `autoFeatures` usa. Só as
+  // concessões de uma opção só (as de várias já são a escolha do passo
+  // "Característica"). Um nome repetido na tabela pede a escolha uma vez só.
+  const featurePicks: ILevelPlan['featurePicks'] = [];
+  const withChoice = new Map(
+    (klass.features ?? [])
+      .filter((f) => f.choice)
+      .map((f) => [featureKey(f.name), f] as const)
+  );
+  if (withChoice.size > 0) {
+    for (const grant of row.grants ?? []) {
+      if (grant.options.length !== 1) continue;
+      const [option] = grant.options;
+      if (option.requiresPrerequisite) continue;
+      const key = featureKey(cleanName(option.name));
+      const feature = withChoice.get(key);
+      if (!feature?.choice || featurePicks.some((p) => p.feature === key))
+        continue;
+      featurePicks.push({
+        feature: key,
+        name: feature.name,
+        description: feature.description ?? '',
+        label: feature.choice.label,
+        options: feature.choice.options ?? [],
+        freeText: feature.choice.freeText === true,
+      });
+    }
+  }
+
   // ── Vida ──
   const spec = parseHitDie(klass.hpPerLevel, klass.hitDie);
   const stored = await HpRollModel.findOne({
@@ -743,6 +816,8 @@ async function buildPlanFor(
     classTalentSlots,
     archetypeSlug: snap.archetype?.slug ?? null,
     catalogPicks,
+    grantPicks,
+    featurePicks,
     milestone: hasMilestone
       ? {
           text:
@@ -1122,6 +1197,44 @@ export function canonicalizeChoices(
     return bad('Há uma escolha de lista que este nível não pede.');
   }
 
+  // Concessões de talento com escolha: `need` nomes da lista da própria
+  // concessão, sem repetir. Opção travada só a staff escolhe (como no talento).
+  const rawGrants = asArray<unknown>(c.grantPicks).filter(isRecord);
+  const grantPicks: { grant: string; name: string }[] = [];
+  for (const g of plan.grantPicks) {
+    const mine = rawGrants.filter((p) => p.grant === g.id);
+    const names = mine.map((p) => (typeof p.name === 'string' ? p.name : ''));
+    const check = checkGrantNames(g, names, actor.isStaff);
+    if (!check.ok) {
+      return bad(
+        check.reason === 'count'
+          ? `Escolha ${g.need} em "${g.origin}".`
+          : `"${g.origin}": escolha inválida ou repetida${check.name ? ` ("${check.name}")` : ''}.`
+      );
+    }
+    for (const name of names) grantPicks.push({ grant: g.id, name });
+  }
+  if (rawGrants.length !== grantPicks.length) {
+    return bad('Há uma escolha de talento concedido que este nível não pede.');
+  }
+
+  // Características com escolha: exatamente uma resposta por característica do
+  // nível, conferida contra as opções (e o limite do texto livre) do plano.
+  const rawFeatures = asArray<unknown>(c.featurePicks).filter(isRecord);
+  const featurePicks: { feature: string; value: string }[] = [];
+  for (const item of plan.featurePicks) {
+    const mine = rawFeatures.filter((p) => p.feature === item.feature);
+    const value =
+      mine.length === 1 ? normalizeFeaturePick(item, mine[0].value) : null;
+    if (value === null) {
+      return bad(`Escolha válida em "${item.name}" (${item.label}).`);
+    }
+    featurePicks.push({ feature: item.feature, value });
+  }
+  if (rawFeatures.length !== featurePicks.length) {
+    return bad('Há uma escolha de característica que este nível não pede.');
+  }
+
   // Vida.
   const hp: { mode?: unknown; manual?: unknown } = isRecord(c.hp) ? c.hp : {};
   let hpChoice: ISealChoices['hp'];
@@ -1162,6 +1275,8 @@ export function canonicalizeChoices(
       spellIds,
       cantripIds,
       ...(catalogPicks.length ? { catalogPicks } : {}),
+      ...(grantPicks.length ? { grantPicks } : {}),
+      ...(featurePicks.length ? { featurePicks } : {}),
       hp: hpChoice,
     },
   };
@@ -1181,6 +1296,9 @@ function undoLock(snap: ISnapshot, lock: ILevelLock): ISnapshot {
     ),
     featureChoices: snap.featureChoices.filter((f) => f.level !== lock.level),
     catalogPicks: snap.catalogPicks.filter((p) => p.level !== lock.level),
+    // Reabrir o nível apaga a escolha; a concessão volta a ficar pendente.
+    grantPicks: snap.grantPicks.filter((p) => p.level !== lock.level),
+    featurePicks: snap.featurePicks.filter((p) => p.level !== lock.level),
     skills: [...snap.skills],
     levelLocks: snap.levelLocks.filter((l) => l.level !== lock.level),
     playerStats: { ...snap.playerStats },
@@ -1245,6 +1363,8 @@ function applyChoices(
     spellRefs: [...snap.spellRefs],
     featureChoices: [...snap.featureChoices],
     catalogPicks: [...snap.catalogPicks],
+    grantPicks: [...snap.grantPicks],
+    featurePicks: [...snap.featurePicks],
     skills: [...snap.skills],
     archetype: snap.archetype ? { ...snap.archetype } : null,
   };
@@ -1310,6 +1430,23 @@ function applyChoices(
     next.catalogPicks.push({ ...pick, level });
     names.push(pick.item);
     novel(`cat:${pick.catalog}:${pick.item}`, 'habilidades', pick.item);
+  }
+
+  for (const pick of choices.grantPicks ?? []) {
+    next.grantPicks.push({ ...pick, level });
+    names.push(pick.name);
+    novel(`gr:${pick.grant}:${pick.name}`, 'talentos', pick.name);
+  }
+
+  for (const pick of choices.featurePicks ?? []) {
+    const item = plan.featurePicks.find((f) => f.feature === pick.feature);
+    next.featurePicks.push({ ...pick, level });
+    names.push(`${item?.label ?? pick.feature}: ${pick.value}`);
+    novel(
+      `fp:${pick.feature}`,
+      'habilidades',
+      `${item?.label ?? pick.feature}: ${pick.value}`
+    );
   }
 
   let stats = snap.playerStats;
@@ -1432,6 +1569,8 @@ function fieldsOf(snap: ISnapshot, extra: Doc = {}): Doc {
     'playerSpellcasting.spellRefs': snap.spellRefs,
     featureChoices: snap.featureChoices,
     catalogPicks: snap.catalogPicks,
+    grantPicks: snap.grantPicks,
+    featurePicks: snap.featurePicks,
     ...(snap.skills.length > 0 ? { 'proficiencies.skills': snap.skills } : {}),
     levelLocks: snap.levelLocks,
     novelties: snap.novelties,

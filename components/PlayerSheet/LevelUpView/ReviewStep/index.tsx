@@ -145,6 +145,32 @@ const ReviewStep = ({ plan, draft, onGo }: IProps) => {
                 `cat-${s.id}`
               )
             )}
+          {steps
+            .filter((s) => s.id.startsWith('grant:'))
+            .map((s) =>
+              row(
+                s.title,
+                stepDone(plan, draft, s.id)
+                  ? (draft.grantPicks[s.id.slice(6)] ?? []).join(', ')
+                  : `Falta escolher em ${s.title}`,
+                s.id,
+                stepDone(plan, draft, s.id),
+                `grant-${s.id}`
+              )
+            )}
+          {steps
+            .filter((s) => s.id.startsWith('feat:'))
+            .map((s) =>
+              row(
+                s.title,
+                stepDone(plan, draft, s.id)
+                  ? draft.featurePicks[s.id.slice(5)]
+                  : `Falta escolher em ${s.title}`,
+                s.id,
+                stepDone(plan, draft, s.id),
+                `feat-${s.id}`
+              )
+            )}
           {plan.milestone &&
             row(
               'Marco',

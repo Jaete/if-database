@@ -66,6 +66,17 @@ const FeatureSchema = new Schema<IClassFeature>(
     level: Number,
     description: String,
     tables: [TableSchema],
+    // Escolha que a característica manda fazer (arma inicial, tipo de arma…).
+    choice: {
+      type: new Schema(
+        {
+          label: { type: String, required: true },
+          options: [{ type: String }],
+          freeText: Boolean,
+        },
+        { _id: false }
+      ),
+    },
   },
   { _id: false }
 );

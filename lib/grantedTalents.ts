@@ -23,12 +23,14 @@ import {
  * Talentos CONCEDIDOS, derivados na leitura. Puro: sem banco, sem React.
  *
  * A ficha guarda só o que foi ESCOLHIDO (`talents`, `featureChoices`,
- * `archetype`, `catalogPicks`). Cada uma dessas origens pode ter uma definição
+ * `archetype`, `catalogPicks`, `grantPicks`). Cada uma dessas origens pode ter uma definição
  * de concessão (coleção `talentgrants`); aqui elas viram:
  *   - `granted`: os talentos fixos, que entram sozinhos ("recebe X como talento
  *     bônus"), sem ocupar vaga;
  *   - `pending`: as escolhas ainda sem resposta (lista, categoria, texto livre).
- *     Só informam: gravar a escolha é da fase seguinte.
+ *     Só informam, EXCETO a de lista (`oneOf`): essa vira um passo da subida de
+ *     nível, a resposta é gravada em `grantPicks` e, com ela, a concessão passa
+ *     de `pending` para `granted` na leitura seguinte.
  * Nada daqui é gravado: a leitura recalcula a cada vez, então reabrir um nível
  * ou trocar o talento de origem faz o concedido sumir sozinho.
  */
@@ -78,6 +80,21 @@ export interface IPendingGrant {
   /** A concessão fixa caiu num talento que a ficha já tinha: vale a alternativa. */
   because?: 'already-owned';
   excerpt?: string;
+  /**
+   * Só em `oneOf`: os nomes que ainda se pode escolher (os da concessão mais os
+   * trazidos por `includeFrom`, sem o que a ficha já escolheu noutra concessão).
+   */
+  options?: string[];
+}
+
+/** A resposta a uma concessão `oneOf`, como fica gravada na ficha. */
+export interface IGrantPick {
+  /** `IPendingGrant.id` da concessão respondida. */
+  grant: string;
+  /** O nome escolhido, como o catálogo ou o texto o escreve. */
+  name: string;
+  /** O nível em que a escolha foi selada. */
+  level: number;
 }
 
 export interface IGrantSheet {
@@ -87,6 +104,8 @@ export interface IGrantSheet {
   archetype?: { slug?: string; features?: string[] } | null;
   featureChoices?: { level: number; name: string }[];
   catalogPicks?: { catalog: string; item: string; level: number }[];
+  /** As respostas às concessões de escolha (`oneOf`). */
+  grantPicks?: IGrantPick[];
   /** As refs `race:…` das habilidades que a raça da ficha concede. */
   raceRefs?: string[];
 }
@@ -146,6 +165,57 @@ export function describeGrantTarget(target: GrantTarget, count = 1): string {
     case 'free':
       return target.label;
   }
+}
+
+type OneOfTarget = Extract<GrantTarget, { kind: 'oneOf' }>;
+
+/** A origem sem o último segmento: "feature:atirador" para uma característica. */
+const scopeOf = (ref: string) => ref.slice(0, ref.lastIndexOf(':'));
+
+/**
+ * Os nomes que uma concessão `oneOf` oferece: os próprios mais os de cada
+ * `includeFrom`. "previous:N" é a N-ésima origem ANTERIOR do mesmo tipo e da
+ * mesma classe (ou arquétipo) que também tem uma concessão `oneOf`, em ordem de
+ * nível. Só entram os nomes PRÓPRIOS da anterior (não os que ela mesma trouxe),
+ * porque a Maestria já lista `previous:1` e `previous:2` explicitamente.
+ * Sem repetir; um `previous:N` sem origem correspondente é ignorado.
+ */
+export function resolveOneOfNames(
+  ref: string,
+  target: OneOfTarget,
+  defs: readonly IGrantDefinition[]
+): string[] {
+  const self = defs.find((d) => d.ref === ref);
+  const ownNames = (d: IGrantDefinition) =>
+    d.grants.flatMap((g) => (g.target.kind === 'oneOf' ? g.target.names : []));
+  const names = [...target.names];
+  if (self && target.includeFrom?.length) {
+    const chain = defs
+      .filter(
+        (d) =>
+          d.sourceKind === self.sourceKind &&
+          scopeOf(d.ref) === scopeOf(self.ref) &&
+          d.grants.some((g) => g.target.kind === 'oneOf')
+      )
+      .sort(
+        (a, b) =>
+          (a.sourceLevel ?? 0) - (b.sourceLevel ?? 0) ||
+          a.ref.localeCompare(b.ref)
+      );
+    const at = chain.findIndex((d) => d.ref === ref);
+    for (const from of target.includeFrom) {
+      const n = Number(/^previous:(\d+)$/.exec(from)?.[1]);
+      const source = n >= 1 ? chain[at - n] : undefined;
+      if (at >= 0 && source) names.push(...ownNames(source));
+    }
+  }
+  const seen = new Set<string>();
+  return names.filter((name) => {
+    const keys = talentNameKeys(name);
+    if (keys.some((k) => seen.has(k))) return false;
+    for (const k of keys) seen.add(k);
+    return true;
+  });
 }
 
 interface IOccurrence {
@@ -305,6 +375,10 @@ export function deriveGrantedTalents(
   const granted: IGrantedTalent[] = [];
   const pending: IPendingGrant[] = [];
   const multi = new Set<string>();
+  // O que a ficha já escolheu em alguma concessão de lista: não se oferece de novo.
+  const takenKeys = (sheet.grantPicks ?? []).flatMap((p) =>
+    talentNameKeys(p.name)
+  );
   for (const e of emits) {
     const { def } = e.occ;
     const grantedBy: IGrantOrigin = {
@@ -336,19 +410,22 @@ export function deriveGrantedTalents(
         ...(e.grant.note ? { note: e.grant.note } : {}),
         ...(because ? { because } : {}),
         ...(def.sourceText ? { excerpt: def.sourceText } : {}),
+        ...(target.kind === 'oneOf' && !because
+          ? {
+              options: resolveOneOfNames(def.ref, target, defs).filter(
+                (name) =>
+                  !takenKeys.some((k) => talentNameKeys(name).includes(k))
+              ),
+            }
+          : {}),
       });
 
-    if (e.target.kind !== 'named') {
-      pushPending(e.target);
-      continue;
-    }
-    let anyOwned = false;
-    for (const rawName of e.target.names) {
+    // Um nome concedido: resolve no catálogo e marca o que a ficha já tinha.
+    const pushGranted = (rawName: string) => {
       const found = opts.resolve?.(rawName);
       const name = found?.name ?? rawName;
       const keys = [...talentNameKeys(rawName), ...talentNameKeys(name)];
       const had = keys.some((k) => owned.has(k));
-      anyOwned ||= had;
       for (const k of keys) owned.add(k);
       granted.push({
         name,
@@ -365,6 +442,30 @@ export function deriveGrantedTalents(
             }
           : {}),
       });
+      return had;
+    };
+
+    if (e.target.kind === 'oneOf') {
+      // Com a escolha gravada a concessão vira talento concedido (a ordem de
+      // `emits` já é a de nível, então `owned` fica coerente). Uma escolha cuja
+      // concessão não existe mais (origem trocada) é simplesmente ignorada.
+      const mine = (sheet.grantPicks ?? []).filter(
+        (p) => p.grant === pendingId
+      );
+      if (mine.length >= count) {
+        for (const pick of mine.slice(0, count)) pushGranted(pick.name);
+      } else {
+        pushPending(e.target);
+      }
+      continue;
+    }
+    if (e.target.kind !== 'named') {
+      pushPending(e.target);
+      continue;
+    }
+    let anyOwned = false;
+    for (const rawName of e.target.names) {
+      anyOwned = pushGranted(rawName) || anyOwned;
     }
     // Já possuía e o texto traz alternativa: oferece a alternativa. Sem ela,
     // fica só a marca "já possuía" e nada é devolvido.

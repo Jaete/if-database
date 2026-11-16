@@ -3,6 +3,7 @@
  * As que usam o banco estão em levelUp.db.test.ts, atrás de ALLOW_DB_TESTS=1.
  */
 import assert from 'node:assert/strict';
+import { FREE_TEXT_MAX } from '../lib/catalogPicks';
 import { canonicalizeChoices } from '../services/levelUp.service';
 import {
   MAX_LEVEL,
@@ -14,6 +15,7 @@ import {
 import {
   type ILevelPlan,
   hpGainOf,
+  normalizeFeaturePick,
   parseHitDie,
   spellNeed,
 } from '../lib/levelUp';
@@ -104,6 +106,8 @@ const basePlan = (over: Partial<ILevelPlan> = {}): ILevelPlan => ({
   classTalentSlots: 0,
   archetypeSlug: null,
   catalogPicks: [],
+  grantPicks: [],
+  featurePicks: [],
   milestone: null,
   talentOptions: [],
   attributes: {
@@ -152,6 +156,57 @@ const owner = { isStaff: false };
 
 async function canonical() {
   console.log('Escolhas canônicas');
+  await test('concessão com escolha: valida contra as opções do plano', () => {
+    const plan = basePlan({
+      grantPicks: [
+        {
+          id: 'feature:atirador:estilo#g1',
+          origin: 'Estilo',
+          need: 1,
+          options: [
+            { name: 'A', description: '', ok: true, missing: [] },
+            {
+              name: 'Nova',
+              description: '',
+              offCatalog: true,
+              ok: true,
+              missing: [],
+            },
+            {
+              name: 'Presa',
+              description: '',
+              ok: false,
+              missing: ['talento X'],
+            },
+          ],
+        },
+      ],
+    });
+    const ask = (grantPicks: object[], who = owner) =>
+      canonicalizeChoices(plan, { hp: { mode: 'fixed' }, grantPicks }, who);
+    const id = 'feature:atirador:estilo#g1';
+    const ok = ask([{ grant: id, name: 'Nova' }]);
+    assert.ok('choices' in ok);
+    assert.deepEqual(ok.choices.grantPicks, [{ grant: id, name: 'Nova' }]);
+    assert.ok('error' in ask([]), 'obrigatória');
+    assert.ok('error' in ask([{ grant: id, name: 'Inventada' }]));
+    assert.ok(
+      'error' in
+        ask([
+          { grant: id, name: 'A' },
+          { grant: id, name: 'Nova' },
+        ])
+    );
+    assert.ok(
+      'error' in
+        ask([
+          { grant: 'outra#g1', name: 'A' },
+          { grant: id, name: 'A' },
+        ])
+    );
+    assert.ok('error' in ask([{ grant: id, name: 'Presa' }]), 'travada');
+    assert.ok('choices' in ask([{ grant: id, name: 'Presa' }], admin), 'staff');
+  });
   await test('característica injetada é recusada quando o nível não tem escolha', () => {
     const r = canonicalizeChoices(
       basePlan(),
@@ -379,9 +434,91 @@ async function canonical() {
   });
 }
 
+// ── Características com escolha ──────────────────────────
+
+async function featureChoices() {
+  const closed = {
+    feature: 'armeiro',
+    name: 'Armeiro',
+    description: '',
+    label: 'Arma inicial',
+    options: ['Pistola de aprendiz', 'Rifle de aprendiz'],
+    freeText: false,
+  };
+  const open = { ...closed, options: ['Pistola'], freeText: true };
+  const hp = { hp: { mode: 'fixed' } };
+  const pick = (value: unknown) => ({
+    ...hp,
+    featurePicks: [{ feature: 'armeiro', value }],
+  });
+
+  await test('escolha de característica: lista fechada recusa valor fora dela', () => {
+    assert.equal(
+      normalizeFeaturePick(closed, ' Rifle de aprendiz '),
+      'Rifle de aprendiz'
+    );
+    assert.equal(normalizeFeaturePick(closed, 'Canhão'), null);
+    assert.equal(normalizeFeaturePick(closed, ''), null);
+    assert.equal(normalizeFeaturePick(closed, 3), null);
+  });
+  await test('escolha de característica: com texto livre aceita texto até o limite', () => {
+    assert.equal(
+      normalizeFeaturePick(open, 'Qualquer rifle'),
+      'Qualquer rifle'
+    );
+    assert.equal(normalizeFeaturePick(open, '   '), null);
+    assert.equal(
+      normalizeFeaturePick(open, 'x'.repeat(FREE_TEXT_MAX)),
+      'x'.repeat(FREE_TEXT_MAX)
+    );
+    assert.equal(
+      normalizeFeaturePick(open, 'x'.repeat(FREE_TEXT_MAX + 1)),
+      null
+    );
+  });
+  await test('selo: exige a escolha e a confere no servidor', () => {
+    const plan = basePlan({ featurePicks: [closed] });
+    assert.ok('error' in canonicalizeChoices(plan, hp, owner));
+    assert.ok('error' in canonicalizeChoices(plan, pick('Canhão'), owner));
+    const ok = canonicalizeChoices(plan, pick('Pistola de aprendiz'), owner);
+    assert.ok('choices' in ok);
+    assert.deepEqual(ok.choices.featurePicks, [
+      { feature: 'armeiro', value: 'Pistola de aprendiz' },
+    ]);
+  });
+  await test('selo: com texto livre aceita texto escrito à mão', () => {
+    const plan = basePlan({ featurePicks: [open] });
+    assert.ok(
+      'choices' in canonicalizeChoices(plan, pick('Qualquer rifle'), owner)
+    );
+    assert.ok('error' in canonicalizeChoices(plan, pick(''), owner));
+  });
+  await test('selo: recusa escolha que o nível não pede ou repetida', () => {
+    assert.ok(
+      'error' in canonicalizeChoices(basePlan(), pick('Pistola'), owner)
+    );
+    const plan = basePlan({ featurePicks: [closed] });
+    assert.ok(
+      'error' in
+        canonicalizeChoices(
+          plan,
+          {
+            ...hp,
+            featurePicks: [
+              { feature: 'armeiro', value: 'Pistola de aprendiz' },
+              { feature: 'armeiro', value: 'Rifle de aprendiz' },
+            ],
+          },
+          owner
+        )
+    );
+  });
+}
+
 (async () => {
   await pure();
   await canonical();
+  await featureChoices();
   console.log(`${passed} testes`);
   process.exit(process.exitCode ?? 0);
 })().catch((error) => {

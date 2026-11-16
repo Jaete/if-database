@@ -10,7 +10,8 @@ import {
 import type { AttributeKey } from '../lib/stats';
 import { classAcRules } from '../lib/armorClassRules';
 import { castingNumbers } from '../lib/creation';
-import { ATTRIBUTE_LABELS } from '../lib/levelUp';
+import { ATTRIBUTE_LABELS, type IFeaturePick } from '../lib/levelUp';
+import { derivePendingFeaturePicks } from '../lib/pendingPicks';
 import type { IAuditActor } from '../db/sheetAudit/sheetAudit.d';
 import { rawSheet, recordAudit } from './sheetAudit';
 import { createEntityService } from './createEntityService';
@@ -19,6 +20,7 @@ import { goneItemIds, prepareEquipmentWrite } from './sheetEquipment';
 import { COMBAT_STORED_FIELDS, prepareCombatWrite } from './sheetCombat';
 import {
   getCatalogPickAbilities,
+  getFeaturePickAbilities,
   getChosenClassAbilities,
   getGrantedClassAbilities,
   mergeClassAbilities,
@@ -58,6 +60,8 @@ const PROGRESSION_FIELDS = [
   'levelLocks',
   'featureChoices',
   'catalogPicks',
+  'grantPicks',
+  'featurePicks',
   'novelties',
   // A criação (estado, rolagens e revisão) só muda por services/creation.service.ts.
   'status',
@@ -73,7 +77,7 @@ function stripProgression<T extends object>(data: T): T {
 
 // O que a escrita de raça e talentos precisa do documento antes da alteração.
 const LINK_FIELDS =
-  '_id slug class race raceId raceChoice classId level talents archetype featureChoices catalogPicks playerSpellcasting';
+  '_id slug class race raceId raceChoice classId level talents archetype featureChoices catalogPicks grantPicks featurePicks playerSpellcasting';
 
 export async function createPlayer(incoming: IPlayer, actor?: IAuditActor) {
   // Ficha de jogador nasce pelo app já pronta; o estado de criação só nasce em
@@ -258,6 +262,10 @@ async function resolveLinks<T extends IPublicPlayer | null>(
     ...granted,
     ...chosen,
     ...getCatalogPickAbilities(picks, catalogs),
+    ...getFeaturePickAbilities(
+      (player as { featurePicks?: unknown }).featurePicks,
+      klass
+    ),
     ...archetype.abilities,
   ];
 
@@ -288,8 +296,23 @@ async function resolveLinks<T extends IPublicPlayer | null>(
     Number(player.level) || 1
   );
 
+  // Características com escolha já ganhas e sem resposta. Em criação quem
+  // responde é o assistente (nível 1), então só a ficha aprovada ou antiga.
+  const pendingFeaturePicks =
+    !player.status || player.status === 'approved'
+      ? derivePendingFeaturePicks(
+          {
+            level: Math.max(1, Math.floor(Number(player.level) || 1)),
+            featurePicks: (player as { featurePicks?: IFeaturePick[] })
+              .featurePicks,
+          },
+          klass
+        )
+      : [];
+
   return {
     ...player,
+    ...(pendingFeaturePicks.length > 0 ? { pendingFeaturePicks } : {}),
     ...(acRules.length > 0 ? { acRules } : {}),
     ...(itemsGone.length > 0 ? { itemsGone } : {}),
     ...(spellcasting

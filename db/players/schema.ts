@@ -205,6 +205,15 @@ const PlayerSchema = new Schema<IPlayer>(
     // Formas de Fúria…). Só os serviços de nível escrevem aqui; a leitura as
     // resolve em habilidades.
     catalogPicks: { type: Schema.Types.Mixed },
+    // As respostas às concessões de talento com escolha (`IGrantPick`: Estilo
+    // do Atirador…). Só os serviços de nível escrevem aqui; a leitura as
+    // resolve em talentos concedidos (lib/grantedTalents.ts).
+    grantPicks: { type: Schema.Types.Mixed },
+    // As respostas às características de classe que mandam escolher algo que
+    // não é talento (`IFeaturePick`: a arma inicial do Armeiro…). `feature` é a
+    // `featureKey` do nome. Só os serviços de nível escrevem aqui; a leitura as
+    // resolve em habilidades.
+    featurePicks: { type: Schema.Types.Mixed },
     novelties: { type: Schema.Types.Mixed },
 
     // ── Equipamento (slots + mochila + moedas) ──
