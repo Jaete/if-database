@@ -1,75 +1,28 @@
 [
   {
-    "name": "Tiro Certeiro",
-    "scope": "class",
-    "classSlug": "arqueiro",
-    "category": "Arqueiro",
+    "name": "Tiro à Queima-Roupa",
+    "scope": "general",
     "descriptionSource": "sem descrição",
     "grantedBy": [
       {
-        "ref": "talent:arqueiro:atirador-de-curta-distancia",
-        "label": "Arqueiro / Atirador de Curta Distância"
+        "ref": "feature:arqueiro:estilo-de-arqueria",
+        "label": "Arqueiro / Estilo de Arqueria"
+      },
+      {
+        "ref": "talent:atirador:treinamento-de-curta-distancia",
+        "label": "Atirador / Treinamento de Curta Distância"
+      },
+      {
+        "ref": "feature:atirador:estilo-do-atirador",
+        "label": "Atirador / Estilo do Atirador"
+      },
+      {
+        "ref": "arch:dragoon/lancador-distante:tiro-a-queima-roupa",
+        "label": "Dragoon / Lançador Distante / Tiro à Queima-Roupa"
       }
     ],
-    "asFeature": ["habilidade do arquétipo Curandeiro de Baron (Mago Branco)"]
-  },
-  {
-    "name": "Tiro Longo",
-    "scope": "general",
-    "descriptionSource": "sem descrição",
-    "grantedBy": [
-      {
-        "ref": "talent:arqueiro:atirador-de-curta-distancia",
-        "label": "Arqueiro / Atirador de Curta Distância"
-      },
-      {
-        "ref": "feature:atirador:estilo-do-atirador",
-        "label": "Atirador / Estilo do Atirador"
-      }
-    ]
-  },
-  {
-    "name": "Mira Letal",
-    "scope": "general",
-    "descriptionSource": "sem descrição",
-    "grantedBy": [
-      {
-        "ref": "feature:arqueiro:estilo-de-arqueria",
-        "label": "Arqueiro / Estilo de Arqueria"
-      },
-      {
-        "ref": "feature:atirador:estilo-do-atirador",
-        "label": "Atirador / Estilo do Atirador"
-      }
-    ]
-  },
-  {
-    "name": "Tiro à Distância",
-    "scope": "general",
-    "descriptionSource": "sem descrição",
-    "grantedBy": [
-      {
-        "ref": "feature:arqueiro:estilo-de-arqueria",
-        "label": "Arqueiro / Estilo de Arqueria"
-      },
-      {
-        "ref": "arch:atirador/atirador-mortal:precisao",
-        "label": "Atirador / Atirador Mortal / Precisão"
-      }
-    ]
-  },
-  {
-    "name": "Tiro Focado",
-    "scope": "class",
-    "classSlug": "arqueiro",
-    "category": "Arqueiro",
-    "descriptionSource": "sem descrição",
-    "grantedBy": [
-      {
-        "ref": "feature:arqueiro:estilo-de-arqueria",
-        "label": "Arqueiro / Estilo de Arqueria"
-      }
-    ]
+    "asFeature": ["habilidade do arquétipo Lançador Distante (Dragoon)"],
+    "note": "nome lido com confiança menor que alta: conferir a grafia"
   },
   {
     "name": "Recarga Rápida",
@@ -93,155 +46,6 @@
         "label": "Espadachim / Mosqueteiro / Talentos Cavalheirescos"
       }
     ]
-  },
-  {
-    "name": "Tiro Rápido",
-    "scope": "general",
-    "descriptionSource": "sem descrição",
-    "grantedBy": [
-      {
-        "ref": "feature:arqueiro:estilo-de-arqueria",
-        "label": "Arqueiro / Estilo de Arqueria"
-      },
-      {
-        "ref": "feature:atirador:estilo-do-atirador",
-        "label": "Atirador / Estilo do Atirador"
-      }
-    ]
-  },
-  {
-    "name": "Maestria com Bestas",
-    "scope": "class",
-    "classSlug": "arqueiro",
-    "category": "Arqueiro",
-    "descriptionSource": "sem descrição",
-    "grantedBy": [
-      {
-        "ref": "feature:arqueiro:estilo-de-arquearia-aprimorado",
-        "label": "Arqueiro / Estilo de Arquearia Aprimorado"
-      }
-    ]
-  },
-  {
-    "name": "Atirador Especialista",
-    "scope": "class",
-    "classSlug": "arqueiro",
-    "category": "Arqueiro",
-    "descriptionSource": "sem descrição",
-    "grantedBy": [
-      {
-        "ref": "feature:arqueiro:estilo-de-arquearia-aprimorado",
-        "label": "Arqueiro / Estilo de Arquearia Aprimorado"
-      }
-    ]
-  },
-  {
-    "name": "Tiro Preciso Aprimorado",
-    "scope": "general",
-    "descriptionSource": "sem descrição",
-    "grantedBy": [
-      {
-        "ref": "feature:arqueiro:estilo-de-arquearia-aprimorado",
-        "label": "Arqueiro / Estilo de Arquearia Aprimorado"
-      },
-      {
-        "ref": "feature:atirador:estilo-do-atirador-aprimorado",
-        "label": "Atirador / Estilo do Atirador Aprimorado"
-      }
-    ]
-  },
-  {
-    "name": "Tiro de Despedida",
-    "scope": "general",
-    "descriptionSource": "sem descrição",
-    "grantedBy": [
-      {
-        "ref": "feature:arqueiro:estilo-de-arquearia-aprimorado",
-        "label": "Arqueiro / Estilo de Arquearia Aprimorado"
-      },
-      {
-        "ref": "feature:atirador:estilo-do-atirador-aprimorado",
-        "label": "Atirador / Estilo do Atirador Aprimorado"
-      }
-    ]
-  },
-  {
-    "name": "Tiro Múltiplo",
-    "scope": "class",
-    "classSlug": "arqueiro",
-    "category": "Arqueiro",
-    "descriptionSource": "sem descrição",
-    "grantedBy": [
-      {
-        "ref": "feature:arqueiro:estilo-de-arquearia-aprimorado",
-        "label": "Arqueiro / Estilo de Arquearia Aprimorado"
-      }
-    ]
-  },
-  {
-    "name": "Atirador Mestre",
-    "scope": "class",
-    "classSlug": "arqueiro",
-    "category": "Arqueiro",
-    "descriptionSource": "sem descrição",
-    "grantedBy": [
-      {
-        "ref": "feature:arqueiro:mestre-do-estilo-de-arco",
-        "label": "Arqueiro / Mestre do Estilo de Arco"
-      }
-    ]
-  },
-  {
-    "name": "Mira Precisa",
-    "scope": "class",
-    "classSlug": "arqueiro",
-    "category": "Arqueiro",
-    "description": "Sempre que o arqueiro usar a habilidade de mirar, ele pode dobrar os bônus concedidos. Ele pode usar essa habilidade um número de vezes por dia igual ao seu modificador de Destreza.",
-    "descriptionSource": "característica de mesmo nome",
-    "grantedBy": [
-      {
-        "ref": "feature:arqueiro:mestre-do-estilo-de-arco",
-        "label": "Arqueiro / Mestre do Estilo de Arco"
-      }
-    ],
-    "asFeature": [
-      "característica da classe Arqueiro",
-      "habilidade do arquétipo Atirador de Elite (Arqueiro)"
-    ]
-  },
-  {
-    "name": "Disparo em Movimento",
-    "scope": "general",
-    "descriptionSource": "sem descrição",
-    "grantedBy": [
-      {
-        "ref": "feature:arqueiro:mestre-do-estilo-de-arco",
-        "label": "Arqueiro / Mestre do Estilo de Arco"
-      },
-      {
-        "ref": "talent:atirador:treinamento-de-mobilidade",
-        "label": "Atirador / Treinamento de Mobilidade"
-      },
-      {
-        "ref": "talent:dragoon:arremessador-rapido",
-        "label": "Dragoon / Arremessador Rápido"
-      }
-    ]
-  },
-  {
-    "name": "Estilo de Vigilância",
-    "scope": "class",
-    "classSlug": "arqueiro",
-    "category": "Arqueiro",
-    "descriptionSource": "sem descrição",
-    "grantedBy": [
-      {
-        "ref": "arch:arqueiro/atirador-de-elite:estilo-de-vigilancia",
-        "label": "Arqueiro / Atirador de Elite / Estilo de Vigilância"
-      }
-    ],
-    "asFeature": ["habilidade do arquétipo Atirador de Elite (Arqueiro)"],
-    "note": "nome lido com confiança menor que alta: conferir a grafia"
   },
   {
     "name": "Foco em Arma",
@@ -289,47 +93,6 @@
     "note": "nome lido com confiança menor que alta: conferir a grafia"
   },
   {
-    "name": "Tático de Sobreposição",
-    "scope": "class",
-    "classSlug": "arqueiro",
-    "category": "Arqueiro",
-    "descriptionSource": "sem descrição",
-    "grantedBy": [
-      {
-        "ref": "arch:arqueiro/atirador-de-elite:estilo-de-arquearia-aprimorado",
-        "label": "Arqueiro / Atirador de Elite / Estilo de Arquearia Aprimorado"
-      }
-    ],
-    "asFeature": ["habilidade do arquétipo Atirador de Elite (Arqueiro)"]
-  },
-  {
-    "name": "Vórtice de Sobreposição",
-    "scope": "class",
-    "classSlug": "arqueiro",
-    "category": "Arqueiro",
-    "descriptionSource": "sem descrição",
-    "grantedBy": [
-      {
-        "ref": "arch:arqueiro/atirador-de-elite:dominio-do-estilo-de-arco",
-        "label": "Arqueiro / Atirador de Elite / Domínio do Estilo de Arco"
-      }
-    ],
-    "asFeature": ["habilidade do arquétipo Atirador de Elite (Arqueiro)"]
-  },
-  {
-    "name": "Foco em Crítico",
-    "scope": "class",
-    "classSlug": "atirador",
-    "category": "Atirador",
-    "descriptionSource": "sem descrição",
-    "grantedBy": [
-      {
-        "ref": "talent:atirador:pontaria-critico",
-        "label": "Atirador / Pontaria: Crítico"
-      }
-    ]
-  },
-  {
     "name": "Tiro em Movimento",
     "scope": "class",
     "classSlug": "atirador",
@@ -341,21 +104,6 @@
         "label": "Atirador / Maestria no Estilo Atirador"
       }
     ]
-  },
-  {
-    "name": "Combate Montado",
-    "scope": "class",
-    "classSlug": "atirador",
-    "category": "Atirador",
-    "descriptionSource": "sem descrição",
-    "grantedBy": [
-      {
-        "ref": "arch:atirador/cowboy:combate-montado",
-        "label": "Atirador / Cowboy / Combate Montado"
-      }
-    ],
-    "asFeature": ["habilidade do arquétipo Cowboy (Atirador)"],
-    "note": "nome lido com confiança menor que alta: conferir a grafia"
   },
   {
     "name": "Desviar Flechas",
@@ -580,58 +328,6 @@
         "label": "Dançarino / Akimbo / Dança Akimbo"
       }
     ]
-  },
-  {
-    "name": "Arremessador em Investida",
-    "scope": "class",
-    "classSlug": "dragoon",
-    "category": "Dragoon",
-    "descriptionSource": "sem descrição",
-    "grantedBy": [
-      {
-        "ref": "talent:dragoon:arremesso-em-investida",
-        "label": "Dragoon / Arremesso em Investida"
-      }
-    ]
-  },
-  {
-    "name": "Aprimorar Derrubar",
-    "scope": "class",
-    "classSlug": "dragoon",
-    "category": "Dragoon",
-    "descriptionSource": "sem descrição",
-    "grantedBy": [
-      {
-        "ref": "talent:dragoon:golpe-com-o-cabo",
-        "label": "Dragoon / Golpe com o Cabo"
-      }
-    ],
-    "note": "nome lido com confiança menor que alta: conferir a grafia"
-  },
-  {
-    "name": "Mobilidade",
-    "scope": "general",
-    "description": "O espadachim ganha Mobilidade como um talento bônus quando estiver usando armadura leve ou nenhuma armadura. Se o espadachim já possuir esse talento, ele pode escolher outro talento de combate para o qual cumpra os pré-requisitos.",
-    "descriptionSource": "característica de mesmo nome",
-    "grantedBy": [
-      {
-        "ref": "arch:dragoon/mestre-da-lanca:mobilidade",
-        "label": "Dragoon / Mestre da Lança / Mobilidade"
-      },
-      {
-        "ref": "arch:dragoon/lanceiro:agilidade-de-campo-de-batalha",
-        "label": "Dragoon / Lanceiro / Agilidade de Campo de Batalha"
-      },
-      {
-        "ref": "feature:espadachim:mobilidade",
-        "label": "Espadachim / Mobilidade"
-      }
-    ],
-    "asFeature": [
-      "habilidade do arquétipo Mestre da Lança (Dragoon)",
-      "característica da classe Espadachim"
-    ],
-    "note": "nome lido com confiança menor que alta: conferir a grafia"
   },
   {
     "name": "Coração de Inseto",

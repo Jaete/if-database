@@ -74,6 +74,22 @@ const GENERAL: Record<string, [string, string]> = {
     'talento clássico de combate; concedido por 2 classes',
   ],
   'Tiro Múltiplo': [CAT_COMBAT, 'talento clássico de tiro (Tiro Múltiplo)'],
+  // Concedido por atirador (nv 1), arqueiro (nv 1) e dragoon (nv 5). Só
+  // existia como habilidade do arquétipo Lançador Distante, que é uma das
+  // origens que o concedem — conceder a si mesmo não é existir.
+  'Tiro à Queima-Roupa': [
+    CAT_COMBAT,
+    'talento clássico de tiro; concedido por 3 classes',
+  ],
+  // Só o Lançador Distante (arquétipo do dragoon) cita, então a heurística de
+  // "uma origem só" o puxaria para dentro da classe. Mas o texto dele é
+  // "recebe o talento X como talento bônus, mesmo que não atenda aos
+  // pré-requisitos" — frase que só faz sentido para talento que existe por si,
+  // com pré-requisito próprio. Decisão do usuário: geral.
+  'Arremessador em Investida': [
+    CAT_COMBAT,
+    'talento clássico de arremesso; concedido como bônus, logo existe por si',
+  ],
   'Disparo em Movimento': [
     CAT_COMBAT,
     'talento clássico de tiro; concedido por 2 classes',
