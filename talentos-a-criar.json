@@ -330,94 +330,6 @@
     ]
   },
   {
-    "name": "Desarmar à Distância",
-    "scope": "class",
-    "classSlug": "atirador",
-    "category": "Atirador",
-    "descriptionSource": "sem descrição",
-    "grantedBy": [
-      {
-        "ref": "talent:atirador:pontaria-desarmar",
-        "label": "Atirador / Pontaria: Desarmar"
-      },
-      {
-        "ref": "feature:atirador:estilo-do-atirador-aprimorado",
-        "label": "Atirador / Estilo do Atirador Aprimorado"
-      }
-    ]
-  },
-  {
-    "name": "Atiradora Pronada",
-    "scope": "class",
-    "classSlug": "atirador",
-    "category": "Atirador",
-    "descriptionSource": "sem descrição",
-    "grantedBy": [
-      {
-        "ref": "talent:atirador:pontaria-pronada",
-        "label": "Atirador / Pontaria: Pronada"
-      }
-    ]
-  },
-  {
-    "name": "Guarda Rápida",
-    "scope": "class",
-    "classSlug": "atirador",
-    "category": "Atirador",
-    "descriptionSource": "sem descrição",
-    "grantedBy": [
-      {
-        "ref": "talent:atirador:pontaria-saque-rapido",
-        "label": "Atirador / Pontaria: Saque Rápido"
-      }
-    ]
-  },
-  {
-    "name": "Derrubar à Distância",
-    "scope": "class",
-    "classSlug": "atirador",
-    "category": "Atirador",
-    "descriptionSource": "sem descrição",
-    "grantedBy": [
-      {
-        "ref": "talent:atirador:pontaria-derrubar",
-        "label": "Atirador / Pontaria: Derrubar"
-      }
-    ]
-  },
-  {
-    "name": "Armeiro",
-    "scope": "class",
-    "classSlug": "atirador",
-    "category": "Atirador",
-    "description": "No 1º nível, um atirador recebe uma das seguintes armas de fogo à sua escolha: pistola de aprendiz, rifle de aprendiz ou espingarda de aprendiz. Sua arma inicial é desgastada, e somente ele sabe usá-la adequadamente. Todas as outras criaturas tratam sua arma como se estivesse com a condição quebrada. Se a arma já tiver a condição quebrada, ela simplesmente não funciona para mais ninguém que tente usá-la. Essa arma inicial só pode ser vendida como sucata (vale 4d10 gil quando vendida). O atirador também recebe Armeiro como talento bônus.\n\nArmeiro\nVocê conhece os segredos de reparar e restaurar armas de fogo e armas mecânicas.\n\nEfeito: Se você tiver acesso a um kit de armeiro, pode criar e restaurar armas de fogo/armas mecânicas, fabricar balas e misturar pólvora negra para todos os tipos de armas de fogo. Você não precisa fazer um teste de Ofício para criar armas de fogo, armas mecânicas ",
-    "descriptionSource": "característica de mesmo nome",
-    "grantedBy": [
-      {
-        "ref": "feature:atirador:armeiro",
-        "label": "Atirador / Armeiro"
-      }
-    ],
-    "asFeature": [
-      "característica da classe Atirador",
-      "habilidade do arquétipo Atirador Mortal (Atirador)"
-    ],
-    "note": "nome lido com confiança menor que alta: conferir a grafia"
-  },
-  {
-    "name": "Mira Precisa Avançada",
-    "scope": "class",
-    "classSlug": "atirador",
-    "category": "Atirador",
-    "descriptionSource": "sem descrição",
-    "grantedBy": [
-      {
-        "ref": "feature:atirador:maestria-no-estilo-atirador",
-        "label": "Atirador / Maestria no Estilo Atirador"
-      }
-    ]
-  },
-  {
     "name": "Tiro em Movimento",
     "scope": "class",
     "classSlug": "atirador",
@@ -440,21 +352,6 @@
       {
         "ref": "arch:atirador/cowboy:combate-montado",
         "label": "Atirador / Cowboy / Combate Montado"
-      }
-    ],
-    "asFeature": ["habilidade do arquétipo Cowboy (Atirador)"],
-    "note": "nome lido com confiança menor que alta: conferir a grafia"
-  },
-  {
-    "name": "Artilharia Montada",
-    "scope": "class",
-    "classSlug": "atirador",
-    "category": "Atirador",
-    "descriptionSource": "sem descrição",
-    "grantedBy": [
-      {
-        "ref": "arch:atirador/cowboy:artilharia-montada",
-        "label": "Atirador / Cowboy / Artilharia Montada"
       }
     ],
     "asFeature": ["habilidade do arquétipo Cowboy (Atirador)"],
