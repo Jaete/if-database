@@ -1,30 +1,5 @@
 [
   {
-    "name": "Tiro à Queima-Roupa",
-    "scope": "general",
-    "descriptionSource": "sem descrição",
-    "grantedBy": [
-      {
-        "ref": "feature:arqueiro:estilo-de-arqueria",
-        "label": "Arqueiro / Estilo de Arqueria"
-      },
-      {
-        "ref": "talent:atirador:treinamento-de-curta-distancia",
-        "label": "Atirador / Treinamento de Curta Distância"
-      },
-      {
-        "ref": "feature:atirador:estilo-do-atirador",
-        "label": "Atirador / Estilo do Atirador"
-      },
-      {
-        "ref": "arch:dragoon/lancador-distante:tiro-a-queima-roupa",
-        "label": "Dragoon / Lançador Distante / Tiro à Queima-Roupa"
-      }
-    ],
-    "asFeature": ["habilidade do arquétipo Lançador Distante (Dragoon)"],
-    "note": "nome lido com confiança menor que alta: conferir a grafia"
-  },
-  {
     "name": "Recarga Rápida",
     "scope": "general",
     "descriptionSource": "sem descrição",
