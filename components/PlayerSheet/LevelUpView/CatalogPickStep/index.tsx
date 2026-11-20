@@ -17,8 +17,10 @@ interface IProps extends IStepProps {
 /**
  * Uma lista de escolha da classe ("Técnicas de Investida", "Formas de
  * Fúria"): escolhe-se o número que o nível dá, sem repetir o que já foi
- * escolhido antes. O texto de pré-requisito de um item aparece na descrição e
- * não é conferido.
+ * escolhido antes. O requisito de cada item é conferido contra a ficha: o que
+ * não se cumpre aparece travado, com o motivo, depois dos livres. Um item
+ * travado que já está escolhido (rascunho restaurado de um selo da staff)
+ * continua desmarcável.
  */
 const CatalogPickStep = ({ plan, draft, patch, slug }: IProps) => {
   const handles = useCssHandles(LevelUpViewHandles);
@@ -52,10 +54,12 @@ const CatalogPickStep = ({ plan, draft, patch, slug }: IProps) => {
       }, 0);
     }
   };
+  const options = [...cat.options].sort((a, b) => Number(b.ok) - Number(a.ok));
   const focus =
-    cat.options.find((o) => o.name === hover) ??
-    cat.options.find((o) => o.name === picks[picks.length - 1]) ??
-    cat.options[0];
+    options.find((o) => o.name === hover) ??
+    options.find((o) => o.name === picks[picks.length - 1]) ??
+    options[0];
+  const focusOn = focus ? picks.includes(focus.name) : false;
 
   return (
     <div className={handles.luContent}>
@@ -72,6 +76,10 @@ const CatalogPickStep = ({ plan, draft, patch, slug }: IProps) => {
         </div>
         <div className={handles.luFilterRow}>
           <span className={handles.luCounter}>
+            <b>{options.filter((o) => o.ok).length}</b> disponíveis ·{' '}
+            {options.filter((o) => !o.ok).length} com requisito pendente
+          </span>
+          <span className={handles.luCounter}>
             Escolhidos{' '}
             <b>
               {picks.length}/{cat.need}
@@ -79,7 +87,7 @@ const CatalogPickStep = ({ plan, draft, patch, slug }: IProps) => {
           </span>
         </div>
         <div className={handles.luChoices} role="group" aria-label={cat.name}>
-          {cat.options.map((o) => {
+          {options.map((o) => {
             const on = picks.includes(o.name);
             return (
               <LevelUpChoice
@@ -87,7 +95,8 @@ const CatalogPickStep = ({ plan, draft, patch, slug }: IProps) => {
                 name={o.name}
                 description={o.description}
                 selected={on}
-                locked={!on && full}
+                locked={(!o.ok && !on) || (!on && full)}
+                requirement={o.ok ? undefined : o.missing.join(', ')}
                 onHover={() => setHover(o.name)}
                 onSelect={() => {
                   set(
@@ -151,6 +160,20 @@ const CatalogPickStep = ({ plan, draft, patch, slug }: IProps) => {
           kind={cat.name}
           title={focus.name}
           body={focus.description}
+          meta={
+            <dl>
+              <dt>Requisito</dt>
+              <dd>{focus.requirement || 'Nenhum'}</dd>
+              <dt>Situação</dt>
+              <dd>
+                {focusOn
+                  ? 'Já escolhido'
+                  : focus.ok
+                    ? 'Disponível'
+                    : `Travado: ${focus.missing.join(', ')}`}
+              </dd>
+            </dl>
+          }
         />
       )}
     </div>
