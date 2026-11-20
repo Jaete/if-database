@@ -109,31 +109,6 @@
     ]
   },
   {
-    "name": "Ataque Poderoso",
-    "scope": "general",
-    "descriptionSource": "sem descrição",
-    "grantedBy": [
-      {
-        "ref": "arch:berserker/saqueador:ataque-poderoso",
-        "label": "Berserker / Saqueador / Ataque Poderoso"
-      },
-      {
-        "ref": "arch:guerreiros/gladiador:estilo-de-gladiador",
-        "label": "Guerreiros / Gladiador / Estilo de Gladiador"
-      },
-      {
-        "ref": "arch:guerreiros/gladiador:estilo-de-gladiador",
-        "label": "Guerreiros / Gladiador / Estilo de Gladiador"
-      },
-      {
-        "ref": "arch:guerreiros/gladiador:estilo-de-gladiador-aprimorado",
-        "label": "Guerreiros / Gladiador / Estilo de Gladiador Aprimorado"
-      }
-    ],
-    "asFeature": ["habilidade do arquétipo Saqueador (Berserker)"],
-    "note": "nome lido com confiança menor que alta: conferir a grafia"
-  },
-  {
     "name": "Criar Armas",
     "scope": "class",
     "classSlug": "cavaleiro",
