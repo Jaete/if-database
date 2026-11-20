@@ -1165,8 +1165,13 @@ $radiance: with-alpha($color-accent-line, 0.28);
   display: grid;
   gap: $spacing-1;
 
+  // A linha dourada sob o título é o tratamento que o códice dá ao seu
+  // (`entityTitle.scss`). A ficha nunca o adotou, e era isso que a deixava
+  // mais seca que o resto do site. O gradiente NÃO entra aqui: `cinzel-xl`
+  // fica dourado liso, só `2xl` e `3xl` recebem `gold-gradient-text`.
   h3 {
     @include cinzel-xl($color-accent, $font-weight-bold, 1.25, 0.05em);
+    @include gold-decorative-line(48px, 2px);
   }
   p {
     max-width: 60ch;
@@ -1330,9 +1335,15 @@ $radiance: with-alpha($color-accent-line, 0.28);
   &:is(button) {
     cursor: pointer;
     @include focus-ring;
+    transition:
+      border-color 0.3s ease,
+      box-shadow 0.3s ease;
 
+    // O mesmo par borda+brilho que `premium-card` dá às cartas do códice
+    // (`abilityCard`): o card já tinha o gradiente, faltava o brilho.
     &:hover {
       border-color: $color-accent-line;
+      box-shadow: $glow-gold;
     }
   }
   &[aria-pressed='true'] {
