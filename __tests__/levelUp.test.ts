@@ -207,6 +207,48 @@ async function canonical() {
     assert.ok('error' in ask([{ grant: id, name: 'Presa' }]), 'travada');
     assert.ok('choices' in ask([{ grant: id, name: 'Presa' }], admin), 'staff');
   });
+  await test('lista: item travado só a staff escolhe; need cabe nos livres', () => {
+    const plan = basePlan({
+      catalogPicks: [
+        {
+          slug: 'poderes-de-furia',
+          name: 'Poderes de Fúria',
+          description: '',
+          need: 1,
+          needStaff: 1,
+          taken: [],
+          options: [
+            {
+              name: 'Livre',
+              description: '',
+              requirement: '',
+              ok: true,
+              missing: [],
+            },
+            {
+              name: 'Travado',
+              description: '',
+              requirement: 'Berserker 8',
+              ok: false,
+              missing: ['Berserker 8'],
+            },
+          ],
+        },
+      ],
+    });
+    const ask = (item: string, who = owner) =>
+      canonicalizeChoices(
+        plan,
+        {
+          hp: { mode: 'fixed' },
+          catalogPicks: [{ catalog: 'poderes-de-furia', item }],
+        },
+        who
+      );
+    assert.ok('choices' in ask('Livre'));
+    assert.ok('error' in ask('Travado'), 'dono');
+    assert.ok('choices' in ask('Travado', admin), 'staff');
+  });
   await test('característica injetada é recusada quando o nível não tem escolha', () => {
     const r = canonicalizeChoices(
       basePlan(),
@@ -346,6 +388,35 @@ async function canonical() {
       talentOptions: [{ ...locked, missing: ['já escolhido'] }],
     });
     assert.ok('error' in canonicalizeChoices(dup, pick, admin));
+  });
+  await test('lista de escolha com todos os itens travados: a jogadora não escolhe, a staff sela com 1', () => {
+    const plan = basePlan({
+      catalogPicks: [
+        {
+          slug: 'poderes',
+          name: 'Poderes',
+          description: '',
+          need: 0,
+          needStaff: 1,
+          options: [
+            {
+              name: 'Golpe',
+              description: '',
+              requirement: 'Berserker 8',
+              ok: false,
+              missing: ['Berserker 8'],
+            },
+          ],
+          taken: [],
+        },
+      ],
+    });
+    const hp = { mode: 'fixed' };
+    const pick = { hp, catalogPicks: [{ catalog: 'poderes', item: 'Golpe' }] };
+    assert.ok('error' in canonicalizeChoices(plan, pick, owner));
+    assert.ok('choices' in canonicalizeChoices(plan, { hp }, owner));
+    assert.ok('choices' in canonicalizeChoices(plan, pick, admin));
+    assert.ok('error' in canonicalizeChoices(plan, { hp }, admin));
   });
   await test('o talento do marco não repete um já escolhido na vaga da classe', () => {
     const plan = basePlan({

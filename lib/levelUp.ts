@@ -148,12 +148,25 @@ export interface IPlanSpell {
   description: string;
 }
 
+/** Um item de lista de escolha, com o pré-requisito já conferido. */
+export interface IPlanCatalogOption extends IPlanOption {
+  /** O pré-requisito em texto ('' = nenhum). */
+  requirement: string;
+  /** Livre para escolher (a staff escolhe mesmo travado). */
+  ok: boolean;
+  /** Por que está travado ("Berserker 8", "poder de fúria Golpe Poderoso"). */
+  missing: string[];
+}
+
 export interface IPlanCatalog {
   slug: string;
   name: string;
   description: string;
+  /** Quantos a jogadora escolhe: limitado pelos itens livres (nunca fica presa). */
   need: number;
-  options: IPlanOption[];
+  /** Quantos a staff escolhe: conta também os itens travados. */
+  needStaff: number;
+  options: IPlanCatalogOption[];
   /** Só vale para quem tem este arquétipo (slug). */
   requiresArchetype?: string;
   /** A lista aceita um item de texto livre com este rótulo. */

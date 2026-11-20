@@ -148,6 +148,7 @@ async function main() {
         .map((o) => o.id),
       catalogPicks: plan.catalogPicks.flatMap((c) =>
         c.options
+          .filter((o) => o.ok)
           .slice(0, take[c.slug] ?? c.need)
           .map((o) => ({ catalog: c.slug, item: o.name }))
       ),
@@ -282,6 +283,80 @@ async function main() {
       );
       await svc.sealLevel(id, auto(plan), owner);
       assert.equal((await fresh(id)).catalogPicks.length, 2);
+    });
+
+    await test('Berserker: o pré-requisito do poder trava até ser cumprido', async () => {
+      const id = await make('berserker', 2);
+      const plan = await svc.getLevelPlan(id, owner);
+      const cat = plan.catalogPicks.find((c) => c.slug === 'poderes-de-furia')!;
+      const find = (re: RegExp) => cat.options.find((o) => re.test(o.name))!;
+      const crippling = find(/Golpe Aleijante/);
+      const mighty = find(/Golpe Poderoso/);
+      assert.equal(crippling.ok, false);
+      assert.ok(crippling.missing.includes('Berserker 8'));
+      assert.ok(
+        crippling.missing.some((m) =>
+          m.startsWith('poder de fúria Golpe Poderoso')
+        )
+      );
+      assert.equal(mighty.ok, true);
+      assert.ok(cat.need <= cat.options.filter((o) => o.ok).length);
+      const base = auto(plan, { 'poderes-de-furia': 0 });
+      const withItem = (item: string): ISealChoices => ({
+        ...base,
+        catalogPicks: [
+          ...(auto(plan, { 'poderes-de-furia': 0 }).catalogPicks ?? []),
+          { catalog: 'poderes-de-furia', item },
+        ],
+      });
+      await reject(
+        () => svc.sealLevel(id, withItem(crippling.name), owner),
+        400,
+        'item travado como dono'
+      );
+      // Selar o Golpe Poderoso no nível 2 e o travado só pelo nível libera no 8.
+      await svc.sealLevel(id, withItem(mighty.name), owner);
+      const sheet = await fresh(id);
+      await Player.updateOne(
+        { _id: id },
+        { $set: { level: 7, experience: { current: 1_000_000, nextLevel: 0 } } }
+      );
+      assert.ok(sheet.catalogPicks.length >= 1);
+      const eight = await svc.getLevelPlan(id, owner);
+      assert.equal(eight.level, 8);
+      const again = eight.catalogPicks.find(
+        (c) => c.slug === 'poderes-de-furia'
+      )!;
+      assert.equal(
+        again.options.find((o) => /Golpe Aleijante/.test(o.name))?.ok,
+        true
+      );
+    });
+
+    await test('Berserker: a staff sela o item travado', async () => {
+      const id = await make('berserker', 2);
+      const plan = await svc.getLevelPlan(id, staff);
+      const cat = plan.catalogPicks.find((c) => c.slug === 'poderes-de-furia')!;
+      const crippling = cat.options.find((o) =>
+        /Golpe Aleijante/.test(o.name)
+      )!;
+      const base = auto(plan, { 'poderes-de-furia': 0 });
+      await svc.sealLevel(
+        id,
+        {
+          ...base,
+          catalogPicks: [
+            ...(base.catalogPicks ?? []),
+            { catalog: 'poderes-de-furia', item: crippling.name },
+          ],
+        },
+        staff
+      );
+      assert.ok(
+        (await fresh(id)).catalogPicks.some(
+          (p: { item: string }) => p.item === crippling.name
+        )
+      );
     });
 
     await test('Paladino level 7 asks for TWO Artes Divinas', async () => {

@@ -127,4 +127,14 @@ test('classTalentOptions expõe o requisito e o nível', () => {
   assert.equal(optionRequiredLevel(b, 'Atirador'), 0);
 });
 
+test('Dançarino: "Dançarina 6" vira nível 6 pelo apelido', () => {
+  const names = classNameVariants('Dançarino');
+  assert.deepEqual(names, ['Dançarino', 'Dançarina']);
+  assert.equal(
+    talentRequiredLevel({ requirement: 'Dançarina 6, Dança Mística' }, names),
+    6
+  );
+  assert.equal(talentRequiredLevel({ requirement: 'Dançarino 4' }, names), 4);
+});
+
 if (failed) process.exit(1);

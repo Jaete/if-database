@@ -55,6 +55,7 @@ export const optionRequiredLevel = (
 /** Como o texto dos tópicos chama a classe quando não é pelo nome dela. */
 const CLASS_NAME_ALIASES: Record<string, readonly string[]> = {
   ladrao: ['Ladino'],
+  dancarino: ['Dançarina'],
 };
 
 /** O nome da classe, os apelidos gravados e os de `CLASS_NAME_ALIASES`. */

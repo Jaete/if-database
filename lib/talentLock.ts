@@ -143,12 +143,45 @@ type Piece =
 const OTHER_ORIGIN =
   /\b(?:caracteristica|habilidade|magia|recurso)\b.*\bou\b|\bou\s+(?:caracteristica|habilidade|magia|recurso)\b/;
 
-function classifyPiece(text: string, known: IKnownTalentNames): Piece {
+/**
+ * Se o pedaço COMEÇA com uma frase-chave ("poder de fúria Golpe Poderoso"),
+ * troca essa frase por "talento": o resto do motor lê o pedaço como "talento
+ * Golpe Poderoso". Só vale no começo: "característica de classe Dança Mística"
+ * cita o nome de um item sem ser requisito dele.
+ */
+function rewriteKeyword(text: string, keywords: readonly string[]): string {
+  const words = text.trim().split(/\s+/);
+  const sorted = keywords
+    .map((k) => nameTokens(k))
+    .filter((k) => k.length > 0)
+    .sort((a, b) => b.length - a.length);
   const tokens = nameTokens(text);
-  if (tokens.length === 0) return { kind: 'other', text };
+  for (const kt of sorted) {
+    if (kt.length > tokens.length || !kt.every((t, i) => tokens[i] === t)) {
+      continue;
+    }
+    let seen = 0;
+    let i = 0;
+    while (i < words.length && seen < kt.length) {
+      seen += nameTokens(words[i]).length;
+      i += 1;
+    }
+    return `talento ${words.slice(i).join(' ')}`.trim();
+  }
+  return text;
+}
+
+function classifyPiece(
+  original: string,
+  known: IKnownTalentNames,
+  keywords: readonly string[] = []
+): Piece {
+  const text = keywords.length ? rewriteKeyword(original, keywords) : original;
+  const tokens = nameTokens(text);
+  if (tokens.length === 0) return { kind: 'other', text: original };
   const hasKeyword = tokens.includes('talento');
   if (hasKeyword && OTHER_ORIGIN.test(fold(stripParens(text)))) {
-    return { kind: 'other', text };
+    return { kind: 'other', text: original };
   }
   const matches = findMatches(tokens, known);
   if (matches.length === 0) {
@@ -163,7 +196,7 @@ function classifyPiece(text: string, known: IKnownTalentNames): Piece {
     !hasKeyword &&
     !tokens.every((t, k) => covered.has(k) || t === 'ou' || t === 'e')
   ) {
-    return { kind: 'other', text };
+    return { kind: 'other', text: original };
   }
   const groups: string[][] = [[matches[0].name]];
   let orJoined = false;
@@ -188,7 +221,8 @@ function classifyPiece(text: string, known: IKnownTalentNames): Piece {
 export function parseTalentRequirement(
   text: string | undefined,
   known: IKnownTalentNames,
-  classNames: string | readonly string[] = []
+  classNames: string | readonly string[] = [],
+  keywords: readonly string[] = []
 ): IParsedTalentRequirement {
   const out: IParsedTalentRequirement = {
     groups: [],
@@ -203,7 +237,7 @@ export function parseTalentRequirement(
       .split(',')
       .map((p) => p.trim())
       .filter(Boolean)
-      .map((p) => classifyPiece(p, known));
+      .map((p) => classifyPiece(p, known, keywords));
     const allBare =
       pieces.length > 1 &&
       pieces.every((p) => p.kind === 'talent' && p.bare) &&
@@ -295,6 +329,13 @@ export interface ILockContext {
   known: IKnownTalentNames;
   /** Os nomes dos talentos que a ficha já tem. */
   owned: readonly string[];
+  /**
+   * Frases que, no COMEÇO de um pedaço, valem por "talento" ("poder de fúria
+   * Golpe Poderoso"): as listas de escolha da classe citam itens assim.
+   */
+  keywords?: readonly string[];
+  /** O substantivo de um nome no motivo ("poder de fúria"); sem ele, "talento". */
+  nounOf?: (name: string) => string;
 }
 
 interface ILockable {
@@ -324,19 +365,31 @@ export function talentLockReasons(
   const parsed = parseTalentRequirement(
     option.prerequisites,
     ctx.known,
-    ctx.className
+    ctx.className,
+    ctx.keywords
   );
   const { groups } = parsed;
   const owned = new Set(ctx.owned.flatMap(talentNameKeys));
   const self = option.name ? talentNameKeys(option.name) : [];
   const has = (n: string) => talentNameKeys(n).some((k) => owned.has(k));
   const isSelf = (n: string) => talentNameKeys(n).some((k) => self.includes(k));
-  const push = (names: string[]) =>
+  const { nounOf } = ctx;
+  const push = (names: string[]) => {
+    if (nounOf) {
+      const each = (n: string) => `${nounOf(n)} ${n}`;
+      reasons.push(
+        names.length === 1
+          ? each(names[0])
+          : `um destes: ${names.map(each).join(' ou ')}`
+      );
+      return;
+    }
     reasons.push(
       names.length === 1
         ? `talento ${names[0]}`
         : `um destes talentos: ${names.join(' ou ')}`
     );
+  };
   for (const group of groups) {
     // Um talento não se exige a si mesmo (o nome se repete em outra lista).
     if (group.some(isSelf)) continue;

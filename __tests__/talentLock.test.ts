@@ -223,4 +223,94 @@ test('"tratado como se tivesse" não conta como já possuir', () => {
   );
 });
 
+// ── Itens de lista da classe: palavra-chave só no COMEÇO do pedaço ──
+const listKnown = buildKnownTalentNames([
+  'Golpe Poderoso',
+  'Golpe Aleijante',
+  'Mordida Animal',
+  'Mordida Sangrenta',
+  'Dança Mística',
+  'Dança da Lâmina',
+]);
+const listCtx = (level: number, owned: string[] = []) => ({
+  level,
+  className: 'Berserker',
+  known: listKnown,
+  owned,
+  keywords: ['poder de fúria', 'Poderes de Fúria'],
+});
+const listLock = (
+  prerequisites: string,
+  level = 8,
+  owned: string[] = [],
+  nounOf?: (n: string) => string
+) =>
+  talentLockReasons(
+    { name: 'Golpe Aleijante', prerequisites },
+    { ...listCtx(level, owned), nounOf }
+  );
+
+test('lista: "poder de fúria X" trava pelo item X', () => {
+  assert.deepEqual(listLock('Berserker 8, poder de fúria Golpe Poderoso'), [
+    'talento Golpe Poderoso',
+  ]);
+  assert.deepEqual(
+    listLock('Berserker 8, poder de fúria Golpe Poderoso', 8, [
+      'Golpe Poderoso',
+    ]),
+    []
+  );
+});
+test('lista: a palavra-chave só vale no começo do pedaço', () => {
+  assert.deepEqual(listLock('característica de classe Dança Mística'), []);
+  assert.deepEqual(
+    talentLockReasons(
+      { name: 'X', prerequisites: 'característica de classe Dança Mística' },
+      listCtx(8)
+    ),
+    []
+  );
+});
+test('lista: sem a palavra-chave o pedaço não vira talento', () => {
+  const reasons = talentLockReasons(
+    { name: 'X', prerequisites: 'poder de fúria Golpe Poderoso' },
+    { ...listCtx(8), keywords: [] }
+  );
+  assert.deepEqual(reasons, []);
+});
+test('lista: nounOf muda o texto; sem ele o texto é o de sempre', () => {
+  const noun = (n: string) => (n === 'Golpe Poderoso' ? 'poder de fúria' : 'x');
+  assert.deepEqual(
+    listLock('Berserker 8, poder de fúria Golpe Poderoso', 8, [], noun),
+    ['poder de fúria Golpe Poderoso']
+  );
+  assert.deepEqual(
+    listLock('poder de fúria Golpe Poderoso ou Mordida Animal', 8, [], (n) =>
+      n === 'Golpe Poderoso' ? 'poder de fúria' : 'talento'
+    ),
+    ['um destes: poder de fúria Golpe Poderoso ou talento Mordida Animal']
+  );
+  assert.deepEqual(
+    talentLockReasons(
+      { name: 'Z', prerequisites: 'talento Saque Rápido' },
+      ctx(1)
+    ),
+    ['talento Pontaria: Saque Rápido']
+  );
+});
+test('lista: "Mordida Animal ou ataque natural de mordida" não trava', () => {
+  assert.deepEqual(
+    talentLockReasons(
+      {
+        name: 'Mordida Sangrenta',
+        prerequisites:
+          'Berserker 4, Mordida Animal ou ataque natural de mordida',
+        requiredLevel: 4,
+      },
+      listCtx(4)
+    ),
+    []
+  );
+});
+
 if (failed > 0) process.exit(1);

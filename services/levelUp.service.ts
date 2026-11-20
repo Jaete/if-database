@@ -17,8 +17,16 @@ import { OWN_SHEET_MESSAGE, sheetFlags } from '../lib/sheetAccess';
 import {
   picksDueAt,
   FREE_TEXT_MAX,
+  catalogItemNoun,
+  catalogItemRequirement,
+  catalogKeywords,
+  stripTreePrefix,
   type ICatalogPick,
 } from '../lib/catalogPicks';
+import {
+  classNameVariants,
+  talentRequiredLevel,
+} from '../lib/talentRequirement';
 import { rawSheet, recordAudit } from './sheetAudit';
 import { shiftSkills } from '../lib/skills';
 import { modifierOf, type AttributeKey } from '../lib/stats';
@@ -47,6 +55,7 @@ import {
 } from '../lib/levelUp';
 import {
   buildKnownTalentNames,
+  talentNameKey,
   grantedOwning,
   ownedTalentNames,
   talentLockReasons,
@@ -544,6 +553,24 @@ async function buildPlanFor(
         }
       : null;
 
+  // Possuído é um só: os escolhidos e os concedidos (classe, arquétipo, raça,
+  // outros talentos) até o nível que está sendo selado. Uma derivação só, para
+  // as travas dos talentos, das listas e das concessões com escolha.
+  const derivedGrants = await deriveGrantsFor(
+    {
+      classId: klass._id,
+      level,
+      talents: snap.talents,
+      archetype: snap.archetype,
+      featureChoices: snap.featureChoices,
+      catalogPicks: snap.catalogPicks,
+      grantPicks: snap.grantPicks,
+      raceId: player.raceId,
+      raceChoice: player.raceChoice,
+    },
+    klass
+  );
+
   // ── Talentos ──
   const schedule = talentScheduleOf(klass);
   const classTalentSlots = schedule.classOnly.filter((l) => l === level).length;
@@ -554,22 +581,8 @@ async function buildPlanFor(
     const taken = new Map<string, number>();
     for (const t of snap.talents) taken.set(t.key, (taken.get(t.key) ?? 0) + 1);
     const known = buildKnownTalentNames(options.map((o) => o.name));
-    // Possuído é um só: os escolhidos e os concedidos (classe, arquétipo,
-    // raça, outros talentos) até o nível que está sendo selado.
-    const { granted } = await deriveGrantsFor(
-      {
-        classId: klass._id,
-        level,
-        talents: snap.talents,
-        archetype: snap.archetype,
-        featureChoices: snap.featureChoices,
-        catalogPicks: snap.catalogPicks,
-        grantPicks: snap.grantPicks,
-        raceId: player.raceId,
-        raceChoice: player.raceChoice,
-      },
-      klass
-    );
+    const { granted } = derivedGrants;
+    // Possuído é um só: os escolhidos e os concedidos.
     const owned = ownedTalentNames(snap.talents, granted);
     for (const o of options) {
       // Pré-requisito de nível ou de talento não cumprido: aparece, travado,
@@ -699,29 +712,90 @@ async function buildPlanFor(
   // ── Listas de escolha da classe ──
   const taken = new Set(snap.catalogPicks.map((p) => `${p.catalog}|${p.item}`));
   const catalogPicks: ILevelPlan['catalogPicks'] = [];
-  for (const catalog of klass.catalogs ?? []) {
-    const due = picksDueAt(catalog, level);
-    if (due === 0) continue;
-    const options = (catalog.items ?? [])
-      .filter((i) => !taken.has(`${catalog.slug}|${i.name}`))
-      .map((i) => ({ name: i.name, description: i.description ?? '' }));
-    catalogPicks.push({
-      slug: catalog.slug,
-      name: catalog.name,
-      description: catalog.description ?? '',
-      // Lista esgotada não trava o selo; com texto livre, sempre há como escolher.
-      need: catalog.freeTextLabel ? due : Math.min(due, options.length),
-      options,
-      taken: snap.catalogPicks
-        .filter((p) => p.catalog === catalog.slug)
-        .map((p) => p.item),
-      ...(catalog.requiresArchetype
-        ? { requiresArchetype: catalog.requiresArchetype }
-        : {}),
-      ...(catalog.freeTextLabel
-        ? { freeTextLabel: catalog.freeTextLabel }
-        : {}),
-    });
+  const dueCatalogs = (klass.catalogs ?? []).filter(
+    (c) => picksDueAt(c, level) > 0
+  );
+  // Os talentos só entram no pré-requisito de um item quando algum item o tem.
+  const listNames = (klass.catalogs ?? []).flatMap((c) =>
+    (c.items ?? []).map((i) => i.name)
+  );
+  const hasRequirements = dueCatalogs.some((c) =>
+    (c.items ?? []).some((i) => catalogItemRequirement(i, listNames))
+  );
+  if (dueCatalogs.length > 0) {
+    const talents = hasRequirements
+      ? await getTalentOptions(String(klass._id))
+      : [];
+    const nouns = new Map<string, string>();
+    for (const c of klass.catalogs ?? []) {
+      for (const i of c.items ?? []) {
+        nouns.set(talentNameKey(i.name), catalogItemNoun(c.name));
+      }
+    }
+    const known = buildKnownTalentNames([
+      ...listNames.map(stripTreePrefix),
+      ...talents.map((t) => t.name),
+    ]);
+    const owned = [
+      ...ownedTalentNames(snap.talents, derivedGrants.granted),
+      // A edição de um nível selado não conta o que veio depois dele.
+      ...snap.catalogPicks.filter((p) => p.level < level).map((p) => p.item),
+    ];
+    const keywords = [
+      ...new Set((klass.catalogs ?? []).flatMap(catalogKeywords)),
+    ];
+    const names = classNameVariants(klass.name, klass.aliases);
+    for (const catalog of dueCatalogs) {
+      const due = picksDueAt(catalog, level);
+      const options = (catalog.items ?? [])
+        .filter((i) => !taken.has(`${catalog.slug}|${i.name}`))
+        .map((i) => {
+          const requirement = catalogItemRequirement(i, listNames);
+          const requiredLevel = talentRequiredLevel({ requirement }, names);
+          const missing = requirement
+            ? talentLockReasons(
+                { name: i.name, prerequisites: requirement, requiredLevel },
+                {
+                  level,
+                  className: klass.name,
+                  known,
+                  owned,
+                  keywords,
+                  nounOf: (n) => nouns.get(talentNameKey(n)) ?? 'talento',
+                }
+              )
+            : [];
+          return {
+            name: i.name,
+            description: i.description ?? '',
+            requirement: requirement ?? '',
+            ok: missing.length === 0,
+            missing,
+          };
+        });
+      catalogPicks.push({
+        slug: catalog.slug,
+        name: catalog.name,
+        description: catalog.description ?? '',
+        // Lista esgotada não trava o selo; com texto livre, sempre há como
+        // escolher. Item travado não conta: o jogador nunca fica preso.
+        need: catalog.freeTextLabel
+          ? due
+          : Math.min(due, options.filter((o) => o.ok).length),
+        // A staff pode tudo: o item travado conta para ela.
+        needStaff: catalog.freeTextLabel ? due : Math.min(due, options.length),
+        options,
+        taken: snap.catalogPicks
+          .filter((p) => p.catalog === catalog.slug)
+          .map((p) => p.item),
+        ...(catalog.requiresArchetype
+          ? { requiresArchetype: catalog.requiresArchetype }
+          : {}),
+        ...(catalog.freeTextLabel
+          ? { freeTextLabel: catalog.freeTextLabel }
+          : {}),
+      });
+    }
   }
 
   // ── Concessões de talento com escolha (`oneOf`) ──
@@ -730,20 +804,6 @@ async function buildPlanFor(
   // na ficha. A derivação já resolve `includeFrom` e tira o que foi escolhido
   // numa concessão anterior (`pending.options`).
   const grantPicks: ILevelPlan['grantPicks'] = [];
-  const derivedGrants = await deriveGrantsFor(
-    {
-      classId: klass._id,
-      level,
-      talents: snap.talents,
-      archetype: snap.archetype,
-      featureChoices: snap.featureChoices,
-      catalogPicks: snap.catalogPicks,
-      grantPicks: snap.grantPicks,
-      raceId: player.raceId,
-      raceChoice: player.raceChoice,
-    },
-    klass
-  );
   const dueGrants = derivedGrants.pending.filter(
     (g) =>
       g.target.kind === 'oneOf' && !g.because && g.level === level && g.options
@@ -1147,8 +1207,9 @@ export function canonicalizeChoices(
     if (cat.requiresArchetype && cat.requiresArchetype !== archetypeNow)
       continue;
     const mine = rawPicks.filter((p) => p.catalog === cat.slug);
-    if (mine.length !== cat.need) {
-      return bad(`Escolha ${cat.need} em "${cat.name}".`);
+    const needed = actor.isStaff ? cat.needStaff : cat.need;
+    if (mine.length !== needed) {
+      return bad(`Escolha ${needed} em "${cat.name}".`);
     }
     const seen = new Set<string>();
     // O texto livre não se repete entre níveis: compara sem caixa nem espaços.
@@ -1170,7 +1231,7 @@ export function canonicalizeChoices(
       const ok =
         free !== null
           ? free.length > 0 && free.length <= FREE_TEXT_MAX
-          : cat.options.some((o) => o.name === item);
+          : cat.options.some((o) => o.name === item && (o.ok || actor.isStaff));
       const key = free !== null ? `free:${squash(free)}` : item;
       if (
         !ok ||

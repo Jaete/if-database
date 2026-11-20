@@ -5,12 +5,20 @@
 import assert from 'node:assert/strict';
 import catalogs from './fixtures/catalogs.json';
 import {
+  catalogItemNoun,
+  catalogItemRequirement,
+  catalogKeywords,
+  stripTreePrefix,
   describeSchedule,
   isPickable,
   parsePickSchedule,
   picksDueAt,
   pickLevelsOf,
 } from '../lib/catalogPicks';
+import {
+  splitCatalogItem,
+  type ICatalogItemLike,
+} from '../lib/requirementHeader';
 
 let passed = 0;
 const test = (name: string, fn: () => void) => {
@@ -129,6 +137,90 @@ test('overrides: pickable false, picksPerLevel and levels', () => {
     '7×2, 10'
   );
 });
+test('catalogItemNoun: o nome da lista no singular', () => {
+  const nouns: [string, string][] = [
+    ['Poderes de Fúria', 'poder de fúria'],
+    ['Danças Místicas', 'dança mística'],
+    ['Técnicas Blitz', 'técnica blitz'],
+    ['Talentos de Dança', 'talento de dança'],
+    ['Habilidades de Fúria (Berserker)', 'habilidade de fúria'],
+    ['Performances Versáteis Avançadas', 'performance versátil avançada'],
+    ['Técnicas de Investida', 'técnica de investida'],
+  ];
+  for (const [name, noun] of nouns) assert.equal(catalogItemNoun(name), noun);
+  assert.deepEqual(catalogKeywords({ name: 'Poderes de Fúria' }), [
+    'poder de fúria',
+    'Poderes de Fúria',
+  ]);
+});
+
+test('stripTreePrefix: só o prefixo de árvore', () => {
+  assert.equal(stripTreePrefix('└- Mordida Sangrenta'), 'Mordida Sangrenta');
+  assert.equal(stripTreePrefix('└–– Precisão Mortal'), 'Precisão Mortal');
+  assert.equal(stripTreePrefix('-Nome'), '-Nome');
+});
+
+// Um item de cada formato: o resultado é o MESMO com o campo `requirement`
+// gravado (o que o `--apply` fará) e sem ele (a leitura da descrição).
+test('catalogItemRequirement: com e sem o campo gravado dá o mesmo', () => {
+  const list = ['Postura Precisa', 'Golpe Poderoso'];
+  const cases: [string, string, string | undefined][] = [
+    [
+      'Pré-requisitos: Berserker 8, poder de fúria Golpe Poderoso\nTexto.',
+      'Texto.',
+      'Berserker 8, poder de fúria Golpe Poderoso',
+    ],
+    [
+      '– Requisito: Monge 6 – Texto da técnica.',
+      'Texto da técnica.',
+      'Monge 6',
+    ],
+    [
+      '— Berserker 8, Postura Precisa — Texto da habilidade.',
+      'Texto da habilidade.',
+      'Berserker 8, Postura Precisa',
+    ],
+    ['Pré-requisitos: —\nTexto.', 'Texto.', undefined],
+    [
+      'Uma frase — com travessão — no meio.',
+      'Uma frase — com travessão — no meio.',
+      undefined,
+    ],
+  ];
+  for (const [before, after, expected] of cases) {
+    assert.equal(
+      catalogItemRequirement({ description: before }, list),
+      expected
+    );
+    assert.equal(
+      catalogItemRequirement(
+        { description: after, requirement: expected },
+        list
+      ),
+      expected
+    );
+  }
+});
+
+// A reserva e o split leem pela MESMA função: os dois casos que já divergiram.
+test('catalogItemRequirement: concorda com o split (minúsculo; cabeçalho sem corpo)', () => {
+  const lower = '– requisito: Monge 6 – texto';
+  assert.equal(catalogItemRequirement({ description: lower }), 'Monge 6');
+  assert.equal(
+    splitCatalogItem<ICatalogItemLike>({ name: 'A', description: lower }).item
+      .requirement,
+    'Monge 6'
+  );
+  const bare = 'Pré-requisito: Berserker 8\n';
+  assert.equal(catalogItemRequirement({ description: bare }), undefined);
+  const r = splitCatalogItem<ICatalogItemLike>({
+    name: 'A',
+    description: bare,
+  });
+  assert.equal(r.item.requirement, undefined);
+  assert.equal(r.item.description, bare);
+});
+
 test('parser: explicit lists, counts and bad input', () => {
   assert.deepEqual(
     parsePickSchedule('No 3º nível e nos níveis 6 e 9, escolhe.'),
