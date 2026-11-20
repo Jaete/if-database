@@ -121,6 +121,15 @@ export interface IClassCatalogItem {
    * item só aponta para lá, para não haver duas cópias que se desencontram.
    */
   spell?: string;
+  /**
+   * Pré-requisito do item ("Berserker 8, Mordida Animal"). Ausente = livre.
+   *
+   * Vem da linha "Pré-requisito:" que o tópico põe no começo do texto; um
+   * travessão sozinho ali significa que não há requisito. É lido pelo mesmo
+   * motor de trava dos talentos (`lib/talentLock.ts`): nível numérico e nome de
+   * item conhecido travam, texto livre só informa.
+   */
+  requirement?: string;
   tables?: IFeatureTable[];
 }
 

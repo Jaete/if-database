@@ -11,6 +11,7 @@ import type {
 } from '../db/classes/class';
 import { classSlug, parseGrants, parseSlotCell } from '../db/l10n/classes';
 import { foldKeepingLength } from './spellTopic.service';
+import { splitCatalogItem } from '../lib/requirementHeader';
 
 /**
  * Lê um tópico de classe do fórum (ex.: "Druida") e devolve a classe inteira.
@@ -1716,7 +1717,17 @@ export function parseClassTopic(
     features: trusted ? features : [],
     archetypes: trusted ? archetypes : [],
     talents: trusted ? talents : [],
-    catalogs: trusted ? catalogs : [],
+    // Só aqui, depois de `classifiedNames` comparar os nomes do tópico: limpar o
+    // prefixo de árvore antes faria os itens virarem blocos "unknown" duplicados.
+    catalogs: trusted
+      ? catalogs.map((c) => {
+          const names = (c.items ?? []).map((i) => i.name);
+          return {
+            ...c,
+            items: c.items?.map((i) => splitCatalogItem(i, names).item),
+          };
+        })
+      : [],
     isSpellcaster: levels.some(
       (l) => l.cantripsKnown !== undefined || (l.spellSlots?.length ?? 0) > 0
     ),

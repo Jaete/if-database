@@ -417,6 +417,10 @@ export function useClassData(initial: ICharacterClass) {
           values.spell === undefined
             ? current?.spell
             : values.spell.trim() || undefined,
+        requirement:
+          values.requirement === undefined
+            ? current?.requirement
+            : values.requirement.trim() || undefined,
       };
       if (itemIndex < 0) items.push(next);
       else items[itemIndex] = next;

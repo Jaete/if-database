@@ -153,6 +153,11 @@ const Catalog = ({ catalog, index, actions }: IProps) => {
                       Magia não vinculada.
                     </p>
                   )}
+                  {item.requirement && (
+                    <span className={handles.clsReq}>
+                      Requer <b>{item.requirement}</b>
+                    </span>
+                  )}
                   {!isSpells && (
                     <Description text={item.description} tables={item.tables} />
                   )}

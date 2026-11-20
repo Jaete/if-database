@@ -97,6 +97,7 @@ const CatalogItemSchema = new Schema<IClassCatalogItem>(
     description: String,
     tables: [TableSchema],
     spell: String,
+    requirement: String,
   },
   { _id: false }
 );

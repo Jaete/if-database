@@ -441,6 +441,13 @@ export function catalogItemFields(
       initialValue: item?.description ?? '',
       placeholder: 'O que o item faz.',
     },
+    {
+      name: 'requirement',
+      label: 'Requisito',
+      required: false,
+      initialValue: item?.requirement ?? '',
+      placeholder: 'ex.: Berserker 8, Mordida Animal',
+    },
   ];
 }
 

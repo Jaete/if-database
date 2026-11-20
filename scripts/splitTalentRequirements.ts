@@ -37,6 +37,7 @@ import mongoose from 'mongoose';
 import { connectDB } from '../lib/db';
 import ClassModel from '../db/classes/classes';
 import type ICharacterClass from '../db/classes/class.d';
+import { PREREQ_LIKE, splitRequirementHeader } from '../lib/requirementHeader';
 
 const APPLY = process.argv.includes('--apply');
 const ONLY = process.argv
@@ -46,22 +47,6 @@ const ONLY = process.argv
 /** "Nome (requer X)", "Nome (Requer: X)", "Nome * (Requer X)". */
 const GLUED =
   /^(.*?)\s*(\*)?\s*\(\s*requer(?:ido|e|imento|:)?\s*:?\s*(.+?)\s*\)\s*$/i;
-
-/**
- * "Pré-requisitos: X" / "Pré-requisito: X" no começo da descrição. Tolera
- * acento, caixa e espaço em volta do hífen e do ":". O valor vai só até o fim
- * da linha: no banco o cabeçalho termina em "\n" e o corpo começa na linha de
- * baixo, sem linha em branco entre os dois (conferido na dragoon, 38/38). Por
- * isso o `[^\n]` não pode engolir a linha seguinte.
- */
-const HEADER =
-  /^[ \t]*pr[eé]-?[ \t]*requisitos?[ \t]*:[ \t]*([^\n]*?)[ \t]*(?:\r?\n|$)/i;
-
-/** Qualquer menção de cabeçalho, para achar o que ficou de fora do padrão. */
-const PREREQ_LIKE = /pr[eé]-?[ \t]*requisitos?[ \t]*:/i;
-
-/** Valor que quer dizer "sem pré-requisito". Só o travessão sozinho conta. */
-const NO_REQUIREMENT = /^[—–-]$/;
 
 const STAR_NOTE =
   'Combinação: este talento não pode ser combinado com outro talento de arquearia marcado da mesma forma, e só pode ser usado uma vez por rodada.';
@@ -98,28 +83,6 @@ export function splitGluedName(
   const cleanName = rawName.trim();
   if (!cleanName) return null;
   return { name: cleanName, requirement, starred: !!star };
-}
-
-/**
- * Cabeçalho no começo da descrição. `rest` é o corpo sem o cabeçalho e sem as
- * linhas em branco que sobrariam no começo. `null` quando não há cabeçalho
- * reconhecível: valor vazio, ou descrição que é só o cabeçalho (nesse caso não
- * apagamos o texto inteiro, e o talento cai em "fora do padrão").
- */
-export function splitRequirementHeader(
-  description: string
-):
-  | { kind: 'requirement'; requirement: string; rest: string }
-  | { kind: 'none'; rest: string }
-  | null {
-  const m = HEADER.exec(description);
-  if (!m) return null;
-  const value = m[1].trim();
-  if (!value) return null;
-  const rest = description.slice(m[0].length).replace(/^\s+/, '');
-  if (!rest) return null;
-  if (NO_REQUIREMENT.test(value)) return { kind: 'none', rest };
-  return { kind: 'requirement', requirement: value, rest };
 }
 
 /**
