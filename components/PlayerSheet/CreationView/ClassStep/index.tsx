@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { sheetSounds } from '@/lib/sheetSounds';
 import { ATTRIBUTE_LABELS } from '@/lib/levelUp';
@@ -17,6 +18,10 @@ const ClassStep = () => {
   const { creation, d } = useStep();
   const catalog = useCatalogRequest();
   const k = d.klass;
+  const [hover, setHover] = useState<string | null>(null);
+  // Trocar de classe não limpa o foco: o nome antigo simplesmente deixa de
+  // existir no `featureText` da nova, e o painel volta a falar da classe.
+  const focus = hover && k?.featureText[hover] !== undefined ? hover : null;
 
   return (
     <div className={lu.luContent}>
@@ -67,25 +72,63 @@ const ClassStep = () => {
           </LevelUpButton>
         </div>
         {k && k.autoFeatures.length > 0 && (
-          <div className={lu.luNote}>
-            Características do nível 1: <b>{k.autoFeatures.join(', ')}</b>.
+          <div className={lu.luGains}>
+            {k.autoFeatures.map((name) => {
+              const text = k.featureText[name] ?? '';
+              return (
+                <button
+                  key={name}
+                  type="button"
+                  className={lu.luGain}
+                  aria-pressed={focus === name}
+                  onClick={() => {
+                    setHover(name);
+                    sheetSounds.play('paperSlide');
+                  }}
+                  onMouseEnter={() => setHover(name)}
+                  onFocus={() => setHover(name)}
+                >
+                  <span className={lu.luGainGlyph} aria-hidden="true">
+                    {name.charAt(0)}
+                  </span>
+                  <span className={lu.luGainKey}>Característica</span>
+                  <span className={lu.luGainValue}>{name}</span>
+                  <p>
+                    {text
+                      ? `${text.slice(0, 110)}${text.length > 110 ? '…' : ''}`
+                      : 'O tópico da classe não trouxe o texto desta característica.'}
+                  </p>
+                </button>
+              );
+            })}
           </div>
         )}
       </div>
-      <LevelUpDetail
-        kind="Classe"
-        title={k?.name ?? 'Escolha no códice'}
-        body={
-          k
-            ? [
-                k.hpAtFirstLevel && `Vida no 1º nível: ${k.hpAtFirstLevel}.`,
-                k.startingGil && `Gil inicial: ${k.startingGil}.`,
-              ]
-                .filter(Boolean)
-                .join('\n')
-            : 'O códice mostra cada classe por inteiro antes de aplicar.'
-        }
-      />
+      {focus && k ? (
+        <LevelUpDetail
+          kind="Característica · nível 1"
+          title={focus}
+          body={
+            k.featureText[focus] ||
+            'O tópico da classe não trouxe o texto desta característica.'
+          }
+        />
+      ) : (
+        <LevelUpDetail
+          kind="Classe"
+          title={k?.name ?? 'Escolha no códice'}
+          body={
+            k
+              ? [
+                  k.hpAtFirstLevel && `Vida no 1º nível: ${k.hpAtFirstLevel}.`,
+                  k.startingGil && `Gil inicial: ${k.startingGil}.`,
+                ]
+                  .filter(Boolean)
+                  .join('\n')
+              : 'O códice mostra cada classe por inteiro antes de aplicar.'
+          }
+        />
+      )}
     </div>
   );
 };

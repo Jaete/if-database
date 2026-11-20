@@ -48,7 +48,6 @@ const CreationViewHandles = [
   'crAudit',
   'crIssues',
   'crIssue',
-  'crAuto',
   'crCount',
   'crPortrait',
   'crEmpty',

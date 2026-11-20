@@ -162,9 +162,35 @@ const Level1Step = () => {
           </small>
         )}
         {k.autoFeatures.length > 0 && (
-          <div className={handles.crAuto}>
-            <b>Concedidas pelo nível 1</b>
-            <span>{k.autoFeatures.join(' · ')}</span>
+          <div className={lu.luGains}>
+            {k.autoFeatures.map((name) => {
+              const text = k.featureText[name] ?? '';
+              return (
+                <button
+                  key={name}
+                  type="button"
+                  className={lu.luGain}
+                  aria-pressed={focus === name}
+                  onClick={() => {
+                    setHover(name);
+                    sheetSounds.play('paperSlide');
+                  }}
+                  onMouseEnter={() => setHover(name)}
+                  onFocus={() => setHover(name)}
+                >
+                  <span className={lu.luGainGlyph} aria-hidden="true">
+                    {name.charAt(0)}
+                  </span>
+                  <span className={lu.luGainKey}>Característica</span>
+                  <span className={lu.luGainValue}>{name}</span>
+                  <p>
+                    {text
+                      ? `${text.slice(0, 110)}${text.length > 110 ? '…' : ''}`
+                      : 'O tópico da classe não trouxe o texto desta característica.'}
+                  </p>
+                </button>
+              );
+            })}
           </div>
         )}
         {k.featureChoices.map((group, gi) => (
