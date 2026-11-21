@@ -30,8 +30,8 @@ interface IProps {
 const SCREEN_PATHS: Partial<Record<string, string[]>> = {
   status: ['raceId', 'raceChoice', 'classId', 'class', 'stats', 'playerStats'],
   habilidades: ['abilities', 'raceId', 'raceChoice'],
-  arquetipo: ['archetype'],
-  talentos: ['talents', 'talentMilestones'],
+  arquetipo: ['archetype', 'archetypeOrTalent'],
+  talentos: ['talents', 'talentMilestones', 'archetypeOrTalent'],
   magias: ['playerSpellcasting'],
 };
 

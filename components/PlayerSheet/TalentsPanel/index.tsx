@@ -9,6 +9,7 @@ import { useSideReader } from '../useSideReader';
 import { useCatalogRequest } from '../CatalogLayerContext';
 import { useEditing } from '../EditingContext';
 import { useTalents } from '../useTalents';
+import { branchUseLabel } from '../useArchetypeBranches';
 import { useLevelUp } from '../LevelUpContext';
 import {
   isOpenGrant,
@@ -71,9 +72,17 @@ const TalentsPanel = () => {
   const { nodes, reached, taken, over } = progress;
   const firstOpen = nodes.find((n) => n.state === 'open');
   const actionable = nodes.filter(
-    (n) => !n.talent && (n.state === 'open' || n.state === 'attribute')
+    (n) =>
+      !n.talent &&
+      (n.state === 'open' ||
+        n.state === 'attribute' ||
+        n.state === 'archetype' ||
+        n.state === 'undecided')
   );
-  const pending = isDirtyUnder('talents') || isDirtyUnder('talentMilestones');
+  const pending =
+    isDirtyUnder('talents') ||
+    isDirtyUnder('talentMilestones') ||
+    isDirtyUnder('archetypeOrTalent');
   const shown = groups.find((g) => g.key === reader.selectedKey) ?? groups[0];
 
   const toggle = (key: string) =>
@@ -111,17 +120,21 @@ const TalentsPanel = () => {
                 ? node.talent.name
                 : node.state === 'attribute'
                   ? 'atributos'
-                  : node.state === 'open'
-                    ? node.kind === 'class'
-                      ? 'livre · classe'
-                      : 'livre'
-                    : 'futuro';
+                  : node.state === 'archetype'
+                    ? 'arquétipo'
+                    : node.state === 'undecided'
+                      ? 'a decidir'
+                      : node.state === 'open'
+                        ? node.kind === 'class' || node.scope === 'class'
+                          ? 'livre · classe'
+                          : 'livre'
+                        : 'futuro';
               return (
                 <div
                   key={`${node.level}:${node.kind}:${i}`}
                   className={`${handles.sheetTalentNode} ${applyModifiers(handles.sheetTalentNode, node.state)}`}
                   role="listitem"
-                  title={`Nível ${node.level}${node.kind === 'class' ? ' (só da classe)' : ''}: ${label}`}
+                  title={`Nível ${node.level}${node.kind === 'class' || node.scope === 'class' ? ' (só da classe)' : ''}${node.kind === 'branch' ? ' (arquétipo ou talento)' : ''}: ${label}`}
                 >
                   <span className={handles.sheetTalentPip} aria-hidden="true" />
                   <span className={handles.sheetTalentLevel}>
@@ -151,7 +164,13 @@ const TalentsPanel = () => {
                 className={handles.sheetTalentOpenItem}
               >
                 <span className={handles.sheetTalentOpenLabel}>
-                  {`Nv ${node.level} · ${node.kind === 'class' ? 'só da classe' : 'geral'}`}
+                  {`Nv ${node.level} · ${
+                    node.kind === 'branch'
+                      ? `arquétipo ou talento${node.scope === 'class' ? ' da classe' : ''}`
+                      : node.kind === 'class'
+                        ? 'só da classe'
+                        : 'geral'
+                  }`}
                   {node.state === 'attribute' && ' · foi para atributos'}
                 </span>
                 {node.state === 'open' && (
@@ -163,6 +182,15 @@ const TalentsPanel = () => {
                     }
                   >
                     Escolher talento
+                  </button>
+                )}
+                {node.kind === 'branch' && (
+                  <button
+                    type="button"
+                    className={handles.sheetTalentNodeBtn}
+                    onClick={() => talents.cycleBranch(node.level)}
+                  >
+                    {`Ramo: ${branchUseLabel(talents.branches.find((b) => b.level === node.level)?.use)}`}
                   </button>
                 )}
                 {node.kind === 'general' && (
@@ -218,6 +246,8 @@ const TalentsPanel = () => {
         )}
         {slots && nodes.length > 0 && (
           <p className={handles.sheetTalentLegend}>
+            {(slots.branch?.length ?? 0) > 0 &&
+              `Nos níveis ${joinLevels((slots.branch ?? []).map((b) => b.level))}, ${className} escolhe habilidade de arquétipo ou talento. `}
             {slots.general.length > 0 &&
               `Nos níveis ${joinLevels(slots.general)}, ${className} escolhe entre +2 em um atributo, +1 em dois ou um talento, geral ou da classe. Marque o que foi para atributos. `}
             {slots.classOnly.length > 0 &&
@@ -288,6 +318,7 @@ const TalentsPanel = () => {
                   onClick={() => {
                     revertField('talents');
                     revertField('talentMilestones');
+                    revertField('archetypeOrTalent');
                   }}
                 >
                   Desfazer

@@ -1,6 +1,7 @@
 import type { IPublicPlayer } from '@/db/players/publicFields';
 import type { IBonus, ISkill } from '@/db/creatures/creatures';
 import type {
+  IArchetypeBranch,
   ICitizenTalent,
   IStatDetail,
   ITalentMilestone,
@@ -303,10 +304,19 @@ export { requiredLevel } from '@/lib/talentPrerequisite';
 /** Uma vaga de talento da tabela da classe, com o talento que a ocupa. */
 export interface ITalentNode {
   level: number;
-  /** `class`: vaga que a classe concede só para talento dela. */
-  kind: 'general' | 'class';
-  /** `attribute`: o marco geral foi gasto em atributos, não é vaga livre. */
-  state: 'used' | 'open' | 'future' | 'attribute';
+  /**
+   * `class`: vaga que a classe concede só para talento dela. `branch`: vaga
+   * "Habilidade de Arquétipo ou Talento", cujo uso a staff grava.
+   */
+  kind: 'general' | 'class' | 'branch';
+  /** Só em `branch`: `class` aceita apenas talento da classe. */
+  scope?: 'any' | 'class';
+  /**
+   * `attribute`: o marco geral foi gasto em atributos, não é vaga livre.
+   * `archetype`: o ramo foi para habilidade de arquétipo. `undecided`: ramo
+   * sem registro, que não abre vaga de talento nem de arquétipo.
+   */
+  state: 'used' | 'open' | 'future' | 'attribute' | 'archetype' | 'undecided';
   talent?: ICitizenTalent;
 }
 
@@ -323,19 +333,24 @@ export interface ITalentProgress {
   over: boolean;
 }
 
+const KIND_RANK = { general: 0, class: 1, branch: 2 } as const;
+
 /**
  * Os marcos da classe e o que ocupa cada um.
  *
  * A contagem só informa, e a ficha não sabe se um marco foi para atributos, por
  * isso nada aqui bloqueia. Cada talento procura uma vaga do seu próprio nível:
  * o de classe prefere a vaga só-de-classe e cai na geral; o geral só ocupa
- * vaga geral. Um talento tomado fora de qualquer marco aparece só na lista.
+ * vaga geral. A vaga "arquétipo ou talento" é a última opção de ambos, e a de
+ * escopo `class` só aceita talento da classe. Um talento tomado fora de
+ * qualquer marco aparece só na lista.
  */
 export const talentProgress = (
   slots: ITalentSlots | undefined,
   talents: ICitizenTalent[],
   level: number,
-  milestones: ITalentMilestone[] = []
+  milestones: ITalentMilestone[] = [],
+  branches: IArchetypeBranch[] = []
 ): ITalentProgress => {
   const nodes: ITalentNode[] = [
     ...(slots?.general ?? []).map((l) => ({
@@ -346,22 +361,47 @@ export const talentProgress = (
       level: l,
       kind: 'class' as const,
     })),
+    ...(slots?.branch ?? []).map((b) => ({
+      level: b.level,
+      kind: 'branch' as const,
+      scope: b.scope,
+    })),
   ]
-    .sort((a, b) => a.level - b.level || (a.kind === 'general' ? -1 : 1))
-    .map((slot) => ({
-      ...slot,
-      state: slot.level <= level ? ('open' as const) : ('future' as const),
-    }));
+    .sort((a, b) => a.level - b.level || KIND_RANK[a.kind] - KIND_RANK[b.kind])
+    .map((slot): ITalentNode => {
+      const reachedLevel = slot.level <= level;
+      if (slot.kind !== 'branch') {
+        return { ...slot, state: reachedLevel ? 'open' : 'future' };
+      }
+      const use = branches.find((b) => b.level === slot.level)?.use;
+      if (!reachedLevel) return { ...slot, state: 'future' };
+      return {
+        ...slot,
+        state:
+          use === 'archetype'
+            ? 'archetype'
+            : use === 'talent'
+              ? 'open'
+              : 'undecided',
+      };
+    });
 
   // O talento racial (concedido na criação) não ocupa vaga de marco.
   const own = talents.filter((t) => t.source !== 'race');
   const byLevel = [...own].sort((a, b) => a.level - b.level);
   for (const talent of byLevel) {
     const wanted: ITalentNode['kind'][] =
-      talent.scope === 'class' ? ['class', 'general'] : ['general'];
+      talent.scope === 'class'
+        ? ['class', 'general', 'branch']
+        : ['general', 'branch'];
     for (const kind of wanted) {
       const node = nodes.find(
-        (n) => !n.talent && n.kind === kind && n.level === talent.level
+        (n) =>
+          !n.talent &&
+          n.kind === kind &&
+          n.level === talent.level &&
+          n.state !== 'archetype' &&
+          (kind !== 'branch' || n.scope !== 'class' || talent.scope === 'class')
       );
       if (node) {
         node.talent = talent;
@@ -379,16 +419,27 @@ export const talentProgress = (
     if (spent?.use === 'attribute') node.state = 'attribute';
   }
 
-  const upTo = nodes.filter((n) => n.level <= level && n.state !== 'attribute');
+  const upTo = nodes.filter(
+    (n) =>
+      n.level <= level &&
+      n.state !== 'attribute' &&
+      n.state !== 'archetype' &&
+      n.state !== 'undecided'
+  );
   const taken = own.length;
   return {
     nodes,
     reached: upTo.length,
-    reachedGeneral: upTo.filter((n) => n.kind === 'general').length,
+    reachedGeneral: upTo.filter(
+      (n) =>
+        n.kind === 'general' || (n.kind === 'branch' && n.scope !== 'class')
+    ).length,
     attributeCount: nodes.filter(
       (n) => n.level <= level && n.state === 'attribute'
     ).length,
-    reachedClass: upTo.filter((n) => n.kind === 'class').length,
+    reachedClass: upTo.filter(
+      (n) => n.kind === 'class' || (n.kind === 'branch' && n.scope === 'class')
+    ).length,
     taken,
     over: taken > upTo.length,
   };
@@ -422,7 +473,8 @@ export const buildMenu = (
     player.talentSlots,
     player.talents ?? [],
     player.level ?? 0,
-    player.talentMilestones ?? []
+    player.talentMilestones ?? [],
+    player.archetypeOrTalent ?? []
   );
   const talentsHidden =
     !editable &&
@@ -519,6 +571,7 @@ const CHANGE_LABELS: readonly [prefix: string, label: string][] = [
   ['archetype', 'Arquétipo'],
   ['talents', 'Talentos'],
   ['talentMilestones', 'Talentos'],
+  ['archetypeOrTalent', 'Talentos'],
   ['playerSpellcasting.spellRefs', 'Magias'],
   ['abilities', 'Habilidades'],
   ['equipment.inventory', 'Inventário'],

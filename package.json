@@ -27,6 +27,7 @@
     "import:items": "npx tsx ./scripts/importItems.ts",
     "prepare": "husky",
     "test:branch": "npx tsx __tests__/archetypeBranch.test.ts",
+    "test:branchpanel": "npx tsx __tests__/talentProgressBranch.test.ts",
     "test:levelup": "npx tsx __tests__/levelUp.test.ts",
     "test:pendingpicks": "npx tsx __tests__/pendingPicks.test.ts",
     "test:creation": "npx tsx __tests__/creation.test.ts",

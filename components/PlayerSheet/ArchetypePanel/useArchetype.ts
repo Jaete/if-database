@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { featureKey } from '@/db/l10n/classes';
 import { useEditing } from '../EditingContext';
+import { useArchetypeBranches } from '../useArchetypeBranches';
 
 /** Um arquétipo como o catálogo da classe o devolve. */
 export interface IArchetypeOption {
@@ -34,14 +35,26 @@ const PATH = 'archetype';
  * na ficha depois de salvar.
  */
 export const useArchetype = () => {
-  const { editable, value, list, objects, setField } = useEditing();
+  const { editable, value, list, objects, read, setField } = useEditing();
+  const branches = useArchetypeBranches();
   const [catalog, setCatalog] = useState<IArchetypeOption[] | null>(null);
 
   const classId = String(value('classId') ?? '');
   const storedSlug = String(value(`${PATH}.slug`) ?? '');
   const storedName = String(value(`${PATH}.name`) ?? '');
   const pickLevel = Number(value(`${PATH}.pickLevel`));
-  const featureSlots = Number(value(`${PATH}.featureSlots`)) || 0;
+  const storedSlots = Number(value(`${PATH}.featureSlots`)) || 0;
+  // Os níveis de ramo e as vagas fixas vêm da tabela; o RAMO escolhido vem do
+  // rascunho, então o total é refeito aqui e não lido (ficaria velho).
+  const rawFixed = value(`${PATH}.fixedSlots`);
+  const fixedSlots =
+    rawFixed === undefined ? storedSlots : Number(rawFixed) || 0;
+  const branchLevels = (
+    read<{ level: number }[]>(`${PATH}.branchLevels`) ?? []
+  ).map((b) => b.level);
+  const featureSlots =
+    fixedSlots +
+    branchLevels.filter((l) => branches.branchAt(l) === 'archetype').length;
   const level = Number(value('level')) || 0;
   const chosen = list(`${PATH}.features`);
 
@@ -136,6 +149,8 @@ export const useArchetype = () => {
     unlocked,
     pickLevel,
     featureSlots,
+    branchLevels,
+    branches,
     remaining,
     classId,
     slug: storedSlug,

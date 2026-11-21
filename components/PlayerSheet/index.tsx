@@ -230,7 +230,8 @@ const PlayerSheet = ({
           player.talentSlots,
           player.talents ?? [],
           player.level ?? 0,
-          player.talentMilestones ?? []
+          player.talentMilestones ?? [],
+          player.archetypeOrTalent ?? []
         );
         return {
           title: 'Talentos',

@@ -359,6 +359,21 @@
   }
 }
 
+// Ramo "arquétipo ou talento": a decidir fica tracejado, e o que foi para
+// arquétipo se lê como o marco gasto em atributos (não é vaga de talento).
+.sheetTalentNode--undecided,
+.sheetTalentNode--archetype {
+  .sheetTalentPip {
+    border-style: dashed;
+    border-color: $color-text-subtle;
+  }
+
+  .sheetTalentState {
+    color: $color-text-subtle;
+    font-style: italic;
+  }
+}
+
 // Alteração pendente neste bloco: o selo e o "Desfazer" do bloco.
 .sheetTalentPending {
   display: inline-flex;
