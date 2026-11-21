@@ -64,6 +64,7 @@ export const FIELD_LABELS: Record<string, string> = {
   archetype: 'Arquétipo',
   talents: 'Talentos',
   talentMilestones: 'Marcos de talento',
+  archetypeOrTalent: 'Ramo arquétipo/talento',
   featureChoices: 'Características escolhidas',
   catalogPicks: 'Escolhas de listas da classe',
   grantPicks: 'Escolhas de talentos concedidos',

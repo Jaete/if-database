@@ -51,6 +51,7 @@ export const PLAYER_PUBLIC_FIELDS = [
   'raceChoice',
   'talents',
   'talentMilestones',
+  'archetypeOrTalent',
   // Subida de nível: legíveis por todos, graváveis só pelos serviços de nível.
   'levelLocks',
   'featureChoices',

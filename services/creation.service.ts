@@ -1119,6 +1119,7 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
     // O nível 1 da raça e da classe é o único que existe: nada de talento.
     update.talents = [];
     update.talentMilestones = [];
+    update.archetypeOrTalent = [];
   }
 
   // Magias: truques e preparadas juntos em `spellRefs`, dentro dos limites.
@@ -1817,6 +1818,7 @@ const FIELD_LABELS: Record<string, string> = {
   archetype: 'Arquétipo',
   talents: 'Talentos',
   talentMilestones: 'Marcos de talento',
+  archetypeOrTalent: 'Ramo arquétipo/talento',
   equipment: 'Equipamento e gil',
   professions: 'Profissões',
   appearance: 'Aparência',

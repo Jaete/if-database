@@ -227,6 +227,19 @@ export interface ICitizenArchetype {
   pickLevel?: number;
   /** Quantas habilidades de arquétipo o nível atual já concede. */
   featureSlots?: number;
+  /** Quantas vagas de habilidade são fixas (concessão de opção única). */
+  fixedSlots?: number;
+  /**
+   * Vagas "Habilidade de Arquétipo ou Talento" até o nível da ficha, com o
+   * ramo gravado (`undefined` = a decidir). Derivado.
+   */
+  branchLevels?: { level: number; use?: 'archetype' | 'talent' }[];
+}
+
+/** O ramo escolhido numa vaga "Habilidade de Arquétipo ou Talento". */
+export interface IArchetypeBranch {
+  level: number;
+  use: 'archetype' | 'talent';
 }
 
 /** Uma habilidade racial apontada pela origem, sem copiar o texto. */
@@ -356,6 +369,8 @@ export interface ITalentMilestone {
 export interface ITalentSlots {
   general: number[];
   classOnly: number[];
+  /** Vagas "Habilidade de Arquétipo ou Talento"; `scope` diz de onde sai o talento. */
+  branch?: { level: number; scope: 'any' | 'class' }[];
   className?: string;
 }
 
@@ -446,6 +461,11 @@ export default interface ICitizen extends ICreature {
    * se um "+2 em um atributo ou um Talento" foi para atributos ou talento.
    */
   talentMilestones?: ITalentMilestone[];
+  /**
+   * Gravado: a ficha não sabe para qual ramo foi a vaga "Habilidade de
+   * Arquétipo ou Talento". Sem registro = a decidir.
+   */
+  archetypeOrTalent?: IArchetypeBranch[];
 
   // ── Equipamento (slots + mochila + moedas) ──
   equipment?: IEquipment;

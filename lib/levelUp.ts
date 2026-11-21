@@ -38,6 +38,9 @@ export interface ISealChoices {
   archetypeFeatures: string[];
   /** Um por vaga de talento só da classe neste nível. */
   classTalentKeys: string[];
+  branch?:
+    | { use: 'archetype'; feature: string }
+    | { use: 'talent'; talentKey: string };
   milestone?:
     | { use: 'attribute'; points: Partial<Record<AttributeKey, number>> }
     | { use: 'talent'; talentKey: string };
@@ -213,6 +216,20 @@ export interface IPlanFeaturePick {
   freeText: boolean;
 }
 
+/** A vaga "Habilidade de Arquétipo ou Talento" deste nível. */
+export interface IPlanBranch {
+  /** O texto da concessão, como está na tabela. */
+  text: string;
+  talentScope: 'any' | 'class';
+  archetype: {
+    ok: boolean;
+    reason?: string;
+    slug: string | null;
+    name: string;
+    features: IPlanOption[];
+  };
+}
+
 export interface ILevelPlan {
   level: number;
   /** Nível alcançado por XP (o plano é do `level` selado + 1). */
@@ -235,6 +252,8 @@ export interface ILevelPlan {
     taken: string[];
   };
   classTalentSlots: number;
+  /** A vaga de ramo (arquétipo ou talento) do nível; `null` = não há. */
+  branch?: IPlanBranch | null;
   /** O arquétipo que a ficha já tem (as listas podem exigir um). */
   archetypeSlug: string | null;
   /**

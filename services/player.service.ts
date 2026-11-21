@@ -244,7 +244,8 @@ async function resolveLinks<T extends IPublicPlayer | null>(
     player.classId,
     player.level,
     player.archetype,
-    klass
+    klass,
+    player.archetypeOrTalent
   );
   // As escolhidas entre opções (subida de nível) entram junto das garantidas.
   const chosen = getChosenClassAbilities(
@@ -447,6 +448,7 @@ async function updatePlayerWrite(
     'raceChoice' in updateData ||
     'talents' in updateData ||
     'talentMilestones' in updateData ||
+    'archetypeOrTalent' in updateData ||
     'classId' in updateData ||
     'playerSpellcasting' in updateData ||
     typeof updateData.race === 'string'
@@ -544,6 +546,7 @@ export async function updatePlayerById(
     'raceChoice' in updateData ||
     'talents' in updateData ||
     'talentMilestones' in updateData ||
+    'archetypeOrTalent' in updateData ||
     'classId' in updateData ||
     typeof updateData.race === 'string'
   ) {

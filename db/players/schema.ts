@@ -180,6 +180,7 @@ const PlayerSchema = new Schema<IPlayer>(
     // O que o jogador fez com cada marco geral: `[{ level, use }]`, com `use`
     // 'attribute' ou 'talent'. Só a escolha; os marcos vêm da classe.
     talentMilestones: { type: Schema.Types.Mixed },
+    archetypeOrTalent: { type: Schema.Types.Mixed },
 
     // ── Criação da ficha ──
     // `status` conduz a ficha da criação à aprovação; ausente = ficha antiga.

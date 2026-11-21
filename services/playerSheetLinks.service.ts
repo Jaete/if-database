@@ -4,6 +4,7 @@ import type {
   ICitizenTalent,
   IPlayerLineage,
   ITalentMilestone,
+  IArchetypeBranch,
   ITalentSlots,
 } from '../db/citizens/citizen.d';
 import type ICharacterClass from '../db/classes/class.d';
@@ -610,6 +611,25 @@ export function sanitizeMilestones(raw: unknown): ITalentMilestone[] {
   return [...byLevel.values()].sort((a, b) => a.level - b.level);
 }
 
+/**
+ * O ramo de cada vaga "Habilidade de Arquétipo ou Talento". Um item por nível,
+ * ordenado; o que não for 'archetype' ou 'talent' é descartado.
+ */
+export function sanitizeArchetypeBranches(raw: unknown): IArchetypeBranch[] {
+  if (!Array.isArray(raw)) return [];
+  const byLevel = new Map<number, IArchetypeBranch>();
+  for (const item of raw) {
+    if (!isRecord(item)) continue;
+    const level = Math.round(Number(item.level));
+    if (!Number.isFinite(level) || level < 1 || level > MAX_TALENT_LEVEL) {
+      continue;
+    }
+    if (item.use !== 'archetype' && item.use !== 'talent') continue;
+    byLevel.set(level, { level, use: item.use });
+  }
+  return [...byLevel.values()].sort((a, b) => a.level - b.level);
+}
+
 // ── Classe ───────────────────────────────────────────────
 
 /**
@@ -735,6 +755,12 @@ export async function prepareSheetLinksWrite(
 
   if ('talentMilestones' in update) {
     update.talentMilestones = sanitizeMilestones(update.talentMilestones);
+  }
+
+  if ('archetypeOrTalent' in update) {
+    update.archetypeOrTalent = sanitizeArchetypeBranches(
+      update.archetypeOrTalent
+    );
   }
 
   if ('talents' in update) {
@@ -940,6 +966,7 @@ export async function prepareSheetLinksCreate(
     'raceChoice' in data ||
     'talents' in data ||
     'talentMilestones' in data ||
+    'archetypeOrTalent' in data ||
     'classId' in data
   ) {
     await prepareSheetLinksWrite(null, data);
