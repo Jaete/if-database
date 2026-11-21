@@ -5,9 +5,8 @@ import { useCssHandles } from '@/hooks/useCssHandles';
 import { formatModifier, modifierOf } from '@/lib/stats';
 import { sheetSounds } from '@/lib/sheetSounds';
 import { ATTRIBUTE_CAP, ATTRIBUTE_KEYS, ATTRIBUTE_LABELS } from '@/lib/levelUp';
-import LevelUpChoice from '../../LevelUpChoice';
 import LevelUpDetail from '../../LevelUpDetail';
-import LevelUpPill from '../../LevelUpPill';
+import TalentPickList from '../TalentPickList';
 import LevelUpViewHandles from '../handles';
 import type { IStepProps } from '../types';
 import { pointsSum } from '../useLevelDraft';
@@ -60,7 +59,10 @@ const AttributeStep = ({ plan, draft, patch }: IStepProps) => {
 
   if (mode === 'talent') {
     const list = plan.talentOptions
-      .filter((t) => !draft.classTalentKeys.includes(t.key))
+      .filter(
+        (t) =>
+          !draft.classTalentKeys.includes(t.key) && t.key !== draft.branchTalent
+      )
       .sort((a, b) => Number(b.ok) - Number(a.ok));
     const focus =
       list.find((t) => t.key === hover) ??
@@ -70,40 +72,17 @@ const AttributeStep = ({ plan, draft, patch }: IStepProps) => {
       <div className={handles.luContent}>
         <div className={handles.luPane}>
           {modeSwitch}
-          <div className={handles.luFilterRow}>
-            <span className={handles.luCounter}>
-              <b>{list.filter((t) => t.ok).length}</b> disponíveis ·{' '}
-              {list.filter((t) => !t.ok).length} com requisito pendente
-            </span>
-          </div>
-          <div
-            className={handles.luChoices}
-            role="radiogroup"
-            aria-label="Talento do marco"
-          >
-            {list.map((t) => (
-              <LevelUpChoice
-                key={t.key}
-                name={t.name}
-                description={t.description}
-                selected={draft.milestoneTalent === t.key}
-                locked={!t.ok}
-                tags={
-                  <LevelUpPill tone={t.scope === 'general' ? 'muted' : 'gold'}>
-                    {t.scope === 'general'
-                      ? 'geral'
-                      : plan.className.toLowerCase()}
-                  </LevelUpPill>
-                }
-                requirement={t.ok ? undefined : t.missing.join(', ')}
-                onHover={() => setHover(t.key)}
-                onSelect={() => {
-                  patch({ milestoneTalent: t.key });
-                  sheetSounds.play('pick');
-                }}
-              />
-            ))}
-          </div>
+          <TalentPickList
+            list={list}
+            className={plan.className}
+            selectedKey={draft.milestoneTalent}
+            label="Talento do marco"
+            onHover={setHover}
+            onSelect={(key) => {
+              patch({ milestoneTalent: key });
+              sheetSounds.play('pick');
+            }}
+          />
         </div>
         {focus && (
           <LevelUpDetail

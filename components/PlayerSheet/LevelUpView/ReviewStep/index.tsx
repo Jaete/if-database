@@ -171,6 +171,17 @@ const ReviewStep = ({ plan, draft, onGo }: IProps) => {
                 `feat-${s.id}`
               )
             )}
+          {plan.branch &&
+            row(
+              'Arquétipo ou talento',
+              stepDone(plan, draft, 'ramo')
+                ? draft.branchUse === 'archetype'
+                  ? `Habilidade: ${draft.branchFeature}`
+                  : `Talento: ${talentName(draft.branchTalent)}`
+                : 'Falta escolher o ramo e o item',
+              'ramo',
+              stepDone(plan, draft, 'ramo')
+            )}
           {plan.milestone &&
             row(
               'Marco',

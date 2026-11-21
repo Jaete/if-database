@@ -22,6 +22,7 @@ import RollAskDialog from './RollAskDialog';
 import RollStage from './RollStage';
 import SealDialog from './SealDialog';
 import SpellStep from './SpellStep';
+import BranchStep from './BranchStep';
 import TalentStep from './TalentStep';
 import LevelUpViewHandles from './handles';
 import {
@@ -127,6 +128,13 @@ const LevelUpInner = ({ plan }: IInnerProps) => {
           plan.archetype?.currentSlug ||
           'Escolher'
         );
+      case 'ramo':
+        return draft.branchUse === 'archetype'
+          ? (draft.branchFeature ?? 'Habilidade de arquétipo')
+          : draft.branchUse === 'talent'
+            ? (plan.talentOptions.find((t) => t.key === draft.branchTalent)
+                ?.name ?? 'Talento')
+            : 'Escolher';
       case 'talento':
         return (
           draft.classTalentKeys
@@ -226,6 +234,18 @@ const LevelUpInner = ({ plan }: IInnerProps) => {
         out.push({ text: f, kind: 'habilidade' })
       );
     }
+    if (plan.branch) {
+      if (draft.branchUse === 'archetype' && draft.branchFeature) {
+        out.push({ text: draft.branchFeature, kind: 'habilidade' });
+      } else if (draft.branchUse === 'talent' && draft.branchTalent) {
+        out.push({
+          text:
+            plan.talentOptions.find((t) => t.key === draft.branchTalent)
+              ?.name ?? draft.branchTalent,
+          kind: 'talento',
+        });
+      }
+    }
     draft.classTalentKeys.forEach((k) =>
       out.push({
         text: plan.talentOptions.find((t) => t.key === k)?.name ?? k,
@@ -290,6 +310,8 @@ const LevelUpInner = ({ plan }: IInnerProps) => {
         return <FeatureStep {...common} />;
       case 'arquetipo':
         return <ArchetypeStep {...common} />;
+      case 'ramo':
+        return <BranchStep {...common} />;
       case 'talento':
         return <TalentStep {...common} />;
       case 'marco':

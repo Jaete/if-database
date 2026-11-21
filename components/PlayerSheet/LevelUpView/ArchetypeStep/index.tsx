@@ -16,7 +16,7 @@ const ArchetypeStep = ({ plan, draft, patch }: IStepProps) => {
   const slug = a.pickSlug ? draft.archetypeSlug : a.currentSlug;
   const chosen = a.archetypes.find((x) => x.slug === slug);
   const pool = (chosen?.features ?? []).filter(
-    (f) => !a.taken.includes(f.name)
+    (f) => !a.taken.includes(f.name) && f.name !== draft.branchFeature
   );
   const want = Math.min(a.featureSlots, pool.length);
 

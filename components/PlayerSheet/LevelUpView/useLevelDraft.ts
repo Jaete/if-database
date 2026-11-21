@@ -16,6 +16,7 @@ export type StepId =
   | 'ganhos'
   | 'carac'
   | 'arquetipo'
+  | 'ramo'
   | 'talento'
   | 'marco'
   | 'truques'
@@ -40,6 +41,10 @@ export interface IDraft {
   archetypeSlug: string | null;
   archetypeFeatures: string[];
   classTalentKeys: string[];
+  /** A vaga "Habilidade de Arquétipo ou Talento": o ramo e o item dele. */
+  branchUse: 'archetype' | 'talent' | null;
+  branchFeature: string | null;
+  branchTalent: string | null;
   milestoneUse: 'attribute' | 'talent';
   points: Partial<Record<AttributeKey, number>>;
   milestoneTalent: string | null;
@@ -79,6 +84,9 @@ export function stepsOf(plan: ILevelPlan, d: IDraft | null = null): IStep[] {
   if (plan.archetype) {
     steps.push({ id: 'arquetipo', title: 'Arquétipo', required: true });
   }
+  if (plan.branch) {
+    steps.push({ id: 'ramo', title: 'Arquétipo ou talento', required: true });
+  }
   const classTalents = plan.talentOptions.some(
     (t) => t.scope === 'class' && t.ok
   );
@@ -111,13 +119,19 @@ export function stepsOf(plan: ILevelPlan, d: IDraft | null = null): IStep[] {
   return steps;
 }
 
-const archetypePool = (plan: ILevelPlan, slug: string | null) => {
+const archetypePool = (
+  plan: ILevelPlan,
+  slug: string | null,
+  branchFeature: string | null = null
+) => {
   const a = plan.archetype;
   if (!a) return [];
   const chosen = a.archetypes.find(
     (x) => x.slug === (a.pickSlug ? slug : a.currentSlug)
   );
-  return (chosen?.features ?? []).filter((f) => !a.taken.includes(f.name));
+  return (chosen?.features ?? []).filter(
+    (f) => !a.taken.includes(f.name) && f.name !== branchFeature
+  );
 };
 
 export const pointsSum = (d: IDraft) =>
@@ -159,10 +173,14 @@ export function stepDone(plan: ILevelPlan, d: IDraft, id: StepId): boolean {
       if (a.pickSlug && !d.archetypeSlug) return false;
       const want = Math.min(
         a.featureSlots,
-        archetypePool(plan, d.archetypeSlug).length
+        archetypePool(plan, d.archetypeSlug, d.branchFeature).length
       );
       return d.archetypeFeatures.length === want;
     }
+    case 'ramo':
+      return d.branchUse === 'archetype'
+        ? !!d.branchFeature
+        : d.branchUse === 'talent' && !!d.branchTalent;
     case 'talento':
       return d.classTalentKeys.length === plan.classTalentSlots;
     case 'marco':
@@ -207,6 +225,11 @@ export function buildChoices(plan: ILevelPlan, d: IDraft): ISealChoices {
       : undefined,
     archetypeFeatures: plan.archetype ? d.archetypeFeatures : [],
     classTalentKeys: d.classTalentKeys,
+    branch: plan.branch
+      ? d.branchUse === 'archetype'
+        ? { use: 'archetype', feature: d.branchFeature ?? '' }
+        : { use: 'talent', talentKey: d.branchTalent ?? '' }
+      : undefined,
     milestone: plan.milestone
       ? d.milestoneUse === 'attribute'
         ? { use: 'attribute', points }
@@ -237,6 +260,9 @@ function initialDraft(plan: ILevelPlan, saved: Partial<IDraft> | null): IDraft {
     archetypeSlug: null,
     archetypeFeatures: [],
     classTalentKeys: [],
+    branchUse: plan.branch && !plan.branch.archetype.ok ? 'talent' : null,
+    branchFeature: null,
+    branchTalent: null,
     milestoneUse: 'attribute',
     points: {},
     milestoneTalent: null,
@@ -258,6 +284,13 @@ function initialDraft(plan: ILevelPlan, saved: Partial<IDraft> | null): IDraft {
     base.archetypeSlug = sealed.archetypeSlug ?? null;
     base.archetypeFeatures = sealed.archetypeFeatures ?? [];
     base.classTalentKeys = sealed.classTalentKeys ?? [];
+    if (sealed.branch?.use === 'archetype') {
+      base.branchUse = 'archetype';
+      base.branchFeature = sealed.branch.feature;
+    } else if (sealed.branch?.use === 'talent') {
+      base.branchUse = 'talent';
+      base.branchTalent = sealed.branch.talentKey;
+    }
     if (sealed.milestone?.use === 'talent') {
       base.milestoneUse = 'talent';
       base.milestoneTalent = sealed.milestone.talentKey;

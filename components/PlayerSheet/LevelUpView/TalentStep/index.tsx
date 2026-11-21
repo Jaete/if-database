@@ -15,7 +15,7 @@ const TalentStep = ({ plan, draft, patch }: IStepProps) => {
   const [hover, setHover] = useState<string | null>(null);
   const slots = plan.classTalentSlots;
   const list = plan.talentOptions
-    .filter((t) => t.scope === 'class')
+    .filter((t) => t.scope === 'class' && t.key !== draft.branchTalent)
     .sort((a, b) => Number(b.ok) - Number(a.ok));
   const focus =
     list.find((t) => t.key === hover) ??
