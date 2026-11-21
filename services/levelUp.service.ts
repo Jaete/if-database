@@ -11,6 +11,7 @@ import type {
   PlayerEventKind,
 } from '../db/playerProgress/playerProgress';
 import type ICharacterClass from '../db/classes/class.d';
+import type { IArchetypeBranch } from '../db/citizens/citizen.d';
 import type { IClassLevel } from '../db/classes/class.d';
 import { archetypePickOf, featureKey } from '../db/l10n/classes';
 import { OWN_SHEET_MESSAGE, sheetFlags } from '../lib/sheetAccess';
@@ -48,6 +49,7 @@ import {
   type ILevelLock,
   type ILevelPlan,
   type INovelty,
+  type IPlanBranch,
   type IPlanOption,
   type IPlanSpell,
   type IPlanTalent,
@@ -61,7 +63,7 @@ import {
   talentLockReasons,
 } from '../lib/talentLock';
 import type { IGrantPick } from '../lib/grantedTalents';
-import { talentScheduleOf } from './talentSlots';
+import { archetypeBranchOf, talentScheduleOf } from './talentSlots';
 import { getTalentOptions } from './talent.service';
 import { assertSpellLimits, deriveGrantsFor } from './playerSheetLinks.service';
 import { buildGrantPlans } from './pendingPicks.service';
@@ -376,6 +378,8 @@ interface ISnapshot {
   combat: Doc;
   talents: { key: string; level: number; name: string; source?: 'race' }[];
   milestones: { level: number; use: string }[];
+  /** O ramo escolhido em cada nível "Habilidade de Arquétipo ou Talento". */
+  branches: IArchetypeBranch[];
   archetype: { slug?: string; features?: string[] } | null;
   spellRefs: { spellId: string; prepared?: boolean }[];
   featureChoices: IFeatureChoiceRecord[];
@@ -408,6 +412,7 @@ function snapshotOf(p: IPlayerDoc): ISnapshot {
       ...(t.source === 'race' ? { source: 'race' as const } : {}),
     })),
     milestones: asArray<ISnapshot['milestones'][number]>(p.talentMilestones),
+    branches: asArray<IArchetypeBranch>(p.archetypeOrTalent),
     archetype: isRecord(p.archetype)
       ? (p.archetype as ISnapshot['archetype'])
       : null,
@@ -488,6 +493,7 @@ async function buildPlanFor(
   const featureChoices: ILevelPlan['featureChoices'] = [];
   let archetypePick = false;
   let archetypeSlots = 0;
+  let branchCell: { text: string; talentScope: 'any' | 'class' } | null = null;
 
   for (const grant of row.grants ?? []) {
     const options = grant.options;
@@ -508,6 +514,14 @@ async function buildPlanFor(
       )
         continue;
       autoFeatures.push(describe(cleanName(option.name)));
+      continue;
+    }
+    const branch = archetypeBranchOf(grant);
+    if (branch) {
+      branchCell = {
+        text: options.map((o) => o.name).join(' ou '),
+        talentScope: branch.talentScope,
+      };
       continue;
     }
     if (
@@ -576,7 +590,7 @@ async function buildPlanFor(
   const classTalentSlots = schedule.classOnly.filter((l) => l === level).length;
   const hasMilestone = schedule.general.includes(level);
   const talentOptions: IPlanTalent[] = [];
-  if (classTalentSlots > 0 || hasMilestone) {
+  if (classTalentSlots > 0 || hasMilestone || branchCell) {
     const options = await getTalentOptions(String(klass._id));
     const taken = new Map<string, number>();
     for (const t of snap.talents) taken.set(t.key, (taken.get(t.key) ?? 0) + 1);
@@ -611,6 +625,42 @@ async function buildPlanFor(
         missing,
       });
     }
+  }
+
+  // ── Ramo: habilidade de arquétipo ou talento ──
+  let branch: IPlanBranch | null = null;
+  if (branchCell) {
+    const slug = snap.archetype?.slug ?? null;
+    const chosen = slug
+      ? (klass.archetypes ?? []).find((a) => a.slug === slug)
+      : undefined;
+    const taken = new Set((snap.archetype?.features ?? []).map(featureKey));
+    const features: IPlanOption[] = (chosen?.features ?? [])
+      .filter(
+        (f) => archetypeFeatureOpen(f, level) && !taken.has(featureKey(f.name))
+      )
+      .map((f) => ({ name: f.name, description: f.description ?? '' }));
+    let reason: string | undefined;
+    if (pickLevel !== null && pickLevel > level) {
+      reason = `O arquétipo só é escolhido no nível ${pickLevel}`;
+    } else if (!slug) {
+      reason = `Escolha o arquétipo primeiro (nível ${pickLevel ?? '?'})`;
+    } else if (!chosen) {
+      reason = 'O arquétipo gravado não existe mais na classe';
+    } else if (features.length === 0) {
+      reason = `Nenhuma habilidade de ${chosen.name} disponível no nível ${level}`;
+    }
+    branch = {
+      text: branchCell.text,
+      talentScope: branchCell.talentScope,
+      archetype: {
+        ok: !reason,
+        ...(reason ? { reason } : {}),
+        slug,
+        name: chosen?.name ?? '',
+        features,
+      },
+    };
   }
 
   // ── Atributos ──
@@ -874,6 +924,7 @@ async function buildPlanFor(
     featureChoices,
     archetype,
     classTalentSlots,
+    branch,
     archetypeSlug: snap.archetype?.slug ?? null,
     catalogPicks,
     grantPicks,
@@ -1155,6 +1206,45 @@ export function canonicalizeChoices(
     } else return bad('Use o marco: atributos ou um talento.');
   } else if (m) return bad('Este nível não tem marco de atributos.');
 
+  // Ramo: habilidade de arquétipo OU talento.
+  let branch: ISealChoices['branch'];
+  const b = c.branch;
+  if (plan.branch) {
+    if (!isRecord(b))
+      return bad('Escolha entre habilidade de arquétipo e talento.');
+    if (b.use === 'archetype') {
+      const a = plan.branch.archetype;
+      if (!a.ok) {
+        return bad(a.reason ?? 'Nenhuma habilidade de arquétipo disponível.');
+      }
+      const name = typeof b.feature === 'string' ? b.feature : '';
+      const known = a.features.find((f) => f.name === name);
+      if (!known) return bad(`Habilidade de arquétipo inválida: "${name}".`);
+      if (archetypeFeatures.includes(known.name)) {
+        return bad('Habilidade de arquétipo repetida.');
+      }
+      branch = { use: 'archetype', feature: known.name };
+    } else if (b.use === 'talent') {
+      const t = plan.talentOptions.find((x) => x.key === b.talentKey);
+      if (
+        !t ||
+        !pickable(t) ||
+        (plan.branch.talentScope === 'class' && t.scope !== 'class')
+      ) {
+        return bad('Talento do ramo inválido ou com requisito pendente.');
+      }
+      const dup =
+        (classKeys as string[]).includes(t.key) ||
+        (milestone?.use === 'talent' && milestone.talentKey === t.key);
+      if (dup && !t.stackable) return bad('Talento repetido.');
+      branch = { use: 'talent', talentKey: t.key };
+    } else {
+      return bad('Escolha entre habilidade de arquétipo e talento.');
+    }
+  } else if (b) {
+    return bad('Este nível não tem a escolha entre arquétipo e talento.');
+  }
+
   // Magias e truques.
   const pickSpells = (
     rawIds: unknown,
@@ -1333,6 +1423,7 @@ export function canonicalizeChoices(
       archetypeFeatures,
       classTalentKeys: classKeys as string[],
       ...(milestone ? { milestone } : {}),
+      ...(branch ? { branch } : {}),
       spellIds,
       cantripIds,
       ...(catalogPicks.length ? { catalogPicks } : {}),
@@ -1352,6 +1443,7 @@ function undoLock(snap: ISnapshot, lock: ILevelLock): ISnapshot {
     combat: { ...snap.combat },
     talents: [...snap.talents],
     milestones: snap.milestones.filter((m) => m.level !== lock.level),
+    branches: snap.branches.filter((b) => b.level !== lock.level),
     spellRefs: snap.spellRefs.filter(
       (r) => !lock.undo.spellIds.includes(r.spellId)
     ),
@@ -1421,6 +1513,7 @@ function applyChoices(
     combat: { ...snap.combat },
     talents: [...snap.talents],
     milestones: [...snap.milestones],
+    branches: snap.branches.filter((b) => b.level !== level),
     spellRefs: [...snap.spellRefs],
     featureChoices: [...snap.featureChoices],
     catalogPicks: [...snap.catalogPicks],
@@ -1508,6 +1601,22 @@ function applyChoices(
       'habilidades',
       `${item?.label ?? pick.feature}: ${pick.value}`
     );
+  }
+
+  if (plan.branch && choices.branch) {
+    if (choices.branch.use === 'archetype') {
+      const feature = choices.branch.feature;
+      next.archetype = {
+        ...(next.archetype ?? {}),
+        features: [...(next.archetype?.features ?? []), feature],
+      };
+      undo.archetypeFeatures.push(feature);
+      names.push(feature);
+      novel(`feat:${feature}`, 'habilidades', feature);
+    } else {
+      addTalent(choices.branch.talentKey);
+    }
+    next.branches.push({ level, use: choices.branch.use });
   }
 
   let stats = snap.playerStats;
@@ -1626,6 +1735,7 @@ function fieldsOf(snap: ISnapshot, extra: Doc = {}): Doc {
     playerStats: snap.playerStats,
     talents: snap.talents,
     talentMilestones: snap.milestones,
+    archetypeOrTalent: snap.branches,
     archetype: snap.archetype ?? undefined,
     'playerSpellcasting.spellRefs': snap.spellRefs,
     featureChoices: snap.featureChoices,

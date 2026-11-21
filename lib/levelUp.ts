@@ -253,7 +253,7 @@ export interface ILevelPlan {
   };
   classTalentSlots: number;
   /** A vaga de ramo (arquétipo ou talento) do nível; `null` = não há. */
-  branch?: IPlanBranch | null;
+  branch: IPlanBranch | null;
   /** O arquétipo que a ficha já tem (as listas podem exigir um). */
   archetypeSlug: string | null;
   /**

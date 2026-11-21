@@ -710,6 +710,129 @@ async function main() {
       );
       assert.equal(earnedLevel(1, (await fresh(id)).experience.current), 1);
     });
+
+    await test('ramo arquétipo ou talento (Guerreiros, nível 5): os dois ramos selam, leem e reabrem', async () => {
+      const klass = await Cls.findOne({ slug: 'guerreiros' })
+        .select('_id archetypes')
+        .lean<{ _id: Types.ObjectId; archetypes: { slug: string }[] }>();
+      assert.ok(klass, 'classe Guerreiros');
+      const { resolveArchetype } =
+        await import('../services/classArchetypes.service');
+      const slotsOf = async (id: string) => {
+        const d = await fresh(id);
+        const out = await resolveArchetype(
+          String(klass._id),
+          d.level,
+          d.archetype as never,
+          undefined,
+          d.archetypeOrTalent as never
+        );
+        return out.archetype?.featureSlots ?? 0;
+      };
+      const arch = klass.archetypes[0].slug;
+      const start = async () => {
+        const id = await create(klass._id, 4, {
+          archetype: { slug: arch, features: [] },
+        });
+        await give(id, 100_000);
+        return id;
+      };
+      const withBranch = (
+        plan: ILevelPlan,
+        branch: NonNullable<ISealChoices['branch']>
+      ): ISealChoices => ({ ...auto(plan), branch });
+
+      // Ramo arquétipo.
+      let id = await start();
+      let plan = await svc.getLevelPlan(id, owner);
+      assert.ok(plan.branch, 'o nível 5 tem o ramo');
+      assert.equal(plan.branch.archetype.ok, true);
+      const feature = plan.branch.archetype.features[0].name;
+      await reject(() => svc.sealLevel(id, auto(plan), owner), 400, 'sem ramo');
+      const before = await slotsOf(id);
+      await svc.sealLevel(
+        id,
+        withBranch(plan, { use: 'archetype', feature }),
+        owner
+      );
+      let doc = await fresh(id);
+      assert.deepEqual(doc.archetypeOrTalent, [{ level: 5, use: 'archetype' }]);
+      assert.ok(
+        (doc.archetype as { features: string[] }).features.includes(feature)
+      );
+      assert.equal(await slotsOf(id), before + 1, 'featureSlots +1');
+
+      // Edição do nível selado passa pelo mesmo caminho.
+      const sealedPlan = await svc.getSealedPlan(id, 5, admin);
+      assert.ok(sealedPlan.branch);
+      await svc.editSealedLevel(
+        id,
+        5,
+        withBranch(sealedPlan, { use: 'archetype', feature }),
+        'teste de edição',
+        admin
+      );
+      doc = await fresh(id);
+      assert.equal(
+        (doc.archetype as { features: string[] }).features.filter(
+          (f) => f === feature
+        ).length,
+        1,
+        'sem duplicar na edição'
+      );
+
+      await svc.reopenLevel(id, 5, 'teste', admin);
+      doc = await fresh(id);
+      assert.deepEqual(doc.archetypeOrTalent ?? [], []);
+      assert.deepEqual((doc.archetype as { features: string[] }).features, []);
+      assert.equal(await slotsOf(id), before, 'featureSlots volta');
+
+      // Ramo talento.
+      id = await start();
+      plan = await svc.getLevelPlan(id, owner);
+      const pick = plan.talentOptions.find((t) => t.ok);
+      assert.ok(pick, 'um talento disponível');
+      await svc.sealLevel(
+        id,
+        withBranch(plan, { use: 'talent', talentKey: pick.key }),
+        owner
+      );
+      doc = await fresh(id);
+      assert.deepEqual(doc.archetypeOrTalent, [{ level: 5, use: 'talent' }]);
+      assert.ok(
+        (doc.talents as { key: string; level: number }[]).some(
+          (t) => t.key === pick.key && t.level === 5
+        )
+      );
+      assert.deepEqual((doc.archetype as { features: string[] }).features, []);
+      await svc.reopenLevel(id, 5, 'teste', admin);
+      doc = await fresh(id);
+      assert.deepEqual(doc.archetypeOrTalent ?? [], []);
+      assert.equal((doc.talents as unknown[]).length, 0);
+    });
+
+    await test('ramo sem arquétipo escolhido: o ramo arquétipo vem travado com o motivo', async () => {
+      const klass = await Cls.findOne({ slug: 'guerreiros' })
+        .select('_id')
+        .lean<{ _id: Types.ObjectId }>();
+      const id = await create(klass!._id, 4);
+      await give(id, 100_000);
+      const plan = await svc.getLevelPlan(id, owner);
+      assert.ok(plan.branch);
+      assert.equal(plan.branch.archetype.ok, false);
+      assert.match(plan.branch.archetype.reason ?? '', /Escolha o arquétipo/);
+      const base = auto(plan);
+      await reject(
+        () =>
+          svc.sealLevel(
+            id,
+            { ...base, branch: { use: 'archetype', feature: 'x' } },
+            owner
+          ),
+        400,
+        'ramo travado'
+      );
+    });
   } finally {
     await cleanup();
   }

@@ -104,6 +104,7 @@ const basePlan = (over: Partial<ILevelPlan> = {}): ILevelPlan => ({
   featureChoices: [],
   archetype: null,
   classTalentSlots: 0,
+  branch: null,
   archetypeSlug: null,
   catalogPicks: [],
   grantPicks: [],
@@ -586,10 +587,211 @@ async function featureChoices() {
   });
 }
 
+async function branchChoices() {
+  console.log('Ramo: habilidade de arquétipo ou talento');
+  const hp = { mode: 'fixed' };
+  const branchPlan = (
+    over: Partial<NonNullable<ILevelPlan['branch']>> = {},
+    plan: Partial<ILevelPlan> = {}
+  ) =>
+    basePlan({
+      talentOptions: [talent('a'), talent('b', true)],
+      branch: {
+        text: 'Habilidade de Arquétipo ou Talento',
+        talentScope: 'any',
+        archetype: {
+          ok: true,
+          slug: 'mestre',
+          name: 'Mestre',
+          features: [
+            { name: 'Golpe', description: '' },
+            { name: 'Defesa', description: '' },
+          ],
+        },
+        ...over,
+      },
+      ...plan,
+    });
+  const ok = (r: unknown) =>
+    assert.ok('choices' in (r as object), JSON.stringify(r));
+  const no = (r: unknown) =>
+    assert.ok('error' in (r as object), JSON.stringify(r));
+
+  await test('ramo faltando ou inválido é recusado', () => {
+    const plan = branchPlan();
+    no(canonicalizeChoices(plan, { hp }, owner));
+    no(canonicalizeChoices(plan, { hp, branch: { use: 'x' } }, owner));
+    no(canonicalizeChoices(plan, { hp, branch: 'archetype' }, owner));
+  });
+  await test('ramo arquétipo: habilidade do pool entra no selo', () => {
+    const r = canonicalizeChoices(
+      branchPlan(),
+      { hp, branch: { use: 'archetype', feature: 'Golpe' } },
+      owner
+    );
+    ok(r);
+    assert.deepEqual((r as { choices: { branch: unknown } }).choices.branch, {
+      use: 'archetype',
+      feature: 'Golpe',
+    });
+  });
+  await test('ramo arquétipo travado: recusa, até para a staff', () => {
+    const plan = branchPlan({
+      archetype: {
+        ok: false,
+        reason: 'Escolha o arquétipo primeiro (nível 3)',
+        slug: null,
+        name: '',
+        features: [],
+      },
+    });
+    const pick = { hp, branch: { use: 'archetype', feature: 'Golpe' } };
+    no(canonicalizeChoices(plan, pick, owner));
+    no(canonicalizeChoices(plan, pick, admin));
+    ok(
+      canonicalizeChoices(
+        plan,
+        { hp, branch: { use: 'talent', talentKey: 'a' } },
+        owner
+      )
+    );
+  });
+  await test('habilidade fora do pool ou repetida na mesma escolha é recusada', () => {
+    const plan = branchPlan();
+    no(
+      canonicalizeChoices(
+        plan,
+        { hp, branch: { use: 'archetype', feature: 'Outra' } },
+        owner
+      )
+    );
+    const withFeature = basePlan({
+      ...branchPlan(),
+      archetype: {
+        pickSlug: false,
+        currentSlug: 'mestre',
+        archetypes: [
+          {
+            slug: 'mestre',
+            name: 'Mestre',
+            description: '',
+            features: [{ name: 'Golpe', description: '' }],
+          },
+        ],
+        featureSlots: 1,
+        taken: [],
+      },
+    });
+    no(
+      canonicalizeChoices(
+        withFeature,
+        {
+          hp,
+          archetypeFeatures: ['Golpe'],
+          branch: { use: 'archetype', feature: 'Golpe' },
+        },
+        owner
+      )
+    );
+  });
+  await test('escopo class recusa talento geral', () => {
+    const plan = branchPlan(
+      { talentScope: 'class' },
+      {
+        talentOptions: [
+          talent('a'),
+          { ...talent('g'), scope: 'general' as unknown as 'class' },
+        ],
+      }
+    );
+    ok(
+      canonicalizeChoices(
+        plan,
+        { hp, branch: { use: 'talent', talentKey: 'a' } },
+        owner
+      )
+    );
+    no(
+      canonicalizeChoices(
+        plan,
+        { hp, branch: { use: 'talent', talentKey: 'g' } },
+        owner
+      )
+    );
+  });
+  await test('talento repetido contra a vaga da classe ou o marco (acumulável passa)', () => {
+    const plan = branchPlan(
+      {},
+      {
+        classTalentSlots: 1,
+        milestone: { text: 'm' },
+      }
+    );
+    const base = {
+      hp,
+      classTalentKeys: ['a'],
+      milestone: { use: 'talent', talentKey: 'b' },
+    };
+    no(
+      canonicalizeChoices(
+        plan,
+        { ...base, branch: { use: 'talent', talentKey: 'a' } },
+        owner
+      )
+    );
+    ok(
+      canonicalizeChoices(
+        plan,
+        { ...base, branch: { use: 'talent', talentKey: 'b' } },
+        owner
+      )
+    );
+    const twice = {
+      hp,
+      classTalentKeys: ['b'],
+      milestone: { use: 'talent', talentKey: 'a' },
+    };
+    no(
+      canonicalizeChoices(
+        plan,
+        { ...twice, branch: { use: 'talent', talentKey: 'a' } },
+        owner
+      )
+    );
+    ok(
+      canonicalizeChoices(
+        plan,
+        { ...twice, branch: { use: 'talent', talentKey: 'b' } },
+        owner
+      )
+    );
+  });
+  await test('talento travado: a staff escolhe, a jogadora não', () => {
+    const locked = { ...talent('a'), ok: false, missing: ['nível 9'] };
+    const plan = branchPlan({}, { talentOptions: [locked] });
+    const pick = { hp, branch: { use: 'talent', talentKey: 'a' } };
+    no(canonicalizeChoices(plan, pick, owner));
+    ok(canonicalizeChoices(plan, pick, admin));
+  });
+  await test('ramo em plano sem ramo é recusado; selo antigo segue válido', () => {
+    no(
+      canonicalizeChoices(
+        basePlan(),
+        { hp, branch: { use: 'talent', talentKey: 'a' } },
+        owner
+      )
+    );
+    const r = canonicalizeChoices(basePlan({ branch: null }), { hp }, owner);
+    ok(r);
+    assert.equal('branch' in (r as { choices: object }).choices, false);
+  });
+}
+
 (async () => {
   await pure();
   await canonical();
   await featureChoices();
+  await branchChoices();
   console.log(`${passed} testes`);
   process.exit(process.exitCode ?? 0);
 })().catch((error) => {
