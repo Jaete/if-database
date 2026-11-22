@@ -206,6 +206,12 @@ export interface IClassCatalog {
   picksPerLevel?: number;
   /** Só aparece para quem escolheu este arquétipo (slug). */
   requiresArchetype?: string;
+  /**
+   * Só vale para quem tem esta habilidade de arquétipo (nome; comparada por
+   * `featureKey`). Habilidades de arquétipo são sorteio de vagas: ter o
+   * arquétipo não garante tê-la.
+   */
+  requiresFeature?: string;
   /** Aceita um item de texto livre além dos da lista ("Outro tipo de Atuação"). */
   freeTextLabel?: string;
 }

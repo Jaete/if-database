@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { modifierOf } from '@/lib/stats';
 import { sheetSounds } from '@/lib/sheetSounds';
+import { featureKey } from '@/db/l10n/classes';
 import {
   ATTRIBUTE_KEYS,
   hpGainOf,
@@ -68,13 +69,33 @@ const archetypeNow = (plan: ILevelPlan, d: IDraft | null) =>
     ? (d?.archetypeSlug ?? null)
     : (plan.archetypeSlug ?? plan.archetype?.currentSlug ?? null);
 
-/** As listas de escolha com escolhas a fazer (as que exigem arquétipo só com ele). */
-export const activeCatalogs = (plan: ILevelPlan, d: IDraft | null) =>
-  plan.catalogPicks.filter(
+/** As habilidades de arquétipo que valem agora: as da ficha, as deste nível e o ramo. */
+const featuresNow = (plan: ILevelPlan, d: IDraft | null) =>
+  new Set(
+    [
+      ...plan.archetypeFeaturesOwned,
+      ...(d?.archetypeFeatures ?? []),
+      ...(d?.branchUse === 'archetype' && d.branchFeature
+        ? [d.branchFeature]
+        : []),
+    ].map(featureKey)
+  );
+
+/**
+ * As listas de escolha com escolhas a fazer (as que exigem arquétipo ou
+ * habilidade de arquétipo só com eles). Mudar o arquétipo, a habilidade ou o
+ * ramo tira a lista daqui, e as escolhas dela deixam de valer (o payload e o
+ * resumo só leem as listas ativas).
+ */
+export const activeCatalogs = (plan: ILevelPlan, d: IDraft | null) => {
+  const feats = featuresNow(plan, d);
+  return plan.catalogPicks.filter(
     (c) =>
       c.need > 0 &&
-      (!c.requiresArchetype || c.requiresArchetype === archetypeNow(plan, d))
+      (!c.requiresArchetype || c.requiresArchetype === archetypeNow(plan, d)) &&
+      (!c.requiresFeature || feats.has(featureKey(c.requiresFeature)))
   );
+};
 
 export function stepsOf(plan: ILevelPlan, d: IDraft | null = null): IStep[] {
   const steps: IStep[] = [{ id: 'ganhos', title: 'Ganhos', required: false }];

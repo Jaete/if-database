@@ -106,6 +106,7 @@ const basePlan = (over: Partial<ILevelPlan> = {}): ILevelPlan => ({
   classTalentSlots: 0,
   branch: null,
   archetypeSlug: null,
+  archetypeFeaturesOwned: [],
   catalogPicks: [],
   grantPicks: [],
   featurePicks: [],
@@ -787,11 +788,156 @@ async function branchChoices() {
   });
 }
 
+async function featureGatedCatalog() {
+  console.log('Lista que exige habilidade de arquétipo');
+  const hp = { mode: 'fixed' };
+  const list = (
+    requiresFeature?: string
+  ): ILevelPlan['catalogPicks'][number] => ({
+    slug: 'arvores',
+    name: 'Árvores',
+    description: '',
+    need: 1,
+    needStaff: 1,
+    options: [
+      { name: 'Raiz', description: '', requirement: '', ok: true, missing: [] },
+    ],
+    taken: [],
+    ...(requiresFeature ? { requiresFeature } : {}),
+  });
+  const pick = { hp, catalogPicks: [{ catalog: 'arvores', item: 'Raiz' }] };
+  const ok = (r: unknown) =>
+    assert.ok('choices' in (r as object), JSON.stringify(r));
+  const no = (r: unknown) =>
+    assert.ok('error' in (r as object), JSON.stringify(r));
+  const archPlan = (over: Partial<ILevelPlan> = {}) =>
+    basePlan({
+      catalogPicks: [list('Árvores de Talento')],
+      archetype: {
+        pickSlug: false,
+        currentSlug: 'q',
+        archetypes: [
+          {
+            slug: 'q',
+            name: 'Q',
+            description: '',
+            features: [
+              { name: 'Árvores de Talento', description: '' },
+              { name: 'Outra', description: '' },
+            ],
+          },
+        ],
+        featureSlots: 1,
+        taken: [],
+      },
+      ...over,
+    });
+
+  await test('sem a habilidade a lista é pulada: escolha de item é recusada', () => {
+    const plan = archPlan();
+    ok(canonicalizeChoices(plan, { hp, archetypeFeatures: ['Outra'] }, owner));
+    no(
+      canonicalizeChoices(
+        plan,
+        { ...pick, archetypeFeatures: ['Outra'] },
+        owner
+      )
+    );
+    no(
+      canonicalizeChoices(
+        plan,
+        { ...pick, archetypeFeatures: ['Outra'] },
+        admin
+      )
+    );
+  });
+  await test('habilidade escolhida no mesmo selo ativa a lista', () => {
+    const plan = archPlan();
+    ok(
+      canonicalizeChoices(
+        plan,
+        { ...pick, archetypeFeatures: ['Árvores de Talento'] },
+        owner
+      )
+    );
+    no(
+      canonicalizeChoices(
+        plan,
+        { hp, archetypeFeatures: ['Árvores de Talento'] },
+        owner
+      )
+    );
+  });
+  await test('habilidade já possuída ativa a lista (comparada por featureKey)', () => {
+    const plan = basePlan({
+      catalogPicks: [list('Árvores de Talento')],
+      archetypeFeaturesOwned: ['arvores de talento'],
+    });
+    ok(canonicalizeChoices(plan, pick, owner));
+    no(canonicalizeChoices(plan, { hp }, owner));
+  });
+  await test('o ramo "habilidade de arquétipo" ativa a lista', () => {
+    const branch = {
+      text: 'Habilidade de Arquétipo ou Talento',
+      talentScope: 'any' as const,
+      archetype: {
+        ok: true,
+        slug: 'q',
+        name: 'Q',
+        features: [{ name: 'Árvores de Talento', description: '' }],
+      },
+    };
+    const plan = basePlan({
+      catalogPicks: [list('Árvores de Talento')],
+      talentOptions: [talent('a')],
+      branch,
+    });
+    ok(
+      canonicalizeChoices(
+        plan,
+        {
+          ...pick,
+          branch: { use: 'archetype', feature: 'Árvores de Talento' },
+        },
+        owner
+      )
+    );
+    no(
+      canonicalizeChoices(
+        plan,
+        { hp, branch: { use: 'archetype', feature: 'Árvores de Talento' } },
+        owner
+      )
+    );
+    // Escolher o talento no ramo não ativa a lista.
+    ok(
+      canonicalizeChoices(
+        plan,
+        { hp, branch: { use: 'talent', talentKey: 'a' } },
+        owner
+      )
+    );
+    no(
+      canonicalizeChoices(
+        plan,
+        { ...pick, branch: { use: 'talent', talentKey: 'a' } },
+        owner
+      )
+    );
+  });
+  await test('lista sem requiresFeature continua igual', () => {
+    const plan = basePlan({ catalogPicks: [list()] });
+    ok(canonicalizeChoices(plan, pick, owner));
+    no(canonicalizeChoices(plan, { hp }, owner));
+  });
+}
+
 (async () => {
   await pure();
   await canonical();
   await featureChoices();
   await branchChoices();
+  await featureGatedCatalog();
   console.log(`${passed} testes`);
   process.exit(process.exitCode ?? 0);
 })().catch((error) => {

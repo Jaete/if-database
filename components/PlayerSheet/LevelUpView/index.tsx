@@ -27,6 +27,7 @@ import TalentStep from './TalentStep';
 import LevelUpViewHandles from './handles';
 import {
   buildChoices,
+  activeCatalogs,
   conModOf,
   hpGainFor,
   pointsSum,
@@ -264,7 +265,7 @@ const LevelUpInner = ({ plan }: IInnerProps) => {
         out.push({ text: stepDesc('marco'), kind: 'atributos' });
       }
     }
-    for (const c of plan.catalogPicks) {
+    for (const c of activeCatalogs(plan, draft)) {
       (draft.catalogPicks[c.slug] ?? []).forEach((item) =>
         out.push({ text: item, kind: c.name })
       );

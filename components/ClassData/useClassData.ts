@@ -44,6 +44,7 @@ function catalogPickFields(values: Record<string, string>) {
     pickLevels: levels.length > 0 ? levels : undefined,
     picksPerLevel: per > 1 ? per : undefined,
     requiresArchetype: values.requiresArchetype?.trim() || undefined,
+    requiresFeature: values.requiresFeature?.trim() || undefined,
     freeTextLabel: values.freeTextLabel?.trim() || undefined,
   };
 }

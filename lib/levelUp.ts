@@ -172,6 +172,8 @@ export interface IPlanCatalog {
   options: IPlanCatalogOption[];
   /** Só vale para quem tem este arquétipo (slug). */
   requiresArchetype?: string;
+  /** Só vale para quem tem esta habilidade de arquétipo (nome). */
+  requiresFeature?: string;
   /** A lista aceita um item de texto livre com este rótulo. */
   freeTextLabel?: string;
   /** O que a ficha já escolheu nesta lista (os de texto livre não se repetem). */
@@ -256,6 +258,8 @@ export interface ILevelPlan {
   branch: IPlanBranch | null;
   /** O arquétipo que a ficha já tem (as listas podem exigir um). */
   archetypeSlug: string | null;
+  /** As habilidades de arquétipo que a ficha já tem ANTES deste nível. */
+  archetypeFeaturesOwned: string[];
   /**
    * As listas de escolha da classe com escolhas neste nível ("Técnicas de
    * Investida"): `need` itens, fora os já escolhidos antes.

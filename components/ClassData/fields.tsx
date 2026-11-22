@@ -394,6 +394,13 @@ export function catalogFields(catalog?: IClassCatalog, kind?: CatalogKind) {
             placeholder: 'ex.: monge-selvagem',
           },
           {
+            name: 'requiresFeature',
+            label: 'Só com a habilidade de arquétipo (nome)',
+            required: false,
+            initialValue: catalog?.requiresFeature ?? '',
+            placeholder: 'ex.: Árvores de Talento',
+          },
+          {
             name: 'freeTextLabel',
             label: 'Item de texto livre (rótulo)',
             required: false,

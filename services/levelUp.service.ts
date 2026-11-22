@@ -841,6 +841,9 @@ async function buildPlanFor(
         ...(catalog.requiresArchetype
           ? { requiresArchetype: catalog.requiresArchetype }
           : {}),
+        ...(catalog.requiresFeature
+          ? { requiresFeature: catalog.requiresFeature }
+          : {}),
         ...(catalog.freeTextLabel
           ? { freeTextLabel: catalog.freeTextLabel }
           : {}),
@@ -926,6 +929,7 @@ async function buildPlanFor(
     classTalentSlots,
     branch,
     archetypeSlug: snap.archetype?.slug ?? null,
+    archetypeFeaturesOwned: [...(snap.archetype?.features ?? [])],
     catalogPicks,
     grantPicks,
     featurePicks,
@@ -1293,8 +1297,22 @@ export function canonicalizeChoices(
     archetypeSlug ?? plan.archetypeSlug ?? plan.archetype?.currentSlug ?? null;
   const rawPicks = asArray<unknown>(c.catalogPicks).filter(isRecord);
   const catalogPicks: { catalog: string; item: string }[] = [];
+  // A habilidade que a lista exige: já possuída, escolhida neste selo ou o
+  // ramo "habilidade de arquétipo".
+  const featuresNow = new Set(
+    [
+      ...plan.archetypeFeaturesOwned,
+      ...archetypeFeatures,
+      ...(branch?.use === 'archetype' ? [branch.feature] : []),
+    ].map(featureKey)
+  );
   for (const cat of plan.catalogPicks) {
     if (cat.requiresArchetype && cat.requiresArchetype !== archetypeNow)
+      continue;
+    if (
+      cat.requiresFeature &&
+      !featuresNow.has(featureKey(cat.requiresFeature))
+    )
       continue;
     const mine = rawPicks.filter((p) => p.catalog === cat.slug);
     const needed = actor.isStaff ? cat.needStaff : cat.need;
