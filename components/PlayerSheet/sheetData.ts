@@ -329,6 +329,8 @@ export interface ITalentProgress {
   /** Marcos gerais já gastos em atributos. */
   attributeCount: number;
   taken: number;
+  /** Talentos escolhidos numa lista de classe: contam como escolhidos, sem vaga. */
+  listed: number;
   /** Mais talentos do que marcos: bônus de classe, decisão do mestre. */
   over: boolean;
 }
@@ -442,6 +444,7 @@ export const talentProgress = (
       (n) => n.kind === 'class' || (n.kind === 'branch' && n.scope === 'class')
     ).length,
     taken,
+    listed: talents.filter((t) => t.source === 'list').length,
     over: taken > upTo.length,
   };
 };

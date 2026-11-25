@@ -125,6 +125,11 @@ const LevelUpInner = ({ plan }: IInnerProps) => {
 
   const hpGain = hpGainFor(plan, draft);
 
+  const archetypeName = (slug?: string | null) =>
+    slug
+      ? (plan.archetype?.archetypes.find((a) => a.slug === slug)?.name ?? slug)
+      : '';
+
   const stepDesc = (id: StepId): string => {
     switch (id) {
       case 'ganhos':
@@ -134,8 +139,7 @@ const LevelUpInner = ({ plan }: IInnerProps) => {
       case 'arquetipo':
         return (
           draft.archetypeFeatures.join(', ') ||
-          draft.archetypeSlug ||
-          plan.archetype?.currentSlug ||
+          archetypeName(draft.archetypeSlug ?? plan.archetype?.currentSlug) ||
           'Escolher'
         );
       case 'ramo':

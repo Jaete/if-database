@@ -166,7 +166,14 @@ const ReviewStep = ({ plan, draft, onGo }: IProps) => {
               'Arquétipo',
               stepDone(plan, draft, 'arquetipo')
                 ? [
-                    draft.archetypeSlug ?? plan.archetype.currentSlug,
+                    (() => {
+                      const slug =
+                        draft.archetypeSlug ?? plan.archetype.currentSlug;
+                      return (
+                        plan.archetype.archetypes.find((x) => x.slug === slug)
+                          ?.name ?? slug
+                      );
+                    })(),
                     ...draft.archetypeFeatures,
                   ]
                     .filter(Boolean)

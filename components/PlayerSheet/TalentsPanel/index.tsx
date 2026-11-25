@@ -69,7 +69,7 @@ const TalentsPanel = () => {
     pendingGrants.filter(isOpenGrant).map((g) => g.id),
     picks.canAnswer
   );
-  const { nodes, reached, taken, over } = progress;
+  const { nodes, reached, taken, over, listed } = progress;
   const firstOpen = nodes.find((n) => n.state === 'open');
   const actionable = nodes.filter(
     (n) =>
@@ -232,7 +232,8 @@ const TalentsPanel = () => {
           >
             {over
               ? `${taken} escolhidos para ${reached} marcos: confira com o mestre`
-              : `${taken} ${taken === 1 ? 'escolhido' : 'escolhidos'}`}
+              : `${taken + listed} ${taken + listed === 1 ? 'escolhido' : 'escolhidos'}`}
+            {listed > 0 && ` · ${listed} de lista, fora das vagas`}
             {granted.length > 0 &&
               ` · ${granted.length} ${granted.length === 1 ? 'concedido' : 'concedidos'}, fora das vagas`}
           </span>
@@ -265,7 +266,7 @@ const TalentsPanel = () => {
           >
             <span
               className={handles.sheetCaption}
-            >{`Escolhidos · ${taken}`}</span>
+            >{`Escolhidos · ${taken + listed}`}</span>
 
             {groups.map((group) => (
               <Row
@@ -422,6 +423,7 @@ const Row = ({
   const handles = useCssHandles(TalentsPanelHandles);
   const { talent, picks } = group;
   const many = picks.length > 1;
+  const fromList = talent.source === 'list';
   const needs = requiredLevel(talent.prerequisites, className);
   const levels = Array.from({ length: Math.max(1, level) }, (_, i) => i + 1);
 
@@ -481,12 +483,12 @@ const Row = ({
         <span className={handles.sheetTalentTags}>
           <span
             className={`${handles.sheetTalentScope}${
-              talent.scope === 'class'
+              talent.scope === 'class' || fromList
                 ? ` ${applyModifiers(handles.sheetTalentScope, 'class')}`
                 : ''
             }`}
           >
-            {talent.scope === 'class' ? 'classe' : 'geral'}
+            {fromList ? 'lista' : talent.scope === 'class' ? 'classe' : 'geral'}
           </span>
           <span>
             {talent.scope === 'class'

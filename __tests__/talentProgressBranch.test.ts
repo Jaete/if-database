@@ -129,6 +129,7 @@ test('talento de lista não ocupa o nó de classe nem liga over', () => {
   const p = talentProgress(slots({ classOnly: [10] }), [fromList(10)], 10);
   assert.equal(stateAt(p, 10), 'open');
   assert.equal(p.taken, 0);
+  assert.equal(p.listed, 1);
   assert.equal(p.over, false);
 });
 
@@ -142,6 +143,7 @@ test('talento de classe real do mesmo nível ocupa o nó, com o de lista ao lado
   assert.equal(stateAt(p, 10), 'used');
   assert.equal(p.nodes[0].talent, real);
   assert.equal(p.taken, 1);
+  assert.equal(p.listed, 1);
   assert.equal(p.over, false);
 });
 
