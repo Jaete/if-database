@@ -116,5 +116,44 @@ test('arquétipo não consome talento', () => {
   assert.equal(p.over, true);
 });
 
+const fromList = (level: number): ICitizenTalent =>
+  ({
+    key: `lista${level}`,
+    name: 'L',
+    level,
+    scope: 'class',
+    source: 'list',
+  }) as ICitizenTalent;
+
+test('talento de lista não ocupa o nó de classe nem liga over', () => {
+  const p = talentProgress(slots({ classOnly: [10] }), [fromList(10)], 10);
+  assert.equal(stateAt(p, 10), 'open');
+  assert.equal(p.taken, 0);
+  assert.equal(p.over, false);
+});
+
+test('talento de classe real do mesmo nível ocupa o nó, com o de lista ao lado', () => {
+  const real = talent(10, 'class');
+  const p = talentProgress(
+    slots({ classOnly: [10] }),
+    [fromList(10), real],
+    10
+  );
+  assert.equal(stateAt(p, 10), 'used');
+  assert.equal(p.nodes[0].talent, real);
+  assert.equal(p.taken, 1);
+  assert.equal(p.over, false);
+});
+
+test('sem a marca o talento ocupa o nó como antes', () => {
+  const p = talentProgress(
+    slots({ classOnly: [10] }),
+    [talent(10, 'class')],
+    10
+  );
+  assert.equal(stateAt(p, 10), 'used');
+  assert.equal(p.taken, 1);
+});
+
 if (failed) process.exit(1);
 console.log('talentProgress branch ok');

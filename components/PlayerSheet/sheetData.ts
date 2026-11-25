@@ -386,8 +386,9 @@ export const talentProgress = (
       };
     });
 
-  // O talento racial (concedido na criação) não ocupa vaga de marco.
-  const own = talents.filter((t) => t.source !== 'race');
+  // Talento racial (concedido na criação) e talento de lista não ocupam vaga
+  // de marco, de classe nem de ramo.
+  const own = talents.filter((t) => !t.source);
   const byLevel = [...own].sort((a, b) => a.level - b.level);
   for (const talent of byLevel) {
     const wanted: ITalentNode['kind'][] =
