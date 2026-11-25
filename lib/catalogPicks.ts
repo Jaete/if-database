@@ -84,6 +84,7 @@ export interface ICatalogPickConfig {
   picksPerLevel?: number;
   requiresArchetype?: string;
   requiresFeature?: string;
+  orTalent?: 'class' | 'any';
 }
 
 /** O cronograma que vale: a correção da lista, ou a leitura do texto. */

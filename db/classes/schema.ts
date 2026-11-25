@@ -172,6 +172,7 @@ const CatalogSchema = new Schema<IClassCatalog>(
     picksPerLevel: Number,
     requiresArchetype: String,
     requiresFeature: String,
+    orTalent: String,
     freeTextLabel: String,
   },
   { _id: false }

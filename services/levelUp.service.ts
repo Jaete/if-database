@@ -376,7 +376,12 @@ interface ISnapshot {
     | undefined
   >;
   combat: Doc;
-  talents: { key: string; level: number; name: string; source?: 'race' }[];
+  talents: {
+    key: string;
+    level: number;
+    name: string;
+    source?: 'race' | 'list';
+  }[];
   milestones: { level: number; use: string }[];
   /** O ramo escolhido em cada nível "Habilidade de Arquétipo ou Talento". */
   branches: IArchetypeBranch[];
@@ -408,8 +413,10 @@ function snapshotOf(p: IPlayerDoc): ISnapshot {
       key: String(t.key),
       level: Number(t.level),
       name: String(t.name),
-      // O talento racial segue racial quando o selo regrava a lista.
-      ...(t.source === 'race' ? { source: 'race' as const } : {}),
+      // Racial e talento de lista mantêm a origem quando o selo regrava a lista.
+      ...(t.source === 'race' || t.source === 'list'
+        ? { source: t.source }
+        : {}),
     })),
     milestones: asArray<ISnapshot['milestones'][number]>(p.talentMilestones),
     branches: asArray<IArchetypeBranch>(p.archetypeOrTalent),
@@ -590,7 +597,11 @@ async function buildPlanFor(
   const classTalentSlots = schedule.classOnly.filter((l) => l === level).length;
   const hasMilestone = schedule.general.includes(level);
   const talentOptions: IPlanTalent[] = [];
-  if (classTalentSlots > 0 || hasMilestone || branchCell) {
+  // Uma lista devida que aceita talento na vaga também precisa das opções.
+  const listTakesTalent = (klass.catalogs ?? []).some(
+    (c) => c.orTalent && picksDueAt(c, level) > 0
+  );
+  if (classTalentSlots > 0 || hasMilestone || branchCell || listTakesTalent) {
     const options = await getTalentOptions(String(klass._id));
     const taken = new Map<string, number>();
     for (const t of snap.talents) taken.set(t.key, (taken.get(t.key) ?? 0) + 1);
@@ -797,6 +808,13 @@ async function buildPlanFor(
     const names = classNameVariants(klass.name, klass.aliases);
     for (const catalog of dueCatalogs) {
       const due = picksDueAt(catalog, level);
+      // Talentos que a vaga também aceita: os da classe (ou todos, 'any').
+      const talentPool = catalog.orTalent
+        ? talentOptions.filter(
+            (t) => catalog.orTalent === 'any' || t.scope === 'class'
+          )
+        : [];
+      const talentsFree = talentPool.filter((t) => t.ok).length;
       const options = (catalog.items ?? [])
         .filter((i) => !taken.has(`${catalog.slug}|${i.name}`))
         .map((i) => {
@@ -831,9 +849,16 @@ async function buildPlanFor(
         // escolher. Item travado não conta: o jogador nunca fica preso.
         need: catalog.freeTextLabel
           ? due
-          : Math.min(due, options.filter((o) => o.ok).length),
+          : Math.min(due, options.filter((o) => o.ok).length + talentsFree),
         // A staff pode tudo: o item travado conta para ela.
-        needStaff: catalog.freeTextLabel ? due : Math.min(due, options.length),
+        needStaff: catalog.freeTextLabel
+          ? due
+          : Math.min(
+              due,
+              options.length +
+                talentPool.filter((t) => !t.missing.includes('já escolhido'))
+                  .length
+            ),
         options,
         taken: snap.catalogPicks
           .filter((p) => p.catalog === catalog.slug)
@@ -847,6 +872,7 @@ async function buildPlanFor(
         ...(catalog.freeTextLabel
           ? { freeTextLabel: catalog.freeTextLabel }
           : {}),
+        ...(catalog.orTalent ? { orTalent: catalog.orTalent } : {}),
       });
     }
   }
@@ -1297,6 +1323,14 @@ export function canonicalizeChoices(
     archetypeSlug ?? plan.archetypeSlug ?? plan.archetype?.currentSlug ?? null;
   const rawPicks = asArray<unknown>(c.catalogPicks).filter(isRecord);
   const catalogPicks: { catalog: string; item: string }[] = [];
+  const rawCatTalents = asArray<unknown>(c.catalogTalents).filter(isRecord);
+  const catalogTalents: { catalog: string; talentKey: string }[] = [];
+  // Talentos já levados por classKeys, marco, ramo ou outra lista neste selo.
+  const sealTalents = new Set<string>([
+    ...(classKeys as string[]),
+    ...(milestone?.use === 'talent' ? [milestone.talentKey] : []),
+    ...(branch?.use === 'talent' ? [branch.talentKey] : []),
+  ]);
   // A habilidade que a lista exige: já possuída, escolhida neste selo ou o
   // ramo "habilidade de arquétipo".
   const featuresNow = new Set(
@@ -1315,9 +1349,27 @@ export function canonicalizeChoices(
     )
       continue;
     const mine = rawPicks.filter((p) => p.catalog === cat.slug);
+    const mineTalents = cat.orTalent
+      ? rawCatTalents.filter((p) => p.catalog === cat.slug)
+      : [];
     const needed = actor.isStaff ? cat.needStaff : cat.need;
-    if (mine.length !== needed) {
+    if (mine.length + mineTalents.length !== needed) {
       return bad(`Escolha ${needed} em "${cat.name}".`);
+    }
+    for (const p of mineTalents) {
+      const t = plan.talentOptions.find((x) => x.key === p.talentKey);
+      if (
+        !t ||
+        !pickable(t) ||
+        (cat.orTalent !== 'any' && t.scope !== 'class') ||
+        (sealTalents.has(t.key) && !t.stackable)
+      ) {
+        return bad(
+          `"${cat.name}": talento inválido, repetido ou com requisito pendente.`
+        );
+      }
+      sealTalents.add(t.key);
+      catalogTalents.push({ catalog: cat.slug, talentKey: t.key });
     }
     const seen = new Set<string>();
     // O texto livre não se repete entre níveis: compara sem caixa nem espaços.
@@ -1364,6 +1416,9 @@ export function canonicalizeChoices(
     )
   ) {
     return bad('Há uma escolha de lista que este nível não pede.');
+  }
+  if (rawCatTalents.length !== catalogTalents.length) {
+    return bad('Há um talento de lista que este nível não pede.');
   }
 
   // Concessões de talento com escolha: `need` nomes da lista da própria
@@ -1445,6 +1500,7 @@ export function canonicalizeChoices(
       spellIds,
       cantripIds,
       ...(catalogPicks.length ? { catalogPicks } : {}),
+      ...(catalogTalents.length ? { catalogTalents } : {}),
       ...(grantPicks.length ? { grantPicks } : {}),
       ...(featurePicks.length ? { featurePicks } : {}),
       hp: hpChoice,
@@ -1589,19 +1645,29 @@ function applyChoices(
     }
   }
 
-  const addTalent = (key: string) => {
+  const addTalent = (key: string, source?: 'list') => {
     const t = plan.talentOptions.find((x) => x.key === key)!;
-    next.talents.push({ key, level, name: t.name });
+    next.talents.push({
+      key,
+      level,
+      name: t.name,
+      ...(source ? { source } : {}),
+    });
     undo.talentKeys.push(key);
     names.push(t.name);
     novel(`tal:${key}`, 'talentos', t.name);
   };
-  choices.classTalentKeys.forEach(addTalent);
+  choices.classTalentKeys.forEach((key) => addTalent(key));
 
   for (const pick of choices.catalogPicks ?? []) {
     next.catalogPicks.push({ ...pick, level });
     names.push(pick.item);
     novel(`cat:${pick.catalog}:${pick.item}`, 'habilidades', pick.item);
+  }
+
+  // O talento de uma lista é um talento comum da ficha (sem `catalogPicks`).
+  for (const pick of choices.catalogTalents ?? []) {
+    addTalent(pick.talentKey, 'list');
   }
 
   for (const pick of choices.grantPicks ?? []) {

@@ -82,6 +82,8 @@ interface IListSpec {
   feature: string;
   catalog: { name: string; slug: string; description: string };
   requiresFeature: string;
+  /** Cada vaga aceita também um talento (da classe). */
+  orTalent?: 'class' | 'any';
   names: string[];
   /** Requisito curado por nome; o que não está aqui não tem requisito. */
   requirements: Record<string, string>;
@@ -158,6 +160,7 @@ const SPECS: IListSpec[] = [
         'A partir do 10º nível, o cavaleiro de Plutão adquire uma arcana cavalheiresca. Ele recebe uma arcana adicional a cada dois níveis de cavaleiro após o 10º. Não pode escolher a mesma arcana mais de uma vez.',
     },
     requiresFeature: 'Arcana Cavalheiresca',
+    orTalent: 'class',
     names: [
       'Reversão Arcana',
       'Golpe Dissipador',
@@ -216,6 +219,7 @@ const project = (c: Partial<IClassCatalog> | undefined) =>
         description: c.description,
         requiresArchetype: c.requiresArchetype,
         requiresFeature: c.requiresFeature,
+        orTalent: c.orTalent,
         items: (c.items ?? []).map((i) => ({
           name: i.name,
           description: i.description,
@@ -315,6 +319,7 @@ async function main() {
       description: spec.catalog.description,
       requiresArchetype: spec.archetype,
       requiresFeature: spec.requiresFeature,
+      orTalent: spec.orTalent,
       items,
     };
     if (project(existing) === project(desired as Partial<IClassCatalog>)) {
@@ -514,6 +519,8 @@ async function main() {
         log(
           `ERRO: "requiresFeature" sumiu de "${spec.catalog.name}" (o schema não tem o campo?).`
         );
+      } else if (c.orTalent !== spec.orTalent) {
+        log(`ERRO: "orTalent" não ficou em "${spec.catalog.name}".`);
       } else log(`Conferido no banco: "${c.name}" com requiresFeature.`);
     }
     log('\nGravado.');

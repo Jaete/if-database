@@ -401,6 +401,14 @@ export function catalogFields(catalog?: IClassCatalog, kind?: CatalogKind) {
             placeholder: 'ex.: Árvores de Talento',
           },
           {
+            name: 'orTalent',
+            label:
+              'Aceita talento na vaga (classe / qualquer — vazio = só item)',
+            required: false,
+            initialValue: catalog?.orTalent ?? '',
+            placeholder: 'ex.: classe',
+          },
+          {
             name: 'freeTextLabel',
             label: 'Item de texto livre (rótulo)',
             required: false,

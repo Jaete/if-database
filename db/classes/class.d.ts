@@ -212,6 +212,12 @@ export interface IClassCatalog {
    * arquétipo não garante tê-la.
    */
   requiresFeature?: string;
+  /**
+   * Cada vaga aceita um item da lista OU um talento: 'class' = só os talentos
+   * da própria classe, 'any' = da classe ou gerais. O talento entra na ficha
+   * como talento comum e não consome vaga de talento de classe/marco.
+   */
+  orTalent?: 'class' | 'any';
   /** Aceita um item de texto livre além dos da lista ("Outro tipo de Atuação"). */
   freeTextLabel?: string;
 }

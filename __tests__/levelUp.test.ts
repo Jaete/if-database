@@ -932,12 +932,239 @@ async function featureGatedCatalog() {
   });
 }
 
+async function orTalentCatalog() {
+  console.log('Lista que aceita um talento na vaga');
+  const hp = { mode: 'fixed' };
+  const list = (
+    over: Partial<ILevelPlan['catalogPicks'][number]> = {}
+  ): ILevelPlan['catalogPicks'][number] => ({
+    slug: 'arcanas',
+    name: 'Arcanas',
+    description: '',
+    need: 2,
+    needStaff: 2,
+    options: ['Raiz', 'Galho'].map((name) => ({
+      name,
+      description: '',
+      requirement: '',
+      ok: true,
+      missing: [],
+    })),
+    taken: [],
+    orTalent: 'class',
+    ...over,
+  });
+  const locked = {
+    ...talent('trava'),
+    ok: false,
+    missing: ['Cavaleiro 12'],
+  };
+  const geral = { ...talent('geral'), scope: 'general' as const };
+  const mk = (over: Partial<ILevelPlan> = {}) =>
+    basePlan({
+      catalogPicks: [list()],
+      talentOptions: [talent('a'), talent('b'), locked, geral],
+      ...over,
+    });
+  const item = (i: string, catalog = 'arcanas') => ({ catalog, item: i });
+  const tal = (k: string, catalog = 'arcanas') => ({ catalog, talentKey: k });
+  const ok = (r: unknown) =>
+    assert.ok('choices' in (r as object), JSON.stringify(r));
+  const no = (r: unknown) =>
+    assert.ok('error' in (r as object), JSON.stringify(r));
+
+  await test('cada vaga: um item OU um talento; a soma é o need', () => {
+    const plan = mk();
+    ok(
+      canonicalizeChoices(
+        plan,
+        { hp, catalogPicks: [item('Raiz'), item('Galho')] },
+        owner
+      )
+    );
+    ok(
+      canonicalizeChoices(
+        plan,
+        { hp, catalogPicks: [item('Raiz')], catalogTalents: [tal('a')] },
+        owner
+      )
+    );
+    const r = canonicalizeChoices(
+      plan,
+      { hp, catalogTalents: [tal('a'), tal('b')] },
+      owner
+    ) as { choices: { catalogTalents: unknown; catalogPicks?: unknown } };
+    assert.deepEqual(r.choices.catalogTalents, [tal('a'), tal('b')]);
+    assert.equal(r.choices.catalogPicks, undefined);
+    no(canonicalizeChoices(plan, { hp, catalogTalents: [tal('a')] }, owner));
+    no(
+      canonicalizeChoices(
+        plan,
+        {
+          hp,
+          catalogPicks: [item('Raiz')],
+          catalogTalents: [tal('a'), tal('b')],
+        },
+        owner
+      )
+    );
+  });
+  await test('talento travado, geral (scope class) ou inexistente: recusado', () => {
+    const plan = mk();
+    const base = { hp, catalogPicks: [item('Raiz')] };
+    no(
+      canonicalizeChoices(
+        plan,
+        { ...base, catalogTalents: [tal('trava')] },
+        owner
+      )
+    );
+    no(
+      canonicalizeChoices(
+        plan,
+        { ...base, catalogTalents: [tal('geral')] },
+        owner
+      )
+    );
+    no(
+      canonicalizeChoices(plan, { ...base, catalogTalents: [tal('zz')] }, owner)
+    );
+  });
+  await test('talento travado: a staff pode; "any" aceita o geral', () => {
+    ok(
+      canonicalizeChoices(
+        mk(),
+        { hp, catalogPicks: [item('Raiz')], catalogTalents: [tal('trava')] },
+        admin
+      )
+    );
+    ok(
+      canonicalizeChoices(
+        mk({ catalogPicks: [list({ orTalent: 'any' })] }),
+        { hp, catalogPicks: [item('Raiz')], catalogTalents: [tal('geral')] },
+        owner
+      )
+    );
+  });
+  await test('repetição: talento da lista não repete classKeys, marco, ramo nem outra lista', () => {
+    const one = { catalogPicks: [item('Raiz')] };
+    const classPlan = mk({ classTalentSlots: 1 });
+    ok(
+      canonicalizeChoices(
+        classPlan,
+        { hp, classTalentKeys: ['b'], ...one, catalogTalents: [tal('a')] },
+        owner
+      )
+    );
+    no(
+      canonicalizeChoices(
+        classPlan,
+        { hp, classTalentKeys: ['a'], ...one, catalogTalents: [tal('a')] },
+        owner
+      )
+    );
+    no(
+      canonicalizeChoices(
+        mk({ milestone: { text: 'm' } }),
+        {
+          hp,
+          milestone: { use: 'talent', talentKey: 'a' },
+          ...one,
+          catalogTalents: [tal('a')],
+        },
+        owner
+      )
+    );
+    no(
+      canonicalizeChoices(
+        mk({
+          branch: {
+            text: 'x',
+            talentScope: 'any',
+            archetype: { ok: false, slug: null, name: '', features: [] },
+          },
+        }),
+        {
+          hp,
+          branch: { use: 'talent', talentKey: 'a' },
+          ...one,
+          catalogTalents: [tal('a')],
+        },
+        owner
+      )
+    );
+    const two = mk({
+      catalogPicks: [
+        list({ need: 1, needStaff: 1 }),
+        list({ slug: 'outra', name: 'Outra', need: 1, needStaff: 1 }),
+      ],
+    });
+    ok(
+      canonicalizeChoices(
+        two,
+        { hp, catalogTalents: [tal('a'), tal('b', 'outra')] },
+        owner
+      )
+    );
+    no(
+      canonicalizeChoices(
+        two,
+        { hp, catalogTalents: [tal('a'), tal('a', 'outra')] },
+        owner
+      )
+    );
+    const stack = mk({
+      talentOptions: [talent('s', true)],
+      catalogPicks: [
+        list({ need: 1, needStaff: 1 }),
+        list({ slug: 'outra', name: 'Outra', need: 1, needStaff: 1 }),
+      ],
+    });
+    ok(
+      canonicalizeChoices(
+        stack,
+        { hp, catalogTalents: [tal('s'), tal('s', 'outra')] },
+        owner
+      )
+    );
+  });
+  await test('catalogTalents em lista sem orTalent ou inativa: recusado', () => {
+    const plain = mk({ catalogPicks: [list({ orTalent: undefined })] });
+    no(
+      canonicalizeChoices(
+        plain,
+        {
+          hp,
+          catalogPicks: [item('Raiz')],
+          catalogTalents: [tal('a')],
+        },
+        owner
+      )
+    );
+    const gated = mk({
+      catalogPicks: [list({ requiresArchetype: 'outro' })],
+    });
+    no(canonicalizeChoices(gated, { hp, catalogTalents: [tal('a')] }, owner));
+  });
+  await test('selo antigo (sem catalogTalents) continua válido', () => {
+    const plan = mk({ catalogPicks: [list()] });
+    ok(
+      canonicalizeChoices(
+        plan,
+        { hp, catalogPicks: [item('Raiz'), item('Galho')] },
+        owner
+      )
+    );
+  });
+}
+
 (async () => {
   await pure();
   await canonical();
   await featureChoices();
   await branchChoices();
   await featureGatedCatalog();
+  await orTalentCatalog();
   console.log(`${passed} testes`);
   process.exit(process.exitCode ?? 0);
 })().catch((error) => {

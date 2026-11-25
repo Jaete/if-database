@@ -155,7 +155,7 @@ interface IStoredTalent {
   key: string;
   level: number;
   name: string;
-  source?: 'race';
+  source?: 'race' | 'list';
 }
 
 const readStoredTalents = (raw: unknown): IStoredTalent[] =>
@@ -171,7 +171,9 @@ const readStoredTalents = (raw: unknown): IStoredTalent[] =>
           ? Math.min(MAX_TALENT_LEVEL, Math.max(1, Math.round(level)))
           : 1,
         name: shortString(item.name) ?? key,
-        ...(item.source === 'race' ? { source: 'race' as const } : {}),
+        ...(item.source === 'race' || item.source === 'list'
+          ? { source: item.source }
+          : {}),
       },
     ];
   });
@@ -578,11 +580,11 @@ async function sanitizeTalents(
       key: entry.key,
       level: entry.level,
       name: option?.name ?? entry.name,
-      // Só o que já estava gravado como racial continua racial: o cliente não
-      // se declara racial.
-      ...(entry.source === 'race' &&
-      stored.some((t) => t.key === entry.key && t.source === 'race')
-        ? { source: 'race' as const }
+      // Só a origem já gravada (racial, ou talento de lista) continua: o
+      // cliente não se declara racial nem de lista.
+      ...(entry.source &&
+      stored.some((t) => t.key === entry.key && t.source === entry.source)
+        ? { source: entry.source }
         : {}),
     };
   });

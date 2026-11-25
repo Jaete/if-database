@@ -833,6 +833,115 @@ async function main() {
         'ramo travado'
       );
     });
+
+    await test('lista com orTalent (Cavaleiro de Plutão, nível 10): sela com arcana e com talento, edita e reabre', async () => {
+      const klass = await Cls.findOne({ slug: 'cavaleiro' })
+        .select('_id')
+        .lean<{ _id: Types.ObjectId }>();
+      assert.ok(klass, 'classe Cavaleiro');
+      const slug = 'arcanas-cavalheirescas';
+      const start = async () => {
+        const id = await create(klass._id, 9, {
+          archetype: {
+            slug: 'cavaleiro-de-plutao',
+            features: ['Arcana Cavalheiresca'],
+          },
+        });
+        await give(id, 1_000_000);
+        return id;
+      };
+      const catOf = (plan: ILevelPlan) =>
+        plan.catalogPicks.find((c) => c.slug === slug)!;
+      const picks = (doc: Doc) =>
+        (doc.catalogPicks as { catalog: string; item: string }[]) ?? [];
+      const keys = (doc: Doc) =>
+        (doc.talents as { key: string }[]).map((t) => t.key);
+
+      // Com arcana.
+      let id = await start();
+      let plan = await svc.getLevelPlan(id, owner);
+      let cat = catOf(plan);
+      assert.equal(cat.orTalent, 'class');
+      assert.equal(cat.need, 1);
+      const item = cat.options.find((o) => o.ok)!.name;
+      const base = auto(plan);
+      await reject(
+        () => svc.sealLevel(id, base, owner),
+        400,
+        'sem escolha na lista'
+      );
+      await svc.sealLevel(
+        id,
+        { ...base, catalogPicks: [{ catalog: slug, item }] },
+        owner
+      );
+      let doc = await fresh(id);
+      assert.deepEqual(
+        picks(doc).map((p) => p.item),
+        [item]
+      );
+      await svc.reopenLevel(id, 10, 'teste', admin);
+
+      // Com talento da classe: entra em `talents`, não em `catalogPicks`.
+      id = await start();
+      plan = await svc.getLevelPlan(id, owner);
+      cat = catOf(plan);
+      const pick = plan.talentOptions.find(
+        (t) =>
+          t.scope === 'class' &&
+          t.ok &&
+          !auto(plan).classTalentKeys.includes(t.key)
+      );
+      assert.ok(pick, 'um talento de cavaleiro livre');
+      const withTalent = {
+        ...auto(plan),
+        catalogTalents: [{ catalog: slug, talentKey: pick.key }],
+      };
+      await svc.sealLevel(id, withTalent, owner);
+      doc = await fresh(id);
+      assert.deepEqual(picks(doc), []);
+      assert.equal(
+        (doc.talents as { key: string; level: number }[]).filter(
+          (t) => t.key === pick.key && t.level === 10
+        ).length,
+        1
+      );
+
+      assert.equal(
+        (doc.talents as { key: string; source?: string }[]).find(
+          (t) => t.key === pick.key
+        )?.source,
+        'list',
+        'talento de lista leva a marca de origem'
+      );
+
+      // Edição do nível selado: sem duplicar o talento.
+      await svc.editSealedLevel(id, 10, withTalent, 'teste de edição', admin);
+      const lock = (
+        (await fresh(id)).levelLocks as unknown as {
+          level: number;
+          choices: ISealChoices;
+        }[]
+      ).find((l) => l.level === 10);
+      assert.deepEqual(lock?.choices.catalogTalents, [
+        { catalog: slug, talentKey: pick.key },
+      ]);
+      doc = await fresh(id);
+      assert.equal(keys(doc).filter((k) => k === pick.key).length, 1);
+      assert.equal(
+        (doc.talents as { key: string; source?: string }[]).find(
+          (t) => t.key === pick.key
+        )?.source,
+        'list',
+        'a marca sobrevive à edição do nível'
+      );
+
+      // Reabrir desfaz.
+      await svc.reopenLevel(id, 10, 'teste', admin);
+      doc = await fresh(id);
+      assert.equal(keys(doc).includes(pick.key), false);
+      assert.deepEqual(picks(doc), []);
+    });
   } finally {
     await cleanup();
   }

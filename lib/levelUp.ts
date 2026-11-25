@@ -48,6 +48,11 @@ export interface ISealChoices {
   /** Itens das listas de escolha da classe (opcional: selos antigos não têm). */
   catalogPicks?: { catalog: string; item: string }[];
   /**
+   * Talentos escolhidos no lugar de um item de lista (`IClassCatalog.orTalent`).
+   * Entram na ficha como talentos comuns. Opcional: selos antigos não têm.
+   */
+  catalogTalents?: { catalog: string; talentKey: string }[];
+  /**
    * A resposta a cada concessão de talento com escolha (`oneOf`) do nível;
    * `grant` é o `IPendingGrant.id`. Opcional: selos antigos não têm.
    */
@@ -176,6 +181,8 @@ export interface IPlanCatalog {
   requiresFeature?: string;
   /** A lista aceita um item de texto livre com este rótulo. */
   freeTextLabel?: string;
+  /** Cada vaga aceita um talento no lugar de um item (da classe ou qualquer). */
+  orTalent?: 'class' | 'any';
   /** O que a ficha já escolheu nesta lista (os de texto livre não se repetem). */
   taken: string[];
 }
