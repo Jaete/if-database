@@ -53,6 +53,8 @@ export interface IDraft {
   cantripIds: string[];
   /** Itens escolhidos em cada lista da classe, por slug da lista. */
   catalogPicks: Record<string, string[]>;
+  /** Talentos escolhidos no lugar de um item (`orTalent`), por slug da lista. */
+  catalogTalents: Record<string, string[]>;
   /** Nomes escolhidos em cada concessão de talento, por `IPlanGrant.id`. */
   grantPicks: Record<string, string[]>;
   /** A resposta de cada característica com escolha, por `featureKey`. */
@@ -95,6 +97,46 @@ export const activeCatalogs = (plan: ILevelPlan, d: IDraft | null) => {
       (!c.requiresArchetype || c.requiresArchetype === archetypeNow(plan, d)) &&
       (!c.requiresFeature || feats.has(featureKey(c.requiresFeature)))
   );
+};
+
+/** Todos os talentos escolhidos em listas, de qualquer lista (ou menos uma). */
+export const listTalentKeys = (d: IDraft, exceptSlug?: string): string[] =>
+  Object.entries(d.catalogTalents ?? {}).flatMap(([slug, keys]) =>
+    slug === exceptSlug ? [] : keys
+  );
+
+/** Quantas vagas da lista já têm resposta: itens mais talentos. */
+export const catalogPickedCount = (d: IDraft, slug: string) =>
+  (d.catalogPicks[slug] ?? []).length + (d.catalogTalents?.[slug] ?? []).length;
+
+/**
+ * Os talentos que a vaga da lista aceita agora: o escopo da lista, sem o que
+ * já entra por classKeys, marco, ramo ou outra lista (os outros passos tiram
+ * os da lista pelo mesmo motivo). Vazio se a lista não aceita talento.
+ */
+export const catalogTalentPool = (
+  plan: ILevelPlan,
+  d: IDraft,
+  cat: ILevelPlan['catalogPicks'][number]
+) => {
+  if (!cat.orTalent) return [];
+  const used = new Set<string>([
+    ...d.classTalentKeys,
+    ...(plan.milestone && d.milestoneUse === 'talent' && d.milestoneTalent
+      ? [d.milestoneTalent]
+      : []),
+    ...(plan.branch && d.branchUse === 'talent' && d.branchTalent
+      ? [d.branchTalent]
+      : []),
+    ...listTalentKeys(d, cat.slug),
+  ]);
+  return plan.talentOptions
+    .filter(
+      (t) =>
+        (cat.orTalent === 'any' || t.scope === 'class') &&
+        (t.stackable || !used.has(t.key))
+    )
+    .sort((a, b) => Number(b.ok) - Number(a.ok));
 };
 
 export function stepsOf(plan: ILevelPlan, d: IDraft | null = null): IStep[] {
@@ -217,7 +259,7 @@ export function stepDone(plan: ILevelPlan, d: IDraft, id: StepId): boolean {
     default: {
       if (id.startsWith('cat:')) {
         const cat = plan.catalogPicks.find((c) => `cat:${c.slug}` === id);
-        return !!cat && (d.catalogPicks[cat.slug] ?? []).length === cat.need;
+        return !!cat && catalogPickedCount(d, cat.slug) === cat.need;
       }
       if (id.startsWith('grant:')) {
         const grant = plan.grantPicks.find((g) => `grant:${g.id}` === id);
@@ -261,6 +303,14 @@ export function buildChoices(plan: ILevelPlan, d: IDraft): ISealChoices {
     catalogPicks: activeCatalogs(plan, d).flatMap((c) =>
       (d.catalogPicks[c.slug] ?? []).map((item) => ({ catalog: c.slug, item }))
     ),
+    catalogTalents: activeCatalogs(plan, d)
+      .filter((c) => c.orTalent)
+      .flatMap((c) =>
+        (d.catalogTalents[c.slug] ?? []).map((talentKey) => ({
+          catalog: c.slug,
+          talentKey,
+        }))
+      ),
     grantPicks: plan.grantPicks.flatMap((g) =>
       (d.grantPicks[g.id] ?? []).map((name) => ({ grant: g.id, name }))
     ),
@@ -290,6 +340,7 @@ function initialDraft(plan: ILevelPlan, saved: Partial<IDraft> | null): IDraft {
     spellIds: [],
     cantripIds: [],
     catalogPicks: {},
+    catalogTalents: {},
     grantPicks: {},
     featurePicks: {},
     hpMode: null,
@@ -323,6 +374,10 @@ function initialDraft(plan: ILevelPlan, saved: Partial<IDraft> | null): IDraft {
     base.catalogPicks = {};
     for (const pick of sealed.catalogPicks ?? []) {
       (base.catalogPicks[pick.catalog] ??= []).push(pick.item);
+    }
+    base.catalogTalents = {};
+    for (const pick of sealed.catalogTalents ?? []) {
+      (base.catalogTalents[pick.catalog] ??= []).push(pick.talentKey);
     }
     base.grantPicks = {};
     for (const pick of sealed.grantPicks ?? []) {
@@ -397,9 +452,46 @@ export function useLevelDraft(
   }, [doneCount]);
 
   const patch = (next: Partial<IDraft>) => setDraft((d) => ({ ...d, ...next }));
+
+  // Marca/desmarca um talento numa vaga de lista. Marcar respeita o total da
+  // lista (itens + talentos <= need) e a repetição entre listas; com need === 1
+  // troca a escolha atual em vez de recusar.
+  const toggleCatalogTalent = (slug: string, talentKey: string) =>
+    setDraft((d) => {
+      const cat = plan.catalogPicks.find((c) => c.slug === slug);
+      if (!cat?.orTalent) return d;
+      const mine = d.catalogTalents[slug] ?? [];
+      if (mine.includes(talentKey)) {
+        return {
+          ...d,
+          catalogTalents: {
+            ...d.catalogTalents,
+            [slug]: mine.filter((k) => k !== talentKey),
+          },
+        };
+      }
+      if (!catalogTalentPool(plan, d, cat).some((t) => t.key === talentKey)) {
+        return d;
+      }
+      // Com uma vaga só, marcar outro talento troca a escolha (a tela já
+      // confirmou com o jogador): o item da lista sai junto.
+      if (cat.need === 1 && catalogPickedCount(d, slug) >= 1) {
+        return {
+          ...d,
+          catalogPicks: { ...d.catalogPicks, [slug]: [] },
+          catalogTalents: { ...d.catalogTalents, [slug]: [talentKey] },
+        };
+      }
+      if (catalogPickedCount(d, slug) >= cat.need) return d;
+      return {
+        ...d,
+        catalogTalents: { ...d.catalogTalents, [slug]: [...mine, talentKey] },
+      };
+    });
   return {
     draft,
     patch,
+    toggleCatalogTalent,
     steps,
     required,
     doneCount,

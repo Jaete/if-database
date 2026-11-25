@@ -1758,11 +1758,13 @@ $radiance: with-alpha($color-accent-line, 0.28);
     }
     &:disabled {
       cursor: not-allowed;
-      opacity: 0.6;
+      border-style: dashed;
 
-      b,
-      small {
+      b {
         color: $color-text-subtle;
+      }
+      small {
+        color: $color-text-muted;
       }
     }
   }

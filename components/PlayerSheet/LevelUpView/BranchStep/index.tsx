@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { sheetSounds } from '@/lib/sheetSounds';
+import { listTalentKeys } from '../useLevelDraft';
 import LevelUpChoice from '../../LevelUpChoice';
 import LevelUpDetail from '../../LevelUpDetail';
 import TalentPickList from '../TalentPickList';
@@ -81,6 +82,7 @@ const BranchStep = ({ plan, draft, patch }: IStepProps) => {
         (t) =>
           (branch.talentScope === 'any' || t.scope === 'class') &&
           !draft.classTalentKeys.includes(t.key) &&
+          !listTalentKeys(draft).includes(t.key) &&
           !(
             plan.milestone &&
             draft.milestoneUse === 'talent' &&

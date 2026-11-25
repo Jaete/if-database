@@ -9,7 +9,7 @@ import LevelUpDetail from '../../LevelUpDetail';
 import TalentPickList from '../TalentPickList';
 import LevelUpViewHandles from '../handles';
 import type { IStepProps } from '../types';
-import { pointsSum } from '../useLevelDraft';
+import { listTalentKeys, pointsSum } from '../useLevelDraft';
 
 /** O marco: +2 em um atributo, +1 em dois, ou um talento no lugar. */
 const AttributeStep = ({ plan, draft, patch }: IStepProps) => {
@@ -61,7 +61,9 @@ const AttributeStep = ({ plan, draft, patch }: IStepProps) => {
     const list = plan.talentOptions
       .filter(
         (t) =>
-          !draft.classTalentKeys.includes(t.key) && t.key !== draft.branchTalent
+          !draft.classTalentKeys.includes(t.key) &&
+          t.key !== draft.branchTalent &&
+          !listTalentKeys(draft).includes(t.key)
       )
       .sort((a, b) => Number(b.ok) - Number(a.ok));
     const focus =

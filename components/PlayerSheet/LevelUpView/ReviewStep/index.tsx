@@ -2,10 +2,13 @@
 
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { formatModifier } from '@/lib/stats';
+import { catalogItemNoun } from '@/lib/catalogPicks';
 import { ATTRIBUTE_LABELS } from '@/lib/levelUp';
+import type { ILevelPlan } from '@/lib/levelUp';
 import LevelUpViewHandles from '../handles';
 import type { IStepProps } from '../types';
 import {
+  catalogPickedCount,
   conModOf,
   hpGainFor,
   stepDone,
@@ -49,6 +52,55 @@ const ReviewStep = ({ plan, draft, onGo }: IProps) => {
       )}
     </div>
   );
+
+  // Lista com vaga "item ou talento": uma linha por escolha (o tipo no small)
+  // e uma linha "resolver" por vaga ainda vazia.
+  const catalogRows = (
+    id: StepId,
+    title: string,
+    slug: string,
+    cat: ILevelPlan['catalogPicks'][number]
+  ) => {
+    const noun = catalogItemNoun(cat.name).split(' ')[0];
+    const itemKind = noun.charAt(0).toUpperCase() + noun.slice(1);
+    const talentNoun =
+      cat.orTalent === 'class'
+        ? `talento de ${plan.className.toLowerCase()}`
+        : 'talento';
+    const rows = [
+      ...(draft.catalogPicks[slug] ?? []).map((name) => ({
+        name,
+        kind: itemKind,
+      })),
+      ...(draft.catalogTalents[slug] ?? []).map((key) => ({
+        name: talentName(key),
+        kind: 'Talento',
+      })),
+    ].map((r) =>
+      row(
+        title,
+        <>
+          {r.name} <small>{r.kind}</small>
+        </>,
+        id,
+        true,
+        `cat-${id}-${r.kind}-${r.name}`
+      )
+    );
+    const open = Math.max(0, cat.need - catalogPickedCount(draft, slug));
+    for (let i = 0; i < open; i++) {
+      rows.push(
+        row(
+          title,
+          `Falta a vaga: ${noun} ou ${talentNoun}`,
+          id,
+          false,
+          `cat-${id}-miss-${i}`
+        )
+      );
+    }
+    return rows;
+  };
 
   const points = Object.entries(draft.points)
     .filter(([, v]) => v)
@@ -134,17 +186,25 @@ const ReviewStep = ({ plan, draft, onGo }: IProps) => {
             )}
           {steps
             .filter((s) => s.id.startsWith('cat:'))
-            .map((s) =>
-              row(
-                s.title,
-                stepDone(plan, draft, s.id)
-                  ? (draft.catalogPicks[s.id.slice(4)] ?? []).join(', ')
-                  : `Falta escolher em ${s.title}`,
-                s.id,
-                stepDone(plan, draft, s.id),
-                `cat-${s.id}`
-              )
-            )}
+            .flatMap((s) => {
+              const slug = s.id.slice(4);
+              const cat = plan.catalogPicks.find((c) => c.slug === slug);
+              if (cat?.orTalent) return catalogRows(s.id, s.title, slug, cat);
+              return [
+                row(
+                  s.title,
+                  stepDone(plan, draft, s.id)
+                    ? [
+                        ...(draft.catalogPicks[slug] ?? []),
+                        ...(draft.catalogTalents[slug] ?? []).map(talentName),
+                      ].join(', ')
+                    : `Falta escolher em ${s.title}`,
+                  s.id,
+                  stepDone(plan, draft, s.id),
+                  `cat-${s.id}`
+                ),
+              ];
+            })}
           {steps
             .filter((s) => s.id.startsWith('grant:'))
             .map((s) =>

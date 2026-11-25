@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { sheetSounds } from '@/lib/sheetSounds';
+import { catalogItemNoun } from '@/lib/catalogPicks';
 import { ClassSigilIcon, CheckIcon } from '../../Icons';
 import LevelUpButton from '../LevelUpButton';
 import LevelUpPill from '../LevelUpPill';
@@ -66,8 +67,16 @@ const LevelUpInner = ({ plan }: IInnerProps) => {
     clearError,
   } = useLevelUp();
   const editing = editingLevel !== null;
-  const { draft, patch, steps, required, doneCount, clear, allDone } =
-    useLevelDraft(plan, String(player._id), editing);
+  const {
+    draft,
+    patch,
+    toggleCatalogTalent,
+    steps,
+    required,
+    doneCount,
+    clear,
+    allDone,
+  } = useLevelDraft(plan, String(player._id), editing);
   const [at, setAt] = useState(0);
   const [sealAsk, setSealAsk] = useState(false);
   const [rollAsk, setRollAsk] = useState(false);
@@ -169,11 +178,17 @@ const LevelUpInner = ({ plan }: IInnerProps) => {
         return hpGain !== null ? `+${hpGain} vida` : 'Fixo ou rolar';
       default:
         if (id.startsWith('cat:')) {
-          const picked = draft.catalogPicks[id.slice(4)] ?? [];
-          const need =
-            plan.catalogPicks.find((c) => `cat:${c.slug}` === id)?.need ?? 0;
-          return picked.length > 0
-            ? picked.join(', ')
+          const cat = plan.catalogPicks.find((c) => `cat:${c.slug}` === id);
+          const slug = id.slice(4);
+          const talents = (draft.catalogTalents[slug] ?? []).map(
+            (k) =>
+              `Talento: ${plan.talentOptions.find((t) => t.key === k)?.name ?? k}`
+          );
+          const picked = [...(draft.catalogPicks[slug] ?? []), ...talents];
+          const need = cat?.need ?? 0;
+          if (picked.length > 0) return picked.join(', ');
+          return cat?.orTalent
+            ? `${catalogItemNoun(cat.name)} ou talento`
             : `${need} para escolher`;
         }
         if (id.startsWith('grant:')) {
@@ -269,6 +284,12 @@ const LevelUpInner = ({ plan }: IInnerProps) => {
       (draft.catalogPicks[c.slug] ?? []).forEach((item) =>
         out.push({ text: item, kind: c.name })
       );
+      (draft.catalogTalents[c.slug] ?? []).forEach((k) =>
+        out.push({
+          text: plan.talentOptions.find((t) => t.key === k)?.name ?? k,
+          kind: 'talento',
+        })
+      );
     }
     for (const g of plan.grantPicks) {
       (draft.grantPicks[g.id] ?? []).forEach((name) =>
@@ -334,7 +355,13 @@ const LevelUpInner = ({ plan }: IInnerProps) => {
         );
       default:
         if (step.id.startsWith('cat:')) {
-          return <CatalogPickStep {...common} slug={step.id.slice(4)} />;
+          return (
+            <CatalogPickStep
+              {...common}
+              toggleCatalogTalent={toggleCatalogTalent}
+              slug={step.id.slice(4)}
+            />
+          );
         }
         if (step.id.startsWith('grant:')) {
           return <GrantPickStep {...common} grantId={step.id.slice(6)} />;
