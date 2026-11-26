@@ -19,6 +19,17 @@
     height: 1px;
     background: $color-border-strong;
   }
+
+  // 15 marcos não cabem numa linha em 400px: a trilha quebra em linhas de
+  // células largas o bastante para o rótulo, sem a linha de ligação.
+  @include compact {
+    grid-template-columns: repeat(auto-fill, minmax(4.25rem, 1fr));
+    gap: $spacing-2 0;
+
+    &::before {
+      display: none;
+    }
+  }
 }
 
 .sheetTalentReach {
@@ -28,6 +39,10 @@
   width: var(--talent-reach);
   height: 1px;
   background: linear-gradient(90deg, $color-accent-line-2, $color-accent-line);
+
+  @include compact {
+    display: none;
+  }
 }
 
 .sheetTalentNode {
@@ -60,6 +75,7 @@
 }
 
 .sheetTalentLevel {
+  white-space: nowrap;
   @include mono-xs($color-text, $font-weight-bold, 1);
 
   .sheetTalentNode--future & {

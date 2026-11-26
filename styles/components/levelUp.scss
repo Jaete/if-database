@@ -2519,11 +2519,19 @@ $radiance: with-alpha($color-accent-line, 0.28);
   }
   .luDetail {
     flex: none;
-    max-height: 10.5rem;
-    padding: $spacing-3 $spacing-4;
-    gap: $spacing-2;
+    // Gaveta compacta: o corpo rola dentro dela e a lista ganha a área.
+    max-height: 6.75rem;
+    padding: $spacing-2 $spacing-4;
+    gap: $spacing-1;
     border-left: 0;
     border-top: 1px solid $color-accent-line;
+
+    h4 {
+      @include cinzel-md($color-text, $font-weight-bold, 1.2, 0.04em);
+    }
+    p {
+      @include main-xs($color-text, $font-weight-regular);
+    }
   }
   .luChoices {
     grid-template-columns: minmax(0, 1fr);
