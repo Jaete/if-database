@@ -235,8 +235,8 @@ const PlayerSheet = ({
         );
         return {
           title: 'Talentos',
-          sub: `${progress.taken} ${
-            progress.taken === 1 ? 'escolhido' : 'escolhidos'
+          sub: `${progress.taken + progress.listed} ${
+            progress.taken + progress.listed === 1 ? 'escolhido' : 'escolhidos'
           } · ${progress.reached} ${
             progress.reached === 1 ? 'marco alcançado' : 'marcos alcançados'
           }`,
