@@ -482,18 +482,35 @@ async function main() {
         () =>
           svc.sealLevel(
             wild,
-            auto(planWild, { 'habilidades-de-furia-berserker': 0 }),
+            {
+              ...auto(planWild, {
+                'habilidades-de-furia-berserker': 0,
+                'punhos-habilidade': 0,
+              }),
+              // A lista só vale com a habilidade de arquétipo que a dá.
+              archetypeFeatures: ['Poderes de Fúria'],
+            },
             owner
           ),
         400,
         'selvagem precisa escolher'
       );
-      await svc.sealLevel(wild, auto(planWild), owner);
+      await svc.sealLevel(
+        wild,
+        {
+          ...auto(planWild, { 'punhos-habilidade': 0 }),
+          archetypeFeatures: ['Poderes de Fúria'],
+        },
+        owner
+      );
       const iron = await make('monge', 5, {
         archetype: { slug: 'monge-pele-de-ferro', features: [] },
       });
       const planIron = await svc.getLevelPlan(iron, owner);
-      const ok = auto(planIron, { 'habilidades-de-furia-berserker': 0 });
+      const ok = auto(planIron, {
+        'habilidades-de-furia-berserker': 0,
+        'punhos-habilidade': 0,
+      });
       await svc.sealLevel(iron, ok, owner);
       assert.equal(((await fresh(iron)).catalogPicks ?? []).length, 0);
       const iron2 = await make('monge', 5, {
@@ -505,7 +522,10 @@ async function main() {
           svc.sealLevel(
             iron2,
             {
-              ...auto(p2, { 'habilidades-de-furia-berserker': 0 }),
+              ...auto(p2, {
+                'habilidades-de-furia-berserker': 0,
+                'punhos-habilidade': 0,
+              }),
               catalogPicks: [
                 {
                   catalog: 'habilidades-de-furia-berserker',
