@@ -70,7 +70,7 @@ export function grantedOwning<
 }
 
 export interface IKnownTalentNames {
-  byFirst: Map<string, { tokens: string[]; name: string }[]>;
+  byFirst: Map<string, { tokens: string[]; name: string; exact: boolean }[]>;
 }
 
 /** Os nomes de talento que o pré-requisito pode citar. */
@@ -87,17 +87,23 @@ export function buildKnownTalentNames(
       ...(name.includes(':') ? [name.split(':').pop()!] : []),
     ];
     for (const variant of variants) {
+      const exact = variant === name;
       const tokens = nameTokens(variant);
       const key = `${tokens.join(' ')}|${name}`;
       if (tokens.length === 0 || seen.has(key)) continue;
       seen.add(key);
       const list = byFirst.get(tokens[0]) ?? [];
-      list.push({ tokens, name });
+      list.push({ tokens, name, exact });
       byFirst.set(tokens[0], list);
     }
   }
   for (const list of byFirst.values()) {
-    list.sort((a, b) => b.tokens.length - a.tokens.length);
+    // Mesmo tamanho: o nome inteiro vence a variante depois do ":" (assim o
+    // talento geral "Saque Rápido" não depende da ordem do catálogo).
+    list.sort(
+      (a, b) =>
+        b.tokens.length - a.tokens.length || Number(b.exact) - Number(a.exact)
+    );
   }
   return { byFirst };
 }

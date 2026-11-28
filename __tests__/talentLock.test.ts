@@ -153,6 +153,29 @@ test('talento exigido: travado sem ele, livre com ele', () => {
     []
   );
 });
+test('o talento geral "Saque Rápido" e o "Pontaria: Saque Rápido" coexistem: ambos destravam', () => {
+  const both = {
+    ...ctx(2),
+    known: buildKnownTalentNames(['Pontaria: Saque Rápido', 'Saque Rápido']),
+  };
+  const option = {
+    name: 'Disparo Reflexivo',
+    prerequisites: 'talento Saque Rápido',
+  };
+  // O nome exato do pré-requisito vence: aponta o talento geral.
+  assert.deepEqual(talentLockReasons(option, both), ['talento Saque Rápido']);
+  for (const owned of ['Saque Rápido', 'Pontaria: Saque Rápido']) {
+    assert.deepEqual(
+      talentLockReasons(option, { ...both, owned: [owned] }),
+      []
+    );
+  }
+  // Um nome que só CONTÉM "Saque Rápido" não destrava.
+  assert.deepEqual(
+    talentLockReasons(option, { ...both, owned: ['Saque Rápido Aprimorado'] }),
+    ['talento Saque Rápido']
+  );
+});
 test('"X ou Y": qualquer um destrava; senão o motivo lista os dois', () => {
   const option = {
     name: 'Z',

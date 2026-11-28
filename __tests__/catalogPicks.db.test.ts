@@ -7,6 +7,7 @@ import 'dotenv/config';
 import assert from 'node:assert/strict';
 import { connectDB } from '../lib/db';
 import type { ILevelPlan, ISealChoices } from '../lib/levelUp';
+import { featureKey } from '../db/l10n/classes';
 
 if (process.env.ALLOW_DB_TESTS !== '1') {
   console.error('Recusado: este teste grava no banco. Use ALLOW_DB_TESTS=1.');
@@ -115,7 +116,9 @@ async function main() {
   /** Escolhas válidas para o plano, com `pick` itens de cada lista. */
   const auto = (
     plan: ILevelPlan,
-    take: Record<string, number> = {}
+    take: Record<string, number> = {},
+    /** Habilidades de arquétipo que o teste vai mandar por fora do auto. */
+    extraFeatures: string[] = []
   ): ISealChoices => {
     const arch = plan.archetype;
     const slug = arch?.pickSlug ? arch.archetypes[0]?.slug : arch?.currentSlug;
@@ -128,8 +131,31 @@ async function main() {
     const attr = (['str', 'dex', 'con', 'int', 'wis', 'cha'] as const).find(
       (k) => plan.attributes[k].total <= 18
     )!;
+    // Vaga "habilidade de arquétipo ou talento": o ramo do arquétipo só abre
+    // com um arquétipo escolhido; sem ele, vai pelo talento.
+    const talentBranch = plan.talentOptions.find((t) => t.ok);
+    const branch: ISealChoices['branch'] = !plan.branch
+      ? undefined
+      : plan.branch.archetype.ok && plan.branch.archetype.features[0]
+        ? { use: 'archetype', feature: plan.branch.archetype.features[0].name }
+        : talentBranch
+          ? { use: 'talent', talentKey: talentBranch.key }
+          : undefined;
+    const pickedFeatures = [
+      ...(arch
+        ? pool
+            .slice(0, Math.min(arch.featureSlots, pool.length))
+            .map((f) => f.name)
+        : []),
+      ...(branch?.use === 'archetype' ? [branch.feature] : []),
+      ...extraFeatures,
+    ];
+    const featuresNow = new Set(
+      [...plan.archetypeFeaturesOwned, ...pickedFeatures].map(featureKey)
+    );
     return {
       features: plan.featureChoices.map((g) => g.options[0].name),
+      ...(branch ? { branch } : {}),
       ...(arch?.pickSlug && slug ? { archetypeSlug: slug } : {}),
       archetypeFeatures: arch
         ? pool
@@ -146,12 +172,21 @@ async function main() {
       cantripIds: plan.cantrips.options
         .slice(0, plan.cantrips.need)
         .map((o) => o.id),
-      catalogPicks: plan.catalogPicks.flatMap((c) =>
-        c.options
-          .filter((o) => o.ok)
-          .slice(0, take[c.slug] ?? c.need)
-          .map((o) => ({ catalog: c.slug, item: o.name }))
-      ),
+      // Lista de arquétipo/habilidade só vale para quem os tem neste selo.
+      catalogPicks: plan.catalogPicks
+        .filter(
+          (c) =>
+            (!c.requiresArchetype ||
+              c.requiresArchetype === (slug ?? plan.archetypeSlug)) &&
+            (!c.requiresFeature ||
+              featuresNow.has(featureKey(c.requiresFeature)))
+        )
+        .flatMap((c) =>
+          c.options
+            .filter((o) => o.ok)
+            .slice(0, take[c.slug] ?? c.need)
+            .map((o) => ({ catalog: c.slug, item: o.name }))
+        ),
       hp:
         plan.hp.mode === 'manual'
           ? { mode: 'manual', manual: 1 }
@@ -170,7 +205,8 @@ async function main() {
       );
       assert.ok(cat, 'a lista aparece no plano');
       assert.equal(cat.need, 1);
-      assert.equal(cat.options.length, 16);
+      // 26 técnicas na lista; as de nível alto aparecem travadas.
+      assert.equal(cat.options.length, 26);
       await reject(
         () =>
           svc.sealLevel(id, auto(plan, { 'tecnicas-de-investida': 0 }), owner),
@@ -241,14 +277,18 @@ async function main() {
       await svc.sealLevel(id, auto(first), owner);
       const three = await svc.getLevelPlan(id, owner);
       assert.equal(three.level, 3);
-      assert.equal(three.catalogPicks.length, 0);
+      // O nível 3 não pede Técnica de Investida (o passo do nível 3 é o dos
+      // Transes do Mestre da Espada, uma lista de arquétipo).
+      assert.ok(
+        !three.catalogPicks.some((c) => c.slug === 'tecnicas-de-investida')
+      );
       await svc.sealLevel(id, auto(three), owner);
       const four = await svc.getLevelPlan(id, owner);
       const cat = four.catalogPicks.find(
         (c) => c.slug === 'tecnicas-de-investida'
       )!;
       assert.equal(cat.need, 1);
-      assert.equal(cat.options.length, 15);
+      assert.equal(cat.options.length, 25);
       assert.ok(!cat.options.some((o) => o.name === picked));
       await reject(
         () =>
@@ -483,10 +523,11 @@ async function main() {
           svc.sealLevel(
             wild,
             {
-              ...auto(planWild, {
-                'habilidades-de-furia-berserker': 0,
-                'punhos-habilidade': 0,
-              }),
+              ...auto(
+                planWild,
+                { 'habilidades-de-furia-berserker': 0, 'punhos-habilidade': 0 },
+                ['Poderes de Fúria']
+              ),
               // A lista só vale com a habilidade de arquétipo que a dá.
               archetypeFeatures: ['Poderes de Fúria'],
             },
@@ -498,7 +539,7 @@ async function main() {
       await svc.sealLevel(
         wild,
         {
-          ...auto(planWild, { 'punhos-habilidade': 0 }),
+          ...auto(planWild, { 'punhos-habilidade': 0 }, ['Poderes de Fúria']),
           archetypeFeatures: ['Poderes de Fúria'],
         },
         owner

@@ -11,6 +11,7 @@ import type { Types } from 'mongoose';
 import type { ITalent } from '../db/classes/class.d';
 import { connectDB } from '../lib/db';
 import type { ILevelPlan, ISealChoices } from '../lib/levelUp';
+import { featureKey } from '../db/l10n/classes';
 import { earnedLevel } from '../lib/xp';
 
 if (process.env.ALLOW_DB_TESTS !== '1') {
@@ -133,7 +134,15 @@ async function main() {
     assert.rejects(fn, (e: { status?: number }) => e.status === status, label);
 
   /** Escolhas válidas para um plano, sem ligar para o que significam. */
-  const auto = (plan: ILevelPlan, hp?: ISealChoices['hp']): ISealChoices => {
+  /**
+   * `full` também responde o ramo "arquétipo ou talento" e as listas da
+   * classe; sem ele, os testes que provam a recusa dessas escolhas as omitem.
+   */
+  const auto = (
+    plan: ILevelPlan,
+    hp?: ISealChoices['hp'],
+    full = false
+  ): ISealChoices => {
     const arch = plan.archetype;
     const slug = arch?.pickSlug ? arch.archetypes[0]?.slug : arch?.currentSlug;
     const pool = (
@@ -148,14 +157,47 @@ async function main() {
     const attr = (['str', 'dex', 'con', 'int', 'wis', 'cha'] as const).find(
       (k) => plan.attributes[k].total <= 18
     )!;
+    const archetypeFeatures = arch
+      ? pool
+          .slice(0, Math.min(arch.featureSlots, pool.length))
+          .map((f) => f.name)
+      : [];
+    // Vaga "habilidade de arquétipo ou talento": sem arquétipo, vai pelo talento.
+    const talentBranch = plan.talentOptions.find((t) => t.ok);
+    const branch: ISealChoices['branch'] = !plan.branch
+      ? undefined
+      : plan.branch.archetype.ok && plan.branch.archetype.features[0]
+        ? { use: 'archetype', feature: plan.branch.archetype.features[0].name }
+        : talentBranch
+          ? { use: 'talent', talentKey: talentBranch.key }
+          : undefined;
+    const featuresNow = new Set(
+      [
+        ...plan.archetypeFeaturesOwned,
+        ...archetypeFeatures,
+        ...(branch?.use === 'archetype' ? [branch.feature] : []),
+      ].map(featureKey)
+    );
     return {
       features: plan.featureChoices.map((g) => g.options[0].name),
+      ...(full && branch ? { branch } : {}),
       ...(arch?.pickSlug && slug ? { archetypeSlug: slug } : {}),
-      archetypeFeatures: arch
-        ? pool
-            .slice(0, Math.min(arch.featureSlots, pool.length))
-            .map((f) => f.name)
-        : [],
+      archetypeFeatures,
+      // Listas da classe: `need` itens de cada uma que este selo libera.
+      catalogPicks: (full ? plan.catalogPicks : [])
+        .filter(
+          (c) =>
+            (!c.requiresArchetype ||
+              c.requiresArchetype === (slug ?? plan.archetypeSlug)) &&
+            (!c.requiresFeature ||
+              featuresNow.has(featureKey(c.requiresFeature)))
+        )
+        .flatMap((c) =>
+          c.options
+            .filter((o) => o.ok)
+            .slice(0, c.need)
+            .map((o) => ({ catalog: c.slug, item: o.name }))
+        ),
       classTalentKeys: classTalents.length
         ? classTalents.slice(0, plan.classTalentSlots).map((t) => t.key)
         : [],
@@ -208,7 +250,7 @@ async function main() {
   };
   const sealAuto = async (id: string, actor = owner) => {
     const plan = await svc.getLevelPlan(id, actor);
-    return svc.sealLevel(id, auto(plan), actor);
+    return svc.sealLevel(id, auto(plan, undefined, true), actor);
   };
 
   try {
@@ -313,7 +355,7 @@ async function main() {
       await svc.editSealedLevel(
         id,
         lower,
-        auto(plan),
+        auto(plan, undefined, true),
         'teste de edição',
         admin
       );
@@ -517,8 +559,11 @@ async function main() {
       const a = planA.talentOptions.find((o) => o.name === needs.name);
       assert.ok(a, 'Disparo Reflexivo aparece');
       assert.equal(a.ok, false);
+      // "Saque Rápido" também existe como talento geral: o pré-requisito cita
+      // esse nome, e o "Pontaria: Saque Rápido" (que o concede) o satisfaz.
       assert.ok(
-        a.missing.includes(`talento ${quick.name}`),
+        a.missing.includes('talento Saque Rápido') ||
+          a.missing.includes(`talento ${quick.name}`),
         a.missing.join('|')
       );
 
