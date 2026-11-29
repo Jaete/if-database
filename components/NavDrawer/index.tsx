@@ -3,7 +3,7 @@
 import Link from 'next/link';
 
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
-import { NAV_ITEMS, useNavDrawer } from './useNavDrawer';
+import { useNavDrawer } from './useNavDrawer';
 import Drawer from '../Drawer';
 import ThemeSwitch from '../ThemeSwitch';
 import { ChevronRightIcon, CloseIcon, LogOutIcon, UserIcon } from '../Icons';
@@ -12,7 +12,7 @@ import '@/styles/components/navDrawer.scss';
 
 const NavDrawer = () => {
   const handles = useCssHandles(NavDrawerHandles);
-  const { user, isActive, closeDrawer, handleLogout, isLoggingOut } =
+  const { user, navItems, isActive, closeDrawer, handleLogout, isLoggingOut } =
     useNavDrawer();
 
   // The shared DrawerHeader/DrawerContent pair is skipped on purpose: this drawer
@@ -33,7 +33,7 @@ const NavDrawer = () => {
       </div>
 
       <nav className={handles.navDrawerNav}>
-        {NAV_ITEMS.map(({ href, label }) => (
+        {navItems.map(({ href, label }) => (
           <Link
             key={href}
             href={href}

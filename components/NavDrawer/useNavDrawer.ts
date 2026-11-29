@@ -28,6 +28,11 @@ export const useNavDrawer = () => {
     );
   };
 
+  const navItems: readonly { href: string; label: string }[] =
+    user?.canUseQuestions
+      ? [...NAV_ITEMS, { href: '/duvidas', label: 'Dúvidas' }]
+      : NAV_ITEMS;
+
   const isActive = (href: string) => pathname === href;
 
   const handleLogout = async () => {
@@ -42,5 +47,5 @@ export const useNavDrawer = () => {
     }
   };
 
-  return { user, isActive, closeDrawer, handleLogout, isLoggingOut };
+  return { user, navItems, isActive, closeDrawer, handleLogout, isLoggingOut };
 };

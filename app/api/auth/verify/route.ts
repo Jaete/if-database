@@ -5,6 +5,7 @@ import {
   setSessionCookie,
   clearSessionCookie,
 } from '@/services/auth.service';
+import { canUseQuestions } from '@/lib/questionAccess';
 
 export async function GET() {
   try {
@@ -32,6 +33,7 @@ export async function GET() {
         provider: session.provider,
         avatarUrl: session.avatarUrl,
         forumUserId: session.forumUserId,
+        canUseQuestions: canUseQuestions(session),
       },
       token,
     });
