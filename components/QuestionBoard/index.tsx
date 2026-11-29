@@ -103,7 +103,7 @@ const QuestionBoard = ({ initialQuestions, access }: IProps) => {
         <h1 className={handles.questionBoardTitle}>Dúvidas do Bestiário</h1>
         <p className={handles.questionBoardLead}>
           O que ficou pendente nas classes e no app. Responda no próprio cartão;
-          o jaete aplica as respostas nas classes depois.
+          a equipe aplica as respostas nas classes depois.
         </p>
         <p className={handles.questionBoardSummary} aria-live="polite">
           <b className={handles.questionBoardNumber}>{answered}</b> de{' '}
@@ -119,8 +119,8 @@ const QuestionBoard = ({ initialQuestions, access }: IProps) => {
         <div className={handles.questionBoardNotice} role="note">
           <InfoIcon />
           <p>
-            <b>Tudo começa como Aberta.</b> As marcações feitas na lista antiga
-            ficavam só no navegador e não vieram para cá.
+            <b>Todas as dúvidas começam como Abertas.</b> O status muda conforme
+            as respostas são dadas e aplicadas.
           </p>
           <button
             type="button"
@@ -278,6 +278,7 @@ const QuestionBoard = ({ initialQuestions, access }: IProps) => {
                               key={question.key}
                               question={question}
                               onChange={board.replaceQuestion}
+                              onDirtyChange={board.setDirty}
                             />
                           ))}
                         </div>

@@ -90,16 +90,16 @@ const Summary = ({
     );
 
   return (
-    <details
-      className={handles.questionSummary}
-      open={open}
-      onToggle={(event) => {
-        // Só conta o clique da pessoa, não o `open` que o próprio React acabou de pôr.
-        const next = event.currentTarget.open;
-        if (next !== open) setChosen(next);
-      }}
-    >
-      <summary className={handles.questionSummaryToggle}>
+    <details className={handles.questionSummary} open={open}>
+      <summary
+        className={handles.questionSummaryToggle}
+        // O estado é nosso: o clique (ou Enter/Espaço, que também o geram) só
+        // alterna `chosen`; nada de reagir ao evento assíncrono `toggle`.
+        onClick={(event) => {
+          event.preventDefault();
+          setChosen(!open);
+        }}
+      >
         <h2 className={handles.questionSummaryTitle}>Panorama</h2>
         <span className={handles.questionSummaryHelp}>
           Por faixa de nível, tipo de dúvida e classe
