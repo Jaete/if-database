@@ -6,7 +6,7 @@ import type { IQuestionView } from '@/lib/questionView';
 import { QUESTION_ANSWER_MAX } from '@/lib/questionState';
 
 type Mode = 'view' | 'edit';
-type FocusTarget = 'edit' | 'field' | 'conflict';
+type FocusTarget = 'edit' | 'field' | 'conflict' | 'confirm';
 
 export interface IConflict {
   current: IQuestionView;
@@ -66,7 +66,8 @@ async function patchQuestion(
 /** Rascunho, gravação e conflito de um cartão. A tela só desenha. */
 export const useQuestionCard = (
   question: IQuestionView,
-  onChange: (question: IQuestionView) => void
+  onChange: (question: IQuestionView) => void,
+  onDirtyChange?: (key: string, dirty: boolean) => void
 ) => {
   const answer = question.answer ?? '';
   const [mode, setMode] = useState<Mode>(answer ? 'view' : 'edit');
@@ -76,18 +77,27 @@ export const useQuestionCard = (
   const [conflict, setConflict] = useState<IConflict | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [flash, setFlash] = useState(false);
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false);
   const [statusSaving, setStatusSaving] = useState(false);
   const [statusError, setStatusError] = useState<string | null>(null);
 
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const editRef = useRef<HTMLButtonElement>(null);
   const conflictRef = useRef<HTMLButtonElement>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
   const focusRef = useRef<FocusTarget | null>(null);
 
-  const length = draft.length;
+  // O servidor apara o texto, então é o tamanho aparado que conta no limite.
+  const length = draft.trim().length;
   const over = length > QUESTION_ANSWER_MAX;
   const near = length >= QUESTION_ANSWER_MAX * 0.9 && !over;
   const dirty = draft !== answer;
+  const key = question.key;
+  useEffect(() => {
+    onDirtyChange?.(key, dirty);
+    return () => onDirtyChange?.(key, false);
+  }, [key, dirty, onDirtyChange]);
+
   const canSave = !saving && !over && dirty && (!!draft.trim() || !!answer);
 
   // Leva o foco para onde a ação anterior prometeu, depois do render.
@@ -100,7 +110,9 @@ export const useQuestionCard = (
         ? editRef.current
         : target === 'conflict'
           ? conflictRef.current
-          : fieldRef.current;
+          : target === 'confirm'
+            ? confirmRef.current
+            : fieldRef.current;
     node?.focus();
     if (target === 'field' && fieldRef.current) {
       const end = fieldRef.current.value.length;
@@ -195,11 +207,32 @@ export const useQuestionCard = (
     adopt(current);
   };
 
+  const changeDraft = (value: string) => {
+    setConfirmingDiscard(false);
+    setDraft(value);
+  };
+
+  // Voltar para a resposta salva; com rascunho, pede confirmação antes.
   const cancel = () => {
     if (conflict) {
       discard();
       return;
     }
+    if (dirty && !confirmingDiscard) {
+      setConfirmingDiscard(true);
+      focusRef.current = 'confirm';
+      return;
+    }
+    confirmDiscard();
+  };
+
+  const keepEditing = () => {
+    setConfirmingDiscard(false);
+    focusRef.current = 'field';
+  };
+
+  const confirmDiscard = () => {
+    setConfirmingDiscard(false);
     setDraft(answer);
     setError(null);
     setLoaded(false);
@@ -225,7 +258,9 @@ export const useQuestionCard = (
   return {
     mode,
     draft,
-    setDraft,
+    setDraft: changeDraft,
+    length,
+    confirmingDiscard,
     saving,
     error,
     conflict,
@@ -237,11 +272,13 @@ export const useQuestionCard = (
     near,
     dirty,
     canSave,
-    refs: { fieldRef, editRef, conflictRef },
+    refs: { fieldRef, editRef, conflictRef, confirmRef },
     save,
     changeStatus,
     startEdit,
     cancel,
+    keepEditing,
+    confirmDiscard,
     discard,
     loadNewVersion,
   };

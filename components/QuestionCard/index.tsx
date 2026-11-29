@@ -32,7 +32,14 @@ import '@/styles/components/questionCard.scss';
 interface IProps {
   question: IQuestionView;
   onChange: (question: IQuestionView) => void;
+  onDirtyChange?: (key: string, dirty: boolean) => void;
 }
+
+/** Garante o ponto final antes de emendar outra frase. */
+const withPeriod = (text: string) => {
+  const trimmed = text.trim();
+  return /[.!?…]$/.test(trimmed) ? trimmed : `${trimmed}.`;
+};
 
 const KIND_ICONS: Record<QuestionKind, typeof EyeIcon> = {
   decide: ForkIcon,
@@ -48,10 +55,10 @@ const lastActor = (q: IQuestionView) =>
       ? { by: q.answeredBy, at: q.answeredAt }
       : { by: q.statusChangedBy, at: q.statusChangedAt };
 
-const QuestionCard = ({ question, onChange }: IProps) => {
+const QuestionCard = ({ question, onChange, onDirtyChange }: IProps) => {
   const handles = useCssHandles(QuestionCardHandles);
   const id = useId();
-  const card = useQuestionCard(question, onChange);
+  const card = useQuestionCard(question, onChange, onDirtyChange);
   const answer = question.answer ?? '';
   const KindIcon = KIND_ICONS[question.kind];
   const busy = card.saving || card.statusSaving;
@@ -60,7 +67,7 @@ const QuestionCard = ({ question, onChange }: IProps) => {
     if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
       event.preventDefault();
       void card.save();
-    } else if (event.key === 'Escape' && answer) {
+    } else if (event.key === 'Escape' && answer && !card.saving) {
       event.preventDefault();
       card.cancel();
     }
@@ -110,7 +117,8 @@ const QuestionCard = ({ question, onChange }: IProps) => {
 
   const renderConflict = () => {
     if (!card.conflict) return null;
-    const { current } = card.conflict;
+    const { current, source } = card.conflict;
+    const fromStatus = source === 'status';
     const actor = lastActor(current);
     return (
       <div
@@ -120,8 +128,10 @@ const QuestionCard = ({ question, onChange }: IProps) => {
         <SyncIcon />
         <div className={handles.questionAlertBody}>
           <p>
-            <b>Outra pessoa alterou esta dúvida</b> enquanto você mexia. Nada do
-            seu texto foi perdido.
+            <b>Outra pessoa alterou esta dúvida</b> enquanto você mexia.{' '}
+            {fromStatus
+              ? 'O status mudou antes de a sua escolha chegar.'
+              : 'Nada do seu texto foi perdido.'}
           </p>
           <span className={handles.questionAlertQuoteMeta}>
             Versão atual: {STATUS_LABELS[current.status].name}
@@ -146,18 +156,22 @@ const QuestionCard = ({ question, onChange }: IProps) => {
               <SyncIcon />
               Carregar a versão nova
             </button>
-            <button
-              type="button"
-              className={button('ghost', true)}
-              onClick={card.discard}
-            >
-              Descartar meu texto
-            </button>
+            {!fromStatus && (
+              <button
+                type="button"
+                className={button('ghost', true)}
+                onClick={card.discard}
+              >
+                Descartar meu texto
+              </button>
+            )}
           </div>
-          <p className={handles.questionHint}>
-            Carregar mantém o seu texto no campo abaixo. Depois é só salvar de
-            novo, se quiser substituir.
-          </p>
+          {!fromStatus && (
+            <p className={handles.questionHint}>
+              Carregar mantém o seu texto no campo abaixo. Depois é só salvar de
+              novo, se quiser substituir.
+            </p>
+          )}
         </div>
       </div>
     );
@@ -165,9 +179,7 @@ const QuestionCard = ({ question, onChange }: IProps) => {
 
   const renderView = () => (
     <>
-      <p className={handles.questionAnswerText} aria-labelledby={`${id}-rule`}>
-        {answer}
-      </p>
+      <p className={handles.questionAnswerText}>{answer}</p>
       <div className={handles.questionAnswerRow}>
         {renderMeta()}
         <div className={handles.questionAnswerActions}>
@@ -259,8 +271,8 @@ const QuestionCard = ({ question, onChange }: IProps) => {
             <AlertIcon />
             <div className={handles.questionAlertBody}>
               <p>
-                <b>Não foi possível salvar.</b> {card.error} O seu texto
-                continua no campo.
+                <b>Não foi possível salvar.</b> {withPeriod(card.error)} O seu
+                texto continua no campo.
               </p>
               <div className={handles.questionAlertActions}>
                 <button
@@ -269,6 +281,37 @@ const QuestionCard = ({ question, onChange }: IProps) => {
                   onClick={() => void card.save()}
                 >
                   Tentar de novo
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+        {card.confirmingDiscard && (
+          <div
+            className={`${handles.questionAlert} ${applyModifiers(handles.questionAlert, 'note')}`}
+            role="alert"
+          >
+            <AlertIcon />
+            <div className={handles.questionAlertBody}>
+              <p>
+                <b>Descartar as alterações?</b> O texto que você escreveu será
+                perdido.
+              </p>
+              <div className={handles.questionAlertActions}>
+                <button
+                  ref={card.refs.confirmRef}
+                  type="button"
+                  className={button('secondary', true)}
+                  onClick={card.keepEditing}
+                >
+                  Continuar editando
+                </button>
+                <button
+                  type="button"
+                  className={button('ghost', true)}
+                  onClick={card.confirmDiscard}
+                >
+                  Descartar
                 </button>
               </div>
             </div>
@@ -286,7 +329,7 @@ const QuestionCard = ({ question, onChange }: IProps) => {
                     : ''
               }`}
             >
-              {formatAnswerCounter(card.draft.length, QUESTION_ANSWER_MAX)}
+              {formatAnswerCounter(card.length, QUESTION_ANSWER_MAX)}
             </span>
             {card.dirty && !card.saving && (
               <span className={handles.questionDraftMark}>
