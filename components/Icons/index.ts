@@ -62,3 +62,5 @@ export { default as SpeakerOffIcon } from './SpeakerOffIcon';
 export { default as WaxSealIcon } from './WaxSealIcon';
 export { default as D10Icon } from './D10Icon';
 export { default as ClassSigilIcon } from './ClassSigilIcon';
+export { default as ForkIcon } from './ForkIcon';
+export { default as BlankPageIcon } from './BlankPageIcon';
