@@ -524,12 +524,12 @@
       "order": 5
     },
     {
-      "key": "cavaleiro--profanacao-nivel-7-e-a-cada-tres-niveis-tambem-acima-do-10",
+      "key": "cavaleiro--profanacao-nivel-7-e-a-cada-tres-niveis",
       "sectionKey": "cavaleiro",
       "kind": "verify",
       "band": "upTo10",
       "alsoAbove10": true,
-      "title": "Profanação (nível 7, e a cada três níveis, também acima do 10)",
+      "title": "Profanação: nível 7 e a cada três níveis",
       "bodyHtml": "o texto diz que a escolha é feita \"no momento em que o toque é usado\" e também que, uma vez escolhida, não muda. Mantido como veio.",
       "order": 6
     },
@@ -594,12 +594,12 @@
       "order": 0
     },
     {
-      "key": "clerigo--ordem-deifica-1-e-dominio-extra-8-talento-fe-verdadeira-quarto-dominio",
+      "key": "clerigo--ordem-deifica-dominio-extra-e-fe-verdadeira",
       "sectionKey": "clerigo",
       "kind": "missingText",
       "band": "upTo10",
       "alsoAbove10": false,
-      "title": "Ordem Deífica (1) e Domínio Extra (8); talento Fé Verdadeira (\"quarto domínio\")",
+      "title": "Ordem Deífica, Domínio Extra e Fé Verdadeira",
       "bodyHtml": "texto manda 2 domínios entre os da ordem, um terceiro no 8 e um quarto com o talento. Lista de domínios muda com a ordem; ficha só guarda lista fixa. Feita só a escolha da ordem (11 ordens); domínios, domínio extra, quarto domínio e a perícia de classe de cada ordem ficaram sem escolha.",
       "order": 1
     },
@@ -644,12 +644,12 @@
       "order": 5
     },
     {
-      "key": "clerigo--determinacao-bispo-3-agressao-defesa-ou-alerta-uma-vez-por-dia",
+      "key": "clerigo--determinacao-do-bispo-nivel-3",
       "sectionKey": "clerigo",
       "kind": "verify",
       "band": "upTo10",
       "alsoAbove10": false,
-      "title": "Determinação (Bispo, 3: Agressão, Defesa ou Alerta, uma vez por dia)",
+      "title": "Determinação do Bispo (nível 3)",
       "bodyHtml": "escolha feita no uso, em jogo; deixei texto, sem lista.",
       "order": 6
     },
@@ -844,12 +844,12 @@
       "order": 4
     },
     {
-      "key": "druida--pre-requisitos-como-terreno-favorecido-frio-e-semelhantes",
+      "key": "druida--pre-requisitos-com-especificacao-como-frio",
       "sectionKey": "druida",
       "kind": "verify",
       "band": "noLevel",
       "alsoAbove10": false,
-      "title": "Pré-requisitos como \"Terreno Favorecido (frio)\" e semelhantes",
+      "title": "Pré-requisitos com especificação, como “(frio)”",
       "bodyHtml": "são texto livre, só avisam e não travam a escolha do talento.",
       "order": 5
     },
@@ -1064,12 +1064,12 @@
       "order": 2
     },
     {
-      "key": "guerreiros--alcance-de-arma-especialista-e-meditacao-de-batalha-aprimorada",
+      "key": "guerreiros--alcance-de-arma-especialista-e-meditacao-de-batalha",
       "sectionKey": "guerreiros",
       "kind": "missingText",
       "band": "noLevel",
       "alsoAbove10": false,
-      "title": "Alcance de Arma Especialista e Meditação de Batalha Aprimorada",
+      "title": "Alcance de Arma Especialista e Meditação de Batalha",
       "bodyHtml": "Alcance de Arma Especialista (\"Talento para armas de duas mãos\") e Meditação de Batalha Aprimorada (\"Talento avançado\"): o cabeçalho de pré-requisito não diz qual talento é exigido. A linha ficou como texto, sem pré-requisito que trave.",
       "order": 3
     },
@@ -1124,12 +1124,12 @@
       "order": 8
     },
     {
-      "key": "guerreiros--talentos-criados-so-com-o-nome-sem-descricao-20-todos-de-combate",
+      "key": "guerreiros--talentos-criados-so-com-o-nome-20-de-combate",
       "sectionKey": "guerreiros",
       "kind": "missingText",
       "band": "noLevel",
       "alsoAbove10": false,
-      "title": "Talentos criados só com o nome, sem descrição (20), todos de Combate",
+      "title": "Talentos criados só com o nome (20, de Combate)",
       "bodyHtml": "Desarmar Aprimorado, Proficiência em Armas Exóticas, Costas Fortes, Disruptivo, Foco em Arma, Foco em Escudo, Ficar Firme, Golpe com Escudo Aprimorado, Luta com Duas Armas Aprimorada, Golpe Duplo, Exibição Cativante, Cortar, Destreza em Armas, Atropelar Aprimorado, Avançar, Aprimoramento em Agarrar, Ágil, Crítico Sangrante, Crítico Cansativo, Ataque Penetrante. Observações: o único texto que existe com o nome \"Golpe Duplo\" é a característica do guerreiro no nível 20, que é outra coisa; \"Ágil\" nas características de atirador e dançarino é bônus de esquiva da classe, não este talento; \"Ataque Penetrante\" já existe como talento privado do guerreiro, mas só diz \"Concede talento ... como bônus\", então o guerreiro pode ver dois itens com o mesmo nome.",
       "order": 9
     },
@@ -1164,22 +1164,22 @@
       "order": 1
     },
     {
-      "key": "ilusionista--tabela-so-da-poderes-do-veu-no-nivel-2-texto-diz-outro-a-cada-tres",
+      "key": "ilusionista--poderes-do-veu-tabela-e-texto-discordam",
       "sectionKey": "ilusionista",
       "kind": "verify",
       "band": "upTo10",
       "alsoAbove10": true,
-      "title": "Tabela só dá \"Poderes do Véu\" no nível 2; texto diz \"outro a cada três…",
+      "title": "Poderes do Véu: tabela e texto discordam",
       "bodyHtml": "Tabela só dá \"Poderes do Véu\" no nível 2; texto diz \"outro a cada três níveis\". Segui o texto (5,8,11,14,17,20).",
       "order": 2
     },
     {
-      "key": "ilusionista--treinamento-arcano-pode-ser-escolhido-mais-de-uma-vez-cada-vez-um-talento-diferente",
+      "key": "ilusionista--treinamento-arcano-escolher-mais-de-uma-vez",
       "sectionKey": "ilusionista",
       "kind": "decide",
       "band": "noLevel",
       "alsoAbove10": false,
-      "title": "Treinamento Arcano \"pode ser escolhido mais de uma vez, cada vez um talento diferente\"",
+      "title": "Treinamento Arcano: escolher mais de uma vez",
       "bodyHtml": "lista não permite repetir; fica escolha única.",
       "order": 3
     },
@@ -1264,12 +1264,12 @@
       "order": 11
     },
     {
-      "key": "ilusionista--celulas-um-talento-e-arquetipo-se-tiver-permanecem-como-estao",
+      "key": "ilusionista--celulas-um-talento-e-arquetipo-se-tiver",
       "sectionKey": "ilusionista",
       "kind": "verify",
       "band": "noLevel",
       "alsoAbove10": false,
-      "title": "Células \"um Talento\" e \"Arquétipo (se tiver)\" permanecem como estão",
+      "title": "Células “um Talento” e “Arquétipo (se tiver)”",
       "bodyHtml": "Células \"um Talento\" e \"Arquétipo (se tiver)\" permanecem como estão.",
       "order": 12
     },
@@ -1434,12 +1434,12 @@
       "order": 2
     },
     {
-      "key": "ladrao--nivel-1-marca-localizacao-de-armadilhas-ou-ataque-furtivo",
+      "key": "ladrao--nivel-1-marca-ou-ataque-furtivo",
       "sectionKey": "ladrao",
       "kind": "decide",
       "band": "upTo10",
       "alsoAbove10": false,
-      "title": "Nível 1, \"Marca + Localização de Armadilhas ou Ataque Furtivo\"",
+      "title": "Nível 1: Marca ou Ataque Furtivo",
       "bodyHtml": "o \"OU\" da tabela foi mantido. O texto de Ataque Furtivo diz \"a partir do 1º nível\" e há coluna na tabela. Decidir se é escolha ou se recebe os dois.",
       "order": 3
     },
@@ -1504,12 +1504,12 @@
       "order": 9
     },
     {
-      "key": "ladrao--evasao-1-e-evasao-2-sentido-de-perigo-e-furto-aprimorado",
+      "key": "ladrao--evasao-sentido-de-perigo-e-furto-aprimorado",
       "sectionKey": "ladrao",
       "kind": "verify",
       "band": "upTo10",
       "alsoAbove10": false,
-      "title": "Evasão (1) e Evasão (2), Sentido de Perigo e Furto Aprimorado",
+      "title": "Evasão, Sentido de Perigo e Furto Aprimorado",
       "bodyHtml": "renomeados com os degraus (+1, +2, ...) para casar com a tabela. Só vale conferir os nomes. (Os textos derivados dos degraus já estão registrados.)",
       "order": 10
     },
@@ -1594,12 +1594,12 @@
       "order": 6
     },
     {
-      "key": "magobranco--pulso-do-vinculador-opcoes-usadas-em-jogo-e-poder-de-escola-escolher-uma-escola",
+      "key": "magobranco--pulso-do-vinculador-e-poder-de-escola",
       "sectionKey": "magobranco",
       "kind": "verify",
       "band": "noLevel",
       "alsoAbove10": false,
-      "title": "Pulso do Vinculador (opções usadas em jogo) e Poder de Escola (escolher uma escola)",
+      "title": "Pulso do Vinculador e Poder de Escola",
       "bodyHtml": "só texto.",
       "order": 7
     },
@@ -1914,12 +1914,12 @@
       "order": 2
     },
     {
-      "key": "monge--habilidade-praticada-e-habilidade-aperfeicoada-discipulo-do-punho-elemental",
+      "key": "monge--habilidade-praticada-e-aperfeicoada-punho-elemental",
       "sectionKey": "monge",
       "kind": "verify",
       "band": "noLevel",
       "alsoAbove10": false,
-      "title": "Habilidade Praticada e Habilidade Aperfeiçoada (Discípulo do Punho Elemental)",
+      "title": "Habilidade Praticada e Aperfeiçoada (Punho Elemental)",
       "bodyHtml": "a regra é escolher entre as habilidades já conhecidas, e a ficha não tem esse passo. Ficou só como texto.",
       "order": 3
     },
@@ -1994,12 +1994,12 @@
       "order": 10
     },
     {
-      "key": "monge--golpe-desarmado-aprimorado-concedido-por-artes-marciais-e-punho-atordoante",
+      "key": "monge--golpe-desarmado-aprimorado-e-punho-atordoante",
       "sectionKey": "monge",
       "kind": "missingText",
       "band": "noLevel",
       "alsoAbove10": false,
-      "title": "Golpe Desarmado Aprimorado (concedido por Artes Marciais) e Punho Atordoante",
+      "title": "Golpe Desarmado Aprimorado e Punho Atordoante",
       "bodyHtml": "criados depois como talentos de Combate sem descrição. Falta o texto.",
       "order": 11
     },
