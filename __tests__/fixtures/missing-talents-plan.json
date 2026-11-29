@@ -1,0 +1,1396 @@
+[
+  {
+    "name": "Tiro Certeiro",
+    "scope": "class",
+    "classSlug": "arqueiro",
+    "category": "Arqueiro",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "talent:arqueiro:atirador-de-curta-distancia",
+        "label": "Arqueiro / Atirador de Curta Distância"
+      }
+    ],
+    "asFeature": ["habilidade do arquétipo Curandeiro de Baron (Mago Branco)"]
+  },
+  {
+    "name": "Tiro Longo",
+    "scope": "general",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "talent:arqueiro:atirador-de-curta-distancia",
+        "label": "Arqueiro / Atirador de Curta Distância"
+      },
+      {
+        "ref": "feature:atirador:estilo-do-atirador",
+        "label": "Atirador / Estilo do Atirador"
+      }
+    ]
+  },
+  {
+    "name": "Mira Letal",
+    "scope": "general",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "feature:arqueiro:estilo-de-arqueria",
+        "label": "Arqueiro / Estilo de Arqueria"
+      },
+      {
+        "ref": "feature:atirador:estilo-do-atirador",
+        "label": "Atirador / Estilo do Atirador"
+      }
+    ]
+  },
+  {
+    "name": "Tiro à Distância",
+    "scope": "general",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "feature:arqueiro:estilo-de-arqueria",
+        "label": "Arqueiro / Estilo de Arqueria"
+      },
+      {
+        "ref": "arch:atirador/atirador-mortal:precisao",
+        "label": "Atirador / Atirador Mortal / Precisão"
+      }
+    ]
+  },
+  {
+    "name": "Tiro Focado",
+    "scope": "class",
+    "classSlug": "arqueiro",
+    "category": "Arqueiro",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "feature:arqueiro:estilo-de-arqueria",
+        "label": "Arqueiro / Estilo de Arqueria"
+      }
+    ]
+  },
+  {
+    "name": "Recarga Rápida",
+    "scope": "general",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "feature:arqueiro:estilo-de-arqueria",
+        "label": "Arqueiro / Estilo de Arqueria"
+      },
+      {
+        "ref": "talent:atirador:pontaria-recarregar",
+        "label": "Atirador / Pontaria: Recarregar"
+      },
+      {
+        "ref": "feature:atirador:estilo-do-atirador",
+        "label": "Atirador / Estilo do Atirador"
+      },
+      {
+        "ref": "arch:espadachim/mosqueteiro:talentos-cavalheirescos",
+        "label": "Espadachim / Mosqueteiro / Talentos Cavalheirescos"
+      }
+    ]
+  },
+  {
+    "name": "Tiro Rápido",
+    "scope": "general",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "feature:arqueiro:estilo-de-arqueria",
+        "label": "Arqueiro / Estilo de Arqueria"
+      },
+      {
+        "ref": "feature:atirador:estilo-do-atirador",
+        "label": "Atirador / Estilo do Atirador"
+      }
+    ]
+  },
+  {
+    "name": "Maestria com Bestas",
+    "scope": "class",
+    "classSlug": "arqueiro",
+    "category": "Arqueiro",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "feature:arqueiro:estilo-de-arquearia-aprimorado",
+        "label": "Arqueiro / Estilo de Arquearia Aprimorado"
+      }
+    ]
+  },
+  {
+    "name": "Atirador Especialista",
+    "scope": "class",
+    "classSlug": "arqueiro",
+    "category": "Arqueiro",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "feature:arqueiro:estilo-de-arquearia-aprimorado",
+        "label": "Arqueiro / Estilo de Arquearia Aprimorado"
+      }
+    ]
+  },
+  {
+    "name": "Tiro Preciso Aprimorado",
+    "scope": "general",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "feature:arqueiro:estilo-de-arquearia-aprimorado",
+        "label": "Arqueiro / Estilo de Arquearia Aprimorado"
+      },
+      {
+        "ref": "feature:atirador:estilo-do-atirador-aprimorado",
+        "label": "Atirador / Estilo do Atirador Aprimorado"
+      }
+    ]
+  },
+  {
+    "name": "Tiro de Despedida",
+    "scope": "general",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "feature:arqueiro:estilo-de-arquearia-aprimorado",
+        "label": "Arqueiro / Estilo de Arquearia Aprimorado"
+      },
+      {
+        "ref": "feature:atirador:estilo-do-atirador-aprimorado",
+        "label": "Atirador / Estilo do Atirador Aprimorado"
+      }
+    ]
+  },
+  {
+    "name": "Tiro Múltiplo",
+    "scope": "class",
+    "classSlug": "arqueiro",
+    "category": "Arqueiro",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "feature:arqueiro:estilo-de-arquearia-aprimorado",
+        "label": "Arqueiro / Estilo de Arquearia Aprimorado"
+      }
+    ]
+  },
+  {
+    "name": "Atirador Mestre",
+    "scope": "class",
+    "classSlug": "arqueiro",
+    "category": "Arqueiro",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "feature:arqueiro:mestre-do-estilo-de-arco",
+        "label": "Arqueiro / Mestre do Estilo de Arco"
+      }
+    ]
+  },
+  {
+    "name": "Mira Precisa",
+    "scope": "class",
+    "classSlug": "arqueiro",
+    "category": "Arqueiro",
+    "description": "Sempre que o arqueiro usar a habilidade de mirar, ele pode dobrar os bônus concedidos. Ele pode usar essa habilidade um número de vezes por dia igual ao seu modificador de Destreza.",
+    "descriptionSource": "característica de mesmo nome",
+    "grantedBy": [
+      {
+        "ref": "feature:arqueiro:mestre-do-estilo-de-arco",
+        "label": "Arqueiro / Mestre do Estilo de Arco"
+      }
+    ],
+    "asFeature": [
+      "característica da classe Arqueiro",
+      "habilidade do arquétipo Atirador de Elite (Arqueiro)"
+    ]
+  },
+  {
+    "name": "Disparo em Movimento",
+    "scope": "general",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "feature:arqueiro:mestre-do-estilo-de-arco",
+        "label": "Arqueiro / Mestre do Estilo de Arco"
+      },
+      {
+        "ref": "talent:atirador:treinamento-de-mobilidade",
+        "label": "Atirador / Treinamento de Mobilidade"
+      },
+      {
+        "ref": "talent:dragoon:arremessador-rapido",
+        "label": "Dragoon / Arremessador Rápido"
+      }
+    ]
+  },
+  {
+    "name": "Estilo de Vigilância",
+    "scope": "class",
+    "classSlug": "arqueiro",
+    "category": "Arqueiro",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "arch:arqueiro/atirador-de-elite:estilo-de-vigilancia",
+        "label": "Arqueiro / Atirador de Elite / Estilo de Vigilância"
+      }
+    ],
+    "asFeature": ["habilidade do arquétipo Atirador de Elite (Arqueiro)"],
+    "note": "nome lido com confiança menor que alta: conferir a grafia"
+  },
+  {
+    "name": "Foco em Arma",
+    "scope": "general",
+    "description": "Você aprendeu a esperar até que seus ataques à distância tenham o maior impacto possível.\nEnquanto estiver usando este estilo, você pode, como uma ação completa (gasta todas as ações), preparar dois ataques à distância com a arma escolhida, cada um com seu próprio gatilho (evento que ativa o ataque preparado).\n\nVocê sofre uma penalidade de –2 nas jogadas de ataque feitas com essas ações preparadas.\n\nUm personagem com este talento e a habilidade de classe treinamento em armas com arcos, bestas ou armas de fogo pode usar o Estilo de Vigilância com qualquer arco, besta ou arma de fogo, respectivamente, além da arma inicialmente escolhida.\n\nObs: Essa é uma skill em teste, precisa explicar o que são os gatilhos para o uso dos seus tiros preparados\n\nEssa habilidade substitui o estilo de arquearia.",
+    "descriptionSource": "texto da origem",
+    "grantedBy": [
+      {
+        "ref": "arch:arqueiro/atirador-de-elite:estilo-de-vigilancia",
+        "label": "Arqueiro / Atirador de Elite / Estilo de Vigilância"
+      },
+      {
+        "ref": "cat:bardo/performances-versateis-avancadas:performance-marcial",
+        "label": "Bardo / Performances Versáteis Avançadas / Performance Marcial"
+      },
+      {
+        "ref": "arch:clerigo/guarda-negro:foco-em-arma",
+        "label": "Clérigo / Guarda Negro / Foco em Arma"
+      },
+      {
+        "ref": "arch:clerigo/cruzado:foco-em-arma",
+        "label": "Clérigo / Cruzado / Foco em Arma"
+      },
+      {
+        "ref": "arch:guerreiros/gladiador:estilo-de-gladiador-aprimorado",
+        "label": "Guerreiros / Gladiador / Estilo de Gladiador Aprimorado"
+      },
+      {
+        "ref": "arch:guerreiros/gladiador:estilo-de-gladiador-aprimorado",
+        "label": "Guerreiros / Gladiador / Estilo de Gladiador Aprimorado"
+      },
+      {
+        "ref": "arch:guerreiros/gladiador:estilo-de-gladiador-aprimorado",
+        "label": "Guerreiros / Gladiador / Estilo de Gladiador Aprimorado"
+      },
+      {
+        "ref": "arch:guerreiros/gladiador:estilo-de-gladiador-aprimorado",
+        "label": "Guerreiros / Gladiador / Estilo de Gladiador Aprimorado"
+      }
+    ],
+    "asFeature": [
+      "habilidade do arquétipo Guarda Negro (Clérigo)",
+      "habilidade do arquétipo Cruzado (Clérigo)"
+    ],
+    "note": "nome lido com confiança menor que alta: conferir a grafia"
+  },
+  {
+    "name": "Tático de Sobreposição",
+    "scope": "class",
+    "classSlug": "arqueiro",
+    "category": "Arqueiro",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "arch:arqueiro/atirador-de-elite:estilo-de-arquearia-aprimorado",
+        "label": "Arqueiro / Atirador de Elite / Estilo de Arquearia Aprimorado"
+      }
+    ],
+    "asFeature": ["habilidade do arquétipo Atirador de Elite (Arqueiro)"]
+  },
+  {
+    "name": "Vórtice de Sobreposição",
+    "scope": "class",
+    "classSlug": "arqueiro",
+    "category": "Arqueiro",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "arch:arqueiro/atirador-de-elite:dominio-do-estilo-de-arco",
+        "label": "Arqueiro / Atirador de Elite / Domínio do Estilo de Arco"
+      }
+    ],
+    "asFeature": ["habilidade do arquétipo Atirador de Elite (Arqueiro)"]
+  },
+  {
+    "name": "Foco em Crítico",
+    "scope": "class",
+    "classSlug": "atirador",
+    "category": "Atirador",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "talent:atirador:pontaria-critico",
+        "label": "Atirador / Pontaria: Crítico"
+      }
+    ]
+  },
+  {
+    "name": "Desarmar à Distância",
+    "scope": "class",
+    "classSlug": "atirador",
+    "category": "Atirador",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "talent:atirador:pontaria-desarmar",
+        "label": "Atirador / Pontaria: Desarmar"
+      },
+      {
+        "ref": "feature:atirador:estilo-do-atirador-aprimorado",
+        "label": "Atirador / Estilo do Atirador Aprimorado"
+      }
+    ]
+  },
+  {
+    "name": "Atiradora Pronada",
+    "scope": "class",
+    "classSlug": "atirador",
+    "category": "Atirador",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "talent:atirador:pontaria-pronada",
+        "label": "Atirador / Pontaria: Pronada"
+      }
+    ]
+  },
+  {
+    "name": "Guarda Rápida",
+    "scope": "class",
+    "classSlug": "atirador",
+    "category": "Atirador",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "talent:atirador:pontaria-saque-rapido",
+        "label": "Atirador / Pontaria: Saque Rápido"
+      }
+    ]
+  },
+  {
+    "name": "Derrubar à Distância",
+    "scope": "class",
+    "classSlug": "atirador",
+    "category": "Atirador",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "talent:atirador:pontaria-derrubar",
+        "label": "Atirador / Pontaria: Derrubar"
+      }
+    ]
+  },
+  {
+    "name": "Armeiro",
+    "scope": "class",
+    "classSlug": "atirador",
+    "category": "Atirador",
+    "description": "No 1º nível, um atirador recebe uma das seguintes armas de fogo à sua escolha: pistola de aprendiz, rifle de aprendiz ou espingarda de aprendiz. Sua arma inicial é desgastada, e somente ele sabe usá-la adequadamente. Todas as outras criaturas tratam sua arma como se estivesse com a condição quebrada. Se a arma já tiver a condição quebrada, ela simplesmente não funciona para mais ninguém que tente usá-la. Essa arma inicial só pode ser vendida como sucata (vale 4d10 gil quando vendida). O atirador também recebe Armeiro como talento bônus.\n\nArmeiro\nVocê conhece os segredos de reparar e restaurar armas de fogo e armas mecânicas.\n\nEfeito: Se você tiver acesso a um kit de armeiro, pode criar e restaurar armas de fogo/armas mecânicas, fabricar balas e misturar pólvora negra para todos os tipos de armas de fogo. Você não precisa fazer um teste de Ofício para criar armas de fogo, armas mecânicas ",
+    "descriptionSource": "característica de mesmo nome",
+    "grantedBy": [
+      {
+        "ref": "feature:atirador:armeiro",
+        "label": "Atirador / Armeiro"
+      }
+    ],
+    "asFeature": [
+      "característica da classe Atirador",
+      "habilidade do arquétipo Atirador Mortal (Atirador)"
+    ],
+    "note": "nome lido com confiança menor que alta: conferir a grafia"
+  },
+  {
+    "name": "Mira Precisa Avançada",
+    "scope": "class",
+    "classSlug": "atirador",
+    "category": "Atirador",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "feature:atirador:maestria-no-estilo-atirador",
+        "label": "Atirador / Maestria no Estilo Atirador"
+      }
+    ]
+  },
+  {
+    "name": "Tiro em Movimento",
+    "scope": "class",
+    "classSlug": "atirador",
+    "category": "Atirador",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "feature:atirador:maestria-no-estilo-atirador",
+        "label": "Atirador / Maestria no Estilo Atirador"
+      }
+    ]
+  },
+  {
+    "name": "Combate Montado",
+    "scope": "class",
+    "classSlug": "atirador",
+    "category": "Atirador",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "arch:atirador/cowboy:combate-montado",
+        "label": "Atirador / Cowboy / Combate Montado"
+      }
+    ],
+    "asFeature": ["habilidade do arquétipo Cowboy (Atirador)"],
+    "note": "nome lido com confiança menor que alta: conferir a grafia"
+  },
+  {
+    "name": "Artilharia Montada",
+    "scope": "class",
+    "classSlug": "atirador",
+    "category": "Atirador",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "arch:atirador/cowboy:artilharia-montada",
+        "label": "Atirador / Cowboy / Artilharia Montada"
+      }
+    ],
+    "asFeature": ["habilidade do arquétipo Cowboy (Atirador)"],
+    "note": "nome lido com confiança menor que alta: conferir a grafia"
+  },
+  {
+    "name": "Desviar Flechas",
+    "scope": "class",
+    "classSlug": "bardo",
+    "category": "Bardo",
+    "description": "No 2º nível, o espadachim ganha os benefícios do talento Desviar Flechas ao empunhar uma arma perfurante leve ou de uma mão. Ele não precisa de uma mão livre para usar esse talento. Se já possuir esse talento, pode escolher outro talento de combate que atenda aos pré-requisitos.\nDesviar Flechas: você pode desviar flechas e outros projéteis, impedindo que o ataque o atinja.\nBenefício:\n- Você deve ter ao menos uma mão livre (sem segurar nada) para usar este talento. Uma vez por rodada, quando normalmente seria atingido por um ataque de arma à distância, você pode desviá-lo e não sofrer dano algum com ele.\n- Você deve estar ciente do ataque e não estar desprevenido. Tentar desviar um ataque à distância não conta como uma ação padrão, mas sim reação.\n- Ataques com projéteis excepcionalmente massivos (como pedregulhos ou virotes de balista), bem como ataques à distância gerados por ataques na",
+    "descriptionSource": "característica de mesmo nome",
+    "grantedBy": [
+      {
+        "ref": "arch:bardo/malabarista:reacoes-rapidas",
+        "label": "Bardo / Malabarista / Reações Rápidas"
+      }
+    ],
+    "asFeature": ["característica da classe Espadachim"]
+  },
+  {
+    "name": "Agarrar Flechas",
+    "scope": "class",
+    "classSlug": "bardo",
+    "category": "Bardo",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "arch:bardo/malabarista:reacoes-rapidas",
+        "label": "Bardo / Malabarista / Reações Rápidas"
+      }
+    ]
+  },
+  {
+    "name": "Ataque Poderoso",
+    "scope": "general",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "arch:berserker/saqueador:ataque-poderoso",
+        "label": "Berserker / Saqueador / Ataque Poderoso"
+      },
+      {
+        "ref": "arch:guerreiros/gladiador:estilo-de-gladiador",
+        "label": "Guerreiros / Gladiador / Estilo de Gladiador"
+      },
+      {
+        "ref": "arch:guerreiros/gladiador:estilo-de-gladiador",
+        "label": "Guerreiros / Gladiador / Estilo de Gladiador"
+      },
+      {
+        "ref": "arch:guerreiros/gladiador:estilo-de-gladiador-aprimorado",
+        "label": "Guerreiros / Gladiador / Estilo de Gladiador Aprimorado"
+      }
+    ],
+    "asFeature": ["habilidade do arquétipo Saqueador (Berserker)"],
+    "note": "nome lido com confiança menor que alta: conferir a grafia"
+  },
+  {
+    "name": "Criar Armas",
+    "scope": "class",
+    "classSlug": "cavaleiro",
+    "category": "Cavaleiro",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "talent:cavaleiro:mestre-armeiro",
+        "label": "Cavaleiro / Mestre Armeiro"
+      }
+    ],
+    "note": "nome lido com confiança menor que alta: conferir a grafia"
+  },
+  {
+    "name": "Armaduras Mágicas",
+    "scope": "class",
+    "classSlug": "cavaleiro",
+    "category": "Cavaleiro",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "talent:cavaleiro:mestre-armeiro",
+        "label": "Cavaleiro / Mestre Armeiro"
+      }
+    ],
+    "note": "nome lido com confiança menor que alta: conferir a grafia"
+  },
+  {
+    "name": "Artesão Mestre",
+    "scope": "class",
+    "classSlug": "cavaleiro",
+    "category": "Cavaleiro",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "talent:cavaleiro:mestre-armeiro",
+        "label": "Cavaleiro / Mestre Armeiro"
+      }
+    ],
+    "note": "nome lido com confiança menor que alta: conferir a grafia"
+  },
+  {
+    "name": "Destruição Aprimorada",
+    "scope": "class",
+    "classSlug": "cavaleiro",
+    "category": "Cavaleiro",
+    "description": "Você é habilidoso em danificar as armas e armaduras dos seus inimigos.\nEfeito: Você não provoca ataques de oportunidade ao realizar uma manobra de combate de destruição. Além disso, você recebe um bônus de +2 nos testes feitos para destruir um item. Você também recebe um bônus de +2 na sua Defesa Contra Manobras de Combate sempre que um oponente tentar destruir seu equipamento.",
+    "descriptionSource": "texto da origem",
+    "grantedBy": [
+      {
+        "ref": "arch:cavaleiro/quebra-inimigos:destruicao-aprimorada",
+        "label": "Cavaleiro / Quebra-Inimigos / Destruição Aprimorada"
+      }
+    ],
+    "asFeature": ["habilidade do arquétipo Quebra-Inimigos (Cavaleiro)"],
+    "note": "nome lido com confiança menor que alta: conferir a grafia"
+  },
+  {
+    "name": "Reflexos de Combate",
+    "scope": "class",
+    "classSlug": "cavaleiro",
+    "category": "Cavaleiro",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "arch:cavaleiro/quebra-inimigos:arvores-de-talento",
+        "label": "Cavaleiro / Quebra-Inimigos / Árvores de Talento"
+      }
+    ],
+    "note": "nome lido com confiança menor que alta: conferir a grafia"
+  },
+  {
+    "name": "Perturbador",
+    "scope": "general",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "arch:cavaleiro/cavaleiro-de-plutao:arcana-cavalheiresca",
+        "label": "Cavaleiro / Cavaleiro de Plutão / Arcana Cavalheiresca"
+      },
+      {
+        "ref": "general:golpe-pesado-aprimorado",
+        "label": "Talentos gerais / Golpe Pesado Aprimorado (Talentos de Estilo)"
+      }
+    ],
+    "note": "nome lido com confiança menor que alta: conferir a grafia"
+  },
+  {
+    "name": "Quebra-Magia",
+    "scope": "class",
+    "classSlug": "cavaleiro",
+    "category": "Cavaleiro",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "arch:cavaleiro/cavaleiro-de-plutao:arcana-cavalheiresca",
+        "label": "Cavaleiro / Cavaleiro de Plutão / Arcana Cavalheiresca"
+      }
+    ]
+  },
+  {
+    "name": "Tempestade Sombria",
+    "scope": "class",
+    "classSlug": "cavaleiro-das-trevas",
+    "category": "Cavaleiro das Trevas",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "arch:cavaleiro-das-trevas/ferreiro-das-sombras:impulso-sombrio",
+        "label": "Cavaleiro das Trevas / Ferreiro das Sombras / Impulso Sombrio"
+      }
+    ]
+  },
+  {
+    "name": "Mestre Artesão",
+    "scope": "class",
+    "classSlug": "cavaleiro-das-trevas",
+    "category": "Cavaleiro das Trevas",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "arch:cavaleiro-das-trevas/ferreiro-das-sombras:impulso-sombrio",
+        "label": "Cavaleiro das Trevas / Ferreiro das Sombras / Impulso Sombrio"
+      }
+    ]
+  },
+  {
+    "name": "Canalizar Energia",
+    "scope": "class",
+    "classSlug": "clerigo",
+    "category": "Clérigo",
+    "description": "No 2º nível, independentemente de alinhamento, qualquer clérigo pode liberar uma onda de energia ao canalizar o poder de sua fé através de seu símbolo sagrado (ou profano). Essa energia pode ser usada para causar ou curar dano, dependendo do tipo de energia canalizada e das criaturas afetadas.\n\nUm clérigo bom (ou um clérigo neutro que adore uma divindade boa) canaliza energia luminosa e pode escolher causar dano sagrado a mortos-vivos ou curar criaturas vivas.\nUm clérigo mau (ou um clérigo neutro que adore uma divindade má) canaliza energia sombria e pode escolher causar dano de sombra a criaturas vivas ou curar mortos-vivos.\nUm clérigo neutro de uma divindade neutra (ou que não seja devoto de uma divindade específica) deve escolher se canaliza energia luminosa ou sombria. Uma vez feita essa escolha, ela não pode ser alterada.\n\nCanalizar energia cria uma explosão que afeta todas as criat",
+    "descriptionSource": "característica de mesmo nome",
+    "grantedBy": [
+      {
+        "ref": "talent:clerigo:talento-de-canalizacao",
+        "label": "Clérigo / Talento de Canalização"
+      }
+    ],
+    "asFeature": ["característica da classe Clérigo"],
+    "note": "nome lido com confiança menor que alta: conferir a grafia"
+  },
+  {
+    "name": "Golpe Desarmado Aprimorado",
+    "scope": "general",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "feature:dancarino:golpe-desarmado",
+        "label": "Dançarino / Golpe Desarmado"
+      },
+      {
+        "ref": "feature:monge:artes-marciais",
+        "label": "Monge / Artes Marciais"
+      }
+    ]
+  },
+  {
+    "name": "Combater com Duas Armas",
+    "scope": "class",
+    "classSlug": "dancarino",
+    "category": "Dançarino",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "arch:dancarino/akimbo:danca-akimbo",
+        "label": "Dançarino / Akimbo / Dança Akimbo"
+      }
+    ]
+  },
+  {
+    "name": "Arremessador em Investida",
+    "scope": "class",
+    "classSlug": "dragoon",
+    "category": "Dragoon",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "talent:dragoon:arremesso-em-investida",
+        "label": "Dragoon / Arremesso em Investida"
+      }
+    ]
+  },
+  {
+    "name": "Aprimorar Derrubar",
+    "scope": "class",
+    "classSlug": "dragoon",
+    "category": "Dragoon",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "talent:dragoon:golpe-com-o-cabo",
+        "label": "Dragoon / Golpe com o Cabo"
+      }
+    ],
+    "note": "nome lido com confiança menor que alta: conferir a grafia"
+  },
+  {
+    "name": "Mobilidade",
+    "scope": "general",
+    "description": "O espadachim ganha Mobilidade como um talento bônus quando estiver usando armadura leve ou nenhuma armadura. Se o espadachim já possuir esse talento, ele pode escolher outro talento de combate para o qual cumpra os pré-requisitos.",
+    "descriptionSource": "característica de mesmo nome",
+    "grantedBy": [
+      {
+        "ref": "arch:dragoon/mestre-da-lanca:mobilidade",
+        "label": "Dragoon / Mestre da Lança / Mobilidade"
+      },
+      {
+        "ref": "arch:dragoon/lanceiro:agilidade-de-campo-de-batalha",
+        "label": "Dragoon / Lanceiro / Agilidade de Campo de Batalha"
+      },
+      {
+        "ref": "feature:espadachim:mobilidade",
+        "label": "Espadachim / Mobilidade"
+      }
+    ],
+    "asFeature": [
+      "habilidade do arquétipo Mestre da Lança (Dragoon)",
+      "característica da classe Espadachim"
+    ],
+    "note": "nome lido com confiança menor que alta: conferir a grafia"
+  },
+  {
+    "name": "Coração de Inseto",
+    "scope": "class",
+    "classSlug": "druida",
+    "category": "Druida",
+    "description": "Você tem uma afinidade especial com criaturas do tipo verme, muitas vezes tratadas como pragas por outros.\nVocê trata criaturas do tipo verme como animais para efeitos de magias e habilidades de classe que afetam animais. Por exemplo, você pode usar Empatia Selvagem, Acalmar Animal, ou Dominar Animal em vermes da mesma forma que faria com animais.",
+    "descriptionSource": "texto da origem",
+    "grantedBy": [
+      {
+        "ref": "arch:druida/controlador-de-enxames:amizades-marginais",
+        "label": "Druida / Controlador de Enxames / Amizades Marginais"
+      }
+    ]
+  },
+  {
+    "name": "Acuidade com Arma",
+    "scope": "class",
+    "classSlug": "espadachim",
+    "category": "Espadachim",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "feature:espadachim:treino-com-armas-do-espadachim",
+        "label": "Espadachim / Treino com armas do espadachim"
+      }
+    ],
+    "note": "nome lido com confiança menor que alta: conferir a grafia"
+  },
+  {
+    "name": "Combate com Duas Armas",
+    "scope": "class",
+    "classSlug": "espadachim",
+    "category": "Espadachim",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "arch:espadachim/mosqueteiro:treino-de-mosqueteiro",
+        "label": "Espadachim / Mosqueteiro / Treino de Mosqueteiro"
+      }
+    ],
+    "note": "nome lido com confiança menor que alta: conferir a grafia"
+  },
+  {
+    "name": "Fabricação de Armas",
+    "scope": "class",
+    "classSlug": "espadachim",
+    "category": "Espadachim",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "arch:espadachim/mosqueteiro:treino-de-mosqueteiro",
+        "label": "Espadachim / Mosqueteiro / Treino de Mosqueteiro"
+      }
+    ],
+    "note": "nome lido com confiança menor que alta: conferir a grafia"
+  },
+  {
+    "name": "Foco Crítico",
+    "scope": "class",
+    "classSlug": "espadachim",
+    "category": "Espadachim",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "cat:espadachim/tecnicas-de-investida:talento-critico",
+        "label": "Espadachim / Técnicas de Investida / Talento Crítico"
+      }
+    ],
+    "note": "nome lido com confiança menor que alta: conferir a grafia"
+  },
+  {
+    "name": "Correr",
+    "scope": "class",
+    "classSlug": "guerreiros",
+    "category": "Guerreiros",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "talent:guerreiros:corrida-blindada",
+        "label": "Guerreiros / Corrida Blindada"
+      }
+    ]
+  },
+  {
+    "name": "Golpe com Escudo Aprimorado",
+    "scope": "class",
+    "classSlug": "guerreiros",
+    "category": "Guerreiros",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "arch:guerreiros/gladiador:estilo-de-gladiador",
+        "label": "Guerreiros / Gladiador / Estilo de Gladiador"
+      },
+      {
+        "ref": "arch:guerreiros/gladiador:estilo-de-gladiador-aprimorado",
+        "label": "Guerreiros / Gladiador / Estilo de Gladiador Aprimorado"
+      }
+    ]
+  },
+  {
+    "name": "Luta com Duas Armas",
+    "scope": "class",
+    "classSlug": "guerreiros",
+    "category": "Guerreiros",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "arch:guerreiros/gladiador:estilo-de-gladiador",
+        "label": "Guerreiros / Gladiador / Estilo de Gladiador"
+      },
+      {
+        "ref": "arch:guerreiros/gladiador:estilo-de-gladiador",
+        "label": "Guerreiros / Gladiador / Estilo de Gladiador"
+      },
+      {
+        "ref": "arch:guerreiros/gladiador:estilo-de-gladiador-aprimorado",
+        "label": "Guerreiros / Gladiador / Estilo de Gladiador Aprimorado"
+      },
+      {
+        "ref": "arch:guerreiros/gladiador:estilo-de-gladiador-aprimorado",
+        "label": "Guerreiros / Gladiador / Estilo de Gladiador Aprimorado"
+      }
+    ]
+  },
+  {
+    "name": "Aprimoramento em Agarrar",
+    "scope": "class",
+    "classSlug": "guerreiros",
+    "category": "Guerreiros",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "arch:guerreiros/gladiador:estilo-de-gladiador",
+        "label": "Guerreiros / Gladiador / Estilo de Gladiador"
+      }
+    ]
+  },
+  {
+    "name": "Ficar Firme",
+    "scope": "class",
+    "classSlug": "guerreiros",
+    "category": "Guerreiros",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "arch:guerreiros/gladiador:estilo-de-gladiador-aprimorado",
+        "label": "Guerreiros / Gladiador / Estilo de Gladiador Aprimorado"
+      }
+    ]
+  },
+  {
+    "name": "Foco em Escudo",
+    "scope": "class",
+    "classSlug": "guerreiros",
+    "category": "Guerreiros",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "arch:guerreiros/gladiador:estilo-de-gladiador-aprimorado",
+        "label": "Guerreiros / Gladiador / Estilo de Gladiador Aprimorado"
+      }
+    ]
+  },
+  {
+    "name": "Golpe Duplo",
+    "scope": "class",
+    "classSlug": "guerreiros",
+    "category": "Guerreiros",
+    "description": "No 20º nível, uma vez por dia, um guerreiro pode gastar uma ação completa para realizar um ataque completo com o dobro de seu número normal de ataques. Ele deve declarar seu oponente antecipadamente e não pode trocar de alvo enquanto executa sua habilidade de Golpe Duplo. Golpe Duplo não dobra ataques extras ganhos através de aceleração ou quaisquer outros efeitos similares que concedam ataques adicionais, nem se acumula com qualquer outra característica de classe que dobre o número de ataques. Ele não pode realizar ataques críticos ou ataques baseados em precisão (como ataque furtivo), e os modificadores de Força são reduzidos pela metade (arredondados para baixo) durante o turno em que usa essa habilidade.",
+    "descriptionSource": "característica de mesmo nome",
+    "grantedBy": [
+      {
+        "ref": "arch:guerreiros/gladiador:estilo-de-gladiador-aprimorado",
+        "label": "Guerreiros / Gladiador / Estilo de Gladiador Aprimorado"
+      }
+    ],
+    "asFeature": ["característica da classe Guerreiros"]
+  },
+  {
+    "name": "Luta com Duas Armas Aprimorada",
+    "scope": "class",
+    "classSlug": "guerreiros",
+    "category": "Guerreiros",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "arch:guerreiros/gladiador:estilo-de-gladiador-aprimorado",
+        "label": "Guerreiros / Gladiador / Estilo de Gladiador Aprimorado"
+      }
+    ]
+  },
+  {
+    "name": "Cortar",
+    "scope": "class",
+    "classSlug": "guerreiros",
+    "category": "Guerreiros",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "arch:guerreiros/gladiador:estilo-de-gladiador-aprimorado",
+        "label": "Guerreiros / Gladiador / Estilo de Gladiador Aprimorado"
+      }
+    ]
+  },
+  {
+    "name": "Exibição Cativante",
+    "scope": "class",
+    "classSlug": "guerreiros",
+    "category": "Guerreiros",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "arch:guerreiros/gladiador:estilo-de-gladiador-aprimorado",
+        "label": "Guerreiros / Gladiador / Estilo de Gladiador Aprimorado"
+      },
+      {
+        "ref": "arch:guerreiros/gladiador:estilo-de-gladiador-aprimorado",
+        "label": "Guerreiros / Gladiador / Estilo de Gladiador Aprimorado"
+      }
+    ]
+  },
+  {
+    "name": "Destreza em Armas",
+    "scope": "class",
+    "classSlug": "guerreiros",
+    "category": "Guerreiros",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "arch:guerreiros/gladiador:estilo-de-gladiador-aprimorado",
+        "label": "Guerreiros / Gladiador / Estilo de Gladiador Aprimorado"
+      }
+    ]
+  },
+  {
+    "name": "Desarmar Aprimorado",
+    "scope": "class",
+    "classSlug": "guerreiros",
+    "category": "Guerreiros",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "arch:guerreiros/gladiador:estilo-de-gladiador-aprimorado",
+        "label": "Guerreiros / Gladiador / Estilo de Gladiador Aprimorado"
+      }
+    ]
+  },
+  {
+    "name": "Atropelar Aprimorado",
+    "scope": "class",
+    "classSlug": "guerreiros",
+    "category": "Guerreiros",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "arch:guerreiros/gladiador:estilo-de-gladiador-aprimorado",
+        "label": "Guerreiros / Gladiador / Estilo de Gladiador Aprimorado"
+      }
+    ]
+  },
+  {
+    "name": "Avançar",
+    "scope": "class",
+    "classSlug": "guerreiros",
+    "category": "Guerreiros",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "arch:guerreiros/gladiador:estilo-de-gladiador-aprimorado",
+        "label": "Guerreiros / Gladiador / Estilo de Gladiador Aprimorado"
+      }
+    ]
+  },
+  {
+    "name": "Ágil",
+    "scope": "class",
+    "classSlug": "guerreiros",
+    "category": "Guerreiros",
+    "description": "A partir do 7º nível, o atirador recebe +2 de bônus de esquiva na CA enquanto estiver usando armadura leve ou nenhuma armadura. Qualquer coisa que o faça perder o bônus de Destreza à CA também faz perder esse bônus de esquiva. O bônus aumenta em +1 a cada quatro níveis após o 7º (até um máximo de +5).",
+    "descriptionSource": "característica de mesmo nome",
+    "grantedBy": [
+      {
+        "ref": "arch:guerreiros/gladiador:agil",
+        "label": "Guerreiros / Gladiador / Ágil"
+      }
+    ],
+    "asFeature": [
+      "característica da classe Atirador",
+      "habilidade do arquétipo Akimbo (Dançarino)",
+      "habilidade do arquétipo Gladiador (Guerreiros)"
+    ],
+    "note": "nome lido com confiança menor que alta: conferir a grafia"
+  },
+  {
+    "name": "Crítico Sangrante",
+    "scope": "class",
+    "classSlug": "guerreiros",
+    "category": "Guerreiros",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "arch:guerreiros/gladiador:critico-sangrante",
+        "label": "Guerreiros / Gladiador / Crítico Sangrante"
+      }
+    ],
+    "asFeature": ["habilidade do arquétipo Gladiador (Guerreiros)"],
+    "note": "nome lido com confiança menor que alta: conferir a grafia"
+  },
+  {
+    "name": "Crítico Cansativo",
+    "scope": "class",
+    "classSlug": "guerreiros",
+    "category": "Guerreiros",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "arch:guerreiros/gladiador:critico-cansativo",
+        "label": "Guerreiros / Gladiador / Crítico Cansativo"
+      }
+    ],
+    "asFeature": ["habilidade do arquétipo Gladiador (Guerreiros)"],
+    "note": "nome lido com confiança menor que alta: conferir a grafia"
+  },
+  {
+    "name": "Sonhador Experiente",
+    "scope": "class",
+    "classSlug": "ilusionista",
+    "category": "Ilusionista",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "arch:ilusionista/sabio-dos-sonhos:poderes-de-veu",
+        "label": "Ilusionista / Sábio dos Sonhos / Poderes de Véu"
+      }
+    ]
+  },
+  {
+    "name": "Andarilho dos Sonhos",
+    "scope": "class",
+    "classSlug": "ilusionista",
+    "category": "Ilusionista",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "arch:ilusionista/sabio-dos-sonhos:poderes-de-veu",
+        "label": "Ilusionista / Sábio dos Sonhos / Poderes de Véu"
+      }
+    ]
+  },
+  {
+    "name": "Sonhador Lúcido",
+    "scope": "class",
+    "classSlug": "ilusionista",
+    "category": "Ilusionista",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "arch:ilusionista/sabio-dos-sonhos:oneiromancia",
+        "label": "Ilusionista / Sábio dos Sonhos / Oneiromancia"
+      }
+    ]
+  },
+  {
+    "name": "Segredos Sonhados",
+    "scope": "class",
+    "classSlug": "ilusionista",
+    "category": "Ilusionista",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "arch:ilusionista/sabio-dos-sonhos:segredos-do-sonho",
+        "label": "Ilusionista / Sábio dos Sonhos / Segredos do Sonho"
+      }
+    ]
+  },
+  {
+    "name": "Infusão Planar",
+    "scope": "class",
+    "classSlug": "ilusionista",
+    "category": "Ilusionista",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "arch:ilusionista/sabio-dos-sonhos:tocado-pelos-sonhos",
+        "label": "Ilusionista / Sábio dos Sonhos / Tocado pelos Sonhos"
+      }
+    ],
+    "note": "nome lido com confiança menor que alta: conferir a grafia"
+  },
+  {
+    "name": "Disruptivo",
+    "scope": "class",
+    "classSlug": "ilusionista",
+    "category": "Ilusionista",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "arch:ilusionista/lamina-fantasma:talentos-de-arma-ilusoria",
+        "label": "Ilusionista / Lâmina Fantasma / Talentos de Arma Ilusória"
+      }
+    ]
+  },
+  {
+    "name": "Quebrador",
+    "scope": "class",
+    "classSlug": "ilusionista",
+    "category": "Ilusionista",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "arch:ilusionista/lamina-fantasma:talentos-de-arma-ilusoria",
+        "label": "Ilusionista / Lâmina Fantasma / Talentos de Arma Ilusória"
+      }
+    ]
+  },
+  {
+    "name": "Invocação Aprimorada",
+    "scope": "class",
+    "classSlug": "invocador",
+    "category": "Invocador",
+    "description": "O invocador recebe Invocação Aprimorada como um talento bônus.\n\nEsse talento não afeta seu avatar, apenas as criaturas invocadas por suas magias e habilidades.\nO invocador ignora quaisquer pré-requisitos para obter esse talento.\nSe ele já possuir Invocação Aprimorada, ele pode escolher outro talento não-combatente para o qual atenda aos pré-requisitos.\nEfeito do Talento \"Invocação Aprimorada\"\nTodas as criaturas que o invocador conjurar com uma magia da linha Invocar Monstro recebem:\n\n+4(na base) de Força\n+4(na base) de Constituição",
+    "descriptionSource": "característica de mesmo nome",
+    "grantedBy": [
+      {
+        "ref": "feature:invocador:invocacao-aprimorada",
+        "label": "Invocador / Invocação Aprimorada"
+      }
+    ],
+    "asFeature": ["característica da classe Invocador"],
+    "note": "nome lido com confiança menor que alta: conferir a grafia"
+  },
+  {
+    "name": "Proficiência em Armadura Média",
+    "scope": "class",
+    "classSlug": "ladrao",
+    "category": "Ladrão",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "talent:ladrao:especialista-em-armadura",
+        "label": "Ladrão / Especialista em Armadura"
+      }
+    ]
+  },
+  {
+    "name": "Mão Mortal",
+    "scope": "class",
+    "classSlug": "ladrao",
+    "category": "Ladrão",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "talent:ladrao:asso-do-baralho",
+        "label": "Ladrão / Asso do Baralho"
+      }
+    ]
+  },
+  {
+    "name": "Disfarce Rápido",
+    "scope": "class",
+    "classSlug": "ladrao",
+    "category": "Ladrão",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "arch:ladrao/agente:disfarce-rapido",
+        "label": "Ladrão / Agente / Disfarce Rápido"
+      }
+    ],
+    "asFeature": ["habilidade do arquétipo Agente (Ladrão)"],
+    "note": "nome lido com confiança menor que alta: conferir a grafia"
+  },
+  {
+    "name": "Conjuração em Combate",
+    "scope": "class",
+    "classSlug": "mago-branco",
+    "category": "Mago Branco",
+    "description": "Você é hábil em conjurar magias mesmo quando ameaçado ou distraído.\nVocê recebe +4 de bônus em testes de Concentração feitos para conjurar magias ou usar habilidades mágicas quando estiver conjurando na defensiva ou agarrado",
+    "descriptionSource": "característica de mesmo nome",
+    "grantedBy": [
+      {
+        "ref": "feature:mago-branco:conjuradora-focada",
+        "label": "Mago Branco / Conjuradora Focada"
+      }
+    ],
+    "asFeature": ["característica da classe Mago Branco"]
+  },
+  {
+    "name": "Conjuradora Agarrada",
+    "scope": "class",
+    "classSlug": "mago-branco",
+    "category": "Mago Branco",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "feature:mago-branco:conjuradora-focada",
+        "label": "Mago Branco / Conjuradora Focada"
+      }
+    ]
+  },
+  {
+    "name": "Concentração Incomum",
+    "scope": "class",
+    "classSlug": "mago-branco",
+    "category": "Mago Branco",
+    "description": "Você aprendeu a entrar em um estado mais profundo ao conjurar magias, permitindo ignorar distrações, dano, clima e até efeitos de outras magias.\nVocê não precisa fazer testes de Concentração ao ser afetado por movimento vigoroso ou violento, ou por clima violento. Além disso, recebe +2 de bônus em todos os outros testes de Concentração.",
+    "descriptionSource": "característica de mesmo nome",
+    "grantedBy": [
+      {
+        "ref": "feature:mago-branco:conjuradora-focada",
+        "label": "Mago Branco / Conjuradora Focada"
+      }
+    ],
+    "asFeature": ["característica da classe Mago Branco"]
+  },
+  {
+    "name": "Apreensão com Arma Leve",
+    "scope": "class",
+    "classSlug": "mago-do-tempo",
+    "category": "Mago do Tempo",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "arch:mago-do-tempo/cronodancarino:equilibrio-do-tempo",
+        "label": "Mago do Tempo / Cronodançarino / Equilíbrio do Tempo"
+      }
+    ]
+  },
+  {
+    "name": "Sobrevivente",
+    "scope": "class",
+    "classSlug": "necromante",
+    "category": "Necromante",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "talent:necromante:vida-aumentada",
+        "label": "Necromante / Vida Aumentada"
+      }
+    ]
+  },
+  {
+    "name": "Bênção Maior",
+    "scope": "class",
+    "classSlug": "paladino",
+    "category": "Paladino",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "talent:paladino:treinamento-da-mao-divina",
+        "label": "Paladino / Treinamento da Mão Divina"
+      }
+    ]
+  },
+  {
+    "name": "Carga Radiante",
+    "scope": "class",
+    "classSlug": "paladino",
+    "category": "Paladino",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "talent:paladino:treinamento-da-mao-divina",
+        "label": "Paladino / Treinamento da Mão Divina"
+      }
+    ]
+  },
+  {
+    "name": "Recompensa da Graça",
+    "scope": "class",
+    "classSlug": "paladino",
+    "category": "Paladino",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "talent:paladino:treinamento-da-mao-divina",
+        "label": "Paladino / Treinamento da Mão Divina"
+      }
+    ]
+  },
+  {
+    "name": "Recompensa da Vida",
+    "scope": "class",
+    "classSlug": "paladino",
+    "category": "Paladino",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "talent:paladino:treinamento-da-mao-divina",
+        "label": "Paladino / Treinamento da Mão Divina"
+      }
+    ]
+  },
+  {
+    "name": "Bênção Suprema",
+    "scope": "class",
+    "classSlug": "paladino",
+    "category": "Paladino",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "talent:paladino:treinamento-da-mao-divina",
+        "label": "Paladino / Treinamento da Mão Divina"
+      }
+    ]
+  },
+  {
+    "name": "Palavra de Cura",
+    "scope": "class",
+    "classSlug": "paladino",
+    "category": "Paladino",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "talent:paladino:treinamento-da-mao-divina",
+        "label": "Paladino / Treinamento da Mão Divina"
+      }
+    ]
+  },
+  {
+    "name": "Antagonizar",
+    "scope": "class",
+    "classSlug": "paladino",
+    "category": "Paladino",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "talent:paladino:controle-de-ameaca",
+        "label": "Paladino / Controle de Ameaça"
+      }
+    ]
+  },
+  {
+    "name": "Golpeador Não Letal",
+    "scope": "general",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "general:golpe-pesado-aprimorado",
+        "label": "Talentos gerais / Golpe Pesado Aprimorado (Talentos de Estilo)"
+      }
+    ],
+    "note": "nome lido com confiança menor que alta: conferir a grafia"
+  },
+  {
+    "name": "Domínio de Armas de Arremesso Explosivas",
+    "scope": "general",
+    "descriptionSource": "sem descrição",
+    "grantedBy": [
+      {
+        "ref": "general:golpe-pesado-aprimorado",
+        "label": "Talentos gerais / Golpe Pesado Aprimorado (Talentos de Estilo)"
+      }
+    ],
+    "note": "nome lido com confiança menor que alta: conferir a grafia"
+  }
+]

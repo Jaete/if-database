@@ -1,6 +1,9 @@
 /**
  * Criação dos talentos que faltam, em coleção temporária (`zz_test_talents`),
  * apagada antes e depois: a coleção `talents` de verdade nunca é tocada.
+ * O plano vem de uma cópia fixa (`fixtures/missing-talents-plan.json`, 94 talentos):
+ * o `talentos-a-criar.json` da raiz é regerado a cada rodada de curadoria e
+ * não serve de base para contagens.
  * Roda com `ALLOW_DB_TESTS=1 npx tsx __tests__/createMissingTalents.db.test.ts`.
  */
 import 'dotenv/config';
@@ -28,7 +31,9 @@ if (process.env.ALLOW_DB_TESTS !== '1') {
   await Temp.deleteMany({});
   try {
     const plan = buildPlan(
-      JSON.parse(readFileSync('talentos-a-criar.json', 'utf8')) as IRawMissing[]
+      JSON.parse(
+        readFileSync('__tests__/fixtures/missing-talents-plan.json', 'utf8')
+      ) as IRawMissing[]
     );
     assert.equal(plan.length, 94);
 
