@@ -53,7 +53,14 @@
     "test:talentgrants": "npx tsx __tests__/talentGrantParse.test.ts && npx tsx __tests__/grantedTalents.test.ts",
     "test:talentgrants:db": "npx tsx __tests__/talentGrants.db.test.ts",
     "test:missingtalents:db": "npx tsx __tests__/createMissingTalents.db.test.ts",
-    "preview:talentgrants": "npx tsx scripts/previewTalentGrants.ts"
+    "preview:talentgrants": "npx tsx scripts/previewTalentGrants.ts",
+    "questions:seed": "npx tsx scripts/seedQuestions.ts",
+    "questions:add": "npx tsx scripts/addQuestions.ts",
+    "questions:list": "npx tsx scripts/listQuestions.ts",
+    "questions:export": "npx tsx scripts/exportQuestions.ts",
+    "questions:apply": "npx tsx scripts/markQuestionApplied.ts",
+    "test:questions": "npx tsx __tests__/questionBody.test.ts && npx tsx __tests__/questionState.test.ts && npx tsx __tests__/questionAccess.test.ts && npx tsx __tests__/questionExtract.test.ts",
+    "test:questions:db": "npx tsx __tests__/questions.db.test.ts"
   },
   "dependencies": {
     "dotenv": "^17.3.1",

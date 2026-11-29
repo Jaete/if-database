@@ -1,0 +1,52 @@
+{
+  "sections": [
+    {
+      "key": "talentos",
+      "title": "Talentos",
+      "group": "project",
+      "classSlug": null,
+      "order": 0,
+      "subtitle": "Pré-requisitos."
+    },
+    {
+      "key": "cavaleiro",
+      "title": "Cavaleiro das Trevas",
+      "group": "narrator",
+      "classSlug": "cavaleiro-das-trevas",
+      "order": 1
+    }
+  ],
+  "questions": [
+    {
+      "key": "talentos--primeira",
+      "sectionKey": "talentos",
+      "kind": "decide",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Primeira",
+      "bodyHtml": "Texto com <b>negrito</b>.<h4>Opções</h4><ul class=\"l\"><li>um</li><li>dois</li></ul>",
+      "order": 0
+    },
+    {
+      "key": "talentos--segunda",
+      "sectionKey": "talentos",
+      "kind": "verify",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Segunda",
+      "bodyHtml": "Outra.",
+      "table": { "head": ["A", "B"], "rows": [["1", "2"]], "note": "nota" },
+      "order": 1
+    },
+    {
+      "key": "cavaleiro--terceira",
+      "sectionKey": "cavaleiro",
+      "kind": "missingText",
+      "band": "above10",
+      "alsoAbove10": false,
+      "title": "Terceira",
+      "bodyHtml": "<ul class=\"l pairs\"><li><span>X</span><i>≈</i><span>Y</span></li></ul>",
+      "order": 0
+    }
+  ]
+}
