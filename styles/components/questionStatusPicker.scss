@@ -85,7 +85,7 @@
 }
 
 .questionStatusWhy {
-  @include main-xs($color-text-subtle, $font-weight-regular, 1.4);
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
   min-height: 1.2em;
 }
 

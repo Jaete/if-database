@@ -67,7 +67,7 @@
 }
 
 .questionAboveTag {
-  @include caption($color-text-subtle, $font-weight-regular);
+  @include caption($color-text-muted, $font-weight-regular);
   display: inline-flex;
   align-items: center;
   gap: $spacing-1;
@@ -151,7 +151,7 @@
   }
 
   time {
-    font-family: 'Consolas', monospace;
+    @include mono-xs($color-text-muted, $font-weight-regular, 1.4);
   }
 }
 
@@ -204,7 +204,7 @@
 }
 
 .questionAnswerInfo {
-  @include main-xs($color-text-subtle, $font-weight-regular, 1.4);
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
   display: flex;
   flex-wrap: wrap;
   gap: $spacing-1 $spacing-4;

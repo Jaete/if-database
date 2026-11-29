@@ -360,7 +360,7 @@
 }
 
 .questionTallyHint {
-  @include main-xs($color-text-subtle, $font-weight-regular, 1.4);
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
 
   @include mobile {
     display: none;
@@ -421,7 +421,7 @@
 }
 
 .questionSummaryHelp {
-  @include main-xs($color-text-subtle, $font-weight-regular, 1.4);
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
   flex: 1;
   text-align: right;
 }
@@ -623,7 +623,7 @@
 }
 
 .questionBarsGroup {
-  @include caption($color-text-subtle, $font-weight-semibold);
+  @include caption($color-text-muted, $font-weight-semibold);
   margin-top: $spacing-2;
 
   &:first-child {
