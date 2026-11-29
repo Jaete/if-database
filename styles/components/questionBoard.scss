@@ -1,0 +1,966 @@
+@use '../../styles/globals' as *;
+
+// ── Casca da página ─────────────────────────────────────────
+
+.questionBoard {
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: $spacing-10 $spacing-5 calc($spacing-10 + 3.5rem);
+  background-color: $color-bg;
+
+  @include mobile {
+    // Folga para o botão do menu, que flutua no canto.
+    padding: $spacing-16 $spacing-4 calc($spacing-10 + 3.5rem);
+  }
+}
+
+.questionBoardHeader {
+  @include flex-col-center();
+  gap: $spacing-2;
+  margin-bottom: $spacing-6;
+  text-align: center;
+}
+
+.questionBoardTitle {
+  @include cinzel-3xl($color-text, $font-weight-bold, 1.2, 0.08em, center);
+  @include gold-gradient-text;
+  margin: 0;
+
+  @include mobile {
+    @include cinzel-2xl($color-text, $font-weight-bold, 1.2, 0.08em, center);
+    @include gold-gradient-text;
+  }
+}
+
+.questionBoardLead {
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5, 0, center);
+  max-width: 60ch;
+  margin: 0;
+}
+
+.questionBoardSummary {
+  @include main-md($color-text, $font-weight-regular, 1.5, 0, center);
+  margin: $spacing-1 0 0;
+
+  @include mobile {
+    @include main-sm($color-text, $font-weight-regular, 1.5, 0, center);
+  }
+}
+
+.questionBoardNumber {
+  @include mono-lg($color-accent, $font-weight-bold, 1);
+}
+
+.questionBoardSep {
+  margin-inline: $spacing-2;
+  color: $color-text-subtle;
+}
+
+.questionBoardNotice {
+  @include main-xs($color-text-muted, $font-weight-regular, 1.5);
+  display: flex;
+  gap: $spacing-3;
+  align-items: flex-start;
+  max-width: 52rem;
+  margin: 0 auto $spacing-5;
+  padding: $spacing-3 $spacing-4;
+  background: $surface;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-md;
+
+  > svg {
+    flex: none;
+    width: $spacing-5;
+    height: $spacing-5;
+    color: $color-accent;
+  }
+
+  p {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+  }
+
+  b {
+    color: $color-text;
+    font-weight: $font-weight-semibold;
+  }
+}
+
+.questionBoardNoticeClose {
+  @include flex-center();
+  flex: none;
+  padding: $spacing-1;
+  background: transparent;
+  border: 0;
+  border-radius: $radius-sm;
+  color: $color-text-muted;
+  cursor: pointer;
+  @include focus-ring();
+
+  &:hover {
+    color: $color-text;
+  }
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+}
+
+.questionBoardSrOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+// ── Botões da página (os do cartão ficam em questionCard.scss) ──
+
+.questionBoardAction {
+  @include cinzel-sm($color-text, $font-weight-bold, 1.2, 0.04em);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: $spacing-2;
+  min-height: $spacing-9;
+  padding: $spacing-2 $spacing-4;
+  border-radius: $radius-md;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+
+  &--sm {
+    @include cinzel-xs($color-text, $font-weight-bold, 1.2, 0.04em);
+    min-height: $spacing-8;
+    padding: $spacing-1 $spacing-3;
+  }
+
+  &--secondary {
+    @include btn-secondary;
+  }
+
+  &--ghost {
+    @include btn-ghost;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+// ── Ferramentas: busca e filtros ativos ─────────────────────
+
+.questionTools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-3;
+  align-items: center;
+  margin-bottom: $spacing-4;
+}
+
+.questionSearch {
+  position: relative;
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.questionSearchIcon {
+  position: absolute;
+  left: $spacing-3;
+  top: 50%;
+  width: $spacing-5;
+  height: $spacing-5;
+  transform: translateY(-50%);
+  color: $color-text-muted;
+  pointer-events: none;
+}
+
+.questionSearchInput {
+  @include field-input;
+  @include main-md($color-text, $font-weight-regular, 1.5);
+  width: 100%;
+  box-sizing: border-box;
+  padding: $spacing-3 $spacing-3 $spacing-3 $spacing-10;
+  border-radius: $radius-md;
+}
+
+.questionActiveFilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2;
+  align-items: center;
+}
+
+.questionFilterTag {
+  @include caption($color-accent, $font-weight-semibold);
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-1;
+  padding: $spacing-1 $spacing-2;
+  background: $accent-overlay-hover;
+  border: 1px solid with-alpha($color-accent-line, 0.35);
+  border-radius: $radius-sm;
+  cursor: pointer;
+  @include focus-ring();
+
+  svg {
+    width: $spacing-3;
+    height: $spacing-3;
+  }
+}
+
+.questionCount {
+  @include caption($color-text-subtle, $font-weight-regular);
+  margin: 0 0 $spacing-3;
+}
+
+// ── Contadores de status (QuestionBoard/StatusTally) ────────
+
+.questionTally {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: $spacing-3;
+  margin-bottom: $spacing-5;
+
+  @include mobile {
+    gap: $spacing-2;
+  }
+}
+
+.questionTallyLabel {
+  @include caption($color-text-muted, $font-weight-semibold);
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: $spacing-2;
+}
+
+.questionTallyHelp {
+  @include mobile {
+    display: none;
+  }
+}
+
+.questionTallyItem {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: $spacing-3;
+  align-items: center;
+  padding: $spacing-3 $spacing-4;
+  background: $surface;
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+  color: $color-text-muted;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+  @include focus-ring();
+
+  &:hover {
+    border-color: with-alpha($color-accent-line, 0.3);
+  }
+
+  &[aria-pressed='true'] {
+    background: linear-gradient(180deg, $surface-raised, $surface);
+    color: $color-text;
+  }
+
+  &--open[aria-pressed='true'] {
+    border-color: $color-border-control;
+  }
+
+  &--answered[aria-pressed='true'] {
+    border-color: $info-border;
+  }
+
+  &--applied[aria-pressed='true'] {
+    border-color: $success-border;
+  }
+
+  @include mobile {
+    grid-template-columns: 1fr;
+    padding: $spacing-3 $spacing-3 $spacing-2;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.questionTallyCount {
+  @include mono-3xl($color-text-subtle, $font-weight-bold, 1);
+  grid-row: 1 / span 2;
+  min-width: 2ch;
+  font-variant-numeric: tabular-nums;
+
+  .questionTallyItem--open[aria-pressed='true'] & {
+    color: $color-text;
+  }
+
+  .questionTallyItem--answered[aria-pressed='true'] & {
+    color: $color-info;
+  }
+
+  .questionTallyItem--applied[aria-pressed='true'] & {
+    color: $color-success;
+  }
+
+  @include mobile {
+    @include mono-2xl($color-text-subtle, $font-weight-bold, 1);
+    grid-row: auto;
+
+    .questionTallyItem--open[aria-pressed='true'] & {
+      color: $color-text;
+    }
+
+    .questionTallyItem--answered[aria-pressed='true'] & {
+      color: $color-info;
+    }
+
+    .questionTallyItem--applied[aria-pressed='true'] & {
+      color: $color-success;
+    }
+  }
+}
+
+.questionTallyName {
+  @include cinzel-sm($color-text-muted, $font-weight-bold, 1.3, 0.04em);
+  display: flex;
+  align-items: center;
+  gap: $spacing-2;
+
+  .questionTallyItem[aria-pressed='true'] & {
+    color: $color-text;
+  }
+
+  @include mobile {
+    @include cinzel-xs($color-text-muted, $font-weight-bold, 1.3, 0);
+
+    .questionTallyItem[aria-pressed='true'] & {
+      color: $color-text;
+    }
+
+    > :first-child {
+      display: none;
+    }
+  }
+}
+
+.questionTallyHint {
+  @include main-xs($color-text-subtle, $font-weight-regular, 1.4);
+
+  @include mobile {
+    display: none;
+  }
+}
+
+.questionTallyCheck {
+  @include flex-center();
+  position: absolute;
+  top: $spacing-2;
+  right: $spacing-2;
+  width: $spacing-4;
+  height: $spacing-4;
+  border: 1px solid $color-border-control;
+  border-radius: $radius-sm;
+  color: transparent;
+
+  svg {
+    width: $spacing-3;
+    height: $spacing-3;
+  }
+
+  .questionTallyItem[aria-pressed='true'] & {
+    background: $color-accent-fill;
+    border-color: $color-accent-fill;
+    color: $color-text-on-accent;
+  }
+}
+
+// ── Panorama (QuestionBoard/Summary) ────────────────────────
+
+.questionSummary {
+  margin-bottom: $spacing-6;
+  background: $surface;
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+}
+
+.questionSummaryToggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-3;
+  padding: $spacing-3 $spacing-4;
+  border-radius: $radius-lg;
+  list-style: none;
+  cursor: pointer;
+  @include focus-ring();
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+}
+
+.questionSummaryTitle {
+  @include cinzel-sm($color-accent, $font-weight-bold, 1.3, 0.1em);
+  margin: 0;
+}
+
+.questionSummaryHelp {
+  @include main-xs($color-text-subtle, $font-weight-regular, 1.4);
+  flex: 1;
+  text-align: right;
+}
+
+.questionSummaryChevron {
+  flex: none;
+  width: $spacing-4;
+  height: $spacing-4;
+  color: $color-text-muted;
+  transition: transform 0.2s ease;
+
+  .questionSummary[open] & {
+    transform: rotate(180deg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.questionSummaryBody {
+  display: grid;
+  gap: $spacing-4;
+  padding: 0 $spacing-4 $spacing-4;
+}
+
+.questionBands {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: $spacing-3;
+
+  @include mobile {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.questionBand {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: $spacing-3;
+  align-items: center;
+  padding: $spacing-3 $spacing-4;
+  background: $surface-raised;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  color: $color-text;
+  text-align: left;
+  cursor: pointer;
+  @include focus-ring();
+
+  &:hover {
+    border-color: with-alpha($color-accent-line, 0.3);
+    background: $accent-overlay-hover;
+  }
+
+  &[aria-pressed='true'] {
+    border-color: with-alpha($color-accent-line, 0.7);
+    box-shadow: $glow-gold;
+  }
+
+  &--project {
+    border-style: dashed;
+    border-color: $color-border-strong;
+  }
+
+  @include mobile {
+    grid-template-columns: 1fr;
+    gap: $spacing-1;
+  }
+}
+
+.questionBandCount {
+  @include mono-2xl($color-accent, $font-weight-bold, 1);
+  min-width: 2ch;
+  font-variant-numeric: tabular-nums;
+
+  .questionBand--muted & {
+    color: $color-text-muted;
+  }
+}
+
+.questionBandName {
+  @include cinzel-sm($color-text, $font-weight-bold, 1.3, 0.03em);
+  display: block;
+}
+
+.questionBandSub {
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+  display: block;
+  margin-top: $spacing-1;
+
+  @include mobile {
+    display: none;
+  }
+}
+
+.questionSummaryGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  gap: $spacing-4;
+  align-items: start;
+
+  @include mobile {
+    grid-template-columns: 1fr;
+  }
+}
+
+.questionSummaryPanel {
+  min-width: 0;
+  padding: $spacing-4;
+  background: $color-bg;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+}
+
+.questionSummaryPanelTitle {
+  @include caption($color-text-muted, $font-weight-semibold);
+  margin: 0 0 $spacing-3;
+}
+
+.questionKinds {
+  display: grid;
+  gap: $spacing-2;
+}
+
+.questionKind {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+  gap: $spacing-3;
+  align-items: center;
+  padding: $spacing-2 $spacing-3;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: $radius-md;
+  color: $color-text;
+  text-align: left;
+  cursor: pointer;
+  @include focus-ring();
+
+  &:hover {
+    background: $accent-overlay-hover;
+  }
+
+  &[aria-pressed='true'] {
+    background: $surface-raised;
+    border-color: with-alpha($color-accent-line, 0.6);
+  }
+}
+
+.questionKindName {
+  @include cinzel-sm($color-text, $font-weight-bold, 1.3, 0.03em);
+  display: block;
+}
+
+.questionKindSub {
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+  display: block;
+}
+
+.questionKindCount {
+  @include mono-xl($color-text, $font-weight-bold, 1);
+  font-variant-numeric: tabular-nums;
+}
+
+// Amostra do tipo: as mesmas três texturas das barras.
+.questionKindSwatch,
+.questionBarSeg {
+  &--decide {
+    background: $color-accent-fill;
+  }
+
+  &--missingText {
+    background: repeating-linear-gradient(
+      135deg,
+      $color-accent-line 0 2px,
+      transparent 2px 5px
+    );
+    box-shadow: inset 0 0 0 1px $color-accent-line;
+  }
+
+  &--verify {
+    background: $color-text-subtle;
+  }
+}
+
+.questionKindSwatch {
+  display: block;
+  width: 1.5rem;
+  height: $spacing-3;
+  border-radius: $radius-sm;
+}
+
+.questionBars {
+  display: grid;
+  gap: $spacing-1;
+  max-height: 14.5rem;
+  padding-right: $spacing-1;
+  overflow-y: auto;
+}
+
+.questionBarsGroup {
+  @include caption($color-text-subtle, $font-weight-semibold);
+  margin-top: $spacing-2;
+
+  &:first-child {
+    margin-top: 0;
+  }
+}
+
+.questionBar {
+  @include main-xs($color-text, $font-weight-regular, 1.5);
+  display: grid;
+  grid-template-columns: minmax(6rem, 9.5rem) minmax(0, 1fr) 2.2rem;
+  gap: $spacing-3;
+  align-items: center;
+  padding: $spacing-1;
+  background: none;
+  border: 0;
+  border-radius: $radius-sm;
+  text-align: left;
+  cursor: pointer;
+  @include focus-ring();
+
+  &:hover .questionBarName {
+    color: $color-accent;
+  }
+
+  @include mobile {
+    grid-template-columns: minmax(5rem, 7.5rem) minmax(0, 1fr) 2rem;
+  }
+}
+
+.questionBarName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.questionBarTrack {
+  display: flex;
+  gap: $spacing-1;
+  height: $spacing-3;
+}
+
+.questionBarSeg {
+  height: 100%;
+  border-radius: $radius-sm;
+}
+
+.questionBarNum {
+  @include mono-xs($color-text-muted, $font-weight-regular, 1.4, 0, right);
+  font-variant-numeric: tabular-nums;
+}
+
+.questionSummaryHint {
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+  margin: 0;
+}
+
+// ── Corpo: menu lateral + lista ─────────────────────────────
+
+.questionLayout {
+  display: grid;
+  grid-template-columns: 13rem minmax(0, 1fr);
+  gap: $spacing-6;
+  align-items: start;
+
+  // Bloco, e não grade: o menu em faixa precisa grudar durante a lista
+  // inteira, e numa grade ele só valeria dentro da própria linha.
+  @include mobile {
+    display: block;
+  }
+}
+
+.questionMain {
+  min-width: 0;
+}
+
+// QuestionBoard/SideNav
+.questionSideNav {
+  position: sticky;
+  top: $spacing-4;
+  display: grid;
+  gap: 0;
+  max-height: calc(100dvh - 2rem);
+  padding: $spacing-1 $spacing-1 $spacing-4 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+
+  @include mobile {
+    top: 0;
+    z-index: 5;
+    display: flex;
+    gap: $spacing-2;
+    max-height: none;
+    margin: 0 (-$spacing-4) $spacing-3;
+    // O botão do menu flutua no canto: a faixa começa depois dele.
+    padding: $spacing-3 $spacing-4 $spacing-3 calc($spacing-11 + $spacing-3);
+    overflow-x: auto;
+    overflow-y: hidden;
+    background: $color-bg;
+    border-bottom: 1px solid $color-border;
+    scrollbar-width: none;
+  }
+}
+
+.questionSideGroup {
+  @include caption($color-text-subtle, $font-weight-semibold);
+  margin: $spacing-4 0 $spacing-1 $spacing-2;
+
+  &:first-child {
+    margin-top: 0;
+  }
+
+  @include mobile {
+    display: none;
+  }
+}
+
+.questionSideLink {
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+  display: flex;
+  justify-content: space-between;
+  gap: $spacing-2;
+  padding: $spacing-1 $spacing-2;
+  border-radius: $radius-sm;
+  text-decoration: none;
+  cursor: pointer;
+  @include focus-ring();
+
+  &:hover {
+    color: $color-text;
+    background: $accent-overlay-hover;
+  }
+
+  &--band {
+    @include cinzel-xs($color-accent, $font-weight-bold, 1.4, 0.03em);
+    margin-top: $spacing-2;
+  }
+
+  &--sub {
+    padding-left: $spacing-4;
+  }
+
+  &--current {
+    color: $color-accent;
+    background: $surface-raised;
+  }
+
+  @include mobile {
+    flex: none;
+    margin: 0;
+    padding: $spacing-1 $spacing-3;
+    background: $surface;
+    border: 1px solid $color-border-strong;
+    border-radius: $radius-full;
+    white-space: nowrap;
+
+    &--band {
+      margin-top: 0;
+      border-color: with-alpha($color-accent-line, 0.45);
+    }
+
+    &--sub {
+      padding-left: $spacing-3;
+    }
+
+    &--current {
+      border-color: $color-accent-line;
+    }
+  }
+}
+
+.questionSideCount {
+  @include mono-xs($color-text-subtle, $font-weight-regular, 1.4);
+  font-variant-numeric: tabular-nums;
+}
+
+// ── Faixas e seções ─────────────────────────────────────────
+
+.questionGroup {
+  margin-bottom: $spacing-10;
+}
+
+.questionGroupHead {
+  display: grid;
+  gap: $spacing-1;
+  margin-bottom: $spacing-5;
+  padding-bottom: $spacing-3;
+  border-bottom: 1px solid with-alpha($color-accent-line, 0.35);
+  scroll-margin-top: $spacing-4;
+
+  &--project {
+    border-bottom-style: dashed;
+    border-bottom-color: $color-border-strong;
+  }
+
+  @include mobile {
+    scroll-margin-top: $spacing-16;
+  }
+}
+
+.questionGroupKicker {
+  @include caption($color-text-subtle, $font-weight-semibold);
+}
+
+.questionGroupTitle {
+  @include cinzel-2xl($color-text, $font-weight-bold, 1.25, 0.04em);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: $spacing-3;
+  margin: 0;
+
+  @include mobile {
+    @include cinzel-xl($color-text, $font-weight-bold, 1.25, 0.04em);
+  }
+}
+
+.questionGroupCount {
+  @include mono-sm($color-accent, $font-weight-bold, 1);
+  padding: $spacing-1 $spacing-2;
+  border: 1px solid with-alpha($color-accent-line, 0.35);
+  border-radius: $radius-full;
+}
+
+.questionGroupSub {
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+  margin: 0;
+}
+
+.questionSection {
+  margin-bottom: $spacing-8;
+  scroll-margin-top: $spacing-4;
+
+  @include mobile {
+    scroll-margin-top: $spacing-16;
+  }
+}
+
+.questionSectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: $spacing-3;
+  margin-bottom: $spacing-3;
+}
+
+.questionSectionTitle {
+  @include cinzel-lg($color-accent, $font-weight-bold, 1.3, 0.04em);
+  margin: 0;
+}
+
+.questionSectionCount {
+  @include mono-xs($color-text-subtle, $font-weight-regular, 1.4);
+}
+
+.questionSectionSub {
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.questionList {
+  display: grid;
+  // `minmax(0, 1fr)`: sem isso a tabela larga estica a coluna e a página rola.
+  grid-template-columns: minmax(0, 1fr);
+  gap: $spacing-3;
+}
+
+.questionEmpty {
+  @include flex-col-center();
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5, 0, center);
+  gap: $spacing-3;
+  padding: $spacing-8 $spacing-4;
+  border: 1px dashed $color-border-strong;
+  border-radius: $radius-lg;
+
+  b {
+    @include cinzel-md($color-text, $font-weight-bold, 1.3);
+  }
+}
+
+// ── Estados da página (erro e sem acesso) ───────────────────
+
+.questionPageState {
+  @include flex-col-center();
+  position: relative;
+  gap: $spacing-3;
+  max-width: 32rem;
+  margin: $spacing-12 auto 0;
+  padding: $spacing-8 $spacing-6;
+  background: linear-gradient(180deg, $surface-raised, $surface);
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+  text-align: center;
+
+  &::before {
+    content: '\25C6';
+    position: absolute;
+    top: $spacing-2;
+    left: $spacing-3;
+    color: $color-accent-line;
+    opacity: 0.3;
+  }
+
+  @include mobile {
+    margin-top: $spacing-6;
+    padding: $spacing-6 $spacing-4;
+  }
+}
+
+.questionPageStateIcon {
+  @include flex-center();
+  width: $spacing-12;
+  height: $spacing-12;
+  background: $color-bg;
+  border: 1px solid with-alpha($color-accent-line, 0.4);
+  border-radius: $radius-full;
+  color: $color-accent;
+
+  svg {
+    width: $spacing-6;
+    height: $spacing-6;
+  }
+
+  &--error {
+    background: $error-bg;
+    border-color: $error-border;
+    color: $color-error;
+  }
+}
+
+.questionPageStateTitle {
+  @include cinzel-xl($color-text, $font-weight-bold, 1.3, 0.04em);
+  margin: 0;
+}
+
+.questionPageStateText {
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+  margin: 0;
+}
