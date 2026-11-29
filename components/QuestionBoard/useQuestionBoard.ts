@@ -85,12 +85,39 @@ export const useQuestionBoard = ({ initialQuestions, access }: IParams) => {
   const [query, setQuery] = useState('');
   const deferredQuery = useDeferredValue(query);
   const [pinned, setPinned] = useState<ReadonlySet<string>>(new Set());
+  // Cartões com rascunho não salvo: ficam à vista e seguram o fechamento da aba.
+  const [dirtyKeys, setDirtyKeys] = useState<ReadonlySet<string>>(new Set());
+  const kept = useMemo(
+    () => (dirtyKeys.size ? new Set([...pinned, ...dirtyKeys]) : pinned),
+    [pinned, dirtyKeys]
+  );
+  const setDirty = useCallback((key: string, dirty: boolean) => {
+    setDirtyKeys((prev) => {
+      if (prev.has(key) === dirty) return prev;
+      const next = new Set(prev);
+      if (dirty) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  }, []);
+  const hasDrafts = dirtyKeys.size > 0;
+  useEffect(() => {
+    if (!hasDrafts) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [hasDrafts]);
   const [noticeOpen, setNoticeOpen] = useState(true);
   const [currentAnchor, setCurrentAnchor] = useState<string | null>(null);
 
   // Entrou depois do carregamento da página (login na própria tela): a lista
   // não veio do servidor, então é buscada aqui, e só para quem pode.
-  const canFetch = !questions && access !== 'denied' && !!user?.canUseQuestions;
+  // Se o servidor já liberou (`ok`), busca sem esperar o usuário do contexto,
+  // que pode falhar a verificação e deixar a tela carregando para sempre.
+  const canFetch =
+    !questions &&
+    access !== 'denied' &&
+    (access === 'ok' || !!user?.canUseQuestions);
 
   useEffect(() => {
     if (!canFetch) return;
@@ -217,7 +244,7 @@ export const useQuestionBoard = ({ initialQuestions, access }: IParams) => {
         bar.total += 1;
         bar.counts[q.kind] += 1;
       }
-      if (matchesFilters(q, filters, text(q), { pinned })) {
+      if (matchesFilters(q, filters, text(q), { pinned: kept })) {
         const slot = `${qBand}|${q.sectionKey}`;
         const items = byBandSection.get(slot);
         if (items) items.push(q);
@@ -278,7 +305,7 @@ export const useQuestionBoard = ({ initialQuestions, access }: IParams) => {
       totals: { total, answered, applied },
       visible,
     };
-  }, [questions, searchIndex, filters, pinned]);
+  }, [questions, searchIndex, filters, kept]);
 
   const unpin = () => setPinned((prev) => (prev.size ? new Set() : prev));
 
@@ -362,6 +389,7 @@ export const useQuestionBoard = ({ initialQuestions, access }: IParams) => {
     changeQuery,
     clearFilters,
     replaceQuestion,
+    setDirty,
     noticeOpen,
     dismissNotice: () => setNoticeOpen(false),
     currentAnchor,

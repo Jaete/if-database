@@ -123,8 +123,9 @@ type Dimension = 'status' | 'band' | 'kind';
 /**
  * Diz se a dúvida passa nos filtros. `ignore` solta uma dimensão: é como cada
  * contador mostra "quanto daria" se o filtro dele mudasse. `pinned` são as
- * dúvidas mexidas agora há pouco, que ficam à vista mesmo que o status novo
- * saia do filtro, para o cartão não sumir de baixo do cursor.
+ * dúvidas mexidas agora há pouco ou com rascunho não salvo: ficam à vista
+ * mesmo que status, faixa, tipo ou busca (que também olha a resposta) as
+ * tirassem, para o cartão não sumir de baixo do cursor.
  */
 export function matchesFilters(
   q: IQuestionView,
@@ -133,7 +134,8 @@ export function matchesFilters(
   options: { ignore?: Dimension; pinned?: ReadonlySet<string> } = {}
 ): boolean {
   const { ignore, pinned } = options;
-  if (ignore !== 'status' && !filters.status[q.status] && !pinned?.has(q.key)) {
+  if (!ignore && pinned?.has(q.key)) return true;
+  if (ignore !== 'status' && !filters.status[q.status]) {
     return false;
   }
   if (ignore !== 'band' && filters.band && boardBandOf(q) !== filters.band) {
