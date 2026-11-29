@@ -1,0 +1,94 @@
+@use '../../styles/globals' as *;
+
+.questionStatus {
+  display: grid;
+  gap: $spacing-1;
+
+  @include mobile {
+    width: 100%;
+  }
+}
+
+.questionStatusLabel {
+  @include caption($color-text-muted, $font-weight-semibold);
+}
+
+.questionStatusPicker {
+  display: inline-grid;
+  grid-template-columns: repeat(3, auto);
+  gap: $spacing-1;
+  padding: $spacing-1;
+  background: $surface;
+  border: 1px solid $color-border-control;
+  border-radius: $radius-md;
+
+  @include mobile {
+    width: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.questionStatusOption {
+  @include flex-center();
+  @include main-sm($color-text-muted, $font-weight-medium, 1);
+  gap: $spacing-2;
+  min-height: $spacing-8;
+  padding: 0 $spacing-3;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: $radius-sm;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+  @include focus-ring();
+
+  &:hover:not([aria-disabled='true']) {
+    color: $color-text;
+  }
+
+  &[aria-disabled='true'] {
+    color: $color-text-subtle;
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  &--open[aria-checked='true'] {
+    background: $surface-raised;
+    border-color: $color-border-control;
+    color: $color-text;
+  }
+
+  &--answered[aria-checked='true'] {
+    background: $info-bg;
+    border-color: $info-border;
+    color: $color-info;
+  }
+
+  &--applied[aria-checked='true'] {
+    background: $success-bg;
+    border-color: $success-border;
+    color: $color-success;
+  }
+
+  @include mobile {
+    min-height: $spacing-10;
+    padding: 0 $spacing-1;
+    @include main-xs($color-text-muted, $font-weight-medium, 1);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.questionStatusWhy {
+  @include main-xs($color-text-subtle, $font-weight-regular, 1.4);
+  min-height: 1.2em;
+}
+
+.questionStatusWhyError {
+  color: $color-error;
+}
