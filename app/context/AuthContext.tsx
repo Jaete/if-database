@@ -18,6 +18,9 @@ interface IUser {
   forumUserId?: number;
   // Só mostra o link das dúvidas; a barreira real é a página e a API.
   canUseQuestions?: boolean;
+  // Só mostram o link do painel do portal; a barreira real é a API.
+  canEditPortal?: boolean;
+  isPortalOwner?: boolean;
 }
 
 interface IAuthContext {
@@ -87,23 +90,28 @@ export default function AuthProvider({
     init();
   }, [verifySession]);
 
-  const login = useCallback(async (username: string, password: string) => {
-    const res = await fetch('/api/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, password }),
-      credentials: 'include',
-    });
+  const login = useCallback(
+    async (username: string, password: string) => {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+        credentials: 'include',
+      });
 
-    if (!res.ok) {
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || 'Falha no login');
+      }
+
       const data = await res.json();
-      throw new Error(data.error || 'Falha no login');
-    }
-
-    const data = await res.json();
-    localStorage.setItem(STORAGE_KEY, data.token);
-    setUser(data.user);
-  }, []);
+      localStorage.setItem(STORAGE_KEY, data.token);
+      // The login response lacks the access flags (canEditPortal, ...): the
+      // verify route is the single place that computes them.
+      if (!(await verifySession())) setUser(data.user);
+    },
+    [verifySession]
+  );
 
   const loginWithForum = useCallback((path?: string) => {
     const ssoUrl = process.env.NEXT_PUBLIC_FORUM_SSO_URL;

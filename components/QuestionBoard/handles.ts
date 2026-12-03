@@ -32,10 +32,6 @@ const QuestionBoardHandles = [
   'questionSectionSub',
   'questionList',
   'questionEmpty',
-  'questionPageState',
-  'questionPageStateIcon',
-  'questionPageStateTitle',
-  'questionPageStateText',
 ] as const;
 
 export default QuestionBoardHandles;

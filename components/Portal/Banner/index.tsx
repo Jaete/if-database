@@ -5,6 +5,7 @@ import Image from 'next/image';
 import type { IPortalContent, IPortalDetail } from '@/db/portal/portal';
 
 import { useCssHandles } from '@/hooks/useCssHandles';
+import { PORTAL_HOME_COUNTS as HOME } from '@/lib/portalLimits';
 
 import Card from '../Card';
 import CenterTitle from '../CenterTitle';
@@ -37,7 +38,7 @@ const Banner = ({ content, onSelect }: IProps) => {
           <p className={handles.portalHeroLabel}>{hero.label}</p>
           <p className={handles.portalHeroText}>
             {hero.lines.map((line, index) => (
-              <span key={line}>
+              <span key={`${index}-${line}`}>
                 {index > 0 && <br />}
                 {line}
               </span>
@@ -55,9 +56,9 @@ const Banner = ({ content, onSelect }: IProps) => {
             {content.journeyTitle}
           </CenterTitle>
           <div className={handles.portalBannerSteps}>
-            {content.steps.map((step) => (
+            {content.steps.slice(0, HOME.steps).map((step) => (
               <Card
-                key={step.title}
+                key={step.id}
                 variant="step"
                 title={step.title}
                 subtitle={step.subtitle}

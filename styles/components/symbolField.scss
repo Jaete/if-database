@@ -1,0 +1,38 @@
+@use '../../styles/globals' as *;
+
+.symbolFieldRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-3;
+}
+
+.symbolFieldInput {
+  @include cinzel-xl($color-text, $font-weight-regular, 1);
+  flex: none;
+  width: $spacing-13;
+  height: $spacing-13;
+  padding: 0;
+  text-align: center;
+}
+
+.symbolFieldPicks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-1;
+  min-width: 0;
+}
+
+.symbolFieldPick {
+  @include btn-ghost;
+  @include cinzel-md($color-text-muted, $font-weight-regular, 1);
+  width: $spacing-8;
+  height: $spacing-8;
+  border-radius: $radius-sm;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    color: $color-accent;
+    border-color: $color-border-strong;
+  }
+}

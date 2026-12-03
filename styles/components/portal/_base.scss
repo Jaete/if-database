@@ -102,3 +102,13 @@ body {
     width: calc(100% - 20px);
   }
 }
+
+// Draft preview strip, shown only on /embed/portal/previa.
+.portalPreview {
+  margin: 0;
+  padding: 8px 16px;
+  text-align: center;
+  font: 600 14px/1.4 $portal-sans;
+  background: $portal-preview-bg;
+  color: $portal-preview-text;
+}

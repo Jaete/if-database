@@ -34,6 +34,25 @@
   height: $spacing-12;
 }
 
+// 1:1, miniatura quadrada (aventuras, notícias do portal).
+.imageThumb--square {
+  flex: 0 0 $spacing-16;
+  height: $spacing-16;
+}
+
+// 12:5, faixa larga (hero, logo e rodapé do portal).
+.imageThumb--wide {
+  flex: 0 0 $spacing-20;
+  height: $spacing-8;
+}
+
+.imageName {
+  @include mono-xs($color-text-muted, $font-weight-regular, 1.4);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .imageHint {
   @include main-xs($color-text-muted, $font-weight-regular);
   text-transform: none;

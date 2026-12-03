@@ -7,6 +7,7 @@ const PortalHandles = [
   'portalSection',
   'portalRows',
   'portalCards',
+  'portalPreview',
 ] as const;
 
 export default PortalHandles;

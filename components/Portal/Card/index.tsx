@@ -35,7 +35,7 @@ const Card = ({
   const handles = useCssHandles(PortalCardHandles);
 
   const artStyle = {
-    '--image': `url(${image})`,
+    '--image': `url(${JSON.stringify(image)})`,
     ...(focusY !== undefined && { '--portal-focus-y': `${focusY}%` }),
   } as CSSProperties;
 

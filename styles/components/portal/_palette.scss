@@ -55,6 +55,10 @@ $portal-indigo: #343b55;
 $portal-leather-forest: #243b34;
 $portal-avatar-rust: #713d33;
 
+// Draft preview strip (editors only)
+$portal-preview-bg: $portal-gold;
+$portal-preview-text: $portal-night;
+
 // Header
 $portal-header-bg: #18282d;
 $portal-header-bg-dark: #101616;
@@ -194,10 +198,10 @@ $portal-footer-bg: #131e30;
 $portal-footer-border: #aa8959;
 $portal-footer-side-shade: linear-gradient(
   90deg,
-  transparent 8%,
-  #111c2c45 27%,
-  #111c2c52 72%,
-  transparent 92%
+  transparent 4%,
+  #111c2c1f 16%,
+  #111c2c1f 84%,
+  transparent 96%
 );
 $portal-footer-mobile-shade: linear-gradient(
   180deg,
@@ -218,10 +222,10 @@ $portal-footer-shade-dark:
   linear-gradient(
     90deg,
     #161d1d 0,
-    #161d1d99 14%,
-    #161d1d33 34%,
-    #161d1d33 66%,
-    #161d1d99 86%,
+    #161d1d80 6%,
+    #161d1d00 18%,
+    #161d1d00 82%,
+    #161d1d80 94%,
     #161d1d 100%
   ),
   linear-gradient(#161d1d4d, #161d1d4d);

@@ -1,8 +1,7 @@
-// Static content of the /embed/portal page. Plain interfaces (no Mongoose
-// Document): in phase 1 the content lives in lib/portalContent.ts, in phase 2
-// it becomes CMS data.
-// TODO(phase 2): validate every `image` (must be a /portal/*.webp path or an
-// allowed host) and every `href` (see resolvePortalHref) before accepting CMS input.
+// Content of the /embed/portal page. Plain interfaces (no Mongoose Document).
+// The seed lives in lib/portalContent.ts; the CMS stores it in the `portals`
+// collection. Every list item carries a stable `id` (React key and editing
+// handle). Validation of images and hrefs: lib/portalValidate.ts.
 
 export type PortalTone =
   'oxblood' | 'slate' | 'forest' | 'steel' | 'indigo' | 'rust';
@@ -15,6 +14,7 @@ export interface IPortalAction {
 }
 
 export interface IPortalNavItem {
+  id: string;
   label: string;
   href: string;
   icon: string;
@@ -29,6 +29,7 @@ export interface IPortalSection {
 }
 
 export interface IPortalStep {
+  id: string;
   symbol: string;
   title: string;
   subtitle: string;
@@ -40,6 +41,7 @@ export interface IPortalStep {
 }
 
 export interface IPortalRegion {
+  id: string;
   symbol: string;
   title: string;
   subtitle: string;
@@ -49,6 +51,7 @@ export interface IPortalRegion {
 }
 
 export interface IPortalQuest {
+  id: string;
   symbol: string;
   title: string;
   status: string;
@@ -58,6 +61,7 @@ export interface IPortalQuest {
 }
 
 export interface IPortalNews {
+  id: string;
   date: string;
   title: string;
   copy: string;
@@ -65,6 +69,7 @@ export interface IPortalNews {
 }
 
 export interface IPortalEvent {
+  id: string;
   day: string;
   month: string;
   title: string;
@@ -74,15 +79,19 @@ export interface IPortalEvent {
 }
 
 export interface IPortalCharacter {
+  id: string;
   symbol: string;
   title: string;
   role: string;
   copy: string;
   image: string;
   tone?: PortalTone;
+  // Reserved (player linking); nothing reads it yet.
+  playerSlug?: string;
 }
 
 export interface IPortalTopic {
+  id: string;
   icon: string;
   // Shown in the dialog (e.g. "Em jogo").
   category: string;
@@ -96,9 +105,13 @@ export interface IPortalTopic {
   lastPoster: string;
   // Display text, not a date.
   lastWhen: string;
+  // Reserved (forum feed); nothing reads them yet.
+  forumTopicId?: number;
+  href?: string | null;
 }
 
 export interface IPortalSocial {
+  id: string;
   name: string;
   icon: string;
   // null = not registered yet (opens the "not registered" dialog).
@@ -127,7 +140,26 @@ export interface IPortalFooter {
   communityTitle: string;
 }
 
+export type PortalBlockType =
+  | 'hero'
+  | 'steps'
+  | 'regions'
+  | 'quests'
+  | 'news'
+  | 'characters'
+  | 'events'
+  | 'topics'
+  | 'map';
+
+// Prepared for future configurable sections; the render does not read it yet.
+export interface IPortalLayoutBlock {
+  id: string;
+  type: PortalBlockType;
+  enabled: boolean;
+}
+
 export interface IPortalContent {
+  schemaVersion: 1;
   logo: string;
   eyebrow: string;
   hero: { image: string; label: string; lines: string[] };
@@ -147,6 +179,9 @@ export interface IPortalContent {
   map: IPortalMap;
   footer: IPortalFooter;
   socials: IPortalSocial[];
+  layout: IPortalLayoutBlock[];
+  // Reserved (automatic feeds); nothing reads it yet.
+  feeds?: { characters: { mode: 'manual' }; topics: { mode: 'manual' } };
 }
 
 // What the detail dialog shows.
@@ -166,4 +201,36 @@ export interface IPortalIndexItem {
 export interface IPortalIndex {
   title: string;
   items: IPortalIndexItem[];
+}
+
+// Stored document (collection `portals`, one per key; only 'main' in use).
+export interface IPortalEditor {
+  username: string;
+  addedBy: string;
+  addedAt: Date;
+}
+
+export interface IPortalDoc {
+  key: string;
+  // Both hold an IPortalContent validated by lib/portalValidate.ts.
+  draft: IPortalContent;
+  published: IPortalContent;
+  rev: number;
+  draftUpdatedBy?: string;
+  draftUpdatedAt?: Date;
+  publishedBy?: string;
+  publishedAt?: Date;
+  publishedRev: number;
+  editors: IPortalEditor[];
+}
+
+export type PortalRevisionAction = 'publish' | 'restore';
+
+export interface IPortalRevision {
+  portalKey: string;
+  at: Date;
+  by: string;
+  action: PortalRevisionAction;
+  content: IPortalContent;
+  rev: number;
 }

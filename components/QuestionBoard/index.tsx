@@ -10,6 +10,7 @@ import {
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import { useQuestionBoard, type BoardAccess } from './useQuestionBoard';
 import { AlertIcon, CloseIcon, InfoIcon, LockIcon, SearchIcon } from '../Icons';
+import PageState from '../PageState';
 import QuestionCard from '../QuestionCard';
 import QuestionBoardSkeleton from '../QuestionBoardSkeleton';
 import StatusTally from './StatusTally';
@@ -44,29 +45,20 @@ const QuestionBoard = ({ initialQuestions, access }: IProps) => {
     const denied = board.phase === 'denied';
     return (
       <div className={handles.questionBoard}>
-        <div
-          className={handles.questionPageState}
-          role={denied ? undefined : 'alert'}
-        >
-          <span
-            className={`${handles.questionPageStateIcon}${
-              denied
-                ? ''
-                : ` ${applyModifiers(handles.questionPageStateIcon, 'error')}`
-            }`}
-          >
-            {denied ? <LockIcon /> : <AlertIcon />}
-          </span>
-          <h1 className={handles.questionPageStateTitle}>
-            {denied
+        <PageState
+          icon={denied ? <LockIcon /> : <AlertIcon />}
+          tone={denied ? 'neutral' : 'error'}
+          title={
+            denied
               ? 'Você não tem acesso a esta página'
-              : 'Não foi possível carregar as dúvidas'}
-          </h1>
-          <p className={handles.questionPageStateText}>
-            {denied
+              : 'Não foi possível carregar as dúvidas'
+          }
+          text={
+            denied
               ? 'Se acha que deveria ter, fale com a staff.'
-              : 'Confira a conexão e tente de novo. Nenhuma resposta foi perdida.'}
-          </p>
+              : 'Confira a conexão e tente de novo. Nenhuma resposta foi perdida.'
+          }
+        >
           {denied ? (
             <Link href="/" className={action('secondary')}>
               Voltar ao início
@@ -80,7 +72,7 @@ const QuestionBoard = ({ initialQuestions, access }: IProps) => {
               Tentar de novo
             </button>
           )}
-        </div>
+        </PageState>
       </div>
     );
   }

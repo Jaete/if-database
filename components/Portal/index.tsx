@@ -7,6 +7,7 @@ import type { IPortalContent } from '@/db/portal/portal';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { usePortal } from './usePortal';
 import { topicDetail } from '@/lib/portalView';
+import { PORTAL_HOME_COUNTS as HOME } from '@/lib/portalLimits';
 
 import Banner from './Banner';
 import Card from './Card';
@@ -26,22 +27,29 @@ interface IProps {
   content: IPortalContent;
   // Prefix for forum-relative links (socials, dialog actions).
   forumOrigin: string;
+  // Strip shown above the page (draft preview).
+  previewLabel?: string;
 }
 
-const Portal = ({ content, forumOrigin }: IProps) => {
+const Portal = ({ content, forumOrigin, previewLabel }: IProps) => {
   const handles = useCssHandles(PortalHandles);
   const { dialog, openDetail, openIndex, openSection, close } =
     usePortal(content);
 
   // Hero/map/footer art come from data, so they reach the SCSS as custom properties.
   const artVars = {
-    '--portal-hero': `url(${content.hero.image})`,
-    '--portal-map': `url(${content.map.image})`,
-    '--portal-footer': `url(${content.footer.image})`,
+    '--portal-hero': `url(${JSON.stringify(content.hero.image)})`,
+    '--portal-map': `url(${JSON.stringify(content.map.image)})`,
+    '--portal-footer': `url(${JSON.stringify(content.footer.image)})`,
   } as CSSProperties;
 
   return (
     <div id="inicio" className={handles.portal} style={artVars}>
+      {previewLabel && (
+        <p role="status" className={handles.portalPreview}>
+          {previewLabel}
+        </p>
+      )}
       <Header
         logo={content.logo}
         items={content.nav}
@@ -57,9 +65,9 @@ const Portal = ({ content, forumOrigin }: IProps) => {
               {content.worldTitle}
             </CenterTitle>
             <div className={handles.portalRegions}>
-              {content.regions.map((region) => (
+              {content.regions.slice(0, HOME.regions).map((region) => (
                 <Card
-                  key={region.title}
+                  key={region.id}
                   variant="region"
                   title={region.title}
                   subtitle={region.subtitle}
@@ -87,9 +95,9 @@ const Portal = ({ content, forumOrigin }: IProps) => {
                 onAction={() => openIndex('quests')}
               />
               <div className={handles.portalRows}>
-                {content.quests.map((quest) => (
+                {content.quests.slice(0, HOME.quests).map((quest) => (
                   <ListRow
-                    key={quest.title}
+                    key={quest.id}
                     variant="quest"
                     title={quest.title}
                     summary={quest.preview}
@@ -115,9 +123,9 @@ const Portal = ({ content, forumOrigin }: IProps) => {
                 onAction={() => openIndex('news')}
               />
               <div className={handles.portalRows}>
-                {content.news.map((item) => (
+                {content.news.slice(0, HOME.news).map((item) => (
                   <ListRow
-                    key={item.title}
+                    key={item.id}
                     variant="news"
                     title={item.title}
                     summary={item.copy}
@@ -145,24 +153,26 @@ const Portal = ({ content, forumOrigin }: IProps) => {
                 onAction={() => openIndex('roster')}
               />
               <div className={handles.portalCards}>
-                {content.characters.map((character) => (
-                  <Card
-                    key={character.title}
-                    variant="profile"
-                    title={character.title}
-                    subtitle={character.role}
-                    image={character.image}
-                    symbol={character.symbol}
-                    tone={character.tone}
-                    onSelect={() =>
-                      openDetail({
-                        label: content.labels.characters,
-                        title: character.title,
-                        copy: character.copy,
-                      })
-                    }
-                  />
-                ))}
+                {content.characters
+                  .slice(0, HOME.characters)
+                  .map((character) => (
+                    <Card
+                      key={character.id}
+                      variant="profile"
+                      title={character.title}
+                      subtitle={character.role}
+                      image={character.image}
+                      symbol={character.symbol}
+                      tone={character.tone}
+                      onSelect={() =>
+                        openDetail({
+                          label: content.labels.characters,
+                          title: character.title,
+                          copy: character.copy,
+                        })
+                      }
+                    />
+                  ))}
               </div>
             </section>
             <section className={handles.portalSection} id="eventos">
@@ -174,9 +184,9 @@ const Portal = ({ content, forumOrigin }: IProps) => {
                 onAction={() => openIndex('agenda')}
               />
               <div className={handles.portalCards}>
-                {content.events.map((event) => (
+                {content.events.slice(0, HOME.events).map((event) => (
                   <Card
-                    key={event.title}
+                    key={event.id}
                     variant="event"
                     title={event.title}
                     subtitle={event.subtitle}
@@ -204,9 +214,9 @@ const Portal = ({ content, forumOrigin }: IProps) => {
                 onAction={() => openIndex('topics')}
               />
               <div className={handles.portalRows}>
-                {content.topics.map((topic) => (
+                {content.topics.slice(0, HOME.topics).map((topic) => (
                   <TopicRow
-                    key={topic.title}
+                    key={topic.id}
                     topic={topic}
                     onSelect={() => openDetail(topicDetail(topic))}
                   />

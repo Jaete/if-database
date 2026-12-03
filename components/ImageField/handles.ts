@@ -8,6 +8,7 @@ const ImageFieldHandles = [
   'imageError',
   'imageFile',
   'imageHint',
+  'imageName',
 ] as const;
 
 export default ImageFieldHandles;

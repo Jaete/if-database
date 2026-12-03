@@ -39,4 +39,13 @@
   &:hover {
     filter: brightness(1.12);
   }
+
+  &--primary {
+    @include btn-primary;
+    @include cinzel-sm($color-text-on-accent, bold, 1.2);
+
+    &:hover:not(:disabled) {
+      filter: none;
+    }
+  }
 }

@@ -64,3 +64,8 @@ export { default as D10Icon } from './D10Icon';
 export { default as ClassSigilIcon } from './ClassSigilIcon';
 export { default as ForkIcon } from './ForkIcon';
 export { default as BlankPageIcon } from './BlankPageIcon';
+export { default as ArrowUpIcon } from './ArrowUpIcon';
+export { default as ArrowDownIcon } from './ArrowDownIcon';
+export { default as HistoryIcon } from './HistoryIcon';
+export { default as UsersIcon } from './UsersIcon';
+export { default as AnchorIcon } from './AnchorIcon';

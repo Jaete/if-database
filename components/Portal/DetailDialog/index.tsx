@@ -64,9 +64,9 @@ const DetailDialog = ({ entry, forumOrigin, onSelect, onClose }: IProps) => {
       {entry?.copy && <p className={handles.portalDialogCopy}>{entry.copy}</p>}
       {entry?.list && (
         <div className={handles.portalDialogList}>
-          {entry.list.map((item) => (
+          {entry.list.map((item, index) => (
             <ListRow
-              key={item.name}
+              key={`${index}-${item.name}`}
               variant="compact"
               title={item.name}
               summary={item.subtitle}

@@ -1,4 +1,4 @@
-import { useCssHandles } from '@/hooks/useCssHandles';
+import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import Modal from '../Modal';
 import ConfirmModalHandles from './handles';
 import '@/styles/components/confirmModal.scss';
@@ -11,6 +11,8 @@ interface IProps {
   message?: string;
   confirmLabel?: string;
   cancelLabel?: string;
+  /** `primary` para ações que não destroem nada (publicar, salvar). */
+  variant?: 'danger' | 'primary';
 }
 
 const ConfirmModal = ({
@@ -21,6 +23,7 @@ const ConfirmModal = ({
   message,
   confirmLabel = 'Excluir',
   cancelLabel = 'Cancelar',
+  variant = 'danger',
 }: IProps) => {
   const handles = useCssHandles(ConfirmModalHandles);
 
@@ -39,7 +42,14 @@ const ConfirmModal = ({
           <button className={handles.cancelButton} onClick={onClose}>
             {cancelLabel}
           </button>
-          <button className={handles.confirmButton} onClick={handleConfirm}>
+          <button
+            className={`${handles.confirmButton}${
+              variant === 'primary'
+                ? ` ${applyModifiers(handles.confirmButton, 'primary')}`
+                : ''
+            }`}
+            onClick={handleConfirm}
+          >
             {confirmLabel}
           </button>
         </div>

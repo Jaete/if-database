@@ -28,10 +28,11 @@ export const useNavDrawer = () => {
     );
   };
 
-  const navItems: readonly { href: string; label: string }[] =
-    user?.canUseQuestions
-      ? [...NAV_ITEMS, { href: '/duvidas', label: 'Dúvidas' }]
-      : NAV_ITEMS;
+  const navItems: readonly { href: string; label: string }[] = [
+    ...NAV_ITEMS,
+    ...(user?.canUseQuestions ? [{ href: '/duvidas', label: 'Dúvidas' }] : []),
+    ...(user?.canEditPortal ? [{ href: '/portal', label: 'Portal' }] : []),
+  ];
 
   const isActive = (href: string) => pathname === href;
 

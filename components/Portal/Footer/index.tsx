@@ -39,7 +39,7 @@ const Footer = ({ content, forumOrigin, onSelect }: IProps) => {
         </a>
         <blockquote className={handles.portalFooterQuote}>
           {footer.quote.map((line, index) => (
-            <span key={line}>
+            <span key={`${index}-${line}`}>
               {index > 0 && <br />}
               {line}
             </span>
@@ -56,7 +56,7 @@ const Footer = ({ content, forumOrigin, onSelect }: IProps) => {
               if (target.kind === 'pending') {
                 return (
                   <button
-                    key={social.name}
+                    key={social.id}
                     type="button"
                     className={handles.portalFooterSocialItem}
                     aria-label={social.name}
@@ -74,7 +74,7 @@ const Footer = ({ content, forumOrigin, onSelect }: IProps) => {
               }
               return (
                 <a
-                  key={social.name}
+                  key={social.id}
                   className={handles.portalFooterSocialItem}
                   aria-label={social.name}
                   href={target.href}

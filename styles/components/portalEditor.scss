@@ -1,0 +1,1105 @@
+@use '../../styles/globals' as *;
+
+// Painel de edição do portal (/portal). Um arquivo só para a casca e para as
+// partes aninhadas (PublishBar, SectionNav, PreviewFrame, alertas, formulários
+// por seção): elas compartilham o mesmo conjunto de classes `portalEditor*`.
+// O painel é parte do app normal: só tokens semânticos, nada da paleta do
+// portal público.
+
+// Medidas de layout que se repetem (múltiplos do espaçamento).
+$editor-nav-width: $spacing-20 * 3;
+$editor-preview-width: $spacing-20 * 6.5;
+// Altura da barra de publicação fixa, para o índice e a prévia grudarem abaixo.
+$editor-bar-offset: $spacing-20 + $spacing-4;
+
+@mixin segmented {
+  display: inline-flex;
+  gap: calc(#{$spacing-1} / 2);
+  padding: calc(#{$spacing-1} / 2);
+  border: 1px solid $color-border-control;
+  border-radius: $radius-md;
+  background: $surface;
+}
+
+@mixin segmented-button {
+  @include main-xs($color-text-muted, $font-weight-medium, 1);
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-2;
+  min-height: $spacing-8;
+  padding: $spacing-1 $spacing-3;
+  border: 1px solid transparent;
+  border-radius: $radius-sm;
+  background: transparent;
+  cursor: pointer;
+  @include focus-ring();
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+
+  &:hover {
+    color: $color-text;
+  }
+
+  &[aria-pressed='true'] {
+    color: $color-accent;
+    background: $surface-raised;
+    border-color: with-alpha($color-accent-line, 0.6);
+    @include elevation(1);
+  }
+}
+
+// ── Casca ───────────────────────────────────────────────────
+
+.portalEditor {
+  max-width: 90rem;
+  margin: 0 auto;
+  padding: $spacing-6 $spacing-5 $spacing-10;
+  background-color: $color-bg;
+
+  @include mobile {
+    // Folga para o botão do menu, que flutua no canto.
+    padding: $spacing-16 $spacing-3 0;
+  }
+}
+
+.portalEditorSrOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.portalEditorHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: $spacing-3;
+  // O botão do menu flutua no canto superior esquerdo.
+  padding: $spacing-2 0 $spacing-4 $spacing-12;
+
+  @include mobile {
+    padding: 0 0 $spacing-3;
+  }
+}
+
+.portalEditorTitle {
+  @include cinzel-2xl($color-text, $font-weight-bold, 1.2, 0.08em);
+  @include gold-gradient-text;
+  margin: 0;
+
+  @include mobile {
+    @include cinzel-xl($color-text, $font-weight-bold, 1.2, 0.08em);
+    @include gold-gradient-text;
+  }
+}
+
+.portalEditorLead {
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+  max-width: 62ch;
+  margin: $spacing-1 0 0;
+
+  @include mobile {
+    @include main-xs($color-text-muted, $font-weight-regular, 1.5);
+  }
+}
+
+.portalEditorWho {
+  @include main-xs($color-text-muted, $font-weight-regular, 1.3);
+  display: flex;
+  align-items: center;
+  gap: $spacing-2;
+
+  b {
+    color: $color-text;
+    font-weight: $font-weight-semibold;
+  }
+
+  @include mobile {
+    display: none;
+  }
+}
+
+.portalEditorAvatar {
+  @include cinzel-xs($color-accent, $font-weight-bold, 1);
+  display: grid;
+  place-items: center;
+  width: $spacing-7;
+  height: $spacing-7;
+  border: 1px solid with-alpha($color-accent-line, 0.4);
+  border-radius: $radius-full;
+  background: $surface-raised;
+  font-style: normal;
+}
+
+.portalEditorShell {
+  display: grid;
+  grid-template-columns: $editor-nav-width minmax(0, 1fr);
+  gap: $spacing-5;
+  align-items: start;
+
+  // Só em tela larga a prévia fica ao lado: abaixo disso a home de 1200px
+  // reduzida a menos de 40% não serve para conferir texto.
+  &--split {
+    grid-template-columns: $editor-nav-width minmax(0, 1fr) minmax(
+        0,
+        $editor-preview-width
+      );
+  }
+
+  @include mobile {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// ── Botões do painel ────────────────────────────────────────
+
+.portalEditorButton {
+  @include cinzel-sm($color-text, $font-weight-bold, 1.2, 0.04em);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: $spacing-2;
+  min-height: $spacing-9;
+  padding: $spacing-2 $spacing-4;
+  border-radius: $radius-md;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  svg {
+    flex: none;
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+
+  &--primary {
+    @include btn-primary;
+  }
+
+  &--secondary {
+    @include btn-secondary;
+  }
+
+  &--ghost {
+    @include btn-ghost;
+  }
+
+  &--danger {
+    @include btn-danger;
+  }
+
+  &--sm {
+    @include cinzel-xs($color-text, $font-weight-bold, 1.2, 0.04em);
+    min-height: $spacing-8;
+    padding: $spacing-1 $spacing-3;
+  }
+}
+
+// ── Barra de publicação ─────────────────────────────────────
+
+.portalEditorBar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-3;
+  margin-bottom: $spacing-3;
+  padding: $spacing-3 $spacing-3 $spacing-3 $spacing-4;
+  background: with-alpha($color-bg, 0.92);
+  backdrop-filter: blur(6px);
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-lg;
+  @include elevation(2);
+
+  // No celular a barra desce para o rodapé: estado em uma linha e três ações.
+  @include mobile {
+    top: auto;
+    bottom: 0;
+    margin: $spacing-3 (-$spacing-3) 0;
+    padding: $spacing-3;
+    gap: $spacing-2;
+    border-bottom: 0;
+    border-radius: $radius-lg $radius-lg 0 0;
+  }
+}
+
+.portalEditorStatus {
+  display: flex;
+  flex: 1 1 $spacing-20 * 3.4;
+  align-items: center;
+  gap: $spacing-3;
+  min-width: 0;
+
+  @include mobile {
+    flex-basis: 100%;
+  }
+
+  > span:last-child {
+    min-width: 0;
+  }
+}
+
+.portalEditorStatusIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: $spacing-8;
+  height: $spacing-8;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-full;
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+
+  .portalEditorStatus--published & {
+    color: $color-success;
+    background: $success-bg;
+    border-color: $success-border;
+  }
+
+  .portalEditorStatus--unsaved & {
+    color: $color-warning;
+    background: $warning-bg;
+    border-color: $warning-border;
+  }
+
+  .portalEditorStatus--draft & {
+    color: $color-info;
+    background: $info-bg;
+    border-color: $info-border;
+  }
+
+  .portalEditorStatus--invalid &,
+  .portalEditorStatus--conflict & {
+    color: $color-error;
+    background: $error-bg;
+    border-color: $error-border;
+  }
+}
+
+.portalEditorStatusTitle {
+  @include cinzel-sm($color-text, $font-weight-bold, 1.3, 0.03em);
+  display: block;
+
+  .portalEditorStatus--published & {
+    color: $color-success;
+  }
+
+  .portalEditorStatus--unsaved & {
+    color: $color-warning;
+  }
+
+  .portalEditorStatus--draft & {
+    color: $color-info;
+  }
+
+  .portalEditorStatus--invalid &,
+  .portalEditorStatus--conflict & {
+    color: $color-error;
+  }
+}
+
+.portalEditorStatusText {
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+  display: block;
+
+  @include mobile {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.portalEditorActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-2;
+
+  @include mobile {
+    display: grid;
+    grid-template-columns: auto 1fr 1fr;
+    width: 100%;
+
+    .portalEditorButton {
+      padding-inline: $spacing-2;
+    }
+  }
+}
+
+.portalEditorSeparator {
+  align-self: stretch;
+  width: 1px;
+  margin-inline: $spacing-1;
+  background: $color-border-strong;
+}
+
+.portalEditorViewSwitch {
+  @include segmented;
+}
+
+.portalEditorViewButton {
+  @include segmented-button;
+}
+
+// ── Alertas ─────────────────────────────────────────────────
+
+.portalEditorAlert {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-3;
+  margin-bottom: $spacing-3;
+  padding: $spacing-3 $spacing-4;
+  border: 1px solid transparent;
+  border-radius: $radius-lg;
+
+  > svg {
+    flex: none;
+    width: $spacing-5;
+    height: $spacing-5;
+    margin-top: calc(#{$spacing-1} / 2);
+  }
+
+  &--error {
+    background: $error-bg;
+    border-color: $error-border;
+
+    > svg {
+      color: $color-error;
+    }
+  }
+}
+
+.portalEditorAlertBody {
+  display: grid;
+  flex: 1;
+  gap: $spacing-2;
+  min-width: 0;
+}
+
+.portalEditorAlertText {
+  @include main-sm($color-text, $font-weight-regular, 1.5);
+  margin: 0;
+
+  b {
+    font-weight: $font-weight-semibold;
+  }
+}
+
+.portalEditorAlertActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2;
+}
+
+.portalEditorErrors {
+  display: grid;
+  gap: $spacing-1;
+  max-height: $spacing-20 * 3;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+}
+
+.portalEditorErrorLink {
+  @include main-sm($color-text, $font-weight-regular, 1.5);
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: $error-border;
+  text-underline-offset: $spacing-1;
+  cursor: pointer;
+  @include focus-ring();
+
+  &:hover {
+    text-decoration-color: $color-error;
+  }
+}
+
+.portalEditorErrorMessage {
+  color: $color-text-muted;
+}
+
+// ── Índice de seções ────────────────────────────────────────
+
+.portalEditorNav {
+  position: sticky;
+  top: $editor-bar-offset;
+  display: grid;
+  gap: calc(#{$spacing-1} / 2);
+  max-height: calc(100vh - #{$editor-bar-offset} - #{$spacing-4});
+  overflow-y: auto;
+
+  &[data-variant='sheet'] {
+    position: static;
+    max-height: none;
+  }
+}
+
+.portalEditorNavGroup {
+  display: grid;
+  gap: calc(#{$spacing-1} / 2);
+  margin-top: $spacing-4;
+
+  &:first-child {
+    margin-top: 0;
+  }
+}
+
+.portalEditorNavGroupTitle {
+  @include caption($color-text-subtle, $font-weight-semibold, 1.3, 0.12em);
+  display: flex;
+  justify-content: space-between;
+  gap: $spacing-2;
+  margin: 0 0 $spacing-1 $spacing-2;
+}
+
+.portalEditorNavLink {
+  @include main-sm($color-text-muted, $font-weight-regular, 1.3);
+  display: grid;
+  grid-template-columns: $spacing-5 minmax(0, 1fr) auto;
+  gap: $spacing-2;
+  align-items: center;
+  width: 100%;
+  min-height: $spacing-9;
+  padding: $spacing-2 $spacing-3;
+  border: 1px solid transparent;
+  border-radius: $radius-sm;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  @include focus-ring();
+
+  &:hover {
+    color: $color-text;
+    background: $accent-overlay;
+  }
+
+  &[aria-current='page'] {
+    color: $color-accent;
+    background: $accent-overlay-hover;
+    border-color: with-alpha($color-accent-line, 0.35);
+    font-weight: $font-weight-semibold;
+  }
+
+  [data-variant='sheet'] &,
+  .portalEditorSheetList & {
+    min-height: $spacing-11;
+  }
+}
+
+.portalEditorNavOrder {
+  @include mono-xs($color-text-subtle, $font-weight-regular, 1);
+  text-align: right;
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+}
+
+.portalEditorNavName {
+  min-width: 0;
+}
+
+.portalEditorNavMeta {
+  display: flex;
+  align-items: center;
+  gap: $spacing-2;
+}
+
+.portalEditorNavCount {
+  @include mono-xs($color-text-subtle, $font-weight-regular, 1);
+}
+
+.portalEditorNavDot {
+  display: inline-block;
+  width: $spacing-2;
+  height: $spacing-2;
+  border-radius: $radius-full;
+  background: $color-accent-fill;
+}
+
+.portalEditorNavBadge {
+  @include mono-xs($color-error, $font-weight-bold, 1);
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-1;
+  padding: calc(#{$spacing-1} / 2) $spacing-2;
+  background: $error-bg;
+  border: 1px solid $error-border;
+  border-radius: $radius-full;
+
+  svg {
+    width: $spacing-3;
+    height: $spacing-3;
+  }
+}
+
+.portalEditorNavDivider {
+  height: 1px;
+  margin: $spacing-3 $spacing-1 $spacing-2;
+  background: $color-border;
+}
+
+.portalEditorNavLegend {
+  @include main-xs($color-text-subtle, $font-weight-regular, 1.4);
+  display: flex;
+  align-items: center;
+  gap: $spacing-2;
+  margin: 0;
+  padding: $spacing-2 $spacing-3 0;
+}
+
+.portalEditorSheetList {
+  display: grid;
+  gap: calc(#{$spacing-1} / 2);
+}
+
+// ── Topo do celular: botão "Seção" e chave Formulário/Prévia ─
+
+.portalEditorMobileTop {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: $spacing-2;
+  margin-bottom: $spacing-2;
+  padding: $spacing-2 0;
+  background: $color-bg;
+  border-bottom: 1px solid $color-border;
+}
+
+.portalEditorSectionButton {
+  @include main-sm($color-text, $font-weight-semibold, 1.2);
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-2;
+  min-height: $spacing-11;
+  padding: $spacing-1 $spacing-3;
+  border: 1px solid $color-border-control;
+  border-radius: $radius-md;
+  background: $surface;
+  text-align: left;
+  cursor: pointer;
+  @include focus-ring();
+
+  svg {
+    flex: none;
+    width: $spacing-4;
+    height: $spacing-4;
+    color: $color-text-muted;
+  }
+}
+
+.portalEditorSectionButtonLabel {
+  @include caption($color-text-subtle, $font-weight-semibold, 1.2, 0.12em);
+  display: block;
+}
+
+// ── Seção (cabeçalho e cartão de campos) ────────────────────
+
+.portalEditorSection {
+  display: grid;
+  gap: $spacing-4;
+  align-content: start;
+  min-width: 0;
+}
+
+.portalEditorSectionHead {
+  display: grid;
+  gap: $spacing-1;
+  padding-bottom: $spacing-1;
+}
+
+.portalEditorSectionKicker {
+  @include caption($color-text-subtle, $font-weight-semibold, 1.3, 0.12em);
+}
+
+.portalEditorSectionTitle {
+  @include cinzel-xl($color-text, $font-weight-bold, 1.25, 0.04em);
+  margin: 0;
+
+  @include focus-ring;
+}
+
+.portalEditorSectionText {
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+  margin: 0;
+}
+
+.portalEditorCard {
+  position: relative;
+  padding: $spacing-5;
+  background: linear-gradient(180deg, $surface-raised, $surface);
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+  @include elevation(1);
+  @include corner-ornament(0.5rem, $color-accent-line, 0.5);
+
+  @include mobile {
+    padding: $spacing-4 $spacing-3;
+  }
+}
+
+.portalEditorGrid {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, #{$spacing-20 * 3.2}), 1fr)
+  );
+  gap: $spacing-4 $spacing-5;
+}
+
+.portalEditorFull {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+// ── Avisos e etiquetas ──────────────────────────────────────
+
+.portalEditorNote {
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+  display: flex;
+  align-items: center;
+  gap: $spacing-2;
+  margin: 0;
+
+  svg {
+    flex: none;
+    width: $spacing-4;
+    height: $spacing-4;
+    color: $color-accent;
+  }
+}
+
+.portalEditorPill {
+  @include caption($color-accent, $font-weight-semibold, 1.3, 0.1em);
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-1;
+  padding: calc(#{$spacing-1} / 2) $spacing-2;
+  border: 1px solid with-alpha($color-accent-line, 0.5);
+  border-radius: $radius-full;
+  background: $accent-overlay-hover;
+  white-space: nowrap;
+  vertical-align: middle;
+
+  svg {
+    width: $spacing-3;
+    height: $spacing-3;
+  }
+
+  &--live {
+    color: $color-success;
+    border-color: $success-border;
+    background: $success-bg;
+  }
+}
+
+// Aviso de que a lista, hoje manual, poderá ser automática.
+.portalEditorFuture {
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-3;
+  margin: 0;
+  padding: $spacing-3 $spacing-4;
+  border: 1px dashed $color-border-strong;
+  border-radius: $radius-md;
+
+  svg {
+    flex: none;
+    width: $spacing-5;
+    height: $spacing-5;
+    color: $color-accent;
+  }
+
+  b {
+    color: $color-text;
+    font-weight: $font-weight-semibold;
+  }
+}
+
+// ── Grupos de campos (Títulos das seções) ───────────────────
+
+.portalEditorGroups {
+  display: grid;
+  gap: $spacing-5;
+}
+
+.portalEditorGroup {
+  display: grid;
+  gap: $spacing-3;
+  min-width: 0;
+}
+
+.portalEditorGroupTitle {
+  @include caption($color-accent, $font-weight-semibold, 1.3, 0.12em);
+  margin: 0;
+  padding-bottom: $spacing-2;
+  border-bottom: 1px solid $color-border;
+}
+
+// ── Histórico ───────────────────────────────────────────────
+
+.portalEditorHistory {
+  display: grid;
+  gap: $spacing-2;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.portalEditorHistoryRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: $spacing-4;
+  padding: $spacing-3 $spacing-4;
+  background: $surface;
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+
+  &--live {
+    background: linear-gradient(180deg, $surface-raised, $surface);
+    border-color: $color-border-strong;
+  }
+
+  @include mobile {
+    grid-template-columns: auto minmax(0, 1fr);
+
+    // O botão desce para a linha de baixo, sob o texto.
+    > button {
+      grid-column: 2;
+      justify-self: start;
+    }
+  }
+}
+
+.portalEditorHistoryNumber {
+  @include mono-md($color-text-subtle, $font-weight-bold, 1);
+  min-width: $spacing-10;
+  text-align: right;
+
+  .portalEditorHistoryRow--live & {
+    color: $color-accent;
+  }
+}
+
+.portalEditorHistoryMain {
+  display: grid;
+  gap: calc(#{$spacing-1} / 2);
+  min-width: 0;
+}
+
+.portalEditorHistoryTitle {
+  @include cinzel-sm($color-text, $font-weight-bold, 1.4, 0.03em);
+  overflow-wrap: anywhere;
+}
+
+.portalEditorHistoryMeta {
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+}
+
+// ── Editores ────────────────────────────────────────────────
+
+.portalEditorAdd {
+  display: grid;
+  gap: $spacing-2;
+  padding: $spacing-4 $spacing-5;
+  background: linear-gradient(180deg, $surface-raised, $surface);
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+  @include elevation(1);
+
+  @include mobile {
+    padding: $spacing-4 $spacing-3;
+  }
+}
+
+.portalEditorAddRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: $spacing-2;
+  align-items: start;
+
+  > button {
+    min-height: $spacing-11;
+  }
+
+  @include mobile {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.portalEditorAddMessage {
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-2;
+  min-height: $spacing-5;
+  margin: 0;
+
+  svg {
+    flex: none;
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+
+  &--ok {
+    color: $color-success;
+  }
+
+  &--warn {
+    color: $color-warning;
+  }
+
+  &--bad {
+    color: $color-error;
+  }
+}
+
+.portalEditorPeople {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: hidden;
+  background: $surface;
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+}
+
+.portalEditorPerson {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: $spacing-3;
+  padding: $spacing-3 $spacing-4;
+
+  & + & {
+    border-top: 1px solid $color-border;
+  }
+
+  > span:nth-child(2) {
+    display: grid;
+    min-width: 0;
+  }
+}
+
+.portalEditorPersonAvatar {
+  @include cinzel-sm($color-accent, $font-weight-bold, 1);
+  display: grid;
+  place-items: center;
+  width: $spacing-9;
+  height: $spacing-9;
+  border: 1px solid with-alpha($color-accent-line, 0.4);
+  border-radius: $radius-full;
+  background: $surface-raised;
+}
+
+.portalEditorPersonName {
+  @include main-md($color-text, $font-weight-semibold, 1.4);
+  overflow-wrap: anywhere;
+}
+
+.portalEditorPersonMeta {
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+}
+
+// ── Prévia ──────────────────────────────────────────────────
+
+.portalEditorPreview {
+  display: grid;
+  gap: $spacing-3;
+  align-content: start;
+  min-width: 0;
+
+  .portalEditorShell--split & {
+    position: sticky;
+    top: $editor-bar-offset;
+  }
+}
+
+.portalEditorPreviewBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-2;
+}
+
+.portalEditorPreviewControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-2;
+}
+
+.portalEditorPreviewWidths {
+  @include segmented;
+}
+
+.portalEditorPreviewWidth {
+  @include segmented-button;
+}
+
+.portalEditorPreviewStamp {
+  @include main-xs($color-text-muted, $font-weight-regular, 1.3);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-2;
+}
+
+.portalEditorPreviewStale {
+  @include caption($color-warning, $font-weight-semibold, 1.3, 0.1em);
+  padding: calc(#{$spacing-1} / 2) $spacing-2;
+  border: 1px solid $warning-border;
+  border-radius: $radius-full;
+  background: $warning-bg;
+}
+
+.portalEditorPreviewBox {
+  height: 75vh;
+  min-height: $spacing-20 * 4;
+  overflow: hidden;
+  background: $surface;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-md;
+  @include elevation(2);
+
+  .portalEditorShell--split & {
+    height: calc(100vh - #{$editor-bar-offset} - #{$spacing-20 * 2});
+  }
+}
+
+.portalEditorPreviewScaler {
+  height: 100%;
+  margin-inline: auto;
+  overflow: hidden;
+}
+
+.portalEditorPreviewFrame {
+  display: block;
+  border: 0;
+  transform-origin: 0 0;
+  background: $color-bg;
+}
+
+.portalEditorPreviewNote {
+  @include main-xs($color-text-subtle, $font-weight-regular, 1.4);
+  margin: 0;
+}
+
+// ── Aviso (toast) ───────────────────────────────────────────
+
+.portalEditorToast {
+  @include main-sm($color-text, $font-weight-regular, 1.4);
+  position: fixed;
+  bottom: $spacing-6;
+  left: 50%;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  gap: $spacing-2;
+  max-width: calc(100% - #{$spacing-8});
+  padding: $spacing-3 $spacing-4;
+  background: $surface-float;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-md;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, $spacing-2);
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+  @include elevation(3);
+
+  svg {
+    flex: none;
+    width: $spacing-4;
+    height: $spacing-4;
+    color: $color-success;
+  }
+
+  &--visible {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+
+  &--error svg {
+    color: $color-error;
+  }
+
+  @include mobile {
+    // Acima da barra de publicação, que ocupa o rodapé.
+    bottom: $editor-bar-offset * 1.5;
+  }
+}
+
+// ── Diálogo "O que mudou" (conflito) ────────────────────────
+
+.portalEditorDiffWrap {
+  display: grid;
+  gap: $spacing-3;
+  width: 100%;
+  overflow-x: auto;
+}
+
+.portalEditorDiff {
+  @include main-sm($color-text, $font-weight-regular, 1.4);
+  width: 100%;
+  border-collapse: collapse;
+
+  th {
+    @include caption($color-text-subtle, $font-weight-semibold, 1.3, 0.12em);
+    padding: $spacing-2;
+    border-bottom: 1px solid $color-border-strong;
+    text-align: left;
+  }
+
+  td {
+    padding: $spacing-2;
+    border-bottom: 1px solid $color-border;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+
+  td:first-child {
+    @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+  }
+}
+
+.portalEditorDiffActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: $spacing-2;
+}

@@ -84,7 +84,7 @@ const Header = ({
               // Section items still open their dialog; the others say the link is missing.
               return (
                 <button
-                  key={item.href}
+                  key={item.id}
                   type="button"
                   className={handles.portalHeaderLink}
                   onClick={(event) => {
@@ -107,7 +107,7 @@ const Header = ({
             }
             return (
               <a
-                key={item.href}
+                key={item.id}
                 className={handles.portalHeaderLink}
                 href={link.href}
                 aria-current={item.href === current ? 'location' : undefined}

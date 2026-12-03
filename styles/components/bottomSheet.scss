@@ -1,0 +1,42 @@
+@use '../../styles/globals' as *;
+
+.bottomSheetOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: flex;
+  align-items: flex-end;
+  background: $overlay;
+  backdrop-filter: blur(3px);
+  animation: fadeIn 0.2s ease;
+}
+
+.bottomSheet {
+  width: 100%;
+  max-height: 78vh;
+  overflow-y: auto;
+  padding: $spacing-2 $spacing-2 $spacing-4;
+  background: $surface-elevated;
+  border-top: 1px solid $color-border-strong;
+  border-radius: $radius-xl $radius-xl 0 0;
+  @include elevation(4);
+  animation: slideUp 0.25s ease;
+}
+
+.bottomSheetGrab {
+  width: $spacing-10;
+  height: $spacing-1;
+  margin: $spacing-1 auto $spacing-2;
+  border-radius: $radius-full;
+  background: $color-border-strong;
+}
+
+.bottomSheetTitle {
+  @include caption($color-text-subtle, $font-weight-semibold);
+  margin: 0 0 $spacing-1 $spacing-2;
+}
+
+.bottomSheetBody {
+  display: grid;
+  gap: $spacing-1;
+}

@@ -24,8 +24,8 @@ const MapCard = ({ map, forumOrigin, onSelect }: IProps) => {
         {map.title}
       </h2>
       <ul className={handles.portalMapList}>
-        {map.items.map((item) => (
-          <li key={item} className={handles.portalMapItem}>
+        {map.items.map((item, index) => (
+          <li key={`${index}-${item}`} className={handles.portalMapItem}>
             {item}
           </li>
         ))}

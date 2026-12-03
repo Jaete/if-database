@@ -3,6 +3,7 @@ import { PORTAL_EXTERNAL_LINKS } from './portalLinks';
 
 // Copied verbatim from the approved static portal (forum.js / index.html).
 export const PORTAL_CONTENT: IPortalContent = {
+  schemaVersion: 1,
   logo: '/portal/isekai-logo.webp',
   eyebrow: 'Isekai Fantasy',
   hero: {
@@ -21,16 +22,45 @@ export const PORTAL_CONTENT: IPortalContent = {
     characters: 'Personagens em foco',
   },
   nav: [
-    { label: 'Início', href: '#inicio', icon: '⌂' },
-    { label: 'Comece aqui', href: '#guia', icon: '◇' },
-    { label: 'Sistema 2.0', href: '#sistema', icon: '▤', section: 'sistema' },
-    { label: 'Mundo', href: '#mundo', icon: '◎' },
-    { label: 'Aventuras', href: '#aventuras', icon: '⚔︎' },
-    { label: 'Personagens', href: '#personagens', icon: '♙' },
-    { label: 'Eventos', href: '#eventos', icon: '▦' },
-    { label: 'Guildas', href: '#guildas', icon: '♜', section: 'guildas' },
-    { label: 'Bestiário', href: '#bestiario', icon: '♞', section: 'bestiario' },
-    { label: 'Mercado', href: '#mercado', icon: '⚖︎', section: 'mercado' },
+    { id: 'nav-inicio', label: 'Início', href: '#inicio', icon: '⌂' },
+    { id: 'nav-comece-aqui', label: 'Comece aqui', href: '#guia', icon: '◇' },
+    {
+      id: 'nav-sistema-2-0',
+      label: 'Sistema 2.0',
+      href: '#sistema',
+      icon: '▤',
+      section: 'sistema',
+    },
+    { id: 'nav-mundo', label: 'Mundo', href: '#mundo', icon: '◎' },
+    { id: 'nav-aventuras', label: 'Aventuras', href: '#aventuras', icon: '⚔︎' },
+    {
+      id: 'nav-personagens',
+      label: 'Personagens',
+      href: '#personagens',
+      icon: '♙',
+    },
+    { id: 'nav-eventos', label: 'Eventos', href: '#eventos', icon: '▦' },
+    {
+      id: 'nav-guildas',
+      label: 'Guildas',
+      href: '#guildas',
+      icon: '♜',
+      section: 'guildas',
+    },
+    {
+      id: 'nav-bestiario',
+      label: 'Bestiário',
+      href: '#bestiario',
+      icon: '♞',
+      section: 'bestiario',
+    },
+    {
+      id: 'nav-mercado',
+      label: 'Mercado',
+      href: '#mercado',
+      icon: '⚖︎',
+      section: 'mercado',
+    },
   ],
   sections: {
     sistema: {
@@ -88,6 +118,7 @@ export const PORTAL_CONTENT: IPortalContent = {
   },
   steps: [
     {
+      id: 'step-crie-seu-personagem',
       symbol: '♧',
       title: 'Crie seu personagem',
       subtitle: 'Defina sua origem, classe e história.',
@@ -97,6 +128,7 @@ export const PORTAL_CONTENT: IPortalContent = {
       focusY: 13,
     },
     {
+      id: 'step-leia-o-sistema-2-0',
       symbol: '▤',
       title: 'Leia o Sistema 2.0',
       subtitle: 'Entenda como funcionam as mesas.',
@@ -105,6 +137,7 @@ export const PORTAL_CONTENT: IPortalContent = {
       image: '/portal/book.webp',
     },
     {
+      id: 'step-escolha-uma-aventura',
       symbol: '⚔',
       title: 'Escolha uma aventura',
       subtitle: 'Encontre uma mesa e seu grupo.',
@@ -115,6 +148,7 @@ export const PORTAL_CONTENT: IPortalContent = {
   ],
   regions: [
     {
+      id: 'region-imperio-sykar',
       symbol: '♜',
       title: 'Império Sy’kar',
       subtitle: 'Estandartes e intrigas',
@@ -123,6 +157,7 @@ export const PORTAL_CONTENT: IPortalContent = {
       tone: 'oxblood',
     },
     {
+      id: 'region-reino-de-luvret',
       symbol: '♞',
       title: 'Reino de Luvret',
       subtitle: 'Cavalaria e tradição',
@@ -131,6 +166,7 @@ export const PORTAL_CONTENT: IPortalContent = {
       tone: 'steel',
     },
     {
+      id: 'region-ilha-das-amazonas',
       symbol: '❧',
       title: 'Ilha das Amazonas',
       subtitle: 'Ruínas e mata fechada',
@@ -139,6 +175,7 @@ export const PORTAL_CONTENT: IPortalContent = {
       tone: 'forest',
     },
     {
+      id: 'region-torre-de-prata',
       symbol: '✧',
       title: 'Torre de Prata',
       subtitle: 'Magia e conhecimento',
@@ -149,6 +186,7 @@ export const PORTAL_CONTENT: IPortalContent = {
   ],
   quests: [
     {
+      id: 'quest-a-ameaca-das-sombras-de-yggdran',
       symbol: '⚔',
       title: 'A ameaça das Sombras de Yggdran',
       status: 'Sy’kar · Vagas abertas',
@@ -158,6 +196,7 @@ export const PORTAL_CONTENT: IPortalContent = {
       image: '/portal/rift.webp',
     },
     {
+      id: 'quest-os-segredos-da-ruina-celeste',
       symbol: '✧',
       title: 'Os segredos da Ruína Celeste',
       status: 'Torre de Prata · Recrutamento',
@@ -167,6 +206,7 @@ export const PORTAL_CONTENT: IPortalContent = {
       image: '/portal/ruin.webp',
     },
     {
+      id: 'quest-cacada-ao-bando-da-garra-rubra',
       symbol: '♞',
       title: 'Caçada ao Bando da Garra Rubra',
       status: 'Luvret · Em andamento',
@@ -177,18 +217,21 @@ export const PORTAL_CONTENT: IPortalContent = {
   ],
   news: [
     {
+      id: 'news-lancamento-do-sistema-2-0',
       date: '14/01/2025',
       title: 'Lançamento do Sistema 2.0',
       copy: 'As novas regras trazem mais opções para criação de personagem e evolução.',
       image: '/portal/book.webp',
     },
     {
+      id: 'news-evento-especial-festival-das-nacoes',
       date: '10/01/2025',
       title: 'Evento especial: Festival das Nações',
       copy: 'O festival terá missões temáticas, torneios e encontros entre personagens.',
       image: '/portal/festival.webp',
     },
     {
+      id: 'news-novas-regioes-em-desenvolvimento',
       date: '05/01/2025',
       title: 'Novas regiões em desenvolvimento',
       copy: 'A equipe está preparando novos territórios, facções e rotas de aventura.',
@@ -197,6 +240,7 @@ export const PORTAL_CONTENT: IPortalContent = {
   ],
   events: [
     {
+      id: 'event-festival-das-nacoes',
       day: '19',
       month: 'JAN',
       title: 'Festival das Nações',
@@ -205,6 +249,7 @@ export const PORTAL_CONTENT: IPortalContent = {
       image: '/portal/festival.webp',
     },
     {
+      id: 'event-torneio-das-guildas',
       day: '26',
       month: 'JAN',
       title: 'Torneio das Guildas',
@@ -213,6 +258,7 @@ export const PORTAL_CONTENT: IPortalContent = {
       image: '/portal/tournament.webp',
     },
     {
+      id: 'event-invasao-da-fenda',
       day: '02',
       month: 'FEV',
       title: 'Invasão da Fenda',
@@ -223,6 +269,7 @@ export const PORTAL_CONTENT: IPortalContent = {
   ],
   characters: [
     {
+      id: 'char-kael-draven',
       symbol: '♜',
       title: 'Kael Draven',
       role: 'Cavaleiro de Sy’kar',
@@ -231,6 +278,7 @@ export const PORTAL_CONTENT: IPortalContent = {
       tone: 'oxblood',
     },
     {
+      id: 'char-lirien-vael',
       symbol: '✧',
       title: 'Lirien Vael',
       role: 'Arcanista de Luvret',
@@ -239,6 +287,7 @@ export const PORTAL_CONTENT: IPortalContent = {
       tone: 'slate',
     },
     {
+      id: 'char-zafira-arani',
       symbol: '❧',
       title: 'Zafira Arani',
       role: 'Guerreira das Amazonas',
@@ -248,6 +297,7 @@ export const PORTAL_CONTENT: IPortalContent = {
   ],
   topics: [
     {
+      id: 'topic-a-expedicao-as-montanhas-de-glaciar',
       icon: '⚔︎',
       category: 'Em jogo',
       label: 'On RPG',
@@ -260,6 +310,7 @@ export const PORTAL_CONTENT: IPortalContent = {
       lastWhen: 'há 12 min',
     },
     {
+      id: 'topic-alguem-para-uma-missao-em-luvret',
       icon: '◇',
       category: 'Interação',
       label: 'Interação',
@@ -272,6 +323,7 @@ export const PORTAL_CONTENT: IPortalContent = {
       lastWhen: 'há 36 min',
     },
     {
+      id: 'topic-apresentacoes-de-novos-aventureiros',
       icon: '♙',
       category: 'Fora de jogo',
       label: 'Off RPG',
@@ -284,6 +336,7 @@ export const PORTAL_CONTENT: IPortalContent = {
       lastWhen: 'há 1 h',
     },
     {
+      id: 'topic-duvida-sobre-o-sistema-2-0',
       icon: '?',
       category: 'Fora de jogo',
       label: 'Dúvida',
@@ -296,6 +349,7 @@ export const PORTAL_CONTENT: IPortalContent = {
       lastWhen: 'há 2 h',
     },
     {
+      id: 'topic-discussao-expectativas-para-o-festival-d',
       icon: '♜',
       category: 'Evento',
       label: 'Evento',
@@ -325,15 +379,41 @@ export const PORTAL_CONTENT: IPortalContent = {
     image: '/portal/footer.webp',
     quote: [
       '“Mundos se conectam, histórias se cruzam,',
-      ' e aqui, a sua jornada também importa.”',
+      'e aqui, a sua jornada também importa.”',
     ],
     communityTitle: 'Faça parte da comunidade',
   },
   socials: [
-    { name: 'Discord', icon: '◈', href: PORTAL_EXTERNAL_LINKS.discord },
-    { name: 'Fórum', icon: '◌', href: '#forum' },
-    { name: 'Instagram', icon: '◎', href: PORTAL_EXTERNAL_LINKS.instagram },
-    { name: 'YouTube', icon: '▷', href: PORTAL_EXTERNAL_LINKS.youtube },
-    { name: 'X', icon: '𝕏', href: PORTAL_EXTERNAL_LINKS.x },
+    {
+      id: 'social-discord',
+      name: 'Discord',
+      icon: '◈',
+      href: PORTAL_EXTERNAL_LINKS.discord,
+    },
+    { id: 'social-forum', name: 'Fórum', icon: '◌', href: '#forum' },
+    {
+      id: 'social-instagram',
+      name: 'Instagram',
+      icon: '◎',
+      href: PORTAL_EXTERNAL_LINKS.instagram,
+    },
+    {
+      id: 'social-youtube',
+      name: 'YouTube',
+      icon: '▷',
+      href: PORTAL_EXTERNAL_LINKS.youtube,
+    },
+    { id: 'social-x', name: 'X', icon: '𝕏', href: PORTAL_EXTERNAL_LINKS.x },
+  ],
+  layout: [
+    { id: 'hero', type: 'hero', enabled: true },
+    { id: 'steps', type: 'steps', enabled: true },
+    { id: 'regions', type: 'regions', enabled: true },
+    { id: 'quests', type: 'quests', enabled: true },
+    { id: 'news', type: 'news', enabled: true },
+    { id: 'characters', type: 'characters', enabled: true },
+    { id: 'events', type: 'events', enabled: true },
+    { id: 'topics', type: 'topics', enabled: true },
+    { id: 'map', type: 'map', enabled: true },
   ],
 };

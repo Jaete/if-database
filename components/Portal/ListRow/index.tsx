@@ -37,7 +37,9 @@ const ListRow = ({
       {thumb && (
         <span
           className={handles.portalRowThumb}
-          style={{ '--image': `url(${thumb})` } as CSSProperties}
+          style={
+            { '--image': `url(${JSON.stringify(thumb)})` } as CSSProperties
+          }
         />
       )}
       <span className={handles.portalRowCaption}>
