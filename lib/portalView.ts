@@ -1,0 +1,133 @@
+import type {
+  IPortalContent,
+  IPortalDetail,
+  IPortalIndex,
+  IPortalTopic,
+  PortalIndexKey,
+  PortalTone,
+} from '../db/portal/portal';
+
+export function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .map((part) => part[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
+}
+
+// Same order as the avatar palette of the static portal.
+const AVATAR_TONES: PortalTone[] = [
+  'oxblood',
+  'slate',
+  'forest',
+  'indigo',
+  'rust',
+];
+
+export function avatarTone(name: string): PortalTone {
+  const sum = [...name].reduce((total, char) => total + char.charCodeAt(0), 0);
+  return AVATAR_TONES[sum % AVATAR_TONES.length];
+}
+
+export function buildIndex(
+  content: IPortalContent,
+  key: PortalIndexKey
+): IPortalIndex {
+  const title = content.headings[key].indexTitle;
+  switch (key) {
+    case 'quests':
+      return {
+        title,
+        items: content.quests.map((q) => ({
+          name: q.title,
+          subtitle: q.status,
+          copy: q.copy,
+        })),
+      };
+    case 'news':
+      return {
+        title,
+        items: content.news.map((n) => ({
+          name: n.title,
+          subtitle: n.date,
+          copy: n.copy,
+        })),
+      };
+    case 'roster':
+      return {
+        title,
+        items: content.characters.map((c) => ({
+          name: c.title,
+          subtitle: c.role,
+          copy: c.copy,
+        })),
+      };
+    case 'agenda':
+      return {
+        title,
+        items: content.events.map((e) => ({
+          name: e.title,
+          subtitle: `${e.day} ${e.month}`,
+          copy: e.copy,
+        })),
+      };
+    case 'topics':
+      return {
+        title,
+        items: content.topics.map((t) => ({
+          name: t.title,
+          subtitle: t.category,
+          copy: t.copy,
+        })),
+      };
+  }
+}
+
+// The author line is only added to the detail, never to the index rows.
+export function topicDetail(topic: IPortalTopic): IPortalDetail {
+  return {
+    label: topic.category,
+    title: topic.title,
+    copy: `${topic.copy}\n\nPublicado por ${topic.author}.`,
+  };
+}
+
+export type PortalHref =
+  | { kind: 'anchor'; href: string }
+  | { kind: 'forum'; href: string; target: '_top'; rel: 'noopener' }
+  | {
+      kind: 'external';
+      href: string;
+      target: '_blank';
+      rel: 'noopener noreferrer';
+    }
+  | { kind: 'pending' };
+
+// '#x' stays inside the page; '/path' goes to the forum (the portal runs in an
+// iframe, hence target _top); https URLs open a new tab; null (or anything
+// unrecognised) is "not registered yet".
+export function resolvePortalHref(
+  href: string | null,
+  forumOrigin: string
+): PortalHref {
+  if (!href) return { kind: 'pending' };
+  if (href.startsWith('#')) return { kind: 'anchor', href };
+  if (href.startsWith('/') && !href.startsWith('//')) {
+    return {
+      kind: 'forum',
+      href: forumOrigin + href,
+      target: '_top',
+      rel: 'noopener',
+    };
+  }
+  if (/^https:\/\//i.test(href)) {
+    return {
+      kind: 'external',
+      href,
+      target: '_blank',
+      rel: 'noopener noreferrer',
+    };
+  }
+  return { kind: 'pending' };
+}

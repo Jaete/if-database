@@ -1,0 +1,144 @@
+@use 'palette' as *;
+@use 'config/mixins' as *;
+
+// "Explore o mundo": clipped panel with the same brass frame as the cards.
+.portalMap {
+  --cut: 16px;
+  --edge: 6px;
+  --frame: #{$portal-map-frame};
+  --frame-cut: calc(var(--cut) - 3px);
+
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  border: 1px solid $portal-map-border;
+  border-radius: 0;
+  background: $portal-map-bg var(--portal-map) center / cover;
+  padding: 15px 22px;
+  overflow: hidden;
+  clip-path: polygon(
+    var(--cut) 0,
+    calc(100% - var(--cut)) 0,
+    100% var(--cut),
+    100% calc(100% - var(--cut)),
+    calc(100% - var(--cut)) 100%,
+    var(--cut) 100%,
+    0 calc(100% - var(--cut)),
+    0 var(--cut)
+  );
+
+  @include dark {
+    background-color: $portal-map-bg-dark;
+    --frame: #{$portal-map-frame-dark};
+  }
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: $portal-map-shade;
+
+    @include dark {
+      background: $portal-map-shade-dark;
+    }
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: var(--edge);
+    pointer-events: none;
+    background: var(--frame);
+    clip-path: polygon(
+      evenodd,
+      var(--frame-cut) 0,
+      calc(100% - var(--frame-cut)) 0,
+      100% var(--frame-cut),
+      100% calc(100% - var(--frame-cut)),
+      calc(100% - var(--frame-cut)) 100%,
+      var(--frame-cut) 100%,
+      0 calc(100% - var(--frame-cut)),
+      0 var(--frame-cut),
+      var(--frame-cut) 0,
+      var(--frame-cut) 1px,
+      1px var(--frame-cut),
+      1px calc(100% - var(--frame-cut)),
+      var(--frame-cut) calc(100% - 1px),
+      calc(100% - var(--frame-cut)) calc(100% - 1px),
+      calc(100% - 1px) calc(100% - var(--frame-cut)),
+      calc(100% - 1px) var(--frame-cut),
+      calc(100% - var(--frame-cut)) 1px,
+      var(--frame-cut) 1px
+    );
+  }
+}
+
+.portalMapEyebrow {
+  margin: 0;
+  font-size: 0.73rem;
+  font-weight: 760;
+  letter-spacing: 0.18em;
+  color: $portal-rust;
+
+  @include dark {
+    color: $portal-map-accent-dark;
+  }
+}
+
+.portalMapTitle {
+  font-size: 2rem;
+  letter-spacing: -0.04em;
+  line-height: 1.08;
+}
+
+.portalMapList {
+  padding: 0;
+  list-style: none;
+  margin: 8px 0;
+  font-size: 0.85rem;
+}
+
+.portalMapItem::before {
+  content: '✓';
+  color: $portal-map-check;
+  margin-right: 7px;
+
+  @include dark {
+    color: $portal-gold;
+  }
+}
+
+.portalMapLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  color: $portal-rust;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-size: 0.84rem;
+  font-weight: 700;
+
+  @include dark {
+    color: $portal-map-accent-dark;
+  }
+}
+
+.portalMapWax {
+  position: absolute;
+  right: 17px;
+  bottom: 14px;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border: 3px double $portal-wax-border;
+  border-radius: 50%;
+  background: $portal-wax-bg;
+  color: $portal-wax-text;
+  box-shadow: 0 2px 4px $portal-wax-shadow;
+  font: 25px/1 $portal-serif;
+}

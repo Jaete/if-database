@@ -1,0 +1,145 @@
+@use 'palette' as *;
+@use 'config/mixins' as *;
+
+.portalRows {
+  border: 1px solid $portal-rows-border;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--portal-ivory);
+
+  @include dark {
+    border-color: $portal-line-dark;
+  }
+}
+
+.portalRow {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 72px;
+  background: none;
+  border: 0;
+  text-align: left;
+  padding: 7px 9px;
+
+  & + & {
+    border-top: 1px solid $portal-row-divider;
+
+    @include dark {
+      border-color: $portal-row-divider-dark;
+    }
+  }
+
+  &:hover {
+    background: $portal-row-hover;
+
+    @include dark {
+      background: $portal-row-hover-dark;
+    }
+  }
+}
+
+// Quests and news: fixed 80px rows, overflowing text is clamped.
+.portalRow--quest,
+.portalRow--news {
+  height: 80px;
+  min-height: 0;
+}
+
+// Compact rows live inside the dialog list.
+.portalRow--compact {
+  border-bottom: 1px solid $portal-row-divider;
+
+  @include dark {
+    border-bottom-color: $portal-row-divider-dark;
+  }
+}
+
+.portalRowThumb {
+  width: 92px;
+  align-self: stretch;
+  min-height: 53px;
+  flex: none;
+  border-radius: 3px;
+  background: $portal-row-thumb-bg var(--image) center / cover;
+
+  @include portal-below($portal-bp-md) {
+    width: 70px;
+  }
+}
+
+.portalRowCaption {
+  flex: 1;
+  min-width: 0;
+}
+
+.portalRowTitle {
+  display: block;
+  font: 700 1.08rem/1.12 $portal-serif;
+
+  .portalRow--quest &,
+  .portalRow--news & {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.portalRowSummary {
+  display: block;
+  font-size: 0.81rem;
+  line-height: 1.28;
+  margin-top: 4px;
+  color: $portal-row-sub;
+
+  @include dark {
+    color: $portal-row-sub-dark;
+  }
+
+  .portalRow--quest &,
+  .portalRow--news & {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    line-clamp: 1;
+    -webkit-line-clamp: 1;
+  }
+
+  .portalRow--news & {
+    line-clamp: 2;
+    -webkit-line-clamp: 2;
+  }
+}
+
+.portalRowStatus {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  font-weight: 750;
+  letter-spacing: 0.035em;
+  color: $portal-status;
+
+  @include dark {
+    color: $portal-status-dark;
+  }
+}
+
+.portalRowTime {
+  white-space: nowrap;
+  margin-left: auto;
+  align-self: flex-start;
+  color: $portal-row-meta;
+  font-size: 0.72rem;
+
+  @include dark {
+    color: $portal-row-meta-dark;
+  }
+
+  @include portal-below($portal-bp-md) {
+    display: none;
+  }
+}

@@ -1,0 +1,30 @@
+import type { Metadata, Viewport } from 'next';
+
+export const metadata: Metadata = {
+  title: 'Isekai Fantasy — Fórum de RPG',
+  description: 'Isekai Fantasy, fórum de RPG narrativo em português.',
+  robots: { index: false, follow: false },
+};
+
+export const viewport: Viewport = {
+  colorScheme: 'dark light',
+};
+
+// Only `?tema=claro|escuro` on the iframe URL forces a theme; otherwise the
+// portal follows the OS. The app's own `ifdb-theme` choice is ignored here.
+const THEME_SCRIPT = `try{var t=new URLSearchParams(location.search).get('tema'),d=document.documentElement;if(t==='claro')d.dataset.theme='light';else if(t==='escuro')d.dataset.theme='dark'}catch(e){}`;
+
+export default function PortalLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html lang="pt-BR" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
+      <body>{children}</body>
+    </html>
+  );
+}

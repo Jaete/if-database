@@ -1,0 +1,67 @@
+@use 'palette' as *;
+@use 'config/mixins' as *;
+
+.portalDialog {
+  width: min(550px, calc(100% - 26px));
+  margin: auto;
+  background: var(--portal-paper);
+  color: var(--portal-ink);
+  border: 1px solid $portal-dialog-border;
+  border-radius: 7px;
+  padding: 26px;
+
+  @include dark {
+    background: $portal-dialog-bg-dark;
+    border-color: $portal-dialog-border-dark;
+  }
+
+  // Literals on purpose: custom properties are not resolved on ::backdrop.
+  &::backdrop {
+    background: $portal-backdrop;
+
+    @include dark {
+      background: $portal-backdrop-dark;
+    }
+  }
+}
+
+.portalDialogClose {
+  float: right;
+  margin: -10px -10px 0 10px;
+}
+
+.portalDialogCloseButton {
+  border: 0;
+  background: none;
+  font-size: 1.6rem;
+}
+
+.portalDialogLabel {
+  font-size: 0.73rem;
+  font-weight: 760;
+  letter-spacing: 0.18em;
+  color: $portal-rust;
+
+  @include dark {
+    color: $portal-eyebrow-dark;
+  }
+}
+
+.portalDialogTitle {
+  font-size: 2.2rem;
+  line-height: 1.03;
+}
+
+.portalDialogCopy {
+  white-space: pre-line;
+}
+
+.portalDialogLink {
+  display: inline-block;
+  color: $portal-rust;
+  text-decoration: underline;
+
+  @include dark {
+    color: $portal-eyebrow-dark;
+  }
+}

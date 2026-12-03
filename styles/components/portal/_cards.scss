@@ -1,0 +1,308 @@
+@use 'palette' as *;
+@use 'config/mixins' as *;
+
+// Grids of cards (journey steps, regions)
+.portalBannerSteps,
+.portalCards,
+.portalRegions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.portalBannerSteps {
+  @include portal-below($portal-bp-sm) {
+    gap: 5px;
+  }
+}
+
+.portalRegions {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+
+  @include portal-below($portal-bp-sm) {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+// Card: clipped corners (--cut), brass frame in ::after (--frame, --edge) and the
+// image in its own layer (.portalCardArt) so only the image scales on hover.
+.portalCard {
+  --cut: 10px;
+  --edge: 5px;
+  --frame: #{$portal-card-frame};
+  --frame-cut: calc(var(--cut) - 3px);
+
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: end;
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  text-align: left;
+  color: $portal-card-text;
+  background: $portal-card-bg;
+  border: 1px solid $portal-card-border;
+  border-radius: 0;
+  box-shadow: inset 0 0 0 2px $portal-card-inset;
+  height: 156px;
+  padding: 13px 15px;
+  overflow: hidden;
+  clip-path: polygon(
+    var(--cut) 0,
+    calc(100% - var(--cut)) 0,
+    100% var(--cut),
+    100% calc(100% - var(--cut)),
+    calc(100% - var(--cut)) 100%,
+    var(--cut) 100%,
+    0 calc(100% - var(--cut)),
+    0 var(--cut)
+  );
+
+  // Dark/shade overlay under the text
+  &::before {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    content: '';
+    background: $portal-card-shade;
+
+    @include dark {
+      background: $portal-card-shade-dark;
+    }
+  }
+
+  // Frame
+  &::after {
+    content: '';
+    position: absolute;
+    inset: var(--edge);
+    pointer-events: none;
+    background: var(--frame);
+    border: 0;
+    border-radius: 0;
+    clip-path: polygon(
+      evenodd,
+      var(--frame-cut) 0,
+      calc(100% - var(--frame-cut)) 0,
+      100% var(--frame-cut),
+      100% calc(100% - var(--frame-cut)),
+      calc(100% - var(--frame-cut)) 100%,
+      var(--frame-cut) 100%,
+      0 calc(100% - var(--frame-cut)),
+      0 var(--frame-cut),
+      var(--frame-cut) 0,
+      var(--frame-cut) 1px,
+      1px var(--frame-cut),
+      1px calc(100% - var(--frame-cut)),
+      var(--frame-cut) calc(100% - 1px),
+      calc(100% - var(--frame-cut)) calc(100% - 1px),
+      calc(100% - 1px) calc(100% - var(--frame-cut)),
+      calc(100% - 1px) var(--frame-cut),
+      calc(100% - var(--frame-cut)) 1px,
+      var(--frame-cut) 1px
+    );
+  }
+
+  &:hover {
+    border-color: $portal-card-hover;
+    box-shadow: inset 0 0 0 1px $portal-card-hover;
+  }
+
+  &:hover,
+  &:focus-visible {
+    --frame: #{$portal-card-frame-active};
+  }
+
+  &:focus-visible {
+    outline: 2px solid $portal-card-outline;
+    outline-offset: -9px;
+  }
+}
+
+.portalCardArt {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: var(--image) center var(--portal-focus-y, 40%) / cover no-repeat;
+  pointer-events: none;
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+    will-change: transform;
+
+    .portalCard:hover &,
+    .portalCard:focus-visible & {
+      transform: scale(1.1);
+    }
+  }
+}
+
+.portalCardCaption {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.portalCardTitle {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-clamp: 2;
+  -webkit-line-clamp: 2;
+  font: 700 1.08rem/1.12 $portal-serif;
+
+  @include portal-below($portal-bp-sm) {
+    font-size: 0.96rem;
+  }
+
+  @include portal-below($portal-bp-xs) {
+    overflow-wrap: anywhere;
+  }
+}
+
+.portalCardSubtitle {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-clamp: 2;
+  -webkit-line-clamp: 2;
+  font-size: 0.81rem;
+  line-height: 1.28;
+  margin-top: 4px;
+  color: $portal-card-sub;
+
+  @include portal-below($portal-bp-sm) {
+    font-size: 0.74rem;
+  }
+}
+
+// Variants (after the base: same specificity, later wins)
+.portalCard--step {
+  --cut: 13px;
+
+  @include portal-below($portal-bp-sm) {
+    height: 135px;
+    padding: 8px;
+    --cut: 9px;
+    --edge: 4px;
+  }
+
+  @include portal-below($portal-bp-xs) {
+    padding: 6px;
+  }
+
+  .portalCardSymbol {
+    color: $portal-gold;
+    font: 20px/1 $portal-serif;
+    font-variant-emoji: text;
+    margin-bottom: 5px;
+  }
+}
+
+.portalCard--region {
+  --cut: 13px;
+  --portal-leather: #{$portal-leather-forest};
+
+  height: 176px;
+  text-align: center;
+  align-items: center;
+  background-color: $portal-card-region-bg;
+
+  @include portal-below($portal-bp-sm) {
+    height: 135px;
+    padding: 8px;
+    --cut: 9px;
+    --edge: 4px;
+  }
+
+  // Solid leather tone at the bottom, fading up into the art
+  &::before {
+    background: linear-gradient(
+      0deg,
+      var(--portal-leather) 0%,
+      var(--portal-leather) 35%,
+      transparent 75%
+    );
+  }
+}
+
+.portalCard--profile,
+.portalCard--event {
+  height: 155px;
+  padding: 9px;
+}
+
+.portalCard--profile .portalCardArt {
+  background-position: center var(--portal-focus-y, 31%);
+}
+
+// Tone -> leather colour of the region shade and of the symbol badge
+.portalCard--oxblood {
+  --portal-leather: #{$portal-oxblood};
+}
+
+.portalCard--steel {
+  --portal-leather: #{$portal-steel};
+}
+
+.portalCard--indigo {
+  --portal-leather: #{$portal-indigo};
+}
+
+.portalCard--slate {
+  --portal-leather: #{$portal-slate};
+}
+
+.portalCard--forest {
+  --portal-leather: #{$portal-leather-forest};
+}
+
+// Shield badge on region/profile cards
+.portalCard--region .portalCardSymbol,
+.portalCard--profile .portalCardSymbol {
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 29px;
+  margin-bottom: 4px;
+  color: $portal-symbol-ink;
+  background: var(--portal-leather, #{$portal-forest});
+  border: 1px solid $portal-symbol-border;
+  clip-path: polygon(0 0, 100% 0, 100% 68%, 50% 100%, 0 68%);
+  font: 17px/1 $portal-serif;
+  padding-bottom: 4px;
+}
+
+.portalCard--region .portalCardSymbol {
+  @include portal-below($portal-bp-sm) {
+    width: 23px;
+    height: 25px;
+  }
+}
+
+.portalCard--profile .portalCardSymbol {
+  width: 22px;
+  height: 24px;
+  font-size: 14px;
+}
+
+.portalCardDate {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  background: $portal-date-bg;
+  color: $portal-date-text;
+  border-radius: 3px;
+  padding: 4px 6px;
+  min-width: 38px;
+  text-align: center;
+  font: 700 19px/1 $portal-serif;
+}
+
+.portalCardMonth {
+  display: block;
+  margin: 2px 0 0;
+  color: inherit;
+  font: 700 9px/1 $portal-sans;
+  letter-spacing: 0.08em;
+}

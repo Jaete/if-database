@@ -26,6 +26,7 @@
     "import:races": "npx tsx ./scripts/importRaces.ts",
     "import:items": "npx tsx ./scripts/importItems.ts",
     "prepare": "husky",
+    "test:portal": "npx tsx __tests__/portalView.test.ts",
     "test:branch": "npx tsx __tests__/archetypeBranch.test.ts",
     "test:branchpanel": "npx tsx __tests__/talentProgressBranch.test.ts",
     "test:levelup": "npx tsx __tests__/levelUp.test.ts",
