@@ -18,8 +18,11 @@ const FALLBACK_ORIGIN = 'https://isekaifantasy.forumbrasil.net';
 const USER_AGENT = 'if-database portal feed';
 const FETCH_TIMEOUT_MS = 5_000;
 const MAX_BYTES = 1024 * 1024;
-// Same as the forum's own `max-age=600`.
-const FRESH_MS = 10 * 60_000;
+// A visit older than this serves the current list at once and refreshes it in
+// the background (stale-while-revalidate), so the next visitor sees the new
+// one. The forum builds the RSS on demand, so a short window costs it little:
+// single flight keeps it to one request per feed at a time.
+const FRESH_MS = 30_000;
 // Pause after a failure before trying again.
 const RETRY_MS = 60_000;
 // How long the last good result may be served when the forum is down.

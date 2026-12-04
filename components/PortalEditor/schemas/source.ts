@@ -6,7 +6,7 @@ import { PORTAL_TEXT } from '@/lib/portalLimits';
 const HINTS = {
   manual:
     'Você escreve cada item; a home mostra só esta lista. Em Automático, ela vira a reserva.',
-  auto: 'Os itens vêm do fórum sozinhos e se renovam a cada 10 min. Nada do fórum é gravado no portal; os itens manuais ficam como reserva.',
+  auto: 'Os itens vêm do fórum e se renovam sozinhos a cada visita (até 30 s de atraso). Nada do fórum é gravado no portal; os itens manuais ficam como reserva.',
 } as const;
 
 /**
