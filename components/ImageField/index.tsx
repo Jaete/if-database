@@ -2,7 +2,7 @@
 
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import { isImageUrl, isUploadedImageUrl } from '@/lib/imageUrl';
-import { UploadIcon } from '../Icons';
+import { LoadingIcon, UploadIcon } from '../Icons';
 import PromptModalHandles from '@/components/PromptModal/handles';
 import ImageFieldHandles from './handles';
 import { useImageField } from './useImageField';
@@ -117,13 +117,13 @@ const ImageField = ({
               disabled={uploading}
               onClick={openPicker}
             >
-              <UploadIcon
-                className={`${handles.imageUploadIcon}${
-                  uploading
-                    ? ` ${applyModifiers(handles.imageUploadIcon, 'busy')}`
-                    : ''
-                }`}
-              />
+              {uploading ? (
+                <LoadingIcon
+                  className={`${handles.imageUploadIcon} ${applyModifiers(handles.imageUploadIcon, 'busy')}`}
+                />
+              ) : (
+                <UploadIcon className={handles.imageUploadIcon} />
+              )}
               {uploading
                 ? 'Enviando…'
                 : shown
