@@ -1,6 +1,7 @@
 const PortalListRowHandles = [
   'portalRow',
   'portalRowThumb',
+  'portalRowSymbol',
   'portalRowCaption',
   'portalRowStatus',
   'portalRowTitle',

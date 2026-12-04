@@ -55,7 +55,11 @@ export interface IPortalQuest {
   status: string;
   copy: string;
   preview: string;
-  image: string;
+  // Manual items always have one (the validator requires it); items derived
+  // from a forum feed may have none (the row falls back to the symbol).
+  image?: string;
+  // Link of the forum topic; only items derived from a feed carry it.
+  href?: string;
 }
 
 export interface IPortalNews {
@@ -63,7 +67,9 @@ export interface IPortalNews {
   date: string;
   title: string;
   copy: string;
-  image: string;
+  // See IPortalQuest.image.
+  image?: string;
+  href?: string;
 }
 
 export interface IPortalEvent {
@@ -140,10 +146,32 @@ export type PortalBlockType =
   | 'topics'
   | 'map';
 
-// Only manual lists exist today; `source` leaves room for automatic feeds.
-export interface IPortalBlockSource {
+// Forum feeds a list block can follow (lib/portalFeeds.ts holds the table).
+export type PortalFeedKey = 'recentes' | 'noticias';
+
+// Fixed forum search links offered as buttons in the "quests" block.
+export type PortalShortcut = 'mine' | 'unanswered';
+
+export interface IPortalManualSource {
   mode: 'manual';
 }
+
+// Automatic: the items come from the forum (never stored); the block's own
+// `items` stay as the fallback.
+export interface IPortalAutoSource {
+  mode: 'auto';
+  feed: PortalFeedKey;
+  // 1..20
+  limit: number;
+  // Forum topic ids hidden from the feed (<= 50, unique).
+  exclude: number[];
+  // Portal arts picked per topic (0..6); none = rows without a thumbnail.
+  images?: string[];
+  // Symbol of the rows ("quests" only).
+  symbol?: string;
+}
+
+export type IPortalBlockSource = IPortalManualSource | IPortalAutoSource;
 
 export interface IPortalStepsBlock {
   id: string;
@@ -168,6 +196,8 @@ export interface IPortalQuestsBlock {
   type: 'quests';
   source: IPortalBlockSource;
   heading: IPortalHeading;
+  // Buttons under the list; absent = none.
+  shortcuts?: PortalShortcut[];
   items: IPortalQuest[];
 }
 
@@ -256,6 +286,8 @@ export interface IPortalIndexItem {
   name: string;
   subtitle: string;
   copy: string;
+  // Link shown in the detail (items derived from the forum).
+  action?: IPortalAction;
 }
 
 export interface IPortalIndex {

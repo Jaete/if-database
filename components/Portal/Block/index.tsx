@@ -3,9 +3,12 @@
 import type { IPortalBlock, IPortalDetail } from '@/db/portal/portal';
 
 import { useCssHandles } from '@/hooks/useCssHandles';
+import { PORTAL_SHORTCUTS } from '@/lib/portalFeeds';
 import {
+  forumTopicAction,
   homeItems,
   topicDetail,
+  resolvePortalHref,
   type PortalHeadedBlock,
 } from '@/lib/portalView';
 
@@ -141,12 +144,14 @@ const Block = ({
               title={quest.title}
               summary={quest.preview}
               thumb={quest.image}
+              symbol={quest.symbol}
               status={quest.status}
               onSelect={() =>
                 onSelect({
                   label: quest.status,
                   title: quest.title,
                   copy: quest.copy,
+                  action: forumTopicAction(quest.href),
                 })
               }
             />
@@ -159,12 +164,14 @@ const Block = ({
               title={item.title}
               summary={item.copy}
               thumb={item.image}
+              symbol={heading.icon}
               time={item.date}
               onSelect={() =>
                 onSelect({
                   label: item.date,
                   title: item.title,
                   copy: item.copy,
+                  action: forumTopicAction(item.href),
                 })
               }
             />
@@ -215,6 +222,29 @@ const Block = ({
             />
           ))}
       </div>
+      {block.type === 'quests' &&
+        block.shortcuts &&
+        block.shortcuts.length > 0 && (
+          <div className={handles.portalShortcuts}>
+            {block.shortcuts.map((key) => {
+              const link = resolvePortalHref(
+                PORTAL_SHORTCUTS[key].href,
+                forumOrigin
+              );
+              return link.kind === 'forum' ? (
+                <a
+                  key={key}
+                  className={handles.portalShortcut}
+                  href={link.href}
+                  target={link.target}
+                  rel={link.rel}
+                >
+                  {PORTAL_SHORTCUTS[key].label}
+                </a>
+              ) : null;
+            })}
+          </div>
+        )}
     </section>
   );
 };

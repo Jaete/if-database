@@ -69,6 +69,24 @@
   }
 }
 
+// No image (items derived from the forum): the block symbol on the same tile.
+.portalRowSymbol {
+  width: 92px;
+  align-self: stretch;
+  min-height: 53px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 3px;
+  background: $portal-row-thumb-bg;
+  color: $portal-heading-icon;
+  font: 28px/1 $portal-serif;
+
+  @include portal-below($portal-bp-md) {
+    width: 70px;
+  }
+}
+
 .portalRowCaption {
   flex: 1;
   min-width: 0;
@@ -141,5 +159,35 @@
 
   @include portal-below($portal-bp-md) {
     display: none;
+  }
+}
+
+// Forum search links under a list ("quests" block).
+.portalShortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.portalShortcut {
+  font-size: 0.75rem;
+  color: $portal-heading-link;
+  border: 1px solid $portal-rows-border;
+  border-radius: 6px;
+  padding: 6px 12px;
+  text-decoration: none;
+
+  @include dark {
+    color: $portal-heading-link-dark;
+    border-color: $portal-line-dark;
+  }
+
+  &:hover {
+    background: $portal-row-hover;
+
+    @include dark {
+      background: $portal-row-hover-dark;
+    }
   }
 }

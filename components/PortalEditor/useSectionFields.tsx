@@ -5,12 +5,9 @@ import { useCssHandles } from '@/hooks/useCssHandles';
 import type { PortalEditorApi } from './usePortalEditor';
 import { portalAnchorSuggestions } from './sections';
 import { getIn, portalFieldId } from './paths';
-import FocusRange from '../FocusRange';
 import LinkField from '../LinkField';
-import SelectField from '../SelectField';
 import SymbolField from '../SymbolField';
 import TextField from '../TextField';
-import TonePicker from '../TonePicker';
 import UploadImageField from '../UploadImageField';
 import SectionFormHandles from './SectionForm/handles';
 
@@ -30,8 +27,6 @@ interface ITextOptions {
   hint?: string;
   placeholder?: string;
 }
-
-const MAX_NUMBER = 1_000_000_000;
 
 /**
  * Field builders bound to the editor: each takes the content path and wires
@@ -62,19 +57,6 @@ export const useSectionFields = (editor: PortalEditorApi) => {
         onChange={(value) => editor.edit(path, value)}
         error={editor.errorOf(path)}
         {...options}
-      />
-    ),
-    number: (path: string, label: string) => (
-      <TextField
-        id={portalFieldId(path)}
-        label={label}
-        inputMode="numeric"
-        value={String((read(path) as number | undefined) ?? 0)}
-        onChange={(value) => {
-          const digits = value.replace(/\D/g, '');
-          editor.edit(path, Math.min(Number(digits || 0), MAX_NUMBER));
-        }}
-        error={editor.errorOf(path)}
       />
     ),
     symbol: (path: string, label = 'Símbolo') => (
@@ -108,48 +90,6 @@ export const useSectionFields = (editor: PortalEditorApi) => {
         aspect={aspect}
         hint={`${IMAGE_SHAPES[aspect]} ${IMAGE_FORMATS}`}
         value={str(path)}
-        onChange={(value) => editor.edit(path, value)}
-        error={editor.errorOf(path)}
-      />
-    ),
-    tone: (path: string, label: string, options: { auto?: boolean } = {}) => (
-      <TonePicker
-        id={portalFieldId(path)}
-        label={label}
-        allowAuto={options.auto}
-        hint={
-          options.auto
-            ? 'Automático usa a cor do nome, como no avatar.'
-            : undefined
-        }
-        value={str(path)}
-        // "Automático" removes the key: the validator refuses an empty tone.
-        onChange={(value) => editor.edit(path, value || undefined)}
-        error={editor.errorOf(path)}
-      />
-    ),
-    select: (path: string, label: string, options: readonly string[]) => {
-      const current = str(path);
-      return (
-        <SelectField
-          id={portalFieldId(path)}
-          label={label}
-          value={current}
-          options={(options.includes(current)
-            ? options
-            : [current, ...options]
-          ).map((name) => ({ value: name, label: name || 'Escolha' }))}
-          onChange={(value) => editor.edit(path, value)}
-          error={editor.errorOf(path)}
-        />
-      );
-    },
-    focus: (path: string, label: string, imagePath: string) => (
-      <FocusRange
-        id={portalFieldId(path)}
-        label={label}
-        value={(read(path) as number | undefined) ?? 50}
-        image={str(imagePath)}
         onChange={(value) => editor.edit(path, value)}
         error={editor.errorOf(path)}
       />

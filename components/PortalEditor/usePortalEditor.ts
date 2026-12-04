@@ -17,6 +17,7 @@ import {
 } from '@/lib/portalLimits';
 import { validatePortalContent, type IPortalError } from '@/lib/portalValidate';
 import type { IPortalState } from '@/services/portal.service';
+import { createFormStash } from '@/lib/formSchema/change';
 import { portalCall, type PortalApi } from './api';
 import { CONFIRM_SAVE_DRAFT, NOTICE_MS, UNDO_NOTICE_MS } from './config';
 import { changedScreens, labelOfPath, type IChangedScreens } from './labels';
@@ -50,10 +51,10 @@ export type PortalDialog =
 /** "Editar" shows the cards of the screen; "Prévia" shows the home. */
 export type PortalView = 'form' | 'preview';
 
-/** The drawer (right column): a block, optionally focused on one item. */
+/** The drawer (right column): one item of a list block. */
 export interface IPortalDrawer {
   blockId: string;
-  itemId: string | null;
+  itemId: string;
 }
 
 /** A block removal waiting for confirmation: other places link to it. */
@@ -93,6 +94,8 @@ export interface IPortalNotice {
   text: string;
   /** Rows before a removal: the toast offers "Desfazer" while it is on screen. */
   undoRows?: IPortalRow[];
+  /** Id of the block a duplication just created: "Desfazer" removes it. */
+  undoDuplicate?: string;
 }
 
 interface IParams {
@@ -159,6 +162,9 @@ export const usePortalEditor = ({
   const [removal, setRemoval] = useState<IPortalRemoval | null>(null);
   // Spoken by the live region: moves of rows and blocks.
   const [announcement, setAnnouncement] = useState('');
+  // Values of fields a condition hid (the other variant of a block, say); they
+  // come back with the variant, for as long as this session lasts.
+  const [formStash] = useState(createFormStash);
   const [autosavedAt, setAutosavedAt] = useState<Date | null>(null);
   // A structural change or a closed drawer asks for an automatic save; the
   // effect below runs it once the new content has rendered.
@@ -454,7 +460,7 @@ export const usePortalEditor = ({
     setContent((prev) => (prev ? { ...prev, rows: next } : prev));
     setTouched((prev) => new Set(rowOps.remapPaths(prev, before, next)));
     setServerErrors([]);
-    setNotice((prev) => (prev?.undoRows ? null : prev));
+    setNotice((prev) => (prev?.undoRows || prev?.undoDuplicate ? null : prev));
     requestAutosave();
     return before;
   };
@@ -543,6 +549,34 @@ export const usePortalEditor = ({
     );
     if (done) announce(placeText(id));
     return done ? id : null;
+  };
+
+  /** A copy of a block in a new row right below it; the toast offers "Desfazer". */
+  const duplicateBlock = (blockId: string): string | null => {
+    const current = latest.current;
+    const at = current && rowOps.locate(current.rows, blockId);
+    const block = current && rowOps.blockById(current.rows, blockId);
+    if (!current || !at || !block) return null;
+    const copy = rowOps.cloneBlock(block, rowOps.takenIds(current));
+    const name = blockNames(current).get(blockId) ?? 'Bloco';
+    const done = applyRows((rows) =>
+      rowOps.placeBlock(
+        rows,
+        { block: copy },
+        { kind: 'gap', index: at.row + 1 }
+      )
+    );
+    if (!done) return null;
+    // After `applyRows`, which drops the toast of an earlier undo.
+    setNotice({
+      kind: 'ok',
+      text: `${name} duplicado na linha ${at.row + 2}.`,
+      undoDuplicate: copy.id,
+    });
+    setPage('stack');
+    setActive(blockScreen(copy.id));
+    requestFocus({ kind: 'section', id: blockScreen(copy.id) });
+    return copy.id;
   };
 
   /** Moves (or swaps, or pairs) a block already on the home. */
@@ -647,6 +681,12 @@ export const usePortalEditor = ({
    * after the removal), keeping the text typed meanwhile.
    */
   const undo = () => {
+    const copy = notice?.undoDuplicate;
+    if (copy) {
+      setNotice(null);
+      applyRows((rows) => rowOps.removeBlock(rows, copy));
+      return;
+    }
     const snapshot = notice?.undoRows;
     if (!snapshot) return;
     setNotice(null);
@@ -698,12 +738,11 @@ export const usePortalEditor = ({
     requestFocus({ kind: 'section', id: next });
   };
 
-  /** Opens the drawer on a block, focused on one item (its card) or none. */
-  const openDrawer = (blockId: string, itemId: string | null = null) => {
+  /** Opens the drawer on one item of a list block. */
+  const openDrawer = (blockId: string, itemId: string) => {
     setPage('stack');
     setActive(blockScreen(blockId));
     setDrawerState({ blockId, itemId });
-    setOpenIds(new Set(itemId ? [itemId] : []));
     setSheet(null);
     requestFocus({ kind: 'selector', selector: '#portal-drawer-title' });
   };
@@ -716,9 +755,7 @@ export const usePortalEditor = ({
     requestAutosave();
     requestFocus({
       kind: 'selector',
-      selector: closing.itemId
-        ? `[data-card="${closing.itemId}"]`
-        : `[data-block-box="${closing.blockId}"]`,
+      selector: `[data-card="${closing.itemId}"]`,
     });
   };
 
@@ -733,7 +770,6 @@ export const usePortalEditor = ({
     const next = items[at + delta];
     if (!next) return;
     setDrawerState({ blockId: drawer.blockId, itemId: next.id });
-    setOpenIds(new Set([next.id]));
   };
 
   const goToError = (error: IPortalFieldError) => {
@@ -741,10 +777,10 @@ export const usePortalEditor = ({
     const blockId = error.section ? blockIdOfScreen(error.section) : null;
     setPage('stack');
     if (error.section) setActive(error.section);
-    // Errors inside a block are fixed in the drawer.
-    if (blockId !== null) {
+    // An error inside an item of a block is fixed in the drawer; the other
+    // fields of a block are in its card.
+    if (blockId !== null && itemId !== null) {
       setDrawerState({ blockId, itemId });
-      setOpenIds(new Set(itemId ? [itemId] : []));
     } else if (drawerState) {
       setDrawerState(null);
     }
@@ -830,7 +866,7 @@ export const usePortalEditor = ({
     if (!notice) return;
     const timer = window.setTimeout(
       () => setNotice(null),
-      notice.undoRows ? UNDO_NOTICE_MS : NOTICE_MS
+      notice.undoRows || notice.undoDuplicate ? UNDO_NOTICE_MS : NOTICE_MS
     );
     return () => window.clearTimeout(timer);
   }, [notice]);
@@ -854,7 +890,9 @@ export const usePortalEditor = ({
   // An automatic save that fails must not take the "Desfazer" toast away.
   const failed = (api: Api, what: string, silent = false) => {
     const tell = (notice: IPortalNotice) =>
-      setNotice((prev) => (silent && prev?.undoRows ? prev : notice));
+      setNotice((prev) =>
+        silent && (prev?.undoRows || prev?.undoDuplicate) ? prev : notice
+      );
     if (api.status === 409 && api.data && isState(api.data.current)) {
       setConflict(api.data.current);
       return;
@@ -1181,6 +1219,7 @@ export const usePortalEditor = ({
     splitRow,
     swapSides,
     addBlock,
+    duplicateBlock,
     placeBlock,
     nudgeBlock,
     removeBlock,
@@ -1199,6 +1238,7 @@ export const usePortalEditor = ({
     autosavedAt,
     announcement,
     announce,
+    formStash,
     stale: conflict !== null && staleRev === conflict.rev,
     openIds,
     toggleItem,

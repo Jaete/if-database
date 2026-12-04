@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { IPortalBlock, PortalBlockType } from '@/db/portal/portal';
-import { PORTAL_BLOCK_ITEMS, PORTAL_HOME_COUNTS } from '@/lib/portalLimits';
+import { PORTAL_HOME_COUNTS } from '@/lib/portalLimits';
 import {
   ForkIcon,
   ListIcon,
@@ -32,23 +32,6 @@ export interface IItemCard {
   image: string;
   glyph: string;
 }
-
-/** Nouns of the items of each list block, for buttons and counters. */
-export const ITEM_NOUNS: Record<
-  Exclude<PortalBlockType, 'map'>,
-  { one: string; many: string; feminine: boolean }
-> = {
-  steps: { one: 'passo', many: 'passos', feminine: false },
-  regions: { one: 'região', many: 'regiões', feminine: true },
-  quests: { one: 'aventura', many: 'aventuras', feminine: true },
-  news: { one: 'notícia', many: 'notícias', feminine: true },
-  characters: { one: 'personagem', many: 'personagens', feminine: false },
-  events: { one: 'evento', many: 'eventos', feminine: false },
-  topics: { one: 'postagem', many: 'postagens', feminine: true },
-};
-
-/** Max items of a list block (the same for every type). */
-export const ITEMS_MAX = PORTAL_BLOCK_ITEMS.max;
 
 /** How many items the home shows; the rest only in "Ver todas". */
 export const homeCountOf = (type: PortalBlockType): number | null =>
@@ -85,7 +68,7 @@ export function itemCards(block: IPortalBlock): IItemCard[] {
         id: item.id,
         title: item.title,
         kicker: item.status,
-        image: item.image,
+        image: item.image ?? '',
         glyph: item.symbol,
       }));
     case 'news':
@@ -93,7 +76,7 @@ export function itemCards(block: IPortalBlock): IItemCard[] {
         id: item.id,
         title: item.title,
         kicker: item.date,
-        image: item.image,
+        image: item.image ?? '',
         glyph: '',
       }));
     case 'characters':

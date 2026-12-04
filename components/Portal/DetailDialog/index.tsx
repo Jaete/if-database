@@ -75,6 +75,7 @@ const DetailDialog = ({ entry, forumOrigin, onSelect, onClose }: IProps) => {
                   label: item.subtitle,
                   title: item.name,
                   copy: item.copy,
+                  action: item.action,
                 })
               }
             />

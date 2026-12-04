@@ -34,7 +34,7 @@ const Toast = ({ editor }: IProps) => {
     >
       {notice && (notice.kind === 'ok' ? <CheckIcon /> : <AlertIcon />)}
       {notice?.text}
-      {notice?.undoRows && (
+      {(notice?.undoRows || notice?.undoDuplicate) && (
         <button
           type="button"
           className={`${shared.portalEditorButton} ${applyModifiers(shared.portalEditorButton, 'ghost')} ${applyModifiers(shared.portalEditorButton, 'sm')} ${handles.portalEditorToastAction}`}

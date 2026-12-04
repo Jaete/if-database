@@ -1,0 +1,57 @@
+@use '../../styles/globals' as *;
+
+.stepperField {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  background: $color-input-bg;
+  border: 1px solid $color-border-control;
+  border-radius: $radius-md;
+}
+
+.stepperFieldButton {
+  display: grid;
+  place-items: center;
+  width: $spacing-10;
+  height: $spacing-10;
+  color: $color-text;
+  background: transparent;
+  border: 0;
+  border-radius: $radius-sm;
+  cursor: pointer;
+  @include focus-ring;
+
+  &:hover:not(:disabled) {
+    background: $accent-overlay-hover;
+  }
+
+  &:disabled {
+    color: $color-text-subtle;
+    cursor: not-allowed;
+  }
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+
+  @include mobile {
+    width: $spacing-11;
+    height: $spacing-11;
+  }
+}
+
+.stepperFieldInput {
+  @include mono-md($color-text, $font-weight-semibold, 1);
+  width: $spacing-12;
+  height: $spacing-10;
+  text-align: center;
+  background: transparent;
+  border: 0;
+  border-inline: 1px solid $color-border;
+  @include focus-ring;
+
+  @include mobile {
+    height: $spacing-11;
+  }
+}

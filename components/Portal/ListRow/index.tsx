@@ -12,6 +12,8 @@ interface IProps {
   title: string;
   summary: string;
   thumb?: string;
+  // Shown in place of the thumbnail when there is no image.
+  symbol?: string;
   status?: string;
   time?: string;
   onSelect: () => void;
@@ -22,6 +24,7 @@ const ListRow = ({
   title,
   summary,
   thumb,
+  symbol,
   status,
   time,
   onSelect,
@@ -41,6 +44,11 @@ const ListRow = ({
             { '--image': `url(${JSON.stringify(thumb)})` } as CSSProperties
           }
         />
+      )}
+      {!thumb && symbol && variant !== 'compact' && (
+        <span className={handles.portalRowSymbol} aria-hidden="true">
+          {symbol}
+        </span>
       )}
       <span className={handles.portalRowCaption}>
         {status && <span className={handles.portalRowStatus}>{status}</span>}

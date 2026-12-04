@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import type { IPortalContent } from '@/db/portal/portal';
+import type { PortalFeedSnapshots } from '@/lib/portalFeeds';
+import { applyPortalFeeds } from '@/lib/portalFeedApply';
 import { PORTAL_CONTENT } from '@/lib/portalContent';
 import { sanitizePortalContent } from '@/lib/portalValidate';
 import Portal from '../Portal';
@@ -9,6 +11,8 @@ import Portal from '../Portal';
 interface IProps {
   /** The saved draft: what shows until the panel sends something newer. */
   initialContent: IPortalContent;
+  /** Forum snapshots loaded on the server, to fill automatic blocks. */
+  feeds: PortalFeedSnapshots;
   forumOrigin: string;
   previewLabel: string;
 }
@@ -46,6 +50,7 @@ function readDraft(raw: unknown): IPortalContent | null {
  */
 const PortalPreview = ({
   initialContent,
+  feeds,
   forumOrigin,
   previewLabel,
 }: IProps) => {
@@ -80,7 +85,7 @@ const PortalPreview = ({
 
   return (
     <Portal
-      content={content}
+      content={applyPortalFeeds(content, feeds)}
       forumOrigin={forumOrigin}
       previewLabel={previewLabel}
     />

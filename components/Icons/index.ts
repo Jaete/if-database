@@ -75,3 +75,4 @@ export { default as RowPairIcon } from './RowPairIcon';
 export { default as MapIcon } from './MapIcon';
 export { default as MoveIcon } from './MoveIcon';
 export { default as ChevronLeftIcon } from './ChevronLeftIcon';
+export { default as MinusIcon } from './MinusIcon';

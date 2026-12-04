@@ -12,7 +12,8 @@ import type {
   IPortalRow,
   PortalBlockType,
 } from '@/db/portal/portal';
-import { PORTAL_RESERVED_IDS } from '@/lib/portalLimits';
+import { PORTAL_RESERVED_IDS, PORTAL_TEXT } from '@/lib/portalLimits';
+import { newItemId } from './listOps';
 import { PORTAL_BLOCK_DEFS, blockNames, listBlocks } from './sections';
 
 export type Side = 0 | 1;
@@ -87,6 +88,32 @@ export const rowIds = (rows: readonly IPortalRow[]): string[] =>
 /** A new block of `type` with one empty item and the default titles. */
 export function makeBlank(type: PortalBlockType, id: string): IPortalBlock {
   return { id, type, ...PORTAL_BLOCK_DEFS[type].blank() } as IPortalBlock;
+}
+
+const COPY_SUFFIX = ' (cópia)';
+
+/**
+ * A copy of `block` to sit below it: a new block id, new item ids (they are
+ * unique in the whole content) and the title marked as a copy.
+ */
+export function cloneBlock(
+  block: IPortalBlock,
+  taken: Iterable<string>
+): IPortalBlock {
+  const copy = structuredClone(block);
+  copy.id = nextBlockId(block.type, taken);
+  const mark = (title: string) =>
+    title.length + COPY_SUFFIX.length > PORTAL_TEXT.title
+      ? title.slice(0, PORTAL_TEXT.title - COPY_SUFFIX.length) + COPY_SUFFIX
+      : title + COPY_SUFFIX;
+  if ('heading' in copy) copy.heading.title = mark(copy.heading.title);
+  else copy.title = mark(copy.title);
+  if (copy.type !== 'map') {
+    for (const item of copy.items) {
+      item.id = newItemId(item.id.replace(/-[^-]*$/, '') || 'item');
+    }
+  }
+  return copy;
 }
 
 // ── Reading ───────────────────────────────────────────────────────

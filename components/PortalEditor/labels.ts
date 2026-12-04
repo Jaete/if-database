@@ -54,6 +54,16 @@ const BLOCK_FIELD_LABELS: Record<string, string> = {
         ])
     )
   ),
+  ...Object.fromEntries(
+    (['quests', 'news'] as const).flatMap((type) => [
+      [`${type}.source.feed`, 'Fonte do fórum'],
+      [`${type}.source.limit`, 'Quantidade'],
+      [`${type}.source.exclude`, 'Tópicos ocultos'],
+      [`${type}.source.images`, 'Artes dos itens'],
+    ])
+  ),
+  'quests.source.symbol': 'Símbolo',
+  'quests.shortcuts': 'Atalhos do fórum',
   'steps.title': 'Título acima do guia',
   'steps.label': 'Rótulo dos passos',
   'regions.title': 'Título acima das regiões',

@@ -1,0 +1,86 @@
+@use '../../styles/globals' as *;
+
+.switchField {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: $spacing-3;
+  min-width: 0;
+}
+
+.switchFieldText {
+  display: grid;
+  flex: 1;
+  gap: $spacing-1;
+  min-width: 0;
+}
+
+.switchFieldLabel {
+  @include main-sm($color-text, $font-weight-semibold, 1.3);
+}
+
+.switchFieldHint {
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+}
+
+// 40 x 24: the track; the thumb slides on the pseudo-element.
+.switchFieldControl {
+  position: relative;
+  flex: none;
+  width: $spacing-10;
+  height: $spacing-6;
+  padding: 0;
+  background: $color-input-bg;
+  border: 1px solid $color-border-control;
+  border-radius: $radius-full;
+  cursor: pointer;
+  @include focus-ring;
+
+  &::after {
+    position: absolute;
+    top: calc(#{$spacing-1} - 1px);
+    left: calc(#{$spacing-1} - 1px);
+    width: $spacing-4;
+    height: $spacing-4;
+    content: '';
+    background: $color-text-muted;
+    border-radius: $radius-full;
+    transition: transform 0.15s ease;
+  }
+
+  &[aria-checked='true'] {
+    background: $color-accent-fill;
+    border-color: $color-accent-fill;
+
+    &::after {
+      background: $color-text-on-accent;
+      transform: translateX($spacing-4);
+    }
+  }
+
+  @include mobile {
+    width: $spacing-12;
+    height: $spacing-7;
+
+    &::after {
+      width: $spacing-5;
+      height: $spacing-5;
+    }
+
+    &[aria-checked='true']::after {
+      transform: translateX($spacing-5);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &::after {
+      transition: none;
+    }
+  }
+}
+
+.switchFieldError {
+  @include main-xs($color-error, $font-weight-regular, 1.4);
+  flex-basis: 100%;
+  margin: 0;
+}

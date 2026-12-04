@@ -4,6 +4,8 @@ const PortalBlockHandles = [
   'portalRows',
   'portalCards',
   'portalRegions',
+  'portalShortcuts',
+  'portalShortcut',
 ] as const;
 
 export default PortalBlockHandles;

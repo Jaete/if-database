@@ -1,0 +1,38 @@
+@use '../../styles/globals' as *;
+
+.segmentedField {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: calc(#{$spacing-1} / 2);
+  padding: calc(#{$spacing-1} * 0.75);
+  background: $color-input-bg;
+  border: 1px solid $color-border-control;
+  border-radius: $radius-lg;
+}
+
+.segmentedFieldOption {
+  @include main-sm($color-text-muted, $font-weight-semibold, 1.2);
+  min-height: $spacing-10;
+  padding: $spacing-1 $spacing-3;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: $radius-md;
+  cursor: pointer;
+  @include focus-ring;
+
+  &:hover {
+    color: $color-text;
+  }
+
+  &--checked {
+    color: $color-accent;
+    background: $surface-raised;
+    border-color: with-alpha($color-accent-line, 0.55);
+    @include elevation(1);
+  }
+
+  @include mobile {
+    min-height: $spacing-11;
+  }
+}

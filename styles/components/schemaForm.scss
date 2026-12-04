@@ -1,0 +1,129 @@
+@use '../../styles/globals' as *;
+
+.schemaForm {
+  min-width: 0;
+}
+
+.schemaFormFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: $spacing-4 $spacing-5;
+  min-width: 0;
+
+  // The drawer is narrow: one column.
+  .schemaForm--drawer & {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  @include mobile {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// Short fields share a row in the card; the rest take the whole row.
+.schemaFormCell {
+  grid-column: 1 / -1;
+  min-width: 0;
+
+  &--half {
+    grid-column: auto;
+  }
+}
+
+// Fields a control reveals. They enter after it, so the next Tab lands in them.
+.schemaFormGroup {
+  grid-column: 1 / -1;
+  min-width: 0;
+
+  &--enter {
+    animation: schemaFormReveal 180ms ease-out;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &--enter {
+      animation: none;
+    }
+  }
+}
+
+@keyframes schemaFormReveal {
+  from {
+    opacity: 0;
+    transform: translateY(calc(#{$spacing-1} * -1));
+  }
+}
+
+.schemaFormFieldset {
+  display: grid;
+  gap: $spacing-3;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.schemaFormLegend {
+  @include main-sm($color-text, $font-weight-semibold, 1.3);
+  padding: 0;
+
+  &--bare {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    clip-path: inset(50%);
+    border: 0;
+  }
+}
+
+.schemaFormFold {
+  background: $surface;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+}
+
+.schemaFormFoldSummary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-3;
+  min-height: $spacing-11;
+  padding: $spacing-2 $spacing-3;
+  cursor: pointer;
+  list-style: none;
+  @include focus-ring;
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+
+  b {
+    @include main-sm($color-text, $font-weight-semibold, 1.3);
+    display: block;
+  }
+
+  svg {
+    flex: none;
+    width: $spacing-4;
+    height: $spacing-4;
+    color: $color-text-muted;
+    transition: transform 0.15s ease;
+
+    details[open] > summary & {
+      transform: rotate(180deg);
+    }
+  }
+}
+
+.schemaFormFoldHint {
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+  display: block;
+}
+
+.schemaFormFoldBody {
+  padding: $spacing-3;
+  border-top: 1px solid $color-border;
+}

@@ -1,0 +1,16 @@
+@use '../../styles/globals' as *;
+
+.readOnlyField {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-3;
+  padding: $spacing-3;
+  background: $surface-raised;
+  border: 1px dashed $color-border-strong;
+  border-radius: $radius-md;
+}
+
+.readOnlyFieldValue {
+  @include main-sm($color-text, $font-weight-semibold, 1.4);
+  overflow-wrap: anywhere;
+}

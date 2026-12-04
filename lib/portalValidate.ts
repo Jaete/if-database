@@ -1,6 +1,7 @@
 import type {
   IPortalAction,
   IPortalBlock,
+  IPortalBlockSource,
   IPortalCharacter,
   IPortalContent,
   IPortalEvent,
@@ -12,10 +13,18 @@ import type {
   IPortalSection,
   IPortalStep,
   IPortalTopic,
+  PortalShortcut,
   PortalTone,
 } from '../db/portal/portal';
 import { isUploadedImageUrl } from './imageUrl';
 import { PORTAL_CONTENT } from './portalContent';
+import {
+  PORTAL_FEED_LIMITS,
+  PORTAL_FEEDS,
+  PORTAL_SHORTCUT_KEYS,
+  isPortalFeedKey,
+  isPortalShortcut,
+} from './portalFeeds';
 import { upgradePortalContent } from './portalMigrate';
 import {
   PORTAL_ART_FILES,
@@ -129,7 +138,7 @@ class Reader {
   // Every item/nav/social id seen so far: ids are unique in the whole content.
   usedIds = new Set<string>();
   constructor(
-    private lenient: boolean,
+    readonly lenient: boolean,
     private anchors: ReadonlySet<string> = new Set()
   ) {}
 
@@ -315,7 +324,10 @@ const isBlockType = (v: unknown): v is IPortalBlock['type'] =>
 function isKnownBlock(raw: unknown): boolean {
   if (!isRecord(raw) || !isBlockType(raw.type)) return false;
   if (raw.type === 'map') return true;
-  return isRecord(raw.source) && raw.source.mode === 'manual';
+  return (
+    isRecord(raw.source) &&
+    (raw.source.mode === 'manual' || raw.source.mode === 'auto')
+  );
 }
 
 /** `#id` of every block with a well-formed id (the valid link targets). */
@@ -518,7 +530,11 @@ function heading(r: Reader, raw: unknown, at: string): IPortalHeading {
   return {
     icon: r.str(o.icon, `${at}.icon`, T.short),
     title: r.str(o.title, `${at}.title`, T.title),
-    action: r.str(o.action, `${at}.action`, T.label),
+    // Empty text = no "Ver todas" button (the panel's switch writes it).
+    action:
+      typeof o.action === 'string' && o.action.trim() === ''
+        ? ''
+        : r.str(o.action, `${at}.action`, T.label),
     indexTitle: r.str(o.indexTitle, `${at}.indexTitle`, T.title),
   };
 }
@@ -566,6 +582,135 @@ function blockId(
   }
   blockIds.add(v);
   return v;
+}
+
+const AUTO_TYPES = ['quests', 'news'];
+
+// `source` of a list block. Strict: any problem is reported. Tolerant (public
+// page): anything wrong becomes manual WITHOUT reporting, because one error
+// would send the whole home back to the built-in content.
+function readSource(
+  r: Reader,
+  raw: unknown,
+  at: string,
+  type: string
+): IPortalBlockSource {
+  const manual = { mode: 'manual' } as const;
+  const sub = new Reader(false);
+  const source = readAutoSource(sub, raw, at, type);
+  if (sub.errors.length === 0) return source;
+  if (r.lenient) return manual;
+  for (const e of sub.errors) r.fail(e.path, e.message);
+  return manual;
+}
+
+function readAutoSource(
+  r: Reader,
+  raw: unknown,
+  at: string,
+  type: string
+): IPortalBlockSource {
+  const mode = isRecord(raw) ? raw.mode : undefined;
+  if (mode === 'manual') {
+    r.obj(raw, at, ['mode']);
+    return { mode: 'manual' };
+  }
+  if (mode !== 'auto') {
+    r.fail(`${at}.mode`, 'Use "manual" ou "auto".');
+    return { mode: 'manual' };
+  }
+  const o =
+    r.obj(
+      raw,
+      at,
+      ['mode', 'feed', 'limit', 'exclude'],
+      ['images', 'symbol']
+    ) ?? {};
+  const fallback = { mode: 'manual' } as const;
+  if (!AUTO_TYPES.includes(type)) {
+    r.fail(`${at}.mode`, 'Este bloco só aceita itens manuais.');
+    return fallback;
+  }
+  if (!isPortalFeedKey(o.feed)) {
+    r.fail(`${at}.feed`, 'Fonte desconhecida.');
+    return fallback;
+  }
+  const feed = o.feed;
+  if (!(PORTAL_FEEDS[feed].blockTypes as readonly string[]).includes(type)) {
+    r.fail(`${at}.feed`, 'Essa fonte não serve a este bloco.');
+    return fallback;
+  }
+  const L = PORTAL_FEED_LIMITS;
+  const limit = r.int(o.limit, `${at}.limit`, L.limit.max);
+  if (limit < L.limit.min) {
+    r.fail(`${at}.limit`, `Precisa ser de ${L.limit.min} a ${L.limit.max}.`);
+  }
+  const exclude: number[] = [];
+  if (!Array.isArray(o.exclude) || o.exclude.length > L.exclude.max) {
+    r.fail(`${at}.exclude`, `Precisa ser uma lista de até ${L.exclude.max}.`);
+  } else {
+    for (const id of o.exclude) {
+      if (
+        typeof id !== 'number' ||
+        !Number.isInteger(id) ||
+        id < 1 ||
+        id > 1e9
+      ) {
+        r.fail(`${at}.exclude`, 'Id de tópico inválido.');
+      } else if (exclude.includes(id)) {
+        r.fail(`${at}.exclude`, 'Id de tópico repetido.');
+      } else exclude.push(id);
+    }
+  }
+  let images: string[] | undefined;
+  if (o.images !== undefined) {
+    images = r.list(o.images, `${at}.images`, 0, L.images.max, (img, p) => {
+      const value = typeof img === 'string' ? img.trim() : img;
+      if (!isPortalImage(value)) {
+        r.fail(p, 'Imagem inválida: use uma arte do portal ou um envio.');
+        return '';
+      }
+      return value;
+    });
+  }
+  let symbol: string | undefined;
+  if (o.symbol !== undefined) {
+    if (type !== 'quests') r.fail(`${at}.symbol`, 'Só vale para aventuras.');
+    symbol = r.str(o.symbol, `${at}.symbol`, T.short);
+  }
+  return {
+    mode: 'auto',
+    feed,
+    limit,
+    exclude,
+    ...(images !== undefined && { images }),
+    ...(symbol !== undefined && { symbol }),
+  };
+}
+
+// Optional `shortcuts` of a quests block: a closed list, unique. Tolerant
+// reads silently drop what is not known.
+function readShortcuts(
+  r: Reader,
+  raw: unknown,
+  at: string
+): PortalShortcut[] | undefined {
+  if (raw === undefined) return undefined;
+  if (!Array.isArray(raw)) {
+    if (!r.lenient) r.fail(at, 'Precisa ser uma lista.');
+    return undefined;
+  }
+  const out: PortalShortcut[] = [];
+  for (const v of raw) {
+    if (!isPortalShortcut(v)) {
+      if (!r.lenient) r.fail(at, 'Atalho desconhecido.');
+    } else if (out.includes(v)) {
+      if (!r.lenient) r.fail(at, 'Atalho repetido.');
+    } else out.push(v);
+  }
+  if (out.length > PORTAL_SHORTCUT_KEYS.length)
+    out.length = PORTAL_SHORTCUT_KEYS.length;
+  return out;
 }
 
 function readBlock(
@@ -620,12 +765,14 @@ function readBlock(
       : type === 'characters'
         ? ['heading', 'label']
         : ['heading'];
-  const o = r.obj(raw, at, ['id', 'type', 'source', 'items', ...extra]) ?? {};
-  const source = r.obj(o.source, `${at}.source`, ['mode']) ?? {};
-  if (source.mode !== 'manual') {
-    r.fail(`${at}.source.mode`, 'Use "manual".');
-  }
-  const base = { id, source: { mode: 'manual' } as const };
+  const o =
+    r.obj(
+      raw,
+      at,
+      ['id', 'type', 'source', 'items', ...extra],
+      type === 'quests' ? ['shortcuts'] : []
+    ) ?? {};
+  const base = { id, source: readSource(r, o.source, `${at}.source`, type) };
   switch (type) {
     case 'steps':
       return {
@@ -648,6 +795,9 @@ function readBlock(
         ...base,
         type,
         heading: heading(r, o.heading, `${at}.heading`),
+        ...(o.shortcuts !== undefined && {
+          shortcuts: readShortcuts(r, o.shortcuts, `${at}.shortcuts`),
+        }),
         items: items(r, o.items, at, 'quest', questItem),
       };
     case 'news':

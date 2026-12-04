@@ -1,17 +1,24 @@
 'use client';
 
-import { useEffect, useRef, type KeyboardEvent } from 'react';
+import { useState, type KeyboardEvent } from 'react';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
+import { listLimits } from '@/lib/formSchema/eval';
+import type { FormValue } from '@/lib/formSchema/types';
 import type { PortalEditorApi } from '../usePortalEditor';
-import { blockNames } from '../sections';
+import { blockNames, portalAnchorSuggestions } from '../sections';
 import { blockById, locate } from '../rows';
 import { blockHeading, itemCards } from '../blockMeta';
-import BlockFields from '../BlockFields';
+import { removeItem } from '../listOps';
+import { portalFieldId } from '../paths';
+import { PORTAL_BLOCK_SCHEMAS, itemSchemaOf } from '../schemas';
+import ConfirmModal from '../../ConfirmModal';
+import SchemaForm from '../../SchemaForm';
 import {
   ArrowLeftIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   CloseIcon,
+  TrashIcon,
 } from '../../Icons';
 import PortalEditorHandles from '../handles';
 import ItemDrawerHandles from './handles';
@@ -21,29 +28,16 @@ interface IProps {
 }
 
 /**
- * The drawer: hosts the form of a block (or of one of its items, opened and
- * scrolled into view) with breadcrumbs and previous/next between items. It is
- * not modal: the center stays reachable, and closing it saves the draft.
+ * The drawer: the form of ONE item of a list block (a quest, a news piece, a
+ * step...), drawn from the item schema, with breadcrumbs and previous/next
+ * between items. The fields of the block itself stay in its card. It is not
+ * modal: the center stays reachable, and closing it saves the draft.
  */
 const ItemDrawer = ({ editor }: IProps) => {
   const handles = useCssHandles(ItemDrawerHandles);
   const shared = useCssHandles(PortalEditorHandles);
-  const bodyRef = useRef<HTMLDivElement>(null);
+  const [removing, setRemoving] = useState(false);
   const { drawer } = editor;
-  const itemId = drawer?.itemId ?? null;
-
-  // The item of the drawer comes into view when it changes.
-  useEffect(() => {
-    if (!itemId) return;
-    const body = bodyRef.current;
-    const toggle = body?.querySelector<HTMLElement>(
-      `[data-toggle="${itemId}"]`
-    );
-    if (!body || !toggle) return;
-    // Scrolls the drawer's own body; scrollIntoView would move the page too.
-    body.scrollTop +=
-      toggle.getBoundingClientRect().top - body.getBoundingClientRect().top;
-  }, [itemId]);
 
   if (!drawer || !editor.content) return null;
   const content = editor.content;
@@ -52,13 +46,18 @@ const ItemDrawer = ({ editor }: IProps) => {
   if (!block || !at) return null;
 
   const cards = itemCards(block);
-  const index = cards.findIndex((card) => card.id === itemId);
+  const index = cards.findIndex((card) => card.id === drawer.itemId);
   const card = index >= 0 ? cards[index] : null;
+  const itemSchema = itemSchemaOf(block.type);
+  if (!card || !itemSchema || block.type === 'map') return null;
+  const blockSchema = PORTAL_BLOCK_SCHEMAS[block.type];
+  const itemsPath = `rows.${at.row}.blocks.${at.side}.items`;
+  const { min } = listLimits(blockSchema.properties!.items);
   const blockName =
     blockHeading(block).trim() || blockNames(content).get(block.id)!;
   const row = content.rows[at.row];
   const rowName = row.kind === 'pair' ? 'Dupla' : `Linha ${at.row + 1}`;
-  const title = card ? card.title.trim() || 'Sem título' : blockName;
+  const title = card.title.trim() || 'Sem título';
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key !== 'Escape' || event.defaultPrevented) return;
@@ -92,12 +91,8 @@ const ItemDrawer = ({ editor }: IProps) => {
         >
           <span>{rowName}</span>
           <span aria-hidden="true">/</span>
-          {card ? (
-            <>
-              <span>{blockName}</span>
-              <span aria-hidden="true">/</span>
-            </>
-          ) : null}
+          <span>{blockName}</span>
+          <span aria-hidden="true">/</span>
           <b
             id="portal-drawer-title"
             tabIndex={-1}
@@ -106,31 +101,29 @@ const ItemDrawer = ({ editor }: IProps) => {
             {title}
           </b>
         </nav>
-        {card && (
-          <div className={handles.portalEditorDrawerStep}>
-            <button
-              type="button"
-              className={button}
-              aria-label="Item anterior"
-              disabled={index <= 0}
-              onClick={() => editor.stepDrawer(-1)}
-            >
-              <ChevronLeftIcon />
-            </button>
-            <span aria-live="polite">
-              {index + 1} de {cards.length}
-            </span>
-            <button
-              type="button"
-              className={button}
-              aria-label="Próximo item"
-              disabled={index >= cards.length - 1}
-              onClick={() => editor.stepDrawer(1)}
-            >
-              <ChevronRightIcon />
-            </button>
-          </div>
-        )}
+        <div className={handles.portalEditorDrawerStep}>
+          <button
+            type="button"
+            className={button}
+            aria-label="Item anterior"
+            disabled={index <= 0}
+            onClick={() => editor.stepDrawer(-1)}
+          >
+            <ChevronLeftIcon />
+          </button>
+          <span aria-live="polite">
+            {index + 1} de {cards.length}
+          </span>
+          <button
+            type="button"
+            className={button}
+            aria-label="Próximo item"
+            disabled={index >= cards.length - 1}
+            onClick={() => editor.stepDrawer(1)}
+          >
+            <ChevronRightIcon />
+          </button>
+        </div>
         <button
           type="button"
           className={button}
@@ -140,10 +133,37 @@ const ItemDrawer = ({ editor }: IProps) => {
           <CloseIcon />
         </button>
       </header>
-      <div ref={bodyRef} className={handles.portalEditorDrawerBody}>
-        <BlockFields editor={editor} blockId={block.id} />
+      <div key={drawer.itemId} className={handles.portalEditorDrawerBody}>
+        <SchemaForm
+          schema={itemSchema}
+          root={blockSchema}
+          data={block.items[index] as unknown as FormValue}
+          path={`${itemsPath}.${index}`}
+          scope={block.id}
+          stash={editor.formStash}
+          onEdit={editor.edit}
+          errorOf={editor.errorOf}
+          idOf={portalFieldId}
+          announce={editor.announce}
+          suggestions={portalAnchorSuggestions(content)}
+          layout="drawer"
+        />
       </div>
       <footer className={handles.portalEditorDrawerFoot}>
+        <button
+          type="button"
+          className={`${shared.portalEditorButton} ${applyModifiers(shared.portalEditorButton, 'danger')} ${applyModifiers(shared.portalEditorButton, 'sm')}`}
+          disabled={cards.length <= min}
+          title={
+            cards.length <= min
+              ? `O bloco precisa de pelo menos ${min} item.`
+              : undefined
+          }
+          onClick={() => setRemoving(true)}
+        >
+          <TrashIcon />
+          Remover item
+        </button>
         <span className={handles.portalEditorDrawerHint}>
           Entra no rascunho ao digitar; ao concluir, salva.
         </span>
@@ -155,6 +175,21 @@ const ItemDrawer = ({ editor }: IProps) => {
           Concluir
         </button>
       </footer>
+      {removing && (
+        <ConfirmModal
+          isOpen
+          onClose={() => setRemoving(false)}
+          onConfirm={() => {
+            setRemoving(false);
+            editor.changeListAt(itemsPath, (list) => removeItem(list, index));
+            editor.announce(`${title} removido.`);
+            editor.closeDrawer();
+          }}
+          title={`Remover “${title}”?`}
+          message="O item sai do bloco. Não dá para desfazer."
+          confirmLabel="Remover item"
+        />
+      )}
     </section>
   );
 };

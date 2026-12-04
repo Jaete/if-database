@@ -1,4 +1,5 @@
 import type {
+  IPortalAction,
   IPortalBlock,
   IPortalContent,
   IPortalDetail,
@@ -64,6 +65,10 @@ export function bannerBlock(content: IPortalContent): IPortalStepsBlock | null {
   return block && block.type === 'steps' ? block : null;
 }
 
+// Detail button of an item that carries the link of its forum topic.
+export const forumTopicAction = (href?: string): IPortalAction | undefined =>
+  href ? { label: 'Ler no fórum', href } : undefined;
+
 export function buildIndex(block: PortalHeadedBlock): IPortalIndex {
   const title = block.heading.indexTitle;
   switch (block.type) {
@@ -74,6 +79,7 @@ export function buildIndex(block: PortalHeadedBlock): IPortalIndex {
           name: q.title,
           subtitle: q.status,
           copy: q.copy,
+          action: forumTopicAction(q.href),
         })),
       };
     case 'news':
@@ -83,6 +89,7 @@ export function buildIndex(block: PortalHeadedBlock): IPortalIndex {
           name: n.title,
           subtitle: n.date,
           copy: n.copy,
+          action: forumTopicAction(n.href),
         })),
       };
     case 'characters':

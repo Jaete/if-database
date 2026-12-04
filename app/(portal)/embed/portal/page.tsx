@@ -1,6 +1,8 @@
 import { unstable_cache } from 'next/cache';
 import Portal from '@/components/Portal';
 import { PORTAL_CONTENT } from '@/lib/portalContent';
+import { applyPortalFeeds, collectFeedKeys } from '@/lib/portalFeedApply';
+import { getFeedSnapshots } from '@/services/forumFeed.service';
 import { loadPublishedPortal } from '@/services/portal.service';
 
 export const dynamic = 'force-dynamic';
@@ -20,6 +22,19 @@ export default async function PortalPage() {
     content = await getCachedPortal();
   } catch (error) {
     console.error('Falha ao ler o portal publicado', error);
+  }
+  // Forum feeds go AFTER the 1 h cache above, so they refresh on their own
+  // schedule; any failure leaves the manual items (the reserve) in place.
+  try {
+    const keys = collectFeedKeys(content);
+    if (keys.length > 0) {
+      content = applyPortalFeeds(
+        content,
+        await getFeedSnapshots(keys, { waitMs: 1500 })
+      );
+    }
+  } catch (error) {
+    console.error('Falha ao aplicar os feeds do fórum', error);
   }
   return (
     <Portal content={content} forumOrigin={process.env.FORUM_ORIGIN ?? ''} />
