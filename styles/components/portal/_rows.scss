@@ -91,6 +91,10 @@
   color: $portal-heading-icon;
   font: 28px/1 $portal-serif;
 
+  @include dark {
+    background: $portal-row-thumb-bg-dark;
+  }
+
   @include portal-below($portal-bp-md) {
     width: 70px;
   }
