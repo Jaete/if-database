@@ -1,6 +1,12 @@
 'use client';
 
-import { createElement, useState, type ReactNode } from 'react';
+import {
+  createElement,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import {
   fieldLabel,
@@ -43,6 +49,8 @@ interface IProps {
   /** One write at a content path; `undefined` removes the key. */
   onEdit: (path: string, value: unknown) => void;
   errorOf: (path: string) => string | null;
+  /** How many errors live under a path: a folded field opens when it has any. */
+  errorsUnder?: (path: string) => number;
   /** DOM id of the control of a content path. */
   idOf: (path: string) => string;
   /** Speaks something through the panel's live region. */
@@ -157,6 +165,15 @@ const FieldCell = ({ form, field, data, view, keys, controls }: ICellProps) => {
   const half = field.schema['ui:options']?.half;
   const value = isVirtual(field.schema) ? view[field.key] : data[field.key];
 
+  // A collapsed field opens when an error appears, then the user owns `open`.
+  const hasError =
+    props.errorOf(contentPath) !== null ||
+    (props.errorsUnder?.(contentPath) ?? 0) > 0;
+  const foldRef = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (hasError && foldRef.current) foldRef.current.open = true;
+  }, [hasError]);
+
   let body: ReactNode = null;
   if (widget === 'object') {
     const bare = field.schema['ui:options']?.bare;
@@ -201,7 +218,7 @@ const FieldCell = ({ form, field, data, view, keys, controls }: ICellProps) => {
 
   if (field.schema['ui:collapsed']) {
     body = (
-      <details className={handles.schemaFormFold}>
+      <details ref={foldRef} className={handles.schemaFormFold}>
         <summary className={handles.schemaFormFoldSummary}>
           <span>
             <b>{label}</b>

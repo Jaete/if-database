@@ -49,6 +49,7 @@ const cap = (text: string, max: number) =>
 /** The entries of an RSS body; items from another origin or with a bad link are dropped. */
 export function parseForumRss(xml: string, origin: string): IForumTopicEntry[] {
   const entries: IForumTopicEntry[] = [];
+  const seen = new Set<number>();
   const items = xml.match(/<item[\s>][\s\S]*?<\/item>/gi) ?? [];
   for (const item of items) {
     if (entries.length >= PORTAL_FEED_LIMITS.entries) break;
@@ -68,8 +69,11 @@ export function parseForumRss(xml: string, origin: string): IForumTopicEntry[] {
       PORTAL_TEXT.title * 3
     );
     if (!rawTitle) continue;
+    const topicId = Number(match[1]);
+    if (seen.has(topicId)) continue;
+    seen.add(topicId);
     entries.push({
-      topicId: Number(match[1]),
+      topicId,
       path: `/t${match[1]}-${match[2]}`,
       rawTitle,
       author: cap(

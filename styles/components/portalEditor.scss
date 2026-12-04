@@ -1240,6 +1240,19 @@ $editor-scroll-margin: $editor-bar-offset + $spacing-4;
   white-space: nowrap;
 }
 
+// "Manual · 3 itens" / "Automático · até 10 do fórum", under the block name.
+.portalEditorTreeSub {
+  @include main-xs($color-text-subtle, $font-weight-regular, 1.3);
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  &--auto::before {
+    content: '◆ ';
+    color: $color-accent-line;
+  }
+}
+
 .portalEditorTreeLock {
   flex: none;
   width: $spacing-3;
@@ -1349,7 +1362,33 @@ $editor-scroll-margin: $editor-bar-offset + $spacing-4;
 
 .portalEditorBlockText {
   @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-1 $spacing-2;
   margin: $spacing-1 0 0;
+}
+
+// Where the items come from: only blocks that can follow the forum have one.
+.portalEditorBlockTag {
+  @include main-xs($color-text-muted, $font-weight-semibold, 1.2);
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-1;
+  padding: $spacing-1 $spacing-2;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-full;
+
+  svg {
+    width: $spacing-3;
+    height: $spacing-3;
+  }
+
+  &--auto {
+    color: $color-accent;
+    background: $accent-overlay;
+    border-color: with-alpha($color-accent-line, 0.55);
+  }
 }
 
 .portalEditorBlockActions {

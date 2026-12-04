@@ -22,10 +22,21 @@ export const PORTAL_BLOCK_SCHEMAS: Record<PortalBlockType, IFormSchema> = {
   map: mapSchema,
 };
 
+/** The `items` list of a block, as the card draws it (its title varies with the origin). */
+export function itemsSchemaOf(type: PortalBlockType): IFormSchema | null {
+  const schema = PORTAL_BLOCK_SCHEMAS[type];
+  return (
+    schema.properties?.items ??
+    schema.else?.properties?.items ??
+    schema.then?.properties?.items ??
+    null
+  );
+}
+
 /** Schema of one item of a list block (what the drawer edits). */
 export function itemSchemaOf(type: PortalBlockType): IFormSchema | null {
   const schema = PORTAL_BLOCK_SCHEMAS[type];
-  const items = schema.properties?.items?.items;
+  const items = itemsSchemaOf(type)?.items;
   const item = items ? resolveRef(schema, items) : null;
   return item?.type === 'object' ? item : null;
 }

@@ -17,6 +17,7 @@ import {
   listBlocks,
 } from '../sections';
 import { BLOCK_ICONS, blockHeading } from '../blockMeta';
+import { originOf } from '../feedSource';
 import { useTreeDrag } from './useTreeDrag';
 import {
   ArrowDownIcon,
@@ -40,6 +41,10 @@ export interface ITreeNode {
   kind: 'screen' | 'row' | 'block' | 'slot';
   level: 1 | 2;
   label: string;
+  /** Second line: where a block's items come from. */
+  sub?: string;
+  /** The block follows the forum. */
+  auto?: boolean;
   icon: ReactNode;
   screen?: PortalScreenId;
   rowId?: string;
@@ -111,6 +116,8 @@ function buildNodes(
         level,
         label: blockHeading(block).trim() || names.get(block.id) || block.id,
         icon: BLOCK_ICONS[block.type],
+        sub: originOf(block)?.summary,
+        auto: originOf(block)?.mode === 'auto',
         screen: blockScreen(block.id),
         rowId: row.id,
         blockId: block.id,

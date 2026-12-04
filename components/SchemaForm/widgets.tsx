@@ -353,6 +353,9 @@ const LinesWidget = ({
   );
 };
 
+// Stored, never drawn (e.g. a value the panel derives from another field).
+const HiddenWidget = () => null;
+
 export const DEFAULT_WIDGETS: Record<string, WidgetComponent> = {
   text: TextWidget,
   textarea: TextareaWidget,
@@ -368,4 +371,5 @@ export const DEFAULT_WIDGETS: Record<string, WidgetComponent> = {
   number: NumberWidget,
   readonly: ReadOnlyWidget,
   lines: LinesWidget,
+  hidden: HiddenWidget,
 };

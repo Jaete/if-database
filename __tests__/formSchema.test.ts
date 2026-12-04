@@ -24,6 +24,7 @@ import type { FormValue, IFormSchema } from '../lib/formSchema/types';
 import {
   PORTAL_BLOCK_SCHEMAS,
   itemSchemaOf,
+  itemsSchemaOf,
 } from '../components/PortalEditor/schemas';
 import { PORTAL_CONTENT } from '../lib/portalContent';
 
@@ -479,6 +480,10 @@ function schemaLeaves(
         ? []
         : ((rule as IFormSchema).oneOf ?? [rule as IFormSchema])
     ),
+    // Branches of if/then/else and of a oneOf at the block level.
+    ...(shape.then ? [shape.then] : []),
+    ...(shape.else ? [shape.else] : []),
+    ...(shape.oneOf ?? []),
   ];
   const out = new Set<string>();
   for (const branch of branches) {
@@ -510,9 +515,12 @@ test('every block schema covers the fields of the default blocks', () => {
       const stored = leaves(block)
         .filter((path) => !/^(id|type|source\.|items\[\]\.id$)/.test(path))
         .sort();
-      const editable = schemaLeaves(schema, schema).sort();
-      // `focusY` and the character `tone` are optional: absent from the data.
-      const optional = new Set(['items[].focusY', 'items[].tone']);
+      // `source` is covered by its own test (the origin of the items).
+      const editable = schemaLeaves(schema, schema)
+        .filter((path) => !path.startsWith('source.'))
+        .sort();
+      // `focusY`, the character `tone` and the quests `shortcuts` are optional: absent from the data.
+      const optional = new Set(['items[].focusY', 'items[].tone', 'shortcuts']);
       assert.deepEqual(
         editable.filter((path) => !optional.has(path)),
         stored.filter((path) => !optional.has(path)),
@@ -531,7 +539,7 @@ test('block schemas: item schema, required fields and the "ver todas" header', (
     const item = itemSchemaOf(type);
     assert.equal(item === null, type === 'map', type);
     if (item) {
-      const list = schema.properties!.items;
+      const list = itemsSchemaOf(type)!;
       assert.deepEqual(listLimits(list), { min: 1, max: 20 }, type);
       assert.equal(widgetFor(list, schema), 'object-list', type);
       assert.ok(activeFields(schema, item, {}).length > 0, type);

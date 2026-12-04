@@ -76,3 +76,7 @@ export { default as MapIcon } from './MapIcon';
 export { default as MoveIcon } from './MoveIcon';
 export { default as ChevronLeftIcon } from './ChevronLeftIcon';
 export { default as MinusIcon } from './MinusIcon';
+export { default as EyeOffIcon } from './EyeOffIcon';
+export { default as RefreshIcon } from './RefreshIcon';
+export { default as RssIcon } from './RssIcon';
+export { default as ReplyIcon } from './ReplyIcon';

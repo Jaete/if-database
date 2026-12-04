@@ -110,6 +110,7 @@ const HomeTree = ({ editor, variant, onAdd, onMove }: IProps) => {
         aria-expanded={node.kind === 'row' ? node.expanded : undefined}
         aria-label={[
           node.label,
+          node.sub ?? '',
           node.locked ? 'fixo' : '',
           node.errors > 0
             ? `${node.errors} ${node.errors === 1 ? 'erro' : 'erros'}`
@@ -151,7 +152,20 @@ const HomeTree = ({ editor, variant, onAdd, onMove }: IProps) => {
         <span className={handles.portalEditorTreeIcon} aria-hidden="true">
           {iconOf(node)}
         </span>
-        <span className={handles.portalEditorTreeName}>{node.label}</span>
+        <span className={handles.portalEditorTreeName}>
+          {node.label}
+          {node.sub && (
+            <span
+              className={`${handles.portalEditorTreeSub}${
+                node.auto
+                  ? ` ${applyModifiers(handles.portalEditorTreeSub, 'auto')}`
+                  : ''
+              }`}
+            >
+              {node.sub}
+            </span>
+          )}
+        </span>
         {node.errors > 0 && (
           <span className={handles.portalEditorTreeBadge} aria-hidden="true">
             <AlertIcon />

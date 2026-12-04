@@ -7,7 +7,8 @@ import type { PortalEditorApi } from '../usePortalEditor';
 import { PORTAL_BLOCK_DEFS, blockScreen } from '../sections';
 import { listDestinations, type PlaceTarget } from '../rows';
 import { BLOCK_ICONS } from '../blockMeta';
-import { RowPairIcon } from '../../Icons';
+import { PencilIcon, RowPairIcon, RssIcon } from '../../Icons';
+import { AUTO_TITLES } from '../feedSource';
 import Modal from '../../Modal';
 import SelectField from '../../SelectField';
 import PortalEditorHandles from '../handles';
@@ -24,11 +25,18 @@ type Pick = PortalBlockType | 'pair';
 
 const TYPES = Object.keys(PORTAL_BLOCK_DEFS) as PortalBlockType[];
 
+type Origin = 'manual' | 'auto';
+
+/** Only these can follow the forum: they ask where the items come from. */
+const hasOrigin = (pick: Pick): pick is 'quests' | 'news' =>
+  pick === 'quests' || pick === 'news';
+
 const PAIR_TEXT = 'Dois blocos lado a lado. Você escolhe o primeiro agora.';
 
 /**
- * "Adicionar bloco": first the type (or "Dupla"), then where it goes (unless
- * the position is fixed by an empty slot).
+ * "Adicionar bloco": first the type (or "Dupla"), for Aventuras and Notícias
+ * the origin of the items, then where it goes (unless the position is fixed by
+ * an empty slot).
  */
 const BlockPicker = ({ editor, slot, onClose }: IProps) => {
   const handles = useCssHandles(BlockPickerHandles);
@@ -37,7 +45,8 @@ const BlockPicker = ({ editor, slot, onClose }: IProps) => {
   const [pick, setPick] = useState<Pick>('news');
   // A pair first asks which block opens it.
   const [pairing, setPairing] = useState(false);
-  const [step, setStep] = useState<'type' | 'where'>('type');
+  const [step, setStep] = useState<'type' | 'origin' | 'where'>('type');
+  const [origin, setOrigin] = useState<Origin>('manual');
   const rowsCount = content.rows.length;
 
   // Where the block can go: gaps between rows and empty slots (a new block
@@ -64,7 +73,11 @@ const BlockPicker = ({ editor, slot, onClose }: IProps) => {
   const [where, setWhere] = useState(String(Math.max(0, lastGap)));
 
   const add = (type: PortalBlockType, target?: PlaceTarget) => {
-    const id = editor.addBlock(type, target);
+    const id = editor.addBlock(
+      type,
+      target,
+      hasOrigin(type) ? origin : 'manual'
+    );
     onClose();
     if (id) editor.selectScreen(blockScreen(id));
   };
@@ -74,6 +87,10 @@ const BlockPicker = ({ editor, slot, onClose }: IProps) => {
       setPairing(true);
       setPick('news');
       setWhere(String(rowsCount));
+      return;
+    }
+    if (hasOrigin(pick) && step === 'type') {
+      setStep('origin');
       return;
     }
     if (slot) {
@@ -132,6 +149,35 @@ const BlockPicker = ({ editor, slot, onClose }: IProps) => {
               ))}
             </div>
           </>
+        ) : step === 'origin' && hasOrigin(pick) ? (
+          <div
+            className={handles.portalEditorPickerGrid}
+            role="radiogroup"
+            aria-label="Origem dos itens"
+          >
+            {(['manual', 'auto'] as const).map((value) => (
+              <label key={value} className={handles.portalEditorPickerCard}>
+                <input
+                  type="radio"
+                  name="portal-block-origin"
+                  className={handles.portalEditorPickerInput}
+                  checked={origin === value}
+                  onChange={() => setOrigin(value)}
+                />
+                <span className={handles.portalEditorPickerIcon}>
+                  {value === 'auto' ? <RssIcon /> : <PencilIcon />}
+                </span>
+                <b className={handles.portalEditorPickerName}>
+                  {value === 'auto' ? 'Automático' : 'Manual'}
+                </b>
+                <span className={handles.portalEditorPickerText}>
+                  {value === 'auto'
+                    ? `Os itens vêm do fórum sozinhos. Nasce como “${AUTO_TITLES[pick]}”, com 10 tópicos${pick === 'quests' ? ' e os atalhos ligados' : ''}.`
+                    : 'Você escreve cada item; a home mostra só a sua lista.'}
+                </span>
+              </label>
+            ))}
+          </div>
         ) : (
           <SelectField
             id="portal-picker-where"
@@ -149,11 +195,17 @@ const BlockPicker = ({ editor, slot, onClose }: IProps) => {
           <button type="button" className={button('ghost')} onClick={onClose}>
             Cancelar
           </button>
-          {step === 'where' && (
+          {step !== 'type' && (
             <button
               type="button"
               className={button('ghost')}
-              onClick={() => setStep('type')}
+              onClick={() =>
+                setStep(
+                  step === 'where' && hasOrigin(pick) && !slot
+                    ? 'origin'
+                    : 'type'
+                )
+              }
             >
               Voltar
             </button>
@@ -161,9 +213,12 @@ const BlockPicker = ({ editor, slot, onClose }: IProps) => {
           <button
             type="button"
             className={button('primary')}
-            onClick={step === 'type' ? choose : confirm}
+            onClick={step === 'where' ? confirm : choose}
           >
-            {step === 'where' || slot ? 'Adicionar' : 'Continuar'}
+            {step === 'where' ||
+            (slot && (step === 'origin' || !hasOrigin(pick)))
+              ? 'Adicionar'
+              : 'Continuar'}
           </button>
         </div>
       </div>

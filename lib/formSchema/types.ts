@@ -5,7 +5,7 @@
 // minimum / maximum, minLength / maxLength, minItems / maxItems, readOnly,
 // $ref / $defs, dependencies, if / then / else, oneOf (a variant choice when
 // the variants pin the same property with `const`), ui:widget, ui:collapsed
-// and ui:options. Any other keyword is ignored by the form and may be used
+// and ui:options (`ui:widget: 'hidden'` keeps a stored value out of sight). Any other keyword is ignored by the form and may be used
 // only for validation.
 //
 // How a schema becomes a screen:

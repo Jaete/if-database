@@ -3,6 +3,7 @@ const BlockViewHandles = [
   'portalEditorBlockHead',
   'portalEditorBlockTitle',
   'portalEditorBlockText',
+  'portalEditorBlockTag',
   'portalEditorBlockActions',
   'portalEditorBlockBody',
   'portalEditorFact',

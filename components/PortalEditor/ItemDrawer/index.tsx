@@ -10,7 +10,7 @@ import { blockById, locate } from '../rows';
 import { blockHeading, itemCards } from '../blockMeta';
 import { removeItem } from '../listOps';
 import { portalFieldId } from '../paths';
-import { PORTAL_BLOCK_SCHEMAS, itemSchemaOf } from '../schemas';
+import { PORTAL_BLOCK_SCHEMAS, itemSchemaOf, itemsSchemaOf } from '../schemas';
 import ConfirmModal from '../../ConfirmModal';
 import SchemaForm from '../../SchemaForm';
 import {
@@ -52,7 +52,7 @@ const ItemDrawer = ({ editor }: IProps) => {
   if (!card || !itemSchema || block.type === 'map') return null;
   const blockSchema = PORTAL_BLOCK_SCHEMAS[block.type];
   const itemsPath = `rows.${at.row}.blocks.${at.side}.items`;
-  const { min } = listLimits(blockSchema.properties!.items);
+  const { min } = listLimits(itemsSchemaOf(block.type)!);
   const blockName =
     blockHeading(block).trim() || blockNames(content).get(block.id)!;
   const row = content.rows[at.row];

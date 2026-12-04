@@ -1,6 +1,5 @@
 'use client';
 
-import type { IPortalBlock } from '@/db/portal/portal';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import type { FormValue } from '@/lib/formSchema/types';
 import type { PortalEditorApi } from '../usePortalEditor';
@@ -15,6 +14,9 @@ import { locate } from '../rows';
 import { blockHeading } from '../blockMeta';
 import { portalFieldId } from '../paths';
 import { PORTAL_BLOCK_SCHEMAS } from '../schemas';
+import { originOf } from '../feedSource';
+import { FEED_WIDGETS } from '../feedWidgets';
+import type { IBlockHost } from '../blockHost';
 import SchemaForm from '../../SchemaForm';
 import type { WidgetComponent } from '../../SchemaForm/registry';
 import ItemCards from '../ItemCards';
@@ -24,6 +26,7 @@ import {
   MoveIcon,
   RowPairIcon,
   RowSingleIcon,
+  RssIcon,
   TrashIcon,
 } from '../../Icons';
 import PortalEditorHandles from '../handles';
@@ -35,16 +38,9 @@ interface IProps {
   onMove: (blockId: string) => void;
 }
 
-interface IHost {
-  editor: PortalEditorApi;
-  block: IPortalBlock;
-  /** Path of the block: `rows.N.blocks.M`. */
-  base: string;
-}
-
 /** A list of objects: compact cards in the block, each one opens in the drawer. */
 const ItemList: WidgetComponent = ({ host, field }) => {
-  const { editor, block, base } = host as IHost;
+  const { editor, block, base } = host as IBlockHost;
   if (block.type === 'map') return null;
   return (
     <ItemCards
@@ -56,7 +52,7 @@ const ItemList: WidgetComponent = ({ host, field }) => {
   );
 };
 
-const WIDGETS = { 'object-list': ItemList };
+const WIDGETS = { 'object-list': ItemList, ...FEED_WIDGETS };
 
 /**
  * One block of the stack, edited right in its card: the form is drawn from the
@@ -77,6 +73,7 @@ const BlockView = ({ editor, blockId, onMove }: IProps) => {
   const base = `rows.${at.row}.blocks.${at.side}`;
   const heading = blockHeading(block).trim() || def.name;
   const sectionId = blockScreen(block.id);
+  const origin = originOf(block);
   const partner = row.blocks.find((b) => b !== null && b.id !== block.id);
 
   const button = (variant: 'secondary' | 'ghost' | 'danger' | 'primary') =>
@@ -102,7 +99,20 @@ const BlockView = ({ editor, blockId, onMove }: IProps) => {
             {heading}
           </h3>
           <p className={handles.portalEditorBlockText}>
-            {def.name} · {def.description}
+            {origin && (
+              <span
+                className={`${handles.portalEditorBlockTag} ${applyModifiers(
+                  handles.portalEditorBlockTag,
+                  origin.mode
+                )}`}
+              >
+                {origin.mode === 'auto' && <RssIcon />}
+                {origin.tag}
+              </span>
+            )}
+            <span>
+              {def.name} · {def.description}
+            </span>
           </p>
         </div>
         <div className={handles.portalEditorBlockActions}>
@@ -142,11 +152,12 @@ const BlockView = ({ editor, blockId, onMove }: IProps) => {
           stash={editor.formStash}
           onEdit={editor.edit}
           errorOf={editor.errorOf}
+          errorsUnder={editor.errorsUnder}
           idOf={portalFieldId}
           announce={editor.announce}
           suggestions={portalAnchorSuggestions(content)}
           widgets={WIDGETS}
-          host={{ editor, block, base } satisfies IHost}
+          host={{ editor, block, base } satisfies IBlockHost}
         />
       </div>
 

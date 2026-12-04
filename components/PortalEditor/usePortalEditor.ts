@@ -21,6 +21,7 @@ import { createFormStash } from '@/lib/formSchema/change';
 import { portalCall, type PortalApi } from './api';
 import { CONFIRM_SAVE_DRAFT, NOTICE_MS, UNDO_NOTICE_MS } from './config';
 import { changedScreens, labelOfPath, type IChangedScreens } from './labels';
+import { asAutoBlock, isFeedBlock, syncAutoSymbol } from './feedSource';
 import * as rowOps from './rows';
 import { scrollToSection, sectionTitleDomId } from './sectionDom';
 import { useEditors } from './useEditors';
@@ -339,6 +340,14 @@ export const usePortalEditor = ({
     },
     [visibleErrors]
   );
+  /** Errors at `prefix` or below it (a folded field opens when it has any). */
+  const errorsUnder = useCallback(
+    (prefix: string) =>
+      visibleErrors.filter(
+        (error) => error.path === prefix || error.path.startsWith(`${prefix}.`)
+      ).length,
+    [visibleErrors]
+  );
   const errorsBySection = useMemo(() => {
     const counts = new Map<PortalScreenId, number>();
     for (const error of visibleErrors) {
@@ -365,7 +374,9 @@ export const usePortalEditor = ({
 
   // ── editing ───────────────────────────────────────────────────────
   const edit = useCallback((path: string, value: unknown) => {
-    setContent((prev) => (prev ? setIn(prev, path, value) : prev));
+    setContent((prev) =>
+      prev ? syncAutoSymbol(setIn(prev, path, value), path) : prev
+    );
     setTouched((prev) => new Set(prev).add(path));
     setServerErrors((prev) =>
       prev.some((error) => normalizePath(error.path) === path)
@@ -534,12 +545,15 @@ export const usePortalEditor = ({
   /** A new block of `type`; without `target` it goes in a new row at the end. */
   const addBlock = (
     type: PortalBlockType,
-    target?: rowOps.PlaceTarget
+    target?: rowOps.PlaceTarget,
+    origin: 'manual' | 'auto' = 'manual'
   ): string | null => {
     const current = latest.current;
     if (!current) return null;
     const id = rowOps.nextBlockId(type, rowOps.takenIds(current));
-    const block = rowOps.makeBlank(type, id);
+    const blank = rowOps.makeBlank(type, id);
+    const block =
+      origin === 'auto' && isFeedBlock(blank) ? asAutoBlock(blank) : blank;
     const done = applyRows((rows) =>
       rowOps.placeBlock(
         rows,
@@ -1206,6 +1220,7 @@ export const usePortalEditor = ({
     showErrors,
     errorOf,
     errorsInItem,
+    errorsUnder,
     errorsBySection,
     // editing
     edit,

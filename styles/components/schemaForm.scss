@@ -28,6 +28,11 @@
   &--half {
     grid-column: auto;
   }
+
+  // A `hidden` widget draws nothing.
+  &:empty {
+    display: none;
+  }
 }
 
 // Fields a control reveals. They enter after it, so the next Tab lands in them.

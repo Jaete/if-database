@@ -1,0 +1,27 @@
+const ForumPreviewHandles = [
+  'forumPreview',
+  'forumPreviewHead',
+  'forumPreviewLabel',
+  'forumPreviewCount',
+  'forumPreviewStatus',
+  'forumPreviewDot',
+  'forumPreviewSpin',
+  'forumPreviewMessage',
+  'forumPreviewList',
+  'forumPreviewRow',
+  'forumPreviewText',
+  'forumPreviewTitle',
+  'forumPreviewMeta',
+  'forumPreviewSep',
+  'forumPreviewTag',
+  'forumPreviewHide',
+  'forumPreviewHideText',
+  'forumPreviewCut',
+  'forumPreviewRest',
+  'forumPreviewSkeleton',
+  'forumPreviewBar',
+  'forumPreviewOld',
+  'forumPreviewNote',
+] as const;
+
+export default ForumPreviewHandles;

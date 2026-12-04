@@ -319,15 +319,20 @@ export const NULL_BLOCK_MESSAGE =
 const isBlockType = (v: unknown): v is IPortalBlock['type'] =>
   (PORTAL_BLOCK_TYPES as readonly string[]).includes(v as string);
 
-// A stored block the tolerant read can render: known type and, for lists, a
-// manual source.
-function isKnownBlock(raw: unknown): boolean {
-  if (!isRecord(raw) || !isBlockType(raw.type)) return false;
-  if (raw.type === 'map') return true;
-  return (
+// A stored block the tolerant read can render. A list block with a missing or
+// unknown source but with items is downgraded to manual instead of dropped.
+function readableBlock(raw: unknown): unknown {
+  if (!isRecord(raw) || !isBlockType(raw.type)) return null;
+  if (raw.type === 'map') return raw;
+  if (
     isRecord(raw.source) &&
     (raw.source.mode === 'manual' || raw.source.mode === 'auto')
-  );
+  ) {
+    return raw;
+  }
+  return Array.isArray(raw.items) && raw.items.length > 0
+    ? { ...raw, source: { mode: 'manual' } }
+    : null;
 }
 
 /** `#id` of every block with a well-formed id (the valid link targets). */
@@ -356,7 +361,10 @@ function compactRows(rows: unknown): unknown {
   const out: unknown[] = [];
   rows.forEach((row, index) => {
     if (!isRecord(row) || !Array.isArray(row.blocks)) return;
-    const blocks = row.blocks.filter(isKnownBlock).slice(0, 2);
+    const blocks = row.blocks
+      .map(readableBlock)
+      .filter((block) => block !== null)
+      .slice(0, 2);
     if (blocks.length === 0) return;
     out.push({
       ...row,
@@ -527,15 +535,17 @@ const topicItem: ItemReader<IPortalTopic> = (r, raw, at) => {
 
 function heading(r: Reader, raw: unknown, at: string): IPortalHeading {
   const o = r.obj(raw, at, ['icon', 'title', 'action', 'indexTitle']) ?? {};
+  // Empty text = no "Ver todas" button (the panel's switch writes it).
+  const noButton = typeof o.action === 'string' && o.action.trim() === '';
   return {
     icon: r.str(o.icon, `${at}.icon`, T.short),
     title: r.str(o.title, `${at}.title`, T.title),
-    // Empty text = no "Ver todas" button (the panel's switch writes it).
-    action:
-      typeof o.action === 'string' && o.action.trim() === ''
+    action: noButton ? '' : r.str(o.action, `${at}.action`, T.label),
+    // The index window only exists with the button, so it is only required then.
+    indexTitle:
+      noButton && typeof o.indexTitle === 'string' && o.indexTitle.trim() === ''
         ? ''
-        : r.str(o.action, `${at}.action`, T.label),
-    indexTitle: r.str(o.indexTitle, `${at}.indexTitle`, T.title),
+        : r.str(o.indexTitle, `${at}.indexTitle`, T.title),
   };
 }
 

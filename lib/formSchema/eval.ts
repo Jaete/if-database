@@ -62,6 +62,11 @@ function matches(
     if ('const' in rule && !same(value, rule.const)) return false;
     if (rule.enum && !rule.enum.some((option) => option === value))
       return false;
+    // A nested object rule (`source: { properties: { mode: { const } } }`).
+    if (rule.properties) {
+      if (typeof value !== 'object' || value === null) return false;
+      if (!matches(root, rule, value as FormValue)) return false;
+    }
     const num = typeof value === 'number';
     if (rule.minimum !== undefined && !(num && value >= rule.minimum)) {
       return false;

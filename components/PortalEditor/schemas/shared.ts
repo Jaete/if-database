@@ -83,7 +83,8 @@ export const HEADING: IFormSchema = {
 export const itemsOf = (
   title: string,
   noun: { one: string; many: string; feminine?: boolean },
-  description?: string
+  description?: string,
+  collapsed?: boolean
 ): IFormSchema => ({
   title,
   description,
@@ -91,5 +92,6 @@ export const itemsOf = (
   minItems: PORTAL_BLOCK_ITEMS.min,
   maxItems: PORTAL_BLOCK_ITEMS.max,
   items: { $ref: '#/$defs/item' },
+  ...(collapsed && { 'ui:collapsed': true }),
   'ui:options': { noun },
 });

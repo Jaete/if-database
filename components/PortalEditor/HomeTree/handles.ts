@@ -9,6 +9,7 @@ const HomeTreeHandles = [
   'portalEditorTreeGrip',
   'portalEditorTreeIcon',
   'portalEditorTreeName',
+  'portalEditorTreeSub',
   'portalEditorTreeLock',
   'portalEditorTreeBadge',
   'portalEditorTreeMenu',

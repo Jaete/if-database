@@ -171,7 +171,11 @@ export function planChange(input: IChangeInput): IChangePlan {
       if (was.get(field.key) === typeOf(field) || isVirtual(field.schema)) {
         continue;
       }
-      if (!revealed.includes(field.schema.title ?? field.key)) {
+      // A stored value the form never draws is not worth announcing.
+      if (
+        field.schema['ui:widget'] !== 'hidden' &&
+        !revealed.includes(field.schema.title ?? field.key)
+      ) {
         revealed.push(field.schema.title ?? field.key);
       }
       if (!isBlank(next[field.key])) continue;

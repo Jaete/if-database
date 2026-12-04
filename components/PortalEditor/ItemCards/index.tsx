@@ -87,7 +87,7 @@ const ItemCards = ({ editor, block, base, schema }: IProps) => {
           mín. {min} · clique num item para editar
         </span>
       </div>
-      {schema.description && (
+      {schema.description && !schema['ui:collapsed'] && (
         <p className={handles.portalEditorCardsNote}>{schema.description}</p>
       )}
       <ol

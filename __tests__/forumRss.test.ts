@@ -58,7 +58,10 @@ async function main() {
 
   await test('limita a 50 itens', () => {
     const one = /<item>[\s\S]*?<\/item>/.exec(xml)![0];
-    const many = `<rss><channel>${one.repeat(80)}</channel></rss>`;
+    const copies = Array.from({ length: 80 }, (_, i) =>
+      one.replace(/\/t\d+(p\d+)?-/, `/t${1000 + i}-`)
+    );
+    const many = `<rss><channel>${copies.join('')}</channel></rss>`;
     assert.equal(parseForumRss(many, ORIGIN).length, 50);
   });
 
@@ -90,6 +93,17 @@ async function main() {
     assert.equal(cleanForumTitle('[Cancelada] - [Aventura] - Nada'), 'Nada');
     assert.equal(cleanForumTitle('Magias e recursos'), 'Magias e recursos');
     assert.equal(cleanForumTitle('[Aventura]'), '[Aventura]');
+  });
+
+  await test('ignora tópicos repetidos (mesmo topicId)', () => {
+    const item = (t: string) =>
+      `<item><title>${t}</title><link>${ORIGIN}/t77-x</link><pubDate>Mon, 01 Jan 2024 10:00:00 GMT</pubDate></item>`;
+    const out = parseForumRss(
+      `<rss><channel>${item('Primeiro')}${item('Segundo')}</channel></rss>`,
+      ORIGIN
+    );
+    assert.equal(out.length, 1);
+    assert.equal(out[0].rawTitle, 'Primeiro');
   });
 
   if (process.env.ALLOW_NET_TESTS === '1') {

@@ -1,0 +1,17 @@
+@use '../../styles/globals' as *;
+
+.feedArts {
+  display: grid;
+  gap: $spacing-3;
+  min-width: 0;
+  outline: none;
+}
+
+.feedArtsHint {
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+  margin: 0;
+}
+
+.feedArtsCount {
+  @include mono-xs($color-text-muted, $font-weight-regular, 1);
+}

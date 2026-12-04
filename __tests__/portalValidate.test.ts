@@ -441,7 +441,6 @@ test('sanitize: bloco desconhecido é descartado e as linhas compactam', () => {
   };
   // pair loses one block -> single; row with no known block disappears
   (c.rows[2].blocks[1] as { type: string }).type = 'carrossel';
-  (c.rows[4].blocks[0] as { source: { mode: string } }).source.mode = 'feed';
   c.rows[3].blocks[0] = null;
   c.rows[3].blocks[1] = { type: 'xyz' };
   const out = sanitizePortalContent(c);
@@ -451,9 +450,49 @@ test('sanitize: bloco desconhecido é descartado e as linhas compactam', () => {
       ['linha-1', 'single', ['guia']],
       ['linha-2', 'single', ['mundo']],
       ['linha-3', 'single', ['aventuras']],
+      ['linha-5', 'single', ['forum']],
       ['linha-6', 'single', ['mapa']],
     ]
   );
+});
+
+test('sanitize: source ausente ou mode inválido rebaixa para manual; estrito recusa', () => {
+  const c = clone();
+  const target = list(c, 'aventuras');
+  (target as unknown as { source: unknown }).source = { mode: 'feed' };
+  const noSource = list(c, 'avisos');
+  delete (noSource as unknown as { source?: unknown }).source;
+  const out = sanitizePortalContent(c);
+  assert.deepEqual(list(out, 'aventuras').source, { mode: 'manual' });
+  assert.deepEqual(list(out, 'avisos').source, { mode: 'manual' });
+  assert.equal(list(out, 'aventuras').items.length, target.items.length);
+  assert.ok(errorsOf(c).length > 0);
+  // no items to fall back on: still dropped
+  (target as unknown as { items: unknown[] }).items = [];
+  assert.equal(
+    blocks(sanitizePortalContent(c)).some((b) => b?.id === 'aventuras'),
+    false
+  );
+});
+
+interface IHeaded {
+  heading: { action: string; indexTitle: string };
+}
+
+test('indexTitle só é exigido com botão (action preenchido)', () => {
+  const withButton = clone();
+  const q = block(withButton, 'aventuras') as unknown as IHeaded;
+  q.heading.action = 'Ver todas';
+  q.heading.indexTitle = '';
+  assert.equal(
+    errorsOf(withButton).some((e) => e.path.endsWith('heading.indexTitle')),
+    true
+  );
+  const noButton = clone();
+  const n = block(noButton, 'aventuras') as unknown as IHeaded;
+  n.heading.action = '';
+  n.heading.indexTitle = '';
+  assert.equal(errorsOf(noButton).length, 0);
 });
 
 test('sanitize: sem linhas ou estrutura quebrada devolve o conteúdo embutido', () => {
