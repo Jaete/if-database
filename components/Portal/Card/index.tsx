@@ -15,6 +15,8 @@ interface IProps {
   image: string;
   symbol?: string;
   date?: { day: string; month: string };
+  // Numbered wax seal in the corner (Guide steps outside the banner).
+  seal?: string;
   tone?: PortalTone;
   // Vertical background position (%) of the art.
   focusY?: number;
@@ -28,6 +30,7 @@ const Card = ({
   image,
   symbol,
   date,
+  seal,
   tone,
   focusY,
   onSelect,
@@ -53,6 +56,11 @@ const Card = ({
       {symbol && (
         <span className={handles.portalCardSymbol} aria-hidden="true">
           {symbol}
+        </span>
+      )}
+      {seal && (
+        <span className={handles.portalCardSeal} aria-hidden="true">
+          {seal}
         </span>
       )}
       {date && (

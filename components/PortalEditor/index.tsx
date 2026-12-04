@@ -4,10 +4,9 @@ import Link from 'next/link';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import type { IPortalState } from '@/services/portal.service';
 import { usePortalEditor, type PortalAccess } from './usePortalEditor';
-import { PORTAL_SECTIONS } from './sections';
-import { describePath, labelOfPath } from './labels';
+import { screenName } from './sections';
+import { diffPortal } from './labels';
 import { formatValue, joinNames } from './format';
-import { diffPaths, getIn } from './paths';
 import BottomSheet from '../BottomSheet';
 import ConfirmModal from '../ConfirmModal';
 import Modal from '../Modal';
@@ -97,13 +96,10 @@ const PortalEditor = ({ initialState, initialIsOwner, access }: IProps) => {
     );
   }
 
-  const fromPublished = PORTAL_SECTIONS.filter((s) =>
-    editor.changedFromPublished.has(s.id)
-  ).map((s) => s.name);
-  const unsaved = editor.unsavedSections.map((s) => s.name);
+  const fromPublished = editor.changedFromPublishedNames;
+  const unsaved = editor.unsavedSections;
   const theirs = editor.conflict?.draftUpdatedBy ?? 'outra pessoa';
-  const sectionName =
-    PORTAL_SECTIONS.find((s) => s.id === editor.screen)?.name ?? 'Seção';
+  const sectionName = screenName(editor.screen, content);
   const sectionErrors = editor.visibleErrors.length;
   const isForm = editor.screen !== 'historico' && editor.screen !== 'editores';
 
@@ -142,7 +138,7 @@ const PortalEditor = ({ initialState, initialIsOwner, access }: IProps) => {
   const confirming = dialog && dialog !== 'diff' ? confirm[dialog] : null;
 
   const diffRows = editor.conflict
-    ? diffPaths(editor.conflict.draft, content)
+    ? diffPortal(editor.conflict.draft, content)
     : [];
 
   const sheetItem = (
@@ -256,6 +252,15 @@ const PortalEditor = ({ initialState, initialIsOwner, access }: IProps) => {
         {editor.notice &&
           (editor.notice.kind === 'ok' ? <CheckIcon /> : <AlertIcon />)}
         {editor.notice?.text}
+        {editor.notice?.undoRows && (
+          <button
+            type="button"
+            className={button('ghost')}
+            onClick={editor.undo}
+          >
+            Desfazer
+          </button>
+        )}
       </div>
 
       <BottomSheet
@@ -316,13 +321,11 @@ const PortalEditor = ({ initialState, initialIsOwner, access }: IProps) => {
                 </tr>
               </thead>
               <tbody>
-                {diffRows.slice(0, MAX_DIFF_ROWS).map((path) => (
-                  <tr key={path}>
-                    <td>
-                      {describePath(path).section} › {labelOfPath(path)}
-                    </td>
-                    <td>{formatValue(getIn(editor.conflict!.draft, path))}</td>
-                    <td>{formatValue(getIn(content, path))}</td>
+                {diffRows.slice(0, MAX_DIFF_ROWS).map((row) => (
+                  <tr key={row.key}>
+                    <td>{row.label}</td>
+                    <td>{formatValue(row.theirs)}</td>
+                    <td>{formatValue(row.mine)}</td>
                   </tr>
                 ))}
               </tbody>

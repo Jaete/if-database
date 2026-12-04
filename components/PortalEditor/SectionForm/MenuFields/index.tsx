@@ -35,7 +35,7 @@ const MenuFields = ({ editor }: IProps) => {
       href: '',
       icon: '◇',
     };
-    editor.changeList<IPortalNavItem>('nav', (list) => [...list, item]);
+    editor.changeListAt<IPortalNavItem>('nav', (list) => [...list, item]);
     editor.openItem(item.id);
   };
 
@@ -63,12 +63,12 @@ const MenuFields = ({ editor }: IProps) => {
       errorCount={(_, index) => editor.errorsInItem('nav', index)}
       onAdd={add}
       onMove={(index, delta) =>
-        editor.changeList<IPortalNavItem>('nav', (list) =>
+        editor.changeListAt<IPortalNavItem>('nav', (list) =>
           moveItem(list, index, delta)
         )
       }
       onRemove={(index) =>
-        editor.changeList<IPortalNavItem>('nav', (list) =>
+        editor.changeListAt<IPortalNavItem>('nav', (list) =>
           removeItem(list, index)
         )
       }

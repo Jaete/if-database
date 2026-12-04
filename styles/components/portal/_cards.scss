@@ -286,6 +286,23 @@
   font-size: 14px;
 }
 
+// Numbered wax seal of a Guide step (same seal as the map card).
+.portalCardSeal {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 3px double $portal-wax-border;
+  border-radius: 50%;
+  background: $portal-wax-bg;
+  color: $portal-wax-text;
+  box-shadow: 0 2px 4px $portal-wax-shadow;
+  font: 700 12px/1 $portal-serif;
+}
+
 .portalCardDate {
   position: absolute;
   top: 8px;

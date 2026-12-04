@@ -11,6 +11,9 @@ const SectionNavHandles = [
   'portalEditorNavBadge',
   'portalEditorNavDivider',
   'portalEditorNavLegend',
+  'portalEditorNavBlock',
+  'portalEditorNavTools',
+  'portalEditorNavTool',
 ] as const;
 
 export default SectionNavHandles;

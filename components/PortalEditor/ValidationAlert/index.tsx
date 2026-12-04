@@ -2,7 +2,7 @@
 
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import type { PortalEditorApi } from '../usePortalEditor';
-import { sectionById } from '../sections';
+import { screenName } from '../sections';
 import { AlertIcon } from '../../Icons';
 import ConflictAlertHandles from '../ConflictAlert/handles';
 import ValidationAlertHandles from './handles';
@@ -44,7 +44,7 @@ const ValidationAlert = ({ editor }: IProps) => {
                   className={handles.portalEditorErrorLink}
                   onClick={() => editor.goToError(error)}
                 >
-                  {sectionById(error.section).name} › {error.label}
+                  {screenName(error.section, editor.content)} › {error.label}
                 </button>
               ) : (
                 <span>{error.label}</span>

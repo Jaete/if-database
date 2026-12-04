@@ -1,11 +1,15 @@
 import type {
+  IPortalBlock,
   IPortalContent,
   IPortalDetail,
   IPortalIndex,
+  IPortalListBlock,
+  IPortalRegionsBlock,
+  IPortalStepsBlock,
   IPortalTopic,
-  PortalIndexKey,
   PortalTone,
 } from '../db/portal/portal';
+import { PORTAL_HOME_COUNTS } from './portalLimits';
 
 export function initials(name: string): string {
   return name
@@ -30,16 +34,43 @@ export function avatarTone(name: string): PortalTone {
   return AVATAR_TONES[sum % AVATAR_TONES.length];
 }
 
-export function buildIndex(
-  content: IPortalContent,
-  key: PortalIndexKey
-): IPortalIndex {
-  const title = content.headings[key].indexTitle;
-  switch (key) {
+// Blocks with a "Ver todas" index (they carry a `heading`).
+export type PortalHeadedBlock = Exclude<
+  IPortalListBlock,
+  IPortalStepsBlock | IPortalRegionsBlock
+>;
+
+export const isHeadedBlock = (
+  block: IPortalBlock
+): block is PortalHeadedBlock => 'heading' in block;
+
+/** The items the home shows for a list block; the rest is "Ver todas". */
+export function homeItems<B extends IPortalListBlock>(block: B): B['items'] {
+  return block.items.slice(0, PORTAL_HOME_COUNTS[block.type]);
+}
+
+/** Every item of a list block (the "Ver todas" index). */
+export function allItems<B extends IPortalListBlock>(block: B): B['items'] {
+  return block.items;
+}
+
+/**
+ * The steps block the Banner swallows: the first block of the first row, only
+ * when that row is a single one. Any other steps block is an ordinary block.
+ */
+export function bannerBlock(content: IPortalContent): IPortalStepsBlock | null {
+  const first = content.rows[0];
+  const block = first?.kind === 'single' ? first.blocks[0] : null;
+  return block && block.type === 'steps' ? block : null;
+}
+
+export function buildIndex(block: PortalHeadedBlock): IPortalIndex {
+  const title = block.heading.indexTitle;
+  switch (block.type) {
     case 'quests':
       return {
         title,
-        items: content.quests.map((q) => ({
+        items: allItems(block).map((q) => ({
           name: q.title,
           subtitle: q.status,
           copy: q.copy,
@@ -48,25 +79,25 @@ export function buildIndex(
     case 'news':
       return {
         title,
-        items: content.news.map((n) => ({
+        items: allItems(block).map((n) => ({
           name: n.title,
           subtitle: n.date,
           copy: n.copy,
         })),
       };
-    case 'roster':
+    case 'characters':
       return {
         title,
-        items: content.characters.map((c) => ({
+        items: allItems(block).map((c) => ({
           name: c.title,
           subtitle: c.role,
           copy: c.copy,
         })),
       };
-    case 'agenda':
+    case 'events':
       return {
         title,
-        items: content.events.map((e) => ({
+        items: allItems(block).map((e) => ({
           name: e.title,
           subtitle: `${e.day} ${e.month}`,
           copy: e.copy,
@@ -75,7 +106,7 @@ export function buildIndex(
     case 'topics':
       return {
         title,
-        items: content.topics.map((t) => ({
+        items: allItems(block).map((t) => ({
           name: t.title,
           subtitle: t.category,
           copy: t.copy,

@@ -1,25 +1,38 @@
 import type {
   IPortalAction,
+  IPortalBlock,
+  IPortalCharacter,
   IPortalContent,
+  IPortalEvent,
   IPortalHeading,
-  IPortalLayoutBlock,
+  IPortalNews,
+  IPortalQuest,
+  IPortalRegion,
+  IPortalRow,
   IPortalSection,
-  PortalBlockType,
-  PortalIndexKey,
+  IPortalStep,
+  IPortalTopic,
   PortalTone,
 } from '../db/portal/portal';
 import { isUploadedImageUrl } from './imageUrl';
 import { PORTAL_CONTENT } from './portalContent';
+import { upgradePortalContent } from './portalMigrate';
 import {
-  PORTAL_ANCHORS,
   PORTAL_ART_FILES,
+  PORTAL_BLOCK_ID,
+  PORTAL_BLOCK_ITEMS,
   PORTAL_BLOCK_TYPES,
-  PORTAL_INDEX_KEYS,
   PORTAL_JSON_MAX,
   PORTAL_LIST_MAX,
   PORTAL_LIST_MIN,
+  PORTAL_RESERVED_IDS,
+  PORTAL_ROWS_MIN,
+  PORTAL_ROOT_ANCHOR,
+  PORTAL_ROW_ID,
   PORTAL_TEXT,
   PORTAL_TONES,
+  measurePortalJson,
+  portalSizeMessage,
 } from './portalLimits';
 
 export interface IPortalError {
@@ -32,7 +45,7 @@ export type PortalValidation =
 
 // Key of a menu dialog (`sections`); the editor validates with the same regex.
 export const SECTION_KEY = /^[a-z0-9-]{1,32}$/;
-const ITEM_ID = /^[a-z0-9-]{1,64}$/;
+export const ITEM_ID = /^[a-z0-9-]{1,64}$/;
 const HREF_FORBIDDEN = /[\u0000- \u007f-\u009f\\]/;
 // Control characters other than \n (kept only in long copy).
 const TEXT_CONTROL = /[\u0000-\u0009\u000b-\u001f\u007f]/;
@@ -41,17 +54,25 @@ const HASH_NAME = /^#[a-z0-9-]{1,32}$/;
 /**
  * The only hrefs the portal accepts: `#anchor` of the page, `/forum-path`,
  * `https://…`. Everything else (javascript:, data:, http:, //host, /\host…) is
- * refused. Returns the value or null. `anyHash` also lets `#section` through
- * (nav items that open a dialog).
+ * refused. Returns the value or null. Anchors are dynamic: `#inicio` plus the
+ * ids of the blocks in `anchors`. `anyHash` also lets `#section` through (nav
+ * items that open a dialog).
  */
 export function normalizePortalHref(
   value: unknown,
-  { anyHash = false }: { anyHash?: boolean } = {}
+  {
+    anyHash = false,
+    anchors,
+  }: {
+    anyHash?: boolean;
+    // `#id` of every block of the content (plus `#inicio`, always valid).
+    anchors?: ReadonlySet<string>;
+  } = {}
 ): string | null {
   if (typeof value !== 'string') return null;
   if (value.length === 0 || HREF_FORBIDDEN.test(value)) return null;
   if (value.startsWith('#')) {
-    if ((PORTAL_ANCHORS as readonly string[]).includes(value)) return value;
+    if (value === PORTAL_ROOT_ANCHOR || anchors?.has(value)) return value;
     return anyHash && HASH_NAME.test(value) ? value : null;
   }
   if (value.startsWith('/')) {
@@ -101,12 +122,20 @@ const FALLBACK_ART = {
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
+const MAX_ERRORS = 200;
+
 class Reader {
   errors: IPortalError[] = [];
-  constructor(private lenient: boolean) {}
+  // Every item/nav/social id seen so far: ids are unique in the whole content.
+  usedIds = new Set<string>();
+  constructor(
+    private lenient: boolean,
+    private anchors: ReadonlySet<string> = new Set()
+  ) {}
 
   fail(path: string, message: string) {
-    this.errors.push({ path, message });
+    // Capped: a hostile body must not turn into tens of thousands of errors.
+    if (this.errors.length < MAX_ERRORS) this.errors.push({ path, message });
   }
 
   obj(
@@ -155,11 +184,17 @@ class Reader {
   }
 
   href(v: unknown, path: string, anyHash = false): string {
-    const ok = normalizePortalHref(typeof v === 'string' ? v.trim() : v, {
-      anyHash,
-    });
+    const value = typeof v === 'string' ? v.trim() : v;
+    const ok = normalizePortalHref(value, { anyHash, anchors: this.anchors });
     if (ok !== null) return ok;
-    if (!this.lenient) this.fail(path, 'Link inválido.');
+    if (!this.lenient) {
+      this.fail(
+        path,
+        typeof value === 'string' && HASH_NAME.test(value)
+          ? 'Esse destino não existe mais. Escolha outro.'
+          : 'Link inválido.'
+      );
+    }
     return '';
   }
 
@@ -225,7 +260,7 @@ class Reader {
   }
 
   // Every item of a list carries an id: invalid ones fail, missing ones are
-  // generated, duplicates fail.
+  // generated, duplicates (in the whole content) fail.
   withIds<T extends { id: string }>(
     items: T[],
     raws: unknown,
@@ -233,8 +268,7 @@ class Reader {
     prefix: string
   ): T[] {
     const rawList = Array.isArray(raws) ? raws : [];
-    const seen = new Set<string>();
-    items.forEach((item, index) => {
+    items.forEach((_, index) => {
       const raw = rawList[index];
       const given = isRecord(raw) ? raw.id : undefined;
       if (given === undefined) return;
@@ -242,10 +276,10 @@ class Reader {
         this.fail(`${path}[${index}].id`, 'Identificador inválido.');
         return;
       }
-      if (seen.has(given)) {
+      if (this.usedIds.has(given)) {
         this.fail(`${path}[${index}].id`, 'Identificador repetido.');
       }
-      seen.add(given);
+      this.usedIds.add(given);
     });
     return items.map((item, index) => {
       const raw = rawList[index];
@@ -256,8 +290,8 @@ class Reader {
       let id: string;
       do {
         id = `${prefix}-${Math.random().toString(36).slice(2, 10)}`;
-      } while (seen.has(id));
-      seen.add(id);
+      } while (this.usedIds.has(id));
+      this.usedIds.add(id);
       return { ...item, id };
     });
   }
@@ -266,47 +300,419 @@ class Reader {
 const T = PORTAL_TEXT;
 const MAX = PORTAL_LIST_MAX;
 const MIN = PORTAL_LIST_MIN;
+const ITEMS = PORTAL_BLOCK_ITEMS;
+const NO_MAX = Number.MAX_SAFE_INTEGER;
+
+const SCHEMA_V1_MESSAGE = 'O painel foi atualizado: recarregue a página';
+export const NULL_BLOCK_MESSAGE =
+  'Escolha um bloco para este lado ou transforme em linha única';
+
+const isBlockType = (v: unknown): v is IPortalBlock['type'] =>
+  (PORTAL_BLOCK_TYPES as readonly string[]).includes(v as string);
+
+// A stored block the tolerant read can render: known type and, for lists, a
+// manual source.
+function isKnownBlock(raw: unknown): boolean {
+  if (!isRecord(raw) || !isBlockType(raw.type)) return false;
+  if (raw.type === 'map') return true;
+  return isRecord(raw.source) && raw.source.mode === 'manual';
+}
+
+/** `#id` of every block with a well-formed id (the valid link targets). */
+export function collectBlockAnchors(rows: unknown): Set<string> {
+  const anchors = new Set<string>();
+  if (!Array.isArray(rows)) return anchors;
+  for (const row of rows) {
+    if (!isRecord(row) || !Array.isArray(row.blocks)) continue;
+    for (const block of row.blocks) {
+      if (
+        isRecord(block) &&
+        typeof block.id === 'string' &&
+        PORTAL_BLOCK_ID.test(block.id)
+      ) {
+        anchors.add(`#${block.id}`);
+      }
+    }
+  }
+  return anchors;
+}
+
+// Tolerant read: unknown/empty blocks are dropped and rows closed up (a pair
+// left with one block becomes single, a row left empty disappears).
+function compactRows(rows: unknown): unknown {
+  if (!Array.isArray(rows)) return rows;
+  const out: unknown[] = [];
+  rows.forEach((row, index) => {
+    if (!isRecord(row) || !Array.isArray(row.blocks)) return;
+    const blocks = row.blocks.filter(isKnownBlock).slice(0, 2);
+    if (blocks.length === 0) return;
+    out.push({
+      ...row,
+      id:
+        typeof row.id === 'string' && PORTAL_ROW_ID.test(row.id)
+          ? row.id
+          : `linha-${index + 1}`,
+      kind: blocks.length === 2 ? 'pair' : 'single',
+      blocks,
+    });
+  });
+  return out;
+}
+
+type ItemReader<T> = (r: Reader, raw: unknown, at: string) => T;
+
+const stepItem: ItemReader<IPortalStep> = (r, raw, at) => {
+  const o =
+    r.obj(
+      raw,
+      at,
+      ['symbol', 'title', 'subtitle', 'copy', 'action', 'image'],
+      ['id', 'focusY']
+    ) ?? {};
+  return {
+    id: '',
+    symbol: r.str(o.symbol, `${at}.symbol`, T.short),
+    title: r.str(o.title, `${at}.title`, T.title),
+    subtitle: r.str(o.subtitle, `${at}.subtitle`, T.subtitle),
+    copy: r.str(o.copy, `${at}.copy`, T.copy, true),
+    action: r.action(o.action, `${at}.action`),
+    image: r.image(o.image, `${at}.image`, FALLBACK_ART.steps),
+    ...(o.focusY !== undefined && {
+      focusY: r.int(o.focusY, `${at}.focusY`, 100),
+    }),
+  };
+};
+
+const regionItem: ItemReader<IPortalRegion> = (r, raw, at) => {
+  const o =
+    r.obj(
+      raw,
+      at,
+      ['symbol', 'title', 'subtitle', 'copy', 'image', 'tone'],
+      ['id']
+    ) ?? {};
+  return {
+    id: '',
+    symbol: r.str(o.symbol, `${at}.symbol`, T.short),
+    title: r.str(o.title, `${at}.title`, T.title),
+    subtitle: r.str(o.subtitle, `${at}.subtitle`, T.subtitle),
+    copy: r.str(o.copy, `${at}.copy`, T.copy, true),
+    image: r.image(o.image, `${at}.image`, FALLBACK_ART.regions),
+    tone: r.tone(o.tone, `${at}.tone`),
+  };
+};
+
+const questItem: ItemReader<IPortalQuest> = (r, raw, at) => {
+  const o =
+    r.obj(
+      raw,
+      at,
+      ['symbol', 'title', 'status', 'copy', 'preview', 'image'],
+      ['id']
+    ) ?? {};
+  return {
+    id: '',
+    symbol: r.str(o.symbol, `${at}.symbol`, T.short),
+    title: r.str(o.title, `${at}.title`, T.title),
+    status: r.str(o.status, `${at}.status`, T.status),
+    copy: r.str(o.copy, `${at}.copy`, T.copy, true),
+    preview: r.str(o.preview, `${at}.preview`, T.preview),
+    image: r.image(o.image, `${at}.image`, FALLBACK_ART.quests),
+  };
+};
+
+const newsItem: ItemReader<IPortalNews> = (r, raw, at) => {
+  const o = r.obj(raw, at, ['date', 'title', 'copy', 'image'], ['id']) ?? {};
+  return {
+    id: '',
+    date: r.str(o.date, `${at}.date`, T.short),
+    title: r.str(o.title, `${at}.title`, T.title),
+    copy: r.str(o.copy, `${at}.copy`, T.copy, true),
+    image: r.image(o.image, `${at}.image`, FALLBACK_ART.news),
+  };
+};
+
+const eventItem: ItemReader<IPortalEvent> = (r, raw, at) => {
+  const o =
+    r.obj(
+      raw,
+      at,
+      ['day', 'month', 'title', 'subtitle', 'copy', 'image'],
+      ['id']
+    ) ?? {};
+  return {
+    id: '',
+    day: r.str(o.day, `${at}.day`, 8),
+    month: r.str(o.month, `${at}.month`, 8),
+    title: r.str(o.title, `${at}.title`, T.title),
+    subtitle: r.str(o.subtitle, `${at}.subtitle`, T.subtitle),
+    copy: r.str(o.copy, `${at}.copy`, T.copy, true),
+    image: r.image(o.image, `${at}.image`, FALLBACK_ART.events),
+  };
+};
+
+const characterItem: ItemReader<IPortalCharacter> = (r, raw, at) => {
+  const o =
+    r.obj(
+      raw,
+      at,
+      ['symbol', 'title', 'role', 'copy', 'image'],
+      ['id', 'tone', 'playerSlug']
+    ) ?? {};
+  return {
+    id: '',
+    symbol: r.str(o.symbol, `${at}.symbol`, T.short),
+    title: r.str(o.title, `${at}.title`, T.title),
+    role: r.str(o.role, `${at}.role`, T.subtitle),
+    copy: r.str(o.copy, `${at}.copy`, T.copy, true),
+    image: r.image(o.image, `${at}.image`, FALLBACK_ART.characters),
+    ...(o.tone !== undefined && { tone: r.tone(o.tone, `${at}.tone`) }),
+    ...(o.playerSlug !== undefined && {
+      playerSlug: r.str(o.playerSlug, `${at}.playerSlug`, 80),
+    }),
+  };
+};
+
+const topicItem: ItemReader<IPortalTopic> = (r, raw, at) => {
+  const o =
+    r.obj(
+      raw,
+      at,
+      [
+        'icon',
+        'category',
+        'label',
+        'title',
+        'author',
+        'copy',
+        'replies',
+        'views',
+        'lastPoster',
+        'lastWhen',
+      ],
+      ['id', 'forumTopicId', 'href']
+    ) ?? {};
+  return {
+    id: '',
+    icon: r.str(o.icon, `${at}.icon`, T.short),
+    category: r.str(o.category, `${at}.category`, T.label),
+    label: r.str(o.label, `${at}.label`, T.label),
+    title: r.str(o.title, `${at}.title`, T.title),
+    author: r.str(o.author, `${at}.author`, T.short * 2),
+    copy: r.str(o.copy, `${at}.copy`, T.copy, true),
+    replies: r.int(o.replies, `${at}.replies`, 1_000_000_000),
+    views: r.int(o.views, `${at}.views`, 1_000_000_000),
+    lastPoster: r.str(o.lastPoster, `${at}.lastPoster`, T.short * 2),
+    lastWhen: r.str(o.lastWhen, `${at}.lastWhen`, T.short),
+    ...(o.forumTopicId !== undefined && {
+      forumTopicId: r.int(o.forumTopicId, `${at}.forumTopicId`, 1e9),
+    }),
+    ...(o.href !== undefined && {
+      href: r.nullableHref(o.href, `${at}.href`),
+    }),
+  };
+};
+
+function heading(r: Reader, raw: unknown, at: string): IPortalHeading {
+  const o = r.obj(raw, at, ['icon', 'title', 'action', 'indexTitle']) ?? {};
+  return {
+    icon: r.str(o.icon, `${at}.icon`, T.short),
+    title: r.str(o.title, `${at}.title`, T.title),
+    action: r.str(o.action, `${at}.action`, T.label),
+    indexTitle: r.str(o.indexTitle, `${at}.indexTitle`, T.title),
+  };
+}
+
+function items<T extends { id: string }>(
+  r: Reader,
+  raw: unknown,
+  at: string,
+  prefix: string,
+  read: ItemReader<T>
+): T[] {
+  const path = `${at}.items`;
+  return r.withIds(
+    r.list(raw, path, ITEMS.min, ITEMS.max, (item, itemAt) =>
+      read(r, item, itemAt)
+    ),
+    raw,
+    path,
+    prefix
+  );
+}
+
+// A block id is also its DOM id and anchor: it must not collide with a menu
+// dialog key, with an id the page already uses, or with another block.
+function blockId(
+  r: Reader,
+  v: unknown,
+  at: string,
+  blockIds: Set<string>,
+  sections: Record<string, IPortalSection>
+): string {
+  const path = `${at}.id`;
+  if (typeof v !== 'string' || !PORTAL_BLOCK_ID.test(v)) {
+    r.fail(path, 'Identificador inválido (use a-z, 0-9 e hífen, até 32).');
+    return '';
+  }
+  if (blockIds.has(v)) r.fail(path, 'Identificador repetido.');
+  else if (Object.hasOwn(sections, v)) {
+    r.fail(path, 'Esse identificador já é de um diálogo do menu.');
+  } else if (
+    (PORTAL_RESERVED_IDS as readonly string[]).includes(v) ||
+    v.endsWith('-titulo')
+  ) {
+    r.fail(path, 'Identificador reservado.');
+  }
+  blockIds.add(v);
+  return v;
+}
+
+function readBlock(
+  r: Reader,
+  raw: unknown,
+  at: string,
+  blockIds: Set<string>,
+  sections: Record<string, IPortalSection>
+): IPortalBlock | null {
+  if (!isRecord(raw)) {
+    r.fail(at, 'Precisa ser um objeto.');
+    return null;
+  }
+  const type = raw.type;
+  if (!isBlockType(type)) {
+    r.fail(`${at}.type`, 'Tipo de bloco inválido.');
+    return null;
+  }
+  const id = blockId(r, raw.id, at, blockIds, sections);
+
+  if (type === 'map') {
+    const o =
+      r.obj(raw, at, [
+        'id',
+        'type',
+        'image',
+        'eyebrow',
+        'title',
+        'items',
+        'action',
+      ]) ?? {};
+    return {
+      id,
+      type,
+      image: r.image(o.image, `${at}.image`, FALLBACK_ART.map),
+      eyebrow: r.str(o.eyebrow, `${at}.eyebrow`, T.short * 2),
+      title: r.str(o.title, `${at}.title`, T.title),
+      items: r.strings(
+        o.items,
+        `${at}.items`,
+        MIN.mapItems,
+        MAX.mapItems,
+        T.label
+      ),
+      action: r.action(o.action, `${at}.action`),
+    };
+  }
+
+  const extra =
+    type === 'steps' || type === 'regions'
+      ? ['title', 'label']
+      : type === 'characters'
+        ? ['heading', 'label']
+        : ['heading'];
+  const o = r.obj(raw, at, ['id', 'type', 'source', 'items', ...extra]) ?? {};
+  const source = r.obj(o.source, `${at}.source`, ['mode']) ?? {};
+  if (source.mode !== 'manual') {
+    r.fail(`${at}.source.mode`, 'Use "manual".');
+  }
+  const base = { id, source: { mode: 'manual' } as const };
+  switch (type) {
+    case 'steps':
+      return {
+        ...base,
+        type,
+        title: r.str(o.title, `${at}.title`, T.title),
+        label: r.str(o.label, `${at}.label`, T.label),
+        items: items(r, o.items, at, 'step', stepItem),
+      };
+    case 'regions':
+      return {
+        ...base,
+        type,
+        title: r.str(o.title, `${at}.title`, T.title),
+        label: r.str(o.label, `${at}.label`, T.label),
+        items: items(r, o.items, at, 'region', regionItem),
+      };
+    case 'quests':
+      return {
+        ...base,
+        type,
+        heading: heading(r, o.heading, `${at}.heading`),
+        items: items(r, o.items, at, 'quest', questItem),
+      };
+    case 'news':
+      return {
+        ...base,
+        type,
+        heading: heading(r, o.heading, `${at}.heading`),
+        items: items(r, o.items, at, 'news', newsItem),
+      };
+    case 'events':
+      return {
+        ...base,
+        type,
+        heading: heading(r, o.heading, `${at}.heading`),
+        items: items(r, o.items, at, 'event', eventItem),
+      };
+    case 'topics':
+      return {
+        ...base,
+        type,
+        heading: heading(r, o.heading, `${at}.heading`),
+        items: items(r, o.items, at, 'topic', topicItem),
+      };
+    case 'characters':
+      return {
+        ...base,
+        type,
+        heading: heading(r, o.heading, `${at}.heading`),
+        label: r.str(o.label, `${at}.label`, T.label),
+        items: items(r, o.items, at, 'char', characterItem),
+      };
+  }
+}
 
 function build(raw: unknown, r: Reader): IPortalContent | null {
-  const root = r.obj(
-    raw,
-    '',
-    [
-      'schemaVersion',
-      'logo',
-      'eyebrow',
-      'hero',
-      'journeyTitle',
-      'worldTitle',
-      'labels',
-      'nav',
-      'sections',
-      'headings',
-      'steps',
-      'regions',
-      'quests',
-      'news',
-      'events',
-      'characters',
-      'topics',
-      'map',
-      'footer',
-      'socials',
-      'layout',
-    ],
-    ['feeds']
-  );
+  // A v1 body (an old panel) gets only this error, not one per unknown field.
+  if (isRecord(raw) && raw.schemaVersion === 1) {
+    r.fail('schemaVersion', SCHEMA_V1_MESSAGE);
+    return null;
+  }
+  const root = r.obj(raw, '', [
+    'schemaVersion',
+    'logo',
+    'eyebrow',
+    'hero',
+    'nav',
+    'sections',
+    'rows',
+    'footer',
+    'socials',
+  ]);
   if (!root) return null;
 
-  if (root.schemaVersion !== 1) {
+  if (root.schemaVersion === 1) {
+    r.fail('schemaVersion', SCHEMA_V1_MESSAGE);
+    return null;
+  }
+  if (root.schemaVersion !== 2) {
     r.fail('schemaVersion', 'Versão de conteúdo desconhecida.');
   }
 
   const heroRaw = r.obj(root.hero, 'hero', ['image', 'label', 'lines']) ?? {};
-  const labelsRaw =
-    r.obj(root.labels, 'labels', ['steps', 'regions', 'characters']) ?? {};
 
-  // sections first: nav[].section must point to one of them.
+  // sections first: nav[].section must point to one of them, and block ids
+  // may not collide with their keys.
   const sections: Record<string, IPortalSection> = {};
   const sectionsRaw = root.sections;
   if (!isRecord(sectionsRaw)) {
@@ -333,26 +739,6 @@ function build(raw: unknown, r: Reader): IPortalContent | null {
     }
   }
 
-  const headingsRaw =
-    r.obj(root.headings, 'headings', [...PORTAL_INDEX_KEYS]) ?? {};
-  const headings = {} as Record<PortalIndexKey, IPortalHeading>;
-  for (const key of PORTAL_INDEX_KEYS) {
-    const path = `headings.${key}`;
-    const o =
-      r.obj(headingsRaw[key], path, [
-        'icon',
-        'title',
-        'action',
-        'indexTitle',
-      ]) ?? {};
-    headings[key] = {
-      icon: r.str(o.icon, `${path}.icon`, T.short),
-      title: r.str(o.title, `${path}.title`, T.title),
-      action: r.str(o.action, `${path}.action`, T.label),
-      indexTitle: r.str(o.indexTitle, `${path}.indexTitle`, T.title),
-    };
-  }
-
   const nav = r.withIds(
     r.list(root.nav, 'nav', MIN.nav, MAX.nav, (raw, at) => {
       const o =
@@ -377,203 +763,57 @@ function build(raw: unknown, r: Reader): IPortalContent | null {
     'nav'
   );
 
-  const steps = r.withIds(
-    r.list(root.steps, 'steps', MIN.steps, MAX.steps, (raw, at) => {
-      const o =
-        r.obj(
-          raw,
-          at,
-          ['symbol', 'title', 'subtitle', 'copy', 'action', 'image'],
-          ['id', 'focusY']
-        ) ?? {};
-      return {
-        id: '',
-        symbol: r.str(o.symbol, `${at}.symbol`, T.short),
-        title: r.str(o.title, `${at}.title`, T.title),
-        subtitle: r.str(o.subtitle, `${at}.subtitle`, T.subtitle),
-        copy: r.str(o.copy, `${at}.copy`, T.copy, true),
-        action: r.action(o.action, `${at}.action`),
-        image: r.image(o.image, `${at}.image`, FALLBACK_ART.steps),
-        ...(o.focusY !== undefined && {
-          focusY: r.int(o.focusY, `${at}.focusY`, 100),
-        }),
-      };
-    }),
-    root.steps,
-    'steps',
-    'step'
-  );
-
-  const regions = r.withIds(
-    r.list(root.regions, 'regions', MIN.regions, MAX.regions, (raw, at) => {
-      const o =
-        r.obj(
-          raw,
-          at,
-          ['symbol', 'title', 'subtitle', 'copy', 'image', 'tone'],
-          ['id']
-        ) ?? {};
-      return {
-        id: '',
-        symbol: r.str(o.symbol, `${at}.symbol`, T.short),
-        title: r.str(o.title, `${at}.title`, T.title),
-        subtitle: r.str(o.subtitle, `${at}.subtitle`, T.subtitle),
-        copy: r.str(o.copy, `${at}.copy`, T.copy, true),
-        image: r.image(o.image, `${at}.image`, FALLBACK_ART.regions),
-        tone: r.tone(o.tone, `${at}.tone`),
-      };
-    }),
-    root.regions,
-    'regions',
-    'region'
-  );
-
-  const quests = r.withIds(
-    r.list(root.quests, 'quests', MIN.quests, MAX.quests, (raw, at) => {
-      const o =
-        r.obj(
-          raw,
-          at,
-          ['symbol', 'title', 'status', 'copy', 'preview', 'image'],
-          ['id']
-        ) ?? {};
-      return {
-        id: '',
-        symbol: r.str(o.symbol, `${at}.symbol`, T.short),
-        title: r.str(o.title, `${at}.title`, T.title),
-        status: r.str(o.status, `${at}.status`, T.status),
-        copy: r.str(o.copy, `${at}.copy`, T.copy, true),
-        preview: r.str(o.preview, `${at}.preview`, T.preview),
-        image: r.image(o.image, `${at}.image`, FALLBACK_ART.quests),
-      };
-    }),
-    root.quests,
-    'quests',
-    'quest'
-  );
-
-  const news = r.withIds(
-    r.list(root.news, 'news', MIN.news, MAX.news, (raw, at) => {
-      const o =
-        r.obj(raw, at, ['date', 'title', 'copy', 'image'], ['id']) ?? {};
-      return {
-        id: '',
-        date: r.str(o.date, `${at}.date`, T.short),
-        title: r.str(o.title, `${at}.title`, T.title),
-        copy: r.str(o.copy, `${at}.copy`, T.copy, true),
-        image: r.image(o.image, `${at}.image`, FALLBACK_ART.news),
-      };
-    }),
-    root.news,
-    'news',
-    'news'
-  );
-
-  const events = r.withIds(
-    r.list(root.events, 'events', MIN.events, MAX.events, (raw, at) => {
-      const o =
-        r.obj(
-          raw,
-          at,
-          ['day', 'month', 'title', 'subtitle', 'copy', 'image'],
-          ['id']
-        ) ?? {};
-      return {
-        id: '',
-        day: r.str(o.day, `${at}.day`, 8),
-        month: r.str(o.month, `${at}.month`, 8),
-        title: r.str(o.title, `${at}.title`, T.title),
-        subtitle: r.str(o.subtitle, `${at}.subtitle`, T.subtitle),
-        copy: r.str(o.copy, `${at}.copy`, T.copy, true),
-        image: r.image(o.image, `${at}.image`, FALLBACK_ART.events),
-      };
-    }),
-    root.events,
-    'events',
-    'event'
-  );
-
-  const characters = r.withIds(
-    r.list(
-      root.characters,
-      'characters',
-      MIN.characters,
-      MAX.characters,
-      (raw, at) => {
-        const o =
-          r.obj(
-            raw,
-            at,
-            ['symbol', 'title', 'role', 'copy', 'image'],
-            ['id', 'tone', 'playerSlug']
-          ) ?? {};
-        return {
-          id: '',
-          symbol: r.str(o.symbol, `${at}.symbol`, T.short),
-          title: r.str(o.title, `${at}.title`, T.title),
-          role: r.str(o.role, `${at}.role`, T.subtitle),
-          copy: r.str(o.copy, `${at}.copy`, T.copy, true),
-          image: r.image(o.image, `${at}.image`, FALLBACK_ART.characters),
-          ...(o.tone !== undefined && { tone: r.tone(o.tone, `${at}.tone`) }),
-          ...(o.playerSlug !== undefined && {
-            playerSlug: r.str(o.playerSlug, `${at}.playerSlug`, 80),
-          }),
-        };
+  const blockIds = new Set<string>();
+  const rowIds = new Set<string>();
+  const rows = r.list<IPortalRow>(
+    root.rows,
+    'rows',
+    PORTAL_ROWS_MIN,
+    NO_MAX,
+    (rowRaw, at) => {
+      // Past the error cap nothing more is reported: stop doing the work.
+      if (r.errors.length >= MAX_ERRORS) {
+        return { id: '', kind: 'single', blocks: [] };
       }
-    ),
-    root.characters,
-    'characters',
-    'char'
+      const o = r.obj(rowRaw, at, ['id', 'kind', 'blocks']) ?? {};
+      let id = '';
+      if (typeof o.id !== 'string' || !PORTAL_ROW_ID.test(o.id)) {
+        r.fail(`${at}.id`, 'Identificador inválido.');
+      } else {
+        id = o.id;
+        if (rowIds.has(id)) r.fail(`${at}.id`, 'Identificador repetido.');
+        rowIds.add(id);
+      }
+      const kind = o.kind === 'pair' ? 'pair' : 'single';
+      if (o.kind !== 'single' && o.kind !== 'pair') {
+        r.fail(`${at}.kind`, 'Use "single" ou "pair".');
+      }
+      const blocks: IPortalBlock[] = [];
+      if (!Array.isArray(o.blocks)) {
+        r.fail(`${at}.blocks`, 'Precisa ser uma lista.');
+      } else {
+        if (o.blocks.length !== (kind === 'pair' ? 2 : 1)) {
+          r.fail(
+            `${at}.blocks`,
+            kind === 'pair'
+              ? 'Uma linha dupla tem 2 blocos.'
+              : 'Uma linha única tem 1 bloco.'
+          );
+        }
+        o.blocks.forEach((blockRaw, index) => {
+          const blockAt = `${at}.blocks[${index}]`;
+          if (blockRaw === null) {
+            r.fail(blockAt, NULL_BLOCK_MESSAGE);
+            return;
+          }
+          const block = readBlock(r, blockRaw, blockAt, blockIds, sections);
+          if (block) blocks.push(block);
+        });
+      }
+      return { id, kind, blocks };
+    }
   );
 
-  const topics = r.withIds(
-    r.list(root.topics, 'topics', MIN.topics, MAX.topics, (raw, at) => {
-      const o =
-        r.obj(
-          raw,
-          at,
-          [
-            'icon',
-            'category',
-            'label',
-            'title',
-            'author',
-            'copy',
-            'replies',
-            'views',
-            'lastPoster',
-            'lastWhen',
-          ],
-          ['id', 'forumTopicId', 'href']
-        ) ?? {};
-      return {
-        id: '',
-        icon: r.str(o.icon, `${at}.icon`, T.short),
-        category: r.str(o.category, `${at}.category`, T.label),
-        label: r.str(o.label, `${at}.label`, T.label),
-        title: r.str(o.title, `${at}.title`, T.title),
-        author: r.str(o.author, `${at}.author`, T.short * 2),
-        copy: r.str(o.copy, `${at}.copy`, T.copy, true),
-        replies: r.int(o.replies, `${at}.replies`, 1_000_000_000),
-        views: r.int(o.views, `${at}.views`, 1_000_000_000),
-        lastPoster: r.str(o.lastPoster, `${at}.lastPoster`, T.short * 2),
-        lastWhen: r.str(o.lastWhen, `${at}.lastWhen`, T.short),
-        ...(o.forumTopicId !== undefined && {
-          forumTopicId: r.int(o.forumTopicId, `${at}.forumTopicId`, 1e9),
-        }),
-        ...(o.href !== undefined && {
-          href: r.nullableHref(o.href, `${at}.href`),
-        }),
-      };
-    }),
-    root.topics,
-    'topics',
-    'topic'
-  );
-
-  const mapRaw =
-    r.obj(root.map, 'map', ['image', 'eyebrow', 'title', 'items', 'action']) ??
-    {};
   const footerRaw =
     r.obj(root.footer, 'footer', ['image', 'quote', 'communityTitle']) ?? {};
 
@@ -592,53 +832,8 @@ function build(raw: unknown, r: Reader): IPortalContent | null {
     'social'
   );
 
-  const layoutRaw = root.layout;
-  const layout = r.list<IPortalLayoutBlock>(
-    layoutRaw,
-    'layout',
-    0,
-    MAX.layout,
-    (raw, at) => {
-      const o = r.obj(raw, at, ['id', 'type', 'enabled']) ?? {};
-      const type = (PORTAL_BLOCK_TYPES as readonly string[]).includes(
-        o.type as string
-      )
-        ? (o.type as PortalBlockType)
-        : null;
-      if (!type) r.fail(`${at}.type`, 'Tipo de bloco inválido.');
-      if (typeof o.enabled !== 'boolean') {
-        r.fail(`${at}.enabled`, 'Precisa ser verdadeiro ou falso.');
-      }
-      if (typeof o.id !== 'string' || !ITEM_ID.test(o.id)) {
-        r.fail(`${at}.id`, 'Identificador inválido.');
-      }
-      return {
-        id: typeof o.id === 'string' ? o.id : '',
-        type: type ?? 'hero',
-        enabled: o.enabled === true,
-      };
-    }
-  );
-  const layoutIds = new Set<string>();
-  layout.forEach((block, index) => {
-    if (layoutIds.has(block.id)) {
-      r.fail(`layout[${index}].id`, 'Identificador repetido.');
-    }
-    layoutIds.add(block.id);
-  });
-
-  let feeds: IPortalContent['feeds'];
-  if (root.feeds !== undefined) {
-    const f = r.obj(root.feeds, 'feeds', ['characters', 'topics']) ?? {};
-    for (const key of ['characters', 'topics'] as const) {
-      const o = r.obj(f[key], `feeds.${key}`, ['mode']) ?? {};
-      if (o.mode !== 'manual') r.fail(`feeds.${key}.mode`, 'Use "manual".');
-    }
-    feeds = { characters: { mode: 'manual' }, topics: { mode: 'manual' } };
-  }
-
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     logo: r.image(root.logo, 'logo', FALLBACK_ART.logo),
     eyebrow: r.str(root.eyebrow, 'eyebrow', T.short * 2),
     hero: {
@@ -652,36 +847,9 @@ function build(raw: unknown, r: Reader): IPortalContent | null {
         T.heroLine
       ),
     },
-    journeyTitle: r.str(root.journeyTitle, 'journeyTitle', T.title),
-    worldTitle: r.str(root.worldTitle, 'worldTitle', T.title),
-    labels: {
-      steps: r.str(labelsRaw.steps, 'labels.steps', T.label),
-      regions: r.str(labelsRaw.regions, 'labels.regions', T.label),
-      characters: r.str(labelsRaw.characters, 'labels.characters', T.label),
-    },
     nav,
     sections,
-    headings,
-    steps,
-    regions,
-    quests,
-    news,
-    events,
-    characters,
-    topics,
-    map: {
-      image: r.image(mapRaw.image, 'map.image', FALLBACK_ART.map),
-      eyebrow: r.str(mapRaw.eyebrow, 'map.eyebrow', T.short * 2),
-      title: r.str(mapRaw.title, 'map.title', T.title),
-      items: r.strings(
-        mapRaw.items,
-        'map.items',
-        MIN.mapItems,
-        MAX.mapItems,
-        T.label
-      ),
-      action: r.action(mapRaw.action, 'map.action'),
-    },
+    rows,
     footer: {
       image: r.image(footerRaw.image, 'footer.image', FALLBACK_ART.footer),
       quote: r.strings(
@@ -698,26 +866,30 @@ function build(raw: unknown, r: Reader): IPortalContent | null {
       ),
     },
     socials,
-    layout,
-    ...(feeds && { feeds }),
   };
 }
 
-/** Strict gate for everything that is written (draft, publish, restore). */
+/**
+ * Strict gate for everything that is written (draft, publish, restore).
+ * Accepts only schemaVersion 2: a v1 body (an old panel) is refused with a
+ * "reload" message; callers that hold stored v1 data run upgradePortalContent
+ * first.
+ */
 export function validatePortalContent(raw: unknown): PortalValidation {
-  const r = new Reader(false);
-  let size = 0;
-  try {
-    size = JSON.stringify(raw)?.length ?? 0;
-  } catch {
+  const size = measurePortalJson(raw);
+  if (size === null) {
     return { ok: false, errors: [{ path: '', message: 'Conteúdo inválido.' }] };
   }
   if (size > PORTAL_JSON_MAX) {
     return {
       ok: false,
-      errors: [{ path: '', message: 'O conteúdo passa de 200 KB.' }],
+      errors: [{ path: '', message: portalSizeMessage(size) }],
     };
   }
+  const anchors = collectBlockAnchors(
+    isRecord(raw) ? (raw as Record<string, unknown>).rows : undefined
+  );
+  const r = new Reader(false, anchors);
   const content = build(raw, r);
   if (!content || r.errors.length > 0) {
     return { ok: false, errors: r.errors };
@@ -726,14 +898,21 @@ export function validatePortalContent(raw: unknown): PortalValidation {
 }
 
 /**
- * Tolerant read for the public page: an invalid href becomes "not registered"
- * and an invalid image becomes equivalent art. If the structure does not close,
- * the built-in content is served.
+ * Tolerant read for the public page: v1 content is upgraded, unknown blocks
+ * are dropped (rows closed up), an invalid href (including an anchor to a
+ * removed block) becomes "not registered" and an invalid image becomes
+ * equivalent art. If the structure does not close, or no row is left, the
+ * built-in content is served.
  */
 export function sanitizePortalContent(raw: unknown): IPortalContent {
   try {
-    const r = new Reader(true);
-    const content = build(raw, r);
+    const upgraded = upgradePortalContent(raw);
+    if (!isRecord(upgraded)) return PORTAL_CONTENT;
+    const rows = compactRows(upgraded.rows);
+    if (!Array.isArray(rows) || rows.length === 0) return PORTAL_CONTENT;
+    const compact = { ...upgraded, rows };
+    const r = new Reader(true, collectBlockAnchors(rows));
+    const content = build(compact, r);
     if (content && r.errors.length === 0) return content;
   } catch {
     // fall through to the built-in content

@@ -5,26 +5,44 @@
   padding-block: 24px 30px;
 }
 
-.portalPair {
+// A row of the home: one block (--single) or two side by side (--pair).
+.portalHomeRow {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
   gap: 18px;
-  margin-top: 23px;
+}
+
+.portalHomeRow--pair {
+  grid-template-columns: 1fr 1fr;
 
   @include portal-below($portal-bp-sm) {
     grid-template-columns: 1fr;
     gap: 19px;
+  }
+}
+
+.portalHomeRow + .portalHomeRow {
+  margin-top: 23px;
+
+  @include portal-below($portal-bp-sm) {
     margin-top: 19px;
   }
 }
 
-.portalSection {
-  min-width: 0;
+// Two single rows in a row read as one stack (latest posts -> map).
+.portalHomeRow--single + .portalHomeRow--single {
+  margin-top: 18px;
+
+  @include portal-below($portal-bp-sm) {
+    margin-top: 19px;
+  }
 }
 
-// Latest posts and map: stacked, full width.
-.portalPair--last {
-  grid-template-columns: 1fr;
+// Every block is a size container: its variants (_variants.scss) follow the
+// width of the block, not of the screen.
+.portalBlock {
+  min-width: 0;
+  container: portal-block / inline-size;
 }
 
 .portalHeading {

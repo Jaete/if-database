@@ -3,41 +3,50 @@
 import type { IPortalTopic } from '@/db/portal/portal';
 import {
   PORTAL_HOME_COUNTS,
-  PORTAL_LIST_MAX,
-  PORTAL_LIST_MIN,
+  PORTAL_BLOCK_ITEMS,
   PORTAL_TEXT,
 } from '@/lib/portalLimits';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import type { PortalEditorApi } from '../../usePortalEditor';
 import { InfoIcon } from '../../../Icons';
 import ListEditor from '../../../ListEditor';
+import { getIn, portalFieldId } from '../../paths';
+import HeadingFields from '../HeadingFields';
 import { useListSection } from '../useListSection';
 import { useSectionFields } from '../useSectionFields';
 import SectionFormHandles from '../handles';
 
 interface IProps {
   editor: PortalEditorApi;
+  /** Path of the block: `rows.N.blocks.M`. */
+  base: string;
 }
 
 /** Postagens: as últimas do fórum, digitadas à mão. */
-const PostagensFields = ({ editor }: IProps) => {
+const PostagensFields = ({ editor, base }: IProps) => {
   const handles = useCssHandles(SectionFormHandles);
   const f = useSectionFields(editor);
-  const list = useListSection<IPortalTopic>(editor, 'topics', 'topic', () => ({
-    icon: '◇',
-    category: '',
-    label: '',
-    title: '',
-    author: '',
-    copy: '',
-    replies: 0,
-    views: 0,
-    lastPoster: '',
-    lastWhen: '',
-  }));
+  const list = useListSection<IPortalTopic>(
+    editor,
+    `${base}.items`,
+    'topic',
+    () => ({
+      icon: '◇',
+      category: '',
+      label: '',
+      title: '',
+      author: '',
+      copy: '',
+      replies: 0,
+      views: 0,
+      lastPoster: '',
+      lastWhen: '',
+    })
+  );
 
   return (
     <>
+      <HeadingFields editor={editor} base={base} heading />
       <p className={handles.portalEditorFuture}>
         <InfoIcon />
         <span>
@@ -47,20 +56,23 @@ const PostagensFields = ({ editor }: IProps) => {
       </p>
       <ListEditor<IPortalTopic>
         {...list}
-        id="portal-topics"
+        id={`${portalFieldId(base)}-list`}
         heading="Postagens"
         hideHeading
-        min={PORTAL_LIST_MIN.topics}
-        max={PORTAL_LIST_MAX.topics}
+        min={PORTAL_BLOCK_ITEMS.min}
+        max={PORTAL_BLOCK_ITEMS.max}
         homeCount={PORTAL_HOME_COUNTS.topics}
-        seeAllLabel={editor.content!.headings.topics.action}
+        seeAllLabel={
+          (getIn(editor.content, `${base}.heading.action`) as string) ||
+          undefined
+        }
         noun={{ one: 'postagem', many: 'postagens', feminine: true }}
         addLabel="Adicionar postagem"
         itemTitle={(item) => item.title}
         itemSubtitle={(item) => `${item.label} · ${item.author}`}
         itemGlyph={(item) => item.icon}
         renderBody={(_, index) => {
-          const at = (field: string) => `topics.${index}.${field}`;
+          const at = (field: string) => `${base}.items.${index}.${field}`;
           return (
             <div className={handles.portalEditorGrid}>
               {f.full(

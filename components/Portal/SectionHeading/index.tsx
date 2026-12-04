@@ -5,33 +5,48 @@ import { useCssHandles } from '@/hooks/useCssHandles';
 import PortalSectionHeadingHandles from './handles';
 
 interface IProps {
-  icon: string;
+  // DOM id of the title (the block names it in aria-labelledby).
+  id: string;
+  // Icon and "Ver todas" are optional: Guide/Regions in a pair use a bare strip.
+  icon?: string;
   title: string;
-  action: string;
+  action?: string;
   color: 'slate' | 'oxblood' | 'forest';
-  onAction: () => void;
+  onAction?: () => void;
 }
 
-const SectionHeading = ({ icon, title, action, color, onAction }: IProps) => {
+const SectionHeading = ({
+  id,
+  icon,
+  title,
+  action,
+  color,
+  onAction,
+}: IProps) => {
   const handles = useCssHandles(PortalSectionHeadingHandles);
 
   return (
     <div className={handles.portalHeading}>
       <h2
+        id={id}
         className={`${handles.portalHeadingTitle} ${handles.portalHeadingTitle}--${color}`}
       >
-        <span className={handles.portalHeadingIcon} aria-hidden="true">
-          {icon}
-        </span>
+        {icon && (
+          <span className={handles.portalHeadingIcon} aria-hidden="true">
+            {icon}
+          </span>
+        )}
         {title}
       </h2>
-      <button
-        type="button"
-        className={handles.portalHeadingAction}
-        onClick={onAction}
-      >
-        {action}
-      </button>
+      {action && (
+        <button
+          type="button"
+          className={handles.portalHeadingAction}
+          onClick={onAction}
+        >
+          {action}
+        </button>
+      )}
     </div>
   );
 };

@@ -4,6 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import { PORTAL_CONTENT } from '../lib/portalContent';
+import type { IPortalContent, IPortalBlock } from '../db/portal/portal';
 import { validatePortalContent } from '../lib/portalValidate';
 import {
   dialogKeyProblem,
@@ -12,12 +13,30 @@ import {
   nextDialogKey,
   renameKey,
 } from '../components/PortalEditor/listOps';
-import { describePath, labelOfPath } from '../components/PortalEditor/labels';
+import {
+  changedScreens,
+  describePath,
+  diffPortal,
+  labelOfPath,
+} from '../components/PortalEditor/labels';
 import { itemIdOfPath, setIn } from '../components/PortalEditor/paths';
 import {
+  PORTAL_BLOCK_DEFS,
   PORTAL_SECTIONS,
+  blockNames,
+  blockScreen,
+  listBlocks,
+  portalAnchorSuggestions,
+  screenName,
   sectionOfPath,
 } from '../components/PortalEditor/sections';
+import {
+  makeBlank,
+  placeBlock,
+  removeBlock,
+  swapSides,
+} from '../components/PortalEditor/rows';
+import { measurePortalJson, PORTAL_JSON_MAX } from '../lib/portalLimits';
 import {
   checkEditorName,
   editorFailureMessage,
@@ -35,6 +54,19 @@ const test = (name: string, fn: () => void) => {
 };
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
+
+/** The block `id` of a content, narrowed by the caller's `type`. */
+const blockOf = (content: IPortalContent, id: string): IPortalBlock => {
+  const found = listBlocks(content).find((b) => b.block.id === id);
+  assert.ok(found, id);
+  return found.block;
+};
+/** `rows.N.blocks.M` of a block id. */
+const baseOf = (content: IPortalContent, id: string) => {
+  const found = listBlocks(content).find((b) => b.block.id === id);
+  assert.ok(found, id);
+  return `rows.${found.row}.blocks.${found.side}`;
+};
 
 test('newItemId follows the validator id pattern and is not repeated', () => {
   const ids = new Set<string>();
@@ -65,6 +97,23 @@ test('dialogKeyProblem: pattern, length and duplicates', () => {
   assert.equal(dialogKeyProblem('b', 'a', ['a', 'b']), 'taken');
 });
 
+test('dialogKeyProblem refuses block ids, reserved ids and "-titulo"', () => {
+  const blocks = ['guia', 'noticias-2'];
+  assert.equal(dialogKeyProblem('guia', 'a', ['a'], blocks), 'reserved');
+  assert.equal(dialogKeyProblem('noticias-2', 'a', ['a'], blocks), 'reserved');
+  assert.equal(dialogKeyProblem('inicio', 'a', ['a'], blocks), 'reserved');
+  assert.equal(dialogKeyProblem('nav', 'a', ['a'], blocks), 'reserved');
+  assert.equal(dialogKeyProblem('titulo', 'a', ['a'], blocks), 'reserved');
+  assert.equal(
+    dialogKeyProblem('portal-detail-title', 'a', ['a'], blocks),
+    'reserved'
+  );
+  assert.equal(dialogKeyProblem('guia-titulo', 'a', ['a'], blocks), 'reserved');
+  assert.equal(dialogKeyProblem('regras', 'a', ['a'], blocks), null);
+  // Without the block list the old rules apply.
+  assert.equal(dialogKeyProblem('guia', 'a', ['a']), null);
+});
+
 test('renameKey and moveEntry keep the order of the other keys', () => {
   const record = { a: 1, b: 2, c: 3 };
   assert.deepEqual(Object.keys(renameKey(record, 'b', 'z')), ['a', 'z', 'c']);
@@ -75,19 +124,35 @@ test('renameKey and moveEntry keep the order of the other keys', () => {
   assert.deepEqual(record, { a: 1, b: 2, c: 3 });
 });
 
-test('itemIdOfPath finds the id of the item (list or dialog)', () => {
+test('itemIdOfPath finds the id of the item (list, block item or dialog)', () => {
   const content = PORTAL_CONTENT;
-  assert.equal(itemIdOfPath(content, 'steps.1.title'), content.steps[1].id);
+  const steps = blockOf(content, 'guia');
+  const quests = blockOf(content, 'aventuras');
+  assert.ok(steps.type === 'steps' && quests.type === 'quests');
+  assert.equal(itemIdOfPath(content, 'nav.1.label'), content.nav[1].id);
   assert.equal(
-    itemIdOfPath(content, 'quests.0.action.href'),
-    content.quests[0].id
+    itemIdOfPath(content, `${baseOf(content, 'guia')}.items.1.title`),
+    steps.items[1].id
   );
+  assert.equal(
+    itemIdOfPath(
+      content,
+      `${baseOf(content, 'aventuras')}.items.0.action.href`
+    ),
+    quests.items[0].id
+  );
+  // Not the row: a path in the block but outside its items has no item.
+  assert.equal(
+    itemIdOfPath(content, `${baseOf(content, 'aventuras')}.heading.title`),
+    null
+  );
+  assert.equal(itemIdOfPath(content, 'rows.2.blocks.0'), null);
   assert.equal(itemIdOfPath(content, 'sections.regras.title'), 'regras');
   assert.equal(itemIdOfPath(content, 'sections.regras'), 'regras');
   assert.equal(itemIdOfPath(content, 'sections'), null);
   assert.equal(itemIdOfPath(content, 'hero.lines.0'), null);
   assert.equal(itemIdOfPath(content, 'logo'), null);
-  assert.equal(itemIdOfPath(content, 'steps.99.title'), null);
+  assert.equal(itemIdOfPath(content, 'rows.0.blocks.0.items.99.title'), null);
 });
 
 test('describePath names the dialog, the item and the field', () => {
@@ -104,35 +169,105 @@ test('describePath names the dialog, the item and the field', () => {
     describePath('sections.Mau Nome').field,
     'Diálogo Mau Nome · Identificador'
   );
-  assert.equal(labelOfPath('steps[1].action.label'), 'Item 2 · Texto do botão');
-  assert.equal(labelOfPath('headings.agenda.action'), 'Botão “ver todas”');
   assert.equal(labelOfPath('footer.quote.1'), 'Citação 2');
   assert.equal(labelOfPath('socials.0.href'), 'Item 1 · Link');
 });
 
-test('every field the forms edit has a readable name and a section', () => {
-  const c = PORTAL_CONTENT;
-  const paths = [
-    'logo',
-    'eyebrow',
-    'hero.image',
-    'hero.label',
-    'hero.lines.0',
-    'journeyTitle',
-    'worldTitle',
-    'labels.steps',
-    'labels.regions',
-    'labels.characters',
-    ...Object.keys(c.headings).flatMap((key) =>
-      ['icon', 'title', 'action', 'indexTitle'].map(
-        (field) => `headings.${key}.${field}`
-      )
-    ),
-    ...['label', 'icon', 'href', 'section'].map((f) => `nav.0.${f}`),
-    ...['key', 'title', 'copy', 'action.label', 'action.href'].map((f) =>
-      f === 'key' ? 'sections.regras' : `sections.regras.${f}`
-    ),
-    ...[
+test('describePath inside a block: name (ordinal only if the type repeats), item, field', () => {
+  const content = clone(PORTAL_CONTENT);
+  const news = baseOf(content, 'avisos');
+  assert.deepEqual(describePath(`${news}.items[1].title`, content), {
+    section: 'Notícias',
+    item: 2,
+    field: 'Título',
+  });
+  assert.equal(
+    labelOfPath(`${baseOf(content, 'guia')}.items[1].action.label`, content),
+    'Item 2 · Texto do botão'
+  );
+  assert.equal(
+    labelOfPath(`${news}.heading.action`, content),
+    'Botão “ver todas”'
+  );
+  assert.equal(
+    labelOfPath(`${baseOf(content, 'eventos')}.heading.indexTitle`, content),
+    'Título da janela “ver todas”'
+  );
+  assert.equal(
+    labelOfPath(`${baseOf(content, 'mapa')}.items.1`, content),
+    'Itens da lista 2'
+  );
+  assert.equal(
+    labelOfPath(`${baseOf(content, 'mapa')}.action.href`, content),
+    'Link do botão'
+  );
+  // Repeated type: ordinals in reading order.
+  content.rows = placeBlock(
+    content.rows,
+    { block: makeBlank('news', 'noticias') },
+    { kind: 'gap', index: 0 }
+  );
+  assert.equal(
+    describePath(`${baseOf(content, 'noticias')}.items.0.title`, content)
+      .section,
+    'Notícias 1'
+  );
+  assert.equal(
+    describePath(`${baseOf(content, 'avisos')}.items.0.title`, content).section,
+    'Notícias 2'
+  );
+});
+
+test('describePath of rows and empty slots goes to "Organizar a home"', () => {
+  const content = clone(PORTAL_CONTENT);
+  content.rows = removeBlock(content.rows, 'avisos');
+  const path = 'rows[2].blocks[1]';
+  assert.equal(describePath(path, content).section, 'Organizar a home');
+  assert.equal(describePath(path, content).field, 'Linha 3 · direita (vazio)');
+  assert.equal(sectionOfPath(path, content), 'organizar');
+  assert.equal(describePath('rows', content).field, 'Linhas da home');
+});
+
+test('sectionOfPath: rows.N.blocks.M.* goes to bloco:<id>', () => {
+  const content = clone(PORTAL_CONTENT);
+  assert.equal(
+    sectionOfPath(`${baseOf(content, 'avisos')}.items.0.title`, content),
+    'bloco:avisos'
+  );
+  assert.equal(
+    sectionOfPath('rows[0].blocks[0].items[1].action.href', content),
+    'bloco:guia'
+  );
+  assert.equal(sectionOfPath('rows.2.blocks.0', content), 'bloco:aventuras');
+  // The same path follows the block after it moved.
+  content.rows = swapSides(content.rows, 'linha-3');
+  assert.equal(sectionOfPath('rows.2.blocks.0.title', content), 'bloco:avisos');
+  // Without the content, or an index out of range: the arrangement screen.
+  assert.equal(sectionOfPath('rows.0.blocks.0.title'), 'organizar');
+  assert.equal(sectionOfPath('rows.99.blocks.0.title', content), 'organizar');
+  assert.equal(sectionOfPath('rows.0.kind', content), 'organizar');
+  // Fixed sections.
+  assert.equal(sectionOfPath('nav.0.label'), 'menu');
+  assert.equal(sectionOfPath('sections.regras.title'), 'dialogos');
+  assert.equal(sectionOfPath('hero.lines.0'), 'topo');
+  assert.equal(sectionOfPath('footer.quote.0'), 'rodape');
+  assert.equal(sectionOfPath('socials.0.href'), 'rodape');
+  assert.equal(sectionOfPath('headings.quests.title'), null);
+  assert.equal(sectionOfPath('schemaVersion'), null);
+});
+
+test('screenName: block names, arrangement and fixed screens', () => {
+  const content = PORTAL_CONTENT;
+  assert.equal(screenName(blockScreen('guia'), content), 'Guia do jogador');
+  assert.equal(screenName('organizar', content), 'Organizar a home');
+  assert.equal(screenName('menu', content), 'Menu');
+  assert.equal(screenName('bloco:nope', content), 'Bloco');
+});
+
+test('every field of every block type has a readable name and its block', () => {
+  const content = clone(PORTAL_CONTENT);
+  const listFields: Record<string, string[]> = {
+    steps: [
       'symbol',
       'title',
       'subtitle',
@@ -141,21 +276,13 @@ test('every field the forms edit has a readable name and a section', () => {
       'action.href',
       'image',
       'focusY',
-    ].map((f) => `steps.0.${f}`),
-    ...['symbol', 'title', 'subtitle', 'copy', 'image', 'tone'].map(
-      (f) => `regions.0.${f}`
-    ),
-    ...['symbol', 'title', 'status', 'preview', 'copy', 'image'].map(
-      (f) => `quests.0.${f}`
-    ),
-    ...['date', 'title', 'copy', 'image'].map((f) => `news.0.${f}`),
-    ...['day', 'month', 'title', 'subtitle', 'copy', 'image'].map(
-      (f) => `events.0.${f}`
-    ),
-    ...['symbol', 'title', 'role', 'copy', 'image', 'tone'].map(
-      (f) => `characters.0.${f}`
-    ),
-    ...[
+    ],
+    regions: ['symbol', 'title', 'subtitle', 'copy', 'image', 'tone'],
+    quests: ['symbol', 'title', 'status', 'preview', 'copy', 'image'],
+    news: ['date', 'title', 'copy', 'image'],
+    events: ['day', 'month', 'title', 'subtitle', 'copy', 'image'],
+    characters: ['symbol', 'title', 'role', 'copy', 'image', 'tone'],
+    topics: [
       'icon',
       'category',
       'label',
@@ -166,13 +293,81 @@ test('every field the forms edit has a readable name and a section', () => {
       'views',
       'lastPoster',
       'lastWhen',
-    ].map((f) => `topics.0.${f}`),
-    'map.image',
-    'map.eyebrow',
-    'map.title',
-    'map.items.0',
-    'map.action.label',
-    'map.action.href',
+    ],
+  };
+  const blockFields: Record<string, string[]> = {
+    steps: ['title', 'label'],
+    regions: ['title', 'label'],
+    quests: [
+      'heading.icon',
+      'heading.title',
+      'heading.action',
+      'heading.indexTitle',
+    ],
+    news: [
+      'heading.icon',
+      'heading.title',
+      'heading.action',
+      'heading.indexTitle',
+    ],
+    events: [
+      'heading.icon',
+      'heading.title',
+      'heading.action',
+      'heading.indexTitle',
+    ],
+    topics: [
+      'heading.icon',
+      'heading.title',
+      'heading.action',
+      'heading.indexTitle',
+    ],
+    characters: [
+      'heading.icon',
+      'heading.title',
+      'heading.action',
+      'heading.indexTitle',
+      'label',
+    ],
+    map: [
+      'image',
+      'eyebrow',
+      'title',
+      'items.0',
+      'action.label',
+      'action.href',
+    ],
+  };
+  for (const { block, row, side } of listBlocks(content)) {
+    const base = `rows.${row}.blocks.${side}`;
+    const paths = [
+      ...(blockFields[block.type] ?? []).map((f) => `${base}.${f}`),
+      ...(listFields[block.type] ?? []).map((f) => `${base}.items.0.${f}`),
+    ];
+    for (const path of paths) {
+      const described = describePath(path, content);
+      assert.equal(sectionOfPath(path, content), blockScreen(block.id), path);
+      assert.equal(described.section, blockNames(content).get(block.id), path);
+      // A raw path ("heading.title") means the label fell through.
+      assert.ok(
+        !described.field.includes('.'),
+        `${path}: "${described.field}"`
+      );
+    }
+  }
+});
+
+test('every fixed field has a readable name and a section', () => {
+  const paths = [
+    'logo',
+    'eyebrow',
+    'hero.image',
+    'hero.label',
+    'hero.lines.0',
+    ...['label', 'icon', 'href', 'section'].map((f) => `nav.0.${f}`),
+    ...['key', 'title', 'copy', 'action.label', 'action.href'].map((f) =>
+      f === 'key' ? 'sections.regras' : `sections.regras.${f}`
+    ),
     'footer.image',
     'footer.quote',
     'footer.quote.0',
@@ -183,39 +378,212 @@ test('every field the forms edit has a readable name and a section', () => {
     const { section, field } = describePath(path);
     assert.notEqual(sectionOfPath(path), null, `${path}: no section`);
     assert.notEqual(section, 'Conteúdo', `${path}: section name`);
-    // A raw path ("steps.title") means the label fell through.
     assert.ok(!field.includes('.'), `${path}: label "${field}"`);
   }
-  // Each section of the index owns at least one of those paths.
   const owned = new Set(paths.map((p) => sectionOfPath(p)));
   for (const section of PORTAL_SECTIONS) {
     assert.ok(owned.has(section.id), `${section.id}: no path`);
   }
+  assert.deepEqual(
+    PORTAL_SECTIONS.map((s) => s.id),
+    ['topo', 'menu', 'dialogos', 'rodape']
+  );
 });
 
-test('server error paths land on a section (every list)', () => {
-  const broken = clone(PORTAL_CONTENT);
-  let content = broken;
-  for (const key of [
-    'steps',
-    'regions',
-    'quests',
-    'news',
-    'events',
-    'characters',
-    'topics',
-  ] as const) {
-    content = setIn(content, `${key}.0.title`, '');
+test('server error paths land on a screen (every block type, fixed ones)', () => {
+  let content = clone(PORTAL_CONTENT);
+  for (const { block, row, side } of listBlocks(content)) {
+    const base = `rows.${row}.blocks.${side}`;
+    content = setIn(
+      content,
+      block.type === 'map' ? `${base}.title` : `${base}.items.0.title`,
+      ''
+    );
   }
   content = setIn(content, 'socials.0.href', 'nope');
   content = setIn(content, 'sections.regras.title', '');
-  content = setIn(content, 'headings.quests.title', '');
   const result = validatePortalContent(content);
   assert.equal(result.ok, false);
   if (result.ok) return;
+  const screens = new Set<string>();
   for (const error of result.errors) {
-    assert.notEqual(sectionOfPath(error.path), null, error.path);
+    const screen = sectionOfPath(error.path, content);
+    assert.notEqual(screen, null, error.path);
+    screens.add(screen!);
   }
+  for (const { block } of listBlocks(content)) {
+    assert.ok(screens.has(blockScreen(block.id)), block.id);
+  }
+});
+
+test('an empty slot is an error on the arrangement screen', () => {
+  const content = clone(PORTAL_CONTENT);
+  content.rows = removeBlock(content.rows, 'avisos');
+  const result = validatePortalContent(content);
+  assert.equal(result.ok, false);
+  if (result.ok) return;
+  assert.ok(
+    result.errors.some(
+      (e) =>
+        sectionOfPath(e.path, content) === 'organizar' &&
+        /bloco/.test(e.message)
+    ),
+    JSON.stringify(result.errors)
+  );
+});
+
+test('removing the target of a link: "Esse destino não existe mais" (strict)', () => {
+  const content = clone(PORTAL_CONTENT);
+  content.rows = removeBlock(content.rows, 'mundo');
+  const result = validatePortalContent(content);
+  assert.equal(result.ok, false);
+  if (result.ok) return;
+  const broken = result.errors.filter((e) =>
+    /Esse destino não existe mais/.test(e.message)
+  );
+  // nav, the Bestiário dialog and the map button pointed to #mundo.
+  assert.equal(broken.length, 3, JSON.stringify(result.errors));
+  assert.ok(broken.some((e) => e.path.startsWith('nav[3]')));
+  // Each error goes to the screen where it is fixed.
+  assert.deepEqual(
+    new Set(broken.map((e) => sectionOfPath(e.path, content))),
+    new Set(['menu', 'dialogos', 'bloco:mapa'])
+  );
+});
+
+test('portalAnchorSuggestions: start, blocks by name (ordinal), dialogs', () => {
+  const content = clone(PORTAL_CONTENT);
+  content.rows = placeBlock(
+    content.rows,
+    { block: makeBlank('news', 'noticias') },
+    { kind: 'gap', index: 0 }
+  );
+  const suggestions = portalAnchorSuggestions(content);
+  assert.deepEqual(suggestions[0], {
+    value: '#inicio',
+    label: 'Início (#inicio)',
+  });
+  assert.deepEqual(
+    suggestions.find((s) => s.value === '#noticias'),
+    { value: '#noticias', label: 'Notícias 1 (#noticias)' }
+  );
+  assert.equal(
+    suggestions.find((s) => s.value === '#avisos')?.label,
+    'Notícias 2 (#avisos)'
+  );
+  assert.equal(
+    suggestions.find((s) => s.value === '#guia')?.label,
+    'Guia do jogador (#guia)'
+  );
+  assert.ok(suggestions.some((s) => s.value === '#sistema'));
+});
+
+test('PORTAL_BLOCK_DEFS covers the eight types with unique id prefixes', () => {
+  const types = Object.keys(PORTAL_BLOCK_DEFS);
+  assert.equal(types.length, 8);
+  assert.equal(
+    new Set(types.map((t) => PORTAL_BLOCK_DEFS[t as 'map'].idPrefix)).size,
+    8
+  );
+});
+
+// ── Diff and "what changed" (by block id) ─────────────────────────
+
+test('diffPortal: no differences, same labels as the form', () => {
+  assert.deepEqual(diffPortal(PORTAL_CONTENT, clone(PORTAL_CONTENT)), []);
+});
+
+test('diffPortal: a field of a block, matched by id even after moving', () => {
+  const theirs = clone(PORTAL_CONTENT);
+  const mine = clone(PORTAL_CONTENT);
+  mine.rows = swapSides(mine.rows, 'linha-3');
+  const base = baseOf(mine, 'avisos');
+  const edited = setIn(mine, `${base}.items.0.title`, 'Outro título');
+  const rows = diffPortal(theirs, edited);
+  const field = rows.find((r) => r.key.startsWith('avisos:'));
+  assert.ok(field, JSON.stringify(rows.map((r) => r.key)));
+  assert.equal(field.label, 'Notícias › Item 1 · Título');
+  assert.equal(field.mine, 'Outro título');
+  assert.ok(rows.some((r) => r.label === 'Ordem da home'));
+  // No other difference: swapping sides alone is only the order.
+  assert.equal(rows.length, 2);
+});
+
+test('diffPortal: order, block added and block removed', () => {
+  const theirs = clone(PORTAL_CONTENT);
+  const mine = clone(PORTAL_CONTENT);
+  mine.rows = placeBlock(
+    mine.rows,
+    { blockId: 'mapa' },
+    { kind: 'gap', index: 0 }
+  );
+  assert.deepEqual(
+    diffPortal(theirs, mine).map((r) => r.label),
+    ['Ordem da home']
+  );
+  mine.rows = removeBlock(mine.rows, 'forum');
+  mine.rows = placeBlock(
+    mine.rows,
+    { block: makeBlank('news', 'noticias') },
+    { kind: 'gap', index: 1 }
+  );
+  const labels = diffPortal(theirs, mine).map((r) => r.label);
+  assert.ok(labels.includes('Bloco Postagens removido'), labels.join('|'));
+  assert.ok(labels.includes('Bloco Notícias 1 adicionado'), labels.join('|'));
+  assert.ok(labels.includes('Ordem da home'));
+});
+
+test('diffPortal: a fixed field keeps its section name', () => {
+  const mine = setIn(clone(PORTAL_CONTENT), 'nav.0.label', 'Casa');
+  const rows = diffPortal(PORTAL_CONTENT, mine);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].label, 'Menu › Item 1 · Rótulo');
+});
+
+test('changedScreens: by block id, order signal, names', () => {
+  const draft = clone(PORTAL_CONTENT);
+  assert.equal(changedScreens(draft, PORTAL_CONTENT).ids.size, 0);
+  assert.equal(changedScreens(draft, PORTAL_CONTENT).orderChanged, false);
+
+  const edited = setIn(draft, `${baseOf(draft, 'avisos')}.heading.title`, 'X');
+  const a = changedScreens(edited, PORTAL_CONTENT);
+  assert.deepEqual([...a.ids], ['bloco:avisos']);
+  assert.deepEqual(a.names, ['Notícias']);
+  assert.equal(a.orderChanged, false);
+
+  // A swap only changes the order, not the content of the blocks.
+  const swapped = { ...draft, rows: swapSides(draft.rows, 'linha-3') };
+  const b = changedScreens(swapped, PORTAL_CONTENT);
+  assert.equal(b.orderChanged, true);
+  assert.deepEqual([...b.ids], ['organizar']);
+  assert.deepEqual(b.names, ['Ordem da home']);
+
+  // Fixed sections, an added block and a removed one.
+  const c0 = setIn(draft, 'logo', '/portal/hero.webp');
+  const c = {
+    ...c0,
+    rows: removeBlock(
+      placeBlock(
+        c0.rows,
+        { block: makeBlank('news', 'noticias') },
+        { kind: 'gap', index: 0 }
+      ),
+      'forum'
+    ),
+  };
+  const d = changedScreens(c, PORTAL_CONTENT);
+  assert.ok(d.ids.has('topo'));
+  assert.ok(d.ids.has('bloco:noticias'));
+  assert.ok(d.names.includes('Topo e hero'));
+  assert.ok(d.names.includes('Notícias 1 (novo)'), d.names.join('|'));
+  assert.ok(d.names.includes('Postagens (removido)'), d.names.join('|'));
+});
+
+test('the size meter input: the home is far from the limit', () => {
+  const bytes = measurePortalJson(PORTAL_CONTENT);
+  assert.ok(bytes !== null && bytes > 1000);
+  assert.ok(bytes < PORTAL_JSON_MAX * 0.75);
+  assert.equal(measurePortalJson(undefined), 0);
 });
 
 test('checkEditorName: empty, owner, duplicate, free', () => {

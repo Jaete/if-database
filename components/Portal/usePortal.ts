@@ -2,9 +2,12 @@
 
 import { useState } from 'react';
 
-import type { IPortalContent, IPortalDetail } from '@/db/portal/portal';
-import type { IPortalIndexItem, PortalIndexKey } from '@/db/portal/portal';
-import { buildIndex } from '@/lib/portalView';
+import type {
+  IPortalContent,
+  IPortalDetail,
+  IPortalIndexItem,
+} from '@/db/portal/portal';
+import { buildIndex, type PortalHeadedBlock } from '@/lib/portalView';
 
 // What the detail dialog is showing; `list` is set for the "Ver todas" indexes.
 export interface IPortalDialog extends IPortalDetail {
@@ -16,8 +19,8 @@ export function usePortal(content: IPortalContent) {
 
   const openDetail = (entry: IPortalDetail) => setDialog(entry);
 
-  const openIndex = (key: PortalIndexKey) => {
-    const index = buildIndex(content, key);
+  const openIndex = (block: PortalHeadedBlock) => {
+    const index = buildIndex(block);
     setDialog({
       label: content.eyebrow,
       title: index.title,

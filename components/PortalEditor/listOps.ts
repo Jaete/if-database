@@ -1,5 +1,6 @@
 // Pure helpers for the list sections.
 
+import { PORTAL_RESERVED_IDS } from '@/lib/portalLimits';
 import { SECTION_KEY } from '@/lib/portalValidate';
 
 /** Item ids follow the validator's `^[a-z0-9-]{1,64}$`. */
@@ -51,15 +52,27 @@ export function renameKey<T>(
   );
 }
 
-export type DialogKeyProblem = 'invalid' | 'taken' | null;
+export type DialogKeyProblem = 'invalid' | 'taken' | 'reserved' | null;
 
-/** Why `next` cannot be the identifier of the dialog now called `current`. */
+/**
+ * Why `next` cannot be the identifier of the dialog now called `current`.
+ * `blockIds` are the anchors of the home's blocks: a dialog key shares the
+ * `#anchor` namespace with them (and with the ids the page already uses).
+ */
 export function dialogKeyProblem(
   next: string,
   current: string,
-  taken: readonly string[]
+  taken: readonly string[],
+  blockIds: readonly string[] = []
 ): DialogKeyProblem {
   if (!SECTION_KEY.test(next)) return 'invalid';
+  if (
+    blockIds.includes(next) ||
+    (PORTAL_RESERVED_IDS as readonly string[]).includes(next) ||
+    next.endsWith('-titulo')
+  ) {
+    return 'reserved';
+  }
   if (next !== current && taken.includes(next)) return 'taken';
   return null;
 }

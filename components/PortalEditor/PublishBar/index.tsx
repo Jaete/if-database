@@ -3,7 +3,6 @@
 import type { ReactNode } from 'react';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import type { PortalEditorApi, PortalStatusKind } from '../usePortalEditor';
-import { PORTAL_SECTIONS } from '../sections';
 import { formatWhen, joinNames } from '../format';
 import ViewSwitch from '../ViewSwitch';
 import {
@@ -47,9 +46,8 @@ const PublishBar = ({ editor }: IProps) => {
     `${shared.portalEditorButton} ${applyModifiers(shared.portalEditorButton, variant)}`;
 
   const errorCount = editor.errors.length;
-  const fromPublished = PORTAL_SECTIONS.filter((s) =>
-    editor.changedFromPublished.has(s.id)
-  ).map((s) => s.name);
+  const fromPublished = editor.changedFromPublishedNames;
+  const { size } = editor;
 
   let title = '';
   let detail: ReactNode = null;
@@ -67,7 +65,7 @@ const PublishBar = ({ editor }: IProps) => {
     detail = 'Corrija os campos marcados. Nada foi salvo ainda.';
   } else if (status === 'unsaved') {
     title = 'Alterações não salvas';
-    detail = `Em ${joinNames(editor.unsavedSections.map((s) => s.name))}. Ainda só neste navegador.`;
+    detail = `Em ${joinNames(editor.unsavedSections)}. Ainda só neste navegador.`;
   } else if (status === 'draft') {
     title = 'Rascunho salvo, diferente do publicado';
     detail = (
@@ -116,6 +114,13 @@ const PublishBar = ({ editor }: IProps) => {
         <span>
           <b className={handles.portalEditorStatusTitle}>{title}</b>
           <span className={handles.portalEditorStatusText}>{detail}</span>
+          {size.warn && (
+            <span className={handles.portalEditorStatusText}>
+              {' '}
+              · Tamanho da home: {size.kb} de {size.maxKb} KB
+              {size.over ? ' (acima do limite: remova blocos ou itens)' : ''}
+            </span>
+          )}
         </span>
       </div>
       <div className={handles.portalEditorActions}>

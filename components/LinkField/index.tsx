@@ -19,8 +19,8 @@ interface IProps {
   nullable?: boolean;
   /** Deixa passar `#qualquer-seção` (itens do menu que abrem um diálogo). */
   anyHash?: boolean;
-  /** Âncoras sugeridas ao digitar. */
-  suggestions?: readonly string[];
+  /** Âncoras sugeridas ao digitar (com rótulo opcional, ex.: "Notícias 2"). */
+  suggestions?: readonly (string | { value: string; label?: string })[];
   hint?: string;
   /** Erro de validação (local ou do servidor); só aparece depois de tocar. */
   error?: string | null;
@@ -121,9 +121,15 @@ const LinkField = ({
       )}
       {suggestions && (
         <datalist id={listId}>
-          {suggestions.map((anchor) => (
-            <option key={anchor} value={anchor} />
-          ))}
+          {suggestions.map((anchor) =>
+            typeof anchor === 'string' ? (
+              <option key={anchor} value={anchor} />
+            ) : (
+              <option key={anchor.value} value={anchor.value}>
+                {anchor.label}
+              </option>
+            )
+          )}
         </datalist>
       )}
     </FieldFrame>

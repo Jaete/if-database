@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 // never cached. `publish` expires the 'portal' tag.
 const getCachedPortal = unstable_cache(
   () => loadPublishedPortal('main'),
-  ['portal-published-v1'],
+  ['portal-published-v2'],
   { tags: ['portal'], revalidate: 3600 }
 );
 

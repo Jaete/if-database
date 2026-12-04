@@ -1,14 +1,27 @@
 'use client';
 
-import type { KeyboardEvent } from 'react';
+import { useState, type KeyboardEvent } from 'react';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import type { PortalEditorApi } from '../usePortalEditor';
 import {
-  PORTAL_GROUPS,
   PORTAL_SECTIONS,
+  blockNames,
+  blockScreen,
+  listBlocks,
   type PortalScreenId,
 } from '../sections';
-import { AlertIcon, HistoryIcon, UsersIcon } from '../../Icons';
+import { countLinksTo } from '../rows';
+import BlockAdder from '../BlockAdder';
+import ConfirmModal from '../../ConfirmModal';
+import {
+  AlertIcon,
+  ArrowDownIcon,
+  ArrowUpIcon,
+  HistoryIcon,
+  ListIcon,
+  TrashIcon,
+  UsersIcon,
+} from '../../Icons';
 import PortalEditorHandles from '../handles';
 import SectionNavHandles from './handles';
 
@@ -18,11 +31,34 @@ interface IProps {
   variant: 'side' | 'sheet';
 }
 
+/** What the confirmation of "Remover" says: items lost and links left broken. */
+function removalMessage(
+  editor: PortalEditorApi,
+  blockId: string,
+  name = 'Este bloco'
+) {
+  const content = editor.content!;
+  const block = listBlocks(content).find((b) => b.block.id === blockId)?.block;
+  const items =
+    block && 'items' in block ? (block.items as unknown[]).length : 0;
+  const links = countLinksTo(content, blockId);
+  const lost =
+    items > 0 ? ` e ${items === 1 ? 'o 1 item' : `os ${items} itens`}` : '';
+  const broken =
+    links > 0
+      ? ` ${links === 1 ? '1 link aponta' : `${links} links apontam`} para ele e ${links === 1 ? 'ficará' : 'ficarão'} sem destino: será preciso corrigir antes de salvar.`
+      : '';
+  return `${name}${lost} saem da home. Dá para desfazer logo depois.${broken}`;
+}
+
 /** Índice das seções: grupos, contagem, ponto "diferente do publicado" e erros. */
 const SectionNav = ({ editor, variant }: IProps) => {
   const handles = useCssHandles(SectionNavHandles);
   const shared = useCssHandles(PortalEditorHandles);
   const content = editor.content!;
+  const [removing, setRemoving] = useState<string | null>(null);
+  const names = blockNames(content);
+  const blocks = listBlocks(content);
 
   // Setas sobem e descem pelo índice; Tab continua passando por todos.
   const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
@@ -42,6 +78,8 @@ const SectionNav = ({ editor, variant }: IProps) => {
     name: string,
     options: {
       order?: number;
+      /** Short text in the first column (instead of an icon). */
+      text?: string;
       icon?: React.ReactNode;
       count?: number;
       changed?: boolean;
@@ -56,7 +94,7 @@ const SectionNav = ({ editor, variant }: IProps) => {
       onClick={() => editor.selectScreen(id)}
     >
       <span className={handles.portalEditorNavOrder}>
-        {options.icon ?? options.order ?? ''}
+        {options.icon ?? options.text ?? options.order ?? ''}
       </span>
       <span className={handles.portalEditorNavName}>{name}</span>
       <span className={handles.portalEditorNavMeta}>
@@ -85,6 +123,21 @@ const SectionNav = ({ editor, variant }: IProps) => {
     </button>
   );
 
+  const fixedGroup = (title: string, ids: readonly string[]) => (
+    <div className={handles.portalEditorNavGroup}>
+      <p className={handles.portalEditorNavGroupTitle}>
+        <span>{title}</span>
+      </p>
+      {PORTAL_SECTIONS.filter((s) => ids.includes(s.id)).map((section) =>
+        link(section.id, section.name, {
+          count: section.count?.(content),
+          changed: editor.changedFromPublished.has(section.id),
+          errors: editor.errorsBySection.get(section.id),
+        })
+      )}
+    </div>
+  );
+
   return (
     <nav
       className={handles.portalEditorNav}
@@ -92,25 +145,66 @@ const SectionNav = ({ editor, variant }: IProps) => {
       data-variant={variant}
       onKeyDown={handleKeyDown}
     >
-      {PORTAL_GROUPS.map((group) => {
-        const sections = PORTAL_SECTIONS.filter((s) => s.group === group.id);
-        return (
-          <div key={group.id} className={handles.portalEditorNavGroup}>
-            <p className={handles.portalEditorNavGroupTitle}>
-              <span>{group.name}</span>
-              {group.id === 'home' && <span>ordem</span>}
-            </p>
-            {sections.map((section, index) =>
-              link(section.id, section.name, {
-                order: group.id === 'home' ? index + 1 : undefined,
-                count: section.count?.(content),
-                changed: editor.changedFromPublished.has(section.id),
-                errors: editor.errorsBySection.get(section.id),
-              })
-            )}
-          </div>
-        );
-      })}
+      {fixedGroup('Fixos no topo', ['topo', 'menu', 'dialogos'])}
+      <div className={handles.portalEditorNavGroup}>
+        <p className={handles.portalEditorNavGroupTitle}>
+          <span>Home</span>
+          <span>linha</span>
+        </p>
+        {link('organizar', 'Organizar a home', {
+          icon: <ListIcon />,
+          changed: editor.orderChangedFromPublished,
+          errors: editor.errorsBySection.get('organizar'),
+        })}
+        {blocks.map(({ block, row, side }) => {
+          const id = blockScreen(block.id);
+          const name = names.get(block.id) ?? block.id;
+          const pair = content.rows[row].kind === 'pair';
+          return (
+            <div key={block.id} className={handles.portalEditorNavBlock}>
+              {link(id, name, {
+                text: `${row + 1}${pair ? (side === 0 ? 'a' : 'b') : ''}`,
+                changed: editor.changedFromPublished.has(id),
+                errors: editor.errorsBySection.get(id),
+              })}
+              <span className={handles.portalEditorNavTools}>
+                <button
+                  type="button"
+                  className={handles.portalEditorNavTool}
+                  aria-label={`Subir ${name}`}
+                  onClick={() => editor.nudgeBlock(block.id, -1)}
+                >
+                  <ArrowUpIcon />
+                </button>
+                <button
+                  type="button"
+                  className={handles.portalEditorNavTool}
+                  aria-label={`Descer ${name}`}
+                  onClick={() => editor.nudgeBlock(block.id, 1)}
+                >
+                  <ArrowDownIcon />
+                </button>
+                <button
+                  type="button"
+                  className={handles.portalEditorNavTool}
+                  aria-label={`Remover ${name}`}
+                  onClick={() => setRemoving(block.id)}
+                >
+                  <TrashIcon />
+                </button>
+              </span>
+            </div>
+          );
+        })}
+        <BlockAdder
+          id={`portal-nav-add-${variant}`}
+          onAdd={(type) => {
+            const id = editor.addBlock(type);
+            if (id) editor.selectScreen(blockScreen(id));
+          }}
+        />
+      </div>
+      {fixedGroup('Fixos no fim', ['rodape'])}
       <div className={handles.portalEditorNavDivider} aria-hidden="true" />
       {link('historico', 'Histórico', {
         icon: <HistoryIcon />,
@@ -131,6 +225,16 @@ const SectionNav = ({ editor, variant }: IProps) => {
         <span className={handles.portalEditorNavDot} aria-hidden="true" />{' '}
         diferente do publicado
       </p>
+      {removing !== null && (
+        <ConfirmModal
+          isOpen
+          onClose={() => setRemoving(null)}
+          onConfirm={() => editor.removeBlock(removing)}
+          title={`Remover ${names.get(removing) ?? 'bloco'}?`}
+          message={removalMessage(editor, removing, names.get(removing))}
+          confirmLabel="Remover bloco"
+        />
+      )}
     </nav>
   );
 };

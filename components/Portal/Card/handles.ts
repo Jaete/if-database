@@ -2,6 +2,7 @@ const PortalCardHandles = [
   'portalCard',
   'portalCardArt',
   'portalCardSymbol',
+  'portalCardSeal',
   'portalCardDate',
   'portalCardMonth',
   'portalCardCaption',

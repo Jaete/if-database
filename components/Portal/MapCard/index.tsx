@@ -1,6 +1,8 @@
 'use client';
 
-import type { IPortalDetail, IPortalMap } from '@/db/portal/portal';
+import type { CSSProperties } from 'react';
+
+import type { IPortalDetail, IPortalMapBlock } from '@/db/portal/portal';
 
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { resolvePortalHref } from '@/lib/portalView';
@@ -8,19 +10,29 @@ import { resolvePortalHref } from '@/lib/portalView';
 import PortalMapCardHandles from './handles';
 
 interface IProps {
-  map: IPortalMap;
+  block: IPortalMapBlock;
   forumOrigin: string;
   onSelect: (detail: IPortalDetail) => void;
 }
 
-const MapCard = ({ map, forumOrigin, onSelect }: IProps) => {
+const MapCard = ({ block: map, forumOrigin, onSelect }: IProps) => {
   const handles = useCssHandles(PortalMapCardHandles);
   const link = resolvePortalHref(map.action.href, forumOrigin);
 
+  // The art belongs to the block, so it travels with it (not on the page root).
+  const artVars = {
+    '--portal-map': `url(${JSON.stringify(map.image)})`,
+  } as CSSProperties;
+
   return (
-    <aside className={handles.portalMap} aria-labelledby="map-title">
+    <aside
+      id={map.id}
+      className={handles.portalMap}
+      style={artVars}
+      aria-labelledby={`${map.id}-titulo`}
+    >
       <p className={handles.portalMapEyebrow}>{map.eyebrow}</p>
-      <h2 id="map-title" className={handles.portalMapTitle}>
+      <h2 id={`${map.id}-titulo`} className={handles.portalMapTitle}>
         {map.title}
       </h2>
       <ul className={handles.portalMapList}>

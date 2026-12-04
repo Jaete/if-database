@@ -79,15 +79,23 @@ export function diffPaths(a: unknown, b: unknown, path = ''): string[] {
 /**
  * Id of the list item an error path lives in (so the form can open it before
  * focusing the field). Lists carry an `id`; the menu dialogs (`sections`) are a
- * record, whose items are identified by their key.
+ * record, whose items are identified by their key. Inside a block
+ * (`rows.N.blocks.M.items.K.…`) the item is the one of `items`, not the row.
  */
 export function itemIdOfPath(content: unknown, path: string): string | null {
   const parts = path.split('.');
   if (parts[0] === 'sections') return parts.length >= 2 ? parts[1] : null;
-  const index = parts.findIndex((part) => /^\d+$/.test(part));
-  if (index <= 0) return null;
-  const list = getIn(content, parts.slice(0, index).join('.'));
-  const item = Array.isArray(list) ? list[Number(parts[index])] : null;
+  let listEnd: number;
+  if (parts[0] === 'rows') {
+    const items = parts.indexOf('items');
+    listEnd =
+      items >= 0 && /^\d+$/.test(parts[items + 1] ?? '') ? items + 1 : -1;
+  } else {
+    listEnd = parts.findIndex((part) => /^\d+$/.test(part));
+  }
+  if (listEnd <= 0) return null;
+  const list = getIn(content, parts.slice(0, listEnd).join('.'));
+  const item = Array.isArray(list) ? list[Number(parts[listEnd])] : null;
   const id = (item as { id?: unknown } | null)?.id;
   return typeof id === 'string' ? id : null;
 }

@@ -8,11 +8,13 @@ import { useCssHandles } from '@/hooks/useCssHandles';
 import type { PortalEditorApi } from '../../usePortalEditor';
 import {
   dialogKeyProblem,
+  type DialogKeyProblem,
   moveEntry,
   nextDialogKey,
   renameKey,
 } from '../../listOps';
 import { portalFieldId } from '../../paths';
+import { listBlocks } from '../../sections';
 import ListEditor from '../../../ListEditor';
 import TextField from '../../../TextField';
 import { useSectionFields } from '../useSectionFields';
@@ -37,6 +39,7 @@ interface IKeyProps {
 const PROBLEMS = {
   invalid: 'Use só letras minúsculas sem acento, números e hífen (até 32).',
   taken: 'Já existe um diálogo com esse identificador.',
+  reserved: 'Esse nome já é de um bloco da home ou da página. Escolha outro.',
 } as const;
 
 /**
@@ -46,21 +49,22 @@ const PROBLEMS = {
  */
 const KeyField = ({ editor, dialogKey, taken }: IKeyProps) => {
   const [draft, setDraft] = useState(dialogKey);
-  const [problem, setProblem] = useState<'invalid' | 'taken' | null>(null);
+  const [problem, setProblem] = useState<DialogKeyProblem>(null);
+  const blockIds = listBlocks(editor.content!).map(({ block }) => block.id);
   const used = editor.content!.nav.filter(
     (item) => item.section === dialogKey
   ).length;
 
   const commit = (refocus = false) => {
     const next = draft.trim();
-    const found = dialogKeyProblem(next, dialogKey, taken);
+    const found = dialogKeyProblem(next, dialogKey, taken, blockIds);
     setProblem(found);
     if (found || next === dialogKey) return;
     editor.changeRecord<IPortalSection>('sections', (record) =>
       renameKey(record, dialogKey, next)
     );
     // Menu items that opened the old identifier follow the rename.
-    editor.changeList<IPortalNavItem>('nav', (list) =>
+    editor.changeListAt<IPortalNavItem>('nav', (list) =>
       list.map((item) =>
         item.section === dialogKey ? { ...item, section: next } : item
       )
@@ -119,7 +123,10 @@ const DialogosFields = ({ editor }: IProps) => {
     ).length;
 
   const add = () => {
-    const key = nextDialogKey(keys);
+    const key = nextDialogKey([
+      ...keys,
+      ...listBlocks(editor.content!).map(({ block }) => block.id),
+    ]);
     editor.changeRecord<IPortalSection>('sections', (record) => ({
       ...record,
       [key]: { title: '', copy: '', action: { label: '', href: '' } },

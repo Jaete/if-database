@@ -103,6 +103,16 @@
   }
 }
 
+// No Guide under the hero: the banner closes with a brass line instead.
+.portalBanner--plain .portalHero {
+  padding-bottom: 22px;
+  border-bottom: 1px solid $portal-journey-border;
+
+  @include dark {
+    border-bottom-color: $portal-hero-close-dark;
+  }
+}
+
 // Centered title with side rules, shared by "Comece sua jornada" and "Destaques do mundo".
 .portalCenterTitle {
   display: flex;

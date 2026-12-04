@@ -2,17 +2,29 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/app/context/AuthContext';
-import type { IPortalContent } from '@/db/portal/portal';
+import type {
+  IPortalContent,
+  IPortalRow,
+  PortalBlockType,
+} from '@/db/portal/portal';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useThemePreference } from '@/hooks/useThemePreference';
+import {
+  PORTAL_JSON_KB,
+  PORTAL_JSON_MAX,
+  measurePortalJson,
+  portalJsonKb,
+} from '@/lib/portalLimits';
 import { validatePortalContent, type IPortalError } from '@/lib/portalValidate';
 import type { IPortalState } from '@/services/portal.service';
 import { portalCall, type PortalApi } from './api';
-import { CONFIRM_SAVE_DRAFT, NOTICE_MS } from './config';
-import { labelOfPath } from './labels';
+import { CONFIRM_SAVE_DRAFT, NOTICE_MS, UNDO_NOTICE_MS } from './config';
+import { changedScreens, labelOfPath, type IChangedScreens } from './labels';
+import * as rowOps from './rows';
 import { useEditors } from './useEditors';
 import { useRevisions } from './useRevisions';
 import {
+  getIn,
   itemIdOfPath,
   normalizePath,
   portalFieldId,
@@ -20,12 +32,13 @@ import {
   setIn,
 } from './paths';
 import {
-  PORTAL_SECTIONS,
+  blockIdOfScreen,
+  blockNames,
   sectionOfPath,
-  type IPortalSectionDef,
   type PortalScreenId,
-  type PortalSectionId,
 } from './sections';
+
+export type { PortalScreenId } from './sections';
 
 export type PortalAccess = 'ok' | 'anonymous' | 'denied';
 export type PortalPhase =
@@ -40,7 +53,7 @@ export interface IPortalFieldError {
   /** Dotted path (`quests.1.title`). */
   path: string;
   message: string;
-  section: PortalSectionId | null;
+  section: PortalScreenId | null;
   /** "Item 2 · Resumo". */
   label: string;
 }
@@ -48,6 +61,8 @@ export interface IPortalFieldError {
 export interface IPortalNotice {
   kind: 'ok' | 'error';
   text: string;
+  /** Rows before a removal: the toast offers "Desfazer" while it is on screen. */
+  undoRows?: IPortalRow[];
 }
 
 interface IParams {
@@ -65,11 +80,11 @@ const isState = (value: unknown): value is IPortalState =>
   typeof (value as IPortalState).rev === 'number' &&
   typeof (value as IPortalState).draft === 'object';
 
-/** Sections whose content differs between two versions. */
-const changedSections = (a: IPortalContent, b: IPortalContent) =>
-  PORTAL_SECTIONS.filter((section) =>
-    section.keys.some((key) => !sameJson(a[key], b[key]))
-  );
+const NO_CHANGES: IChangedScreens = {
+  ids: new Set(),
+  names: [],
+  orderChanged: false,
+};
 
 const SPLIT_QUERY = '(min-width: 1360px)';
 const MOBILE_QUERY = '(max-width: 749px)';
@@ -94,7 +109,7 @@ export const usePortalEditor = ({
   );
   const [attempt, setAttempt] = useState(0);
 
-  const [screen, setScreen] = useState<PortalScreenId>('topo');
+  const [screenState, setScreen] = useState<PortalScreenId>('topo');
   const [view, setView] = useState<PortalView>('form');
   const [sheet, setSheet] = useState<'nav' | 'more' | null>(null);
   const [dialog, setDialog] = useState<PortalDialog>(null);
@@ -108,6 +123,19 @@ export const usePortalEditor = ({
   >(null);
   const [historyTick, setHistoryTick] = useState(0);
   const [notice, setNotice] = useState<IPortalNotice | null>(null);
+  // Mirror of `content`, updated synchronously by structural operations.
+  const latest = useRef<IPortalContent | null>(content);
+  useEffect(() => {
+    latest.current = content;
+  }, [content]);
+
+  // A block screen whose block is gone (removed, or replaced by a restore)
+  // falls back to the top section instead of showing nothing.
+  const screen: PortalScreenId = (() => {
+    const id = blockIdOfScreen(screenState);
+    if (id === null) return screenState;
+    return content && rowOps.locate(content.rows, id) ? screenState : 'topo';
+  })();
 
   const [previewKey, setPreviewKey] = useState(0);
   const [previewAt, setPreviewAt] = useState<Date | null>(null);
@@ -175,20 +203,31 @@ export const usePortalEditor = ({
   const draftDiffers =
     !!server && !!content && !sameJson(server.draft, server.published);
 
-  const sections = useMemo(() => {
+  // By block id, plus a signal for a changed order of the home.
+  const changes = useMemo(() => {
     if (!content || !server) {
-      return {
-        unsaved: [] as IPortalSectionDef[],
-        fromPublished: new Set<PortalSectionId>(),
-      };
+      return { unsaved: NO_CHANGES, fromPublished: NO_CHANGES };
     }
     return {
-      unsaved: changedSections(content, server.draft),
-      fromPublished: new Set(
-        changedSections(content, server.published).map((s) => s.id)
-      ),
+      unsaved: changedScreens(content, server.draft),
+      fromPublished: changedScreens(content, server.published),
     };
   }, [content, server]);
+
+  // Size of the JSON the server would store (limit: PORTAL_JSON_MAX).
+  const size = useMemo(() => {
+    const bytes = content ? (measurePortalJson(content) ?? 0) : 0;
+    const ratio = bytes / PORTAL_JSON_MAX;
+    return {
+      bytes,
+      kb: portalJsonKb(bytes),
+      maxKb: PORTAL_JSON_KB,
+      ratio,
+      /** Worth showing in the publish bar: above 75% of the limit. */
+      warn: ratio > 0.75,
+      over: bytes > PORTAL_JSON_MAX,
+    };
+  }, [content]);
 
   // Local validation is the same function the server runs, so both agree.
   const errors = useMemo<IPortalFieldError[]>(() => {
@@ -205,8 +244,8 @@ export const usePortalEditor = ({
         {
           path,
           message: error.message,
-          section: sectionOfPath(path),
-          label: path ? labelOfPath(path) : 'Conteúdo',
+          section: sectionOfPath(path, content),
+          label: path ? labelOfPath(path, content) : 'Conteúdo',
         },
       ];
     });
@@ -245,7 +284,7 @@ export const usePortalEditor = ({
     [visibleErrors]
   );
   const errorsBySection = useMemo(() => {
-    const counts = new Map<PortalSectionId, number>();
+    const counts = new Map<PortalScreenId, number>();
     for (const error of visibleErrors) {
       if (error.section) {
         counts.set(error.section, (counts.get(error.section) ?? 0) + 1);
@@ -279,10 +318,13 @@ export const usePortalEditor = ({
     );
   }, []);
 
-  const changeList = useCallback(
-    <T>(key: keyof IPortalContent, change: (list: T[]) => T[]) => {
+  /** Replaces the list at `path` (`nav`, `rows.1.blocks.0.items`...). */
+  const changeListAt = useCallback(
+    <T>(path: string, change: (list: T[]) => T[]) => {
       setContent((prev) =>
-        prev ? { ...prev, [key]: change([...(prev[key] as T[])]) } : prev
+        prev
+          ? setIn(prev, path, change([...((getIn(prev, path) as T[]) ?? [])]))
+          : prev
       );
       setServerErrors([]);
     },
@@ -304,6 +346,129 @@ export const usePortalEditor = ({
     },
     []
   );
+
+  // ── structure of the home (rows and blocks) ───────────────────────
+  /**
+   * Applies a rows operation to the LATEST content (`latest`, updated
+   * synchronously), so two structural operations in the same tick both land.
+   * Remaps the touched paths by block id and drops the server errors, whose
+   * indexes no longer match. Any structural change also drops the "Desfazer"
+   * toast (it would restore a stale layout); `announceRemoval` re-arms it after.
+   * Returns the rows before the change, or null when nothing changed.
+   */
+  const applyRows = (
+    op: (rows: IPortalRow[]) => IPortalRow[]
+  ): IPortalRow[] | null => {
+    const current = latest.current;
+    if (!current) return null;
+    const before = current.rows;
+    const next = op(before);
+    if (next === before) return null;
+    latest.current = { ...current, rows: next };
+    setContent((prev) => (prev ? { ...prev, rows: next } : prev));
+    setTouched((prev) => new Set(rowOps.remapPaths(prev, before, next)));
+    setServerErrors([]);
+    setNotice((prev) => (prev?.undoRows ? null : prev));
+    return before;
+  };
+
+  /** A toast that keeps the rows before a removal and offers "Desfazer". */
+  const announceRemoval = (text: string, before: IPortalRow[]) =>
+    setNotice({ kind: 'ok', text, undoRows: before });
+
+  const addRow = (kind: rowOps.RowKind, at?: number) =>
+    applyRows((rows) => rowOps.addRow(rows, kind, at)) !== null;
+
+  const removeRow = (id: string) => {
+    const before = latest.current?.rows;
+    if (!before) return;
+    const index = before.findIndex((row) => row.id === id);
+    if (!applyRows((rows) => rowOps.removeRow(rows, id))) return;
+    announceRemoval(`Linha ${index + 1} removida.`, before);
+  };
+
+  const moveRow = (id: string, to: number) =>
+    applyRows((rows) => rowOps.moveRow(rows, id, to)) !== null;
+
+  /**
+   * single <-> pair. A pair with two blocks cannot become single: the notice
+   * says to split it (`splitRow`) instead of losing a block.
+   */
+  const setRowKind = (id: string, kind: rowOps.RowKind) => {
+    const rows = latest.current?.rows;
+    if (!rows) return false;
+    if (applyRows((r) => rowOps.setRowKind(r, id, kind)) !== null) return true;
+    const row = rows.find((r) => r.id === id);
+    if (row && row.kind !== kind) {
+      setNotice({
+        kind: 'error',
+        text: 'Essa linha tem dois blocos. Use “Separar em duas linhas”.',
+      });
+    }
+    return false;
+  };
+
+  const splitRow = (id: string) =>
+    applyRows((rows) => rowOps.splitRow(rows, id)) !== null;
+  const swapSides = (id: string) =>
+    applyRows((rows) => rowOps.swapSides(rows, id)) !== null;
+
+  /** A new block of `type`; without `target` it goes in a new row at the end. */
+  const addBlock = (
+    type: PortalBlockType,
+    target?: rowOps.PlaceTarget
+  ): string | null => {
+    const current = latest.current;
+    if (!current) return null;
+    const id = rowOps.nextBlockId(type, rowOps.takenIds(current));
+    const block = rowOps.makeBlank(type, id);
+    const done = applyRows((rows) =>
+      rowOps.placeBlock(
+        rows,
+        { block },
+        target ?? { kind: 'gap', index: rows.length }
+      )
+    );
+    return done ? id : null;
+  };
+
+  /** Moves (or swaps, or pairs) a block already on the home. */
+  const placeBlock = (blockId: string, target: rowOps.PlaceTarget) =>
+    applyRows((rows) => rowOps.placeBlock(rows, { blockId }, target)) !== null;
+
+  const nudgeBlock = (blockId: string, delta: -1 | 1) =>
+    applyRows((rows) => rowOps.nudgeBlock(rows, blockId, delta)) !== null;
+
+  /** Takes a block off the home; the toast offers "Desfazer". */
+  const removeBlock = (blockId: string) => {
+    const current = latest.current;
+    if (!current) return;
+    const name = blockNames(current).get(blockId) ?? 'Bloco';
+    let next: IPortalRow[] = current.rows;
+    const before = applyRows((rows) => {
+      next = rowOps.removeBlock(rows, blockId);
+      return next;
+    });
+    if (!before) return;
+    announceRemoval(
+      next.length < before.length
+        ? `${name} removido. A linha ficou vazia e também saiu.`
+        : `${name} removido.`,
+      before
+    );
+  };
+
+  /**
+   * "Desfazer" of the toast: puts back only what the removal took (the toast is
+   * dropped by any other structural change, so the layout is the one right
+   * after the removal), keeping the text typed meanwhile.
+   */
+  const undo = () => {
+    const snapshot = notice?.undoRows;
+    if (!snapshot) return;
+    setNotice(null);
+    applyRows((rows) => rowOps.restoreSnapshot(snapshot, rows));
+  };
 
   const toggleItem = useCallback((id: string) => {
     setOpenIds((prev) => {
@@ -366,7 +531,10 @@ export const usePortalEditor = ({
   // ── toast ─────────────────────────────────────────────────────────
   useEffect(() => {
     if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(null), NOTICE_MS);
+    const timer = window.setTimeout(
+      () => setNotice(null),
+      notice.undoRows ? UNDO_NOTICE_MS : NOTICE_MS
+    );
     return () => window.clearTimeout(timer);
   }, [notice]);
 
@@ -601,8 +769,14 @@ export const usePortalEditor = ({
     status,
     dirty,
     draftDiffers,
-    unsavedSections: sections.unsaved,
-    changedFromPublished: sections.fromPublished,
+    unsavedSections: changes.unsaved.names,
+    unsavedScreens: changes.unsaved.ids,
+    changedFromPublished: changes.fromPublished.ids,
+    changedFromPublishedNames: changes.fromPublished.names,
+    /** The arrangement of the home differs from the draft / the published. */
+    orderChanged: changes.unsaved.orderChanged,
+    orderChangedFromPublished: changes.fromPublished.orderChanged,
+    size,
     busy,
     canSave,
     canPublish,
@@ -618,8 +792,21 @@ export const usePortalEditor = ({
     errorsBySection,
     // editing
     edit,
-    changeList,
+    changeListAt,
     changeRecord,
+    // home structure
+    addRow,
+    removeRow,
+    moveRow,
+    setRowKind,
+    splitRow,
+    swapSides,
+    addBlock,
+    placeBlock,
+    moveBlock: placeBlock,
+    nudgeBlock,
+    removeBlock,
+    undo,
     openIds,
     toggleItem,
     openItem,

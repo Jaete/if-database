@@ -2,11 +2,7 @@ const PortalHandles = [
   'portal',
   'portalWrap',
   'portalContent',
-  'portalRegions',
-  'portalPair',
-  'portalSection',
-  'portalRows',
-  'portalCards',
+  'portalHomeRow',
   'portalPreview',
 ] as const;
 

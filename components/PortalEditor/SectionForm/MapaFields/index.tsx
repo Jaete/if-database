@@ -17,12 +17,14 @@ import SectionFormHandles from '../handles';
 
 interface IProps {
   editor: PortalEditorApi;
+  /** Path of the block: `rows.N.blocks.M`. */
+  base: string;
 }
 
 const IMAGE_HINT = 'PNG, JPG ou WEBP, até 10 MB. O app converte e reduz.';
 
-/** Mapa: o card do atlas no fim da home. */
-const MapaFields = ({ editor }: IProps) => {
+/** Mapa: o card do atlas, com uma lista curta e um botão. */
+const MapaFields = ({ editor, base }: IProps) => {
   const handles = useCssHandles(SectionFormHandles);
   const { content } = editor;
   const text = (path: string) => (getIn(content, path) as string) ?? '';
@@ -35,61 +37,61 @@ const MapaFields = ({ editor }: IProps) => {
       <div className={handles.portalEditorGrid}>
         {full(
           <UploadImageField
-            id={portalFieldId('map.image')}
+            id={portalFieldId(`${base}.image`)}
             label="Imagem do mapa"
             aspect="landscape"
             hint={IMAGE_HINT}
-            value={text('map.image')}
-            onChange={(value) => editor.edit('map.image', value)}
-            error={editor.errorOf('map.image')}
+            value={text(`${base}.image`)}
+            onChange={(value) => editor.edit(`${base}.image`, value)}
+            error={editor.errorOf(`${base}.image`)}
           />
         )}
         <TextField
-          id={portalFieldId('map.eyebrow')}
+          id={portalFieldId(`${base}.eyebrow`)}
           label="Sobretítulo"
           max={PORTAL_TEXT.short * 2}
-          value={text('map.eyebrow')}
-          onChange={(value) => editor.edit('map.eyebrow', value)}
-          error={editor.errorOf('map.eyebrow')}
+          value={text(`${base}.eyebrow`)}
+          onChange={(value) => editor.edit(`${base}.eyebrow`, value)}
+          error={editor.errorOf(`${base}.eyebrow`)}
         />
         <TextField
-          id={portalFieldId('map.title')}
+          id={portalFieldId(`${base}.title`)}
           label="Título"
           max={PORTAL_TEXT.title}
-          value={text('map.title')}
-          onChange={(value) => editor.edit('map.title', value)}
-          error={editor.errorOf('map.title')}
+          value={text(`${base}.title`)}
+          onChange={(value) => editor.edit(`${base}.title`, value)}
+          error={editor.errorOf(`${base}.title`)}
         />
         {full(
           <LinesField
-            id={portalFieldId('map.items')}
+            id={portalFieldId(`${base}.items`)}
             label="Itens da lista"
-            values={content!.map.items}
+            values={(getIn(content, `${base}.items`) as string[]) ?? []}
             min={PORTAL_LIST_MIN.mapItems}
             max={PORTAL_LIST_MAX.mapItems}
             maxLength={PORTAL_TEXT.label}
             addLabel="Adicionar item"
             lineLabel={(index) => `Item ${index + 1}`}
-            lineError={(index) => editor.errorOf(`map.items.${index}`)}
-            error={editor.errorOf('map.items')}
-            onChange={(next) => editor.edit('map.items', next)}
+            lineError={(index) => editor.errorOf(`${base}.items.${index}`)}
+            error={editor.errorOf(`${base}.items`)}
+            onChange={(next) => editor.edit(`${base}.items`, next)}
           />
         )}
         <TextField
-          id={portalFieldId('map.action.label')}
+          id={portalFieldId(`${base}.action.label`)}
           label="Texto do botão"
           max={PORTAL_TEXT.label}
-          value={text('map.action.label')}
-          onChange={(value) => editor.edit('map.action.label', value)}
-          error={editor.errorOf('map.action.label')}
+          value={text(`${base}.action.label`)}
+          onChange={(value) => editor.edit(`${base}.action.label`, value)}
+          error={editor.errorOf(`${base}.action.label`)}
         />
         <LinkField
-          id={portalFieldId('map.action.href')}
+          id={portalFieldId(`${base}.action.href`)}
           label="Link do botão"
           suggestions={portalAnchorSuggestions(content!)}
-          value={text('map.action.href')}
-          onChange={(value) => editor.edit('map.action.href', value)}
-          error={editor.errorOf('map.action.href')}
+          value={text(`${base}.action.href`)}
+          onChange={(value) => editor.edit(`${base}.action.href`, value)}
+          error={editor.errorOf(`${base}.action.href`)}
         />
       </div>
     </div>

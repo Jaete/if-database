@@ -1,41 +1,34 @@
 'use client';
 
-import type { IPortalContent } from '@/db/portal/portal';
 import type { PortalEditorApi } from '../usePortalEditor';
 import { moveItem, newItemId, removeItem } from '../listOps';
+import { getIn } from '../paths';
 
-type ListKey =
-  | 'steps'
-  | 'regions'
-  | 'quests'
-  | 'news'
-  | 'events'
-  | 'characters'
-  | 'topics'
-  | 'socials';
-
-/** The props every `ListEditor` of a section shares (add, move, remove...). */
+/**
+ * The props every `ListEditor` of a section shares (add, move, remove...).
+ * `path` is the list in the content: `rows.2.blocks.0.items`, `socials`.
+ */
 export const useListSection = <T extends { id: string }>(
   editor: PortalEditorApi,
-  key: ListKey,
+  path: string,
   idPrefix: string,
   blank: () => Omit<T, 'id'>
 ) => {
-  const items = editor.content![key as keyof IPortalContent] as unknown as T[];
+  const items = (getIn(editor.content, path) as T[] | undefined) ?? [];
 
   return {
     items,
     openIds: editor.openIds,
     onToggle: editor.toggleItem,
-    errorCount: (_: T, index: number) => editor.errorsInItem(key, index),
+    errorCount: (_: T, index: number) => editor.errorsInItem(path, index),
     onAdd: () => {
       const item = { id: newItemId(idPrefix), ...blank() } as T;
-      editor.changeList<T>(key, (list) => [...list, item]);
+      editor.changeListAt<T>(path, (list) => [...list, item]);
       editor.openItem(item.id);
     },
     onMove: (index: number, delta: -1 | 1) =>
-      editor.changeList<T>(key, (list) => moveItem(list, index, delta)),
+      editor.changeListAt<T>(path, (list) => moveItem(list, index, delta)),
     onRemove: (index: number) =>
-      editor.changeList<T>(key, (list) => removeItem(list, index)),
+      editor.changeListAt<T>(path, (list) => removeItem(list, index)),
   };
 };

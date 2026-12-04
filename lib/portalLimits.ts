@@ -13,39 +13,31 @@ export const PORTAL_TEXT = {
   short: 40,
 } as const;
 
+// Blocks and rows have no count limit: the cap is the size of the JSON
+// (PORTAL_JSON_MAX). A home has at least PORTAL_ROWS_MIN row.
+export const PORTAL_ROWS_MIN = 1;
+
 export const PORTAL_LIST_MAX = {
   nav: 12,
   socials: 6,
-  steps: 20,
-  regions: 20,
-  quests: 20,
-  news: 20,
-  events: 20,
-  characters: 20,
-  topics: 20,
   mapItems: 8,
   heroLines: 2,
   footerQuote: 4,
   sections: 20,
-  layout: 20,
 } as const;
 
 // Lists whose layout needs at least one entry.
 export const PORTAL_LIST_MIN = {
   nav: 1,
-  steps: 1,
-  regions: 1,
-  quests: 1,
-  news: 1,
-  events: 1,
-  characters: 1,
-  topics: 1,
   mapItems: 1,
   heroLines: 1,
   footerQuote: 1,
 } as const;
 
-// How many items of each list the home shows; the rest only in "Ver todas".
+// Items per list block (steps, regions, quests, news, events, characters, topics).
+export const PORTAL_BLOCK_ITEMS = { min: 1, max: 20 } as const;
+
+// How many items of each list block the home shows; the rest only in "Ver todas".
 export const PORTAL_HOME_COUNTS = {
   steps: 3,
   regions: 4,
@@ -56,17 +48,29 @@ export const PORTAL_HOME_COUNTS = {
   topics: 5,
 } as const;
 
-// The ids that exist in components/Portal (section ids).
-export const PORTAL_ANCHORS = [
-  '#inicio',
-  '#guia',
-  '#mundo',
-  '#aventuras',
-  '#avisos',
-  '#personagens',
-  '#eventos',
-  '#forum',
+export const PORTAL_BLOCK_TYPES = [
+  'steps',
+  'regions',
+  'quests',
+  'news',
+  'characters',
+  'events',
+  'topics',
+  'map',
 ] as const;
+
+// Block ids double as DOM ids and as `#anchor` targets.
+export const PORTAL_BLOCK_ID = /^[a-z][a-z0-9-]{0,31}$/;
+export const PORTAL_ROW_ID = /^[a-z][a-z0-9-]{0,31}$/;
+// Ids the page already uses (the page root, nav, hero title, dialog title).
+export const PORTAL_RESERVED_IDS = [
+  'inicio',
+  'nav',
+  'titulo',
+  'portal-detail-title',
+] as const;
+// Always-valid anchor; block ids are added dynamically.
+export const PORTAL_ROOT_ANCHOR = '#inicio';
 
 // Files in public/portal that may be referenced as art.
 export const PORTAL_ART_FILES = [
@@ -104,22 +108,19 @@ export const PORTAL_TONES = [
   'rust',
 ] as const;
 
-export const PORTAL_BLOCK_TYPES = [
-  'hero',
-  'steps',
-  'regions',
-  'quests',
-  'news',
-  'characters',
-  'events',
-  'topics',
-  'map',
-] as const;
+export const PORTAL_JSON_KB = 200;
 
-export const PORTAL_INDEX_KEYS = [
-  'quests',
-  'news',
-  'roster',
-  'agenda',
-  'topics',
-] as const;
+/** Size in bytes of the JSON the portal would store; null if not serializable. */
+export function measurePortalJson(content: unknown): number | null {
+  try {
+    const json = JSON.stringify(content);
+    return json === undefined ? 0 : new TextEncoder().encode(json).length;
+  } catch {
+    return null;
+  }
+}
+
+export const portalJsonKb = (bytes: number) => Math.ceil(bytes / 1024);
+
+export const portalSizeMessage = (bytes: number) =>
+  `A home passou de ${PORTAL_JSON_KB} KB (agora: ${portalJsonKb(bytes)} KB). Remova blocos ou itens, ou encurte textos.`;

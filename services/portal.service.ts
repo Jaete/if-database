@@ -11,6 +11,7 @@ import User from '../db/users/users';
 import { connectDB } from '../lib/db';
 import { PORTAL_CONTENT } from '../lib/portalContent';
 import { PORTAL_REVISIONS_KEEP } from '../lib/portalLimits';
+import { upgradePortalContent } from '../lib/portalMigrate';
 import {
   sanitizePortalContent,
   validatePortalContent,
@@ -99,8 +100,9 @@ function toState(doc: Doc | null, key: string): IPortalState {
   return {
     key: doc.key,
     rev: doc.rev,
-    draft: doc.draft,
-    published: doc.published,
+    // Stored v1 documents are upgraded in shape only (no validation).
+    draft: upgradePortalContent(doc.draft) as IPortalContent,
+    published: upgradePortalContent(doc.published) as IPortalContent,
     draftUpdatedBy: doc.draftUpdatedBy,
     draftUpdatedAt: iso(doc.draftUpdatedAt),
     publishedBy: doc.publishedBy,
@@ -323,16 +325,18 @@ export async function publishDraft(
     }
     return conflict(key);
   }
-  // Defense in depth: the draft was validated on save, but publish is the
-  // moment it becomes public.
-  strict(current.draft);
+  // The draft was validated on save, but publish is the moment it becomes
+  // public: a stored v1 draft is upgraded and validated here, and what goes
+  // live is the validated copy.
+  const validated = strict(upgradePortalContent(current.draft));
 
   const doc = await Portal.findOneAndUpdate(
     { key, rev: expectedRev },
     [
       {
         $set: {
-          published: '$draft',
+          // $literal: the content must not be read as aggregation expressions.
+          published: { $literal: validated },
           publishedBy: actor.username,
           publishedAt: '$$NOW',
           rev: { $add: ['$rev', 1] },
@@ -412,7 +416,12 @@ export async function restoreRevision(
     // malformed id
   }
   if (!revision) throw new PortalNotFoundError('Revisão não encontrada.');
-  const state = await saveDraft(key, revision.content, expectedRev, actor);
+  const state = await saveDraft(
+    key,
+    upgradePortalContent(revision.content),
+    expectedRev,
+    actor
+  );
   await recordRevision(key, 'restore', actor.username, state.draft, state.rev);
   return state;
 }

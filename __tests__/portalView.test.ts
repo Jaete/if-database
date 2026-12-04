@@ -2,14 +2,36 @@
  * Funções puras do portal (/embed/portal). Roda com `npm run test:portal`.
  */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import type {
+  IPortalContent,
+  IPortalListBlock,
+  IPortalCharactersBlock,
+  IPortalEventsBlock,
+  IPortalNewsBlock,
+  IPortalQuestsBlock,
+  IPortalTopicsBlock,
+} from '../db/portal/portal';
 import { PORTAL_CONTENT } from '../lib/portalContent';
 import {
+  allItems,
   avatarTone,
+  bannerBlock,
   buildIndex,
+  homeItems,
   initials,
   resolvePortalHref,
   topicDetail,
 } from '../lib/portalView';
+
+const blockOf = <T extends IPortalListBlock>(id: string) => {
+  const found = PORTAL_CONTENT.rows
+    .flatMap((r) => r.blocks)
+    .find((b) => b?.id === id);
+  assert.ok(found, id);
+  return found as T;
+};
+const clone = (): IPortalContent => structuredClone(PORTAL_CONTENT);
 
 let failed = 0;
 const test = (name: string, fn: () => void) => {
@@ -47,7 +69,7 @@ test('avatarTone bate com o forum.js (soma de charCodes mod 5)', () => {
 });
 
 test('buildIndex: aventuras, notícias, personagens', () => {
-  const quests = buildIndex(PORTAL_CONTENT, 'quests');
+  const quests = buildIndex(blockOf<IPortalQuestsBlock>('aventuras'));
   assert.equal(quests.title, 'Aventuras em destaque');
   assert.deepEqual(
     quests.items.map((i) => [i.name, i.subtitle]),
@@ -57,11 +79,11 @@ test('buildIndex: aventuras, notícias, personagens', () => {
       ['Caçada ao Bando da Garra Rubra', 'Luvret · Em andamento'],
     ]
   );
-  const news = buildIndex(PORTAL_CONTENT, 'news');
+  const news = buildIndex(blockOf<IPortalNewsBlock>('avisos'));
   assert.equal(news.title, 'Notícias e atualizações');
   assert.equal(news.items[0].subtitle, '14/01/2025');
   assert.equal(news.items[0].name, 'Lançamento do Sistema 2.0');
-  const roster = buildIndex(PORTAL_CONTENT, 'roster');
+  const roster = buildIndex(blockOf<IPortalCharactersBlock>('personagens'));
   assert.equal(roster.title, 'Personagens em foco');
   assert.deepEqual(
     roster.items.map((i) => [i.name, i.subtitle]),
@@ -74,7 +96,7 @@ test('buildIndex: aventuras, notícias, personagens', () => {
 });
 
 test('buildIndex: agenda junta dia e mês', () => {
-  const agenda = buildIndex(PORTAL_CONTENT, 'agenda');
+  const agenda = buildIndex(blockOf<IPortalEventsBlock>('eventos'));
   assert.equal(agenda.title, 'Calendário de eventos');
   assert.deepEqual(
     agenda.items.map((i) => [i.name, i.subtitle]),
@@ -87,7 +109,7 @@ test('buildIndex: agenda junta dia e mês', () => {
 });
 
 test('buildIndex: postagens usam a categoria e não levam "Publicado por"', () => {
-  const topics = buildIndex(PORTAL_CONTENT, 'topics');
+  const topics = buildIndex(blockOf<IPortalTopicsBlock>('forum'));
   assert.equal(topics.title, 'Últimas postagens');
   assert.equal(topics.items.length, 5);
   assert.equal(topics.items[0].subtitle, 'Em jogo');
@@ -97,7 +119,7 @@ test('buildIndex: postagens usam a categoria e não levam "Publicado por"', () =
 });
 
 test('topicDetail acrescenta o autor só no detalhe', () => {
-  const detail = topicDetail(PORTAL_CONTENT.topics[0]);
+  const detail = topicDetail(blockOf<IPortalTopicsBlock>('forum').items[0]);
   assert.equal(detail.label, 'Em jogo');
   assert.ok(
     detail.copy?.endsWith(
@@ -132,6 +154,58 @@ test('resolvePortalHref: âncora, fórum, externo e pendente', () => {
   assert.deepEqual(resolvePortalHref('//evil.example', ''), {
     kind: 'pending',
   });
+});
+
+test('homeItems corta pela contagem do tipo e allItems devolve tudo', () => {
+  const quests = blockOf<IPortalQuestsBlock>('aventuras');
+  const many = {
+    ...quests,
+    items: Array.from({ length: 8 }, (_, i) => ({
+      ...quests.items[0],
+      id: `quest-${i}`,
+    })),
+  };
+  assert.equal(homeItems(many).length, 3);
+  assert.equal(allItems(many).length, 8);
+  assert.equal(homeItems(blockOf<IPortalTopicsBlock>('forum')).length, 5);
+});
+
+test('bannerBlock: Guia só entra no Banner na 1ª linha única', () => {
+  assert.equal(bannerBlock(PORTAL_CONTENT)?.id, 'guia');
+
+  // Guide moved to the second row: ordinary block.
+  const second = clone();
+  second.rows = [second.rows[1], second.rows[0], ...second.rows.slice(2)];
+  assert.equal(bannerBlock(second), null);
+
+  // First row is a pair holding the Guide: ordinary block.
+  const pair = clone();
+  const [guide, regions] = [pair.rows[0].blocks[0], pair.rows[1].blocks[0]];
+  pair.rows = [
+    { id: 'linha-1', kind: 'pair', blocks: [guide, regions] },
+    ...pair.rows.slice(2),
+  ];
+  assert.equal(bannerBlock(pair), null);
+
+  // First row single but not a Guide: no Guide in the banner.
+  const other = clone();
+  other.rows = other.rows.slice(1);
+  assert.equal(bannerBlock(other), null);
+});
+
+test('espaçamento entre linhas: 23px, e 18px só single+single (desktop)', () => {
+  const css = readFileSync('styles/components/portal/_sections.scss', 'utf8');
+  const rule = (selector: string) =>
+    css.slice(css.indexOf(selector)).match(/margin-top: (\d+px)/)?.[1];
+  assert.equal(rule('.portalHomeRow + .portalHomeRow {'), '23px');
+  assert.equal(
+    rule('.portalHomeRow--single + .portalHomeRow--single {'),
+    '18px'
+  );
+  assert.match(
+    css,
+    /\.portalHomeRow--pair \{[^}]*grid-template-columns: 1fr 1fr;/
+  );
 });
 
 if (failed) {

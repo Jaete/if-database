@@ -9,3 +9,6 @@ export const CONFIRM_SAVE_DRAFT = true;
 
 /** How long a toast stays on screen. */
 export const NOTICE_MS = 4000;
+
+/** The toast that offers "Desfazer" stays longer, so there is time to click. */
+export const UNDO_NOTICE_MS = 8000;

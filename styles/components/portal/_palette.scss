@@ -21,6 +21,26 @@ $portal-bp-xs: 360px;
   }
 }
 
+// Container breakpoints: a block adapts to its own width (single row, half of a
+// pair), not to the screen. They sit outside the widths of the default home
+// (1146 / 882 / 368px single; 564 / 432px in a pair).
+$portal-cq-xs: 480px;
+$portal-cq-sm: 600px;
+$portal-cq-md: 720px;
+$portal-cq-lg: 800px;
+
+@mixin portal-block-below($bp) {
+  @container portal-block (max-width: #{$bp - 1px}) {
+    @content;
+  }
+}
+
+@mixin portal-block-from($bp) {
+  @container portal-block (min-width: #{$bp}) {
+    @content;
+  }
+}
+
 // Theme roles (light = base, dark overrides via `@include dark`)
 $portal-ink: #292a25;
 $portal-ink-dark: #e9e1cf;
@@ -102,6 +122,8 @@ $portal-banner-shade-dark:
   );
 $portal-journey-text: #faedda;
 $portal-journey-border: #a4804e;
+// Brass line that closes the hero when no Guide sits under it (dark: dimmer).
+$portal-hero-close-dark: #6e5b3b;
 $portal-journey-title: #eed1a0;
 $portal-chip-text: #f8e8c9;
 $portal-chip-journey-bg: #eedbb5;

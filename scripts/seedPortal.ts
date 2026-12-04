@@ -43,13 +43,13 @@ async function main() {
     return;
   }
   const c = PORTAL_CONTENT;
+  const blocks = c.rows.flatMap((row) => row.blocks);
   console.log(
     `  rascunho = publicado = conteúdo embutido (rev 0, por 'seed'): ` +
-      `${c.nav.length} itens de menu, ${c.steps.length} passos, ` +
-      `${c.regions.length} regiões, ${c.quests.length} aventuras, ` +
-      `${c.news.length} notícias, ${c.events.length} eventos, ` +
-      `${c.characters.length} personagens, ${c.topics.length} tópicos, ` +
-      `${c.socials.length} redes, ${c.layout.length} blocos de layout.`
+      `${c.nav.length} itens de menu, ${c.rows.length} linhas, ` +
+      `${blocks.length} blocos (${blocks
+        .map((b) => `${b?.id}:${b?.items.length}`)
+        .join(', ')}), ${c.socials.length} redes.`
   );
   if (!apply) return;
 

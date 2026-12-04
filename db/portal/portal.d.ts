@@ -6,8 +6,6 @@
 export type PortalTone =
   'oxblood' | 'slate' | 'forest' | 'steel' | 'indigo' | 'rust';
 
-export type PortalIndexKey = 'quests' | 'news' | 'roster' | 'agenda' | 'topics';
-
 export interface IPortalAction {
   label: string;
   href: string;
@@ -126,14 +124,6 @@ export interface IPortalHeading {
   indexTitle: string;
 }
 
-export interface IPortalMap {
-  image: string;
-  eyebrow: string;
-  title: string;
-  items: string[];
-  action: IPortalAction;
-}
-
 export interface IPortalFooter {
   image: string;
   quote: string[];
@@ -141,7 +131,6 @@ export interface IPortalFooter {
 }
 
 export type PortalBlockType =
-  | 'hero'
   | 'steps'
   | 'regions'
   | 'quests'
@@ -151,37 +140,108 @@ export type PortalBlockType =
   | 'topics'
   | 'map';
 
-// Prepared for future configurable sections; the render does not read it yet.
-export interface IPortalLayoutBlock {
+// Only manual lists exist today; `source` leaves room for automatic feeds.
+export interface IPortalBlockSource {
+  mode: 'manual';
+}
+
+export interface IPortalStepsBlock {
   id: string;
-  type: PortalBlockType;
-  enabled: boolean;
+  type: 'steps';
+  source: IPortalBlockSource;
+  title: string;
+  label: string;
+  items: IPortalStep[];
+}
+
+export interface IPortalRegionsBlock {
+  id: string;
+  type: 'regions';
+  source: IPortalBlockSource;
+  title: string;
+  label: string;
+  items: IPortalRegion[];
+}
+
+export interface IPortalQuestsBlock {
+  id: string;
+  type: 'quests';
+  source: IPortalBlockSource;
+  heading: IPortalHeading;
+  items: IPortalQuest[];
+}
+
+export interface IPortalNewsBlock {
+  id: string;
+  type: 'news';
+  source: IPortalBlockSource;
+  heading: IPortalHeading;
+  items: IPortalNews[];
+}
+
+export interface IPortalEventsBlock {
+  id: string;
+  type: 'events';
+  source: IPortalBlockSource;
+  heading: IPortalHeading;
+  items: IPortalEvent[];
+}
+
+export interface IPortalTopicsBlock {
+  id: string;
+  type: 'topics';
+  source: IPortalBlockSource;
+  heading: IPortalHeading;
+  items: IPortalTopic[];
+}
+
+export interface IPortalCharactersBlock {
+  id: string;
+  type: 'characters';
+  source: IPortalBlockSource;
+  heading: IPortalHeading;
+  label: string;
+  items: IPortalCharacter[];
+}
+
+export interface IPortalMapBlock {
+  id: string;
+  type: 'map';
+  image: string;
+  eyebrow: string;
+  title: string;
+  items: string[];
+  action: IPortalAction;
+}
+
+export type IPortalListBlock =
+  | IPortalStepsBlock
+  | IPortalRegionsBlock
+  | IPortalQuestsBlock
+  | IPortalNewsBlock
+  | IPortalEventsBlock
+  | IPortalTopicsBlock
+  | IPortalCharactersBlock;
+
+export type IPortalBlock = IPortalListBlock | IPortalMapBlock;
+
+export interface IPortalRow {
+  id: string;
+  kind: 'single' | 'pair';
+  // single = 1 block, pair = 2; null only in the editor state (an empty slot).
+  blocks: (IPortalBlock | null)[];
 }
 
 export interface IPortalContent {
-  schemaVersion: 1;
+  schemaVersion: 2;
   logo: string;
   eyebrow: string;
   hero: { image: string; label: string; lines: string[] };
-  journeyTitle: string;
-  worldTitle: string;
-  labels: { steps: string; regions: string; characters: string };
   nav: IPortalNavItem[];
   sections: Record<string, IPortalSection>;
-  headings: Record<PortalIndexKey, IPortalHeading>;
-  steps: IPortalStep[];
-  regions: IPortalRegion[];
-  quests: IPortalQuest[];
-  news: IPortalNews[];
-  events: IPortalEvent[];
-  characters: IPortalCharacter[];
-  topics: IPortalTopic[];
-  map: IPortalMap;
+  rows: IPortalRow[];
   footer: IPortalFooter;
   socials: IPortalSocial[];
-  layout: IPortalLayoutBlock[];
-  // Reserved (automatic feeds); nothing reads it yet.
-  feeds?: { characters: { mode: 'manual' }; topics: { mode: 'manual' } };
 }
 
 // What the detail dialog shows.

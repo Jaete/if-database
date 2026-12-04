@@ -1,33 +1,31 @@
-import type { IPortalContent } from '@/db/portal/portal';
-import { PORTAL_ANCHORS, PORTAL_HOME_COUNTS } from '@/lib/portalLimits';
+import type {
+  IPortalBlock,
+  IPortalContent,
+  PortalBlockType,
+} from '@/db/portal/portal';
+import { newItemId } from './listOps';
 import { normalizePath } from './paths';
 
-// The index of the editor. Adding a section here (plus its form in
-// SectionForm) is all a new section needs: state, counts, dots and error
-// badges are driven by `keys`.
+// The index of the editor. The fixed screens (top, menu, dialogs, footer) are
+// listed here; the home is a list of blocks read from `content.rows`, so every
+// block is a screen of its own (`bloco:<id>`).
 
-export type PortalSectionId =
-  | 'topo'
-  | 'menu'
-  | 'dialogos'
-  | 'guia'
-  | 'regioes'
-  | 'aventuras'
-  | 'noticias'
-  | 'personagens'
-  | 'eventos'
-  | 'postagens'
-  | 'mapa'
-  | 'rodape'
-  | 'titulos';
+export type PortalFixedId = 'topo' | 'menu' | 'dialogos' | 'rodape';
+export type PortalSectionId = PortalFixedId;
 
-/** What the main area can show: a section or one of the two other screens. */
-export type PortalScreenId = PortalSectionId | 'historico' | 'editores';
+export type PortalBlockScreen = `bloco:${string}`;
 
-export type PortalGroupId = 'top' | 'home' | 'end' | 'all';
+/**
+ * What the main area can show: a fixed section, one block, the arrangement of
+ * the home (`organizar`: rows and empty slots) or one of the two other screens.
+ */
+export type PortalScreenId =
+  PortalFixedId | 'organizar' | 'historico' | 'editores' | PortalBlockScreen;
+
+export type PortalGroupId = 'top' | 'end';
 
 export interface IPortalSectionDef {
-  id: PortalSectionId;
+  id: PortalFixedId;
   group: PortalGroupId;
   name: string;
   description: string;
@@ -35,15 +33,11 @@ export interface IPortalSectionDef {
   keys: readonly (keyof IPortalContent)[];
   /** Number shown in the index (list length), when the section is a list. */
   count?: (content: IPortalContent) => number;
-  /** How many items the home shows (lists that are cut). */
-  homeCount?: number;
 }
 
 export const PORTAL_GROUPS: readonly { id: PortalGroupId; name: string }[] = [
   { id: 'top', name: 'Fixos no topo' },
-  { id: 'home', name: 'Blocos da home' },
   { id: 'end', name: 'Fixos no fim' },
-  { id: 'all', name: 'Em toda a página' },
 ];
 
 export const PORTAL_SECTIONS: readonly IPortalSectionDef[] = [
@@ -72,76 +66,6 @@ export const PORTAL_SECTIONS: readonly IPortalSectionDef[] = [
     count: (c) => Object.keys(c.sections).length,
   },
   {
-    id: 'guia',
-    group: 'home',
-    name: 'Guia do jogador',
-    description: 'Os passos ao lado do hero, abaixo de “Comece sua jornada”.',
-    keys: ['steps'],
-    count: (c) => c.steps.length,
-    homeCount: PORTAL_HOME_COUNTS.steps,
-  },
-  {
-    id: 'regioes',
-    group: 'home',
-    name: 'Regiões',
-    description: 'Cards de “Destaques do mundo”.',
-    keys: ['regions'],
-    count: (c) => c.regions.length,
-    homeCount: PORTAL_HOME_COUNTS.regions,
-  },
-  {
-    id: 'aventuras',
-    group: 'home',
-    name: 'Aventuras',
-    description: 'Mural de aventuras em destaque.',
-    keys: ['quests'],
-    count: (c) => c.quests.length,
-    homeCount: PORTAL_HOME_COUNTS.quests,
-  },
-  {
-    id: 'noticias',
-    group: 'home',
-    name: 'Notícias',
-    description: 'Notícias e atualizações, da mais nova para a mais antiga.',
-    keys: ['news'],
-    count: (c) => c.news.length,
-    homeCount: PORTAL_HOME_COUNTS.news,
-  },
-  {
-    id: 'personagens',
-    group: 'home',
-    name: 'Personagens',
-    description: 'Personagens em foco.',
-    keys: ['characters'],
-    count: (c) => c.characters.length,
-    homeCount: PORTAL_HOME_COUNTS.characters,
-  },
-  {
-    id: 'eventos',
-    group: 'home',
-    name: 'Eventos',
-    description: 'Próximos eventos, em ordem de data.',
-    keys: ['events'],
-    count: (c) => c.events.length,
-    homeCount: PORTAL_HOME_COUNTS.events,
-  },
-  {
-    id: 'postagens',
-    group: 'home',
-    name: 'Postagens',
-    description: 'Últimas postagens do fórum, digitadas à mão.',
-    keys: ['topics'],
-    count: (c) => c.topics.length,
-    homeCount: PORTAL_HOME_COUNTS.topics,
-  },
-  {
-    id: 'mapa',
-    group: 'home',
-    name: 'Mapa',
-    description: 'O card do atlas no fim da home.',
-    keys: ['map'],
-  },
-  {
     id: 'rodape',
     group: 'end',
     name: 'Rodapé e redes',
@@ -149,33 +73,355 @@ export const PORTAL_SECTIONS: readonly IPortalSectionDef[] = [
     keys: ['footer', 'socials'],
     count: (c) => c.socials.length,
   },
-  {
-    id: 'titulos',
-    group: 'all',
-    name: 'Títulos das seções',
-    description:
-      'Títulos, botões “Ver todas” e rótulos que aparecem em vários blocos.',
-    keys: ['journeyTitle', 'worldTitle', 'labels', 'headings'],
-  },
 ];
 
-export const sectionById = (id: PortalSectionId): IPortalSectionDef =>
+export const sectionById = (id: PortalFixedId): IPortalSectionDef =>
   PORTAL_SECTIONS.find((section) => section.id === id)!;
 
-const SECTION_OF_KEY = new Map<string, PortalSectionId>(
+const SECTION_OF_KEY = new Map<string, PortalFixedId>(
   PORTAL_SECTIONS.flatMap((section) =>
     section.keys.map((key) => [key as string, section.id] as const)
   )
 );
 
-/** The section a validation path belongs to (null: nothing in the index). */
-export const sectionOfPath = (path: string): PortalSectionId | null =>
-  SECTION_OF_KEY.get(normalizePath(path).split('.')[0]) ?? null;
+// ── Block types ───────────────────────────────────────────────────
 
-/** Anchors the links can point to: the home's, plus the menu dialogs. */
+type BlockOf<T extends PortalBlockType> = Extract<IPortalBlock, { type: T }>;
+type ItemOf<T extends PortalBlockType> =
+  BlockOf<T> extends {
+    items: (infer I)[];
+  }
+    ? I
+    : never;
+/** A block without its identity: what the "blank" of each type produces. */
+type BlankBlock<T extends PortalBlockType> = Omit<BlockOf<T>, 'id' | 'type'>;
+
+export interface IBlockDef<T extends PortalBlockType> {
+  /** Name shown in the index and in error links. */
+  name: string;
+  description: string;
+  /** Base of the block id (`aventuras`, `aventuras-2`...). */
+  idPrefix: string;
+  /** A block with one empty item and the default titles of the type. */
+  blank: () => BlankBlock<T>;
+  /** One empty item (lists only; the map has plain-text lines). */
+  blankItem?: () => Omit<ItemOf<T>, 'id'>;
+}
+
+const manual = { mode: 'manual' } as const;
+
+export const PORTAL_BLOCK_DEFS: { [T in PortalBlockType]: IBlockDef<T> } = {
+  steps: {
+    name: 'Guia do jogador',
+    description: 'Os passos para quem chega. Com o Guia no alto, fica no hero.',
+    idPrefix: 'guia',
+    blankItem: () => ({
+      symbol: '◇',
+      title: '',
+      subtitle: '',
+      copy: '',
+      action: { label: '', href: '' },
+      image: '',
+    }),
+    blank: () => ({
+      source: manual,
+      title: 'Comece sua jornada',
+      label: 'Guia do jogador',
+      items: [
+        {
+          id: newItemId('step'),
+          ...PORTAL_BLOCK_DEFS.steps.blankItem!(),
+        },
+      ],
+    }),
+  },
+  regions: {
+    name: 'Regiões',
+    description: 'Cards de “Destaques do mundo”.',
+    idPrefix: 'mundo',
+    blankItem: () => ({
+      symbol: '◇',
+      title: '',
+      subtitle: '',
+      copy: '',
+      image: '',
+      tone: 'slate',
+    }),
+    blank: () => ({
+      source: manual,
+      title: 'Destaques do mundo',
+      label: 'Destaques do mundo',
+      items: [
+        {
+          id: newItemId('region'),
+          ...PORTAL_BLOCK_DEFS.regions.blankItem!(),
+        },
+      ],
+    }),
+  },
+  quests: {
+    name: 'Aventuras',
+    description: 'Mural de aventuras em destaque.',
+    idPrefix: 'aventuras',
+    blankItem: () => ({
+      symbol: '⚔',
+      title: '',
+      status: '',
+      copy: '',
+      preview: '',
+      image: '',
+    }),
+    blank: () => ({
+      source: manual,
+      heading: {
+        icon: '⚔︎',
+        title: 'Aventuras em destaque',
+        action: 'Ver todas',
+        indexTitle: 'Aventuras em destaque',
+      },
+      items: [
+        { id: newItemId('quest'), ...PORTAL_BLOCK_DEFS.quests.blankItem!() },
+      ],
+    }),
+  },
+  news: {
+    name: 'Notícias',
+    description: 'Notícias e atualizações, da mais nova para a mais antiga.',
+    idPrefix: 'noticias',
+    blankItem: () => ({ date: '', title: '', copy: '', image: '' }),
+    blank: () => ({
+      source: manual,
+      heading: {
+        icon: '▤',
+        title: 'Notícias e atualizações',
+        action: 'Ver avisos',
+        indexTitle: 'Notícias e atualizações',
+      },
+      items: [
+        { id: newItemId('news'), ...PORTAL_BLOCK_DEFS.news.blankItem!() },
+      ],
+    }),
+  },
+  characters: {
+    name: 'Personagens',
+    description: 'Personagens em foco.',
+    idPrefix: 'personagens',
+    blankItem: () => ({
+      symbol: '◇',
+      title: '',
+      role: '',
+      copy: '',
+      image: '',
+    }),
+    blank: () => ({
+      source: manual,
+      heading: {
+        icon: '♙',
+        title: 'Personagens em foco',
+        action: 'Ver mais',
+        indexTitle: 'Personagens em foco',
+      },
+      label: 'Personagens em foco',
+      items: [
+        {
+          id: newItemId('char'),
+          ...PORTAL_BLOCK_DEFS.characters.blankItem!(),
+        },
+      ],
+    }),
+  },
+  events: {
+    name: 'Eventos',
+    description: 'Próximos eventos, em ordem de data.',
+    idPrefix: 'eventos',
+    blankItem: () => ({
+      day: '',
+      month: 'JAN',
+      title: '',
+      subtitle: '',
+      copy: '',
+      image: '',
+    }),
+    blank: () => ({
+      source: manual,
+      heading: {
+        icon: '▦',
+        title: 'Próximos eventos',
+        action: 'Ver calendário',
+        indexTitle: 'Calendário de eventos',
+      },
+      items: [
+        { id: newItemId('event'), ...PORTAL_BLOCK_DEFS.events.blankItem!() },
+      ],
+    }),
+  },
+  topics: {
+    name: 'Postagens',
+    description: 'Últimas postagens do fórum, digitadas à mão.',
+    idPrefix: 'postagens',
+    blankItem: () => ({
+      icon: '◇',
+      category: '',
+      label: '',
+      title: '',
+      author: '',
+      copy: '',
+      replies: 0,
+      views: 0,
+      lastPoster: '',
+      lastWhen: '',
+    }),
+    blank: () => ({
+      source: manual,
+      heading: {
+        icon: '◈',
+        title: 'Últimas postagens',
+        action: 'Ver mensagens',
+        indexTitle: 'Últimas postagens',
+      },
+      items: [
+        { id: newItemId('topic'), ...PORTAL_BLOCK_DEFS.topics.blankItem!() },
+      ],
+    }),
+  },
+  map: {
+    name: 'Mapa',
+    description: 'O card do atlas, com uma lista curta e um botão.',
+    idPrefix: 'mapa',
+    blank: () => ({
+      image: '',
+      eyebrow: '',
+      title: 'Mapa',
+      items: [''],
+      action: { label: '', href: '' },
+    }),
+  },
+};
+
+export const isBlockType = (value: unknown): value is PortalBlockType =>
+  typeof value === 'string' && Object.hasOwn(PORTAL_BLOCK_DEFS, value);
+
+// ── Reading the blocks of a content ───────────────────────────────
+
+export interface IListedBlock {
+  block: IPortalBlock;
+  rowId: string;
+  /** Index of the row. */
+  row: number;
+  /** 0 = left (or the only block), 1 = right. */
+  side: 0 | 1;
+}
+
+/** Blocks in reading order (row, then side); empty slots are skipped. */
+export function listBlocks(content: IPortalContent): IListedBlock[] {
+  return content.rows.flatMap((row, rowIndex) =>
+    row.blocks.flatMap((block, side) =>
+      block
+        ? [{ block, rowId: row.id, row: rowIndex, side: side as 0 | 1 }]
+        : []
+    )
+  );
+}
+
+/**
+ * Readable name of every block: the type name, plus an ordinal (in reading
+ * order) only when the type appears more than once.
+ */
+export function blockNames(content: IPortalContent): Map<string, string> {
+  const listed = listBlocks(content);
+  const total = new Map<string, number>();
+  for (const { block } of listed) {
+    total.set(block.type, (total.get(block.type) ?? 0) + 1);
+  }
+  const seen = new Map<string, number>();
+  const names = new Map<string, string>();
+  for (const { block } of listed) {
+    const n = (seen.get(block.type) ?? 0) + 1;
+    seen.set(block.type, n);
+    const base = PORTAL_BLOCK_DEFS[block.type].name;
+    names.set(
+      block.id,
+      (total.get(block.type) ?? 0) > 1 ? `${base} ${n}` : base
+    );
+  }
+  return names;
+}
+
+export const blockScreen = (id: string): PortalBlockScreen => `bloco:${id}`;
+
+export const blockIdOfScreen = (screen: string): string | null =>
+  screen.startsWith('bloco:') ? screen.slice('bloco:'.length) : null;
+
+// ── Paths ─────────────────────────────────────────────────────────
+
+const BLOCK_PATH = /^rows\.(\d+)\.blocks\.(\d+)(?:\.(.*))?$/;
+
+/** `rows.2.blocks.1.items.0.title` -> its parts, or null for any other path. */
+export function parseBlockPath(
+  path: string
+): { row: number; side: number; rest: string } | null {
+  const match = BLOCK_PATH.exec(normalizePath(path));
+  return match
+    ? { row: Number(match[1]), side: Number(match[2]), rest: match[3] ?? '' }
+    : null;
+}
+
+/**
+ * The screen a validation path belongs to (null: nothing in the index). A path
+ * in a block goes to `bloco:<id>`; an empty slot or a row (no block to open)
+ * goes to the arrangement screen.
+ */
+export function sectionOfPath(
+  path: string,
+  content?: IPortalContent | null
+): PortalScreenId | null {
+  const normalized = normalizePath(path);
+  const head = normalized.split('.')[0];
+  if (head === 'rows') {
+    const parsed = parseBlockPath(normalized);
+    const block = parsed
+      ? content?.rows[parsed.row]?.blocks[parsed.side]
+      : undefined;
+    return block ? blockScreen(block.id) : 'organizar';
+  }
+  return SECTION_OF_KEY.get(head) ?? null;
+}
+
+/** Name of the screen (index entry, error link). */
+export function screenName(
+  screen: PortalScreenId,
+  content?: IPortalContent | null
+): string {
+  const id = blockIdOfScreen(screen);
+  if (id !== null) return (content && blockNames(content).get(id)) || 'Bloco';
+  if (screen === 'organizar') return 'Organizar a home';
+  if (screen === 'historico') return 'Histórico';
+  if (screen === 'editores') return 'Editores';
+  return sectionById(screen as PortalFixedId).name;
+}
+
+export interface IAnchorSuggestion {
+  value: string;
+  label: string;
+}
+
+/**
+ * Anchors the links can point to: the top of the page, every block ("Notícias
+ * 2 (#noticias-2)") and, when a nav item may open a dialog, the dialogs.
+ */
 export const portalAnchorSuggestions = (
   content: IPortalContent
-): readonly string[] => [
-  ...PORTAL_ANCHORS,
-  ...Object.keys(content.sections).map((key) => `#${key}`),
-];
+): readonly IAnchorSuggestion[] => {
+  const names = blockNames(content);
+  return [
+    { value: '#inicio', label: 'Início (#inicio)' },
+    ...listBlocks(content).map(({ block }) => ({
+      value: `#${block.id}`,
+      label: `${names.get(block.id)} (#${block.id})`,
+    })),
+    ...Object.entries(content.sections).map(([key, section]) => ({
+      value: `#${key}`,
+      label: `${section.title || key} (#${key})`,
+    })),
+  ];
+};
