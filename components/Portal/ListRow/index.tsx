@@ -16,6 +16,8 @@ interface IProps {
   symbol?: string;
   status?: string;
   time?: string;
+  // When set, the row is a plain link (no dialog).
+  link?: { href: string; target?: string; rel?: string };
   onSelect: () => void;
 }
 
@@ -27,16 +29,14 @@ const ListRow = ({
   symbol,
   status,
   time,
+  link,
   onSelect,
 }: IProps) => {
   const handles = useCssHandles(PortalListRowHandles);
 
-  return (
-    <button
-      type="button"
-      className={`${handles.portalRow} ${handles.portalRow}--${variant}`}
-      onClick={onSelect}
-    >
+  const className = `${handles.portalRow} ${handles.portalRow}--${variant}`;
+  const content = (
+    <>
       {thumb && (
         <span
           className={handles.portalRowThumb}
@@ -56,6 +56,25 @@ const ListRow = ({
         <small className={handles.portalRowSummary}>{summary}</small>
       </span>
       {time && <time className={handles.portalRowTime}>{time}</time>}
+    </>
+  );
+
+  if (link) {
+    return (
+      <a
+        className={className}
+        href={link.href}
+        target={link.target}
+        rel={link.rel}
+      >
+        {content}
+      </a>
+    );
+  }
+
+  return (
+    <button type="button" className={className} onClick={onSelect}>
+      {content}
     </button>
   );
 };

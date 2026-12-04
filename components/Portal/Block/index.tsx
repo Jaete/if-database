@@ -5,7 +5,7 @@ import type { IPortalBlock, IPortalDetail } from '@/db/portal/portal';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { PORTAL_SHORTCUTS } from '@/lib/portalFeeds';
 import {
-  forumTopicAction,
+  topicRowLink,
   homeItems,
   topicDetail,
   resolvePortalHref,
@@ -146,12 +146,12 @@ const Block = ({
               thumb={quest.image}
               symbol={quest.symbol}
               status={quest.status}
+              link={topicRowLink(quest.href, forumOrigin)}
               onSelect={() =>
                 onSelect({
                   label: quest.status,
                   title: quest.title,
                   copy: quest.copy,
-                  action: forumTopicAction(quest.href),
                 })
               }
             />
@@ -166,12 +166,12 @@ const Block = ({
               thumb={item.image}
               symbol={heading.icon}
               time={item.date}
+              link={topicRowLink(item.href, forumOrigin)}
               onSelect={() =>
                 onSelect({
                   label: item.date,
                   title: item.title,
                   copy: item.copy,
-                  action: forumTopicAction(item.href),
                 })
               }
             />

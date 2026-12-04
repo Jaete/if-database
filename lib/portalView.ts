@@ -66,6 +66,18 @@ export function bannerBlock(content: IPortalContent): IPortalStepsBlock | null {
 }
 
 // Detail button of an item that carries the link of its forum topic.
+// Forum topic rows are plain links; anything else keeps the dialog.
+export function topicRowLink(
+  href: string | undefined,
+  forumOrigin: string
+): { href: string; target?: string; rel?: string } | undefined {
+  if (!href) return undefined;
+  const link = resolvePortalHref(href, forumOrigin);
+  return link.kind === 'forum' || link.kind === 'external'
+    ? { href: link.href, target: link.target, rel: link.rel }
+    : undefined;
+}
+
 export const forumTopicAction = (href?: string): IPortalAction | undefined =>
   href ? { label: 'Ler no fórum', href } : undefined;
 

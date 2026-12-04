@@ -6,7 +6,7 @@ import type { IPortalDetail } from '@/db/portal/portal';
 import type { IPortalDialog } from '../usePortal';
 
 import { useCssHandles } from '@/hooks/useCssHandles';
-import { resolvePortalHref } from '@/lib/portalView';
+import { resolvePortalHref, topicRowLink } from '@/lib/portalView';
 
 import ListRow from '../ListRow';
 import PortalDetailDialogHandles from './handles';
@@ -70,6 +70,7 @@ const DetailDialog = ({ entry, forumOrigin, onSelect, onClose }: IProps) => {
               variant="compact"
               title={item.name}
               summary={item.subtitle}
+              link={topicRowLink(item.action?.href, forumOrigin)}
               onSelect={() =>
                 onSelect({
                   label: item.subtitle,
