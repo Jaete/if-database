@@ -14,6 +14,7 @@ export const NAV_ITEMS = [
   { href: '/races', label: 'Raças' },
   { href: '/spells', label: 'Grimório' },
   { href: '/talents', label: 'Talentos' },
+  { href: '/items', label: 'Itens' },
 ] as const;
 
 export const useNavDrawer = () => {
@@ -26,6 +27,12 @@ export const useNavDrawer = () => {
       new CustomEvent('nav-drawer:close', { bubbles: true })
     );
   };
+
+  const navItems: readonly { href: string; label: string }[] = [
+    ...NAV_ITEMS,
+    ...(user?.canUseQuestions ? [{ href: '/duvidas', label: 'Dúvidas' }] : []),
+    ...(user?.canEditPortal ? [{ href: '/portal', label: 'Portal' }] : []),
+  ];
 
   const isActive = (href: string) => pathname === href;
 
@@ -41,5 +48,5 @@ export const useNavDrawer = () => {
     }
   };
 
-  return { user, isActive, closeDrawer, handleLogout, isLoggingOut };
+  return { user, navItems, isActive, closeDrawer, handleLogout, isLoggingOut };
 };

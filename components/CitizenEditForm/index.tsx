@@ -10,6 +10,7 @@ import { useCitizenEditForm } from './useCitizenEditForm';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import CitizenEditFormHandles from './handles';
 import FormField from '../FormField';
+import { describeSlot } from '@/lib/sheetItems';
 import { DownloadIcon, FilePlusIcon } from '../Icons';
 import SpellList from './SpellList';
 import SpellLinkList from './SpellLinkList';
@@ -930,10 +931,18 @@ const CitizenEditForm = ({
                 <FormField
                   key={eq}
                   label={labels[eq]}
+                  // Na ficha de jogador o espaço guarda uma cópia de item do
+                  // catálogo e nunca texto livre: aqui só se lê, e se equipa
+                  // pela própria ficha.
+                  readOnly={variant === 'player'}
                   value={
-                    (((formData.equipment || {}) as Record<string, unknown>)[
-                      eq
-                    ] as string) || ''
+                    variant === 'player'
+                      ? (describeSlot(
+                          (formData.equipment as Record<string, unknown>)?.[eq]
+                        ) ?? '')
+                      : ((
+                          (formData.equipment || {}) as Record<string, unknown>
+                        )[eq] as string) || ''
                   }
                   onChange={(e) =>
                     handleNestedChange('equipment', eq, e.target.value)
@@ -944,7 +953,7 @@ const CitizenEditForm = ({
           </div>
           <h4 className={handles.sectionSubheading}>Inventário</h4>
           <FormField
-            label="Mochila"
+            label={variant === 'player' ? 'Anotações' : 'Mochila'}
             id="backpack"
             isTextarea
             value={formData.backpackText || ''}

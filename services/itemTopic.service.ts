@@ -47,7 +47,9 @@ export type ItemEffect =
       type: 'condition';
       condition: string;
       mode: 'apply' | 'cure';
+      // Atributo do teste de resistência ("sab") e a CD dele.
       save?: string;
+      saveDc?: number;
       duration?: string;
       touch?: boolean;
     }
@@ -181,6 +183,8 @@ export interface IParsedItem {
   notes: string[];
   imageUrl: string | null;
   flags: string[];
+  // Índice (a partir de 1) da mensagem do tópico de onde o item veio.
+  post?: number;
 }
 
 export interface IShopTopicResult {
@@ -249,7 +253,7 @@ export const norm = (text: string): string =>
 
 export const slugify = (text: string): string => norm(text).replace(/ /g, '-');
 
-const camelCase = (text: string): string =>
+export const camelCase = (text: string): string =>
   norm(text)
     .split(' ')
     .filter(Boolean)
@@ -338,6 +342,8 @@ export function parseAvailability(raw: string): number | null {
   return m ? Number(m[1]) : null;
 }
 
+const FIREARMS_CATEGORY = 'Armas de fogo antigas e modernas';
+
 const NUMERIC_TIERS: ItemTier[] = ['F', 'E', 'D', 'C', 'B', 'A', 'S', 'S'];
 
 /**
@@ -358,6 +364,17 @@ export function parseTier(
     return tier ? { tier, tierRaw: n } : null;
   }
   return null;
+}
+
+/** Rank de uma linha numerada: do 8 em diante também é S. */
+export function rankFromRow(n: number): {
+  tier: ItemTier;
+  tierRaw: number;
+} {
+  return {
+    tier: NUMERIC_TIERS[Math.min(n, NUMERIC_TIERS.length) - 1],
+    tierRaw: n,
+  };
 }
 
 const ABILITY_ALIASES: Record<string, ItemAbility> = {
@@ -674,7 +691,12 @@ export function extractMechanics(description: string): ItemEffect[] {
     if (!element) continue;
     const before = text.slice(Math.max(0, m.index - 70), m.index);
     // Só vale como "em crítico" se não houver ponto entre o gatilho e o dano.
-    const crit = /cr[ií]tico[^.]*$/i.test(before);
+    // O gatilho também pode vir depois do dado ("+1d10 de dano … em acertos
+    // críticos"), desde que não haja ponto, ";" nem outro "+" entre os dois, e perto.
+    const after = text.slice(m.index + m[0].length);
+    const crit =
+      /cr[ií]tico[^.]*$/i.test(before) ||
+      /^[^.+;]{0,40}\bem acertos? cr[ií]ticos?\b/i.test(after);
     const key = `${m[1]}|${element}|${crit}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -1160,9 +1182,15 @@ function parseTableCategory(
 
   // A tabela de armas de fogo não tem título; a coluna "Categoria" a denuncia.
   const fallback = headers.some((h) => norm(h) === 'categoria')
-    ? 'Armas de fogo antigas e modernas'
+    ? FIREARMS_CATEGORY
     : 'Sem título';
   const category = buildCategory(topic, segment, headers, fallback, warnings);
+  // Armas de fogo não têm coluna de tier: cada linha é um rank, na ordem.
+  let hasTierColumn = false;
+  map.forEach((field) => {
+    if (field === 'tier') hasTierColumn = true;
+  });
+  const rankByRow = category.name === FIREARMS_CATEGORY && !hasTierColumn;
   const starAbilities = starAbilitiesOf(category.description);
   const items: IParsedItem[] = [];
 
@@ -1207,6 +1235,12 @@ function parseTableCategory(
       imageUrl: category.banner,
       flags: [],
     };
+
+    if (rankByRow) {
+      const rank = rankFromRow(items.length + 1);
+      item.tier = rank.tier;
+      item.tierRaw = rank.tierRaw;
+    }
 
     const ctx = (): Pick<IItemWarning, 'topic' | 'category' | 'item'> => ({
       topic,
@@ -1534,7 +1568,7 @@ function parseGrimoireTopic(
   const categories: IItemCategory[] = [];
   const items: IParsedItem[] = [];
 
-  for (const body of bodies) {
+  for (const [bodyIndex, body] of bodies.entries()) {
     const banner = body.match(/<img[^>]+src="([^"]+)"/i)?.[1] ?? null;
     const headings = [
       ...body.matchAll(/<strong>\s*(Grim[oó]rio\s+d[^<]*?)\s*<\/strong>/gi),
@@ -1620,6 +1654,7 @@ function parseGrimoireTopic(
         notes: [],
         imageUrl: banner,
         flags: [],
+        post: bodyIndex + 1,
       });
     });
 
@@ -1712,7 +1747,7 @@ export function parseShopTopic(html: string, url: string): IShopTopicResult {
     categories.push(...grimoires.categories);
     items.push(...grimoires.items);
   } else {
-    for (const body of bodies) {
+    for (const [bodyIndex, body] of bodies.entries()) {
       const banner = body.match(/<img[^>]+src="([^"]+)"/i)?.[1] ?? null;
       const parts = body.split(/(<table[\s\S]*?<\/table>)/i);
       const tableCount = Math.floor(parts.length / 2);
@@ -1731,20 +1766,10 @@ export function parseShopTopic(html: string, url: string): IShopTopicResult {
       last.category.notes.push(...last.trailer.lines);
 
       for (const draft of drafts) {
-        // Caneleiras ficam de fora por ora (decisão do usuário), mas são lidas.
-        if (norm(draft.category.name) === 'caneleiras') {
-          draft.category.ignored = true;
-          warnings.push({
-            type: 'ignored-category',
-            topic,
-            category: draft.category.name,
-            message:
-              'Caneleiras ignoradas por ora (decisão do usuário); lidas e marcadas ignored.',
-          });
-        }
         linkAsteriskNotes(draft, warnings);
         checkCategory(draft, warnings);
         categories.push(draft.category);
+        for (const item of draft.items) item.post = bodyIndex + 1;
         items.push(...draft.items);
       }
     }

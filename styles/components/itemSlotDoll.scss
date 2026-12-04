@@ -1,0 +1,117 @@
+@use '../../styles/globals' as *;
+
+.itemDollWrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: $spacing-6;
+}
+
+.itemDoll {
+  display: grid;
+  grid-template-columns: repeat(3, 6.5rem);
+  grid-auto-rows: $spacing-10;
+  gap: $spacing-2;
+  justify-content: start;
+}
+
+.itemDollSlot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: $spacing-1 $spacing-2;
+  border: 1px dashed $color-border-strong;
+  border-radius: $radius-md;
+  background: transparent;
+  cursor: pointer;
+  text-align: center;
+  @include main-xs($color-text-subtle, $font-weight-regular, 1.15);
+  @include focus-ring;
+  transition:
+    border-color 0.2s ease,
+    color 0.2s ease,
+    background-color 0.2s ease;
+
+  &:hover {
+    border-color: $color-border-control;
+    color: $color-text;
+  }
+
+  &[aria-pressed='true'] {
+    border-style: solid;
+    border-color: $color-accent-line;
+    background: $accent-overlay-hover;
+    color: $color-accent;
+    font-weight: $font-weight-semibold;
+  }
+}
+
+.itemDollSide {
+  display: grid;
+  gap: $spacing-3;
+  min-width: 0;
+  flex: 1 1 14rem;
+}
+
+.itemDollToggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-3;
+  cursor: pointer;
+  @include main-sm($color-text, $font-weight-regular, 1.4);
+
+  input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+  }
+
+  span {
+    position: relative;
+    flex: none;
+    width: $spacing-9;
+    height: $spacing-5;
+    border-radius: $radius-full;
+    border: 1px solid $color-border-control;
+    background: $surface;
+    transition:
+      background-color 0.2s ease,
+      border-color 0.2s ease;
+
+    &::after {
+      content: '';
+      position: absolute;
+      top: 0.125rem;
+      left: 0.125rem;
+      width: $spacing-3;
+      height: $spacing-3;
+      border-radius: $radius-full;
+      background: $color-text-muted;
+      transition:
+        transform 0.2s ease,
+        background-color 0.2s ease;
+    }
+  }
+
+  input:checked + span {
+    background: $color-accent-fill;
+    border-color: $color-accent-fill;
+
+    &::after {
+      transform: translateX($spacing-4);
+      background: $color-text-on-accent;
+    }
+  }
+
+  input:focus-visible + span {
+    outline: 2px solid with-alpha($color-focus, 0.6);
+    outline-offset: 2px;
+  }
+}
+
+.itemDollNote {
+  margin: 0;
+  @include main-xs($color-text-subtle, $font-weight-regular, 1.5);
+}

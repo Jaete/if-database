@@ -3,6 +3,8 @@ const LevelUpDetailHandles = [
   'luDetailKind',
   'luDetailMeta',
   'luDetailEmpty',
+  'luDetailMore',
+  'luDetailFull',
 ] as const;
 
 export default LevelUpDetailHandles;

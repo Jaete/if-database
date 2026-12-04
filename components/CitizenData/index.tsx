@@ -72,6 +72,7 @@ const CitizenData = ({ citizen }: IProps) => {
     hasCantrips,
     hasSpellSlots,
     formatEquipmentSlot,
+    inventoryLines,
   } = useCitizenData(citizen);
 
   return (
@@ -331,8 +332,16 @@ const CitizenData = ({ citizen }: IProps) => {
               {citizen.equipment.gil.toLocaleString()}
             </InfoRow>
           )}
+          {inventoryLines.length > 0 && (
+            <InfoRow label="Inventário: " pre>
+              {inventoryLines.join('\n')}
+            </InfoRow>
+          )}
           {citizen.equipment?.backpack && (
-            <InfoRow label="Mochila: " pre>
+            <InfoRow
+              label={inventoryLines.length > 0 ? 'Anotações: ' : 'Mochila: '}
+              pre
+            >
               {citizen.equipment.backpack}
             </InfoRow>
           )}

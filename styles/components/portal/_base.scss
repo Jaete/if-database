@@ -1,0 +1,114 @@
+@use 'palette' as *;
+@use 'config/mixins' as *;
+
+// Element selectors live here only. Everything else is scoped by handle classes.
+
+html {
+  scroll-behavior: smooth;
+
+  @media (prefers-reduced-motion: reduce) {
+    scroll-behavior: auto;
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+body {
+  margin: 0;
+  background-color: $portal-body-bg;
+  background-image: $portal-body-texture;
+
+  @include dark {
+    background-color: $portal-dark-bg;
+    background-image: none;
+  }
+}
+
+.portal {
+  --portal-ink: #{$portal-ink};
+  --portal-paper: #{$portal-paper};
+  --portal-ivory: #{$portal-ivory};
+  --portal-line: #{$portal-line};
+
+  color: var(--portal-ink);
+  font: 16px/1.45 $portal-sans;
+
+  @include dark {
+    --portal-ink: #{$portal-ink-dark};
+    --portal-paper: #{$portal-dark-bg};
+    --portal-ivory: #{$portal-ivory-dark};
+    --portal-line: #{$portal-line-dark};
+  }
+}
+
+// :where() keeps the reset at the specificity of the reference's bare element rules.
+:where(.portal),
+:where(.portal) *,
+:where(.portal) *::before,
+:where(.portal) *::after {
+  box-sizing: border-box;
+}
+
+:where(.portal) a {
+  color: inherit;
+  text-decoration: none;
+}
+
+:where(.portal) button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+:where(.portal) :is(button, a):focus-visible {
+  outline: 3px solid $portal-focus;
+  outline-offset: 3px;
+}
+
+:where(.portal) [hidden] {
+  display: none !important;
+}
+
+:where(.portal) :is(h1, h2) {
+  margin: 0;
+  font-family: $portal-serif;
+  font-weight: normal;
+}
+
+// Anchored sections stop below the sticky header (67px; 56px on mobile).
+:where(.portal) section[id] {
+  scroll-margin-top: 67px;
+
+  @include portal-below($portal-bp-sm) {
+    scroll-margin-top: 56px;
+  }
+}
+
+.portalWrap {
+  width: min(1240px, calc(100% - 54px));
+  margin-inline: auto;
+
+  @include portal-below($portal-bp-md) {
+    width: calc(100% - 32px);
+  }
+
+  @include portal-below($portal-bp-xs) {
+    width: calc(100% - 20px);
+  }
+}
+
+// Draft preview strip, shown only on /embed/portal/previa.
+.portalPreview {
+  margin: 0;
+  padding: 8px 16px;
+  text-align: center;
+  font: 600 14px/1.4 $portal-sans;
+  background: $portal-preview-bg;
+  color: $portal-preview-text;
+}

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { sheetSounds } from '@/lib/sheetSounds';
+import { listTalentKeys } from '../useLevelDraft';
 import LevelUpChoice from '../../LevelUpChoice';
 import LevelUpDetail from '../../LevelUpDetail';
 import LevelUpPill from '../../LevelUpPill';
@@ -15,7 +16,12 @@ const TalentStep = ({ plan, draft, patch }: IStepProps) => {
   const [hover, setHover] = useState<string | null>(null);
   const slots = plan.classTalentSlots;
   const list = plan.talentOptions
-    .filter((t) => t.scope === 'class')
+    .filter(
+      (t) =>
+        t.scope === 'class' &&
+        t.key !== draft.branchTalent &&
+        !listTalentKeys(draft).includes(t.key)
+    )
     .sort((a, b) => Number(b.ok) - Number(a.ok));
   const focus =
     list.find((t) => t.key === hover) ??

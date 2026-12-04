@@ -15,6 +15,7 @@ import path from 'node:path';
 import { extractPostBodies } from '../services/forumSheet.service';
 import {
   assignUniqueSlugs,
+  extractMechanics,
   parseArmorClass,
   parseDamage,
   parseEffectText,
@@ -22,6 +23,7 @@ import {
   parsePrice,
   parseShopTopic,
   parseTier,
+  rankFromRow,
   resolveEffectRefs,
   starAbilitiesOf,
   type IParsedItem,
@@ -401,8 +403,36 @@ describe('tabela de armas de fogo', () => {
     assert.equal(musket.extra.alcance, '18m');
     assert.equal(musket.extra.tiros, '1');
     assert.equal(musket.price, 750);
-    assert.equal(musket.tier, null);
     assert.ok(weapons.warnings.some((w) => w.type === 'untitled-category'));
+  });
+
+  test('cada linha é um rank, na ordem da tabela', () => {
+    const rows = weapons.items.filter(
+      (i) => i.category === 'Armas de fogo antigas e modernas'
+    );
+    assert.deepEqual(
+      rows.map((i) => [i.name, i.tier, i.tierRaw]),
+      [
+        ['Espingarda de Treinamento', 'F', 1],
+        ['Bacamarte', 'E', 2],
+        ['Espingarda', 'D', 3],
+        ['Espingarda de Caça', 'C', 4],
+        ['Espingarda Serrada', 'B', 5],
+        ['Espingarda Machina', 'A', 6],
+        ['Mosquete', 'S', 7],
+        ['Mosquete Dragoon', 'S', 8],
+        ['Mosquete Híbrido', 'S', 9],
+        ['Fuzil de Batalha', 'S', 10],
+        ['Lança-Chamas', 'S', 11],
+      ]
+    );
+  });
+
+  test('rankFromRow: do 8 em diante é S', () => {
+    assert.equal(rankFromRow(1).tier, 'F');
+    assert.equal(rankFromRow(8).tier, 'S');
+    assert.equal(rankFromRow(11).tier, 'S');
+    assert.equal(rankFromRow(11).tierRaw, 11);
   });
 });
 
@@ -494,8 +524,36 @@ describe('ligação com o t280', () => {
       element: 'fogo',
       when: 'crit',
     });
+    const melee = effects.effects.find(
+      (e) => e.scope === 'efeitosMelee' && e.name === 'Explosão Elétrica'
+    );
+    assert.deepEqual(melee?.mechanics, [
+      { type: 'damage', dice: '1d6', element: 'eletricidade' },
+      { type: 'damage', dice: '1d10', element: 'eletricidade', when: 'crit' },
+    ]);
     const dominant = effects.effects.find((e) => e.name === 'Dominadora');
     assert.deepEqual(dominant?.mechanics, []);
+  });
+
+  test('gatilho de crítico depois do dado, na mesma frase', () => {
+    assert.deepEqual(
+      extractMechanics(
+        'A arma causa +1d6 de dano de gelo normalmente e +1d10 de dano de gelo em acertos críticos.'
+      ),
+      [
+        { type: 'damage', dice: '1d6', element: 'gelo' },
+        { type: 'damage', dice: '1d10', element: 'gelo', when: 'crit' },
+      ]
+    );
+  });
+
+  test('gatilho de crítico distante ou após ";" não marca o dano', () => {
+    assert.deepEqual(
+      extractMechanics(
+        '+1d6 de dano de fogo ao atacar; dano em acertos críticos dobra'
+      ),
+      [{ type: 'damage', dice: '1d6', element: 'fogo' }]
+    );
   });
 
   test('"Sagrada" repetida na mesma seção é avisada', () => {
@@ -518,13 +576,13 @@ describe('irregularidades das lojas', () => {
     assert.ok(weapons.warnings.some((x) => x.type === 'hands-conflict'));
   });
 
-  test('Rapieras e Caneleiras sem +N; Caneleiras ignoradas', () => {
+  test('Rapieras e Caneleiras sem +N; Caneleiras ficam no catálogo', () => {
     const missing = weapons.warnings
       .filter((w) => w.type === 'missing-bonus')
       .map((w) => w.category);
     assert.deepEqual(missing.sort(), ['Caneleiras', 'Rapieras']);
     const greaves = weapons.categories.find((c) => c.name === 'Caneleiras');
-    assert.equal(greaves?.ignored, true);
+    assert.equal(greaves?.ignored, false);
   });
 
   test('instrumentos "[x]"', () => {

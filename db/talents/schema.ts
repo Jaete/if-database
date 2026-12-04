@@ -11,6 +11,10 @@ const TalentDocSchema = new Schema<ITalentDoc>(
     slug: { type: String, required: true, unique: true },
 
     category: { type: String, index: true },
+    // Presente = talento só dessa classe (slug da classe). Ausente = geral.
+    classSlug: { type: String, index: true },
+    // Como o documento nasceu quando não veio do tópico (ex.: 'grant-gap').
+    source: String,
 
     prerequisites: String,
     benefit: String,

@@ -1675,7 +1675,7 @@ describe('parseClassTopic — Poderes de Fúria são lista de escolha', () => {
     );
     assert.deepEqual(
       powers?.items?.map((item) => item.name),
-      ['Mordida Animal', '└- Mordida Sangrenta', 'Totem da Fera']
+      ['Mordida Animal', 'Mordida Sangrenta', 'Totem da Fera']
     );
     assert.match(powers?.description ?? '', /a partir do 2º nível/i);
   });
@@ -1766,16 +1766,26 @@ describe('parseClassTopic — Poderes de Fúria são lista de escolha', () => {
       powers?.items?.map((item) => item.name),
       [
         'Mordida Animal',
-        '└- Mordida Sangrenta',
+        'Mordida Sangrenta',
         'Massacrador Corporal',
         'Postura Precisa',
-        '└– Precisão Afiada',
+        'Precisão Afiada',
       ]
     );
     const bloody = powers?.items?.find(
-      (item) => item.name === '└- Mordida Sangrenta'
+      (item) => item.name === 'Mordida Sangrenta'
     );
-    assert.match(bloody?.description ?? '', /Pré-requisitos: Berserker 8/);
+    assert.equal(bloody?.requirement, 'Berserker 8, Mordida Animal');
+    assert.doesNotMatch(bloody?.description ?? '', /Pré-requisito/);
+    assert.match(bloody?.description ?? '', /sangramento contínuo/);
+    // O prefixo de árvore só sai no fim: `classifiedNames` ainda compara o nome
+    // original, então os itens não vazam como blocos "unknown" duplicados.
+    assert.equal(
+      (result.contentBlocks ?? []).some((block) =>
+        /Mordida Sangrenta|Precisão Afiada/.test(block.title ?? '')
+      ),
+      false
+    );
     const crusher = powers?.items?.find(
       (item) => item.name === 'Massacrador Corporal'
     );
@@ -1918,11 +1928,12 @@ describe('parseClassTopic — Habilidades de Fúria do monge selvagem são lista
     );
     assert.deepEqual(
       fury?.items?.map((item) => item.name),
-      ['Postura Precisa', '└- Precisão Afiada']
+      ['Postura Precisa', 'Precisão Afiada']
     );
-    assert.match(
-      fury?.items?.[1]?.description ?? '',
-      /Berserker 8, Postura Precisa/
+    assert.equal(fury?.items?.[1]?.requirement, 'Berserker 8, Postura Precisa');
+    assert.equal(
+      fury?.items?.[1]?.description,
+      'Ignora a chance de falha por camuflagem.'
     );
     assert.match(fury?.description ?? '', /a partir do 5º nível/i);
     assert.equal(
@@ -2058,9 +2069,11 @@ describe('parseClassTopic — dançarina: danças e talentos são listas', () =>
     );
     assert.match(dances?.description ?? '', /a partir do 6º nível/i);
     assert.match(dances?.description ?? '', /a cada três níveis/i);
-    assert.match(dances?.items?.[0]?.description ?? '', /Drain Samba/);
+    assert.equal(dances?.items?.[0]?.requirement, 'dança mística Drain Samba');
     assert.match(dances?.items?.[2]?.description ?? '', /9 metros/);
-    assert.match(dances?.items?.[3]?.description ?? '', /Pré-requisito/);
+    // "Pré-requisito: —" é travessão: sem requisito, e o cabeçalho sai do texto.
+    assert.equal(dances?.items?.[3]?.requirement, undefined);
+    assert.doesNotMatch(dances?.items?.[3]?.description ?? '', /Pré-requisito/);
     assert.match(dances?.items?.[4]?.description ?? '', /2d4/);
 
     assert.deepEqual(
@@ -2077,7 +2090,7 @@ describe('parseClassTopic — dançarina: danças e talentos são listas', () =>
     assert.match(talents?.description ?? '', /a partir do 2º nível/i);
     assert.match(talents?.description ?? '', /12º nível/);
     const esteemed = talents?.items?.find((item) => item.name === 'Estimada');
-    assert.match(esteemed?.description ?? '', /Dançarina 4/);
+    assert.equal(esteemed?.requirement, 'Dançarina 4');
     assert.match(esteemed?.description ?? '', /Guardião:/);
     assert.match(esteemed?.description ?? '', /Represália:/);
     assert.match(esteemed?.description ?? '', /A Mim!:/);
@@ -2086,9 +2099,9 @@ describe('parseClassTopic — dançarina: danças e talentos são listas', () =>
     );
     assert.match(inspiration?.description ?? '', /O dado aumenta:/);
     assert.match(inspiration?.description ?? '', /d12/);
-    assert.match(
-      talents?.items?.find((item) => item.name === 'Pressa')?.description ?? '',
-      /Velocidade/
+    assert.equal(
+      talents?.items?.find((item) => item.name === 'Pressa')?.requirement,
+      'característica de classe Velocidade'
     );
     assert.equal(
       result.talents?.some((talent) =>

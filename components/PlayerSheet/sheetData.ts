@@ -1,6 +1,7 @@
 import type { IPublicPlayer } from '@/db/players/publicFields';
 import type { IBonus, ISkill } from '@/db/creatures/creatures';
 import type {
+  IArchetypeBranch,
   ICitizenTalent,
   IStatDetail,
   ITalentMilestone,
@@ -8,6 +9,8 @@ import type {
 } from '@/db/citizens/citizen';
 import { attributeKeyOf, modifierOf } from '@/lib/stats';
 import type { AttributeKey } from '@/lib/stats';
+import type { ItemSlot } from '@/db/items/item.d';
+import { SHEET_SLOTS, copyLabel, readSlot } from '@/lib/sheetItems';
 
 export const DASH = '—';
 
@@ -91,18 +94,11 @@ export const SKILL_GROUPS: readonly { attr: AttrKey; skills: string[] }[] = [
   },
 ];
 
-export const EQUIPMENT_SLOTS = [
-  { key: 'head', label: 'Cabeça' },
-  { key: 'accessory1', label: 'Acessório I' },
-  { key: 'torso', label: 'Torso' },
-  { key: 'accessory2', label: 'Acessório II' },
-  { key: 'hand', label: 'Mão principal' },
-  { key: 'offhand', label: 'Mão secundária' },
-  { key: 'legs', label: 'Pernas' },
-  { key: 'feet', label: 'Pés' },
-] as const;
+// Os 8 espaços na ordem do boneco; a lista vive em lib/sheetItems.ts, que o
+// servidor também usa.
+export const EQUIPMENT_SLOTS = SHEET_SLOTS;
 
-export type SlotKey = (typeof EQUIPMENT_SLOTS)[number]['key'];
+export type SlotKey = ItemSlot;
 
 // ── Text helpers ────────────────────────────────────────────
 
@@ -188,22 +184,17 @@ export interface IItemView {
   description?: string;
 }
 
-/** Equipment slots are stored as a plain name (current schema) or an object. */
+/** O nome e o texto de um espaço: cópia do catálogo, texto antigo ou nada. */
 export const readItem = (raw: unknown): IItemView | null => {
-  if (typeof raw === 'string') {
-    const name = raw.trim();
-    return name ? { name } : null;
-  }
-  if (raw && typeof raw === 'object' && 'name' in raw) {
-    const { name, description } = raw as {
-      name?: unknown;
-      description?: unknown;
-    };
-    if (typeof name !== 'string' || !name.trim()) return null;
+  const read = readSlot(raw);
+  if (read.kind === 'copy') {
     return {
-      name: name.trim(),
-      description: typeof description === 'string' ? description : undefined,
+      name: copyLabel(read.copy),
+      description: read.copy.snapshot.description ?? undefined,
     };
+  }
+  if (read.kind === 'legacy') {
+    return { name: read.name, description: read.description };
   }
   return null;
 };
@@ -313,10 +304,19 @@ export { requiredLevel } from '@/lib/talentPrerequisite';
 /** Uma vaga de talento da tabela da classe, com o talento que a ocupa. */
 export interface ITalentNode {
   level: number;
-  /** `class`: vaga que a classe concede só para talento dela. */
-  kind: 'general' | 'class';
-  /** `attribute`: o marco geral foi gasto em atributos, não é vaga livre. */
-  state: 'used' | 'open' | 'future' | 'attribute';
+  /**
+   * `class`: vaga que a classe concede só para talento dela. `branch`: vaga
+   * "Habilidade de Arquétipo ou Talento", cujo uso a staff grava.
+   */
+  kind: 'general' | 'class' | 'branch';
+  /** Só em `branch`: `class` aceita apenas talento da classe. */
+  scope?: 'any' | 'class';
+  /**
+   * `attribute`: o marco geral foi gasto em atributos, não é vaga livre.
+   * `archetype`: o ramo foi para habilidade de arquétipo. `undecided`: ramo
+   * sem registro, que não abre vaga de talento nem de arquétipo.
+   */
+  state: 'used' | 'open' | 'future' | 'attribute' | 'archetype' | 'undecided';
   talent?: ICitizenTalent;
 }
 
@@ -329,9 +329,13 @@ export interface ITalentProgress {
   /** Marcos gerais já gastos em atributos. */
   attributeCount: number;
   taken: number;
+  /** Talentos escolhidos numa lista de classe: contam como escolhidos, sem vaga. */
+  listed: number;
   /** Mais talentos do que marcos: bônus de classe, decisão do mestre. */
   over: boolean;
 }
+
+const KIND_RANK = { general: 0, class: 1, branch: 2 } as const;
 
 /**
  * Os marcos da classe e o que ocupa cada um.
@@ -339,13 +343,16 @@ export interface ITalentProgress {
  * A contagem só informa, e a ficha não sabe se um marco foi para atributos, por
  * isso nada aqui bloqueia. Cada talento procura uma vaga do seu próprio nível:
  * o de classe prefere a vaga só-de-classe e cai na geral; o geral só ocupa
- * vaga geral. Um talento tomado fora de qualquer marco aparece só na lista.
+ * vaga geral. A vaga "arquétipo ou talento" é a última opção de ambos, e a de
+ * escopo `class` só aceita talento da classe. Um talento tomado fora de
+ * qualquer marco aparece só na lista.
  */
 export const talentProgress = (
   slots: ITalentSlots | undefined,
   talents: ICitizenTalent[],
   level: number,
-  milestones: ITalentMilestone[] = []
+  milestones: ITalentMilestone[] = [],
+  branches: IArchetypeBranch[] = []
 ): ITalentProgress => {
   const nodes: ITalentNode[] = [
     ...(slots?.general ?? []).map((l) => ({
@@ -356,22 +363,48 @@ export const talentProgress = (
       level: l,
       kind: 'class' as const,
     })),
+    ...(slots?.branch ?? []).map((b) => ({
+      level: b.level,
+      kind: 'branch' as const,
+      scope: b.scope,
+    })),
   ]
-    .sort((a, b) => a.level - b.level || (a.kind === 'general' ? -1 : 1))
-    .map((slot) => ({
-      ...slot,
-      state: slot.level <= level ? ('open' as const) : ('future' as const),
-    }));
+    .sort((a, b) => a.level - b.level || KIND_RANK[a.kind] - KIND_RANK[b.kind])
+    .map((slot): ITalentNode => {
+      const reachedLevel = slot.level <= level;
+      if (slot.kind !== 'branch') {
+        return { ...slot, state: reachedLevel ? 'open' : 'future' };
+      }
+      const use = branches.find((b) => b.level === slot.level)?.use;
+      if (!reachedLevel) return { ...slot, state: 'future' };
+      return {
+        ...slot,
+        state:
+          use === 'archetype'
+            ? 'archetype'
+            : use === 'talent'
+              ? 'open'
+              : 'undecided',
+      };
+    });
 
-  // O talento racial (concedido na criação) não ocupa vaga de marco.
-  const own = talents.filter((t) => t.source !== 'race');
+  // Talento racial (concedido na criação) e talento de lista não ocupam vaga
+  // de marco, de classe nem de ramo.
+  const own = talents.filter((t) => !t.source);
   const byLevel = [...own].sort((a, b) => a.level - b.level);
   for (const talent of byLevel) {
     const wanted: ITalentNode['kind'][] =
-      talent.scope === 'class' ? ['class', 'general'] : ['general'];
+      talent.scope === 'class'
+        ? ['class', 'general', 'branch']
+        : ['general', 'branch'];
     for (const kind of wanted) {
       const node = nodes.find(
-        (n) => !n.talent && n.kind === kind && n.level === talent.level
+        (n) =>
+          !n.talent &&
+          n.kind === kind &&
+          n.level === talent.level &&
+          n.state !== 'archetype' &&
+          (kind !== 'branch' || n.scope !== 'class' || talent.scope === 'class')
       );
       if (node) {
         node.talent = talent;
@@ -389,17 +422,29 @@ export const talentProgress = (
     if (spent?.use === 'attribute') node.state = 'attribute';
   }
 
-  const upTo = nodes.filter((n) => n.level <= level && n.state !== 'attribute');
+  const upTo = nodes.filter(
+    (n) =>
+      n.level <= level &&
+      n.state !== 'attribute' &&
+      n.state !== 'archetype' &&
+      n.state !== 'undecided'
+  );
   const taken = own.length;
   return {
     nodes,
     reached: upTo.length,
-    reachedGeneral: upTo.filter((n) => n.kind === 'general').length,
+    reachedGeneral: upTo.filter(
+      (n) =>
+        n.kind === 'general' || (n.kind === 'branch' && n.scope !== 'class')
+    ).length,
     attributeCount: nodes.filter(
       (n) => n.level <= level && n.state === 'attribute'
     ).length,
-    reachedClass: upTo.filter((n) => n.kind === 'class').length,
+    reachedClass: upTo.filter(
+      (n) => n.kind === 'class' || (n.kind === 'branch' && n.scope === 'class')
+    ).length,
     taken,
+    listed: talents.filter((t) => t.source === 'list').length,
     over: taken > upTo.length,
   };
 };
@@ -432,10 +477,14 @@ export const buildMenu = (
     player.talentSlots,
     player.talents ?? [],
     player.level ?? 0,
-    player.talentMilestones ?? []
+    player.talentMilestones ?? [],
+    player.archetypeOrTalent ?? []
   );
   const talentsHidden =
-    !editable && talents.reached === 0 && talents.taken === 0;
+    !editable &&
+    talents.reached === 0 &&
+    talents.taken === 0 &&
+    (player.grantedTalents?.length ?? 0) === 0;
 
   return [
     {
@@ -491,7 +540,7 @@ export const buildMenu = (
     {
       id: 'equipamento',
       label: 'Equipamento',
-      desc: 'Itens equipados, gil e mochila',
+      desc: 'Itens equipados, inventário e gil',
       meta: `${countEquipped(player)}/${EQUIPMENT_SLOTS.length}`,
       disabled: false,
     },
@@ -526,8 +575,11 @@ const CHANGE_LABELS: readonly [prefix: string, label: string][] = [
   ['archetype', 'Arquétipo'],
   ['talents', 'Talentos'],
   ['talentMilestones', 'Talentos'],
+  ['archetypeOrTalent', 'Talentos'],
   ['playerSpellcasting.spellRefs', 'Magias'],
   ['abilities', 'Habilidades'],
+  ['equipment.inventory', 'Inventário'],
+  ['equipment.backpack', 'Anotações'],
   ['equipment', 'Equipamento'],
   ['professions', 'Profissões'],
   ['stats', 'Atributos'],

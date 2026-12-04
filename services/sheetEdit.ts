@@ -4,6 +4,11 @@ import type { IAuditActor } from '../db/sheetAudit/sheetAudit.d';
 import { getPlayerById, updatePlayerById } from './player.service';
 import { PlayerSheetError } from './playerSheetLinks.service';
 import { rawSheet, recordAudit } from './sheetAudit';
+import {
+  PendingPickError,
+  checkStaffPicks,
+  writeStaffPicks,
+} from './pendingPicks.service';
 import { attributeKeyOf, modifierOf, spellSaveDC } from '../lib/stats';
 
 /**
@@ -109,9 +114,19 @@ export async function staffEditSheet(
   actor: IAuditActor
 ) {
   const data = pickWritablePlayerFields(body?.fields);
+  // As escolhas pendentes (`grantPicks`/`featurePicks`) não são campo gravável
+  // comum: o servidor as confere à parte, como resposta a uma escolha pendente.
+  const fields =
+    body?.fields && typeof body.fields === 'object'
+      ? (body.fields as Record<string, unknown>)
+      : {};
+  const picksIn: { grantPicks?: unknown; featurePicks?: unknown } = {
+    ...('grantPicks' in fields ? { grantPicks: fields.grantPicks } : {}),
+    ...('featurePicks' in fields ? { featurePicks: fields.featurePicks } : {}),
+  };
   normalizeStats(data);
   normalizeSkills(data);
-  if (Object.keys(data).length === 0) {
+  if (Object.keys(data).length === 0 && Object.keys(picksIn).length === 0) {
     throw new SheetEditError('Nada para salvar', 400);
   }
   const current = await getPlayerById(id);
@@ -139,12 +154,32 @@ export async function staffEditSheet(
 
   normalizeSpellDC(data, current as unknown as Record<string, unknown>);
 
+  // Confere as escolhas pendentes ANTES de qualquer escrita: uma inválida
+  // derruba o salvamento inteiro, sem gravar o resto pela metade.
+  let picks: Awaited<ReturnType<typeof checkStaffPicks>> = null;
+  try {
+    picks = await checkStaffPicks(id, picksIn);
+  } catch (error) {
+    if (error instanceof PendingPickError) {
+      throw new SheetEditError(error.message, error.status);
+    }
+    throw error;
+  }
+
   // Raça e talentos recusados com a mensagem de quem os conferiu (400): é o
   // cliente que mandou uma escolha inválida.
   const before = await rawSheet(id);
   let updated;
   try {
-    updated = await updatePlayerById(id, data);
+    updated =
+      Object.keys(data).length > 0
+        ? await updatePlayerById(id, data, { isStaff: true })
+        : current;
+    if (picks) {
+      await writeStaffPicks(id, picks);
+      // A ficha devolvida tem de trazer as escolhas já derivadas.
+      updated = await getPlayerById(id);
+    }
   } catch (error) {
     if (error instanceof PlayerSheetError) {
       throw new SheetEditError(
@@ -155,6 +190,8 @@ export async function staffEditSheet(
     throw error;
   }
   if (!updated) throw new SheetEditError('Ficha não encontrada', 404);
-  await recordAudit(id, before, () => rawSheet(id), actor, 'embed-edit');
+  await recordAudit(id, before, () => rawSheet(id), actor, 'embed-edit', {
+    ...(picks?.reason ? { reason: picks.reason } : {}),
+  });
   return updated;
 }

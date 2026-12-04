@@ -10,6 +10,7 @@ import ArchetypePicker from './ArchetypePicker';
 import { useArchetype } from './useArchetype';
 import { useCatalogRequest } from '../CatalogLayerContext';
 import { useEditing } from '../EditingContext';
+import { branchUseLabel } from '../useArchetypeBranches';
 import ArchetypePanelHandles from './handles';
 
 /**
@@ -75,6 +76,43 @@ const ArchetypePanel = () => {
               </p>
             )}
           </div>
+
+          {archetype.branchLevels.length > 0 && (
+            <div
+              className={handles.sheetMasterGroup}
+              role="group"
+              aria-label="Níveis de arquétipo ou talento"
+            >
+              <span className={handles.sheetCaption}>Arquétipo ou talento</span>
+              {archetype.branchLevels.map((lv) => (
+                <div key={lv} className={handles.sheetMasterRow}>
+                  <span className={handles.sheetMasterName}>
+                    {`Nível ${lv} · ${branchUseLabel(archetype.branches.branchAt(lv))}`}
+                  </span>
+                  {editable && (
+                    <button
+                      type="button"
+                      className={handles.sheetArchetypeChange}
+                      onClick={() => archetype.branches.cycle(lv)}
+                    >
+                      Alternar ramo
+                    </button>
+                  )}
+                </div>
+              ))}
+              {editable && isDirtyUnder('archetypeOrTalent') && (
+                <span className={handles.sheetArchetypePending}>
+                  <span>não salvo</span>
+                  <button
+                    type="button"
+                    onClick={() => revertField('archetypeOrTalent')}
+                  >
+                    Desfazer
+                  </button>
+                </span>
+              )}
+            </div>
+          )}
 
           <div
             className={handles.sheetMasterGroup}

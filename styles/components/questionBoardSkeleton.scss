@@ -1,0 +1,16 @@
+@use '../../styles/globals' as *;
+
+.questionSkeletonTag {
+  display: inline-block;
+  @include caption($color-text-muted, $font-weight-semibold);
+  padding: $spacing-1 $spacing-2;
+}
+
+// Mesma altura do campo de resposta vazio e sem foco.
+.questionSkeletonField {
+  position: relative;
+  display: block;
+  height: $spacing-12;
+  border-radius: $radius-md;
+  overflow: hidden;
+}

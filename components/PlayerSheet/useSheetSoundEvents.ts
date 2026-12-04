@@ -81,7 +81,12 @@ export const useSheetSoundEvents = ({
         );
       } else if (path.startsWith('equipment.')) {
         const slot = path.split('.')[1];
-        if (slot !== 'gil' && slot !== 'backpack' && next) {
+        if (
+          slot !== 'gil' &&
+          slot !== 'backpack' &&
+          slot !== 'inventory' &&
+          next
+        ) {
           sheetSounds.play(WEAPON_OR_ARMOR.has(slot) ? 'metal' : 'cloth');
         }
       } else if (path.endsWith('.slotsUsed')) {

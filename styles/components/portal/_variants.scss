@@ -1,0 +1,112 @@
+@use 'palette' as *;
+@use 'config/mixins' as *;
+
+// Block variants for arrangements outside the default home. Each block is a
+// container (.portalBlock), so these follow the width of the block: a single
+// row (up to ~1240px) or half of a pair (~430-610px). The limits are chosen so
+// the default home (1146/882/368px single, 564/432px pair) is never touched.
+// Plain cascade: this partial comes after the ones it adjusts.
+
+// Latest posts: below 800px the stats column goes; below 600px the two-line
+// layout of the phone.
+@include portal-block-below($portal-cq-lg) {
+  .portalTopic {
+    grid-template-columns: 24px minmax(0, 1fr) 200px;
+  }
+
+  .portalTopicStats {
+    display: none;
+  }
+}
+
+@include portal-block-below($portal-cq-sm) {
+  .portalTopic {
+    grid-template-columns: 24px minmax(0, 1fr);
+    grid-template-areas:
+      'sym main'
+      'sym last';
+    row-gap: 6px;
+    height: 84px;
+    padding: 8px 10px;
+  }
+
+  .portalTopicSymbol {
+    grid-area: sym;
+  }
+
+  .portalTopicMain {
+    grid-area: main;
+  }
+
+  .portalTopicLast {
+    grid-area: last;
+    padding-left: 0;
+    border-left: 0;
+    gap: 8px;
+  }
+
+  .portalAvatar {
+    width: 24px;
+    height: 24px;
+    border-width: 1px;
+    font-size: 0.58rem;
+  }
+
+  .portalTopicLastText {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .portalTopicLastName {
+    font-size: 0.84rem;
+  }
+}
+
+// Regions: 2 x 2 compact cards (the phone ones) instead of 4 narrow columns.
+@include portal-block-below($portal-cq-md) {
+  .portalRegions {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .portalCard--region {
+    height: 135px;
+    padding: 8px;
+    --cut: 9px;
+    --edge: 4px;
+  }
+}
+
+// Guide outside the banner: compact cards and smaller seals when narrow.
+@include portal-block-below($portal-cq-xs) {
+  .portalGuide .portalCard--step {
+    height: 135px;
+    padding: 8px;
+    --cut: 9px;
+    --edge: 4px;
+  }
+
+  .portalGuide .portalCardTitle {
+    font-size: 0.96rem;
+  }
+
+  .portalGuide .portalCardSubtitle {
+    font-size: 0.74rem;
+  }
+
+  .portalGuide .portalCardSeal {
+    top: 6px;
+    right: 6px;
+    width: 24px;
+    height: 24px;
+    font-size: 10px;
+  }
+}
+
+// Characters and events across the whole row: taller cards.
+@include portal-block-from($portal-cq-lg) {
+  .portalCard--profile,
+  .portalCard--event {
+    height: 210px;
+  }
+}

@@ -394,6 +394,21 @@ export function catalogFields(catalog?: IClassCatalog, kind?: CatalogKind) {
             placeholder: 'ex.: monge-selvagem',
           },
           {
+            name: 'requiresFeature',
+            label: 'Só com a habilidade de arquétipo (nome)',
+            required: false,
+            initialValue: catalog?.requiresFeature ?? '',
+            placeholder: 'ex.: Árvores de Talento',
+          },
+          {
+            name: 'orTalent',
+            label:
+              'Aceita talento na vaga (classe / qualquer — vazio = só item)',
+            required: false,
+            initialValue: catalog?.orTalent ?? '',
+            placeholder: 'ex.: classe',
+          },
+          {
             name: 'freeTextLabel',
             label: 'Item de texto livre (rótulo)',
             required: false,
@@ -440,6 +455,13 @@ export function catalogItemFields(
       required: false,
       initialValue: item?.description ?? '',
       placeholder: 'O que o item faz.',
+    },
+    {
+      name: 'requirement',
+      label: 'Requisito',
+      required: false,
+      initialValue: item?.requirement ?? '',
+      placeholder: 'ex.: Berserker 8, Mordida Animal',
     },
   ];
 }

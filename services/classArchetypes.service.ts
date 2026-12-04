@@ -1,4 +1,5 @@
 import type {
+  IArchetypeBranch,
   ICitizenAbility,
   ICitizenArchetype,
 } from '../db/citizens/citizen';
@@ -7,6 +8,7 @@ import type { IArchetype, IClassLevel } from '../db/classes/class.d';
 import CharacterClassModel from '../db/classes/classes';
 import { archetypeFeatureLevel } from '../lib/archetypeFeatureLevel';
 import { archetypePickOf, featureKey } from '../db/l10n/classes';
+import { archetypeBranchOf } from './talentSlots';
 
 /**
  * Arquétipos: a parte da classe que é escolha, e não concessão.
@@ -25,8 +27,12 @@ import { archetypePickOf, featureKey } from '../db/l10n/classes';
 export interface IArchetypeProgress {
   /** Nível em que a classe manda escolher. `null` = a classe não tem arquétipo. */
   pickLevel: number | null;
-  /** Quantas habilidades do arquétipo o nível já concede. */
+  /** Quantas habilidades do arquétipo o nível já concede (fixas + ramos). */
   featureSlots: number;
+  /** Só as vagas fixas (concessão de opção única). */
+  fixedSlots: number;
+  /** Vagas de ramo até o nível, com o `use` gravado (`undefined` = a decidir). */
+  branchLevels: { level: number; use?: 'archetype' | 'talent' }[];
 }
 
 /** O que o seletor da ficha precisa de um arquétipo. */
@@ -49,34 +55,50 @@ export interface IArchetypeOption {
 export interface IArchetypeCatalog {
   pickLevel: number | null;
   featureLevels: number[];
+  /** Níveis das vagas "Habilidade de Arquétipo ou Talento". */
+  branchLevels: number[];
   archetypes: IArchetypeOption[];
 }
 
-const EMPTY: IArchetypeProgress = { pickLevel: null, featureSlots: 0 };
+const EMPTY: IArchetypeProgress = {
+  pickLevel: null,
+  featureSlots: 0,
+  fixedSlots: 0,
+  branchLevels: [],
+};
 
 /**
  * Lê a tabela até `upTo` e conta o que ela abre em matéria de arquétipo.
  *
- * Só concessão de opção única conta. Onde a habilidade de arquétipo aparece
- * como uma opção entre outras — "Habilidade de Arquétipo ou Fôlego Extra", no
- * espadachim e em mais cinco classes — quem decide é o jogador, e a ficha
- * ainda não tem onde registrar essa escolha. Contar a vaga sem ela existir
- * seria pior que não contar: prometeria uma habilidade que o personagem pode
- * não ter pegado.
+ * Concessão de opção única é vaga fixa. Onde a habilidade de arquétipo é uma
+ * de duas opções com um talento ("Habilidade de Arquétipo ou Talento"), a vaga
+ * é um ramo: só conta como habilidade quando a ficha gravou `use: 'archetype'`
+ * em `branches`. Sem registro é "a decidir" e não abre nada — prometer uma
+ * habilidade que o personagem pode ter trocado por talento seria pior que não
+ * contar.
  */
 export function archetypeProgressOf(
   levels: IClassLevel[] | undefined,
-  level: number | undefined
+  level: number | undefined,
+  branches?: IArchetypeBranch[]
 ): IArchetypeProgress {
   const upTo = Number(level);
   if (!Number.isFinite(upTo) || upTo < 1) return EMPTY;
 
   let pickLevel: number | null = null;
-  let featureSlots = 0;
+  let fixedSlots = 0;
+  const branchLevels: IArchetypeProgress['branchLevels'] = [];
 
   for (const row of levels ?? []) {
     if (row.level > upTo) continue;
     for (const grant of row.grants ?? []) {
+      if (archetypeBranchOf(grant)) {
+        branchLevels.push({
+          level: row.level,
+          use: branches?.find((b) => b.level === row.level)?.use,
+        });
+        continue;
+      }
       if (grant.options.length !== 1) continue;
       const pick = archetypePickOf(grant.options[0].name);
       if (!pick) continue;
@@ -84,12 +106,15 @@ export function archetypeProgressOf(
         pickLevel =
           pickLevel === null ? row.level : Math.min(pickLevel, row.level);
       } else {
-        featureSlots += 1;
+        fixedSlots += 1;
       }
     }
   }
 
-  return { pickLevel, featureSlots };
+  branchLevels.sort((a, b) => a.level - b.level);
+  const featureSlots =
+    fixedSlots + branchLevels.filter((b) => b.use === 'archetype').length;
+  return { pickLevel, featureSlots, fixedSlots, branchLevels };
 }
 
 /**
@@ -102,12 +127,18 @@ export function archetypeProgressOf(
 function scanLevels(levels: IClassLevel[] | undefined): {
   pickLevel: number | null;
   featureLevels: number[];
+  branchLevels: number[];
 } {
   let pickLevel: number | null = null;
   const featureLevels: number[] = [];
+  const branchLevels: number[] = [];
 
   for (const row of levels ?? []) {
     for (const grant of row.grants ?? []) {
+      if (archetypeBranchOf(grant)) {
+        branchLevels.push(row.level);
+        continue;
+      }
       if (grant.options.length !== 1) continue;
       const pick = archetypePickOf(grant.options[0].name);
       if (!pick) continue;
@@ -120,7 +151,8 @@ function scanLevels(levels: IClassLevel[] | undefined): {
   }
 
   featureLevels.sort((a, b) => a - b);
-  return { pickLevel, featureLevels };
+  branchLevels.sort((a, b) => a - b);
+  return { pickLevel, featureLevels, branchLevels };
 }
 
 /** O catálogo de arquétipos de uma classe, para os dois editores de ficha. */
@@ -130,6 +162,7 @@ export async function getArchetypeCatalog(
   const empty: IArchetypeCatalog = {
     pickLevel: null,
     featureLevels: [],
+    branchLevels: [],
     archetypes: [],
   };
   if (!classId || !/^[0-9a-f]{24}$/i.test(String(classId))) return empty;
@@ -171,7 +204,8 @@ export async function resolveArchetype(
   classId: string | undefined,
   level: number | undefined,
   stored: ICitizenArchetype | undefined,
-  preloaded?: Pick<ICharacterClass, 'levels' | 'archetypes'> | null
+  preloaded?: Pick<ICharacterClass, 'levels' | 'archetypes'> | null,
+  branches?: IArchetypeBranch[]
 ): Promise<{
   archetype?: ICitizenArchetype;
   abilities: ICitizenAbility[];
@@ -191,7 +225,11 @@ export async function resolveArchetype(
   const { pickLevel: openedAt } = scanLevels(klass.levels);
   if (openedAt === null) return { abilities: [] };
 
-  const { featureSlots } = archetypeProgressOf(klass.levels, level);
+  const { featureSlots, fixedSlots, branchLevels } = archetypeProgressOf(
+    klass.levels,
+    level,
+    branches
+  );
 
   const chosen: IArchetype | undefined = stored?.slug
     ? klass.archetypes?.find((a) => a.slug === stored.slug)
@@ -231,6 +269,8 @@ export async function resolveArchetype(
       features: taken,
       pickLevel: openedAt,
       featureSlots,
+      fixedSlots,
+      branchLevels,
     },
     abilities,
   };
@@ -245,12 +285,12 @@ export async function resolveArchetype(
  */
 export function stripDerivedArchetype(value: unknown): unknown {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
-  const { name, pickLevel, featureSlots, ...rest } = value as Record<
-    string,
-    unknown
-  >;
+  const { name, pickLevel, featureSlots, fixedSlots, branchLevels, ...rest } =
+    value as Record<string, unknown>;
   void name;
   void pickLevel;
   void featureSlots;
+  void fixedSlots;
+  void branchLevels;
   return rest;
 }

@@ -1,0 +1,92 @@
+@use '../../styles/globals' as *;
+
+.itemProps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2;
+}
+
+.itemPropsItem {
+  position: relative;
+
+  &:hover .itemPropsTip,
+  &:focus-within .itemPropsTip {
+    display: grid;
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+
+    // Entra animada mesmo saindo de display: none.
+    @starting-style {
+      opacity: 0;
+      transform: translateY(-#{$spacing-1});
+    }
+  }
+
+  // As últimas chips ancoram a dica pela direita: não saem da tela.
+  &:nth-last-child(-n + 2) .itemPropsTip {
+    left: auto;
+    right: 0;
+  }
+}
+
+.itemPropsChip {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-1;
+  padding: $spacing-1 $spacing-2;
+  border: 1px solid with-alpha($color-accent-line, 0.35);
+  border-radius: $radius-sm;
+  background: $accent-overlay-hover;
+  cursor: help;
+  @include caption($color-accent, $font-weight-semibold, 1.3, 0.1em);
+  @include focus-ring;
+
+  &--plain {
+    cursor: default;
+  }
+}
+
+.itemPropsValue {
+  font-style: normal;
+  text-transform: none;
+  letter-spacing: 0;
+  @include main-xs($color-text, $font-weight-medium, 1.3);
+}
+
+.itemPropsTip {
+  position: absolute;
+  top: calc(100% + #{$spacing-2});
+  left: 0;
+  z-index: 30;
+  width: 18rem;
+  max-width: min(18rem, 80vw);
+  // Escondida, fica fora do layout: com visibility apenas, as dicas das
+  // chips do meio da linha ainda alargavam a página no celular.
+  display: none;
+  gap: $spacing-1;
+  padding: $spacing-2 $spacing-3;
+  border: 1px solid with-alpha($color-accent-line, 0.35);
+  border-radius: $radius-md;
+  background: $surface-float;
+  @include elevation(3);
+  @include main-xs($color-text, $font-weight-regular, 1.5);
+  text-transform: none;
+  letter-spacing: 0;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-#{$spacing-1});
+  pointer-events: none;
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease,
+    visibility 0.15s ease,
+    display 0.15s ease allow-discrete;
+}
+
+.itemPropsTipName {
+  @include cinzel-sm($color-accent, $font-weight-bold, 1.3);
+}

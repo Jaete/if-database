@@ -19,6 +19,17 @@
     height: 1px;
     background: $color-border-strong;
   }
+
+  // 15 marcos não cabem numa linha em 400px: a trilha quebra em linhas de
+  // células largas o bastante para o rótulo, sem a linha de ligação.
+  @include compact {
+    grid-template-columns: repeat(auto-fill, minmax(4.25rem, 1fr));
+    gap: $spacing-2 0;
+
+    &::before {
+      display: none;
+    }
+  }
 }
 
 .sheetTalentReach {
@@ -28,6 +39,10 @@
   width: var(--talent-reach);
   height: 1px;
   background: linear-gradient(90deg, $color-accent-line-2, $color-accent-line);
+
+  @include compact {
+    display: none;
+  }
 }
 
 .sheetTalentNode {
@@ -60,6 +75,7 @@
 }
 
 .sheetTalentLevel {
+  white-space: nowrap;
   @include mono-xs($color-text, $font-weight-bold, 1);
 
   .sheetTalentNode--future & {
@@ -124,6 +140,18 @@
   // Em edição o selo vira um select de nível, que precisa de mais largura.
   &--editing {
     grid-template-columns: 3.5rem minmax(0, 1fr) auto;
+  }
+
+  // Concedidos são só leitura; a pendência é uma linha tracejada, sem ação.
+  &--pending .sheetTalentSeal {
+    border-style: dashed;
+    border-color: $color-border-strong;
+    color: $color-text-muted;
+  }
+
+  &--pending .sheetTalentName {
+    font-style: italic;
+    color: $color-text-muted;
   }
 }
 
@@ -195,6 +223,24 @@
     border-color: with-alpha($color-accent-line, 0.55);
     color: $color-accent;
   }
+
+  &--grant {
+    border-color: with-alpha($color-accent-line, 0.55);
+    background: $accent-overlay-hover;
+    color: $color-accent;
+  }
+
+  // Concedido que o catálogo ainda não tem.
+  &--off {
+    border-style: dashed;
+  }
+}
+
+// O texto da origem de um concedido fora do catálogo (aberto na própria linha,
+// também no painel largo, que não tem leitor para ele).
+.sheetGrantMore {
+  white-space: pre-line;
+  @include main-xs($color-text, $font-weight-regular, 1.6);
 }
 
 .sheetTalentPrereq {
@@ -318,6 +364,21 @@
 }
 
 .sheetTalentNode--attribute {
+  .sheetTalentPip {
+    border-style: dashed;
+    border-color: $color-text-subtle;
+  }
+
+  .sheetTalentState {
+    color: $color-text-subtle;
+    font-style: italic;
+  }
+}
+
+// Ramo "arquétipo ou talento": a decidir fica tracejado, e o que foi para
+// arquétipo se lê como o marco gasto em atributos (não é vaga de talento).
+.sheetTalentNode--undecided,
+.sheetTalentNode--archetype {
   .sheetTalentPip {
     border-style: dashed;
     border-color: $color-text-subtle;

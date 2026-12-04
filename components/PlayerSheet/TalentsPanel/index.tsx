@@ -9,7 +9,17 @@ import { useSideReader } from '../useSideReader';
 import { useCatalogRequest } from '../CatalogLayerContext';
 import { useEditing } from '../EditingContext';
 import { useTalents } from '../useTalents';
+import { branchUseLabel } from '../useArchetypeBranches';
+import { useLevelUp } from '../LevelUpContext';
+import {
+  isOpenGrant,
+  usePendingGrantPlans,
+  usePendingPicks,
+} from '../usePendingPicks';
+import PendingGrantPick from '../PendingGrantPick';
 import type { ITalentGroup } from '../useTalents';
+import type { IGrantedTalent, IPendingGrant } from '@/lib/grantedTalents';
+import type { IPlanGrant } from '@/lib/levelUp';
 import { requiredLevel, shortCategory } from '../sheetData';
 import TalentsPanelHandles from './handles';
 
@@ -27,6 +37,20 @@ const joinLevels = (levels: number[]) =>
  * A contagem só informa: um marco sem talento pode ter ido para atributos, e a
  * ficha não sabe disso — por isso nada aqui bloqueia a escolha.
  */
+/** De onde a concessão vem, como a linha a escreve. */
+const originText = (by: IGrantedTalent['grantedBy']) => {
+  switch (by.kind) {
+    case 'feature':
+      return `característica ${by.label} · nv ${by.level}`;
+    case 'arch':
+      return `habilidade de arquétipo ${by.label} · nv ${by.level}`;
+    case 'race':
+      return `característica racial ${by.label}`;
+    default:
+      return `concedido por ${by.label} · nv ${by.level}`;
+  }
+};
+
 const TalentsPanel = () => {
   const handles = useCssHandles(TalentsPanelHandles);
   const { editable, isDirtyUnder, revertField } = useEditing();
@@ -37,12 +61,28 @@ const TalentsPanel = () => {
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
 
   const { progress, groups, slots, level, className } = talents;
-  const { nodes, reached, taken, over } = progress;
+  const { granted, pendingGrants } = talents;
+  const picks = usePendingPicks();
+  const { player } = useLevelUp();
+  const { plans, failed } = usePendingGrantPlans(
+    String(player._id),
+    pendingGrants.filter(isOpenGrant).map((g) => g.id),
+    picks.canAnswer
+  );
+  const { nodes, reached, taken, over, listed } = progress;
   const firstOpen = nodes.find((n) => n.state === 'open');
   const actionable = nodes.filter(
-    (n) => !n.talent && (n.state === 'open' || n.state === 'attribute')
+    (n) =>
+      !n.talent &&
+      (n.state === 'open' ||
+        n.state === 'attribute' ||
+        n.state === 'archetype' ||
+        n.state === 'undecided')
   );
-  const pending = isDirtyUnder('talents') || isDirtyUnder('talentMilestones');
+  const pending =
+    isDirtyUnder('talents') ||
+    isDirtyUnder('talentMilestones') ||
+    isDirtyUnder('archetypeOrTalent');
   const shown = groups.find((g) => g.key === reader.selectedKey) ?? groups[0];
 
   const toggle = (key: string) =>
@@ -80,17 +120,21 @@ const TalentsPanel = () => {
                 ? node.talent.name
                 : node.state === 'attribute'
                   ? 'atributos'
-                  : node.state === 'open'
-                    ? node.kind === 'class'
-                      ? 'livre · classe'
-                      : 'livre'
-                    : 'futuro';
+                  : node.state === 'archetype'
+                    ? 'arquétipo'
+                    : node.state === 'undecided'
+                      ? 'a decidir'
+                      : node.state === 'open'
+                        ? node.kind === 'class' || node.scope === 'class'
+                          ? 'livre · classe'
+                          : 'livre'
+                        : 'futuro';
               return (
                 <div
                   key={`${node.level}:${node.kind}:${i}`}
                   className={`${handles.sheetTalentNode} ${applyModifiers(handles.sheetTalentNode, node.state)}`}
                   role="listitem"
-                  title={`Nível ${node.level}${node.kind === 'class' ? ' (só da classe)' : ''}: ${label}`}
+                  title={`Nível ${node.level}${node.kind === 'class' || node.scope === 'class' ? ' (só da classe)' : ''}${node.kind === 'branch' ? ' (arquétipo ou talento)' : ''}: ${label}`}
                 >
                   <span className={handles.sheetTalentPip} aria-hidden="true" />
                   <span className={handles.sheetTalentLevel}>
@@ -120,7 +164,13 @@ const TalentsPanel = () => {
                 className={handles.sheetTalentOpenItem}
               >
                 <span className={handles.sheetTalentOpenLabel}>
-                  {`Nv ${node.level} · ${node.kind === 'class' ? 'só da classe' : 'geral'}`}
+                  {`Nv ${node.level} · ${
+                    node.kind === 'branch'
+                      ? `arquétipo ou talento${node.scope === 'class' ? ' da classe' : ''}`
+                      : node.kind === 'class'
+                        ? 'só da classe'
+                        : 'geral'
+                  }`}
                   {node.state === 'attribute' && ' · foi para atributos'}
                 </span>
                 {node.state === 'open' && (
@@ -132,6 +182,15 @@ const TalentsPanel = () => {
                     }
                   >
                     Escolher talento
+                  </button>
+                )}
+                {node.kind === 'branch' && (
+                  <button
+                    type="button"
+                    className={handles.sheetTalentNodeBtn}
+                    onClick={() => talents.cycleBranch(node.level)}
+                  >
+                    {`Ramo: ${branchUseLabel(talents.branches.find((b) => b.level === node.level)?.use)}`}
                   </button>
                 )}
                 {node.kind === 'general' && (
@@ -173,7 +232,10 @@ const TalentsPanel = () => {
           >
             {over
               ? `${taken} escolhidos para ${reached} marcos: confira com o mestre`
-              : `${taken} ${taken === 1 ? 'escolhido' : 'escolhidos'}`}
+              : `${taken + listed} ${taken + listed === 1 ? 'escolhido' : 'escolhidos'}`}
+            {listed > 0 && ` · ${listed} de lista, fora das vagas`}
+            {granted.length > 0 &&
+              ` · ${granted.length} ${granted.length === 1 ? 'concedido' : 'concedidos'}, fora das vagas`}
           </span>
         </div>
         {/* Os marcos vêm da tabela da classe GRAVADA; com a classe trocada no
@@ -185,6 +247,8 @@ const TalentsPanel = () => {
         )}
         {slots && nodes.length > 0 && (
           <p className={handles.sheetTalentLegend}>
+            {(slots.branch?.length ?? 0) > 0 &&
+              `Nos níveis ${joinLevels((slots.branch ?? []).map((b) => b.level))}, ${className} escolhe habilidade de arquétipo ou talento. `}
             {slots.general.length > 0 &&
               `Nos níveis ${joinLevels(slots.general)}, ${className} escolhe entre +2 em um atributo, +1 em dois ou um talento, geral ou da classe. Marque o que foi para atributos. `}
             {slots.classOnly.length > 0 &&
@@ -202,7 +266,7 @@ const TalentsPanel = () => {
           >
             <span
               className={handles.sheetCaption}
-            >{`Escolhidos · ${taken}`}</span>
+            >{`Escolhidos · ${taken + listed}`}</span>
 
             {groups.map((group) => (
               <Row
@@ -255,6 +319,7 @@ const TalentsPanel = () => {
                   onClick={() => {
                     revertField('talents');
                     revertField('talentMilestones');
+                    revertField('archetypeOrTalent');
                   }}
                 >
                   Desfazer
@@ -262,6 +327,39 @@ const TalentsPanel = () => {
               </span>
             )}
           </div>
+          {(granted.length > 0 || pendingGrants.length > 0) && (
+            <div
+              className={handles.sheetMasterGroup}
+              role="group"
+              aria-label="Talentos concedidos"
+            >
+              <span className={handles.sheetCaption}>
+                {`Concedidos · ${granted.length}`}
+                {pendingGrants.length > 0 &&
+                  ` · ${pendingGrants.length} ${pendingGrants.length === 1 ? 'pendente' : 'pendentes'}`}
+              </span>
+              {granted.map((item, i) => (
+                <GrantedRow
+                  key={`${item.grantedBy.ref}:${item.name}:${i}`}
+                  item={item}
+                />
+              ))}
+              {pendingGrants.map((item) => (
+                <PendingRow
+                  key={item.id}
+                  item={item}
+                  canAnswer={picks.canAnswer && isOpenGrant(item)}
+                  staff={picks.viaDraft}
+                  plan={plans.find((p) => p.id === item.id)}
+                  failed={failed}
+                  draftNames={picks.draftGrantNames(item.id)}
+                  onChoose={(names, reasons) =>
+                    picks.chooseGrant(item, names, reasons)
+                  }
+                />
+              ))}
+            </div>
+          )}
         </div>
 
         {shown && (
@@ -325,6 +423,7 @@ const Row = ({
   const handles = useCssHandles(TalentsPanelHandles);
   const { talent, picks } = group;
   const many = picks.length > 1;
+  const fromList = talent.source === 'list';
   const needs = requiredLevel(talent.prerequisites, className);
   const levels = Array.from({ length: Math.max(1, level) }, (_, i) => i + 1);
 
@@ -384,12 +483,12 @@ const Row = ({
         <span className={handles.sheetTalentTags}>
           <span
             className={`${handles.sheetTalentScope}${
-              talent.scope === 'class'
+              talent.scope === 'class' || fromList
                 ? ` ${applyModifiers(handles.sheetTalentScope, 'class')}`
                 : ''
             }`}
           >
-            {talent.scope === 'class' ? 'classe' : 'geral'}
+            {fromList ? 'lista' : talent.scope === 'class' ? 'classe' : 'geral'}
           </span>
           <span>
             {talent.scope === 'class'
@@ -471,6 +570,172 @@ const Row = ({
         <div className={handles.sheetTalentMore}>
           <p>{talent.description || 'Sem descrição.'}</p>
         </div>
+      )}
+    </div>
+  );
+};
+
+interface IGrantedRowProps {
+  item: IGrantedTalent;
+}
+
+/** Um talento concedido: só leitura, não ocupa vaga. */
+const GrantedRow = ({ item }: IGrantedRowProps) => {
+  const handles = useCssHandles(TalentsPanelHandles);
+  const [open, setOpen] = useState(false);
+  const detail = item.offCatalog && item.excerpt;
+  return (
+    <div
+      className={`${handles.sheetTalentRow} ${applyModifiers(handles.sheetTalentRow, 'granted')}`}
+    >
+      <span
+        className={handles.sheetTalentSeal}
+        title={`Concedido no nível ${item.level}`}
+        aria-label={`Nível ${item.level}`}
+      >
+        {item.level}
+      </span>
+      <span className={handles.sheetTalentMain}>
+        <span className={handles.sheetTalentName}>{item.name}</span>
+        <span className={handles.sheetTalentTags}>
+          <span
+            className={`${handles.sheetTalentScope} ${applyModifiers(handles.sheetTalentScope, 'grant')}`}
+          >
+            concedido
+          </span>
+          <span>{originText(item.grantedBy)}</span>
+          {item.offCatalog && (
+            <span
+              className={`${handles.sheetTalentScope} ${applyModifiers(handles.sheetTalentScope, 'off')}`}
+            >
+              fora do catálogo
+            </span>
+          )}
+          {item.alreadyOwned && (
+            <span className={handles.sheetTalentFlag}>já possuía</span>
+          )}
+        </span>
+        {item.note && (
+          <span className={handles.sheetTalentPrereq}>
+            <b>Condição:</b> {item.note}
+          </span>
+        )}
+        {item.treatAs && (
+          <span className={handles.sheetTalentPrereq}>
+            Tratado como se tivesse o talento, para pré-requisitos.
+          </span>
+        )}
+        {open && detail && (
+          <span className={handles.sheetGrantMore}>{item.excerpt}</span>
+        )}
+      </span>
+      <span className={handles.sheetTalentActions}>
+        {detail && (
+          <button
+            type="button"
+            className={handles.sheetMasterRead}
+            aria-expanded={open}
+            aria-label={`${open ? 'Fechar' : 'Ler'} o texto da origem de ${item.name}`}
+            onClick={() => setOpen((v) => !v)}
+          >
+            <ChevronDownIcon />
+          </button>
+        )}
+      </span>
+    </div>
+  );
+};
+
+interface IPendingRowProps {
+  item: IPendingGrant;
+  /** Quem vê pode responder esta concessão agora (dono, ou staff em edição). */
+  canAnswer: boolean;
+  /** Staff em edição: a resposta vai para o rascunho. */
+  staff: boolean;
+  plan: IPlanGrant | undefined;
+  failed: boolean;
+  /** O que o rascunho já escolheu aqui, ainda não salvo. */
+  draftNames: string[];
+  onChoose: (
+    names: string[],
+    reasons: Record<string, string>
+  ) => Promise<string | null>;
+}
+
+/**
+ * Uma concessão sem resposta. A de lista (`oneOf`) se responde aqui mesmo (o
+ * dono grava na hora; a staff, pelo rascunho); as demais só informam.
+ */
+const PendingRow = ({
+  item,
+  canAnswer,
+  staff,
+  plan,
+  failed,
+  draftNames,
+  onChoose,
+}: IPendingRowProps) => {
+  const handles = useCssHandles(TalentsPanelHandles);
+  const [choosing, setChoosing] = useState(false);
+  const flags = [
+    item.ignorePrerequisites === true ? 'ignora pré-requisitos' : '',
+    item.treatAs ? 'tratado como se tivesse' : '',
+    item.note ?? '',
+  ].filter(Boolean);
+  return (
+    <div
+      className={`${handles.sheetTalentRow} ${applyModifiers(handles.sheetTalentRow, 'pending')}`}
+    >
+      <span
+        className={handles.sheetTalentSeal}
+        aria-label={`Nível ${item.level}`}
+      >
+        {item.level}
+      </span>
+      <span className={handles.sheetTalentMain}>
+        <span className={handles.sheetTalentName}>
+          {item.because === 'already-owned'
+            ? 'Alternativa pendente'
+            : 'Escolha pendente'}
+        </span>
+        <span className={handles.sheetTalentTags}>
+          <span
+            className={`${handles.sheetTalentScope} ${applyModifiers(handles.sheetTalentScope, 'grant')}`}
+          >
+            concedido
+          </span>
+          <span>{originText(item.grantedBy)}</span>
+        </span>
+        <span className={handles.sheetTalentPrereq}>
+          <b>Falta escolher:</b> {item.label}
+          {flags.length > 0 && ` · ${flags.join(' · ')}`}
+        </span>
+        {draftNames.length > 0 && (
+          <span className={handles.sheetTalentPrereq}>
+            <b>Escolhido (não salvo):</b> {draftNames.join(', ')}
+          </span>
+        )}
+      </span>
+      {canAnswer && (
+        <span className={handles.sheetTalentActions}>
+          <button
+            type="button"
+            className={handles.sheetTalentNodeBtn}
+            onClick={() => setChoosing(true)}
+          >
+            {draftNames.length > 0 ? 'Trocar escolha' : 'Escolher'}
+          </button>
+        </span>
+      )}
+      {choosing && (
+        <PendingGrantPick
+          item={item}
+          plan={plan}
+          failed={failed}
+          staff={staff}
+          onChoose={onChoose}
+          onClose={() => setChoosing(false)}
+        />
       )}
     </div>
   );

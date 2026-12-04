@@ -66,6 +66,17 @@ const FeatureSchema = new Schema<IClassFeature>(
     level: Number,
     description: String,
     tables: [TableSchema],
+    // Escolha que a característica manda fazer (arma inicial, tipo de arma…).
+    choice: {
+      type: new Schema(
+        {
+          label: { type: String, required: true },
+          options: [{ type: String }],
+          freeText: Boolean,
+        },
+        { _id: false }
+      ),
+    },
   },
   { _id: false }
 );
@@ -86,6 +97,7 @@ const CatalogItemSchema = new Schema<IClassCatalogItem>(
     description: String,
     tables: [TableSchema],
     spell: String,
+    requirement: String,
   },
   { _id: false }
 );
@@ -159,6 +171,8 @@ const CatalogSchema = new Schema<IClassCatalog>(
     pickLevels: [Number],
     picksPerLevel: Number,
     requiresArchetype: String,
+    requiresFeature: String,
+    orTalent: String,
     freeTextLabel: String,
   },
   { _id: false }
@@ -167,6 +181,7 @@ const CatalogSchema = new Schema<IClassCatalog>(
 const TalentSchema = new Schema<ITalent>(
   {
     name: { type: String, required: true },
+    level: Number,
     requirement: String,
     description: String,
     tables: [TableSchema],

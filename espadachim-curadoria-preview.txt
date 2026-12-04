@@ -1,0 +1,97 @@
+== espadachim (dry-run) ==
+
+--- 1+2. Técnicas de Investida ---
+Ataques Especiais lidos de unparsedSections: 10/10.
+Itens acrescentados ao fim (10): Xeque-Mate, Toque Leve, Drenagem Mágica, Lâmina Distante, Transfixar, Saraivada, Golpe Paralisante, Veneno Instantâneo, Turbilhão, Enxame de Ferro.
+requirement gravado (16):
+  Continuidade: (vazio) → "Espadachim 8"
+  Talento Crítico: (vazio) → "Espadachim 12"
+  Golpe Crítico: (vazio) → "Espadachim 12"
+  Aceleração: (vazio) → "Espadachim 12"
+  Evasão Aprimorada: (vazio) → "Espadachim 12"
+  Perfurar Defesas: (vazio) → "Espadachim 14"
+  Golpe Essencial: (vazio) → "Espadachim 18"
+  Crítico Preciso: (vazio) → "Espadachim 16"
+  Alcance Mantido: (vazio) → "Espadachim 4"
+  Vontade Férrea: (vazio) → "Espadachim 8"
+  Ataque de Oportunidade: (vazio) → "Espadachim 12"
+  Confusão Sobrenatural: (vazio) → "Espadachim 12"
+  Xeque-Mate: (vazio) → "Espadachim 16"
+  Drenagem Mágica: (vazio) → "Espadachim 12"
+  Saraivada: (vazio) → "Espadachim 8"
+  Enxame de Ferro: (vazio) → "Espadachim 8"
+Lista: 16 → 26 itens; 16 com requirement.
+
+--- 3. Transes (Mestre da Espada) ---
+Lidos de habilidades de arquétipo: 6 (nv 3,3,3,3,3,3).
+Lista Transes: criada com 6 itens.
+Removidas de Mestre da Espada: Transe da Garça, Transe do Dragão, Transe do Leopardo, Transe do Macaco, Transe da Serpente, Transe do Tigre.
+Habilidade "Transe": 1003 → 1075 caracteres. Acrescenta:
+    | Os seis transes estão na lista Transes, escolhidos na subida de nível.
+
+--- 4. Talentos de Duelista ---
+Lidos de habilidades de arquétipo: 19 (nv 5).
+Lista Talentos de Duelista: criada com 19 itens.
+Removidas de Duelista: 19 habilidades.
+Habilidade "Talentos de Duelista": 779 → 595 caracteres. Novo texto:
+    | À medida que o duelista ganha experiência, ele aprende talentos que auxiliam tanto a si mesmo quanto a seus aliados.
+    | 
+    | A partir do 5º nível, ganha 1 talento de duelista, escolhido de qualquer árvore da lista Talentos de Duelista ou de uma técnica de investida. A cada 2 níveis de espadachim após o 5º, ganha mais 1 talento. Nenhum talento pode ser selecionado mais de uma vez. Pode pegar o talento Técnica de Investida Extra para obter mais talentos.
+    | 
+    | Os talentos das duas árvores (Mestre de Batalha e Especialização em Uma Mão) estão na lista Talentos de Duelista, escolhidos na subida de nível.
+
+--- 5. Aumento de atributo ("Talent" → "Talento") ---
+  nível 12: "+1 em dois atributos ou +2 em um atributo ou Talent" → "+1 em dois atributos ou +2 em um atributo ou Talento"
+  nível 17: "+1 em dois atributos ou +2 em um atributo ou Talent" → "+1 em dois atributos ou +2 em um atributo ou Talento"
+  nível 19: "+1 em dois atributos ou +2 em um atributo ou Talent" → "+1 em dois atributos ou +2 em um atributo ou Talento"
+generalLevels (talentScheduleOf.general) antes: [4,12,16,17,19] · depois: [4,12,16,17,19] → igual.
+
+--- conferências ---
+Transes: describeSchedule = 3, 6, 9, 12, 15, 18 (pickLevelsOf: 6 escolhas) · só mestre-da-espada · requer "Transe" · 6 itens
+Talentos de Duelista: describeSchedule = 5, 7, 9, 11, 13, 15, 17, 19 (pickLevelsOf: 8 escolhas) · só duelista · requer "Talentos de Duelista" · 19 itens
+Técnicas de Investida: describeSchedule = 2, 4, 6, 8, 10, 12, 14, 16, 18, 20 (pickLevelsOf: 10 escolhas)   · 26 itens
+parsePickSchedule direto: Transes [3,6,9,12,15,18] · Duelista [5,7,9,11,13,15,17,19] · Técnicas [2,4,6,8,10,12,14,16,18,20]
+Células da tabela: 28 conferidas; todas resolvem (característica da classe, arquétipo ou ramo).
+Vagas de arquétipo até o nível 20 (tabela, ramos 5 e 15 = habilidade): antes 5, depois 5 (vêm da TABELA, não das habilidades; não mudam).
+  Duelista: habilidades no arquétipo 22 → 3 (Poço de Chi nv3; Treino Marcial nv3; Talentos de Duelista nv5)
+  Mosqueteiro: habilidades no arquétipo 6 → 6 (Proficiências com Armas nv3; Treino de Mosqueteiro nv3; Talentos Cavalheirescos nv5; Um por Todos nv5; Todos por Um nv8; Pelo Canhão Morrerei nv10)
+  Mestre da Espada: habilidades no arquétipo 7 → 1 (Transe nv3)
+Nenhum nome novo repete característica/talento/arquétipo/outra lista.
+
+Travas simuladas (motor real, className = "Espadachim"):
+  "Espadachim 8" nível 7, possui [] → trava: Espadachim 8
+  "Espadachim 8" nível 8, possui [] → livre
+  "Espadachim 18" nível 17, possui [] → trava: Espadachim 18
+  "Espadachim 18" nível 18, possui [] → livre
+  "Incentivar" nível 20, possui [] → trava: talento de duelista Incentivar
+  "Incentivar" nível 20, possui [Incentivar] → livre
+  "Incentivar, Sinergia de Batalha ativa" nível 20, possui [Incentivar] → livre
+  "Reforçar, Segundo Fôlego" nível 20, possui [Reforçar] → trava: talento de duelista Segundo Fôlego
+Todas as 16 técnicas com nível: travam em N-1 e liberam em N.
+Requisitos do Duelista:
+  Reforçar: (sem requisito)
+  Incentivar: (sem requisito)
+  Unir: "Incentivar" · sem nada nv20 → trava: talento de duelista Incentivar · com a árvore → livre
+  Sinergia de Batalha: "Incentivar" · sem nada nv20 → trava: talento de duelista Incentivar · com a árvore → livre
+  Sinergia do Herói: "Incentivar, Sinergia de Batalha ativa" · sem nada nv20 → trava: talento de duelista Incentivar · com a árvore → livre
+  Reservas Profundas: "Reforçar, Incentivar, Sinergia de Batalha" · sem nada nv20 → trava: talento de duelista Reforçar | talento de duelista Incentivar | talento de duelista Sinergia de Batalha · com a árvore → livre
+  Segundo Fôlego: "Reforçar" · sem nada nv20 → trava: talento de duelista Reforçar · com a árvore → livre
+  Fôlego Extra: "Reforçar, Segundo Fôlego" · sem nada nv20 → trava: talento de duelista Reforçar | talento de duelista Segundo Fôlego · com a árvore → livre
+  Último Esforço: "Reforçar, Segundo Fôlego, Fôlego Extra" · sem nada nv20 → trava: talento de duelista Reforçar | talento de duelista Segundo Fôlego | talento de duelista Fôlego Extra · com a árvore → livre
+  Impasse: (sem requisito)
+  Trava Superior: "Impasse" · sem nada nv20 → trava: talento de duelista Impasse · com a árvore → livre
+  Trava Definitiva: "Impasse, Trava Superior" · sem nada nv20 → trava: talento de duelista Impasse | talento de duelista Trava Superior · com a árvore → livre
+  Manopla de Escudo: (sem requisito)
+  Aparar: "Manopla de Escudo" · sem nada nv20 → trava: talento de duelista Manopla de Escudo · com a árvore → livre
+  Contra-Ataque: "Manopla de Escudo, Aparar" · sem nada nv20 → trava: talento de duelista Manopla de Escudo | talento de duelista Aparar · com a árvore → livre
+  Aparar Mágico: "Manopla de Escudo, Aparar, Contra-Ataque" · sem nada nv20 → trava: talento de duelista Manopla de Escudo | talento de duelista Aparar | talento de duelista Contra-Ataque · com a árvore → livre
+  Contra-Ataque Mágico: "Manopla de Escudo, Aparar, Contra-Ataque, Aparar Mágico" · sem nada nv20 → trava: talento de duelista Manopla de Escudo | talento de duelista Aparar | talento de duelista Contra-Ataque | talento de duelista Aparar Mágico · com a árvore → livre
+  Golpe Baixo: "Impasse, Manopla de Escudo" · sem nada nv20 → trava: talento de duelista Impasse | talento de duelista Manopla de Escudo · com a árvore → livre
+  Trava com Aparo: "Impasse, Trava Superior, Manopla de Escudo, Aparar" · sem nada nv20 → trava: talento de duelista Impasse | talento de duelista Trava Superior | talento de duelista Manopla de Escudo | talento de duelista Aparar · com a árvore → livre
+Duelista: cada requisito trava sem os pré-requisitos e libera com eles (exceto o estado "ativa", só informativo).
+
+--- fichas do espadachim (leitura) ---
+Fichas: 1.
+  Ophelia Salisko: arquétipo (nenhum) · habilidades [] · escolhas de lista []
+
+(dry-run: nada foi gravado. Haveria mudança na classe. Rode com --apply após aprovação.)

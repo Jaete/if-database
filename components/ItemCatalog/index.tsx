@@ -1,0 +1,372 @@
+'use client';
+
+import { useOptionalAuth } from '@/app/context/AuthContext';
+import { useCssHandles } from '@/hooks/useCssHandles';
+import { plural } from '@/lib/plural';
+import type { ICatalog } from '@/lib/itemCatalog';
+import { CloseIcon, DownloadIcon, PlusIcon } from '../Icons';
+import ConfirmModal from '../ConfirmModal';
+import ItemButton from '../ItemButton';
+import ItemState from '../ItemState';
+import Skeleton, { SkeletonStatus } from '../Skeleton';
+import Category from './Category';
+import CategoryEditor from './CategoryEditor';
+import Detail from './Detail';
+import EffectEditor from './EffectEditor';
+import Effects from './Effects';
+import Filters from './Filters';
+import ImportModal from './ImportModal';
+import ItemEditor from './ItemEditor';
+import Rail from './Rail';
+import { useItemCatalog } from './useItemCatalog';
+import ItemCatalogHandles from './handles';
+import '@/styles/components/itemCatalog.scss';
+
+interface IProps {
+  initial: ICatalog;
+  // Item que abre a gaveta de cara (`?item=slug`).
+  initialItem?: string;
+}
+
+/**
+ * O catálogo de itens de Terralém: as lojas do fórum em tabelas e cartões, com
+ * o detalhe numa gaveta e, para a staff, os editores e a importação.
+ */
+const ItemCatalog = ({ initial, initialItem }: IProps) => {
+  const handles = useCssHandles(ItemCatalogHandles);
+  const auth = useOptionalAuth();
+  const canEdit = auth?.canEdit ?? false;
+  const cat = useItemCatalog({ initial, initialItem });
+  const { catalog, filters } = cat;
+
+  const total = catalog.items.length;
+  const editingItem = cat.itemEditor?.slug
+    ? (catalog.items.find((i) => i.slug === cat.itemEditor?.slug) ?? null)
+    : null;
+  const editingEffect = cat.effectEditor?.key
+    ? (catalog.effects.find((e) => e.key === cat.effectEditor?.key) ?? null)
+    : null;
+  const editingCategory = cat.categoryEditor
+    ? (catalog.categories.find((c) => c.key === cat.categoryEditor) ?? null)
+    : null;
+  const deletingItem = cat.deleting
+    ? (catalog.items.find((i) => i.slug === cat.deleting) ?? null)
+    : null;
+  const anyModal =
+    !!cat.itemEditor ||
+    !!cat.effectEditor ||
+    !!cat.categoryEditor ||
+    cat.importing ||
+    !!cat.deleting;
+  const sheetCategories = catalog.categories.filter(
+    (c) => !filters.shop || c.topic === filters.shop
+  );
+
+  const results = () => {
+    if (cat.loading) {
+      return (
+        <div className={handles.itemLoading} aria-hidden="false">
+          <SkeletonStatus>Carregando itens…</SkeletonStatus>
+          {[0, 1].map((n) => (
+            <div key={n}>
+              <Skeleton>Loja de Armas · 8 itens</Skeleton>
+              <Skeleton>Categoria</Skeleton>
+              <Skeleton>
+                Descrição da categoria em duas linhas, carregando do banco de
+                dados.
+              </Skeleton>
+            </div>
+          ))}
+        </div>
+      );
+    }
+    if (cat.loadError) {
+      return (
+        <ItemState
+          title="Não foi possível carregar os itens"
+          actions={
+            <ItemButton onClick={() => void cat.reload()}>
+              Tentar de novo
+            </ItemButton>
+          }
+        >
+          {cat.loadError}
+        </ItemState>
+      );
+    }
+    if (total === 0) {
+      return (
+        <ItemState
+          title="As lojas ainda estão vazias"
+          actions={
+            canEdit && (
+              <>
+                <ItemButton
+                  variant="primary"
+                  icon={<DownloadIcon />}
+                  onClick={() => cat.setImporting(true)}
+                >
+                  Importar do fórum
+                </ItemButton>
+                <ItemButton
+                  icon={<PlusIcon />}
+                  onClick={() => cat.setItemEditor({ slug: null })}
+                >
+                  Novo item
+                </ItemButton>
+              </>
+            )
+          }
+        >
+          {canEdit
+            ? 'Nenhum item foi cadastrado. Importe as lojas do fórum para começar; a prévia mostra tudo antes de gravar.'
+            : 'Os itens das lojas de Terralém ainda não foram cadastrados. Volte mais tarde.'}
+        </ItemState>
+      );
+    }
+    if (cat.groups.length === 0) {
+      return (
+        <ItemState
+          title="Nenhum item com esses filtros"
+          actions={
+            <ItemButton onClick={cat.clearAll}>Limpar filtros</ItemButton>
+          }
+        >
+          Filtros ativos: {cat.chips.map((c) => c.label).join(', ')}. Tente
+          remover algum, ou procure na aba Efeitos se você lembra do efeito e
+          não do nome.
+        </ItemState>
+      );
+    }
+    return (
+      <>
+        <div className={handles.itemMeta}>
+          <span className={handles.itemMetaCount} role="status">
+            {plural(cat.visibleCount, 'item', 'itens')} em{' '}
+            {plural(cat.groups.length, 'categoria', 'categorias')}
+          </span>
+          {cat.chips.length > 0 && (
+            <span className={handles.itemActive}>
+              {cat.chips.map((chip) => (
+                <span key={chip.key} className={handles.itemChip}>
+                  {chip.label}
+                  <button
+                    type="button"
+                    aria-label={`Remover filtro ${chip.label}`}
+                    onClick={() => cat.clearFilter(chip.key)}
+                  >
+                    <CloseIcon />
+                  </button>
+                </span>
+              ))}
+              <button
+                type="button"
+                className={handles.itemLink}
+                onClick={cat.clearAll}
+              >
+                Limpar
+              </button>
+            </span>
+          )}
+        </div>
+        {cat.groups.map((group) => (
+          <Category
+            key={group.category._id}
+            group={group}
+            canEdit={canEdit}
+            selected={cat.detail}
+            onOpen={cat.openItem}
+            onEditItem={(slug) => cat.setItemEditor({ slug })}
+            onDeleteItem={cat.setDeleting}
+            onEditCategory={cat.setCategoryEditor}
+          />
+        ))}
+      </>
+    );
+  };
+
+  return (
+    <div className={handles.itemCatalog}>
+      <div className={handles.itemPage}>
+        <header className={handles.itemHead}>
+          <div>
+            <h1 className={handles.itemTitle}>Itens</h1>
+            <p className={handles.itemSub}>
+              As lojas de Terralém: armas, armaduras, consumíveis, serviços e
+              grimórios, com os efeitos que carregam.
+            </p>
+            <div className={handles.itemTabs} role="tablist" aria-label="Seção">
+              <button
+                type="button"
+                role="tab"
+                className={handles.itemTab}
+                aria-selected={cat.tab === 'items'}
+                onClick={() => cat.setTab('items')}
+              >
+                Itens<small className={handles.itemTabCount}>{total}</small>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                className={handles.itemTab}
+                aria-selected={cat.tab === 'effects'}
+                onClick={() => cat.setTab('effects')}
+              >
+                Efeitos
+                <small className={handles.itemTabCount}>
+                  {catalog.effects.length}
+                </small>
+              </button>
+            </div>
+          </div>
+          {canEdit && (
+            <div className={handles.itemActions}>
+              {cat.tab === 'items' ? (
+                <>
+                  <ItemButton
+                    icon={<DownloadIcon />}
+                    onClick={() => cat.setImporting(true)}
+                  >
+                    Importar do fórum
+                  </ItemButton>
+                  <ItemButton
+                    variant="primary"
+                    icon={<PlusIcon />}
+                    onClick={() => cat.setItemEditor({ slug: null })}
+                  >
+                    Novo item
+                  </ItemButton>
+                </>
+              ) : (
+                <ItemButton
+                  variant="primary"
+                  icon={<PlusIcon />}
+                  onClick={() => cat.setEffectEditor({ key: null })}
+                >
+                  Novo efeito
+                </ItemButton>
+              )}
+            </div>
+          )}
+        </header>
+
+        {cat.tab === 'items' ? (
+          <div className={handles.itemLayout}>
+            <Rail
+              shops={cat.shopCounts}
+              total={total}
+              shop={filters.shop}
+              category={filters.category}
+              onShop={(shop) => cat.patchFilters({ shop, category: null })}
+              onCategory={(category) => cat.patchFilters({ category })}
+            />
+            <main className={handles.itemMain}>
+              <Filters
+                filters={filters}
+                onChange={cat.patchFilters}
+                onClear={cat.clearAll}
+                categories={sheetCategories}
+                activeCount={cat.sheetCount}
+                visibleCount={cat.visibleCount}
+              />
+              {results()}
+            </main>
+          </div>
+        ) : (
+          <main>
+            <Effects
+              effects={cat.effectList}
+              total={catalog.effects.length}
+              query={cat.effectQuery}
+              onQuery={cat.setEffectQuery}
+              scope={cat.effectScope}
+              onScope={cat.setEffectScope}
+              canEdit={canEdit}
+              onEdit={(key) => cat.setEffectEditor({ key })}
+              onOpenItem={(slug) => {
+                cat.setTab('items');
+                cat.openItem(slug);
+              }}
+            />
+          </main>
+        )}
+      </div>
+
+      {cat.detailItem && (
+        <Detail
+          item={cat.detailItem}
+          category={cat.categoryById.get(cat.detailItem.categoryId) ?? null}
+          effectByKey={cat.effectByKey}
+          canEdit={canEdit}
+          suspended={anyModal}
+          onClose={cat.closeDetail}
+          onEdit={(slug) => {
+            cat.closeDetail();
+            cat.setItemEditor({ slug });
+          }}
+          onDelete={cat.setDeleting}
+        />
+      )}
+
+      {canEdit && cat.itemEditor && (
+        <ItemEditor
+          key={cat.itemEditor.slug ?? 'new'}
+          item={editingItem}
+          catalog={catalog}
+          defaultCategoryId={filters.category}
+          onClose={() => cat.setItemEditor(null)}
+          onSaved={cat.onSaved}
+          onReleased={cat.reload}
+        />
+      )}
+      {canEdit && cat.effectEditor && (
+        <EffectEditor
+          key={cat.effectEditor.key ?? 'new'}
+          effect={editingEffect}
+          catalog={catalog}
+          onClose={() => cat.setEffectEditor(null)}
+          onSaved={cat.onSaved}
+          onReleased={cat.reload}
+        />
+      )}
+      {canEdit && editingCategory && (
+        <CategoryEditor
+          key={editingCategory.key}
+          category={editingCategory}
+          catalog={catalog}
+          onClose={() => cat.setCategoryEditor(null)}
+          onSaved={cat.onSaved}
+          onReleased={cat.reload}
+        />
+      )}
+      {canEdit && cat.importing && (
+        <ImportModal
+          onClose={() => cat.setImporting(false)}
+          onApplied={cat.reload}
+        />
+      )}
+      {canEdit && deletingItem && (
+        <ConfirmModal
+          isOpen
+          title={`Excluir ${deletingItem.name}?`}
+          message={
+            deletingItem.isApp
+              ? 'O item é apagado do catálogo. As fichas que o têm mantêm a cópia; a remoção nas fichas é manual.'
+              : 'O item sai do catálogo e a importação do fórum não o traz de volta. As fichas que o têm mantêm a cópia; a remoção nas fichas é manual.'
+          }
+          confirmLabel="Excluir item"
+          onConfirm={() => void cat.confirmDelete()}
+          onClose={() => cat.setDeleting(null)}
+        />
+      )}
+
+      {cat.toast && (
+        <div className={handles.itemToast} role="status">
+          {cat.toast}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default ItemCatalog;

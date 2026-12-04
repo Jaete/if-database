@@ -1,0 +1,118 @@
+@use 'palette' as *;
+@use 'config/mixins' as *;
+
+.portalFooter {
+  color: $portal-footer-text;
+  background-color: $portal-footer-bg;
+  background-image: $portal-footer-side-shade, var(--portal-footer);
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  border-top: 1px solid $portal-footer-border;
+
+  @include dark {
+    background-color: $portal-dark-bg;
+    background-image: $portal-footer-shade-dark, var(--portal-footer);
+    border-top: 0;
+  }
+
+  @include portal-below($portal-bp-sm) {
+    background-image: $portal-footer-mobile-shade, var(--portal-footer);
+    background-position: center top;
+    background-size:
+      100% 100%,
+      auto 76%;
+
+    @include dark {
+      background-image: $portal-footer-shade-dark-mobile, var(--portal-footer);
+      background-position:
+        center,
+        center,
+        center top;
+      background-size:
+        100% 100%,
+        100% 100%,
+        auto 76%;
+    }
+  }
+}
+
+// Declared after .portalWrap on purpose: same specificity, wider/narrower width.
+.portalFooterInner {
+  width: min(960px, 72%);
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 1fr;
+  align-items: center;
+  min-height: 215px;
+  gap: 14px;
+  padding-block: 26px;
+
+  @include portal-below($portal-bp-sm) {
+    width: calc(100% - 32px);
+    grid-template-columns: 1fr;
+    justify-items: center;
+    min-height: 240px;
+    padding-block: 24px;
+    gap: 12px;
+    text-align: center;
+  }
+}
+
+.portalFooterLogo {
+  display: block;
+  justify-self: center;
+}
+
+.portalFooterLogoImage {
+  display: block;
+  width: clamp(120px, 13vw, 160px);
+  height: auto;
+  filter: drop-shadow(0 2px 5px $portal-logo-drop);
+
+  @include portal-below($portal-bp-sm) {
+    width: 130px;
+  }
+}
+
+.portalFooterQuote {
+  margin: 0;
+  text-align: center;
+  font: italic 16px/1.4 $portal-serif;
+  border-inline: 1px solid $portal-footer-quote-rule;
+  padding-inline: 10px;
+
+  @include portal-below($portal-bp-sm) {
+    border: 0;
+  }
+}
+
+.portalFooterCommunity {
+  text-align: center;
+  font-size: 0.8rem;
+}
+
+.portalFooterSocial {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+  margin-top: 7px;
+}
+
+.portalFooterSocialItem {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid $portal-social-border;
+  border-radius: 4px;
+  background: none;
+  color: $portal-social-text;
+  min-width: 30px;
+  height: 29px;
+  padding: 0 4px;
+  font-size: 0.75rem;
+
+  &:hover {
+    background: $portal-social-hover;
+  }
+}

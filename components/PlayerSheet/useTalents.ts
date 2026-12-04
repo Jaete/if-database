@@ -5,8 +5,10 @@ import type {
   ITalentMilestone,
   ITalentSlots,
 } from '@/db/citizens/citizen.d';
+import type { IGrantedTalent, IPendingGrant } from '@/lib/grantedTalents';
 import { useEditing } from './EditingContext';
 import { talentProgress } from './sheetData';
+import { useArchetypeBranches } from './useArchetypeBranches';
 
 /** Um talento na lista: o mesmo talento pego várias vezes vira uma linha só. */
 export interface ITalentGroup {
@@ -32,8 +34,12 @@ export const useTalents = () => {
   const level = Number(value('level')) || 0;
   const talents = objects<ICitizenTalent>(PATH).filter((t) => t?.key);
   const slots = read<ITalentSlots>('talentSlots');
+  // Derivados na leitura (não são `talents`): só para mostrar, sem vaga.
+  const granted = read<IGrantedTalent[]>('grantedTalents') ?? [];
+  const pendingGrants = read<IPendingGrant[]>('pendingGrants') ?? [];
   const milestones = objects<ITalentMilestone>(MILESTONES_PATH);
-  const progress = talentProgress(slots, talents, level, milestones);
+  const { branches, cycle: cycleBranch } = useArchetypeBranches();
+  const progress = talentProgress(slots, talents, level, milestones, branches);
 
   const groups: ITalentGroup[] = [];
   talents.forEach((talent, at) => {
@@ -79,11 +85,15 @@ export const useTalents = () => {
     className: slots?.className ?? '',
     slots,
     talents,
+    granted,
+    pendingGrants,
     groups,
     progress,
     milestones,
     remove,
     setLevel,
     setMilestone,
+    branches,
+    cycleBranch,
   };
 };

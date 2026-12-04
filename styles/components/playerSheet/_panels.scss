@@ -704,50 +704,6 @@
   }
 }
 
-.sheetEquipSlot {
-  grid-column: 1;
-  min-width: 0;
-  padding: $spacing-2 $spacing-3;
-  border-radius: $radius-md;
-  border: 1px solid $color-border;
-  background: none;
-  display: flex;
-  flex-direction: column;
-  gap: $spacing-1;
-  justify-content: center;
-  cursor: pointer;
-  text-align: left;
-  transition:
-    border-color 0.2s ease,
-    background-color 0.2s ease;
-  @include focus-ring;
-
-  &:hover {
-    background: $accent-overlay;
-  }
-
-  &[aria-pressed='true'] {
-    border-color: $color-accent-line;
-    background: $accent-overlay-hover;
-    box-shadow: $glow-primary;
-  }
-
-  &--right {
-    grid-column: 3;
-    text-align: right;
-  }
-
-  &--empty .sheetEquipSlotName {
-    color: $color-text-muted;
-    font-style: italic;
-  }
-}
-
-.sheetEquipSlotName {
-  overflow-wrap: anywhere;
-  @include main-sm($color-text, $font-weight-regular, 1.35);
-}
-
 .sheetPurse {
   display: grid;
   grid-template-columns: 8.75rem minmax(0, 1fr);

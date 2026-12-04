@@ -1,0 +1,453 @@
+@use '../../styles/globals' as *;
+
+.questionCard {
+  @include premium-card($spacing-4 $spacing-5 $spacing-5);
+  position: relative;
+  scroll-margin-top: $spacing-4;
+
+  &:focus-within {
+    border-color: with-alpha($color-accent-line, 0.45);
+  }
+
+  @include mobile {
+    padding: $spacing-3 $spacing-4 $spacing-4;
+    scroll-margin-top: $spacing-16;
+  }
+}
+
+.questionCardTop {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2;
+  align-items: center;
+  margin-bottom: $spacing-2;
+}
+
+.questionCardGrow {
+  flex: 1;
+}
+
+.questionCardTitle {
+  @include cinzel-md($color-text, $font-weight-bold, 1.4, 0.03em);
+  margin: 0 0 $spacing-2;
+}
+
+// Tipo: nunca usa cor de estado. Fica na família ouro/neutro e se distingue
+// por ícone e textura (sólido, tracejado, neutro).
+.questionKindTag {
+  @include caption($color-accent, $font-weight-semibold);
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-1;
+  padding: $spacing-1 $spacing-2;
+  border-radius: $radius-sm;
+  white-space: nowrap;
+
+  &--decide {
+    border: 1px solid with-alpha($color-accent-line, 0.45);
+    background: $accent-overlay-hover;
+  }
+
+  &--missingText {
+    border: 1px dashed with-alpha($color-accent-line, 0.6);
+    background: transparent;
+  }
+
+  &--verify {
+    color: $color-text-muted;
+    border: 1px solid $color-border-strong;
+    background: transparent;
+  }
+}
+
+.questionKindIcon {
+  width: $spacing-3;
+  height: $spacing-3;
+  flex: none;
+}
+
+.questionAboveTag {
+  @include caption($color-text-muted, $font-weight-regular);
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-1;
+}
+
+.questionStatusTag {
+  @include caption($color-text-muted, $font-weight-semibold);
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-1;
+  padding: $spacing-1 $spacing-2 $spacing-1 $spacing-1;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-full;
+  white-space: nowrap;
+
+  &--answered {
+    color: $color-info;
+    border-color: $info-border;
+    background: $info-bg;
+  }
+
+  &--applied {
+    color: $color-success;
+    border-color: $success-border;
+    background: $success-bg;
+  }
+}
+
+// ── Área de resposta ────────────────────────────────────────
+
+.questionAnswer {
+  display: grid;
+  gap: $spacing-3;
+  margin-top: $spacing-4;
+}
+
+// O losango aparece uma vez por cartão, no fio que separa a dúvida da resposta.
+.questionAnswerRule {
+  @include caption($color-text-muted, $font-weight-semibold);
+  display: flex;
+  align-items: center;
+  gap: $spacing-3;
+
+  &::before {
+    content: '\25C6';
+    color: $color-accent-line;
+    letter-spacing: 0;
+  }
+
+  &::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(
+      90deg,
+      with-alpha($color-accent-line, 0.3),
+      transparent
+    );
+  }
+}
+
+.questionAnswerText {
+  @include main-sm($color-text, $font-weight-regular, 1.6);
+  margin: 0;
+  padding: $spacing-3 $spacing-4;
+  background: $color-bg;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.questionAnswerMeta {
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+  display: grid;
+  gap: $spacing-1;
+
+  b {
+    color: $color-text;
+    font-weight: $font-weight-semibold;
+  }
+
+  time {
+    @include mono-xs($color-text-muted, $font-weight-regular, 1.4);
+  }
+}
+
+.questionAnswerRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-3;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.questionAnswerField {
+  @include field-input;
+  @include main-sm($color-text, $font-weight-regular, 1.6);
+  display: block;
+  width: 100%;
+  min-height: 6.5rem;
+  max-height: 26rem;
+  padding: $spacing-3;
+  box-sizing: border-box;
+  resize: vertical;
+  border-radius: $radius-md;
+
+  &[readonly] {
+    opacity: 0.75;
+    cursor: progress;
+  }
+
+  &--over,
+  &--over:focus {
+    border-color: $color-error;
+  }
+
+  // Vazio e sem foco o campo fica baixo: com ~200 dúvidas abertas, uma caixa
+  // alta em cada cartão viraria um muro. `!important` porque a altura inline
+  // do auto-ajuste não pode vencer aqui.
+  &:placeholder-shown:not(:focus) {
+    min-height: $spacing-12;
+    height: $spacing-12 !important;
+    resize: none;
+  }
+}
+
+.questionAnswerFoot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2 $spacing-4;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.questionAnswerInfo {
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-1 $spacing-4;
+  align-items: center;
+  min-width: 0;
+}
+
+.questionAnswerActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2;
+  align-items: center;
+
+  @include mobile {
+    width: 100%;
+  }
+}
+
+.questionCounter {
+  @include mono-xs($color-text-muted, $font-weight-regular, 1.4);
+  font-variant-numeric: tabular-nums;
+
+  &--near {
+    color: $color-warning;
+  }
+
+  &--over {
+    color: $color-error;
+    font-weight: $font-weight-bold;
+  }
+}
+
+.questionDraftMark {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-1;
+  color: $color-text-muted;
+
+  &::before {
+    content: '';
+    width: $spacing-1;
+    height: $spacing-1;
+    border-radius: $radius-full;
+    background: $color-accent-fill;
+  }
+}
+
+.questionKbdWrap {
+  @include mobile {
+    display: none;
+  }
+}
+
+.questionKbd {
+  @include mono-xs($color-text-muted, $font-weight-regular, 1.2);
+  padding: 0 $spacing-1;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-sm;
+}
+
+.questionFlash {
+  @include main-xs($color-success, $font-weight-regular, 1.4);
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-1;
+
+  svg {
+    width: $spacing-3;
+    height: $spacing-3;
+  }
+}
+
+.questionHint {
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+  margin: 0;
+}
+
+// ── Avisos dentro do cartão ─────────────────────────────────
+
+.questionAlert {
+  @include main-sm($color-text, $font-weight-regular, 1.5);
+  display: grid;
+  grid-template-columns: $spacing-5 minmax(0, 1fr);
+  gap: $spacing-3;
+  padding: $spacing-3 $spacing-4;
+  border: 1px solid;
+  border-radius: $radius-md;
+
+  > svg {
+    width: $spacing-5;
+    height: $spacing-5;
+    margin-top: 1px;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  b {
+    font-weight: $font-weight-semibold;
+  }
+
+  &--error {
+    background: $error-bg;
+    border-color: $error-border;
+
+    > svg,
+    b {
+      color: $color-error;
+    }
+  }
+
+  &--conflict {
+    background: $warning-bg;
+    border-color: $warning-border;
+
+    > svg,
+    p:first-child b {
+      color: $color-warning;
+    }
+  }
+
+  &--note {
+    background: $surface;
+    border-color: $color-border-strong;
+    color: $color-text-muted;
+
+    > svg {
+      color: $color-accent;
+    }
+  }
+}
+
+.questionAlertBody {
+  display: grid;
+  gap: $spacing-2;
+  min-width: 0;
+}
+
+.questionAlertQuote {
+  @include main-sm($color-text, $font-weight-regular, 1.55);
+  max-height: 9rem;
+  margin: 0;
+  padding: $spacing-2 $spacing-3;
+  overflow-y: auto;
+  background: $color-bg;
+  border: 1px solid $color-border;
+  border-radius: $radius-sm;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.questionAlertQuoteMeta {
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+
+  b {
+    color: $color-text;
+  }
+}
+
+.questionAlertActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2;
+}
+
+// ── Botões ──────────────────────────────────────────────────
+
+.questionBtn {
+  @include cinzel-sm($color-text, $font-weight-bold, 1.2, 0.04em);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: $spacing-2;
+  min-height: $spacing-9;
+  padding: $spacing-2 $spacing-4;
+  border-radius: $radius-md;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+    flex: none;
+  }
+
+  // Antes das variantes: elas definem a cor e precisam vencer o mixin de fonte.
+  &--sm {
+    @include cinzel-xs($color-text, $font-weight-bold, 1.2, 0.04em);
+    min-height: $spacing-8;
+    padding: $spacing-1 $spacing-3;
+  }
+
+  &--primary {
+    @include btn-primary;
+    color: $color-text-on-accent;
+  }
+
+  &--secondary {
+    @include btn-secondary;
+  }
+
+  &--ghost {
+    @include btn-ghost;
+  }
+
+  &[aria-busy='true'] {
+    cursor: progress;
+  }
+
+  @include mobile {
+    min-height: $spacing-11;
+    flex: 1 1 auto;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.questionSpinner {
+  width: $spacing-3;
+  height: $spacing-3;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: $radius-full;
+  animation: spin 0.8s linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+.questionSrOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

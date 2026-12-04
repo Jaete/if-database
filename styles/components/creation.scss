@@ -18,7 +18,10 @@
   padding: $spacing-3;
   border-radius: $radius-lg;
   border: 1px solid $color-border-strong;
-  background: $surface-raised;
+  // O mesmo gradiente do card `luGain`. Era cor chapada, o que deixava a
+  // classe escolhida — o elemento mais importante do passo — com menos
+  // relevo que os cards de característica logo abaixo dela.
+  background: linear-gradient(180deg, $surface-raised, $surface);
   @include elevation(1);
 }
 
@@ -498,8 +501,7 @@
   }
 }
 
-.crEmpty,
-.crAuto {
+.crEmpty {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -779,12 +781,21 @@
   padding: $spacing-6 $spacing-5;
   text-align: center;
   border-radius: $radius-xl;
-  border: 1px dashed $color-accent-line;
-  background: $surface-raised;
+  // Era borda dourada TRACEJADA. Tracejado, no resto do projeto, quer dizer
+  // vazio, pendente ou opcional — e este é o card principal da porta de
+  // entrada, não um espaço a preencher. Vira a moldura dourada de verdade,
+  // a mesma do `pickCard` do códice.
+  @include gold-border(1px, 0.55);
+  @include elevation(1);
+  background: linear-gradient(180deg, $surface-raised, $surface);
   color: $color-accent;
 
+  // A regra do projeto: `cinzel-xl` fica dourado liso, `2xl` e `3xl` levam o
+  // gradiente (ver os oito usos em `levelUp.scss`). Este título era o único
+  // `2xl` da criação sem ele.
   h2 {
     @include cinzel-2xl($color-accent, $font-weight-bold, 1.2, 0.06em);
+    @include gold-gradient-text;
   }
   p {
     margin: 0;

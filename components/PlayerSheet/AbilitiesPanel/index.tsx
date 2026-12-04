@@ -10,6 +10,9 @@ import PromptModal from '@/components/PromptModal';
 import { useEditing } from '../EditingContext';
 import { useCatalogRequest } from '../CatalogLayerContext';
 import { useRaceChoice } from '../useRaceChoice';
+import { usePendingPicks } from '../usePendingPicks';
+import PendingFeaturePick from '../PendingFeaturePick';
+import type { IPendingFeaturePick } from '@/lib/pendingPicks';
 import AbilitiesPanelHandles from './handles';
 
 interface IAbility {
@@ -73,7 +76,11 @@ const AbilitiesPanel = () => {
   const handles = useCssHandles(AbilitiesPanelHandles);
   const reader = useSideReader<IEntry>();
   const [editing, setEditing] = useState<Editing>(null);
-  const { editable, objects, setField, value } = useEditing();
+  const [choosing, setChoosing] = useState<IPendingFeaturePick | null>(null);
+  const picks = usePendingPicks();
+  const { editable, objects, setField, value, read } = useEditing();
+  const pendingFeatures =
+    read<IPendingFeaturePick[]>('pendingFeaturePicks') ?? [];
   const catalog = useCatalogRequest();
   const { lineage, abilities: raceAbilities, freeText } = useRaceChoice();
   const className = String(value('class') ?? '').trim();
@@ -128,7 +135,8 @@ const AbilitiesPanel = () => {
     );
   };
 
-  if (everyEntry.length === 0 && !editable) {
+  const pendingShown = picks.canAnswer ? pendingFeatures : [];
+  if (everyEntry.length === 0 && !editable && pendingShown.length === 0) {
     return <p className={handles.sheetEmpty}>Nenhuma habilidade registrada.</p>;
   }
 
@@ -146,6 +154,14 @@ const AbilitiesPanel = () => {
 
   const modals = (
     <>
+      {choosing && (
+        <PendingFeaturePick
+          item={choosing}
+          staff={picks.viaDraft}
+          onChoose={(v) => picks.chooseFeature(choosing, v)}
+          onClose={() => setChoosing(null)}
+        />
+      )}
       <Modal
         isOpen={reader.reading !== null}
         onClose={() => reader.setReading(null)}
@@ -306,10 +322,48 @@ const AbilitiesPanel = () => {
     </div>
   ) : null;
 
+  // Características com escolha já ganhas e nunca respondidas: o dono responde
+  // aqui (grava na hora) e a staff em edição, pelo rascunho.
+  const pendingGroup = pendingShown.length > 0 && (
+    <div
+      className={handles.sheetMasterGroup}
+      role="group"
+      aria-label="Escolhas pendentes"
+    >
+      <span className={handles.sheetCaption}>Escolhas pendentes</span>
+      {pendingShown.map((item) => {
+        const draft = picks.draftFeatureValue(item.feature, item.level);
+        return (
+          <div
+            key={`${item.feature}@${item.level}`}
+            className={handles.sheetMasterRow}
+          >
+            <span className={handles.sheetMasterName}>
+              <span>{`${item.name} · ${item.label}`}</span>
+              <span className={handles.sheetMasterSummary}>
+                {draft
+                  ? `Escolhido (não salvo): ${draft}`
+                  : `Nível ${item.level} · falta escolher`}
+              </span>
+            </span>
+            <button
+              type="button"
+              className={handles.sheetTalentNodeBtn}
+              onClick={() => setChoosing(item)}
+            >
+              {draft ? 'Trocar escolha' : 'Escolher'}
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  );
+
   return (
     <>
       <div className={handles.sheetMasterLayout}>
         <div className={handles.sheetMasterList} data-listnav>
+          {pendingGroup}
           {raceGroup}
           {groups.map(({ group, entries: list }) => (
             <div

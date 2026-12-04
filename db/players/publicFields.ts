@@ -51,10 +51,13 @@ export const PLAYER_PUBLIC_FIELDS = [
   'raceChoice',
   'talents',
   'talentMilestones',
+  'archetypeOrTalent',
   // Subida de nível: legíveis por todos, graváveis só pelos serviços de nível.
   'levelLocks',
   'featureChoices',
   'catalogPicks',
+  'grantPicks',
+  'featurePicks',
   'novelties',
   'equipment',
   'professions',
@@ -69,14 +72,23 @@ export const PLAYER_PUBLIC_FIELDS = [
   'updatedAt',
 ] as const;
 
-// `lineage` e `talentSlots` não estão na lista de propósito: são derivados na
+// `lineage`, `talentSlots`, `grantedTalents`, `pendingGrants`, `pendingFeaturePicks`, `itemsGone` e `acRules` não estão na lista de propósito: são derivados na
 // leitura (services/player.service.ts), então não são projetados do banco e
 // também não são graváveis.
 export type IPublicPlayer = Pick<
   IPlayer,
   (typeof PLAYER_PUBLIC_FIELDS)[number]
 > &
-  Pick<IPlayer, 'lineage' | 'talentSlots'>;
+  Pick<
+    IPlayer,
+    | 'lineage'
+    | 'talentSlots'
+    | 'grantedTalents'
+    | 'pendingGrants'
+    | 'pendingFeaturePicks'
+    | 'itemsGone'
+    | 'acRules'
+  >;
 
 // Campos que a edição embutida pode gravar: a projeção pública menos as chaves
 // e a trilha de procedência. `_id` e `slug` identificam o documento, e o bloco
@@ -98,6 +110,8 @@ export const PLAYER_WRITABLE_FIELDS = PLAYER_PUBLIC_FIELDS.filter(
       'levelLocks',
       'featureChoices',
       'catalogPicks',
+      'grantPicks',
+      'featurePicks',
       'novelties',
     ].includes(field)
 ) as readonly string[];

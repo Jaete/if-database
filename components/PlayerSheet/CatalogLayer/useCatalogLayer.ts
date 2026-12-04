@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import type {
+  IArchetypeBranch,
   ICitizenRaceChoice,
   ICitizenTalent,
   IPlayerSpellRef,
@@ -24,6 +25,7 @@ import {
   resolveRaceTraits,
 } from '@/services/raceTraits.service';
 import type { ITalentOption } from '@/services/talentCatalog';
+import type { IGrantedTalent } from '@/lib/grantedTalents';
 import type { IClassOption } from '../../ClassGrid/useClassGrid';
 import type { IRaceView } from '../../RaceData/types';
 import { loadRaceCatalog, loadTalentOptions, pickedSpells } from '../catalogs';
@@ -31,7 +33,7 @@ import { useEditing } from '../EditingContext';
 import { talentProgress } from '../sheetData';
 import { talentSlotsOf } from '@/services/talentSlots';
 import { REFS_PATH } from '../SpellsPanel/useSpellsPanel';
-import type { CatalogRequest, ICatalogScreen, ITrayInfo } from './types';
+import type { ClassicRequest, ICatalogScreen, ITrayInfo } from './types';
 import { sheetSounds } from '@/lib/sheetSounds';
 
 const fetchJson = async <T>(url: string): Promise<T> => {
@@ -46,7 +48,7 @@ interface IClassPick {
   slug: string;
 }
 
-const TITLE: Record<CatalogRequest['kind'], string> = {
+const TITLE: Record<ClassicRequest['kind'], string> = {
   race: 'Raça',
   class: 'Classe',
   archetype: 'Arquétipo',
@@ -62,7 +64,7 @@ const TITLE: Record<CatalogRequest['kind'], string> = {
  * e a SaveBar continua sendo o único salvamento.
  */
 export const useCatalogLayerState = (
-  request: CatalogRequest,
+  request: ClassicRequest,
   onClose: () => void
 ) => {
   const { value, read, objects, setField, isDirtyUnder } = useEditing();
@@ -84,6 +86,9 @@ export const useCatalogLayerState = (
     read<import('@/db/citizens/citizen.d').ITalentMilestone[]>(
       'talentMilestones'
     ) ?? [];
+  const branches = objects<IArchetypeBranch>('archetypeOrTalent').filter(
+    (b) => b && Number.isFinite(b.level)
+  );
   const playerName = String(value('name') ?? '');
 
   // ── Dados dos catálogos (baixados ao abrir) ─────────────────────────────
@@ -384,7 +389,13 @@ export const useCatalogLayerState = (
       stackable: o.stackable,
     })),
   ];
-  const progress = talentProgress(slots, withPicks, level, milestones);
+  const progress = talentProgress(
+    slots,
+    withPicks,
+    level,
+    milestones,
+    branches
+  );
   // Só as vagas do nível `at` entram: escolher aqui não gasta a de outro nível.
   const openNodes = progress.nodes.filter(
     (n) => n.state === 'open' && n.level === at
@@ -400,9 +411,18 @@ export const useCatalogLayerState = (
           className: slots?.className ?? '',
           slots,
           taken: takenCounts,
+          granted: read<IGrantedTalent[]>('grantedTalents') ?? [],
           open: {
-            general: openNodes.filter((n) => n.kind === 'general').length,
-            class: openNodes.filter((n) => n.kind === 'class').length,
+            general: openNodes.filter(
+              (n) =>
+                n.kind === 'general' ||
+                (n.kind === 'branch' && n.scope !== 'class')
+            ).length,
+            class: openNodes.filter(
+              (n) =>
+                n.kind === 'class' ||
+                (n.kind === 'branch' && n.scope === 'class')
+            ).length,
           },
           at,
           onPick: (option) => {
@@ -591,6 +611,7 @@ export const useCatalogLayerState = (
       setField('archetype', { features: [] });
       // Os marcos gerais são os da classe nova, que a ficha ainda não conhece.
       setField('talentMilestones', []);
+      setField('archetypeOrTalent', []);
       setField(
         'talents',
         talents.filter((t) => t.scope !== 'class')
@@ -629,6 +650,22 @@ export const useCatalogLayerState = (
           .filter((n) => n.kind === 'general' && n.talent)
           .map((n) => n.level)
       );
+      // O ramo que recebeu talento fica registrado como talento.
+      const branched = progress.nodes
+        .filter((n) => n.kind === 'branch' && n.talent)
+        .map((n) => n.level)
+        .filter(
+          (l) => !branches.some((b) => b.level === l && b.use === 'talent')
+        );
+      if (branched.length > 0) {
+        setField(
+          'archetypeOrTalent',
+          [
+            ...branches.filter((b) => !branched.includes(b.level)),
+            ...branched.map((l) => ({ level: l, use: 'talent' as const })),
+          ].sort((a, b) => a.level - b.level)
+        );
+      }
       if (milestones.some((m) => spent.has(m.level))) {
         setField(
           'talentMilestones',

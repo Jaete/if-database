@@ -1,0 +1,77 @@
+@use '../../styles/globals' as *;
+// Só variáveis: o parcial da paleta do portal não emite CSS. Os tons são as
+// cores reais dos cards, então a amostra mostra o que o portal vai mostrar.
+@use '../../styles/components/portal/palette' as portal;
+
+.tonePicker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2;
+}
+
+.tonePickerOption {
+  @include main-xs($color-text-muted, $font-weight-medium, 1);
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-2;
+  min-height: $spacing-8;
+  padding: $spacing-1 $spacing-3 $spacing-1 $spacing-1;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-full;
+  background: $surface;
+  cursor: pointer;
+  @include focus-ring();
+
+  &:hover {
+    color: $color-text;
+  }
+
+  &--checked {
+    color: $color-text;
+    border-color: $color-accent-line;
+    background: $accent-overlay-hover;
+    @include elevation(1);
+  }
+}
+
+.tonePickerSwatch {
+  width: $spacing-5;
+  height: $spacing-5;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-full;
+
+  &--oxblood {
+    background: portal.$portal-oxblood;
+  }
+
+  &--slate {
+    background: portal.$portal-slate;
+  }
+
+  &--forest {
+    background: portal.$portal-leather-forest;
+  }
+
+  &--steel {
+    background: portal.$portal-steel;
+  }
+
+  &--indigo {
+    background: portal.$portal-indigo;
+  }
+
+  &--rust {
+    background: portal.$portal-rust;
+  }
+
+  &--auto {
+    background: conic-gradient(
+      portal.$portal-oxblood 0 17%,
+      portal.$portal-slate 0 33%,
+      portal.$portal-leather-forest 0 50%,
+      portal.$portal-steel 0 67%,
+      portal.$portal-indigo 0 83%,
+      portal.$portal-rust 0
+    );
+  }
+}

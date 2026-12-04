@@ -20,8 +20,11 @@ import {
 
 const service = createEntityService<ITalentDoc>(TalentModel);
 
+/** O catálogo geral: os talentos de escopo de classe ficam de fora. */
 export async function getAllTalents() {
-  return service.getAll();
+  return TalentModel.find({ classSlug: { $in: [null, ''] } })
+    .select('-__v')
+    .lean<ITalentDoc[]>();
 }
 
 export async function getTalentBySlug(slug: string) {
@@ -60,17 +63,22 @@ export type { ITalentOption } from './talentCatalog';
 export async function getTalentOptions(
   classId?: string
 ): Promise<ITalentOption[]> {
-  const general = await TalentModel.find({})
+  const klass =
+    classId && /^[0-9a-f]{24}$/i.test(classId)
+      ? await loadClassForTalents(classId)
+      : null;
+
+  // Geral para todos; o de escopo de classe só para a própria classe.
+  const general = await TalentModel.find({
+    classSlug: { $in: [null, '', ...(klass?.slug ? [klass.slug] : [])] },
+  })
     .select(GENERAL_TALENT_FIELDS)
     .sort({ name: 1 })
     .lean<ITalentDoc[]>();
 
   const options: ITalentOption[] = general.map(generalTalentOption);
 
-  if (classId && /^[0-9a-f]{24}$/i.test(classId)) {
-    const klass = await loadClassForTalents(classId);
-    options.push(...classTalentOptions(klass));
-  }
+  if (klass) options.push(...classTalentOptions(klass));
 
   return options;
 }
@@ -127,10 +135,16 @@ export async function importTalentTopic(
         ? `${base}-${talentSlug(talent.category)}`
         : base;
 
-    const existing = await TalentModel.findOne({ slug }).select('_id');
+    const existing = await TalentModel.findOne({ slug }).select('_id source');
+    // Um talento criado como lacuna (`grant-gap`) que o fórum agora traz passa a
+    // ser o importado: some a marca e o escopo de classe que a lacuna levava.
+    const wasGap = existing?.source === 'grant-gap';
     await TalentModel.findOneAndUpdate(
       { slug },
-      { ...talent, slug, importedAt },
+      {
+        $set: { ...talent, slug, importedAt },
+        ...(wasGap ? { $unset: { source: '', classSlug: '' } } : {}),
+      },
       { upsert: true, returnDocument: 'after', runValidators: true }
     );
     if (existing) updated++;

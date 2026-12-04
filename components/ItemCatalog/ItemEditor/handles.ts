@@ -1,0 +1,27 @@
+const ItemEditorHandles = [
+  'itemEd',
+  'itemEdNavCol',
+  'itemEdNav',
+  'itemEdNavLink',
+  'itemEdNavBad',
+  'itemEdMain',
+  'itemEdSec',
+  'itemEdSecTitle',
+  'itemEdHint',
+  'itemEdGrid2',
+  'itemEdGrid4',
+  'itemEdSpan2',
+  'itemEdSpanAll',
+  'itemEdFoot',
+  'itemEdFootGrow',
+  'itemEdFootNote',
+  'itemEdFootError',
+  'itemEdSpells',
+  'itemEdSpellDesc',
+  'itemEdSpellCount',
+  'itemEdEmpty',
+  'itemEdForum',
+  'itemEdModalMd',
+] as const;
+
+export default ItemEditorHandles;

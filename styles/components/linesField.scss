@@ -1,0 +1,70 @@
+@use '../../styles/globals' as *;
+
+.linesField {
+  display: grid;
+  gap: $spacing-2;
+}
+
+.linesFieldRow {
+  display: grid;
+  grid-template-columns: $spacing-6 minmax(0, 1fr) auto;
+  gap: $spacing-2;
+  align-items: center;
+}
+
+.linesFieldNumber {
+  @include mono-xs($color-text-subtle, $font-weight-regular, 1);
+  text-align: right;
+}
+
+.linesFieldRemove {
+  @include btn-ghost;
+  display: grid;
+  place-items: center;
+  width: $spacing-8;
+  height: $spacing-8;
+  border-radius: $radius-sm;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    color: $color-error;
+    border-color: $error-border;
+    background: transparent;
+  }
+
+  &:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+}
+
+.linesFieldAddRow {
+  display: flex;
+}
+
+.linesFieldAdd {
+  @include btn-ghost;
+  @include cinzel-xs($color-text-muted, $font-weight-bold, 1.2, 0.04em);
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-2;
+  min-height: $spacing-8;
+  padding: $spacing-1 $spacing-3;
+  border-radius: $radius-md;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+}

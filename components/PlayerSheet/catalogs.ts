@@ -1,5 +1,6 @@
 import type { IRaceCatalogEntry } from '@/db/races/race.d';
 import type { ITalentOption } from '@/services/talentCatalog';
+import type { ICatalog } from '@/lib/itemCatalog';
 
 /**
  * Os catálogos que o modo de edição baixa — as raças e os talentos.
@@ -40,6 +41,15 @@ export const loadRaceCatalog = (options?: {
   }
   return races;
 };
+
+/**
+ * O catálogo de itens, sempre fresco: a staff cria itens no app enquanto a
+ * ficha está aberta, e a camada de escolha tem de enxergá-los na hora.
+ */
+export const loadItemCatalog = (): Promise<ICatalog> =>
+  fetch('/api/items').then((res) =>
+    res.ok ? res.json() : Promise.reject(new Error('/api/items'))
+  );
 
 const talents = new Map<string, Promise<ITalentOption[]>>();
 

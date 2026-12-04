@@ -5,6 +5,20 @@ import {
   setSessionCookie,
   clearSessionCookie,
 } from '@/services/auth.service';
+import { canUseQuestions } from '@/lib/questionAccess';
+import { canEditPortal, isPortalOwner } from '@/lib/portalAccess';
+
+// A failed lookup must not break verify for everyone: treat it as "no access".
+async function safeCanEditPortal(
+  session: Parameters<typeof canEditPortal>[0]
+): Promise<boolean> {
+  try {
+    return await canEditPortal(session);
+  } catch (error) {
+    console.error('Falha ao checar editores do portal:', error);
+    return false;
+  }
+}
 
 export async function GET() {
   try {
@@ -32,6 +46,9 @@ export async function GET() {
         provider: session.provider,
         avatarUrl: session.avatarUrl,
         forumUserId: session.forumUserId,
+        canUseQuestions: canUseQuestions(session),
+        canEditPortal: await safeCanEditPortal(session),
+        isPortalOwner: isPortalOwner(session),
       },
       token,
     });

@@ -28,6 +28,8 @@ $font-size-sheet-resource-desk: 2rem;
 $font-size-sheet-title-desk-xl: 1.75rem;
 $font-size-sheet-attr-mod: 2rem;
 $font-size-sheet-attr-mod-vast: 2.5rem;
+// The armor class figure on the combat line (design: 38px).
+$font-size-sheet-ac: 2.375rem;
 
 @mixin compact {
   @container playerSheet (max-width: #{$compact-max}) {

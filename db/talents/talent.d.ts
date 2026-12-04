@@ -25,6 +25,15 @@ export interface ITalentDoc extends Document {
    */
   category?: string;
 
+  /**
+   * Escopo de classe: o slug da classe dona do talento. Ausente = geral. Mora
+   * aqui, e não em `classes.talents`, porque a reimportação do tópico da
+   * classe substitui o documento inteiro e apagaria o que fosse acrescentado.
+   */
+  classSlug?: string;
+  /** Origem de um talento criado fora da importação (ex.: 'grant-gap'). */
+  source?: string;
+
   /** "Pré-requisitos:" do tópico. Ausente quando a linha trazia só "—". */
   prerequisites?: string;
   /** "Benefício:" — o que o talento faz. */

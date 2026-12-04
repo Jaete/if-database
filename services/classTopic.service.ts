@@ -11,6 +11,7 @@ import type {
 } from '../db/classes/class';
 import { classSlug, parseGrants, parseSlotCell } from '../db/l10n/classes';
 import { foldKeepingLength } from './spellTopic.service';
+import { splitCatalogItem } from '../lib/requirementHeader';
 
 /**
  * Lê um tópico de classe do fórum (ex.: "Druida") e devolve a classe inteira.
@@ -133,6 +134,7 @@ const EXACT_SECTION_MARKERS = new Set(['caracteristicas', 'caracteristica']);
 const PROSE_LABELS = new Set([
   'descricao',
   'beneficio',
+  'beneficios',
   'normal',
   'especial',
   'pre-requisito',
@@ -244,8 +246,25 @@ export function classPostBodies(html: string): string[] {
 }
 
 /** HTML → linhas, com o negrito marcado nas duas pontas. */
+/**
+ * Promove a negrito o nome de talento escrito em itálico.
+ *
+ * O tópico do mago do tempo escreve metade dos talentos como
+ * "<i>Acelerar</i>*" em vez de negrito. Sem negrito o nome não abria bloco, e
+ * o primeiro negrito que aparecia — o rótulo "Pré-requisitos:" — virava o
+ * nome do talento. A âncora é a linha seguinte ser "Pré-requisito(s):", que é
+ * o que separa um nome de um itálico qualquer dentro de prosa.
+ */
+export function boldItalicTalentNames(html: string): string {
+  return html.replace(
+    /<i>([^<>]{1,70})<\/i>(\s*\*)?(\s*<br\s*\/?>\s*)(?=<(?:strong|b)\b[^>]*>\s*Pr(?:é|&eacute;|e)-?requisitos?)/gi,
+    (_m, name: string, star = '', br: string) =>
+      `<strong>${name}${star.trim()}</strong>${br}`
+  );
+}
+
 export function classTopicLines(html: string): string[] {
-  const withBreaks = html
+  const withBreaks = boldItalicTalentNames(html)
     // As fronteiras do spoiler são sinal, não ruído: no bloco de arquétipos é
     // o que separa o NOME do arquétipo (fora) das características que ele
     // concede (dentro).
@@ -1698,7 +1717,17 @@ export function parseClassTopic(
     features: trusted ? features : [],
     archetypes: trusted ? archetypes : [],
     talents: trusted ? talents : [],
-    catalogs: trusted ? catalogs : [],
+    // Só aqui, depois de `classifiedNames` comparar os nomes do tópico: limpar o
+    // prefixo de árvore antes faria os itens virarem blocos "unknown" duplicados.
+    catalogs: trusted
+      ? catalogs.map((c) => {
+          const names = (c.items ?? []).map((i) => i.name);
+          return {
+            ...c,
+            items: c.items?.map((i) => splitCatalogItem(i, names).item),
+          };
+        })
+      : [],
     isSpellcaster: levels.some(
       (l) => l.cantripsKnown !== undefined || (l.spellSlots?.length ?? 0) > 0
     ),

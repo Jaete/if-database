@@ -51,6 +51,11 @@ const PlayerSchema = new Schema<IPlayer>(
       ac: { type: Schema.Types.Mixed },
       hp: { type: Schema.Types.Mixed },
       speed: { type: Schema.Types.Mixed },
+      // A conta da CA da ficha de jogador (lib/combatMath.ts). Sem estas
+      // declarações o Mongoose descarta o campo na escrita, em silêncio.
+      acAdjustments: { type: Schema.Types.Mixed },
+      acOverride: { type: Schema.Types.Mixed },
+      acLegacyAck: { type: Boolean },
     },
 
     // ── Atributos (valor único, sem breakdown — compatibilidade) ──
@@ -175,6 +180,7 @@ const PlayerSchema = new Schema<IPlayer>(
     // O que o jogador fez com cada marco geral: `[{ level, use }]`, com `use`
     // 'attribute' ou 'talent'. Só a escolha; os marcos vêm da classe.
     talentMilestones: { type: Schema.Types.Mixed },
+    archetypeOrTalent: { type: Schema.Types.Mixed },
 
     // ── Criação da ficha ──
     // `status` conduz a ficha da criação à aprovação; ausente = ficha antiga.
@@ -200,13 +206,22 @@ const PlayerSchema = new Schema<IPlayer>(
     // Formas de Fúria…). Só os serviços de nível escrevem aqui; a leitura as
     // resolve em habilidades.
     catalogPicks: { type: Schema.Types.Mixed },
+    // As respostas às concessões de talento com escolha (`IGrantPick`: Estilo
+    // do Atirador…). Só os serviços de nível escrevem aqui; a leitura as
+    // resolve em talentos concedidos (lib/grantedTalents.ts).
+    grantPicks: { type: Schema.Types.Mixed },
+    // As respostas às características de classe que mandam escolher algo que
+    // não é talento (`IFeaturePick`: a arma inicial do Armeiro…). `feature` é a
+    // `featureKey` do nome. Só os serviços de nível escrevem aqui; a leitura as
+    // resolve em habilidades.
+    featurePicks: { type: Schema.Types.Mixed },
     novelties: { type: Schema.Types.Mixed },
 
     // ── Equipamento (slots + mochila + moedas) ──
-    // Os slots são Mixed porque existem nas duas formas no banco: a string crua
-    // que este schema declarava antes, e o objeto { name, description } que a
-    // interface IEquipment descreve. readItem() (PlayerSheet/sheetData.ts) já lê
-    // as duas; tipar como String aqui descartaria a descrição dos itens-objeto.
+    // Os slots são Mixed porque existem em três formas no banco: a string crua
+    // que este schema declarava antes, o objeto { name, description } e a cópia
+    // de item do catálogo. readSlot() (lib/sheetItems.ts) lê as três; tipar
+    // como String aqui descartaria o resto.
     equipment: {
       head: { type: Schema.Types.Mixed },
       torso: { type: Schema.Types.Mixed },
@@ -217,7 +232,12 @@ const PlayerSchema = new Schema<IPlayer>(
       accessory1: { type: Schema.Types.Mixed },
       accessory2: { type: Schema.Types.Mixed },
       gil: { type: Number },
+      // O texto antigo da mochila, hoje "Anotações".
       backpack: { type: String },
+      // Linhas de inventário `{ itemId, snapshot, qty, refine?, customName? }`.
+      // Cada espaço acima, quando é de ficha nova, guarda `{ itemId, snapshot,
+      // refine, customName? }` (ver lib/sheetItems.ts).
+      inventory: { type: Schema.Types.Mixed },
     },
 
     // ── Aparência e História ──

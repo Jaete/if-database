@@ -1,0 +1,40 @@
+<html><body><script>
+var SECTIONS = [
+{ id: 'regras', group: 'Projeto', title: 'Regras', sub: 'Adiadas.', items: [
+ { k: 'd', t: 'Limite de pilha', b: 'Sem limite.' },
+ { k: 'f', t: 'Tabela de exemplo', b: 'Veja:', table: { head: ['A', 'B'], rows: [['1', '2']], note: 'Nota.' } }
+]},
+{ id: 'ladrao', group: 'Narrador', title: 'Ladrão', items: [
+ { k: 'c', t: 'Degraus +2', b: '<i>texto</i>' },
+ { k: 'f', t: 'Mentiroso Hábil', b: 'Sem texto.' },
+ { k: 'd', t: 'Terceiro item', b: 'Fim.' }
+]},
+{ id: 'cavaleiro', group: 'Narrador', title: 'Cavaleiro das Trevas', items: [
+ { k: 'f', t: 'Aura da Obediência', b: 'Só tabela.' }
+]}
+];
+var EXTRA = [
+{ id: 'ladrao', group: 'Narrador', title: 'Ladrão', items: [
+ { k: 'd', t: 'Extra do ladrão', b: 'Item mesclado.', l: 'b', hi: true }
+]},
+{ id: 'magobranco', group: 'Narrador', title: 'Mago Branco', items: [
+ { k: 'c', t: 'Caçador de Magos', b: 'Confirmar.', l: 'a', hi: false }
+]}
+];
+EXTRA.forEach(function (e) {
+  var cur = SECTIONS.filter(function (x) { return x.id === e.id; })[0];
+  if (cur) { cur.items = cur.items.concat(e.items); } else { SECTIONS.push(e); }
+});
+(function () {
+  var proj = SECTIONS.filter(function (x) { return x.group === 'Projeto'; });
+  var nar = SECTIONS.filter(function (x) { return x.group === 'Narrador'; });
+  SECTIONS = proj.concat(nar.sort(function (a, b) { return a.title.localeCompare(b.title, 'pt'); }));
+})();
+var STORE = 'x';
+SECTIONS.forEach(function (s) { s.items.forEach(function (it, i) { it.id = s.id + '-' + i; }); });
+var LV = { 'ladrao-0': 'a', 'cavaleiro-0': 'b' };
+var HI = { 'ladrao-0': 1 };
+SECTIONS.forEach(function (s) { s.items.forEach(function (it) { it.l = LV[it.id] || it.l || 'n'; it.hi = !!HI[it.id] || !!it.hi; }); });
+
+var state = {};
+</script></body></html>

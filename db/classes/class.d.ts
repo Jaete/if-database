@@ -72,11 +72,29 @@ export interface IFeatureTable {
   rows: string[][];
 }
 
+/**
+ * Uma característica que manda ESCOLHER algo que não é talento nem magia
+ * ("uma das seguintes armas de fogo", "um tipo específico de arma de fogo").
+ */
+export interface IClassFeatureChoice {
+  /** Rótulo do passo e da linha na ficha ("Arma inicial"). */
+  label: string;
+  /** Lista fechada; com `freeText`, viram sugestões. */
+  options?: string[];
+  /** Aceita um valor escrito à mão, além (ou no lugar) das opções. */
+  freeText?: boolean;
+}
+
 export interface IClassFeature {
   name: string;
   level?: number;
   description?: string;
   tables?: IFeatureTable[];
+  /**
+   * A característica manda escolher algo que não é talento nem magia. Sem ele,
+   * a característica é só texto.
+   */
+  choice?: IClassFeatureChoice;
 }
 
 export interface IArchetype {
@@ -103,6 +121,15 @@ export interface IClassCatalogItem {
    * item só aponta para lá, para não haver duas cópias que se desencontram.
    */
   spell?: string;
+  /**
+   * Pré-requisito do item ("Berserker 8, Mordida Animal"). Ausente = livre.
+   *
+   * Vem da linha "Pré-requisito:" que o tópico põe no começo do texto; um
+   * travessão sozinho ali significa que não há requisito. É lido pelo mesmo
+   * motor de trava dos talentos (`lib/talentLock.ts`): nível numérico e nome de
+   * item conhecido travam, texto livre só informa.
+   */
+  requirement?: string;
   tables?: IFeatureTable[];
 }
 
@@ -179,12 +206,29 @@ export interface IClassCatalog {
   picksPerLevel?: number;
   /** Só aparece para quem escolheu este arquétipo (slug). */
   requiresArchetype?: string;
+  /**
+   * Só vale para quem tem esta habilidade de arquétipo (nome; comparada por
+   * `featureKey`). Habilidades de arquétipo são sorteio de vagas: ter o
+   * arquétipo não garante tê-la.
+   */
+  requiresFeature?: string;
+  /**
+   * Cada vaga aceita um item da lista OU um talento: 'class' = só os talentos
+   * da própria classe, 'any' = da classe ou gerais. O talento entra na ficha
+   * como talento comum e não consome vaga de talento de classe/marco.
+   */
+  orTalent?: 'class' | 'any';
   /** Aceita um item de texto livre além dos da lista ("Outro tipo de Atuação"). */
   freeTextLabel?: string;
 }
 
 export interface ITalent {
   name: string;
+  /**
+   * Nível de classe exigido, quando corrigido à mão. Vence o que a leitura do
+   * pré-requisito no texto encontra (`lib/talentRequirement.ts`).
+   */
+  level?: number;
   /** O que vinha depois de "– Requer ". */
   requirement?: string;
   description?: string;

@@ -1,0 +1,2247 @@
+{
+  "sections": [
+    {
+      "key": "talentos",
+      "title": "Talentos",
+      "group": "project",
+      "classSlug": null,
+      "order": 0,
+      "subtitle": "Pré-requisitos, concessões e talentos duplicados."
+    },
+    {
+      "key": "regras",
+      "title": "Regras adiadas",
+      "group": "project",
+      "classSlug": null,
+      "order": 1,
+      "subtitle": "Decisões que você deixou para depois."
+    },
+    {
+      "key": "fichas",
+      "title": "Fichas para conferir",
+      "group": "project",
+      "classSlug": null,
+      "order": 2,
+      "subtitle": "Itens e valores que a conversão das fichas antigas deixou em dúvida."
+    },
+    {
+      "key": "geral",
+      "title": "Geral das classes",
+      "group": "narrator",
+      "classSlug": null,
+      "order": 3,
+      "subtitle": "Regra desta rodada: seguir só o que o fórum diz; o que ficou dúbio foi deixado incompleto."
+    },
+    {
+      "key": "bardo",
+      "title": "Bardo",
+      "group": "narrator",
+      "classSlug": "bardo",
+      "order": 4
+    },
+    {
+      "key": "cavaleiro",
+      "title": "Cavaleiro das Trevas",
+      "group": "narrator",
+      "classSlug": "cavaleiro-das-trevas",
+      "order": 5
+    },
+    {
+      "key": "clerigo",
+      "title": "Clérigo",
+      "group": "narrator",
+      "classSlug": "clerigo",
+      "order": 6
+    },
+    {
+      "key": "dancarino",
+      "title": "Dançarino",
+      "group": "narrator",
+      "classSlug": "dancarino",
+      "order": 7
+    },
+    {
+      "key": "druida",
+      "title": "Druida",
+      "group": "narrator",
+      "classSlug": "druida",
+      "order": 8
+    },
+    {
+      "key": "espadachim",
+      "title": "Espadachim",
+      "group": "narrator",
+      "classSlug": "espadachim",
+      "order": 9
+    },
+    {
+      "key": "geomante",
+      "title": "Geomante",
+      "group": "narrator",
+      "classSlug": "geomante",
+      "order": 10
+    },
+    {
+      "key": "guerreiros",
+      "title": "Guerreiros",
+      "group": "narrator",
+      "classSlug": "guerreiros",
+      "order": 11
+    },
+    {
+      "key": "ilusionista",
+      "title": "Ilusionista",
+      "group": "narrator",
+      "classSlug": "ilusionista",
+      "order": 12
+    },
+    {
+      "key": "invocador",
+      "title": "Invocador",
+      "group": "narrator",
+      "classSlug": "invocador",
+      "order": 13
+    },
+    {
+      "key": "ladrao",
+      "title": "Ladrão",
+      "group": "narrator",
+      "classSlug": "ladrao",
+      "order": 14
+    },
+    {
+      "key": "magobranco",
+      "title": "Mago Branco",
+      "group": "narrator",
+      "classSlug": "mago-branco",
+      "order": 15
+    },
+    {
+      "key": "magotempo",
+      "title": "Mago do Tempo",
+      "group": "narrator",
+      "classSlug": "mago-do-tempo",
+      "order": 16
+    },
+    {
+      "key": "magonegro",
+      "title": "Mago Negro",
+      "group": "narrator",
+      "classSlug": "mago-negro",
+      "order": 17
+    },
+    {
+      "key": "monge",
+      "title": "Monge",
+      "group": "narrator",
+      "classSlug": "monge",
+      "order": 18
+    },
+    {
+      "key": "necromante",
+      "title": "Necromante",
+      "group": "narrator",
+      "classSlug": "necromante",
+      "order": 19
+    },
+    {
+      "key": "paladino",
+      "title": "Paladino",
+      "group": "narrator",
+      "classSlug": "paladino",
+      "order": 20
+    }
+  ],
+  "questions": [
+    {
+      "key": "talentos--combos-e-tecnica-de-arma-de-nivel-n",
+      "sectionKey": "talentos",
+      "kind": "decide",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Combos e “técnica de arma de nível N”",
+      "bodyHtml": "Combo de Detonação, de Liquefação, de Impacto e de Fragmentação pedem “talento de técnica de arma de nível N, BBA +X”. Hoje o app lê esse N como nível do personagem: o Combo de Fragmentação fica travado até o nível 4. Falta saber se o N é da técnica ou do personagem.",
+      "order": 0
+    },
+    {
+      "key": "talentos--pre-requisitos-de-talento-nao-encontrados",
+      "sectionKey": "talentos",
+      "kind": "missingText",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Pré-requisitos de talento não encontrados",
+      "bodyHtml": "21 nomes exigidos não existem como talento em lugar nenhum; hoje eles não travam, só aparecem como texto. Alguns exemplos:",
+      "order": 1,
+      "table": {
+        "head": ["Nome exigido", "Onde é pedido", "Observação"],
+        "rows": [
+          ["Tiro Rápido", "Atirador", "não existe como talento"],
+          [
+            "Conjuração em Combate",
+            "Conjuração Segura (vários)",
+            "só existe como habilidade de classe do Mago Branco"
+          ],
+          [
+            "Antagonizar",
+            "Paladino e o geral Provocar",
+            "não existe como talento"
+          ],
+          ["Vida Aprimorada", "Necromante", "não existe como talento"],
+          ["Criar Cajado", "Necromante", "não existe como talento"],
+          ["Usar Arma Finesse", "Guerreiros", "não existe como talento"],
+          [
+            "Contra-Conjuração Aprimorada",
+            "Mago Negro",
+            "não existe como talento"
+          ],
+          [
+            "Liderança",
+            "Líder Nato",
+            "o nome saiu cortado: a frase do requisito é longa"
+          ]
+        ],
+        "note": "Os outros 13 são pedidos por categoria (“três talentos de metamágica”) e não precisam de nome."
+      }
+    },
+    {
+      "key": "talentos--talento-concedido-por-categoria-sem-lista-no-app",
+      "sectionKey": "talentos",
+      "kind": "decide",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Talento concedido por categoria sem lista no app",
+      "bodyHtml": "Alguns textos dão “um talento de <i>tal tipo</i>”, e o tipo não existe como categoria.<h4>Tipos sem categoria</h4><ul class=\"l chips\"><li>maestria de item</li><li>obra-prima (Bardo)</li><li>Conduto</li><li>aprimorados de manobra</li><li>lista defensiva</li></ul><h4>Opções</h4><ul class=\"l\"><li><b>(a)</b> Fica pendente: a staff escreve o nome à mão e o jogador vê “a staff define”. <em class=\"rec\">Recomendada</em></li><li><b>(b)</b> O jogador escreve o nome livremente.</li><li><b>(c)</b> Criar essas categorias e marcar os talentos de cada uma.</li></ul>",
+      "order": 2
+    },
+    {
+      "key": "talentos--pre-requisitos-por-categoria-sem-nome",
+      "sectionKey": "talentos",
+      "kind": "decide",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Pré-requisitos por categoria, sem nome",
+      "bodyHtml": "Seis talentos pedem uma categoria em vez de um talento específico. Hoje eles não travam e aparecem só como texto.<h4>Exemplos do pedido</h4><ul class=\"l\"><li>“três talentos de metacanto”</li><li>“talento de técnica de arma de nível N”</li></ul><h4>A decidir</h4><ul class=\"l\"><li>Devem travar?</li><li>Como contar quantos talentos daquela categoria a ficha tem?</li></ul>",
+      "order": 3
+    },
+    {
+      "key": "talentos--talentos-a-criar-que-parecem-duplicados",
+      "sectionKey": "talentos",
+      "kind": "decide",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Talentos a criar que parecem duplicados",
+      "bodyHtml": "Para cada par abaixo: vira apelido do talento que já existe (recomendação) ou é criado mesmo assim?<ul class=\"l pairs\"><li><span>Combate Montado</span><i>≈</i><span>Combatente Montado</span></li><li><span>Invocação Aprimorada</span><i>≈</i><span>Aprimorar Invocação</span></li><li><span>Arremessador em Investida</span><i>≈</i><span>Arremesso em Investida (Dragoon)</span></li><li><span>Quebra-Magia</span><i>≈</i><span>Quebra de Magia (Guerreiros)</span></li><li><span>Sonhador Lúcido</span><i>≈</i><span>Sonho Lúcido</span></li><li><span>Foco em Crítico</span><i>≈</i><span>Foco Crítico</span></li><li><span>Combater com Duas Armas</span><i>≈</i><span>Combate com Duas Armas ≈ Luta com Duas Armas</span></li><li><span>Disparo em Movimento</span><i>≈</i><span>Tiro em Movimento</span></li></ul>",
+      "order": 4
+    },
+    {
+      "key": "talentos--pre-requisitos-que-travam-para-sempre",
+      "sectionKey": "talentos",
+      "kind": "decide",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Pré-requisitos que travam para sempre",
+      "bodyHtml": "Com a regra “trava mesmo se não existir”, 7 talentos só podem ser pegos pela staff até o talento exigido existir.<ul class=\"l pairs\"><li><span>Agilidade</span><i>pede</i><span>“Usar Arma Finesse” (talvez seja “Acuidade com Arma”)</span></li><li><span>Líder Nato</span><i>pede</i><span>“Liderança”</span></li><li><span>Diligência Arcana</span><i>pede</i><span>“Criar Cajado”</span></li><li><span>Cajado Aprimorado</span><i>pede</i><span>“Criar Cajado”</span></li><li><span>Robustez</span><i>pede</i><span>“Vida Aprimorada”</span></li><li><span>Fortitude Cadavérica</span><i>pede</i><span>“Vida Aprimorada”</span></li><li><span>Magia de Contra-Ataque Aprimorada</span><i>pede</i><span>“Contra-Conjuração Aprimorada”</span></li></ul><h4>Para cada um, escolher</h4><ul class=\"l\"><li>É apelido de um talento que já existe</li><li>Criamos o talento</li><li>Ignoramos o pré-requisito</li></ul>",
+      "order": 5
+    },
+    {
+      "key": "regras--talentos-das-classes-sem-niveis-definidos",
+      "sectionKey": "regras",
+      "kind": "decide",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Talentos das classes sem níveis definidos",
+      "bodyHtml": "Mago Negro, Cavaleiro das Trevas, Guerreiros, Geomante e Ilusionista não dizem em que níveis ganham talento de classe. Você disse “vemos essas classes depois”.",
+      "order": 0
+    },
+    {
+      "key": "regras--multiclasse-na-ca",
+      "sectionKey": "regras",
+      "kind": "decide",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Multiclasse na CA",
+      "bodyHtml": "Quando existir multiclasse, falta decidir se as regras de CA sem armadura (Dançarino, Lâmina Fantasma, Ceifador Temporal) caem pela metade. Hoje vale o nível na classe, sem redução.",
+      "order": 1
+    },
+    {
+      "key": "regras--classe-que-soma-con-na-ca",
+      "sectionKey": "regras",
+      "kind": "decide",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Classe que soma CON na CA",
+      "bodyHtml": "Nenhuma classe atual faz isso. A tabela de regras já aceita CON quando surgir uma.",
+      "order": 2
+    },
+    {
+      "key": "regras--limite-de-pilha-na-mochila",
+      "sectionKey": "regras",
+      "kind": "decide",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Limite de pilha na mochila",
+      "bodyHtml": "Sem limite por enquanto; só “unidades por compra” (por exemplo, flechas ×10).",
+      "order": 3
+    },
+    {
+      "key": "regras--caneleiras-e-o-espaco-que-ocupam",
+      "sectionKey": "regras",
+      "kind": "decide",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Caneleiras e o espaço que ocupam",
+      "bodyHtml": "Estão no catálogo, mas a regra de mãos ou pernas ficou para depois.",
+      "order": 4
+    },
+    {
+      "key": "regras--municao-elemental",
+      "sectionKey": "regras",
+      "kind": "decide",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Munição elemental",
+      "bodyHtml": "Fire Arrow e afins. Ficou fora da conta de dano da arma.",
+      "order": 5
+    },
+    {
+      "key": "fichas--ca-do-syrdin",
+      "sectionKey": "fichas",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "CA do Syrdin",
+      "bodyHtml": "A ficha dizia 15, e o cálculo dá 14 (10 + DES, sem armadura). A staff põe um ajuste com o motivo do ponto extra ou confirma “usar o cálculo”. Ophelia e Mocny ganharam armadura e arma na conversão.",
+      "order": 0
+    },
+    {
+      "key": "fichas--valiant-do-mercurio",
+      "sectionKey": "fichas",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Valiant do Mercúrio",
+      "bodyHtml": "“Pistola de Aprendiz [Valiant]” ficou no texto das Anotações, porque a Valiant da ficha tem outro refino ou nome. Confira se é o mesmo item.",
+      "order": 1
+    },
+    {
+      "key": "fichas--bone-axe",
+      "sectionKey": "fichas",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Bone Axe",
+      "bodyHtml": "A staff editou o dano para 2d9, e o fórum diz 2d12. Se o certo for 2d12, use “devolver ao fórum” no editor do item.",
+      "order": 2
+    },
+    {
+      "key": "fichas--itens-caseiros-das-fichas-antigas",
+      "sectionKey": "fichas",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Itens caseiros das fichas antigas",
+      "bodyHtml": "Potion Re-Life, Manto da Sombra Eterna, Ração de Viagem e outros ficaram como texto nas Anotações. Se virarem itens do catálogo, dá para rodar a conversão de novo.",
+      "order": 3
+    },
+    {
+      "key": "geral--quantos-itens-cada-nivel-concede",
+      "sectionKey": "geral",
+      "kind": "decide",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Quantos itens cada nível concede",
+      "bodyHtml": "O fórum antigo tinha “escolhe um ou outro”, mas a dificuldade dos monstros subiu e isso mudou. Revisar, classe a classe, quantos itens cada nível concede de fato (as células “OU” atuais foram mantidas como estão no fórum).",
+      "order": 0
+    },
+    {
+      "key": "geral--nomes-de-talento-que-nao-batem",
+      "sectionKey": "geral",
+      "kind": "decide",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Nomes de talento que não batem",
+      "bodyHtml": "Cada nome do fórum à esquerda parece ser o talento à direita. São o mesmo? Corrigir o texto do fórum ou criar apelido?<ul class=\"l pairs\"><li><span>Usar Arma Finesse</span><i>≈</i><span>Acuidade com Arma</span></li><li><span>Luta com Duas Armas</span><i>≈</i><span>Combate com Duas Armas</span></li><li><span>Ataque Desarmado Aprimorado</span><i>≈</i><span>Golpe Desarmado Aprimorado</span></li><li><span>Soco Atordoante</span><i>≈</i><span>Punho Atordoante</span></li><li><span>Magia Potencializada / Maximizada</span><i>≈</i><span>versões “(Metamágica)”</span></li></ul>",
+      "order": 1
+    },
+    {
+      "key": "geral--talentos-criados-so-como-esqueleto",
+      "sectionKey": "geral",
+      "kind": "missingText",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Talentos criados só como esqueleto",
+      "bodyHtml": "47 criados em 28/11 para cobrir citações de classe. Faltam descrição, pré-requisito e efeito de cada um.",
+      "order": 2
+    },
+    {
+      "key": "geral--talentos-citados-que-nao-existem-em-lugar-nenhum",
+      "sectionKey": "geral",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Talentos citados que não existem em lugar nenhum",
+      "bodyHtml": "Conferir quais são talentos de verdade e o que fazem.<ul class=\"l chips\"><li>Mão Mortal</li><li>Disfarce Rápido</li><li>Proficiência em Armadura Média</li><li>Borda do Ladino</li><li>Golpe Arcano</li><li>Mestre do Disfarce</li><li>Toque de Dano</li><li>Dreno de Vida</li><li>Portador da Peste</li><li>Criar Cajado</li><li>Vida Aprimorada</li><li>Sobrevivente (só existe o privado)</li><li>Tempestade Sombria</li><li>Mestre Artesão</li></ul>",
+      "order": 3
+    },
+    {
+      "key": "bardo--truque-magico-adicional-nivel-14",
+      "sectionKey": "bardo",
+      "kind": "missingText",
+      "band": "above10",
+      "alsoAbove10": false,
+      "title": "Truque Mágico adicional (nível 14)",
+      "bodyHtml": "só na tabela, nenhum texto. É um truque (jingle) a mais? Escolha ou fixo? Nada liberado. (Jingles sobe 4→5 só no 13; texto de Jingles já diz \"um adicional a cada quatro níveis\".)",
+      "order": 0
+    },
+    {
+      "key": "bardo--calendario-dos-talentos-de-cancao",
+      "sectionKey": "bardo",
+      "kind": "decide",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Calendário dos talentos de canção",
+      "bodyHtml": "característica diz \"no 2º nível e a cada dois níveis\" (2,4,6,8…), tabela só mostra a célula no 2; nos níveis 4,8,12,16,19 traz \"+2 atributo, +1 em dois ou um Talento\"; em 10,11,18,20 traz \"Talento\" simples. Somam com os talentos gerais ou são os mesmos? Níveis 6 e 14 têm \"Habilidade de Arquétipo\" na tabela mas o texto manda um talento de canção; nível 11 traz \"Mente Clara\" e \"Talento\" juntos. Ficha lê o texto: vaga em todo nível par. Pela regra \"tabela vence\", talvez só o nível 2.",
+      "order": 1
+    },
+    {
+      "key": "bardo--performance-versatil-6-em-diante-a-cada-4",
+      "sectionKey": "bardo",
+      "kind": "missingText",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Performance Versátil (6 em diante, a cada 4)",
+      "bodyHtml": "\"Versatilidade Expandida\" (escolher habilidade de Atuação já selecionada e perícia nova) e \"Performance Marcial\" (arma por tipo de Atuação, dá proficiência; Foco em Arma bônus só se já proficiente) dependem de mecânica que a ficha não tem. Só texto.",
+      "order": 2
+    },
+    {
+      "key": "bardo--opcao-obra-prima",
+      "sectionKey": "bardo",
+      "kind": "missingText",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Opção Obra-Prima",
+      "bodyHtml": "\"talento de obra-prima de bardo\" que lista pontos em uma Atuação; fórum não traz lista de obras-primas. Só texto (níveis 6,10,14,18).",
+      "order": 3
+    },
+    {
+      "key": "bardo--malabarista",
+      "sectionKey": "bardo",
+      "kind": "verify",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Malabarista",
+      "bodyHtml": "4 habilidades (Proficiências com Armas 3, Reações Rápidas 6, Evasão 10, Malabarismo de Combate 14); níveis vêm da ordem das vagas da tabela. Texto de Malabarismo de Combate diz \"No 2º nível…\" e \"6º nível e a cada quatro\"; texto de Reações Rápidas fala em níveis 6, 9, 11, 17 para talentos bônus. Talentos bônus Desviar Flechas e Agarrar Flechas não existem. Se já tiver os talentos, escolher outro de Combate: não implementado.",
+      "order": 4
+    },
+    {
+      "key": "bardo--brincalhao",
+      "sectionKey": "bardo",
+      "kind": "decide",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Brincalhão",
+      "bodyHtml": "só 2 habilidades (Performance Bardica 3, Troca 10), mas a tabela dá vagas de arquétipo em 3,6,10,14. Performance Bardica cita Zombaria (3), Piada Final (6), Piada Final em Massa (18) numa habilidade só; \"Troca\" substitui \"bem-informado\", que não existe na lista do bardo.",
+      "order": 5
+    },
+    {
+      "key": "bardo--cantora",
+      "sectionKey": "bardo",
+      "kind": "verify",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "Cantora",
+      "bodyHtml": "Performance Dedicada (6) manda escolher Performance (canto) como habilidade de performance versátil; ficha não cruza com a escolha.",
+      "order": 6
+    },
+    {
+      "key": "bardo--talentos-citados-que-nao-existem",
+      "sectionKey": "bardo",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Talentos citados que não existem",
+      "bodyHtml": "Desviar Flechas, Agarrar Flechas (concessão gravada apontando para eles); Evasão Aprimorada só existe privado do mago do tempo (Malabarista recebe Evasão no 12); categorias obra-prima e maestria de item sem lista.",
+      "order": 7
+    },
+    {
+      "key": "cavaleiro--aura-da-obediencia-nivel-9",
+      "sectionKey": "cavaleiro",
+      "kind": "missingText",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "Aura da Obediência (nível 9)",
+      "bodyHtml": "Existe só na tabela, sem texto.",
+      "order": 0
+    },
+    {
+      "key": "cavaleiro--aura-do-quietos-nivel-19",
+      "sectionKey": "cavaleiro",
+      "kind": "missingText",
+      "band": "above10",
+      "alsoAbove10": false,
+      "title": "Aura do Quietos (nível 19)",
+      "bodyHtml": "Existe só na tabela, sem texto. O nome parece ter typo.",
+      "order": 1
+    },
+    {
+      "key": "cavaleiro--manto-do-ceifador",
+      "sectionKey": "cavaleiro",
+      "kind": "missingText",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Manto do Ceifador",
+      "bodyHtml": "Só metade do texto está escrito.",
+      "order": 2
+    },
+    {
+      "key": "cavaleiro--vaga-habilidade-de-arquetipo-ou-talento-nos-niveis-15-e-18",
+      "sectionKey": "cavaleiro",
+      "kind": "decide",
+      "band": "above10",
+      "alsoAbove10": false,
+      "title": "Vaga \"Habilidade de Arquétipo OU talento\" nos níveis 15 e 18",
+      "bodyHtml": "ficou \"a decidir\". Os níveis 5 e 10 são só habilidade de arquétipo.",
+      "order": 3
+    },
+    {
+      "key": "cavaleiro--talentos-do-ferreiro-das-sombras-11-opcoes",
+      "sectionKey": "cavaleiro",
+      "kind": "missingText",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Talentos do Ferreiro das Sombras (11 opções)",
+      "bodyHtml": "ficaram como texto dentro da habilidade, sem lista escolhível. Falta saber quais e quando escolher.",
+      "order": 4
+    },
+    {
+      "key": "cavaleiro--pre-requisitos-com-nomes-que-nao-resolvem",
+      "sectionKey": "cavaleiro",
+      "kind": "verify",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Pré-requisitos com nomes que não resolvem",
+      "bodyHtml": "\"Postura de Determinação\" (a característica é Postura da Tenacidade), \"Profanar\" (é Profanação) e \"Toque Sombrio\" (é Toque Doloroso). Afetam Determinação, Bênção Profanada, Resposta Profana e Muralha Sombria. Ficaram como texto livre, que só avisa e não trava (também acima do 10).",
+      "order": 5
+    },
+    {
+      "key": "cavaleiro--profanacao-nivel-7-e-a-cada-tres-niveis",
+      "sectionKey": "cavaleiro",
+      "kind": "verify",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Profanação: nível 7 e a cada três níveis",
+      "bodyHtml": "o texto diz que a escolha é feita \"no momento em que o toque é usado\" e também que, uma vez escolhida, não muda. Mantido como veio.",
+      "order": 6
+    },
+    {
+      "key": "cavaleiro--lista-magias-nivel-1",
+      "sectionKey": "cavaleiro",
+      "kind": "missingText",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "Lista Magias (nível 1)",
+      "bodyHtml": "o texto não dá regra de quantas magias por nível além de \"uma por nível\".",
+      "order": 7
+    },
+    {
+      "key": "cavaleiro--requisito-poder-de-furia-sombria-ira-infernal",
+      "sectionKey": "cavaleiro",
+      "kind": "verify",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Requisito \"Poder de fúria sombria Íra Infernal\"",
+      "bodyHtml": "gravado como o fórum escreve. Não foi verificado se a trava o reconhece com o nome da lista (também acima do 10).",
+      "order": 8
+    },
+    {
+      "key": "cavaleiro--arsenal-da-escuridao-ferreiro-das-sombras",
+      "sectionKey": "cavaleiro",
+      "kind": "decide",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Arsenal da Escuridão (Ferreiro das Sombras)",
+      "bodyHtml": "deveria conceder Tempestade Sombria (Condutor) como talento bônus, mas a concessão ficou vazia de propósito, para não dar o talento a todo Ferreiro. Hoje o talento existe e nada o concede. Decidir se Arsenal da Escuridão o concede.",
+      "order": 9
+    },
+    {
+      "key": "cavaleiro--tempestade-sombria-e-mestre-artesao",
+      "sectionKey": "cavaleiro",
+      "kind": "missingText",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Tempestade Sombria e Mestre Artesão",
+      "bodyHtml": "Tempestade Sombria (Condutor) foi criado só com o nome, sem descrição. Mestre Artesão não foi criado (\"Mestre Armeiro\" é equivalente); ambos são citados no Ferreiro das Sombras. Faltam texto e decisão sobre Mestre Artesão.",
+      "order": 10
+    },
+    {
+      "key": "cavaleiro--talentos-citados-que-nao-existem-ou-nao-resolvem",
+      "sectionKey": "cavaleiro",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Talentos citados que não existem ou não resolvem",
+      "bodyHtml": "<ul class=\"l\"><li>Tempestade Sombria (Condutor): existe agora sem descrição.</li><li>Mestre Artesão: não existe; decisão pendente.</li><li>Nomes que não resolvem: Postura de Determinação, Profanar, Toque Sombrio (item 3).</li></ul>",
+      "order": 11
+    },
+    {
+      "key": "clerigo--vagas-de-arquetipo",
+      "sectionKey": "clerigo",
+      "kind": "decide",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Vagas de arquétipo",
+      "bodyHtml": "tabela dá uma vaga \"Habilidade de Arquétipo\" nos níveis 3,5,10,13,18 (e no 3 \"Arquétipo\" + \"skill de arquétipo\"), mas Cruzado e Guarda Negro têm 3 no nível 3 e 2 em cada 5,10,13,18; Bispo tem 2 no 13; o Cruzado recebe Saúde Divina e Vínculo Divino no 16 e a tabela não tem vaga. Hoje o jogador recebe só uma por nível. As listas de Vínculo não exigem a habilidade de arquétipo por causa disso.",
+      "order": 0
+    },
+    {
+      "key": "clerigo--ordem-deifica-dominio-extra-e-fe-verdadeira",
+      "sectionKey": "clerigo",
+      "kind": "missingText",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "Ordem Deífica, Domínio Extra e Fé Verdadeira",
+      "bodyHtml": "texto manda 2 domínios entre os da ordem, um terceiro no 8 e um quarto com o talento. Lista de domínios muda com a ordem; ficha só guarda lista fixa. Feita só a escolha da ordem (11 ordens); domínios, domínio extra, quarto domínio e a perícia de classe de cada ordem ficaram sem escolha.",
+      "order": 1
+    },
+    {
+      "key": "clerigo--escolhas-que-dependem-do-alinhamento",
+      "sectionKey": "clerigo",
+      "kind": "missingText",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "Escolhas que dependem do alinhamento",
+      "bodyHtml": "Clérigo neutro \"deve escolher\" energia luminosa ou sombria (Canalizar Energia, 2), bem/mal ou caos/lei nas magias de alinhamento (Conjuração, 1), bispo neutro escolhe bônus sagrado ou profano: ficha não condiciona escolha ao alinhamento. Só texto.",
+      "order": 2
+    },
+    {
+      "key": "clerigo--guarda-negro-profanar-13",
+      "sectionKey": "clerigo",
+      "kind": "missingText",
+      "band": "above10",
+      "alsoAbove10": false,
+      "title": "Guarda Negro, Profanar (13)",
+      "bodyHtml": "\"a cada três níveis subsequentes recebe uma habilidade de Profanar, como um cavaleiro negro\"; Cruzado, Bênção (13): \"a cada três níveis recebe uma bênção, como um paladino de mesmo nível\". Remetem a listas de outras classes; não diz a qual habilidade do Guarda Negro as profanações se aplicam (ele tem Toque Nefasto, não Toque Doloroso) nem quantas bênçãos o Cruzado tem (a do paladino abre no 7, a do Cruzado no 13). Só texto.",
+      "order": 3
+    },
+    {
+      "key": "clerigo--cruzado-imposicao-das-maos-5",
+      "sectionKey": "clerigo",
+      "kind": "verify",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "Cruzado, Imposição das Mãos (5)",
+      "bodyHtml": "texto diz \"A partir do 3º nível\", tabela do arquétipo põe no 5. Mantive 5 (pode ser texto copiado do paladino).",
+      "order": 4
+    },
+    {
+      "key": "clerigo--talento-de-canalizacao-talento-de-fe",
+      "sectionKey": "clerigo",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Talento de Canalização (talento de fé)",
+      "bodyHtml": "concede \"qualquer talento que tenha Canalizar Energia como pré-requisito\". Gravada como concessão de escolha com confiança média; confirmar.",
+      "order": 5
+    },
+    {
+      "key": "clerigo--determinacao-do-bispo-nivel-3",
+      "sectionKey": "clerigo",
+      "kind": "verify",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "Determinação do Bispo (nível 3)",
+      "bodyHtml": "escolha feita no uso, em jogo; deixei texto, sem lista.",
+      "order": 6
+    },
+    {
+      "key": "clerigo--cruzado-guarda-negro-foco-em-arma-3",
+      "sectionKey": "clerigo",
+      "kind": "missingText",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "Cruzado/Guarda Negro, Foco em Arma (3)",
+      "bodyHtml": "\"com a arma preferida de sua divindade\"; a arma depende da ordem/divindade; concessão gravada sem a arma.",
+      "order": 7
+    },
+    {
+      "key": "clerigo--listas-novas-de-julgamentos-e-vinculos",
+      "sectionKey": "clerigo",
+      "kind": "verify",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Listas novas de Julgamentos e Vínculos",
+      "bodyHtml": "Julgamentos do Bispo e vínculos do Guarda Negro e do Cruzado são listas novas (níveis 5, 16, 18); Dádiva Infernal diz \"quatro vezes por dia\" para arma e montaria e trata Pônei/Chocobo como montaria. Só aviso do que mudou.",
+      "order": 8
+    },
+    {
+      "key": "clerigo--talentos-citados-que-nao-resolvem",
+      "sectionKey": "clerigo",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Talentos citados que não resolvem",
+      "bodyHtml": "Devoção (14) cita \"Magia Silenciosa\" e \"Magia Imóvel\" (existem como \"(Metamágica)\"); Magia Maximizada/Acelerada citam \"Maximizar Magia\", \"Maximizar Som\", \"Magia acelerada\", \"Som acelerado\" (existem \"Magia Maximizada (Metamágica)\", \"Canção Maximizada (Metacanto)\"). Só texto.",
+      "order": 9
+    },
+    {
+      "key": "dancarino--dancas-misticas-nivel-7",
+      "sectionKey": "dancarino",
+      "kind": "decide",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Danças Místicas, nível 7",
+      "bodyHtml": "“Podendo começar já com 2”: começa com 2, ou pode começar com 2 se quiser? Gravei 2 no nível 7 e depois uma a cada 3 níveis (10, 13, 16, 19). Se for 1 só, é tirar o segundo 7.",
+      "order": 0
+    },
+    {
+      "key": "dancarino--nomes-duplicados-no-forum",
+      "sectionKey": "dancarino",
+      "kind": "decide",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Nomes duplicados no fórum",
+      "bodyHtml": "Duas “Dança da Lâmina” e duas “Valsa Curativa”. Criei “Dança da Lâmina II” e “Valsa Curativa (Esuna)” só para o seletor distinguir. Qual é o nome oficial?",
+      "order": 1
+    },
+    {
+      "key": "dancarino--pre-requisitos-com-nome-que-nao-existe",
+      "sectionKey": "dancarino",
+      "kind": "missingText",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Pré-requisitos com nome que não existe",
+      "bodyHtml": "“Passo Gaguejante” pede “Passo Quadrado” (a lista tem “Passo em Caixa”); “Samba da Caça às Bruxas” pede “Aspirar II” (a lista tem “Aspir Samba II”). Esses dois não travam nada até haver o nome certo.",
+      "order": 2
+    },
+    {
+      "key": "dancarino--finalizacoes-de-danca-artista-da-danca-nivel-10",
+      "sectionKey": "dancarino",
+      "kind": "missingText",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "Finalizações de Dança (Artista da Dança, nível 10)",
+      "bodyHtml": "As 11 perderam o nome na importação (hoje aparecem só como “(Requer Jeté → Jeté → Emboîté)” etc.). Qual o nome de cada uma? E “3 finalizações no 10 e mais uma a cada 3 níveis” escolhe entre Dança Mística e Finalização? Ficaram soltas, sem nível e sem lista.",
+      "order": 3
+    },
+    {
+      "key": "dancarino--passos-de-danca-artista-da-danca-nivel-5",
+      "sectionKey": "dancarino",
+      "kind": "decide",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "Passos de Dança (Artista da Dança, nível 5)",
+      "bodyHtml": "Emboîté, Entrechat, Jeté e Pirouette são concedidos todos juntos no nível 5? Hoje só o pai “Passos de Dança” tem nível.",
+      "order": 4
+    },
+    {
+      "key": "dancarino--talento-de-vigor-ou-talento-de-dancarino",
+      "sectionKey": "dancarino",
+      "kind": "decide",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "“Talento de vigor ou talento de dançarino”",
+      "bodyHtml": "Artista da Dança, nível 5: o talento de dança substitui o de vigor ou é extra? Hoje o jogador recebe o de vigor além do talento de dança normal.",
+      "order": 5
+    },
+    {
+      "key": "dancarino--talentos-de-danca-avancados-nivel-12-em-diante",
+      "sectionKey": "dancarino",
+      "kind": "missingText",
+      "band": "above10",
+      "alsoAbove10": false,
+      "title": "Talentos de Dança avançados (nível 12 em diante)",
+      "bodyHtml": "“No lugar de um talento de dança”: quais dos 64 são os avançados? A troca não foi implementada.",
+      "order": 6
+    },
+    {
+      "key": "dancarino--vagas-de-arquetipo",
+      "sectionKey": "dancarino",
+      "kind": "decide",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Vagas de arquétipo",
+      "bodyHtml": "A tabela dá 1 vaga de habilidade de arquétipo nos níveis 3, 5, 10, 15 e 19, mas Corifeu e Akimbo têm 2 ou 3 habilidades em vários desses níveis (Akimbo: 3 no 10 e 3 no 15). As demais são automáticas ou escolhidas?",
+      "order": 7
+    },
+    {
+      "key": "dancarino--nivel-18-vazio-na-tabela",
+      "sectionKey": "dancarino",
+      "kind": "verify",
+      "band": "above10",
+      "alsoAbove10": false,
+      "title": "Nível 18 vazio na tabela",
+      "bodyHtml": "Sem característica nem aumento de atributo. É intencional?",
+      "order": 8
+    },
+    {
+      "key": "dancarino--corifeu-8-nivel",
+      "sectionKey": "dancarino",
+      "kind": "verify",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "Corifeu: “8º nível”",
+      "bodyHtml": "“Pré-requisito: 8º nível” é nível de classe ou de personagem? Gravei como “Dançarina 8” (nível de classe).",
+      "order": 9
+    },
+    {
+      "key": "dancarino--talentos-citados-que-nao-resolvem",
+      "sectionKey": "dancarino",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Talentos citados que não resolvem",
+      "bodyHtml": "<ul class=\"l pairs\"><li><span>Combater com Duas Armas</span><i>Dança Akimbo</i><span>o talento é “Combate com Duas Armas”</span></li><li><span>Esquiva</span><i>pré-req. de Esquiva Ágil</i><span>só existem Esquiva Aprimorada, em Aeronave e em Veículo</span></li><li><span>Performance Extra</span><i>Dança de Batalha</i><span>não existe</span></li><li><span>Poder de Ki Extra</span><i>Talentos de Corifeu</i><span>não existe</span></li><li><span>Piscina de Ki</span><i>Piscina de Ki Aprimorada, Recarga Energética</i><span>a classe tem “Reserva de Ki”</span></li></ul>",
+      "order": 10
+    },
+    {
+      "key": "druida--terrenos-favorecidos-calendario-das-escolhas",
+      "sectionKey": "druida",
+      "kind": "verify",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Terrenos Favorecidos, calendário das escolhas",
+      "bodyHtml": "o texto do fórum, lido de forma automática, dava escolhas nos níveis 6, 10, 14 e 18. A tabela da classe indica 6, 7, 11, 15 e 19. Foi gravado o calendário 6, 7, 11, 15 e 19 (também acima do 10). Confirmar se é esse mesmo. Na escolha \"Planos (escolha um, exceto o Material)\" não há lista fechada, então ficou texto livre (\"Plano: ...\").",
+      "order": 0
+    },
+    {
+      "key": "druida--talentos-druidicos",
+      "sectionKey": "druida",
+      "kind": "decide",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Talentos Druídicos",
+      "bodyHtml": "a tabela põe a célula no nível 2, mas o texto diz \"a partir do 6º nível e a cada dois níveis\". O sistema segue o texto e abre vagas em 6, 8, 10, ..., 20 (também acima do 10). Decidir qual das duas regras vale.",
+      "order": 1
+    },
+    {
+      "key": "druida--druida-do-terreno-niveis-16-e-19",
+      "sectionKey": "druida",
+      "kind": "decide",
+      "band": "above10",
+      "alsoAbove10": false,
+      "title": "Druida do Terreno, níveis 16 e 19",
+      "bodyHtml": "Maestria no Terreno (16) e as escolhas de Passos pelo Terreno (16 e 19) não têm vaga de habilidade de arquétipo na tabela. A tabela só tem vaga de arquétipo nos níveis 3, 5, 10, 13 e 18. As escolhas foram mantidas como o texto manda. Decidir se a tabela ou o texto vale.",
+      "order": 2
+    },
+    {
+      "key": "druida--familiar-fecundo-controlador-de-enxames",
+      "sectionKey": "druida",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Familiar Fecundo (Controlador de Enxames)",
+      "bodyHtml": "o texto manda escolher entre gato, centopeia-doméstica, rato, corvo ou aranha escarlate. Esse tipo de escolha só existe hoje em características de classe, não em habilidades de arquétipo, então ficou só como texto, sem escolha na ficha.",
+      "order": 3
+    },
+    {
+      "key": "druida--terreno-favorecido-extra-talento",
+      "sectionKey": "druida",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Terreno Favorecido Extra (talento)",
+      "bodyHtml": "dá um terreno novo, mas esse terreno não entra na lista de Terrenos Favorecidos da ficha. Só texto.",
+      "order": 4
+    },
+    {
+      "key": "druida--pre-requisitos-com-especificacao-como-frio",
+      "sectionKey": "druida",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Pré-requisitos com especificação, como “(frio)”",
+      "bodyHtml": "são texto livre, só avisam e não travam a escolha do talento.",
+      "order": 5
+    },
+    {
+      "key": "druida--treinamento-medico-medico-da-selva",
+      "sectionKey": "druida",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Treinamento Médico (Médico da Selva)",
+      "bodyHtml": "\"adiciona as magias de cura do mago branco\" é só texto. A lista de magias do druida não foi alterada.",
+      "order": 6
+    },
+    {
+      "key": "druida--familiar-do-controlador-e-forma-de-enxame",
+      "sectionKey": "druida",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Familiar do Controlador e Forma de Enxame",
+      "bodyHtml": "só texto.",
+      "order": 7
+    },
+    {
+      "key": "druida--terreno-natal-nivel-20",
+      "sectionKey": "druida",
+      "kind": "verify",
+      "band": "above10",
+      "alsoAbove10": false,
+      "title": "Terreno Natal (nível 20)",
+      "bodyHtml": "o texto diz que o druida \"escolhe uma área específica\", sem lista. Ficou como escolha de texto livre.",
+      "order": 8
+    },
+    {
+      "key": "druida--coracao-de-inseto",
+      "sectionKey": "druida",
+      "kind": "missingText",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Coração de Inseto",
+      "bodyHtml": "o texto do fórum só veio em inglês (\"Vermin Heart ...\"), colado dentro de Amizades Marginais, sem tradução em lugar nenhum. O talento foi criado depois, sem descrição. Falta o texto em português.",
+      "order": 9
+    },
+    {
+      "key": "druida--talentos-citados-que-nao-existem-ou-nao-resolvem",
+      "sectionKey": "druida",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Talentos citados que não existem ou não resolvem",
+      "bodyHtml": "<ul class=\"l\"><li>Coração de Inseto: não existia; agora existe como talento geral sem descrição (item 10).</li><li>Os demais pré-requisitos da classe (Camuflagem, Terreno Fácil, Terreno Favorecido) existem.</li><li>Nenhum nome de talento deixou de resolver por erro de digitação.</li></ul>",
+      "order": 10
+    },
+    {
+      "key": "espadachim--niveis-10-15-e-20-dos-arquetipos",
+      "sectionKey": "espadachim",
+      "kind": "missingText",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Níveis 10, 15 e 20 dos arquétipos",
+      "bodyHtml": "O texto não separa por nível (parece que faltou a divisória). Nada foi inventado; o narrador precisa dizer o que cada arquétipo ganha ali.",
+      "order": 0
+    },
+    {
+      "key": "espadachim--recarga-rapida",
+      "sectionKey": "espadachim",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Recarga Rápida",
+      "bodyHtml": "Criado como talento geral de combate com “normal = padrão” (existe ação livre, abaixo da ação de movimento). Conferir o texto.",
+      "order": 1
+    },
+    {
+      "key": "geomante--terreno-e-biomas-favorecidos",
+      "sectionKey": "geomante",
+      "kind": "missingText",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Terreno e Biomas Favorecidos",
+      "bodyHtml": "Terreno Favorecido (nível 6; 7, 11, 15, 19) e Biomas Favorecidos (Guardião, nível 10; 12, 16, 20): o texto manda escolher “um tipo de terreno abaixo”, mas a lista não veio no tópico (só 3 fragmentos soltos). Qual é a lista completa? A escolha não abre na ficha por isso.",
+      "order": 0
+    },
+    {
+      "key": "geomante--truques-de-geomancia-nivel-2",
+      "sectionKey": "geomante",
+      "kind": "missingText",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Truques de Geomancia (nível 2)",
+      "bodyHtml": "1 truque, +1 a cada 2 níveis: a feature não tem lista e a tabela não tem célula de truque. Os talentos de classe falam em “este truque” e “Truque de geomancia Terreno Fácil”: os truques são esses talentos ou outra lista?",
+      "order": 1
+    },
+    {
+      "key": "geomante--listas-abaixo-que-nao-vieram",
+      "sectionKey": "geomante",
+      "kind": "missingText",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Listas “abaixo” que não vieram",
+      "bodyHtml": "Movimento pelo Terreno (nível 7), Convergência (Guardião, 5/9/13/17) e Aspectos da Infusão Elemental (Kaiser, 10). As cinco categorias de plano (Abismo, Elemental, Céus, Infernos, Submundo) só aparecem em Biomas Favorecidos: são a lista de Convergência?",
+      "order": 2
+    },
+    {
+      "key": "geomante--linhas-ley-nivel-6-em-diante",
+      "sectionKey": "geomante",
+      "kind": "decide",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Linhas Ley, nível 6 em diante",
+      "bodyHtml": "“Novo terreno OU +1 adicional num já escolhido.” Só o “novo terreno” é escolhível hoje; o “+1 num anterior” ficou só no texto.",
+      "order": 3
+    },
+    {
+      "key": "geomante--geomancia-aprimorada-duplicada",
+      "sectionKey": "geomante",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Geomancia Aprimorada duplicada",
+      "bodyHtml": "Aparece duas vezes nos talentos de classe (“escolha um poder, d8, várias vezes” e “Geomante 6, +1d6 e CD +1”). Geomancia Maior e Superior citam “Geomancia Aprimorada” sem dizer qual.",
+      "order": 4
+    },
+    {
+      "key": "geomante--visao-as-cegas",
+      "sectionKey": "geomante",
+      "kind": "verify",
+      "band": "above10",
+      "alsoAbove10": false,
+      "title": "Visão às Cegas",
+      "bodyHtml": "Colei as regras adicionais em Os Ecos Dançam (19); o tópico pode tê-las posto em O Ar Canta. Só muda o lugar do texto.",
+      "order": 5
+    },
+    {
+      "key": "geomante--kaiser-talento-do-avatar-nivel-8",
+      "sectionKey": "geomante",
+      "kind": "decide",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "Kaiser: Talento do Avatar (nível 8)",
+      "bodyHtml": "“Escolha um talento” é escolha do kaiser no nível 8, é fixo, ou é do avatar na invocação? Os três talentos (Constituição Aprimorada, Destreza Rápidas, Vontade de Ferro) não existem; “Destreza Rápidas” parece typo de “Destreza Rápida”.",
+      "order": 6
+    },
+    {
+      "key": "geomante--kaiser-forma-elemental",
+      "sectionKey": "geomante",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Kaiser: Forma Elemental",
+      "bodyHtml": "“Ao invocar o avatar, escolha o elemento” é por invocação, então não criei escolha permanente. Confirmar.",
+      "order": 7
+    },
+    {
+      "key": "geomante--aclimatacao-planar-19",
+      "sectionKey": "geomante",
+      "kind": "verify",
+      "band": "above10",
+      "alsoAbove10": false,
+      "title": "Aclimatação Planar (19)",
+      "bodyHtml": "O plano muda todo dia, então usei texto livre. Confirmar.",
+      "order": 8
+    },
+    {
+      "key": "geomante--vagas-de-arquetipo-nos-niveis-16-e-20",
+      "sectionKey": "geomante",
+      "kind": "decide",
+      "band": "above10",
+      "alsoAbove10": false,
+      "title": "Vagas de arquétipo nos níveis 16 e 20",
+      "bodyHtml": "Tabela do nível 20 (“Arquipétipo (se tiver)”) e níveis 16 e 20 do Guardião e do Kaiser: as habilidades têm nível mas a tabela não tem vaga de habilidade de arquétipo ali.",
+      "order": 9
+    },
+    {
+      "key": "geomante--condutor-planar",
+      "sectionKey": "geomante",
+      "kind": "missingText",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Condutor Planar",
+      "bodyHtml": "Guardião dos Planos concede “talento de Conduto”; não existe categoria nem talento de Conduto no banco. Ficou como concessão em texto livre.",
+      "order": 10
+    },
+    {
+      "key": "guerreiros--niveis-17-e-19-celulas-com-2-ou-mais-opcoes",
+      "sectionKey": "guerreiros",
+      "kind": "decide",
+      "band": "above10",
+      "alsoAbove10": false,
+      "title": "Níveis 17 e 19: células com 2 ou mais opções",
+      "bodyHtml": "Nível 17 (Mira Crítica ou Golpe Imparável) e nível 19 (Críticos Garantidos, Golpe Devastador ou Técnica Impecável): as células trazem 2 ou mais opções. Anotado que o narrador mudou a regra do \"um ou outro\". Ficaram como estão, sem decisão. Decidir se o jogador escolhe uma ou recebe todas.",
+      "order": 0
+    },
+    {
+      "key": "guerreiros--ofensivas-de-combate",
+      "sectionKey": "guerreiros",
+      "kind": "missingText",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Ofensivas de Combate",
+      "bodyHtml": "o texto fala de um talento \"aprimorado\" de manobra à escolha, mas não existe lista de quais talentos valem. Ficou só como texto. Maestria de Item, que está junto, também ficou em texto livre.",
+      "order": 1
+    },
+    {
+      "key": "guerreiros--talentos-avancados-de-guerreiro-nivel-14",
+      "sectionKey": "guerreiros",
+      "kind": "missingText",
+      "band": "above10",
+      "alsoAbove10": false,
+      "title": "Talentos Avançados de Guerreiro (nível 14)",
+      "bodyHtml": "o fórum diz \"mais abaixo\", mas não diz quais dos cerca de 80 talentos são avançados. Só 5 se dizem avançados ou têm nível alto. Sem lista e sem trava.",
+      "order": 2
+    },
+    {
+      "key": "guerreiros--alcance-de-arma-especialista-e-meditacao-de-batalha",
+      "sectionKey": "guerreiros",
+      "kind": "missingText",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Alcance de Arma Especialista e Meditação de Batalha",
+      "bodyHtml": "Alcance de Arma Especialista (\"Talento para armas de duas mãos\") e Meditação de Batalha Aprimorada (\"Talento avançado\"): o cabeçalho de pré-requisito não diz qual talento é exigido. A linha ficou como texto, sem pré-requisito que trave.",
+      "order": 3
+    },
+    {
+      "key": "guerreiros--esquiva-incomum-aprimorada-arquetipo",
+      "sectionKey": "guerreiros",
+      "kind": "verify",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "Esquiva Incomum Aprimorada (arquétipo)",
+      "bodyHtml": "o grupo do fórum diz nível 5, mas o texto da habilidade diz \"a partir do 10º\". Foi usado 10.",
+      "order": 4
+    },
+    {
+      "key": "guerreiros--diferencas-entre-tabela-e-texto-vencendo-a-tabela",
+      "sectionKey": "guerreiros",
+      "kind": "verify",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Diferenças entre tabela e texto, vencendo a tabela",
+      "bodyHtml": "Técnicas Adicionais III passou de nível 7 para 9; Unidade com a Arma, Mira Crítica e Golpe Imparável passaram de 18 para 17 (também acima do 10). Conferir se a tabela está certa.",
+      "order": 5
+    },
+    {
+      "key": "guerreiros--arma-escolhida-nivel-1",
+      "sectionKey": "guerreiros",
+      "kind": "verify",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "Arma Escolhida (nível 1)",
+      "bodyHtml": "a lista tem 11 grupos de armas. O Defensor \"escolhe Armas de Combate Corpo a Corpo\", que não é um dos 11 grupos. Fica como texto.",
+      "order": 6
+    },
+    {
+      "key": "guerreiros--mestre-em-replica",
+      "sectionKey": "guerreiros",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Mestre em Réplica",
+      "bodyHtml": "cita \"Defesa Corpo a Corpo\". O nome foi normalizado para \"Defesa em Combate Corpo a Corpo\" (nome do talento, e como Réplica escreve). Confirmar.",
+      "order": 7
+    },
+    {
+      "key": "guerreiros--foco-em-arma",
+      "sectionKey": "guerreiros",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Foco em Arma",
+      "bodyHtml": "já era pendência antiga (bardo, clérigo e guerreiros). Agora existe como talento sem descrição.",
+      "order": 8
+    },
+    {
+      "key": "guerreiros--talentos-criados-so-com-o-nome-20-de-combate",
+      "sectionKey": "guerreiros",
+      "kind": "missingText",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Talentos criados só com o nome (20, de Combate)",
+      "bodyHtml": "Desarmar Aprimorado, Proficiência em Armas Exóticas, Costas Fortes, Disruptivo, Foco em Arma, Foco em Escudo, Ficar Firme, Golpe com Escudo Aprimorado, Luta com Duas Armas Aprimorada, Golpe Duplo, Exibição Cativante, Cortar, Destreza em Armas, Atropelar Aprimorado, Avançar, Aprimoramento em Agarrar, Ágil, Crítico Sangrante, Crítico Cansativo, Ataque Penetrante. Observações: o único texto que existe com o nome \"Golpe Duplo\" é a característica do guerreiro no nível 20, que é outra coisa; \"Ágil\" nas características de atirador e dançarino é bônus de esquiva da classe, não este talento; \"Ataque Penetrante\" já existe como talento privado do guerreiro, mas só diz \"Concede talento ... como bônus\", então o guerreiro pode ver dois itens com o mesmo nome.",
+      "order": 9
+    },
+    {
+      "key": "guerreiros--talentos-citados-que-nao-existem-ou-nao-resolvem",
+      "sectionKey": "guerreiros",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Talentos citados que não existem ou não resolvem",
+      "bodyHtml": "<ul class=\"l\"><li>Sem texto (item 10): os 20 acima. Todos eram citados em pré-requisitos dos guerreiros ou nas habilidades do Gladiador.</li><li>Nomes que não resolvem sozinhos (equivalem a talento existente, sem apelido criado): \"Usar Arma Finesse\" = Acuidade com Arma (usado no pré-requisito de Agilidade); \"Luta com Duas Armas\" e \"Combater com Duas Armas\" = Combate com Duas Armas (usados nas concessões do Gladiador); \"Ataque Desarmado Aprimorado\" = Golpe Desarmado Aprimorado (usado em pré-requisitos do guerreiro, de Punho Elemental e de Artes Marciais Mistas). Decidir entre apelido ou trocar o nome nas citações.</li><li>Já existem como talentos gerais: Quebra de Magia, Vigor, Sobrevivente (criado vazio), Crítico Aprimorado, Investida, Ataque Poderoso, Saque Rápido. Fortitude Endurecida é privado dos guerreiros e está lá.</li></ul>",
+      "order": 10
+    },
+    {
+      "key": "ilusionista--talentos-de-classe-do-ilusionista",
+      "sectionKey": "ilusionista",
+      "kind": "decide",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Talentos de classe do Ilusionista",
+      "bodyHtml": "a lista tinha 30 itens e nenhuma habilidade diz em que níveis se escolhe talento de classe. Todos citam \"reserva de véu\"/\"poder de véu\"; Poderes do Véu manda \"consultar a lista completa conforme definido no sistema\". Tratei os 30 como a lista de Poderes do Véu (níveis 2,5,8,11,14,17,20 pelo texto); os níveis 4,9,12,15,17 (\"um Talento\") ficam só para talentos gerais. Confirmar. Se algum era talento de classe de verdade, quais?",
+      "order": 0
+    },
+    {
+      "key": "ilusionista--conjuracao-segura",
+      "sectionKey": "ilusionista",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Conjuração Segura",
+      "bodyHtml": "pré-requisito \"talento Conjuração em Combate\" parece talento comum, não poder de véu. Deixei na lista de poderes com o pré-requisito em texto. Se for talento de classe, sai da lista.",
+      "order": 1
+    },
+    {
+      "key": "ilusionista--poderes-do-veu-tabela-e-texto-discordam",
+      "sectionKey": "ilusionista",
+      "kind": "verify",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Poderes do Véu: tabela e texto discordam",
+      "bodyHtml": "Tabela só dá \"Poderes do Véu\" no nível 2; texto diz \"outro a cada três níveis\". Segui o texto (5,8,11,14,17,20).",
+      "order": 2
+    },
+    {
+      "key": "ilusionista--treinamento-arcano-escolher-mais-de-uma-vez",
+      "sectionKey": "ilusionista",
+      "kind": "decide",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Treinamento Arcano: escolher mais de uma vez",
+      "bodyHtml": "lista não permite repetir; fica escolha única.",
+      "order": 3
+    },
+    {
+      "key": "ilusionista--sabio-dos-sonhos-nivel-10",
+      "sectionKey": "ilusionista",
+      "kind": "decide",
+      "band": "above10",
+      "alsoAbove10": false,
+      "title": "Sábio dos Sonhos (nível 10)",
+      "bodyHtml": "escolhe poder exclusivo \"em cada nível no qual normalmente ganharia um poder de véu\": substitui a escolha comum ou soma? Só lista de consulta, sem vaga própria.",
+      "order": 4
+    },
+    {
+      "key": "ilusionista--truques-magistris-do-mesmerista-18",
+      "sectionKey": "ilusionista",
+      "kind": "missingText",
+      "band": "above10",
+      "alsoAbove10": false,
+      "title": "Truques Magistris do Mesmerista (18)",
+      "bodyHtml": "\"3 truques magistris no lugar de um truque de mesmerista, +1 a cada 2 níveis\", cada um consome 2 usos. \"No lugar de\" não cabe como vaga adicional; só consulta.",
+      "order": 5
+    },
+    {
+      "key": "ilusionista--truques-de-mesmerista-10",
+      "sectionKey": "ilusionista",
+      "kind": "decide",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Truques de Mesmerista (10)",
+      "bodyHtml": "\"3 truques, +1 a cada 3 níveis\". Interpretei 3 no 10 e +1 em 13,16,19. Truques Múltiplos (16) e \"Extra Veil Powers\" não estão ligados.",
+      "order": 6
+    },
+    {
+      "key": "ilusionista--olhar-ousado-13-e-17",
+      "sectionKey": "ilusionista",
+      "kind": "verify",
+      "band": "above10",
+      "alsoAbove10": false,
+      "title": "Olhar Ousado (13 e 17)",
+      "bodyHtml": "\"salvo indicação contrária\" para repetir um aprimoramento, sem item que permita. Itens escolhidos uma vez.",
+      "order": 7
+    },
+    {
+      "key": "ilusionista--lamina-fantasma-magias-3",
+      "sectionKey": "ilusionista",
+      "kind": "missingText",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "Lâmina Fantasma, Magias (3)",
+      "bodyHtml": "perde ilusão não pessoal e ganha magias pessoais ou de corpo a corpo da lista de \"dois tipos de mago (a sua escolha)\". O texto não diz quais tipos de mago; só texto.",
+      "order": 8
+    },
+    {
+      "key": "ilusionista--lamina-fantasma-talentos-de-arma-ilusoria",
+      "sectionKey": "ilusionista",
+      "kind": "decide",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Lâmina Fantasma, Talentos de Arma Ilusória",
+      "bodyHtml": "pré-requisitos \"lâmina fantasma de 6º/12º/15º nível\": usei Ilusionista 6/12/15 (nível de classe). Se for nível dentro do arquétipo (começa no 3), muda. Lâmina Ofuscante exige \"lâmina brilhante e raio de luz\"; \"Raio de Luz\" não existe como item.",
+      "order": 9
+    },
+    {
+      "key": "ilusionista--imagem-mais-afiada-superior-lamina-fantasma-20",
+      "sectionKey": "ilusionista",
+      "kind": "missingText",
+      "band": "above10",
+      "alsoAbove10": false,
+      "title": "Imagem Mais Afiada Superior (lâmina fantasma, 20)",
+      "bodyHtml": "escolher \"Crítico 18-20/×2\" ou \"19-20/×3\"; habilidade de arquétipo não tem campo de escolha. Só texto.",
+      "order": 10
+    },
+    {
+      "key": "ilusionista--mente-clara-8",
+      "sectionKey": "ilusionista",
+      "kind": "verify",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "Mente Clara (8)",
+      "bodyHtml": "texto diz \"a cada cinco níveis de Geomante após o 8º\", provável cópia de outra classe.",
+      "order": 11
+    },
+    {
+      "key": "ilusionista--celulas-um-talento-e-arquetipo-se-tiver",
+      "sectionKey": "ilusionista",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Células “um Talento” e “Arquétipo (se tiver)”",
+      "bodyHtml": "Células \"um Talento\" e \"Arquétipo (se tiver)\" permanecem como estão.",
+      "order": 12
+    },
+    {
+      "key": "ilusionista--talentos-citados-que-nao-existem",
+      "sectionKey": "ilusionista",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Talentos citados que não existem",
+      "bodyHtml": "Sonhador Lúcido, Segredos Sonhados, Infusão Planar, Sonhador Experiente, Andarilho dos Sonhos, Finta Superior, \"Extra Veil Powers\", \"Veio de poder extra\". Não resolve: \"Quebrador de feitiços\" (Quebra-Magias; talvez Quebra de Magia/Quebra-Magia), \"Raio de Luz\".",
+      "order": 13
+    },
+    {
+      "key": "invocador--sem-arquetipos-no-forum",
+      "sectionKey": "invocador",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Sem arquétipos no fórum",
+      "bodyHtml": "O fórum não traz arquétipos para o Invocador. O órfão “Encanto do invocadour” foi unido a “Encanto do Invocador” (nível 15).",
+      "order": 0
+    },
+    {
+      "key": "invocador--invocacao-aprimorada-nivel-2",
+      "sectionKey": "invocador",
+      "kind": "decide",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "Invocação Aprimorada (nível 2)",
+      "bodyHtml": "invocador recebe de graça o talento \"Invocação Aprimorada\" (criaturas invocadas +4 FOR e +4 CON). Não existe com esse nome; existe o geral \"Aprimorar Invocação\", e Aprimoramento Flexível pede o feito \"Aprimorar Invocação\". São o mesmo? Concessão gravada aponta para nome inexistente, não entrega nada.",
+      "order": 1
+    },
+    {
+      "key": "invocador--invocacao-superior-13",
+      "sectionKey": "invocador",
+      "kind": "missingText",
+      "band": "above10",
+      "alsoAbove10": false,
+      "title": "Invocação Superior (13)",
+      "bodyHtml": "\"feito Invocação Superior\" de graça (se já tiver, escolhe outro feito não combativo). Feito não existe no bestiário. Só texto.",
+      "order": 2
+    },
+    {
+      "key": "invocador--taticas-de-invocacao-11",
+      "sectionKey": "invocador",
+      "kind": "missingText",
+      "band": "above10",
+      "alsoAbove10": false,
+      "title": "Táticas de Invocação (11)",
+      "bodyHtml": "fala em \"feitos de trabalho em equipe que conhece\", número aumenta nos níveis 14 e 17. Sem lista desses feitos, sem escolha. Só texto.",
+      "order": 3
+    },
+    {
+      "key": "invocador--nivel-13-invocacao-equilibrada-ou-transposicao",
+      "sectionKey": "invocador",
+      "kind": "decide",
+      "band": "above10",
+      "alsoAbove10": false,
+      "title": "Nível 13, Invocação Equilibrada ou Transposição",
+      "bodyHtml": "tabela põe os dois na mesma célula (\"OU\"), texto de cada um fala como se recebesse os dois. Escolha ou os dois? Ficha segue a célula.",
+      "order": 4
+    },
+    {
+      "key": "invocador--nivel-2-vinculo-de-vida-e-invocacao-aprimorada",
+      "sectionKey": "invocador",
+      "kind": "decide",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "Nível 2, Vínculo de Vida e Invocação Aprimorada",
+      "bodyHtml": "mesma dúvida do \"OU\" na célula do nível 2.",
+      "order": 5
+    },
+    {
+      "key": "invocador--especializacao-em-arma-natural",
+      "sectionKey": "invocador",
+      "kind": "verify",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "Especialização em Arma Natural",
+      "bodyHtml": "o fórum marca com asterisco (talento que adiciona efeitos às magias, só um por magia), mas o talento fala de ataque natural do avatar; asterisco parece engano. Gravei a marca como está (do nível 3 em diante).",
+      "order": 6
+    },
+    {
+      "key": "invocador--pre-requisitos-em-texto-livre",
+      "sectionKey": "invocador",
+      "kind": "missingText",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "Pré-requisitos em texto livre",
+      "bodyHtml": "Pré-requisitos em texto livre (\"ter Phoenix como avatar\", \"ter Odin como avatar\", \"habilidade de classe Pacto de Sangue\", \"feito Aprimorar Invocação\"): ficha só trava por nível numérico; aparecem como aviso.",
+      "order": 7
+    },
+    {
+      "key": "invocador--habilidades-proprias-de-cada-avatar",
+      "sectionKey": "invocador",
+      "kind": "missingText",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "Habilidades próprias de cada avatar",
+      "bodyHtml": "para os 19 avatares o fórum traz estatísticas iniciais, melhoria no 7º nível, Limit Break e lista de habilidades; vieram soltos, sem vínculo com o avatar escolhido, e a ficha não tem passo para eles. Avatar registrado só pelo nome.",
+      "order": 8
+    },
+    {
+      "key": "invocador--invocar-criatura-2-e-4",
+      "sectionKey": "invocador",
+      "kind": "verify",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "Invocar Criatura (2 e 4)",
+      "bodyHtml": "magia aumenta de nível no 4º e a cada 2 níveis seguintes; coluna \"Invocar Criaturas (por nível)\" da tabela é só informação.",
+      "order": 9
+    },
+    {
+      "key": "invocador--talentos-citados-que-nao-existem",
+      "sectionKey": "invocador",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Talentos citados que não existem",
+      "bodyHtml": "Invocação Aprimorada, Invocação Superior, Duro de Matar (feito do avatar em Vínculos Resilientes), Multiataque (avatar com 3+ ataques naturais), Aprimorar Avatar.",
+      "order": 10
+    },
+    {
+      "key": "invocador--nomes-que-nao-resolvem",
+      "sectionKey": "invocador",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Nomes que não resolvem",
+      "bodyHtml": "Invocação Aprimorada vs Aprimorar Invocação; Magia Estendida/de Alcance/Silenciosa/Imóvel/Acelerada existem no geral como \"…(Metamágica)\", talentos de classe com esses nomes foram criados separados, sem apelido.",
+      "order": 11
+    },
+    {
+      "key": "ladrao--mentiroso-habil-e-vantagem-do-ladrao",
+      "sectionKey": "ladrao",
+      "kind": "missingText",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Mentiroso Hábil e Vantagem do Ladrão",
+      "bodyHtml": "Sem texto no fórum; a célula da tabela ficou sem efeito.",
+      "order": 0
+    },
+    {
+      "key": "ladrao--sabotador-nivel-da-marca-aprimorada-superior",
+      "sectionKey": "ladrao",
+      "kind": "verify",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Sabotador: nível da Marca Aprimorada/Superior",
+      "bodyHtml": "A tabela põe Marca Aprimorada/Superior no nível 3, o texto diz 10/13. A tabela venceu; confirmar.",
+      "order": 1
+    },
+    {
+      "key": "ladrao--degraus-2-em-diante",
+      "sectionKey": "ladrao",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Degraus +2 em diante",
+      "bodyHtml": "Sentido de Perigo e Furto Aprimorado: o texto foi derivado do padrão, não está escrito no fórum.",
+      "order": 2
+    },
+    {
+      "key": "ladrao--nivel-1-marca-ou-ataque-furtivo",
+      "sectionKey": "ladrao",
+      "kind": "decide",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "Nível 1: Marca ou Ataque Furtivo",
+      "bodyHtml": "o \"OU\" da tabela foi mantido. O texto de Ataque Furtivo diz \"a partir do 1º nível\" e há coluna na tabela. Decidir se é escolha ou se recebe os dois.",
+      "order": 3
+    },
+    {
+      "key": "ladrao--nivel-2-acao-astuta-ou-evasao-1",
+      "sectionKey": "ladrao",
+      "kind": "decide",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "Nível 2, \"Ação Astuta ou Evasão (1)\"",
+      "bodyHtml": "o \"OU\" foi mantido. Decidir se é escolha.",
+      "order": 4
+    },
+    {
+      "key": "ladrao--mestre-das-armadilhas-sabotador",
+      "sectionKey": "ladrao",
+      "kind": "verify",
+      "band": "above10",
+      "alsoAbove10": false,
+      "title": "Mestre das Armadilhas (Sabotador)",
+      "bodyHtml": "marcado no nível 14, mas o texto diz 19º (mesma família do problema de Marca Aprimorada e Marca Superior já registrado). A tabela não tem vaga de arquétipo nesses níveis.",
+      "order": 5
+    },
+    {
+      "key": "ladrao--mestre-dos-sussurros",
+      "sectionKey": "ladrao",
+      "kind": "verify",
+      "band": "above10",
+      "alsoAbove10": false,
+      "title": "Mestre dos Sussurros",
+      "bodyHtml": "é um talento (\"Um ladino com esse talento...\") que está como habilidade do Agente, no nível 14.",
+      "order": 6
+    },
+    {
+      "key": "ladrao--agente-e-assassino",
+      "sectionKey": "ladrao",
+      "kind": "verify",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Agente e Assassino",
+      "bodyHtml": "os textos dizem \"No 1º nível\", \"No 3º nível\" etc. (nível-base original). Foram ignorados, vale a tabela (também acima do 10). Conferir.",
+      "order": 7
+    },
+    {
+      "key": "ladrao--armadilha-do-sabotador",
+      "sectionKey": "ladrao",
+      "kind": "decide",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Armadilha do Sabotador",
+      "bodyHtml": "o texto manda aprender \"Rede + uma outra\" no 5º nível e mais uma a cada 2 níveis (10 no total), mas há só 6 tipos, e a lista não obriga a Rede. Por isso as 6 armadilhas ficaram só para consulta, sem escolha na ficha (também acima do 10).",
+      "order": 8
+    },
+    {
+      "key": "ladrao--alvo-marcado",
+      "sectionKey": "ladrao",
+      "kind": "verify",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "Alvo Marcado",
+      "bodyHtml": "as 4 marcas são escolha feita em jogo, não por nível. Não foi criada lista.",
+      "order": 9
+    },
+    {
+      "key": "ladrao--evasao-sentido-de-perigo-e-furto-aprimorado",
+      "sectionKey": "ladrao",
+      "kind": "verify",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "Evasão, Sentido de Perigo e Furto Aprimorado",
+      "bodyHtml": "renomeados com os degraus (+1, +2, ...) para casar com a tabela. Só vale conferir os nomes. (Os textos derivados dos degraus já estão registrados.)",
+      "order": 10
+    },
+    {
+      "key": "ladrao--talentos-citados-que-nao-existem-ou-nao-resolvem",
+      "sectionKey": "ladrao",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Talentos citados que não existem ou não resolvem",
+      "bodyHtml": "<ul class=\"l\"><li>Mão Mortal (citado por Asso do Baralho), Disfarce Rápido (concedido pelo Agente), Borda do Ladino (citado por Certeza): criados depois como talentos de classe ou gerais sem descrição. Falta o texto [f].</li><li>Golpe Arcano (citado por Asso do Baralho) e Proficiência em Armadura Média (concedida por Especialista em Armadura): criados como talentos de Combate sem descrição. Falta o texto [f].</li><li>Mestre do Disfarce: já existia como talento geral vazio; a concessão do Super Agente resolve por nome, mas o talento não tem texto [f].</li></ul>",
+      "order": 11
+    },
+    {
+      "key": "magobranco--proficiencia-magica-nivel-1",
+      "sectionKey": "magobranco",
+      "kind": "missingText",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "Proficiência Mágica (nível 1)",
+      "bodyHtml": "Só aparece na tabela, sem texto.",
+      "order": 0
+    },
+    {
+      "key": "magobranco--cacador-de-magos",
+      "sectionKey": "magobranco",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Caçador de Magos",
+      "bodyHtml": "O texto ainda diz “Recebe Quebra-Magia”. Confirmar se é esse o talento.",
+      "order": 1
+    },
+    {
+      "key": "magobranco--aprimoramentos-de-magia-branca-nivel-1",
+      "sectionKey": "magobranco",
+      "kind": "verify",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "Aprimoramentos de Magia Branca, nível 1",
+      "bodyHtml": "a escolha da lista só rodava na subida de nível, e a criação de ficha não lia listas. A escolha do nível 1 ficava sem efeito até a criação ser ligada. Conferir se isso foi resolvido.",
+      "order": 2
+    },
+    {
+      "key": "magobranco--maximo-de-2-vezes-por-opcao",
+      "sectionKey": "magobranco",
+      "kind": "decide",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "\"Máximo de 2 vezes por opção\"",
+      "bodyHtml": "a lista não tem teto por item. Cada opção entra uma vez, então são 5 escolhas (níveis 1, 5, 9, 13 e 17) para 4 itens, e o 5º aprimoramento nunca abre (também acima do 10). Decidir como contar as repetições.",
+      "order": 3
+    },
+    {
+      "key": "magobranco--magia-branca-nos-niveis-5-9-13-e-17",
+      "sectionKey": "magobranco",
+      "kind": "verify",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Magia Branca nos níveis 5, 9, 13 e 17",
+      "bodyHtml": "o texto dá esses níveis, mas a tabela só lista Magia Branca no nível 1. Foi seguido o texto (também acima do 10).",
+      "order": 4
+    },
+    {
+      "key": "magobranco--punicao-iluminada-nivel-20-lorde-radiante",
+      "sectionKey": "magobranco",
+      "kind": "missingText",
+      "band": "above10",
+      "alsoAbove10": false,
+      "title": "Punição Iluminada nível 20 (Lorde Radiante)",
+      "bodyHtml": "o fórum cita \"níveis 18 e 20\", mas só descreve o 18. A lista tem só o 18 (3 escolhas).",
+      "order": 5
+    },
+    {
+      "key": "magobranco--magia-da-luz-lorde-radiante",
+      "sectionKey": "magobranco",
+      "kind": "decide",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Magia da Luz (Lorde Radiante)",
+      "bodyHtml": "o personagem escolhe entre a lista dela e a de Magia Branca. Ficou só para consulta, para não contar a vaga duas vezes.",
+      "order": 6
+    },
+    {
+      "key": "magobranco--pulso-do-vinculador-e-poder-de-escola",
+      "sectionKey": "magobranco",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Pulso do Vinculador e Poder de Escola",
+      "bodyHtml": "só texto.",
+      "order": 7
+    },
+    {
+      "key": "magobranco--talentos-de-arqueiria-curandeiro-de-baron",
+      "sectionKey": "magobranco",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Talentos de Arqueiria (Curandeiro de Baron)",
+      "bodyHtml": "é troca com talentos de outra classe. Só texto.",
+      "order": 8
+    },
+    {
+      "key": "magobranco--niveis-de-habilidades-de-arquetipo-sem-vaga-na-tabela",
+      "sectionKey": "magobranco",
+      "kind": "verify",
+      "band": "above10",
+      "alsoAbove10": false,
+      "title": "Níveis de habilidades de arquétipo sem vaga na tabela",
+      "bodyHtml": "Linker tem Talentos de Mago e Vínculo Vital no 13 e Telepatia e Pulso no 18; Curandeiro e Lorde Radiante têm habilidades no 16 ou no 19.",
+      "order": 9
+    },
+    {
+      "key": "magobranco--conjuradora-focada",
+      "sectionKey": "magobranco",
+      "kind": "verify",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "Conjuradora Focada",
+      "bodyHtml": "o texto diz \"Também no 3º nível\" e a tabela diz 6. A tabela vence.",
+      "order": 10
+    },
+    {
+      "key": "magobranco--dupla-conjuracao",
+      "sectionKey": "magobranco",
+      "kind": "verify",
+      "band": "above10",
+      "alsoAbove10": false,
+      "title": "Dupla Conjuração",
+      "bodyHtml": "existe como característica (nível 14) e como talento avançado com o mesmo nome. Ficaram os dois.",
+      "order": 11
+    },
+    {
+      "key": "magobranco--talentos-avancados",
+      "sectionKey": "magobranco",
+      "kind": "verify",
+      "band": "above10",
+      "alsoAbove10": false,
+      "title": "Talentos avançados",
+      "bodyHtml": "o cabeçalho diz \"aos níveis 12 e a cada dois níveis\". 13 talentos receberam nível 12; Imortalidade ficou no 20 (vem do requisito).",
+      "order": 12
+    },
+    {
+      "key": "magobranco--texto-do-forum-nao-corrigido",
+      "sectionKey": "magobranco",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Texto do fórum não corrigido",
+      "bodyHtml": "\"Magia por 1 slot\" diz \"mago negro\", e \"Mente Clara\" fala em \"Mago\".",
+      "order": 13
+    },
+    {
+      "key": "magobranco--magia-potencializada-e-magia-maximizada",
+      "sectionKey": "magobranco",
+      "kind": "decide",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Magia Potencializada e Magia Maximizada",
+      "bodyHtml": "já existem como \"Magia Potencializada (Metamágica)\" e \"Magia Maximizada (Metamágica)\", com texto. O nome sem sufixo, como o mago-branco cita, não resolve. Decidir entre apelido ou duplicata.",
+      "order": 14
+    },
+    {
+      "key": "magobranco--talentos-citados-que-nao-existem-ou-nao-resolvem",
+      "sectionKey": "magobranco",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Talentos citados que não existem ou não resolvem",
+      "bodyHtml": "<ul class=\"l\"><li>Criados com texto, copiado das características do nível 6: Conjuração em Combate, Conjurador Agarrado, Concentração Incomum. (\"Conjuradora Agarrada\" na concessão da Conjuradora Focada foi corrigido para Conjurador Agarrado.)</li><li>Criados sem descrição [f]: Penetração Mágica, Foco em Magia, Magia Sem Gestos, Criar Cajado (pré-requisito de Cajado Vivo).</li><li>Nomes que não resolvem: Magia Potencializada e Magia Maximizada sem sufixo (item 13).</li></ul>",
+      "order": 15
+    },
+    {
+      "key": "magotempo--magia-abreviada",
+      "sectionKey": "magotempo",
+      "kind": "verify",
+      "band": "above10",
+      "alsoAbove10": false,
+      "title": "Magia Abreviada",
+      "bodyHtml": "A tabela diz nível 11, o texto diz “a partir do 14º”. A tabela venceu.",
+      "order": 0
+    },
+    {
+      "key": "magotempo--aevum-nivel-7-e-as-vagas-de-poder",
+      "sectionKey": "magotempo",
+      "kind": "decide",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Aevum (nível 7) e as vagas de poder",
+      "bodyHtml": "A tabela põe “um Talento” ou “Habilidade de Arquétipo” nos níveis 9, 13 e 17, e o texto diz que ali também se escolhe um poder de Aevum. Tratei como vagas independentes. Se for a mesma vaga, muda o cronograma.",
+      "order": 1
+    },
+    {
+      "key": "magotempo--cronodancarino-e-recreos-alem-dos-normais",
+      "sectionKey": "magotempo",
+      "kind": "decide",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Cronodançarino e Recreos: “além dos normais”",
+      "bodyHtml": "Ævum nível 18, Talentos Temporais nível 16 (Cronodançarino) e Talentos Temporais nível 10 (Recreos). O sistema não soma itens de arquétipo às vagas normais, então viraram listas só de consulta, sem escolha na subida de nível. A frase do Recreos que perde acesso a Toque Envelhecedor, Feridas Antigas, Ataque Presciente, Defesa Presciente, Guarda de Feitiço e Efeito Borboleta ficou só como texto (os seis continuam selecionáveis).",
+      "order": 2
+    },
+    {
+      "key": "magotempo--equilibrio-do-tempo-cronodancarino-nivel-10",
+      "sectionKey": "magotempo",
+      "kind": "decide",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Equilíbrio do Tempo (Cronodançarino, nível 10)",
+      "bodyHtml": "O texto manda escolher o tipo de arma nos níveis 12, 15 e 19. Sem suporte a escolha em habilidade de arquétipo; ficou só texto.",
+      "order": 3
+    },
+    {
+      "key": "magotempo--vagas-de-arquetipo",
+      "sectionKey": "magotempo",
+      "kind": "decide",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Vagas de arquétipo",
+      "bodyHtml": "A tabela só tem “Habilidade de Arquétipo” em 5, 10, 13 e 18 (e 20 “se tiver”). O Recreos tem habilidades nos níveis 3, 5, 10, 13, 16, 18 e 20 (o 16, Coração Retemporalizado, não tem vaga) e o Cronodançarino tem Talentos Temporais no 16, também sem vaga.",
+      "order": 4
+    },
+    {
+      "key": "magotempo--proficiencia-magica-nivel-1",
+      "sectionKey": "magotempo",
+      "kind": "missingText",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "Proficiência Mágica (nível 1)",
+      "bodyHtml": "Segue sem texto em lugar nenhum do banco; é o mesmo órfão do mago branco. O Ceifador Temporal só cita “substitui Proficiência em Magias e Truques”.",
+      "order": 5
+    },
+    {
+      "key": "magotempo--tiro-preciso-paragrafo-copiado",
+      "sectionKey": "magotempo",
+      "kind": "verify",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "Tiro Preciso: parágrafo copiado",
+      "bodyHtml": "Veio com um parágrafo copiado do Mago Branco no fim de Fragmentos de Tempo (“Magos brancos são considerados como se possuíssem o talento Tiro Preciso…”). Parece lixo de importação.",
+      "order": 6
+    },
+    {
+      "key": "magotempo--talentos-citados-que-nao-existem",
+      "sectionKey": "magotempo",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Talentos citados que não existem",
+      "bodyHtml": "<ul class=\"l pairs\"><li><span>Apreensão com Arma Leve</span><i>bônus do Cronodançarino, nível 10</i><span>não existe</span></li><li><span>Iniciativa Aprimorada</span><i>Adiantado no Tempo</i><span>não existe</span></li><li><span>Luta às Cegas</span><i>Oscilar no Tempo</i><span>não existe</span></li><li><span>Proficiência em Magia</span><i>pré-req. de Agarre Estendido</i><span>não existe</span></li><li><span>Ofício Mágico</span><i>pré-req. de Agarre Potente</i><span>provavelmente é perícia</span></li></ul>",
+      "order": 7
+    },
+    {
+      "key": "magonegro--magia-negra-1-5-9-13-17",
+      "sectionKey": "magonegro",
+      "kind": "decide",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Magia Negra (1,5,9,13,17)",
+      "bodyHtml": "\"duas melhorias da lista (máx. 2 por nível)\". Pode repetir a mesma melhoria duas vezes no mesmo nível? Ficha deixa escolher 2 sem repetir.",
+      "order": 0
+    },
+    {
+      "key": "magonegro--nova-arcana-8-e-1-no-12-e-no-17",
+      "sectionKey": "magonegro",
+      "kind": "missingText",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Nova Arcana (8, e +1 no 12 e no 17)",
+      "bodyHtml": "adiciona magia da lista do mago negro ao repertório; a ficha não tem passo de escolher magia. Só texto.",
+      "order": 1
+    },
+    {
+      "key": "magonegro--poder-da-escola-11",
+      "sectionKey": "magonegro",
+      "kind": "missingText",
+      "band": "above10",
+      "alsoAbove10": false,
+      "title": "Poder da Escola (11)",
+      "bodyHtml": "escolher escola e, se Elemental, subescola (Fogo, Gelo, Relâmpago \"etc.\"). Fórum não dá a lista. Ficou texto livre.",
+      "order": 2
+    },
+    {
+      "key": "magonegro--talentos-de-aperfeicoamento-magico",
+      "sectionKey": "magonegro",
+      "kind": "missingText",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Talentos de Aperfeiçoamento Mágico",
+      "bodyHtml": "o asterisco se perdeu na cópia do fórum; quais talentos têm a marca? Só um deles pode valer por magia. Nenhum marcado.",
+      "order": 3
+    },
+    {
+      "key": "magonegro--substitui-nos-arquetipos",
+      "sectionKey": "magonegro",
+      "kind": "decide",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "\"Substitui…\" nos arquétipos",
+      "bodyHtml": "ficha não troca/remove a habilidade da classe, só texto. Cryomancer Alma Invernal (3) \"substitui um talento arcano do 2º nível\" (tabela não tem talento no 2); Cryomancer Casca de Cristal (3) substitui Escudo Elemental; Piromante Queime Tudo! (3) substitui escudo elemental; Piromante Magia Negra (3) substitui a magia negra de dano aumentado (\"até 3 vezes pelo valor de 2k de Gil\", sem explicar o preço); Aeromante Protegido pelos Céus (3) substitui escudo elemental; Aeromante Barreira de Ar (5) substitui selo elemental; Aeromante Proteção dos Ventos (10) substitui um talento de mago; Aeromante Aura de Vento (18) substitui magia de 1 slot; Aeromante Senhor dos Céus (19) substitui Área Moldada; Aeromante Mestre dos Ventos (20) substitui um talento de mago.",
+      "order": 4
+    },
+    {
+      "key": "magonegro--vagas-de-arquetipo",
+      "sectionKey": "magonegro",
+      "kind": "decide",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Vagas de arquétipo",
+      "bodyHtml": "tabela dá 1 no 3 e nos 5, 10, 13, 18; Cryomancer tem 3 no 3 e 2 em 10 e 11; Aeromante 2 em cada 3,5,10,11,13,18; Piromante 2 em 3,5,10. As extras vêm de graça ou disputam a vaga? Segui a tabela.",
+      "order": 5
+    },
+    {
+      "key": "magonegro--cryomancer-gelo-seco-11",
+      "sectionKey": "magonegro",
+      "kind": "verify",
+      "band": "above10",
+      "alsoAbove10": false,
+      "title": "Cryomancer Gelo Seco (11)",
+      "bodyHtml": "texto cita bônus nos níveis 9,12,15,18, mas a habilidade abre no 11.",
+      "order": 6
+    },
+    {
+      "key": "magonegro--piromante-magia-expandida-18",
+      "sectionKey": "magonegro",
+      "kind": "verify",
+      "band": "above10",
+      "alsoAbove10": false,
+      "title": "Piromante Magia Expandida (18)",
+      "bodyHtml": "texto diz \"a partir do 11º nível\".",
+      "order": 7
+    },
+    {
+      "key": "magonegro--mente-clara-7",
+      "sectionKey": "magonegro",
+      "kind": "verify",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "Mente Clara (7)",
+      "bodyHtml": "texto fala em \"bardo\" (\"a cada cinco níveis de bardo após o 5º\"), provável cópia de outra classe.",
+      "order": 8
+    },
+    {
+      "key": "magonegro--talentos-de-classe",
+      "sectionKey": "magonegro",
+      "kind": "decide",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Talentos de classe",
+      "bodyHtml": "fórum não diz em que níveis a classe ganha; ficha segue a tabela (4, 9, 12, 15, 17).",
+      "order": 9
+    },
+    {
+      "key": "magonegro--talentos-citados-que-nao-existem-nao-resolvem",
+      "sectionKey": "magonegro",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Talentos citados que não existem/não resolvem",
+      "bodyHtml": "Contra-Conjuração Aprimorada; Foco Sombrio (só existe Foco nas Trevas, sem alias); \"Recurso de classe Magia de Contra-Ataque\" e \"Magia Dissipar\" (só texto); \"Dispel\" no texto onde o fórum usaria \"Dissipar\". Existem: Conjuração em Combate, Criar Cajado, Penetração Elemental, Foco Elemental.",
+      "order": 10
+    },
+    {
+      "key": "magonegro--observacao",
+      "sectionKey": "magonegro",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Observação",
+      "bodyHtml": "pré-requisito \"capaz de lançar magias de Nº círculo\" não trava sozinho (pus nível pela tabela: Magia de Fé 5, Magia de Meteoro 7, Familiar 2).",
+      "order": 11
+    },
+    {
+      "key": "monge--esquiva-sobrenatural",
+      "sectionKey": "monge",
+      "kind": "verify",
+      "band": "above10",
+      "alsoAbove10": false,
+      "title": "Esquiva Sobrenatural",
+      "bodyHtml": "o texto manda nível 12, mas a tabela não tem vaga de arquétipo ali (vagas 3, 5, 10, 15, 17 e 20). Ficou no 12.",
+      "order": 0
+    },
+    {
+      "key": "monge--estilos-marciais-monge-selvagem",
+      "sectionKey": "monge",
+      "kind": "decide",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Estilos Marciais (Monge Selvagem)",
+      "bodyHtml": "o texto diz \"a partir do 10º e a cada nível de monge subsequente\", sem dizer quantos graus por nível. Por isso os 18 graus (6 estilos, Novato/Perito/Mestre) ficaram só para consulta, sem escolha na ficha (também acima do 10). Decidir quantos graus por nível. Perito exige o Novato do mesmo estilo, Mestre exige o Perito, e o Dragão Novato exige Mestre em outro estilo.",
+      "order": 1
+    },
+    {
+      "key": "monge--talentos-de-monge",
+      "sectionKey": "monge",
+      "kind": "verify",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Talentos de Monge",
+      "bodyHtml": "o texto diz \"a cada 1 nível, máx. 9\", ou seja, níveis 7 a 15 (também acima do 10). A tabela só mostra o nível 7. O sistema segue o texto.",
+      "order": 2
+    },
+    {
+      "key": "monge--habilidade-praticada-e-aperfeicoada-punho-elemental",
+      "sectionKey": "monge",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Habilidade Praticada e Aperfeiçoada (Punho Elemental)",
+      "bodyHtml": "a regra é escolher entre as habilidades já conhecidas, e a ficha não tem esse passo. Ficou só como texto.",
+      "order": 3
+    },
+    {
+      "key": "monge--poderes-de-furia-monge-selvagem",
+      "sectionKey": "monge",
+      "kind": "missingText",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Poderes de Fúria (Monge Selvagem)",
+      "bodyHtml": "o texto manda usar a lista de poderes do bárbaro, que não está no tópico do monge. Só existem os 18 itens de postura copiados. Falta a lista completa.",
+      "order": 4
+    },
+    {
+      "key": "monge--requisitos-berserker-n-nos-poderes-de-furia",
+      "sectionKey": "monge",
+      "kind": "decide",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Requisitos \"Berserker N\" nos Poderes de Fúria",
+      "bodyHtml": "no monge, \"Berserker 8\" não conta como nível de monge e não trava. Ficou como o fórum escreve. Decidir se nível de berserker deve contar (também acima do 10).",
+      "order": 5
+    },
+    {
+      "key": "monge--precisao-mortal-e-precisao-letal",
+      "sectionKey": "monge",
+      "kind": "verify",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Precisão Mortal e Precisão Letal",
+      "bodyHtml": "têm requisitos e nomes trocados em relação ao berserker, mas o texto do monge é coerente consigo. Mantido (também acima do 10). Conferir se é intencional.",
+      "order": 6
+    },
+    {
+      "key": "monge--contra-ataque-talento",
+      "sectionKey": "monge",
+      "kind": "verify",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "Contra-ataque (talento)",
+      "bodyHtml": "pede Contra-postura e Monge 6, mas a característica Contra-postura é do nível 11.",
+      "order": 7
+    },
+    {
+      "key": "monge--talentos-com-graus",
+      "sectionKey": "monge",
+      "kind": "verify",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Talentos com graus",
+      "bodyHtml": "só o 1º grau trava por nível, porque o sistema lê o primeiro número. Os graus seguintes não travam (também acima do 10).",
+      "order": 8
+    },
+    {
+      "key": "monge--punhos-habilidade-discipulo-do-punho-elemental",
+      "sectionKey": "monge",
+      "kind": "verify",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Punhos-Habilidade (Discípulo do Punho Elemental)",
+      "bodyHtml": "o fórum chama as dez de \"Punho Elemental\" (ex.: \"Punho Elemental de Terra e Fogo\"). Os nomes foram derivados do elemento. Escolhas nos níveis 3 (3 vezes), 5, 8, 11, 14, 17 e 20, tiradas da tabela \"Habilidades Conhecidas\" (também acima do 10). Conferir os nomes.",
+      "order": 9
+    },
+    {
+      "key": "monge--habilidade-praticada-do-quebra-inimigos-cavaleiro",
+      "sectionKey": "monge",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Habilidade Praticada do Quebra-Inimigos (cavaleiro)",
+      "bodyHtml": "a fonte original parece ser a Habilidade Praticada do Discípulo do Punho Elemental (habilidade básica de punho, efeito de Praticada, 5º nível e a cada cinco depois). A \"habilidade de espada\" do cavaleiro seria cópia adaptada. O cavaleiro não foi alterado.",
+      "order": 10
+    },
+    {
+      "key": "monge--golpe-desarmado-aprimorado-e-punho-atordoante",
+      "sectionKey": "monge",
+      "kind": "missingText",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Golpe Desarmado Aprimorado e Punho Atordoante",
+      "bodyHtml": "criados depois como talentos de Combate sem descrição. Falta o texto.",
+      "order": 11
+    },
+    {
+      "key": "monge--talentos-citados-que-nao-existem-ou-nao-resolvem",
+      "sectionKey": "monge",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Talentos citados que não existem ou não resolvem",
+      "bodyHtml": "<ul class=\"l\"><li>Golpe Desarmado Aprimorado e Punho Atordoante: existem agora, sem descrição (item 12).</li><li>\"Soco Atordoante\" (citado em Sabedoria Corporal e no Golpe Pesado Aprimorado): o fórum usa os dois nomes para o mesmo talento; só Punho Atordoante foi criado, então \"Soco Atordoante\" não resolve.</li><li>\"Ataque Desarmado Aprimorado\" (pré-requisito de Punho Elemental e Artes Marciais Mistas): é o mesmo que Golpe Desarmado Aprimorado e não resolve sozinho.</li><li>\"Golpe Meteoro\" (requisito de Suplexador Treinado): não existe como talento. A técnica da lista é \"Impacto Meteoro\". O nome não foi trocado.</li></ul>",
+      "order": 12
+    },
+    {
+      "key": "necromante--celulas-escolha-2",
+      "sectionKey": "necromante",
+      "kind": "missingText",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Células “(escolha 2)”",
+      "bodyHtml": "Níveis 7, 11 e 14 sem feature correspondente: o que se escolhe?",
+      "order": 0
+    },
+    {
+      "key": "necromante--invocar-espectro-e-espectros",
+      "sectionKey": "necromante",
+      "kind": "decide",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Invocar Espectro e Espectros",
+      "bodyHtml": "não está decidido se são base obrigatória da classe ou se entram entre as 5 vagas de habilidade de arquétipo. \"Espectros\" está sem nível.",
+      "order": 1
+    },
+    {
+      "key": "necromante--talentos-miasma-e-mestre-dos-mortos-vivos",
+      "sectionKey": "necromante",
+      "kind": "decide",
+      "band": "above10",
+      "alsoAbove10": false,
+      "title": "Talentos \"Miasma\" e \"Mestre dos Mortos-Vivos\"",
+      "bodyHtml": "repetem o nome das características dos níveis 11 e 14. Não foram renomeados. Decidir se renomeia (o caso do dragoon serve de precedente).",
+      "order": 2
+    },
+    {
+      "key": "necromante--vida-aprimorada-contra-vida-aumentada",
+      "sectionKey": "necromante",
+      "kind": "verify",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "Vida Aprimorada contra Vida Aumentada",
+      "bodyHtml": "a classe só tem \"Vida Aumentada\", provavelmente o mesmo talento. Em Robustez Cadavérica o pré-requisito foi trocado para \"Vida Aumentada\". Fortitude Cadavérica também cita \"Vida Aprimorada\" e não foi dito que foi trocada. Confirmar que são o mesmo talento.",
+      "order": 3
+    },
+    {
+      "key": "necromante--talentos-exigidos-como-pre-requisito-que-nao-tinham-texto",
+      "sectionKey": "necromante",
+      "kind": "missingText",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Talentos exigidos como pré-requisito que não tinham texto",
+      "bodyHtml": "Toque de Dano (exigido por Cura Enfraquecida e Círculo de Contenção), Dreno de Vida (exigido por Devorar Essência), Portador da Peste (exigido por Miasma) e Criar Cajado (exigido por Cajado Aprimorado). Foram criados depois só com o nome, sem descrição. Faltam os textos.",
+      "order": 4
+    },
+    {
+      "key": "necromante--sobrevivente-bonus-de-vida-aumentada",
+      "sectionKey": "necromante",
+      "kind": "missingText",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Sobrevivente (bônus de Vida Aumentada)",
+      "bodyHtml": "foi criado como talento geral sem descrição.",
+      "order": 5
+    },
+    {
+      "key": "necromante--talentos-citados-que-nao-existem-ou-nao-resolvem",
+      "sectionKey": "necromante",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Talentos citados que não existem ou não resolvem",
+      "bodyHtml": "<ul class=\"l\"><li>Toque de Dano, Dreno de Vida, Portador da Peste, Criar Cajado, Sobrevivente: existem agora, sem descrição (itens 4 e 5).</li><li>\"Vida Aprimorada\": não resolve (é Vida Aumentada, item 3).</li><li>Nomes repetidos: \"Miasma\" e \"Mestre dos Mortos-Vivos\" existem como talento e como característica (item 2).</li></ul>",
+      "order": 6
+    },
+    {
+      "key": "paladino--artes-divinas",
+      "sectionKey": "paladino",
+      "kind": "decide",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "Artes Divinas",
+      "bodyHtml": "tabela diz nível 6, texto diz \"no 7º nível ganha duas e mais uma a cada três\"; cabeçalho \"Nível 6:\" do fórum confirma a tabela. Qual o nível certo da primeira escolha? Segui a tabela: 6,6,9,12,15,18 (se 7: 7,7,10,13,16,19).",
+      "order": 0
+    },
+    {
+      "key": "paladino--bencaos-patamares",
+      "sectionKey": "paladino",
+      "kind": "decide",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Bênçãos, patamares",
+      "bodyHtml": "títulos dizem Avançadas (nível 10), Superiores (13), Supremas (16); texto de dentro diz 6º, 9º, 12º; Graça Abençoada cita bênçãos do \"3º, 6º, 9º e 12º\". Tabela e texto de Bênção dizem que começa no 7. Usei os títulos (Paladino 10/13/16); números de dentro parecem de versão antiga.",
+      "order": 1
+    },
+    {
+      "key": "paladino--bencaos-com-nomes-repetidos",
+      "sectionKey": "paladino",
+      "kind": "verify",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Bênçãos com nomes repetidos",
+      "bodyHtml": "\"Enfraquecido\" duas vezes nas Avançadas com efeitos diferentes (\"dissipa efeitos mágicos que reduzem um atributo\" e \"não está mais sob Enfraquecimento\"); \"Atordoado\" nas Avançadas (10) e Supremas (16) com o mesmo texto. Entrou só a primeira de cada. O segundo Enfraquecido é outra bênção com outro nome?",
+      "order": 2
+    },
+    {
+      "key": "paladino--pre-requisito-amedrontado",
+      "sectionKey": "paladino",
+      "kind": "verify",
+      "band": "above10",
+      "alsoAbove10": false,
+      "title": "Pré-requisito \"Amedrontado\"",
+      "bodyHtml": "Aterrorizado (bênção, nível 13) pede \"a bênção de Amedrontado\"; no Escudo Misericordioso (12+) pede \"a condição amedrontado\". As duas listas têm item \"Amedrontado\" e a trava confunde; pré-requisito ficou só em texto, nível mantido.",
+      "order": 3
+    },
+    {
+      "key": "paladino--defesa-compartilhada-nivel-2",
+      "sectionKey": "paladino",
+      "kind": "missingText",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "Defesa Compartilhada (nível 2)",
+      "bodyHtml": "habilidade existe com texto, mas a tabela só traz Cobertura no 2. Deveria ter linha própria na tabela?",
+      "order": 4
+    },
+    {
+      "key": "paladino--postura-do-juramento-nivel-1",
+      "sectionKey": "paladino",
+      "kind": "missingText",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "Postura do Juramento (nível 1)",
+      "bodyHtml": "bloco \"Juramento do Escudo ou da Espada\" não aparece na tabela nem como habilidade; vários talentos pedem \"habilidade de classe Postura de Juramento\". É alternância em jogo, não escolha única. Nada mapeado.",
+      "order": 5
+    },
+    {
+      "key": "paladino--nivel-20-da-tabela-diz-arquetipo-e-campeao-sagrado",
+      "sectionKey": "paladino",
+      "kind": "verify",
+      "band": "above10",
+      "alsoAbove10": false,
+      "title": "Nível 20 da tabela diz \"Arquétipo\" (e Campeão Sagrado)",
+      "bodyHtml": "deveria ser \"Habilidade de Arquétipo\"? Hoje não abre vaga; os três arquétipos têm habilidade de nível 20.",
+      "order": 6
+    },
+    {
+      "key": "paladino--cavaleiro-caido-habilidades-sem-nivel",
+      "sectionKey": "paladino",
+      "kind": "missingText",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "Cavaleiro Caído: habilidades sem nível",
+      "bodyHtml": "\"Fonte Sagrada\" e \"Talentos de Cavaleiro Negro\" sem nível no fórum; aparecem como opção desde o nível 3. Escudo Profano e Espada Colérica foram para o nível 5 (posturas do Quebra-Juramento).",
+      "order": 7
+    },
+    {
+      "key": "paladino--cavaleiro-caido-escolhas-de-outra-classe",
+      "sectionKey": "paladino",
+      "kind": "missingText",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Cavaleiro Caído: escolhas de outra classe",
+      "bodyHtml": "\"Artes Abissais\" (10 e a cada três: 13,16,19) usa lista de outra classe (\"como um cavaleiro negro\"); \"Talentos de Cavaleiro Negro\" diz \"em vez de talentos de paladino\". Ficha não empresta lista nem talentos de outra classe; não mapeado.",
+      "order": 8
+    },
+    {
+      "key": "paladino--escudo-sagrado-nivel-3",
+      "sectionKey": "paladino",
+      "kind": "decide",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "Escudo Sagrado nível 3",
+      "bodyHtml": "Escudo Guardião e Juramento do Escudo (\"Também no 1º nível\") disputam uma vaga de arquétipo na tabela. Juramento do Escudo é automático ou escolha concorrente?",
+      "order": 9
+    },
+    {
+      "key": "paladino--escudo-sagrado-bastiao-aprimorado",
+      "sectionKey": "paladino",
+      "kind": "verify",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Escudo Sagrado, Bastião Aprimorado",
+      "bodyHtml": "tabela diz 18, texto diz \"No 11º nível\". Nível certo? Ficou 18.",
+      "order": 10
+    },
+    {
+      "key": "paladino--escudo-misericordioso",
+      "sectionKey": "paladino",
+      "kind": "decide",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Escudo Misericordioso",
+      "bodyHtml": "a lista exige \"condição fatigado antes de escolher exausto\" etc., mas as escolhas do nível 10 são três de uma vez. Dá para escolher Fatigado e Exausto no mesmo nível? Hoje Exausto, Aterrorizado e Nauseado só depois do nível 10 (ou editando a ficha).",
+      "order": 11
+    },
+    {
+      "key": "paladino--bencao-extra-arte-divina-extra-e-imposicao-das-maos-extra",
+      "sectionKey": "paladino",
+      "kind": "missingText",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Bênção Extra, Arte Divina Extra e Imposição das Mãos Extra",
+      "bodyHtml": "Talentos Bênção Extra, Arte Divina Extra (repetível no 8º, 12º, 16º) e Imposição das Mãos Extra dão escolhas extras; ficha não acrescenta Bênção/Arte Divina por talento. Só marcados repetíveis.",
+      "order": 12
+    },
+    {
+      "key": "paladino--treinamento-da-mao-divina-concede-um-dos-seguintes",
+      "sectionKey": "paladino",
+      "kind": "missingText",
+      "band": "upTo10",
+      "alsoAbove10": true,
+      "title": "Treinamento da Mão Divina concede \"um dos seguintes\"",
+      "bodyHtml": "Bênção Maior, Carga Radiante, Recompensa da Graça, Recompensa da Vida, Bênção Suprema ou Palavra de Cura; nenhum existe. Concessão gravada apontando para inexistentes.",
+      "order": 13
+    },
+    {
+      "key": "paladino--numeros-defasados",
+      "sectionKey": "paladino",
+      "kind": "verify",
+      "band": "upTo10",
+      "alsoAbove10": false,
+      "title": "Números defasados",
+      "bodyHtml": "Graça Abençoada diz \"Paladino 4\" e \"bênçãos do 3º nível\"; Proteção contra Alinhamento diz \"Paladino 4\"; talentos de paladino só começam no 7. Gravado como está.",
+      "order": 14
+    },
+    {
+      "key": "paladino--talentos-citados-que-nao-existem",
+      "sectionKey": "paladino",
+      "kind": "verify",
+      "band": "noLevel",
+      "alsoAbove10": false,
+      "title": "Talentos citados que não existem",
+      "bodyHtml": "Antagonizar (pendência conhecida; Provocar existe), Bênção Maior, Carga Radiante, Recompensa da Graça, Recompensa da Vida, Bênção Suprema, Palavra de Cura.",
+      "order": 15
+    }
+  ]
+}

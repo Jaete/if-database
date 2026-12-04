@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { sheetSounds } from '@/lib/sheetSounds';
+import { catalogItemNoun } from '@/lib/catalogPicks';
 import { ClassSigilIcon, CheckIcon } from '../../Icons';
 import LevelUpButton from '../LevelUpButton';
 import LevelUpPill from '../LevelUpPill';
@@ -12,6 +13,8 @@ import ArchetypeStep from './ArchetypeStep';
 import AttributeStep from './AttributeStep';
 import CantripStep from './CantripStep';
 import CatalogPickStep from './CatalogPickStep';
+import GrantPickStep from './GrantPickStep';
+import FeatureChoiceStep from './FeatureChoiceStep';
 import FeatureStep from './FeatureStep';
 import GainsStep from './GainsStep';
 import HpStep from './HpStep';
@@ -20,10 +23,12 @@ import RollAskDialog from './RollAskDialog';
 import RollStage from './RollStage';
 import SealDialog from './SealDialog';
 import SpellStep from './SpellStep';
+import BranchStep from './BranchStep';
 import TalentStep from './TalentStep';
 import LevelUpViewHandles from './handles';
 import {
   buildChoices,
+  activeCatalogs,
   conModOf,
   hpGainFor,
   pointsSum,
@@ -62,8 +67,16 @@ const LevelUpInner = ({ plan }: IInnerProps) => {
     clearError,
   } = useLevelUp();
   const editing = editingLevel !== null;
-  const { draft, patch, steps, required, doneCount, clear, allDone } =
-    useLevelDraft(plan, String(player._id), editing);
+  const {
+    draft,
+    patch,
+    toggleCatalogTalent,
+    steps,
+    required,
+    doneCount,
+    clear,
+    allDone,
+  } = useLevelDraft(plan, String(player._id), editing);
   const [at, setAt] = useState(0);
   const [sealAsk, setSealAsk] = useState(false);
   const [rollAsk, setRollAsk] = useState(false);
@@ -112,6 +125,11 @@ const LevelUpInner = ({ plan }: IInnerProps) => {
 
   const hpGain = hpGainFor(plan, draft);
 
+  const archetypeName = (slug?: string | null) =>
+    slug
+      ? (plan.archetype?.archetypes.find((a) => a.slug === slug)?.name ?? slug)
+      : '';
+
   const stepDesc = (id: StepId): string => {
     switch (id) {
       case 'ganhos':
@@ -121,10 +139,16 @@ const LevelUpInner = ({ plan }: IInnerProps) => {
       case 'arquetipo':
         return (
           draft.archetypeFeatures.join(', ') ||
-          draft.archetypeSlug ||
-          plan.archetype?.currentSlug ||
+          archetypeName(draft.archetypeSlug ?? plan.archetype?.currentSlug) ||
           'Escolher'
         );
+      case 'ramo':
+        return draft.branchUse === 'archetype'
+          ? (draft.branchFeature ?? 'Habilidade de arquétipo')
+          : draft.branchUse === 'talent'
+            ? (plan.talentOptions.find((t) => t.key === draft.branchTalent)
+                ?.name ?? 'Talento')
+            : 'Escolher';
       case 'talento':
         return (
           draft.classTalentKeys
@@ -158,12 +182,29 @@ const LevelUpInner = ({ plan }: IInnerProps) => {
         return hpGain !== null ? `+${hpGain} vida` : 'Fixo ou rolar';
       default:
         if (id.startsWith('cat:')) {
-          const picked = draft.catalogPicks[id.slice(4)] ?? [];
+          const cat = plan.catalogPicks.find((c) => `cat:${c.slug}` === id);
+          const slug = id.slice(4);
+          const talents = (draft.catalogTalents[slug] ?? []).map(
+            (k) =>
+              `Talento: ${plan.talentOptions.find((t) => t.key === k)?.name ?? k}`
+          );
+          const picked = [...(draft.catalogPicks[slug] ?? []), ...talents];
+          const need = cat?.need ?? 0;
+          if (picked.length > 0) return picked.join(', ');
+          return cat?.orTalent
+            ? `${catalogItemNoun(cat.name)} ou talento`
+            : `${need} para escolher`;
+        }
+        if (id.startsWith('grant:')) {
+          const picked = draft.grantPicks[id.slice(6)] ?? [];
           const need =
-            plan.catalogPicks.find((c) => `cat:${c.slug}` === id)?.need ?? 0;
+            plan.grantPicks.find((g) => `grant:${g.id}` === id)?.need ?? 0;
           return picked.length > 0
             ? picked.join(', ')
             : `${need} para escolher`;
+        }
+        if (id.startsWith('feat:')) {
+          return draft.featurePicks[id.slice(5)] || 'Falta escolher';
         }
         return allDone
           ? 'Pronto para selar'
@@ -213,6 +254,18 @@ const LevelUpInner = ({ plan }: IInnerProps) => {
         out.push({ text: f, kind: 'habilidade' })
       );
     }
+    if (plan.branch) {
+      if (draft.branchUse === 'archetype' && draft.branchFeature) {
+        out.push({ text: draft.branchFeature, kind: 'habilidade' });
+      } else if (draft.branchUse === 'talent' && draft.branchTalent) {
+        out.push({
+          text:
+            plan.talentOptions.find((t) => t.key === draft.branchTalent)
+              ?.name ?? draft.branchTalent,
+          kind: 'talento',
+        });
+      }
+    }
     draft.classTalentKeys.forEach((k) =>
       out.push({
         text: plan.talentOptions.find((t) => t.key === k)?.name ?? k,
@@ -231,10 +284,25 @@ const LevelUpInner = ({ plan }: IInnerProps) => {
         out.push({ text: stepDesc('marco'), kind: 'atributos' });
       }
     }
-    for (const c of plan.catalogPicks) {
+    for (const c of activeCatalogs(plan, draft)) {
       (draft.catalogPicks[c.slug] ?? []).forEach((item) =>
         out.push({ text: item, kind: c.name })
       );
+      (draft.catalogTalents[c.slug] ?? []).forEach((k) =>
+        out.push({
+          text: plan.talentOptions.find((t) => t.key === k)?.name ?? k,
+          kind: 'talento',
+        })
+      );
+    }
+    for (const g of plan.grantPicks) {
+      (draft.grantPicks[g.id] ?? []).forEach((name) =>
+        out.push({ text: name, kind: 'talento' })
+      );
+    }
+    for (const f of plan.featurePicks) {
+      const value = draft.featurePicks[f.feature];
+      if (value) out.push({ text: value, kind: f.label.toLowerCase() });
     }
     draft.cantripIds.forEach((id) =>
       out.push({
@@ -268,6 +336,8 @@ const LevelUpInner = ({ plan }: IInnerProps) => {
         return <FeatureStep {...common} />;
       case 'arquetipo':
         return <ArchetypeStep {...common} />;
+      case 'ramo':
+        return <BranchStep {...common} />;
       case 'talento':
         return <TalentStep {...common} />;
       case 'marco':
@@ -289,7 +359,21 @@ const LevelUpInner = ({ plan }: IInnerProps) => {
         );
       default:
         if (step.id.startsWith('cat:')) {
-          return <CatalogPickStep {...common} slug={step.id.slice(4)} />;
+          return (
+            <CatalogPickStep
+              {...common}
+              toggleCatalogTalent={toggleCatalogTalent}
+              slug={step.id.slice(4)}
+            />
+          );
+        }
+        if (step.id.startsWith('grant:')) {
+          return <GrantPickStep {...common} grantId={step.id.slice(6)} />;
+        }
+        if (step.id.startsWith('feat:')) {
+          return (
+            <FeatureChoiceStep {...common} featureKey={step.id.slice(5)} />
+          );
         }
         return <ReviewStep {...common} onGo={goTo} />;
     }

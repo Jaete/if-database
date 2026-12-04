@@ -230,12 +230,13 @@ const PlayerSheet = ({
           player.talentSlots,
           player.talents ?? [],
           player.level ?? 0,
-          player.talentMilestones ?? []
+          player.talentMilestones ?? [],
+          player.archetypeOrTalent ?? []
         );
         return {
           title: 'Talentos',
-          sub: `${progress.taken} ${
-            progress.taken === 1 ? 'escolhido' : 'escolhidos'
+          sub: `${progress.taken + progress.listed} ${
+            progress.taken + progress.listed === 1 ? 'escolhido' : 'escolhidos'
           } · ${progress.reached} ${
             progress.reached === 1 ? 'marco alcançado' : 'marcos alcançados'
           }`,

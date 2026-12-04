@@ -159,6 +159,7 @@ This means collision-avoidance is entirely manual discipline, and it already lea
 - Filenames in `styles/components/` are **camelCase** (e.g. `creatureCard.scss`).
 - The owning component imports its SCSS directly: `import '@/styles/components/creatureCard.scss';`. If a sub-component shares styles with its parent (rather than owning distinct ones), it does not add its own import — the parent's stylesheet covers it.
 - **Never** hardcode hex colors, raw px font-sizes, or raw px spacing/margins — always go through the tokens/mixins below.
+- **Exception — the forum portal** (`app/(portal)/embed/portal`, `components/Portal/`, `styles/components/portal.scss` + `styles/components/portal/`): it is a pixel-exact port of the static forum portal, with its own palette, fonts (Georgia/system-ui) and px measurements. Hex colors live only in `styles/components/portal/_palette.scss`; px sizes, font weights and font sizes copied from the reference may stay in the other `portal/` partials. Those partials never `@use globals` (the reset and noise overlay would alter the portal) and use only `_palette` and `config/mixins`. The portal has its own root layout, so it does not load `app/globals.css`, Cinzel or the theme toggle.
 
 ### Design Tokens
 

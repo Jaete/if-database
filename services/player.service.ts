@@ -8,14 +8,19 @@ import {
   type IPublicPlayer,
 } from '../db/players/publicFields';
 import type { AttributeKey } from '../lib/stats';
+import { classAcRules } from '../lib/armorClassRules';
 import { castingNumbers } from '../lib/creation';
-import { ATTRIBUTE_LABELS } from '../lib/levelUp';
+import { ATTRIBUTE_LABELS, type IFeaturePick } from '../lib/levelUp';
+import { derivePendingFeaturePicks } from '../lib/pendingPicks';
 import type { IAuditActor } from '../db/sheetAudit/sheetAudit.d';
 import { rawSheet, recordAudit } from './sheetAudit';
 import { createEntityService } from './createEntityService';
 import { resolveSpellRefs } from './spellLink.service';
+import { goneItemIds, prepareEquipmentWrite } from './sheetEquipment';
+import { COMBAT_STORED_FIELDS, prepareCombatWrite } from './sheetCombat';
 import {
   getCatalogPickAbilities,
+  getFeaturePickAbilities,
   getChosenClassAbilities,
   getGrantedClassAbilities,
   mergeClassAbilities,
@@ -55,6 +60,8 @@ const PROGRESSION_FIELDS = [
   'levelLocks',
   'featureChoices',
   'catalogPicks',
+  'grantPicks',
+  'featurePicks',
   'novelties',
   // A criação (estado, rolagens e revisão) só muda por services/creation.service.ts.
   'status',
@@ -70,7 +77,7 @@ function stripProgression<T extends object>(data: T): T {
 
 // O que a escrita de raça e talentos precisa do documento antes da alteração.
 const LINK_FIELDS =
-  '_id slug class race raceId raceChoice classId level talents playerSpellcasting';
+  '_id slug class race raceId raceChoice classId level talents archetype featureChoices catalogPicks grantPicks featurePicks playerSpellcasting';
 
 export async function createPlayer(incoming: IPlayer, actor?: IAuditActor) {
   // Ficha de jogador nasce pelo app já pronta; o estado de criação só nasce em
@@ -78,6 +85,8 @@ export async function createPlayer(incoming: IPlayer, actor?: IAuditActor) {
   const data = stripProgression(incoming) as IPlayer;
   const body = data as unknown as Record<string, unknown>;
   await prepareSheetLinksCreate(body);
+  await prepareEquipmentWrite(null, body, { creating: true });
+  prepareCombatWrite(null, body);
   const result = await service.create(data);
   const created = result.data as unknown as { _id?: unknown } | undefined;
   if (created?._id && (body.classId || body.raceId)) {
@@ -235,7 +244,8 @@ async function resolveLinks<T extends IPublicPlayer | null>(
     player.classId,
     player.level,
     player.archetype,
-    klass
+    klass,
+    player.archetypeOrTalent
   );
   // As escolhidas entre opções (subida de nível) entram junto das garantidas.
   const chosen = getChosenClassAbilities(
@@ -253,13 +263,17 @@ async function resolveLinks<T extends IPublicPlayer | null>(
     ...granted,
     ...chosen,
     ...getCatalogPickAbilities(picks, catalogs),
+    ...getFeaturePickAbilities(
+      (player as { featurePicks?: unknown }).featurePicks,
+      klass
+    ),
     ...archetype.abilities,
   ];
 
   // A raça e os talentos seguem o mesmo contrato: a ficha guarda a escolha, e a
   // leitura resolve o que ela significa.
   const raceLink = await resolveRaceLink(player);
-  const talentLink = await resolveTalents(player, klass);
+  const talentLink = await resolveTalents(player, klass, raceLink.book);
   const fromCodex = [...fromClass, ...raceLink.abilities];
 
   // Com classe ligada, os círculos e os limites vêm da tabela dela; sem ela, a
@@ -274,8 +288,34 @@ async function resolveLinks<T extends IPublicPlayer | null>(
     player
   );
 
+  const itemsGone = await goneItemIds(player.equipment);
+  // As regras de CA da classe saem da classe ligada: no topo, nunca em `combat`,
+  // que o cliente reenvia inteiro.
+  const acRules = classAcRules(
+    klass?.slug,
+    player.archetype?.slug,
+    Number(player.level) || 1
+  );
+
+  // Características com escolha já ganhas e sem resposta. Em criação quem
+  // responde é o assistente (nível 1), então só a ficha aprovada ou antiga.
+  const pendingFeaturePicks =
+    !player.status || player.status === 'approved'
+      ? derivePendingFeaturePicks(
+          {
+            level: Math.max(1, Math.floor(Number(player.level) || 1)),
+            featurePicks: (player as { featurePicks?: IFeaturePick[] })
+              .featurePicks,
+          },
+          klass
+        )
+      : [];
+
   return {
     ...player,
+    ...(pendingFeaturePicks.length > 0 ? { pendingFeaturePicks } : {}),
+    ...(acRules.length > 0 ? { acRules } : {}),
+    ...(itemsGone.length > 0 ? { itemsGone } : {}),
     ...(spellcasting
       ? { playerSpellcasting: await resolveSpellRefs(spellcasting) }
       : {}),
@@ -289,6 +329,14 @@ async function resolveLinks<T extends IPublicPlayer | null>(
       : {}),
     ...(talentLink.talents ? { talents: talentLink.talents } : {}),
     ...(talentLink.talentSlots ? { talentSlots: talentLink.talentSlots } : {}),
+    // Derivados: não são `talents`, não entram em PLAYER_PUBLIC_FIELDS nem em
+    // PLAYER_WRITABLE_FIELDS e nunca vão para o banco.
+    ...(talentLink.grantedTalents
+      ? { grantedTalents: talentLink.grantedTalents }
+      : {}),
+    ...(talentLink.pendingGrants
+      ? { pendingGrants: talentLink.pendingGrants }
+      : {}),
   };
 }
 
@@ -342,7 +390,7 @@ export async function updatePlayer(
     .select('_id')
     .lean<{ _id: unknown }>();
   const before = found ? await rawSheet(found._id) : null;
-  const result = await updatePlayerWrite(slug, incoming);
+  const result = await updatePlayerWrite(slug, incoming, actor?.isStaff);
   if (found && result.success) {
     await recordAudit(
       found._id,
@@ -355,7 +403,11 @@ export async function updatePlayer(
   return result;
 }
 
-async function updatePlayerWrite(slug: string, incoming: Partial<IPlayer>) {
+async function updatePlayerWrite(
+  slug: string,
+  incoming: Partial<IPlayer>,
+  isStaff = false
+) {
   const updateData = stripProgression(incoming);
   // O editor do app lê a ficha crua e não vê as características da classe, mas
   // a limpeza vale pelos dois caminhos de escrita: uma entrada de classe que
@@ -374,11 +426,29 @@ async function updatePlayerWrite(slug: string, incoming: Partial<IPlayer>) {
     ) as IPlayer['archetype'];
   }
 
+  if ('combat' in updateData || 'proficiencies' in updateData) {
+    const stored = await PlayerModel.findOne({ slug })
+      .select(COMBAT_STORED_FIELDS)
+      .lean();
+    prepareCombatWrite(stored, updateData as Record<string, unknown>);
+  }
+
+  if ('equipment' in updateData) {
+    const stored = await PlayerModel.findOne({ slug })
+      .select('equipment')
+      .lean<{ equipment?: unknown }>();
+    await prepareEquipmentWrite(
+      stored?.equipment,
+      updateData as Record<string, unknown>
+    );
+  }
+
   if (
     'raceId' in updateData ||
     'raceChoice' in updateData ||
     'talents' in updateData ||
     'talentMilestones' in updateData ||
+    'archetypeOrTalent' in updateData ||
     'classId' in updateData ||
     'playerSpellcasting' in updateData ||
     typeof updateData.race === 'string'
@@ -386,7 +456,13 @@ async function updatePlayerWrite(slug: string, incoming: Partial<IPlayer>) {
     const stored = await PlayerModel.findOne({ slug })
       .select(LINK_FIELDS)
       .lean<IStoredSheetLinks>();
-    await prepareSheetLinksWrite(stored, updateData as Record<string, unknown>);
+    await prepareSheetLinksWrite(
+      stored,
+      updateData as Record<string, unknown>,
+      {
+        isStaff,
+      }
+    );
     const casting = updateData.playerSpellcasting as
       { spellRefs?: unknown } | undefined;
     if (casting && 'spellRefs' in casting) {
@@ -421,6 +497,8 @@ export interface IUpdateByIdOptions {
   where?: Record<string, unknown>;
   set?: Record<string, unknown>;
   push?: Record<string, unknown>;
+  /** Poder de staff nesta escrita: libera talento travado por pré-requisito. */
+  isStaff?: boolean;
   /** O que desfazer, além dos vínculos, se a guarda da raça/classe única perder. */
   revert?: { set?: Record<string, unknown>; pull?: Record<string, unknown> };
 }
@@ -448,19 +526,36 @@ export async function updatePlayerById(
     updateData.archetype = stripDerivedArchetype(updateData.archetype);
   }
 
+  if ('combat' in updateData || 'proficiencies' in updateData) {
+    const stored = await PlayerModel.findById(id)
+      .select(COMBAT_STORED_FIELDS)
+      .lean();
+    prepareCombatWrite(stored, updateData);
+  }
+
+  if ('equipment' in updateData) {
+    const stored = await PlayerModel.findById(id)
+      .select('equipment')
+      .lean<{ equipment?: unknown }>();
+    await prepareEquipmentWrite(stored?.equipment, updateData);
+  }
+
   let prevLinks: IStoredSheetLinks | null = null;
   if (
     'raceId' in updateData ||
     'raceChoice' in updateData ||
     'talents' in updateData ||
     'talentMilestones' in updateData ||
+    'archetypeOrTalent' in updateData ||
     'classId' in updateData ||
     typeof updateData.race === 'string'
   ) {
     prevLinks = await PlayerModel.findById(id)
       .select(LINK_FIELDS)
       .lean<IStoredSheetLinks>();
-    await prepareSheetLinksWrite(prevLinks, updateData);
+    await prepareSheetLinksWrite(prevLinks, updateData, {
+      isStaff: options.isStaff,
+    });
   }
 
   if ('playerSpellcasting' in updateData) {

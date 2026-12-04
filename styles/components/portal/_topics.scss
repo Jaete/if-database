@@ -1,0 +1,239 @@
+@use 'palette' as *;
+@use 'config/mixins' as *;
+
+// Latest posts: one fixed-height grid row per topic (64px; 84px on mobile).
+.portalTopic {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto 220px;
+  align-items: center;
+  column-gap: 14px;
+  width: 100%;
+  height: 64px;
+  min-height: 0;
+  padding: 6px 14px;
+  background: none;
+  border: 0;
+  text-align: left;
+
+  & + & {
+    border-top: 1px solid $portal-row-divider;
+
+    @include dark {
+      border-color: $portal-row-divider-dark;
+    }
+  }
+
+  &:hover {
+    background: $portal-row-hover;
+
+    @include dark {
+      background: $portal-row-hover-dark;
+    }
+  }
+
+  @include portal-below($portal-bp-md) {
+    grid-template-columns: 24px minmax(0, 1fr) 200px;
+  }
+
+  @include portal-below($portal-bp-sm) {
+    grid-template-columns: 24px minmax(0, 1fr);
+    grid-template-areas:
+      'sym main'
+      'sym last';
+    row-gap: 6px;
+    height: 84px;
+    padding: 8px 10px;
+  }
+}
+
+.portalTopicSymbol {
+  flex: none;
+  text-align: center;
+  color: $portal-rust;
+  font-variant-emoji: text;
+
+  @include dark {
+    color: $portal-topic-symbol-dark;
+  }
+
+  @include portal-below($portal-bp-sm) {
+    grid-area: sym;
+  }
+}
+
+.portalTopicMain {
+  display: block;
+  min-width: 0;
+
+  @include portal-below($portal-bp-sm) {
+    grid-area: main;
+  }
+}
+
+.portalTopicTitle {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 700 1rem/1.12 $portal-serif;
+}
+
+.portalTopicSub {
+  display: block;
+  margin-top: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.76rem;
+  color: $portal-row-sub;
+
+  @include dark {
+    color: $portal-row-sub-dark;
+  }
+}
+
+.portalTopicTag {
+  display: inline;
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  font-weight: 750;
+  letter-spacing: 0.035em;
+  color: $portal-status;
+
+  @include dark {
+    color: $portal-status-dark;
+  }
+}
+
+.portalTopicStats {
+  display: flex;
+  gap: 6px;
+
+  @include portal-below($portal-bp-md) {
+    display: none;
+  }
+}
+
+.portalTopicStat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 88px;
+  padding-inline: 8px;
+  border-left: 1px solid var(--portal-line);
+}
+
+.portalTopicStatValue {
+  font: 700 1.05rem/1.1 $portal-mono;
+  color: var(--portal-ink);
+}
+
+.portalTopicStatLabel {
+  margin-top: 3px;
+  font: normal 700 0.58rem/1 $portal-sans;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: $portal-stat-label;
+
+  @include dark {
+    color: $portal-row-meta-dark;
+  }
+}
+
+.portalTopicLast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding-left: 14px;
+  border-left: 1px solid var(--portal-line);
+
+  @include portal-below($portal-bp-sm) {
+    grid-area: last;
+    padding-left: 0;
+    border-left: 0;
+    gap: 8px;
+  }
+}
+
+.portalTopicLastText {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+
+  @include portal-below($portal-bp-sm) {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 8px;
+  }
+}
+
+.portalTopicLastName {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 700 0.92rem/1.1 $portal-sans;
+  color: $portal-rust;
+
+  @include dark {
+    color: $portal-last-name-dark;
+  }
+
+  @include portal-below($portal-bp-sm) {
+    font-size: 0.84rem;
+  }
+}
+
+.portalTopicLastWhen {
+  font-size: 0.74rem;
+  color: $portal-row-meta;
+  white-space: nowrap;
+
+  @include dark {
+    color: $portal-row-meta-dark;
+  }
+}
+
+.portalAvatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: $portal-forest;
+  border: 2px solid $portal-gold;
+  box-shadow: 0 0 0 1px $portal-avatar-ring;
+  color: $portal-avatar-text;
+  font: 700 0.8rem/1 $portal-serif;
+  letter-spacing: 0.02em;
+
+  @include portal-below($portal-bp-sm) {
+    width: 24px;
+    height: 24px;
+    border-width: 1px;
+    font-size: 0.58rem;
+  }
+}
+
+.portalAvatar--oxblood {
+  background: $portal-oxblood;
+}
+
+.portalAvatar--slate {
+  background: $portal-slate;
+}
+
+.portalAvatar--forest {
+  background: $portal-forest;
+}
+
+.portalAvatar--indigo {
+  background: $portal-indigo;
+}
+
+.portalAvatar--rust {
+  background: $portal-avatar-rust;
+}

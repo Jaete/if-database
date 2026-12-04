@@ -87,6 +87,11 @@ export interface IProficiencies {
   weapons?: string[]; // ex: ["armas simples", "espadas longas"]
   armor?: string[]; // ex: ["armaduras leves", "escudos"]
   tools?: string[]; // ex: ["ferramentas de ladrão", "kit de alquimia"]
+  /**
+   * Decisão da staff por categoria de arma (chave = `categoryKey` do item):
+   * vale antes do texto livre de `weapons`. Só fichas de jogador.
+   */
+  weaponOverrides?: Record<string, boolean>;
 }
 
 // === Defesas ===

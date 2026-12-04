@@ -1083,7 +1083,8 @@ $radiance: with-alpha($color-accent-line, 0.28);
     border-color: $color-accent-line;
     color: $color-accent;
   }
-  .luStep--done & {
+  .luStep--done &,
+  .luStep--done[aria-current='step'] & {
     background: $color-accent-fill;
     border-color: $color-accent-fill;
     color: $color-text-on-accent;
@@ -1165,8 +1166,13 @@ $radiance: with-alpha($color-accent-line, 0.28);
   display: grid;
   gap: $spacing-1;
 
+  // A linha dourada sob o título é o tratamento que o códice dá ao seu
+  // (`entityTitle.scss`). A ficha nunca o adotou, e era isso que a deixava
+  // mais seca que o resto do site. O gradiente NÃO entra aqui: `cinzel-xl`
+  // fica dourado liso, só `2xl` e `3xl` recebem `gold-gradient-text`.
   h3 {
     @include cinzel-xl($color-accent, $font-weight-bold, 1.25, 0.05em);
+    @include gold-decorative-line(48px, 2px);
   }
   p {
     max-width: 60ch;
@@ -1210,6 +1216,27 @@ $radiance: with-alpha($color-accent-line, 0.28);
   }
   dd {
     margin: 0;
+  }
+}
+
+// "Ler completo" abre o texto inteiro no Modal, que é portado para o body:
+// por isso o texto completo tem estilo próprio (`.luDetail p` não alcança).
+.luDetailMore {
+  justify-self: start;
+  margin-top: $spacing-1;
+  padding: $spacing-1 $spacing-3;
+  border-radius: $radius-md;
+  cursor: pointer;
+  @include btn-secondary;
+  @include main-sm($color-text, $font-weight-semibold);
+}
+
+.luDetailFull {
+  display: grid;
+  gap: $spacing-3;
+  p {
+    margin: 0;
+    @include main-md($color-text, $font-weight-regular, 1.6);
   }
 }
 
@@ -1309,9 +1336,15 @@ $radiance: with-alpha($color-accent-line, 0.28);
   &:is(button) {
     cursor: pointer;
     @include focus-ring;
+    transition:
+      border-color 0.3s ease,
+      box-shadow 0.3s ease;
 
+    // O mesmo par borda+brilho que `premium-card` dá às cartas do códice
+    // (`abilityCard`): o card já tinha o gradiente, faltava o brilho.
     &:hover {
       border-color: $color-accent-line;
+      box-shadow: $glow-gold;
     }
   }
   &[aria-pressed='true'] {
@@ -1424,7 +1457,8 @@ $radiance: with-alpha($color-accent-line, 0.28);
 }
 
 .luChoiceGlyph {
-  grid-row: span 3;
+  grid-column: 1;
+  grid-row: 1 / span 4;
   width: 2.75rem;
   height: 2.75rem;
   display: grid;
@@ -1439,6 +1473,15 @@ $radiance: with-alpha($color-accent-line, 0.28);
   .luChoice[aria-disabled='true'] & {
     opacity: 0.55;
   }
+}
+
+.luChoiceName,
+.luChoiceDesc,
+.luChoiceTags,
+.luChoiceReq {
+  // Todo o texto fica na coluna larga; sem isso, a linha do requisito caía
+  // na coluna estreita do glifo.
+  grid-column: 2;
 }
 
 .luChoiceName {
@@ -1465,7 +1508,13 @@ $radiance: with-alpha($color-accent-line, 0.28);
 }
 
 .luChoiceReq {
-  @include main-xs($color-warning, $font-weight-regular);
+  justify-self: start;
+  max-width: 100%;
+  padding: 0.125rem $spacing-2;
+  border: 1px solid $warning-border;
+  border-radius: $radius-sm;
+  background: $warning-bg;
+  @include main-xs($color-warning, $font-weight-medium, 1.4);
 }
 
 .luChoiceTick {
@@ -1707,6 +1756,17 @@ $radiance: with-alpha($color-accent-line, 0.28);
       border-color: $color-accent-line;
       background: $accent-overlay-hover;
       @include elevation(2);
+    }
+    &:disabled {
+      cursor: not-allowed;
+      border-style: dashed;
+
+      b {
+        color: $color-text-subtle;
+      }
+      small {
+        color: $color-text-muted;
+      }
     }
   }
 }
@@ -2459,11 +2519,19 @@ $radiance: with-alpha($color-accent-line, 0.28);
   }
   .luDetail {
     flex: none;
-    max-height: 10.5rem;
-    padding: $spacing-3 $spacing-4;
-    gap: $spacing-2;
+    // Gaveta compacta: o corpo rola dentro dela e a lista ganha a área.
+    max-height: 6.75rem;
+    padding: $spacing-2 $spacing-4;
+    gap: $spacing-1;
     border-left: 0;
     border-top: 1px solid $color-accent-line;
+
+    h4 {
+      @include cinzel-md($color-text, $font-weight-bold, 1.2, 0.04em);
+    }
+    p {
+      @include main-xs($color-text, $font-weight-regular);
+    }
   }
   .luChoices {
     grid-template-columns: minmax(0, 1fr);

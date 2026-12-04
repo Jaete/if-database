@@ -8,11 +8,13 @@ const MAX_BYTES = 10 * 1024 * 1024;
  * Envia um arquivo para `POST /api/images` e entrega a URL devolvida. O
  * servidor converte para WebP e reduz; aqui só barramos o óbvio antes de gastar
  * a banda. `onError` recebe a mensagem (ou null ao começar/ter sucesso) direto
- * do envio, sem depender de efeito.
+ * do envio, sem depender de efeito. `uploadUrl` troca o destino (o painel do
+ * portal tem a própria rota, só para editores).
  */
 export const useImageUpload = (
   onUploaded: (url: string) => void,
-  onError?: (message: string | null) => void
+  onError?: (message: string | null) => void,
+  uploadUrl = '/api/images'
 ) => {
   const [uploading, setUploading] = useState(false);
   const [error, setErrorState] = useState<string | null>(null);
@@ -50,7 +52,7 @@ export const useImageUpload = (
     try {
       const body = new FormData();
       body.append('file', file);
-      const response = await fetch('/api/images', { method: 'POST', body });
+      const response = await fetch(uploadUrl, { method: 'POST', body });
       const data = (await response.json().catch(() => null)) as {
         url?: string;
         error?: string;

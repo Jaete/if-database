@@ -5,10 +5,17 @@ import type { ChangeEvent, DragEvent } from 'react';
 import { useImageUpload } from '@/hooks/useImageUpload';
 
 /** Envio por botão e por arrastar-e-soltar para o campo de imagem. */
-export const useImageField = (onChange: (next: string) => void) => {
+export const useImageField = (
+  onChange: (next: string) => void,
+  uploadUrl?: string
+) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
-  const { upload, uploading, error } = useImageUpload(onChange);
+  const { upload, uploading, error } = useImageUpload(
+    onChange,
+    undefined,
+    uploadUrl
+  );
 
   const openPicker = () => inputRef.current?.click();
 

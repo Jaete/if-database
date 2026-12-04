@@ -6,6 +6,8 @@
 // níveis subsequentes…") e pode ser corrigido na lista: `pickLevels`,
 // `picksPerLevel`, `requiresArchetype` e `pickable` valem no lugar da leitura.
 
+import { cleanTreeName, extractCatalogRequirement } from './requirementHeader';
+
 export const MAX_CLASS_LEVEL = 20;
 
 const fold = (text: string) =>
@@ -81,6 +83,8 @@ export interface ICatalogPickConfig {
   pickLevels?: number[];
   picksPerLevel?: number;
   requiresArchetype?: string;
+  requiresFeature?: string;
+  orTalent?: 'class' | 'any';
 }
 
 /** O cronograma que vale: a correção da lista, ou a leitura do texto. */
@@ -127,3 +131,63 @@ export interface ICatalogPick {
 
 /** Prefixo do item de texto livre ("Outro tipo de Atuação: Dança"). */
 export const FREE_TEXT_MAX = 60;
+
+const SINGULAR_EXCEPTIONS: Record<string, string> = { versateis: 'versátil' };
+
+const singularWord = (word: string): string => {
+  const key = fold(word);
+  if (SINGULAR_EXCEPTIONS[key]) return SINGULAR_EXCEPTIONS[key];
+  if (key.endsWith('oes') || key.endsWith('aes')) {
+    return `${word.slice(0, -3)}ão`;
+  }
+  if (key.endsWith('eres')) return word.slice(0, -2);
+  if (key.endsWith('ais')) return `${word.slice(0, -3)}al`;
+  if (key.endsWith('s') && word.length > 3) return word.slice(0, -1);
+  return word;
+};
+
+/**
+ * O substantivo de um item da lista, para o motivo de bloqueio: "Poderes de
+ * Fúria" → "poder de fúria". As palavras antes do primeiro "de" ou "(" vão para
+ * o singular; o resto fica como está. Derivado do nome, nada é gravado.
+ */
+export function catalogItemNoun(catalogName: string): string {
+  const words = catalogName.trim().split(/\s+/);
+  const cut = words.findIndex((w, i) => i > 0 && (w === 'de' || w[0] === '('));
+  const head = cut === -1 ? words : words.slice(0, cut);
+  const tail = cut === -1 ? [] : words.slice(cut);
+  const noun = [...head.map(singularWord), ...tail.filter((w) => w[0] !== '(')];
+  // "Performances Versáteis Avançadas": o adjetivo concorda com o substantivo.
+  return noun
+    .map((w) => w.toLowerCase())
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** As frases que um pré-requisito usa para citar um item desta lista. */
+export const catalogKeywords = (catalog: { name: string }): string[] => [
+  catalogItemNoun(catalog.name),
+  catalog.name,
+];
+
+/** "└- Mordida Sangrenta" → "Mordida Sangrenta": só o prefixo de árvore. */
+export const stripTreePrefix = cleanTreeName;
+
+/**
+ * O pré-requisito de um item de lista: o campo `requirement`, ou, enquanto ele
+ * não foi gravado, o que a descrição diz no COMEÇO: cabeçalho "Pré-requisito:
+ * X", "– Requisito: Monge 6 –" (técnicas blitz) ou "— Berserker 8, Postura
+ * Precisa —" (fúria do monge; só quando o miolo tem número ou nome da lista).
+ * Dá o MESMO resultado com e sem o campo gravado. Travessão sozinho = nenhum.
+ * `listNames` = os nomes dos itens da lista, para reconhecer o miolo "— X —".
+ */
+export function catalogItemRequirement(
+  item: { requirement?: string; description?: string },
+  listNames: readonly string[] = []
+): string | undefined {
+  const stored = item.requirement?.trim();
+  if (stored) return stored;
+  return extractCatalogRequirement(item.description ?? '', listNames)
+    .requirement;
+}

@@ -2,8 +2,12 @@ import sharp, { type OutputInfo } from 'sharp';
 import CharacterClassModel from '../db/classes/classes';
 import CitizenModel from '../db/citizens/citizens';
 import ImageModel from '../db/images/images';
+import ItemCategoryModel from '../db/itemCategories/itemCategories';
+import ItemModel from '../db/items/items';
 import MonsterModel from '../db/monsters/monsters';
 import PlayerModel from '../db/players/players';
+import PortalModel from '../db/portal/portals';
+import PortalRevisionModel from '../db/portalRevisions/portalRevisions';
 import RaceModel from '../db/races/races';
 import SpellModel from '../db/spells/spells';
 import { IMAGE_ID, uploadedImageId } from '../lib/imageUrl';
@@ -28,9 +32,13 @@ export class ImageUploadError extends Error {
 
 /**
  * Valida decodificando de verdade (o cabeçalho de mime não prova nada), reduz
- * para caber em 1600px, converte para WebP e grava na coleção `images`.
+ * para caber em `maxSide` (1600px por padrão), converte para WebP e grava na coleção `images`.
  */
-export async function createImage(input: Buffer, uploadedBy: string) {
+export async function createImage(
+  input: Buffer,
+  uploadedBy: string,
+  { maxSide = MAX_SIDE }: { maxSide?: number } = {}
+) {
   if (input.length === 0) {
     throw new ImageUploadError('O arquivo está vazio.', 400);
   }
@@ -52,8 +60,8 @@ export async function createImage(input: Buffer, uploadedBy: string) {
     ({ data: output, info } = await source
       .rotate()
       .resize({
-        width: MAX_SIDE,
-        height: MAX_SIDE,
+        width: maxSide,
+        height: maxSide,
         fit: 'inside',
         withoutEnlargement: true,
       })
@@ -122,9 +130,15 @@ export async function deleteUnreferencedImages(ids: Iterable<string>) {
       await CharacterClassModel.find().lean<object[]>()
     );
 
+    // O portal guarda rascunho, publicado e revisões em Mixed: mesma varredura.
+    const portal = JSON.stringify([
+      ...(await PortalModel.find().lean<object[]>()),
+      ...(await PortalRevisionModel.find().lean<object[]>()),
+    ]);
+
     for (const [index, id] of candidates.entries()) {
       const url = urls[index];
-      if (classes.includes(url)) continue;
+      if (classes.includes(url) || portal.includes(url)) continue;
       const used = await Promise.all([
         RaceModel.exists({
           $or: [{ 'images.url': url }, { 'subraces.image.url': url }],
@@ -133,6 +147,8 @@ export async function deleteUnreferencedImages(ids: Iterable<string>) {
         MonsterModel.exists({ $or: [{ image: url }, { icon: url }] }),
         CitizenModel.exists({ $or: [{ image: url }, { icon: url }] }),
         PlayerModel.exists({ $or: [{ image: url }, { icon: url }] }),
+        ItemModel.exists({ icon: url }),
+        ItemCategoryModel.exists({ banner: url }),
       ]);
       if (used.some(Boolean)) continue;
       await ImageModel.deleteOne({ _id: id });

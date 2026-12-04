@@ -1,0 +1,428 @@
+@use '../../styles/globals' as *;
+
+// Importação do fórum pelo app: passos, contagens, avisos e o diff.
+
+.itemImp {
+  display: grid;
+  gap: $spacing-4;
+  padding: $spacing-4 $spacing-5 $spacing-6;
+}
+
+.itemImpSteps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-3;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.itemImpStep {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-2;
+  @include caption($color-text-subtle, $font-weight-semibold, 1, 0.12em);
+
+  b {
+    display: inline-grid;
+    place-items: center;
+    width: $spacing-5;
+    height: $spacing-5;
+    border: 1px solid $color-border-strong;
+    border-radius: $radius-full;
+    @include cinzel-xs($color-text-subtle, $font-weight-bold, 1);
+  }
+
+  &[aria-current='step'] {
+    color: $color-accent;
+
+    b {
+      border-color: $color-accent-line;
+      color: $color-accent;
+    }
+  }
+}
+
+.itemImpReading {
+  display: grid;
+  gap: $spacing-2;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+
+  p {
+    margin: 0 0 $spacing-2;
+  }
+
+  > div {
+    display: flex;
+    justify-content: space-between;
+    gap: $spacing-3;
+    padding: $spacing-2 0;
+    border-bottom: 1px solid $color-border;
+  }
+}
+
+.itemImpTiles {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: $spacing-2;
+
+  @include mobile {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.itemImpTile {
+  display: grid;
+  gap: 0.125rem;
+  padding: $spacing-3;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  background: $surface;
+  cursor: pointer;
+  text-align: left;
+  @include caption($color-text-muted, $font-weight-semibold, 1.3, 0.12em);
+  @include focus-ring;
+
+  b {
+    @include mono-2xl($color-text, $font-weight-bold, 1.2);
+  }
+
+  &[aria-pressed='true'] {
+    border-color: $color-accent-line;
+    background: $accent-overlay-hover;
+  }
+}
+
+.itemImpStatus {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.125rem $spacing-2;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-full;
+  background: $surface-raised;
+  white-space: nowrap;
+  @include main-xs($color-text-muted, $font-weight-semibold, 1.5);
+
+  &--created {
+    border-color: $success-border;
+    background: $success-bg;
+    color: $color-success;
+  }
+
+  &--updated {
+    border-color: $info-border;
+    background: $info-bg;
+    color: $color-info;
+  }
+
+  &--offShop {
+    border-color: $error-border;
+    background: $error-bg;
+    color: $color-error;
+  }
+
+  &--protected {
+    border-color: with-alpha($color-accent-line, 0.45);
+    background: $accent-overlay-hover;
+    color: $color-accent;
+  }
+}
+
+.itemImpWarns {
+  padding: $spacing-3 $spacing-4;
+  border: 1px solid $warning-border;
+  border-radius: $radius-md;
+  background: $warning-bg;
+  @include main-sm($color-text, $font-weight-regular, 1.5);
+
+  h4 {
+    margin: 0 0 $spacing-2;
+    @include cinzel-sm($color-warning, $font-weight-bold, 1.3, 0.06em);
+  }
+
+  p {
+    margin: 0;
+  }
+
+  ul {
+    margin: 0;
+    padding-left: $spacing-5;
+    display: grid;
+    gap: $spacing-1;
+    // Com dezenas de avisos, a lista rola em vez de empurrar a prévia.
+    max-height: 12rem;
+    overflow-y: auto;
+  }
+}
+
+.itemImpBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-3;
+  @include caption($color-text-subtle, $font-weight-semibold, 1.3, 0.12em);
+}
+
+.itemImpCheck {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-2;
+  cursor: pointer;
+  border: 0;
+  background: none;
+  padding: 0;
+  text-transform: none;
+  letter-spacing: 0;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.4);
+
+  input {
+    width: $spacing-4;
+    height: $spacing-4;
+    accent-color: $color-accent-fill;
+  }
+}
+
+.itemImpLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-transform: none;
+  letter-spacing: 0;
+  text-decoration: underline;
+  text-underline-offset: 0.1875rem;
+  @include main-sm($color-accent, $font-weight-regular, 1.4);
+  @include focus-ring;
+}
+
+.itemImpEmpty {
+  margin: 0;
+  text-align: center;
+  padding: $spacing-6 0;
+  @include main-md($color-text-muted, $font-weight-regular, 1.5);
+}
+
+.itemImpGroup {
+  overflow: hidden;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  background: $surface;
+
+  &[open] > .itemImpGroupHead svg {
+    transform: rotate(90deg);
+  }
+}
+
+.itemImpGroupHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-3;
+  padding: $spacing-3 $spacing-4;
+  cursor: pointer;
+  list-style: none;
+  background: $surface-raised;
+  @include main-xs($color-text-subtle, $font-weight-regular, 1.4);
+  @include focus-ring;
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+    transition: transform 0.2s ease;
+  }
+}
+
+.itemImpGroupName {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  @include cinzel-sm($color-text, $font-weight-bold, 1.3, 0.04em);
+}
+
+.itemImpTable {
+  width: 100%;
+  border-collapse: collapse;
+  @include main-sm($color-text, $font-weight-regular, 1.4);
+
+  th {
+    padding: $spacing-2 $spacing-4;
+    border-bottom: 1px solid $color-border;
+    text-align: left;
+    @include caption($color-text-subtle, $font-weight-semibold, 1.3, 0.12em);
+  }
+
+  td {
+    padding: $spacing-3 $spacing-4;
+    border-bottom: 1px solid $color-border;
+    vertical-align: top;
+  }
+
+  tr:last-child td {
+    border-bottom: 0;
+  }
+
+  @include mobile {
+    thead {
+      display: none;
+    }
+
+    tr {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: $spacing-1 $spacing-3;
+      padding: $spacing-3 $spacing-4;
+      border-bottom: 1px solid $color-border;
+    }
+
+    td {
+      padding: 0;
+      border: 0;
+    }
+  }
+}
+
+.itemImpName {
+  @include cinzel-sm($color-text, $font-weight-bold, 1.3);
+  white-space: nowrap;
+
+  @include mobile {
+    white-space: normal;
+  }
+}
+
+.itemImpFlag {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-1;
+  margin-left: $spacing-2;
+  padding: 0.125rem $spacing-2;
+  border: 1px solid $warning-border;
+  border-radius: $radius-full;
+  background: $warning-bg;
+  white-space: nowrap;
+  @include main-xs($color-warning, $font-weight-semibold, 1.5);
+
+  svg {
+    width: $spacing-3;
+    height: $spacing-3;
+  }
+}
+
+.itemImpChanges {
+  @include mobile {
+    grid-column: 1 / -1;
+  }
+}
+
+.itemImpChange {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  gap: 0.125rem $spacing-3;
+
+  & + & {
+    margin-top: $spacing-2;
+  }
+
+  del {
+    color: $color-text-muted;
+    text-decoration: line-through;
+    text-decoration-color: $color-error;
+    @include mono-xs($color-text-muted, $font-weight-regular, 1.4);
+  }
+
+  ins {
+    text-decoration: none;
+    @include mono-xs($color-text, $font-weight-regular, 1.4);
+  }
+
+  @include mobile {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.itemImpChangeKey {
+  @include main-xs($color-text-subtle, $font-weight-regular, 1.4);
+}
+
+.itemImpKeep {
+  display: block;
+  margin-top: 0.125rem;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.5);
+}
+
+.itemImpSr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.itemImpFoot {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: $spacing-3;
+  padding: $spacing-3 $spacing-5;
+  border-top: 1px solid $color-border;
+  background: $surface-elevated;
+
+  > div:first-child {
+    flex: 1;
+    min-width: 0;
+  }
+
+  @include mobile {
+    .itemImpFootNote {
+      display: none;
+    }
+  }
+}
+
+.itemImpFootNote {
+  @include main-xs($color-text-subtle, $font-weight-regular, 1.4);
+}
+
+.itemImpFootError {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-2;
+  @include main-sm($color-error, $font-weight-regular, 1.4);
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+    flex: none;
+    margin-top: 0.1em;
+  }
+}
+
+.itemImpDone {
+  display: grid;
+  justify-items: center;
+  gap: $spacing-3;
+  padding: $spacing-12 $spacing-5;
+  text-align: center;
+
+  h3 {
+    margin: 0;
+    @include cinzel-xl($color-text, $font-weight-bold, 1.3, 0.06em);
+  }
+
+  p {
+    margin: 0;
+    max-width: 52ch;
+    @include main-md($color-text-muted, $font-weight-regular, 1.6);
+  }
+}

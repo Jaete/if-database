@@ -1,0 +1,122 @@
+@use 'palette' as *;
+@use 'config/mixins' as *;
+
+.portalContent {
+  padding-block: 24px 30px;
+}
+
+// A row of the home: one block (--single) or two side by side (--pair).
+.portalHomeRow {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 18px;
+}
+
+.portalHomeRow--pair {
+  grid-template-columns: 1fr 1fr;
+
+  @include portal-below($portal-bp-sm) {
+    grid-template-columns: 1fr;
+    gap: 19px;
+  }
+}
+
+.portalHomeRow + .portalHomeRow {
+  margin-top: 23px;
+
+  @include portal-below($portal-bp-sm) {
+    margin-top: 19px;
+  }
+}
+
+// Two single rows in a row read as one stack (latest posts -> map).
+.portalHomeRow--single + .portalHomeRow--single {
+  margin-top: 18px;
+
+  @include portal-below($portal-bp-sm) {
+    margin-top: 19px;
+  }
+}
+
+// Every block is a size container: its variants (_variants.scss) follow the
+// width of the block, not of the screen.
+.portalBlock {
+  min-width: 0;
+  container: portal-block / inline-size;
+}
+
+.portalHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid $portal-heading-rule;
+
+  @include dark {
+    border-color: $portal-line-dark;
+  }
+}
+
+.portalHeadingTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: $portal-slate;
+  color: $portal-heading-text;
+  border-block: 1px solid $portal-brass;
+  padding: 4px 15px 4px 9px;
+  font-size: clamp(1.05rem, 1.85vw, 1.56rem);
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+  clip-path: polygon(
+    4px 0,
+    calc(100% - 6px) 0,
+    100% 6px,
+    100% calc(100% - 6px),
+    calc(100% - 6px) 100%,
+    4px 100%,
+    0 calc(100% - 4px),
+    0 4px
+  );
+
+  @include portal-below($portal-bp-sm) {
+    font-size: 1.22rem;
+  }
+}
+
+.portalHeadingTitle--oxblood {
+  background: $portal-oxblood;
+}
+
+.portalHeadingTitle--forest {
+  background: $portal-forest;
+}
+
+.portalHeadingIcon {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  flex: none;
+  background: transparent;
+  color: $portal-heading-icon;
+  border-radius: 4px;
+  font: 18px/1 $portal-serif;
+}
+
+.portalHeadingAction {
+  white-space: nowrap;
+  font-size: 0.75rem;
+  background: none;
+  border: 0;
+  color: $portal-heading-link;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 3px;
+
+  @include dark {
+    color: $portal-heading-link-dark;
+  }
+}

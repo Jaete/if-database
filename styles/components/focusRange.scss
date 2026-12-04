@@ -1,0 +1,31 @@
+@use '../../styles/globals' as *;
+
+.focusRangeRow {
+  display: flex;
+  align-items: center;
+  gap: $spacing-3;
+}
+
+.focusRangeCrop {
+  flex: none;
+  width: $spacing-11;
+  height: $spacing-14;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-sm;
+  background: $surface-raised no-repeat;
+  background-size: cover;
+}
+
+.focusRangeInput {
+  flex: 1;
+  min-width: 0;
+  height: $spacing-8;
+  accent-color: $color-accent-fill;
+  @include focus-ring();
+}
+
+.focusRangeOutput {
+  @include mono-sm($color-text, $font-weight-regular, 1);
+  width: $spacing-11;
+  text-align: right;
+}

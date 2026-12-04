@@ -11,14 +11,23 @@ import type {
   PlayerEventKind,
 } from '../db/playerProgress/playerProgress';
 import type ICharacterClass from '../db/classes/class.d';
+import type { IArchetypeBranch } from '../db/citizens/citizen.d';
 import type { IClassLevel } from '../db/classes/class.d';
 import { archetypePickOf, featureKey } from '../db/l10n/classes';
 import { OWN_SHEET_MESSAGE, sheetFlags } from '../lib/sheetAccess';
 import {
   picksDueAt,
   FREE_TEXT_MAX,
+  catalogItemNoun,
+  catalogItemRequirement,
+  catalogKeywords,
+  stripTreePrefix,
   type ICatalogPick,
 } from '../lib/catalogPicks';
+import {
+  classNameVariants,
+  talentRequiredLevel,
+} from '../lib/talentRequirement';
 import { rawSheet, recordAudit } from './sheetAudit';
 import { shiftSkills } from '../lib/skills';
 import { modifierOf, type AttributeKey } from '../lib/stats';
@@ -30,23 +39,38 @@ import {
   ATTRIBUTE_LABELS,
   addAttributePoints,
   hpGainOf,
+  normalizeFeaturePick,
   parseHitDie,
   rollDie,
   spellAdds,
   spellNeed,
   type IFeatureChoiceRecord,
+  type IFeaturePick,
   type ILevelLock,
   type ILevelPlan,
   type INovelty,
+  type IPlanBranch,
   type IPlanOption,
   type IPlanSpell,
   type IPlanTalent,
   type ISealChoices,
 } from '../lib/levelUp';
-import { requiredLevel } from '../lib/talentPrerequisite';
-import { talentScheduleOf } from './talentSlots';
+import {
+  buildKnownTalentNames,
+  talentNameKey,
+  grantedOwning,
+  ownedTalentNames,
+  talentLockReasons,
+} from '../lib/talentLock';
+import type { IGrantPick } from '../lib/grantedTalents';
+import { archetypeBranchOf, talentScheduleOf } from './talentSlots';
 import { getTalentOptions } from './talent.service';
-import { assertSpellLimits } from './playerSheetLinks.service';
+import { assertSpellLimits, deriveGrantsFor } from './playerSheetLinks.service';
+import { buildGrantPlans } from './pendingPicks.service';
+import {
+  checkGrantNames,
+  cleanFeatureName as cleanName,
+} from '../lib/pendingPicks';
 
 /**
  * Experiência e subida de nível da ficha.
@@ -340,10 +364,6 @@ export async function grantXp(
 const ATTRIBUTE_TEXT = /atributo/i;
 const TALENT_TEXT = /talent/i;
 
-/** "Aura do medo (escolha 2)" → "Aura do medo": o parêntese é anotação da tabela. */
-const cleanName = (raw: string) =>
-  raw.replace(/\s*\((?:escolha|escolher)[^)]*\)/i, '').trim();
-
 interface ISnapshot {
   /** Versão do documento lida: o selo só grava se ela ainda for a atual. */
   updatedAt: Date | undefined;
@@ -356,12 +376,21 @@ interface ISnapshot {
     | undefined
   >;
   combat: Doc;
-  talents: { key: string; level: number; name: string; source?: 'race' }[];
+  talents: {
+    key: string;
+    level: number;
+    name: string;
+    source?: 'race' | 'list';
+  }[];
   milestones: { level: number; use: string }[];
+  /** O ramo escolhido em cada nível "Habilidade de Arquétipo ou Talento". */
+  branches: IArchetypeBranch[];
   archetype: { slug?: string; features?: string[] } | null;
   spellRefs: { spellId: string; prepared?: boolean }[];
   featureChoices: IFeatureChoiceRecord[];
   catalogPicks: ICatalogPick[];
+  grantPicks: IGrantPick[];
+  featurePicks: IFeaturePick[];
   /** As perícias gravadas (`proficiencies.skills`): o bônus de proficiência as move. */
   skills: Doc[];
   levelLocks: ILevelLock[];
@@ -384,10 +413,13 @@ function snapshotOf(p: IPlayerDoc): ISnapshot {
       key: String(t.key),
       level: Number(t.level),
       name: String(t.name),
-      // O talento racial segue racial quando o selo regrava a lista.
-      ...(t.source === 'race' ? { source: 'race' as const } : {}),
+      // Racial e talento de lista mantêm a origem quando o selo regrava a lista.
+      ...(t.source === 'race' || t.source === 'list'
+        ? { source: t.source }
+        : {}),
     })),
     milestones: asArray<ISnapshot['milestones'][number]>(p.talentMilestones),
+    branches: asArray<IArchetypeBranch>(p.archetypeOrTalent),
     archetype: isRecord(p.archetype)
       ? (p.archetype as ISnapshot['archetype'])
       : null,
@@ -399,6 +431,8 @@ function snapshotOf(p: IPlayerDoc): ISnapshot {
     ),
     featureChoices: asArray<IFeatureChoiceRecord>(p.featureChoices),
     catalogPicks: asArray<ICatalogPick>(p.catalogPicks),
+    grantPicks: asArray<IGrantPick>(p.grantPicks),
+    featurePicks: asArray<IFeaturePick>(p.featurePicks),
     skills: asArray<Doc>(
       isRecord(p.proficiencies) ? (p.proficiencies as Doc).skills : []
     ),
@@ -466,6 +500,7 @@ async function buildPlanFor(
   const featureChoices: ILevelPlan['featureChoices'] = [];
   let archetypePick = false;
   let archetypeSlots = 0;
+  let branchCell: { text: string; talentScope: 'any' | 'class' } | null = null;
 
   for (const grant of row.grants ?? []) {
     const options = grant.options;
@@ -486,6 +521,14 @@ async function buildPlanFor(
       )
         continue;
       autoFeatures.push(describe(cleanName(option.name)));
+      continue;
+    }
+    const branch = archetypeBranchOf(grant);
+    if (branch) {
+      branchCell = {
+        text: options.map((o) => o.name).join(' ou '),
+        talentScope: branch.talentScope,
+      };
       continue;
     }
     if (
@@ -531,23 +574,57 @@ async function buildPlanFor(
         }
       : null;
 
+  // Possuído é um só: os escolhidos e os concedidos (classe, arquétipo, raça,
+  // outros talentos) até o nível que está sendo selado. Uma derivação só, para
+  // as travas dos talentos, das listas e das concessões com escolha.
+  const derivedGrants = await deriveGrantsFor(
+    {
+      classId: klass._id,
+      level,
+      talents: snap.talents,
+      archetype: snap.archetype,
+      featureChoices: snap.featureChoices,
+      catalogPicks: snap.catalogPicks,
+      grantPicks: snap.grantPicks,
+      raceId: player.raceId,
+      raceChoice: player.raceChoice,
+    },
+    klass
+  );
+
   // ── Talentos ──
   const schedule = talentScheduleOf(klass);
   const classTalentSlots = schedule.classOnly.filter((l) => l === level).length;
   const hasMilestone = schedule.general.includes(level);
   const talentOptions: IPlanTalent[] = [];
-  if (classTalentSlots > 0 || hasMilestone) {
+  // Uma lista devida que aceita talento na vaga também precisa das opções.
+  const listTakesTalent = (klass.catalogs ?? []).some(
+    (c) => c.orTalent && picksDueAt(c, level) > 0
+  );
+  if (classTalentSlots > 0 || hasMilestone || branchCell || listTakesTalent) {
     const options = await getTalentOptions(String(klass._id));
     const taken = new Map<string, number>();
     for (const t of snap.talents) taken.set(t.key, (taken.get(t.key) ?? 0) + 1);
+    const known = buildKnownTalentNames(options.map((o) => o.name));
+    const { granted } = derivedGrants;
+    // Possuído é um só: os escolhidos e os concedidos.
+    const owned = ownedTalentNames(snap.talents, granted);
     for (const o of options) {
-      const missing: string[] = [];
-      if (requiredLevel(o.prerequisites, klass.name) > level) {
-        missing.push(
-          `${klass.name} ${requiredLevel(o.prerequisites, klass.name)}`
-        );
-      }
+      // Pré-requisito de nível ou de talento não cumprido: aparece, travado,
+      // com o motivo. A staff sela pelo mesmo plano e vê o mesmo travamento.
+      const missing = talentLockReasons(o, {
+        level,
+        className: klass.name,
+        known,
+        owned,
+      });
       if (!o.stackable && taken.has(o.key)) missing.push('já escolhido');
+      else if (!o.stackable) {
+        const given = grantedOwning(granted, o);
+        if (given) {
+          missing.push(`já possui (concedido por ${given.grantedBy.label})`);
+        }
+      }
       talentOptions.push({
         stackable: !!o.stackable,
         key: o.key,
@@ -559,6 +636,42 @@ async function buildPlanFor(
         missing,
       });
     }
+  }
+
+  // ── Ramo: habilidade de arquétipo ou talento ──
+  let branch: IPlanBranch | null = null;
+  if (branchCell) {
+    const slug = snap.archetype?.slug ?? null;
+    const chosen = slug
+      ? (klass.archetypes ?? []).find((a) => a.slug === slug)
+      : undefined;
+    const taken = new Set((snap.archetype?.features ?? []).map(featureKey));
+    const features: IPlanOption[] = (chosen?.features ?? [])
+      .filter(
+        (f) => archetypeFeatureOpen(f, level) && !taken.has(featureKey(f.name))
+      )
+      .map((f) => ({ name: f.name, description: f.description ?? '' }));
+    let reason: string | undefined;
+    if (pickLevel !== null && pickLevel > level) {
+      reason = `O arquétipo só é escolhido no nível ${pickLevel}`;
+    } else if (!slug) {
+      reason = `Escolha o arquétipo primeiro (nível ${pickLevel ?? '?'})`;
+    } else if (!chosen) {
+      reason = 'O arquétipo gravado não existe mais na classe';
+    } else if (features.length === 0) {
+      reason = `Nenhuma habilidade de ${chosen.name} disponível no nível ${level}`;
+    }
+    branch = {
+      text: branchCell.text,
+      talentScope: branchCell.talentScope,
+      archetype: {
+        ok: !reason,
+        ...(reason ? { reason } : {}),
+        slug,
+        name: chosen?.name ?? '',
+        features,
+      },
+    };
   }
 
   // ── Atributos ──
@@ -660,29 +773,158 @@ async function buildPlanFor(
   // ── Listas de escolha da classe ──
   const taken = new Set(snap.catalogPicks.map((p) => `${p.catalog}|${p.item}`));
   const catalogPicks: ILevelPlan['catalogPicks'] = [];
-  for (const catalog of klass.catalogs ?? []) {
-    const due = picksDueAt(catalog, level);
-    if (due === 0) continue;
-    const options = (catalog.items ?? [])
-      .filter((i) => !taken.has(`${catalog.slug}|${i.name}`))
-      .map((i) => ({ name: i.name, description: i.description ?? '' }));
-    catalogPicks.push({
-      slug: catalog.slug,
-      name: catalog.name,
-      description: catalog.description ?? '',
-      // Lista esgotada não trava o selo; com texto livre, sempre há como escolher.
-      need: catalog.freeTextLabel ? due : Math.min(due, options.length),
-      options,
-      taken: snap.catalogPicks
-        .filter((p) => p.catalog === catalog.slug)
-        .map((p) => p.item),
-      ...(catalog.requiresArchetype
-        ? { requiresArchetype: catalog.requiresArchetype }
-        : {}),
-      ...(catalog.freeTextLabel
-        ? { freeTextLabel: catalog.freeTextLabel }
-        : {}),
-    });
+  const dueCatalogs = (klass.catalogs ?? []).filter(
+    (c) => picksDueAt(c, level) > 0
+  );
+  // Os talentos só entram no pré-requisito de um item quando algum item o tem.
+  const listNames = (klass.catalogs ?? []).flatMap((c) =>
+    (c.items ?? []).map((i) => i.name)
+  );
+  const hasRequirements = dueCatalogs.some((c) =>
+    (c.items ?? []).some((i) => catalogItemRequirement(i, listNames))
+  );
+  if (dueCatalogs.length > 0) {
+    const talents = hasRequirements
+      ? await getTalentOptions(String(klass._id))
+      : [];
+    const nouns = new Map<string, string>();
+    for (const c of klass.catalogs ?? []) {
+      for (const i of c.items ?? []) {
+        nouns.set(talentNameKey(i.name), catalogItemNoun(c.name));
+      }
+    }
+    const known = buildKnownTalentNames([
+      ...listNames.map(stripTreePrefix),
+      ...talents.map((t) => t.name),
+    ]);
+    const owned = [
+      ...ownedTalentNames(snap.talents, derivedGrants.granted),
+      // A edição de um nível selado não conta o que veio depois dele.
+      ...snap.catalogPicks.filter((p) => p.level < level).map((p) => p.item),
+    ];
+    const keywords = [
+      ...new Set((klass.catalogs ?? []).flatMap(catalogKeywords)),
+    ];
+    const names = classNameVariants(klass.name, klass.aliases);
+    for (const catalog of dueCatalogs) {
+      const due = picksDueAt(catalog, level);
+      // Talentos que a vaga também aceita: os da classe (ou todos, 'any').
+      const talentPool = catalog.orTalent
+        ? talentOptions.filter(
+            (t) => catalog.orTalent === 'any' || t.scope === 'class'
+          )
+        : [];
+      const talentsFree = talentPool.filter((t) => t.ok).length;
+      const options = (catalog.items ?? [])
+        .filter((i) => !taken.has(`${catalog.slug}|${i.name}`))
+        .map((i) => {
+          const requirement = catalogItemRequirement(i, listNames);
+          const requiredLevel = talentRequiredLevel({ requirement }, names);
+          const missing = requirement
+            ? talentLockReasons(
+                { name: i.name, prerequisites: requirement, requiredLevel },
+                {
+                  level,
+                  className: klass.name,
+                  known,
+                  owned,
+                  keywords,
+                  nounOf: (n) => nouns.get(talentNameKey(n)) ?? 'talento',
+                }
+              )
+            : [];
+          return {
+            name: i.name,
+            description: i.description ?? '',
+            requirement: requirement ?? '',
+            ok: missing.length === 0,
+            missing,
+          };
+        });
+      catalogPicks.push({
+        slug: catalog.slug,
+        name: catalog.name,
+        description: catalog.description ?? '',
+        // Lista esgotada não trava o selo; com texto livre, sempre há como
+        // escolher. Item travado não conta: o jogador nunca fica preso.
+        need: catalog.freeTextLabel
+          ? due
+          : Math.min(due, options.filter((o) => o.ok).length + talentsFree),
+        // A staff pode tudo: o item travado conta para ela.
+        needStaff: catalog.freeTextLabel
+          ? due
+          : Math.min(
+              due,
+              options.length +
+                talentPool.filter((t) => !t.missing.includes('já escolhido'))
+                  .length
+            ),
+        options,
+        taken: snap.catalogPicks
+          .filter((p) => p.catalog === catalog.slug)
+          .map((p) => p.item),
+        ...(catalog.requiresArchetype
+          ? { requiresArchetype: catalog.requiresArchetype }
+          : {}),
+        ...(catalog.requiresFeature
+          ? { requiresFeature: catalog.requiresFeature }
+          : {}),
+        ...(catalog.freeTextLabel
+          ? { freeTextLabel: catalog.freeTextLabel }
+          : {}),
+        ...(catalog.orTalent ? { orTalent: catalog.orTalent } : {}),
+      });
+    }
+  }
+
+  // ── Concessões de talento com escolha (`oneOf`) ──
+  // Só as que ABREM neste nível (a origem foi alcançada agora) e ainda não têm
+  // resposta gravada; as de níveis anteriores sem resposta ficam só informativas
+  // na ficha. A derivação já resolve `includeFrom` e tira o que foi escolhido
+  // numa concessão anterior (`pending.options`).
+  const grantPicks: ILevelPlan['grantPicks'] = [];
+  const dueGrants = derivedGrants.pending.filter(
+    (g) =>
+      g.target.kind === 'oneOf' && !g.because && g.level === level && g.options
+  );
+  grantPicks.push(
+    ...(await buildGrantPlans(dueGrants, {
+      klass,
+      level,
+      talents: snap.talents,
+      granted: derivedGrants.granted,
+    }))
+  );
+
+  // ── Características com escolha (`choice`) ──
+  // Ganha-se a característica quando o nome dela está na célula da tabela do
+  // nível: o mesmo casamento por `featureKey` que `autoFeatures` usa. Só as
+  // concessões de uma opção só (as de várias já são a escolha do passo
+  // "Característica"). Um nome repetido na tabela pede a escolha uma vez só.
+  const featurePicks: ILevelPlan['featurePicks'] = [];
+  const withChoice = new Map(
+    (klass.features ?? [])
+      .filter((f) => f.choice)
+      .map((f) => [featureKey(f.name), f] as const)
+  );
+  if (withChoice.size > 0) {
+    for (const grant of row.grants ?? []) {
+      if (grant.options.length !== 1) continue;
+      const [option] = grant.options;
+      if (option.requiresPrerequisite) continue;
+      const key = featureKey(cleanName(option.name));
+      const feature = withChoice.get(key);
+      if (!feature?.choice || featurePicks.some((p) => p.feature === key))
+        continue;
+      featurePicks.push({
+        feature: key,
+        name: feature.name,
+        description: feature.description ?? '',
+        label: feature.choice.label,
+        options: feature.choice.options ?? [],
+        freeText: feature.choice.freeText === true,
+      });
+    }
   }
 
   // ── Vida ──
@@ -711,8 +953,12 @@ async function buildPlanFor(
     featureChoices,
     archetype,
     classTalentSlots,
+    branch,
     archetypeSlug: snap.archetype?.slug ?? null,
+    archetypeFeaturesOwned: [...(snap.archetype?.features ?? [])],
     catalogPicks,
+    grantPicks,
+    featurePicks,
     milestone: hasMilestone
       ? {
           text:
@@ -878,6 +1124,10 @@ export function canonicalizeChoices(
   if (!isRecord(raw)) return { error: 'Escolhas inválidas.' };
   const c = raw;
   const bad = (error: string): CanonResult => ({ error });
+  // Nível e talento exigidos travam a jogadora; a staff pode tudo, menos
+  // repetir o que não se repete.
+  const pickable = (t: ILevelPlan['talentOptions'][number]) =>
+    t.ok || (actor.isStaff && !t.missing.includes('já escolhido'));
 
   // Característica: uma opção por concessão com escolha (nenhuma, sem elas).
   const features = asArray<unknown>(c.features);
@@ -934,7 +1184,7 @@ export function canonicalizeChoices(
   // Talentos só da classe: únicos, salvo os que se repetem.
   const classKeys = asArray<unknown>(c.classTalentKeys);
   const classOptions = plan.talentOptions.filter(
-    (t) => t.scope === 'class' && t.ok
+    (t) => t.scope === 'class' && pickable(t)
   );
   const classWant = classOptions.length > 0 ? plan.classTalentSlots : 0;
   if (classKeys.length !== classWant) {
@@ -976,7 +1226,7 @@ export function canonicalizeChoices(
       milestone = { use: 'attribute', points };
     } else if (m.use === 'talent') {
       const t = plan.talentOptions.find((x) => x.key === m.talentKey);
-      if (!t || !t.ok) {
+      if (!t || !pickable(t)) {
         return bad('Talento do marco inválido ou com requisito pendente.');
       }
       if ((classKeys as string[]).includes(t.key) && !t.stackable) {
@@ -985,6 +1235,45 @@ export function canonicalizeChoices(
       milestone = { use: 'talent', talentKey: t.key };
     } else return bad('Use o marco: atributos ou um talento.');
   } else if (m) return bad('Este nível não tem marco de atributos.');
+
+  // Ramo: habilidade de arquétipo OU talento.
+  let branch: ISealChoices['branch'];
+  const b = c.branch;
+  if (plan.branch) {
+    if (!isRecord(b))
+      return bad('Escolha entre habilidade de arquétipo e talento.');
+    if (b.use === 'archetype') {
+      const a = plan.branch.archetype;
+      if (!a.ok) {
+        return bad(a.reason ?? 'Nenhuma habilidade de arquétipo disponível.');
+      }
+      const name = typeof b.feature === 'string' ? b.feature : '';
+      const known = a.features.find((f) => f.name === name);
+      if (!known) return bad(`Habilidade de arquétipo inválida: "${name}".`);
+      if (archetypeFeatures.includes(known.name)) {
+        return bad('Habilidade de arquétipo repetida.');
+      }
+      branch = { use: 'archetype', feature: known.name };
+    } else if (b.use === 'talent') {
+      const t = plan.talentOptions.find((x) => x.key === b.talentKey);
+      if (
+        !t ||
+        !pickable(t) ||
+        (plan.branch.talentScope === 'class' && t.scope !== 'class')
+      ) {
+        return bad('Talento do ramo inválido ou com requisito pendente.');
+      }
+      const dup =
+        (classKeys as string[]).includes(t.key) ||
+        (milestone?.use === 'talent' && milestone.talentKey === t.key);
+      if (dup && !t.stackable) return bad('Talento repetido.');
+      branch = { use: 'talent', talentKey: t.key };
+    } else {
+      return bad('Escolha entre habilidade de arquétipo e talento.');
+    }
+  } else if (b) {
+    return bad('Este nível não tem a escolha entre arquétipo e talento.');
+  }
 
   // Magias e truques.
   const pickSpells = (
@@ -1034,12 +1323,53 @@ export function canonicalizeChoices(
     archetypeSlug ?? plan.archetypeSlug ?? plan.archetype?.currentSlug ?? null;
   const rawPicks = asArray<unknown>(c.catalogPicks).filter(isRecord);
   const catalogPicks: { catalog: string; item: string }[] = [];
+  const rawCatTalents = asArray<unknown>(c.catalogTalents).filter(isRecord);
+  const catalogTalents: { catalog: string; talentKey: string }[] = [];
+  // Talentos já levados por classKeys, marco, ramo ou outra lista neste selo.
+  const sealTalents = new Set<string>([
+    ...(classKeys as string[]),
+    ...(milestone?.use === 'talent' ? [milestone.talentKey] : []),
+    ...(branch?.use === 'talent' ? [branch.talentKey] : []),
+  ]);
+  // A habilidade que a lista exige: já possuída, escolhida neste selo ou o
+  // ramo "habilidade de arquétipo".
+  const featuresNow = new Set(
+    [
+      ...plan.archetypeFeaturesOwned,
+      ...archetypeFeatures,
+      ...(branch?.use === 'archetype' ? [branch.feature] : []),
+    ].map(featureKey)
+  );
   for (const cat of plan.catalogPicks) {
     if (cat.requiresArchetype && cat.requiresArchetype !== archetypeNow)
       continue;
+    if (
+      cat.requiresFeature &&
+      !featuresNow.has(featureKey(cat.requiresFeature))
+    )
+      continue;
     const mine = rawPicks.filter((p) => p.catalog === cat.slug);
-    if (mine.length !== cat.need) {
-      return bad(`Escolha ${cat.need} em "${cat.name}".`);
+    const mineTalents = cat.orTalent
+      ? rawCatTalents.filter((p) => p.catalog === cat.slug)
+      : [];
+    const needed = actor.isStaff ? cat.needStaff : cat.need;
+    if (mine.length + mineTalents.length !== needed) {
+      return bad(`Escolha ${needed} em "${cat.name}".`);
+    }
+    for (const p of mineTalents) {
+      const t = plan.talentOptions.find((x) => x.key === p.talentKey);
+      if (
+        !t ||
+        !pickable(t) ||
+        (cat.orTalent !== 'any' && t.scope !== 'class') ||
+        (sealTalents.has(t.key) && !t.stackable)
+      ) {
+        return bad(
+          `"${cat.name}": talento inválido, repetido ou com requisito pendente.`
+        );
+      }
+      sealTalents.add(t.key);
+      catalogTalents.push({ catalog: cat.slug, talentKey: t.key });
     }
     const seen = new Set<string>();
     // O texto livre não se repete entre níveis: compara sem caixa nem espaços.
@@ -1061,7 +1391,7 @@ export function canonicalizeChoices(
       const ok =
         free !== null
           ? free.length > 0 && free.length <= FREE_TEXT_MAX
-          : cat.options.some((o) => o.name === item);
+          : cat.options.some((o) => o.name === item && (o.ok || actor.isStaff));
       const key = free !== null ? `free:${squash(free)}` : item;
       if (
         !ok ||
@@ -1086,6 +1416,47 @@ export function canonicalizeChoices(
     )
   ) {
     return bad('Há uma escolha de lista que este nível não pede.');
+  }
+  if (rawCatTalents.length !== catalogTalents.length) {
+    return bad('Há um talento de lista que este nível não pede.');
+  }
+
+  // Concessões de talento com escolha: `need` nomes da lista da própria
+  // concessão, sem repetir. Opção travada só a staff escolhe (como no talento).
+  const rawGrants = asArray<unknown>(c.grantPicks).filter(isRecord);
+  const grantPicks: { grant: string; name: string }[] = [];
+  for (const g of plan.grantPicks) {
+    const mine = rawGrants.filter((p) => p.grant === g.id);
+    const names = mine.map((p) => (typeof p.name === 'string' ? p.name : ''));
+    const check = checkGrantNames(g, names, actor.isStaff);
+    if (!check.ok) {
+      return bad(
+        check.reason === 'count'
+          ? `Escolha ${g.need} em "${g.origin}".`
+          : `"${g.origin}": escolha inválida ou repetida${check.name ? ` ("${check.name}")` : ''}.`
+      );
+    }
+    for (const name of names) grantPicks.push({ grant: g.id, name });
+  }
+  if (rawGrants.length !== grantPicks.length) {
+    return bad('Há uma escolha de talento concedido que este nível não pede.');
+  }
+
+  // Características com escolha: exatamente uma resposta por característica do
+  // nível, conferida contra as opções (e o limite do texto livre) do plano.
+  const rawFeatures = asArray<unknown>(c.featurePicks).filter(isRecord);
+  const featurePicks: { feature: string; value: string }[] = [];
+  for (const item of plan.featurePicks) {
+    const mine = rawFeatures.filter((p) => p.feature === item.feature);
+    const value =
+      mine.length === 1 ? normalizeFeaturePick(item, mine[0].value) : null;
+    if (value === null) {
+      return bad(`Escolha válida em "${item.name}" (${item.label}).`);
+    }
+    featurePicks.push({ feature: item.feature, value });
+  }
+  if (rawFeatures.length !== featurePicks.length) {
+    return bad('Há uma escolha de característica que este nível não pede.');
   }
 
   // Vida.
@@ -1125,9 +1496,13 @@ export function canonicalizeChoices(
       archetypeFeatures,
       classTalentKeys: classKeys as string[],
       ...(milestone ? { milestone } : {}),
+      ...(branch ? { branch } : {}),
       spellIds,
       cantripIds,
       ...(catalogPicks.length ? { catalogPicks } : {}),
+      ...(catalogTalents.length ? { catalogTalents } : {}),
+      ...(grantPicks.length ? { grantPicks } : {}),
+      ...(featurePicks.length ? { featurePicks } : {}),
       hp: hpChoice,
     },
   };
@@ -1142,11 +1517,15 @@ function undoLock(snap: ISnapshot, lock: ILevelLock): ISnapshot {
     combat: { ...snap.combat },
     talents: [...snap.talents],
     milestones: snap.milestones.filter((m) => m.level !== lock.level),
+    branches: snap.branches.filter((b) => b.level !== lock.level),
     spellRefs: snap.spellRefs.filter(
       (r) => !lock.undo.spellIds.includes(r.spellId)
     ),
     featureChoices: snap.featureChoices.filter((f) => f.level !== lock.level),
     catalogPicks: snap.catalogPicks.filter((p) => p.level !== lock.level),
+    // Reabrir o nível apaga a escolha; a concessão volta a ficar pendente.
+    grantPicks: snap.grantPicks.filter((p) => p.level !== lock.level),
+    featurePicks: snap.featurePicks.filter((p) => p.level !== lock.level),
     skills: [...snap.skills],
     levelLocks: snap.levelLocks.filter((l) => l.level !== lock.level),
     playerStats: { ...snap.playerStats },
@@ -1208,9 +1587,12 @@ function applyChoices(
     combat: { ...snap.combat },
     talents: [...snap.talents],
     milestones: [...snap.milestones],
+    branches: snap.branches.filter((b) => b.level !== level),
     spellRefs: [...snap.spellRefs],
     featureChoices: [...snap.featureChoices],
     catalogPicks: [...snap.catalogPicks],
+    grantPicks: [...snap.grantPicks],
+    featurePicks: [...snap.featurePicks],
     skills: [...snap.skills],
     archetype: snap.archetype ? { ...snap.archetype } : null,
   };
@@ -1263,19 +1645,62 @@ function applyChoices(
     }
   }
 
-  const addTalent = (key: string) => {
+  const addTalent = (key: string, source?: 'list') => {
     const t = plan.talentOptions.find((x) => x.key === key)!;
-    next.talents.push({ key, level, name: t.name });
+    next.talents.push({
+      key,
+      level,
+      name: t.name,
+      ...(source ? { source } : {}),
+    });
     undo.talentKeys.push(key);
     names.push(t.name);
     novel(`tal:${key}`, 'talentos', t.name);
   };
-  choices.classTalentKeys.forEach(addTalent);
+  choices.classTalentKeys.forEach((key) => addTalent(key));
 
   for (const pick of choices.catalogPicks ?? []) {
     next.catalogPicks.push({ ...pick, level });
     names.push(pick.item);
     novel(`cat:${pick.catalog}:${pick.item}`, 'habilidades', pick.item);
+  }
+
+  // O talento de uma lista é um talento comum da ficha (sem `catalogPicks`).
+  for (const pick of choices.catalogTalents ?? []) {
+    addTalent(pick.talentKey, 'list');
+  }
+
+  for (const pick of choices.grantPicks ?? []) {
+    next.grantPicks.push({ ...pick, level });
+    names.push(pick.name);
+    novel(`gr:${pick.grant}:${pick.name}`, 'talentos', pick.name);
+  }
+
+  for (const pick of choices.featurePicks ?? []) {
+    const item = plan.featurePicks.find((f) => f.feature === pick.feature);
+    next.featurePicks.push({ ...pick, level });
+    names.push(`${item?.label ?? pick.feature}: ${pick.value}`);
+    novel(
+      `fp:${pick.feature}`,
+      'habilidades',
+      `${item?.label ?? pick.feature}: ${pick.value}`
+    );
+  }
+
+  if (plan.branch && choices.branch) {
+    if (choices.branch.use === 'archetype') {
+      const feature = choices.branch.feature;
+      next.archetype = {
+        ...(next.archetype ?? {}),
+        features: [...(next.archetype?.features ?? []), feature],
+      };
+      undo.archetypeFeatures.push(feature);
+      names.push(feature);
+      novel(`feat:${feature}`, 'habilidades', feature);
+    } else {
+      addTalent(choices.branch.talentKey);
+    }
+    next.branches.push({ level, use: choices.branch.use });
   }
 
   let stats = snap.playerStats;
@@ -1394,10 +1819,13 @@ function fieldsOf(snap: ISnapshot, extra: Doc = {}): Doc {
     playerStats: snap.playerStats,
     talents: snap.talents,
     talentMilestones: snap.milestones,
+    archetypeOrTalent: snap.branches,
     archetype: snap.archetype ?? undefined,
     'playerSpellcasting.spellRefs': snap.spellRefs,
     featureChoices: snap.featureChoices,
     catalogPicks: snap.catalogPicks,
+    grantPicks: snap.grantPicks,
+    featurePicks: snap.featurePicks,
     ...(snap.skills.length > 0 ? { 'proficiencies.skills': snap.skills } : {}),
     levelLocks: snap.levelLocks,
     novelties: snap.novelties,

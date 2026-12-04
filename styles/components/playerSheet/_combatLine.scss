@@ -1,0 +1,1304 @@
+@use '../../../styles/globals' as *;
+@use 'vars' as *;
+
+// A conta de combate na ficha: a linha de CA e armas no topo do equipamento, a
+// conta da CA (também no popover do cabeçalho e na prévia do editor), os
+// números calculados no leitor do espaço e o editor de CA da staff. Os
+// breakpoints vêm dos containers da ficha (`playerSheet`, `sheetPanel`).
+
+@mixin combat-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: $spacing-2;
+  padding: $spacing-2 $spacing-3;
+  border-radius: $radius-md;
+  cursor: pointer;
+  white-space: nowrap;
+  @include main-xs($color-text, $font-weight-semibold, 1.2);
+  @include focus-ring;
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+    flex: none;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  &--primary {
+    @include btn-primary;
+    color: $color-text-on-accent;
+  }
+
+  &--secondary {
+    @include btn-secondary;
+  }
+
+  &--ghost {
+    @include btn-ghost;
+  }
+}
+
+@mixin disclosure {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-2;
+  padding: $spacing-1 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: with-alpha($color-accent-line, 0.45);
+  text-underline-offset: $spacing-1;
+  @include main-xs($color-accent, $font-weight-semibold, 1.3);
+  @include focus-ring;
+}
+
+@mixin pill($color, $border, $background) {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-1;
+  padding: 0 $spacing-2;
+  border: 1px solid $border;
+  border-radius: $radius-full;
+  background: $background;
+  white-space: nowrap;
+  @include main-xs($color, $font-weight-semibold, 1.5);
+}
+
+@mixin callout($color, $border, $background) {
+  margin: 0;
+  padding: $spacing-2 $spacing-3;
+  border: 1px solid $border;
+  border-radius: $radius-md;
+  background: $background;
+  @include main-xs($color, $font-weight-medium, 1.45);
+}
+
+// ── Linha de combate ────────────────────────────────────────
+.sheetCombat {
+  display: grid;
+  grid-template-columns: 13.5rem minmax(0, 1fr);
+  border-block: 1px solid $color-border-strong;
+  margin-top: calc(-1 * $spacing-1);
+
+  @include panel-vast {
+    grid-template-columns: 16rem minmax(0, 1fr);
+  }
+
+  @include panel-narrow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.sheetCombatCa {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-2;
+  min-width: 0;
+  padding: $spacing-4 $spacing-5 $spacing-4 0;
+  border-right: 1px solid $color-border;
+
+  @include panel-narrow {
+    padding: $spacing-3 0;
+    border-right: 0;
+    border-bottom: 1px solid $color-border;
+  }
+}
+
+.sheetCombatCap {
+  display: flex;
+  align-items: center;
+  gap: $spacing-2;
+  @include caption($color-text-muted, $font-weight-semibold, 1.3, 0.12em);
+
+  i {
+    font-style: normal;
+    color: $color-accent-line;
+    opacity: 0.7;
+  }
+}
+
+.sheetCombatRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: $spacing-3;
+}
+
+.sheetCombatNum {
+  font-variant-numeric: tabular-nums;
+  @include mono-3xl($color-text, $font-weight-bold, 1, -0.02em);
+  font-size: $font-size-sheet-ac;
+
+  &--fixed {
+    color: $color-accent;
+  }
+}
+
+.sheetCombatTag {
+  @include pill($color-text-muted, $color-border-strong, $surface-raised);
+
+  &--gold {
+    @include pill(
+      $color-accent,
+      with-alpha($color-accent-line, 0.5),
+      $accent-overlay-hover
+    );
+  }
+
+  &--dash {
+    border-style: dashed;
+    background: transparent;
+  }
+}
+
+.sheetCombatSrc {
+  @include main-xs($color-text-muted, $font-weight-regular, 1.45);
+
+  b {
+    font-weight: $font-weight-semibold;
+    color: $color-text;
+  }
+}
+
+.sheetCombatWhy {
+  @include main-xs($color-text, $font-weight-regular, 1.45);
+
+  em {
+    font-style: normal;
+    color: $color-text-muted;
+  }
+}
+
+.sheetCombatNote {
+  &--warn {
+    @include callout($color-warning, $warning-border, $warning-bg);
+  }
+
+  &--info {
+    @include callout($color-text, $info-border, $info-bg);
+
+    b {
+      color: $color-info;
+    }
+  }
+}
+
+.sheetCombatActs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-2;
+}
+
+.sheetCombatDisc {
+  @include disclosure;
+
+  svg {
+    width: $spacing-3;
+    height: $spacing-3;
+    transition: transform 0.2s ease;
+  }
+
+  &[aria-expanded='true'] svg {
+    transform: rotate(90deg);
+  }
+}
+
+.sheetCombatBtn {
+  @include combat-btn;
+}
+
+.sheetCombatArms {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sheetCombatLedger {
+  grid-column: 1 / -1;
+  padding: $spacing-4 0;
+  border-top: 1px solid $color-border;
+  @include fade-in(0.2s);
+}
+
+// ── Uma mão ─────────────────────────────────────────────────
+.sheetArm {
+  display: grid;
+  gap: $spacing-2;
+  min-width: 0;
+  padding: $spacing-3 0 $spacing-3 $spacing-5;
+
+  & + & {
+    border-top: 1px solid $color-border;
+  }
+
+  @include panel-narrow {
+    padding-left: 0;
+  }
+}
+
+.sheetArmHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-2;
+  min-width: 0;
+}
+
+.sheetArmCap {
+  flex: none;
+  @include caption($color-text-subtle, $font-weight-semibold, 1.3, 0.12em);
+}
+
+.sheetArmName {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  @include cinzel-md($color-text, $font-weight-bold, 1.25, 0.04em);
+}
+
+.sheetArmAlias {
+  @include main-xs($color-text-muted, $font-weight-regular);
+}
+
+.sheetArmChips {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-1;
+}
+
+.sheetArmNums {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: $spacing-2 $spacing-5;
+
+  @include panel-narrow {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: $spacing-1 $spacing-4;
+  }
+}
+
+.sheetArmNum {
+  display: grid;
+  gap: $spacing-1;
+  min-width: 0;
+}
+
+.sheetArmNumCap {
+  display: flex;
+  align-items: center;
+  gap: $spacing-2;
+  @include caption($color-text-muted, $font-weight-semibold, 1.3, 0.12em);
+}
+
+.sheetArmNumValue {
+  font-variant-numeric: tabular-nums;
+  @include mono-xl($color-text, $font-weight-bold, 1.2);
+}
+
+.sheetArmXtras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sheetArmXtra {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-1;
+  padding: 0 $spacing-2;
+  border: 1px solid with-alpha($color-accent-line, 0.35);
+  border-radius: $radius-sm;
+  background: $accent-overlay-hover;
+  white-space: nowrap;
+  @include mono-xs($color-text, $font-weight-bold, 1.6);
+
+  small {
+    @include caption($color-accent, $font-weight-semibold, 1, 0.08em);
+  }
+
+  &--text {
+    border: 1px dashed $color-border-strong;
+    background: transparent;
+    @include main-xs($color-text-muted, $font-weight-medium, 1.6);
+  }
+}
+
+.sheetArmMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-1 $spacing-4;
+  @include main-xs($color-text-muted, $font-weight-regular);
+
+  b {
+    font-weight: $font-weight-semibold;
+    color: $color-text;
+  }
+}
+
+.sheetArmRange {
+  @include mono-xs($color-text, $font-weight-regular, 1.4);
+
+  small {
+    @include main-xs($color-text-subtle, $font-weight-regular);
+  }
+}
+
+// ── Versátil: 1 mão / 2 mãos ────────────────────────────────
+.sheetVers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-3;
+}
+
+.sheetVersRail {
+  display: inline-grid;
+  grid-auto-flow: column;
+  gap: calc($spacing-1 / 2);
+  padding: calc($spacing-1 / 2);
+  border: 1px solid $color-border-control;
+  border-radius: $radius-md;
+  background: $surface;
+}
+
+.sheetVersOpt {
+  display: inline-flex;
+  align-items: baseline;
+  gap: $spacing-2;
+  padding: $spacing-1 $spacing-3;
+  border: 1px solid transparent;
+  border-radius: $radius-sm;
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  @include main-xs($color-text-muted, $font-weight-semibold, 1.4);
+  @include focus-ring;
+
+  span {
+    @include mono-xs(inherit, $font-weight-bold, 1);
+  }
+
+  &:hover:not([aria-disabled='true']) {
+    color: $color-text;
+  }
+
+  &[aria-checked='true'] {
+    border-color: with-alpha($color-accent-line, 0.6);
+    background: $surface-raised;
+    color: $color-accent;
+    @include elevation(1);
+  }
+
+  &[aria-disabled='true'] {
+    cursor: not-allowed;
+    color: $color-text-subtle;
+    text-decoration: line-through;
+    text-decoration-thickness: 1px;
+  }
+}
+
+.sheetVersWhy {
+  @include main-xs($color-text-subtle, $font-weight-regular);
+}
+
+// ── "proficiência?" ─────────────────────────────────────────
+.sheetProfQ {
+  position: relative;
+  display: inline-flex;
+  text-transform: none;
+}
+
+.sheetProfBtn {
+  @include pill($color-warning, $warning-border, $warning-bg);
+  gap: $spacing-1;
+  border-style: dashed;
+  cursor: pointer;
+  letter-spacing: 0;
+  @include focus-ring;
+}
+
+.sheetProfPop {
+  position: absolute;
+  z-index: 15;
+  top: calc(100% + $spacing-2);
+  right: 0;
+  display: grid;
+  gap: $spacing-2;
+  width: 18.75rem;
+  max-width: 80cqw;
+  padding: $spacing-3;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-md;
+  background: $surface-float;
+  letter-spacing: 0;
+  text-transform: none;
+  @include elevation(3);
+  @include main-xs($color-text, $font-weight-regular, 1.45);
+
+  small {
+    @include main-xs($color-text-subtle, $font-weight-regular);
+  }
+}
+
+.sheetProfSrc {
+  padding: $spacing-1 $spacing-2;
+  border: 1px solid $color-border;
+  border-radius: $radius-sm;
+  background: $surface;
+  @include mono-xs($color-text-muted, $font-weight-regular, 1.45);
+}
+
+.sheetProfActs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2;
+}
+
+.sheetProfBtnAct {
+  @include combat-btn;
+}
+
+.sheetProfDone {
+  @include main-xs($color-text-muted, $font-weight-regular);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.sheetProfUndo {
+  @include disclosure;
+  padding: 0;
+}
+
+// ── Conta em linha: "FOR 3 + prof. 2 = +5" ──────────────────
+.sheetEq {
+  overflow-wrap: anywhere;
+  @include mono-xs($color-text-muted, $font-weight-regular, 1.45);
+
+  abbr {
+    text-decoration: underline dotted;
+    text-decoration-color: $color-text-subtle;
+    text-underline-offset: $spacing-1;
+    cursor: help;
+  }
+}
+
+.sheetEqOp {
+  color: $color-text-subtle;
+}
+
+.sheetEqKey {
+  letter-spacing: 0.06em;
+  @include main-xs($color-text-subtle, $font-weight-regular, 1);
+}
+
+.sheetEqSum {
+  font-weight: $font-weight-bold;
+  color: $color-text;
+}
+
+// ── A conta da CA ───────────────────────────────────────────
+.sheetLedger {
+  display: grid;
+  gap: $spacing-3;
+  min-width: 0;
+}
+
+.sheetLedgerLine {
+  margin: 0;
+  overflow-wrap: anywhere;
+  @include mono-xs($color-text-muted, $font-weight-regular, 1.5);
+
+  b {
+    color: $color-accent;
+  }
+}
+
+.sheetLedgerList {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: $spacing-2 calc($spacing-1 * 1.5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sheetLedgerItem {
+  display: contents;
+}
+
+.sheetLedgerGroup {
+  display: grid;
+  gap: $spacing-1;
+  align-content: start;
+  min-width: 0;
+  padding: $spacing-2 $spacing-3;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  background: $surface-raised;
+
+  &--adj {
+    border-color: with-alpha($color-accent-line, 0.3);
+    background: $accent-overlay-hover;
+  }
+}
+
+.sheetLedgerKind {
+  @include caption($color-text-subtle, $font-weight-semibold, 1.2, 0.12em);
+}
+
+.sheetLedgerName {
+  display: flex;
+  justify-content: space-between;
+  gap: $spacing-3;
+  @include cinzel-xs($color-text, $font-weight-bold, 1.25, 0.04em);
+
+  span {
+    @include mono-md($color-text, $font-weight-bold, 1.2);
+  }
+}
+
+.sheetLedgerTerms {
+  display: grid;
+  gap: calc($spacing-1 / 4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    justify-content: space-between;
+    gap: $spacing-3;
+    @include main-xs($color-text-muted, $font-weight-regular, 1.5);
+  }
+
+  b {
+    white-space: nowrap;
+    @include mono-xs($color-text, $font-weight-bold, 1.5);
+  }
+
+  small {
+    color: $color-text-subtle;
+  }
+
+  .sheetLedgerGroup--adj & li {
+    color: $color-text;
+  }
+}
+
+.sheetLedgerPlus {
+  align-self: center;
+  @include mono-sm($color-text-subtle, $font-weight-bold, 1);
+}
+
+.sheetLedgerTotal {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-width: 4.5rem;
+  padding: $spacing-2 $spacing-4;
+  border: 1px solid with-alpha($color-accent-line, 0.55);
+  border-radius: $radius-md;
+  background: $surface;
+
+  span {
+    @include caption($color-accent, $font-weight-semibold, 1.2, 0.12em);
+  }
+
+  b {
+    @include mono-3xl($color-accent, $font-weight-bold, 1.1);
+  }
+}
+
+// Com a CA fixada, a conta fica à vista, riscada.
+.sheetLedgerTape--struck {
+  .sheetLedgerGroup,
+  .sheetLedgerPlus,
+  .sheetLedgerTotal {
+    opacity: 0.55;
+  }
+
+  .sheetLedgerTotal b,
+  .sheetLedgerName span,
+  .sheetLedgerTerms b {
+    text-decoration: line-through;
+    text-decoration-thickness: 2px;
+  }
+}
+
+.sheetLedgerFixed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-3;
+  padding: $spacing-2 $spacing-3;
+  border: 1px solid with-alpha($color-accent-line, 0.55);
+  border-radius: $radius-md;
+  background: $accent-overlay-hover;
+
+  > span {
+    @include caption($color-accent, $font-weight-semibold, 1.2, 0.12em);
+  }
+
+  b {
+    @include mono-xl($color-accent, $font-weight-bold, 1);
+  }
+
+  p {
+    margin: 0;
+    @include main-sm($color-text, $font-weight-regular);
+  }
+
+  small {
+    @include main-xs($color-text-muted, $font-weight-regular);
+  }
+}
+
+.sheetLedgerOff {
+  margin: 0;
+  @include main-xs($color-text-subtle, $font-weight-regular, 1.5);
+
+  b {
+    font-weight: $font-weight-semibold;
+    color: $color-text-muted;
+  }
+}
+
+// Uma coluna só: celular, popover do cabeçalho e prévia do editor.
+.sheetLedger--stacked {
+  .sheetLedgerList {
+    flex-direction: column;
+    gap: $spacing-1;
+  }
+
+  .sheetLedgerPlus {
+    display: none;
+  }
+
+  .sheetLedgerGroup {
+    padding: $spacing-2 $spacing-3;
+  }
+
+  .sheetLedgerTotal {
+    grid-auto-flow: column;
+    justify-content: space-between;
+    align-items: baseline;
+    min-width: 0;
+    padding: $spacing-2 $spacing-3;
+
+    b {
+      @include mono-xl($color-accent, $font-weight-bold, 1.1);
+    }
+  }
+}
+
+@include panel-narrow {
+  .sheetLedgerList {
+    flex-direction: column;
+    gap: $spacing-1;
+  }
+
+  .sheetLedgerPlus {
+    display: none;
+  }
+
+  .sheetLedgerTotal {
+    grid-auto-flow: column;
+    justify-content: space-between;
+    align-items: baseline;
+    min-width: 0;
+    padding: $spacing-2 $spacing-3;
+
+    b {
+      @include mono-xl($color-accent, $font-weight-bold, 1.1);
+    }
+  }
+}
+
+// ── Placas e zonas que entram na CA (com a conta aberta) ────
+.sheetEquipSlot--ca {
+  border-color: with-alpha($color-accent-line, 0.6);
+
+  .sheetEquipSlotCap {
+    color: $color-accent;
+  }
+}
+
+.sheetDollFigure [data-zone][data-ca='true'] {
+  stroke: with-alpha($color-accent-line, 0.75);
+  fill: with-alpha($color-accent-line, 0.1);
+}
+
+// ── Números calculados no leitor do espaço ──────────────────
+.sheetCalc {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: $spacing-2 $spacing-4;
+  padding: $spacing-3;
+  border: 1px solid with-alpha($color-accent-line, 0.3);
+  border-radius: $radius-md;
+  background: $surface;
+
+  &--one {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.sheetCalcCell {
+  display: grid;
+  gap: $spacing-1;
+  min-width: 0;
+}
+
+.sheetCalcCap {
+  @include caption($color-accent, $font-weight-semibold, 1.3, 0.12em);
+}
+
+.sheetCalcValue {
+  font-variant-numeric: tabular-nums;
+  @include mono-xl($color-text, $font-weight-bold, 1.2);
+}
+
+.sheetCalcNote {
+  grid-column: 1 / -1;
+  margin: 0;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.45);
+
+  b {
+    color: $color-text;
+  }
+
+  &--warn {
+    color: $color-warning;
+  }
+}
+
+.sheetCalcDisc {
+  @include disclosure;
+  padding: 0;
+}
+
+// ── Editor de CA (molde do editor da cópia) ─────────────────
+// `position: fixed` prende na moldura da ficha: o container `playerSheet`
+// contém o layout dos descendentes.
+.sheetAcScrim {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: $spacing-5;
+  background: $overlay;
+  backdrop-filter: blur($spacing-1);
+  @include fade-in(0.2s);
+
+  @include compact {
+    place-items: end stretch;
+    padding: 0;
+  }
+}
+
+.sheetAcEd {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 32.5rem);
+  max-height: 100%;
+  overflow-y: auto;
+  border: 1px solid with-alpha($color-accent-line, 0.25);
+  border-radius: $radius-lg;
+  background: $surface-float;
+  outline: none;
+  @include elevation(4);
+  @include slide-up(0.25s);
+
+  @include compact {
+    width: 100%;
+    max-height: 92%;
+    border-radius: $radius-xl $radius-xl 0 0;
+  }
+}
+
+.sheetAcHead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: $spacing-3;
+  align-items: center;
+  padding: $spacing-4 $spacing-3 $spacing-3 $spacing-5;
+  border-bottom: 1px solid $color-border;
+}
+
+.sheetAcKicker {
+  @include caption($color-text-subtle, $font-weight-semibold);
+}
+
+.sheetAcTitle {
+  @include cinzel-md($color-text, $font-weight-bold, 1.25);
+}
+
+.sheetAcClose {
+  display: grid;
+  place-items: center;
+  width: $spacing-8;
+  height: $spacing-8;
+  border: 1px solid transparent;
+  border-radius: $radius-md;
+  background: none;
+  cursor: pointer;
+  color: $color-text-muted;
+  @include focus-ring;
+
+  &:hover {
+    color: $color-accent;
+    border-color: $color-border-strong;
+    background: $accent-overlay-hover;
+  }
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+}
+
+.sheetAcBody {
+  display: grid;
+  gap: $spacing-4;
+  padding: $spacing-4 $spacing-5;
+
+  @include compact {
+    padding: $spacing-4;
+  }
+}
+
+.sheetAcNote {
+  @include callout($color-text, $info-border, $info-bg);
+
+  b {
+    color: $color-info;
+  }
+}
+
+.sheetAcField {
+  display: grid;
+  gap: $spacing-2;
+}
+
+.sheetAcLabel {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: $spacing-2;
+  @include caption($color-text-muted, $font-weight-semibold, 1.4);
+
+  small {
+    text-transform: none;
+    letter-spacing: 0;
+    @include main-xs($color-text-subtle, $font-weight-regular);
+  }
+}
+
+.sheetAcHelp {
+  @include main-xs($color-text-subtle, $font-weight-regular);
+}
+
+.sheetAcList {
+  display: grid;
+  gap: $spacing-2;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sheetAcRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: $spacing-2;
+  align-items: start;
+}
+
+.sheetAcStep {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid $color-border-control;
+  border-radius: $radius-md;
+  overflow: hidden;
+  background: $color-input-bg;
+}
+
+.sheetAcStepBtn {
+  display: grid;
+  place-items: center;
+  width: $spacing-8;
+  height: $spacing-9;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  @include main-md($color-text-muted, $font-weight-semibold, 1);
+  @include focus-ring;
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+
+  &:hover {
+    color: $color-accent;
+    background: $accent-overlay-hover;
+  }
+}
+
+.sheetAcStepValue {
+  display: grid;
+  place-items: center;
+  min-width: $spacing-10;
+  height: $spacing-9;
+  border-inline: 1px solid $color-border;
+  @include mono-sm($color-text, $font-weight-bold, 1, 0, center);
+}
+
+.sheetAcInput {
+  width: 100%;
+  min-width: 0;
+  height: $spacing-9;
+  padding: $spacing-2 $spacing-3;
+  border-radius: $radius-md;
+  @include field-input;
+  @include main-sm($color-text, $font-weight-regular);
+
+  &[aria-invalid='true'] {
+    border-color: $color-error;
+  }
+}
+
+.sheetAcErr {
+  grid-column: 2 / -1;
+  @include main-xs($color-error, $font-weight-regular);
+}
+
+.sheetAcDel {
+  display: grid;
+  place-items: center;
+  width: $spacing-9;
+  height: $spacing-9;
+  border: 1px solid transparent;
+  border-radius: $radius-md;
+  background: none;
+  cursor: pointer;
+  color: $color-text-muted;
+  @include focus-ring;
+
+  &:hover {
+    color: $color-error;
+    border-color: $error-border;
+    background: $error-bg;
+  }
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+}
+
+.sheetAcEmpty {
+  font-style: italic;
+  @include main-sm($color-text-subtle, $font-weight-regular);
+}
+
+.sheetAcFix {
+  display: grid;
+  gap: $spacing-3;
+  padding: $spacing-3;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  background: $surface;
+
+  &--on {
+    border-color: with-alpha($color-accent-line, 0.45);
+    background: $accent-overlay-hover;
+  }
+}
+
+.sheetAcSwitchText {
+  display: flex;
+  align-items: center;
+  gap: $spacing-3;
+  cursor: pointer;
+  @include main-sm($color-text, $font-weight-regular);
+
+  b {
+    font-weight: $font-weight-semibold;
+  }
+}
+
+.sheetAcSwitch {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: $spacing-9;
+  height: $spacing-5;
+  margin: 0;
+  border: 1px solid $color-border-control;
+  border-radius: $radius-full;
+  background: $surface;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+  @include focus-ring;
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: calc($spacing-1 / 2);
+    left: calc($spacing-1 / 2);
+    width: $spacing-4;
+    height: $spacing-4;
+    border-radius: $radius-full;
+    background: $color-text-muted;
+    transition:
+      transform 0.2s ease,
+      background-color 0.2s ease;
+  }
+
+  &:checked {
+    background: $color-accent-fill;
+    border-color: $color-accent-fill;
+
+    &::after {
+      transform: translateX($spacing-4);
+      background: $color-text-on-accent;
+    }
+  }
+}
+
+.sheetAcFixGrid {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: $spacing-2;
+  align-items: start;
+
+  > span {
+    display: grid;
+    gap: $spacing-1;
+    min-width: 0;
+  }
+
+  .sheetAcErr {
+    grid-column: auto;
+  }
+}
+
+.sheetAcPreview {
+  display: grid;
+  gap: $spacing-2;
+  padding: $spacing-3;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  background: $surface;
+}
+
+.sheetAcPreviewTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: $spacing-3;
+
+  b {
+    @include mono-3xl($color-accent, $font-weight-bold, 1);
+  }
+
+  s {
+    margin-right: $spacing-2;
+    color: $color-text-subtle;
+    @include mono-lg(inherit, $font-weight-bold, 1);
+  }
+}
+
+.sheetAcFoot {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-2;
+  padding: $spacing-3 $spacing-5;
+  border-top: 1px solid $color-border;
+  background: $surface-elevated;
+}
+
+.sheetAcGrow {
+  flex: 1;
+}
+
+.sheetAcBtn {
+  @include combat-btn;
+}
+
+// ── A CA no cabeçalho ───────────────────────────────────────
+.sheetStripCell--ca {
+  position: relative;
+}
+
+.sheetAcCell {
+  display: flex;
+  flex-direction: column;
+  align-items: inherit;
+  gap: $spacing-1;
+  width: 100%;
+  min-width: 0;
+  text-align: inherit;
+}
+
+.sheetAcCellTrigger {
+  display: flex;
+  flex-direction: column;
+  align-items: inherit;
+  gap: $spacing-1;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: $radius-md;
+  background: none;
+  cursor: pointer;
+  text-align: inherit;
+  color: inherit;
+  @include focus-ring;
+
+  &:hover,
+  &[aria-expanded='true'] {
+    background: $accent-overlay-hover;
+  }
+
+  &[aria-expanded='true'] {
+    box-shadow: inset 0 -2px 0 $color-accent-fill;
+  }
+}
+
+.sheetAcCellKey {
+  text-transform: uppercase;
+  @include caption($color-text-muted, $font-weight-semibold);
+}
+
+.sheetAcCellValue {
+  font-variant-numeric: tabular-nums;
+  @include mono-lg($color-text, $font-weight-bold, 1.3, 0, inherit);
+}
+
+.sheetAcCellChev {
+  display: inline-block;
+  margin-left: $spacing-2;
+  color: $color-text-subtle;
+  vertical-align: middle;
+
+  svg {
+    width: $spacing-3;
+    height: $spacing-3;
+  }
+}
+
+.sheetAcCellNote {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.5, 0, inherit);
+
+  &--warn {
+    color: $color-warning;
+  }
+
+  &--info {
+    color: $color-info;
+  }
+}
+
+.sheetAcPop {
+  position: absolute;
+  z-index: 25;
+  top: calc(100% + $spacing-2);
+  left: 0;
+  display: grid;
+  gap: $spacing-3;
+  width: 25rem;
+  max-width: calc(100cqw - #{$spacing-8});
+  padding: $spacing-4;
+  border: 1px solid with-alpha($color-accent-line, 0.3);
+  border-radius: $radius-lg;
+  background: $surface-float;
+  text-align: left;
+  outline: none;
+  @include elevation(4);
+  @include slide-up(0.1s);
+
+  &:focus-visible {
+    outline: 2px solid with-alpha($color-focus, 0.6);
+    outline-offset: 2px;
+  }
+}
+
+.sheetAcPopHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: $spacing-2;
+}
+
+.sheetAcPopTitle {
+  @include cinzel-sm($color-accent, $font-weight-bold, 1.2, 0.05em);
+}
+
+.sheetAcPopClose {
+  display: grid;
+  place-items: center;
+  width: $spacing-7;
+  height: $spacing-7;
+  border: 1px solid transparent;
+  border-radius: $radius-md;
+  background: none;
+  cursor: pointer;
+  color: $color-text-muted;
+  @include focus-ring;
+
+  &:hover {
+    color: $color-accent;
+    border-color: $color-border-strong;
+    background: $accent-overlay-hover;
+  }
+
+  svg {
+    width: $spacing-3;
+    height: $spacing-3;
+  }
+}
+
+.sheetAcPopFoot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: $spacing-2;
+  padding-top: $spacing-2;
+  border-top: 1px solid $color-border;
+  @include main-xs($color-text-subtle, $font-weight-regular);
+}
+
+.sheetAcPopBtn {
+  @include combat-btn;
+  @include btn-ghost;
+}
+
+@include compact {
+  .sheetAcPop {
+    left: 0;
+    width: calc(100cqw - #{$spacing-8});
+  }
+}

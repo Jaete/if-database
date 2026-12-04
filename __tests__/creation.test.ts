@@ -11,6 +11,7 @@ import {
   SKILL_NAMES,
   checkBase,
   creationIssues,
+  checkLevel1Picks,
   level1Hp,
   parseGilFormula,
   parseSavingThrows,
@@ -645,6 +646,128 @@ test('speed: the subrace text wins; the mestiço uses its own text', () => {
   };
   assert.deepEqual(raceSpeed(mest), { walk: 9 });
   assert.deepEqual(raceSpeed(race('lapinara')), {});
+});
+
+// ── Escolhas do nível 1: característica com `choice` e concessão `oneOf` ──
+const armeiro = {
+  feature: 'armeiro',
+  name: 'Armeiro',
+  description: '',
+  label: 'Arma inicial',
+  options: ['Pistola de aprendiz', 'Rifle de aprendiz'],
+  freeText: false,
+};
+const estilo = {
+  id: 'feature:atirador:estilo-do-atirador#g1',
+  origin: 'Estilo do Atirador',
+  need: 1,
+  ignorePrerequisites: true,
+  treatAs: true,
+  options: [
+    { name: 'Mão Firme', description: '', ok: true, missing: [] },
+    {
+      name: 'Fora do Catálogo',
+      description: '',
+      offCatalog: true,
+      ok: true,
+      missing: [],
+    },
+    { name: 'Travado', description: '', ok: false, missing: ['nível 3'] },
+  ],
+};
+const picksKlass = { featurePicks: [armeiro], grantPicks: [estilo] };
+
+test('level 1 picks: closed list refuses a value outside it', () => {
+  const ok = checkLevel1Picks(
+    picksKlass,
+    [{ feature: 'armeiro', value: ' Rifle de aprendiz ' }],
+    []
+  );
+  assert.ok(ok.ok);
+  assert.deepEqual(ok.featurePicks, [
+    { feature: 'armeiro', value: 'Rifle de aprendiz' },
+  ]);
+  assert.equal(
+    checkLevel1Picks(picksKlass, [{ feature: 'armeiro', value: 'Arco' }], [])
+      .ok,
+    false
+  );
+  assert.equal(
+    checkLevel1Picks(picksKlass, [{ feature: 'outra', value: 'x' }], []).ok,
+    false
+  );
+});
+
+test('level 1 picks: freeText accepts written text up to the limit', () => {
+  const free = { featurePicks: [{ ...armeiro, freeText: true }] };
+  const send = (value: string) =>
+    checkLevel1Picks(free, [{ feature: 'armeiro', value }], []).ok;
+  assert.ok(send('Rifle de aprendiz'));
+  assert.ok(send('Arma de caçador'));
+  assert.equal(send('   '), false);
+  assert.equal(send('x'.repeat(500)), false);
+});
+
+test('level 1 picks: grant honours options, repeats, need and locks', () => {
+  const pick = (name: string, staff = false, n = 1) =>
+    checkLevel1Picks(
+      picksKlass,
+      [],
+      Array.from({ length: n }, () => ({ grant: estilo.id, name })),
+      staff
+    );
+  assert.ok(pick('Mão Firme').ok);
+  assert.ok(pick('Fora do Catálogo').ok);
+  assert.equal(pick('Inexistente').ok, false);
+  assert.equal(pick('Mão Firme', false, 2).ok, false);
+  assert.equal(pick('Travado').ok, false);
+  assert.ok(pick('Travado', true).ok);
+  assert.equal(
+    checkLevel1Picks(picksKlass, [], [{ grant: 'x#g1', name: 'Mão Firme' }]).ok,
+    false
+  );
+});
+
+test('level 1 picks: required to submit, from the same options', () => {
+  const base = {
+    name: 'Ana',
+    race: race('centauros'),
+    klass: {
+      skills: { n: 0, list: [] },
+      featureChoiceCount: 0,
+      ...picksKlass,
+      cantripsKnown: 0,
+      preparedLimit: 0,
+      caster: false,
+    },
+    base: {},
+    racialPicks: [],
+    featureChoices: [],
+    skills: [],
+    cantrips: 0,
+    prepared: 0,
+    soft: {},
+  };
+  const messages = (extra: object) =>
+    creationIssues({ ...base, ...extra })
+      .filter((i) => i.step === 'nivel1')
+      .map((i) => i.message);
+  assert.equal(messages({}).length, 2);
+  assert.equal(
+    messages({
+      featurePicks: [{ feature: 'armeiro', value: 'Rifle de aprendiz' }],
+      grantPicks: [{ grant: estilo.id, name: 'Mão Firme' }],
+    }).length,
+    0
+  );
+  // Uma resposta que a lista não tem não conta.
+  assert.equal(
+    messages({
+      featurePicks: [{ feature: 'armeiro', value: 'Arco' }],
+      grantPicks: [{ grant: estilo.id, name: 'Inexistente' }],
+    }).length,
+    2
+  );
 });
 
 console.log(`\n${passed} ok`);

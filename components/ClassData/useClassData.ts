@@ -22,6 +22,13 @@ import {
   parseSlotCell,
 } from '@/db/l10n/classes';
 
+function orTalentOf(raw?: string): 'class' | 'any' | undefined {
+  const v = (raw ?? '').trim().toLowerCase();
+  if (['classe', 'class'].includes(v)) return 'class';
+  if (['qualquer', 'any'].includes(v)) return 'any';
+  return undefined;
+}
+
 /** Os campos de lista de escolha do modal; vazio = sem correção. */
 function catalogPickFields(values: Record<string, string>) {
   const raw = (values.pickable ?? '').trim().toLowerCase();
@@ -44,6 +51,8 @@ function catalogPickFields(values: Record<string, string>) {
     pickLevels: levels.length > 0 ? levels : undefined,
     picksPerLevel: per > 1 ? per : undefined,
     requiresArchetype: values.requiresArchetype?.trim() || undefined,
+    requiresFeature: values.requiresFeature?.trim() || undefined,
+    orTalent: orTalentOf(values.orTalent),
     freeTextLabel: values.freeTextLabel?.trim() || undefined,
   };
 }
@@ -417,6 +426,10 @@ export function useClassData(initial: ICharacterClass) {
           values.spell === undefined
             ? current?.spell
             : values.spell.trim() || undefined,
+        requirement:
+          values.requirement === undefined
+            ? current?.requirement
+            : values.requirement.trim() || undefined,
       };
       if (itemIndex < 0) items.push(next);
       else items[itemIndex] = next;

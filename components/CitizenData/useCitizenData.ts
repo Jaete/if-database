@@ -1,4 +1,5 @@
 import type ICitizen from '@/db/citizens/citizen.d';
+import { copyLabel, readInventory, readSlot } from '@/lib/sheetItems';
 
 export const useCitizenData = (citizen: ICitizen) => {
   const hasPlayerStats = !!citizen.playerStats;
@@ -20,7 +21,8 @@ export const useCitizenData = (citizen: ICitizen) => {
     citizen.equipment?.accessory1 ||
     citizen.equipment?.accessory2 ||
     citizen.equipment?.gil !== undefined ||
-    citizen.equipment?.backpack?.length;
+    citizen.equipment?.backpack?.length ||
+    readInventory(citizen.equipment?.inventory).length > 0;
   const hasSpellcasting = !!citizen.playerSpellcasting;
   const hasDefenses =
     !!citizen.defenses?.resistances?.length ||
@@ -39,8 +41,11 @@ export const useCitizenData = (citizen: ICitizen) => {
     (sl) => sl.slotsTotal > 0
   );
 
-  const formatEquipmentSlot = (slot?: string | { name?: string }) =>
-    typeof slot === 'string' ? slot : slot?.name;
+  const formatEquipmentSlot = (slot?: unknown) => {
+    const read = readSlot(slot);
+    if (read.kind === 'copy') return copyLabel(read.copy);
+    return read.kind === 'legacy' ? read.name : undefined;
+  };
 
   return {
     hasPlayerStats,
@@ -57,5 +62,8 @@ export const useCitizenData = (citizen: ICitizen) => {
     hasCantrips,
     hasSpellSlots,
     formatEquipmentSlot,
+    inventoryLines: readInventory(citizen.equipment?.inventory).map(
+      (line) => `${copyLabel(line)} ×${line.qty}`
+    ),
   };
 };

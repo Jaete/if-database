@@ -4,6 +4,7 @@ import type {
   ITalent,
 } from '../db/classes/class.d';
 import type { ITalentSlots } from '../db/citizens/citizen.d';
+import { archetypePickOf } from '../db/l10n/classes';
 
 /**
  * Os marcos de talento de uma classe.
@@ -24,9 +25,12 @@ import type { ITalentSlots } from '../db/citizens/citizen.d';
  *     subsequentes…"); a tabela só traz o primeiro nível. Sem texto legível,
  *     valem os níveis da tabela. `talentLevels` na classe vence os dois.
  *
- * Uma concessão com mais de uma opção em que o talento é UMA delas ("Habilidade
- * de Arquétipo ou Talento", "Talento de Ladrão ou Evasão") é escolha do jogador
- * contra outra coisa, e a ficha não sabe o que ele pegou: não vira vaga.
+ * Uma concessão com mais de uma opção em que o talento é UMA delas ("Talento
+ * de Ladrão ou Evasão") é escolha do jogador contra outra coisa, e a ficha não
+ * sabe o que ele pegou: não vira vaga. A exceção é "Habilidade de Arquétipo ou
+ * Talento": o jogador escolhe o ramo, a ficha o grava em `archetypeOrTalent` e
+ * a vaga sai em `branch` (a decisão de abrir arquétipo ou talento fica com
+ * quem lê o ramo gravado).
  */
 
 const MAX_LEVEL = 20;
@@ -39,6 +43,43 @@ const ATTRIBUTE = /atributo/i;
 
 /** "Talentos de Necromancia", "Talento de canção", "Talentos" — mas não "Talento". */
 const CLASS_TALENT_GRANT = /^talentos(\s|$)|^talento\s+(de|do|da|dos|das)\s/i;
+
+type ClassGrant = NonNullable<IClassLevel['grants']>[number];
+
+/**
+ * A concessão é "Habilidade de Arquétipo OU Talento"? Exatamente duas opções:
+ * uma habilidade de arquétipo pura e um talento (que não seja de atributo).
+ * `talentScope` é 'class' quando a opção de talento diz "Talento do ladrão".
+ */
+export function archetypeBranchOf(
+  grant: ClassGrant
+): { talentScope: 'any' | 'class' } | null {
+  if (grant.options.length !== 2) return null;
+  const [a, b] = grant.options;
+  const isFeature = (name: string) => {
+    const pick = archetypePickOf(name);
+    return pick?.kind === 'archetypeFeature' && !pick.rest;
+  };
+  const talent = isFeature(a.name) ? b : isFeature(b.name) ? a : null;
+  if (!talent) return null;
+  const name = talent.name.trim();
+  if (!TALENT.test(name) || ATTRIBUTE.test(name)) return null;
+  return { talentScope: CLASS_TALENT_GRANT.test(name) ? 'class' : 'any' };
+}
+
+/** Os níveis (e o escopo do talento) das vagas de ramo da tabela. */
+export function archetypeBranchesOf(
+  levels: IClassLevel[] | undefined
+): { level: number; scope: 'any' | 'class' }[] {
+  const out: { level: number; scope: 'any' | 'class' }[] = [];
+  for (const row of TABLE_ROWS(levels)) {
+    for (const grant of row.grants ?? []) {
+      const branch = archetypeBranchOf(grant);
+      if (branch) out.push({ level: row.level, scope: branch.talentScope });
+    }
+  }
+  return out;
+}
 
 /** Uma opção que é só "Talento"/"um Talento", sem dizer de quê: vaga geral. */
 const PLAIN_TALENT = /^(um\s+)?talento\.?$/i;
@@ -130,6 +171,8 @@ export interface ITalentSchedule {
   classOnly: number[];
   /** De onde saíram os níveis da classe: útil na conferência e no relatório. */
   source: 'override' | 'text' | 'table' | 'none';
+  /** Vagas "Habilidade de Arquétipo ou Talento". */
+  branch: { level: number; scope: 'any' | 'class' }[];
 }
 
 const TABLE_ROWS = (levels: IClassLevel[] | undefined) =>
@@ -141,7 +184,10 @@ function generalLevels(rows: IClassLevel[]): number[] {
   for (const row of rows) {
     // O marco geral pode vir da coluna de atributos ou, quando a tabela não a
     // tem (Monge), da célula de características: "+2 em Atributo | Talento".
-    const fromColumn = TALENT.test(row.abilityScoreIncrease ?? '');
+    // A coluna só vale se for de atributos: o L19 do dançarino traz ali um
+    // "arquétipo ou talento" que não é marco de atributos.
+    const asi = row.abilityScoreIncrease ?? '';
+    const fromColumn = TALENT.test(asi) && ATTRIBUTE.test(asi);
     const fromGrants = (row.grants ?? []).some(
       (grant) =>
         grant.options.length > 1 &&
@@ -181,6 +227,7 @@ export function talentScheduleOf(klass: ClassForSlots): ITalentSchedule {
   const rows = TABLE_ROWS(klass.levels);
   const general = generalLevels(rows);
   const hasList = (klass.talents ?? []).length > 0;
+  const branch = archetypeBranchesOf(klass.levels);
 
   const override = (klass.talentLevels ?? []).filter(
     (n) => Number.isInteger(n) && n >= 1 && n <= MAX_LEVEL
@@ -190,11 +237,12 @@ export function talentScheduleOf(klass: ClassForSlots): ITalentSchedule {
       general,
       classOnly: [...override].sort((a, b) => a - b),
       source: 'override',
+      branch,
     };
   }
 
   // Uma classe sem lista de talentos não tem o que oferecer numa vaga só dela.
-  if (!hasList) return { general, classOnly: [], source: 'none' };
+  if (!hasList) return { general, classOnly: [], source: 'none', branch };
 
   const feature = classTalentFeature(klass.features);
   const tableLevels = classLevelsFromTable(rows);
@@ -204,21 +252,22 @@ export function talentScheduleOf(klass: ClassForSlots): ITalentSchedule {
       feature.level ?? tableLevels[0]
     );
     if (fromText && fromText.length > 0) {
-      return { general, classOnly: fromText, source: 'text' };
+      return { general, classOnly: fromText, source: 'text', branch };
     }
   }
   return {
     general,
     classOnly: tableLevels,
     source: tableLevels.length > 0 ? 'table' : 'none',
+    branch,
   };
 }
 
 export function talentSlotsOf(
   klass: ClassForSlots
-): Pick<ITalentSlots, 'general' | 'classOnly'> {
-  const { general, classOnly } = talentScheduleOf(klass);
-  return { general, classOnly };
+): Pick<ITalentSlots, 'general' | 'classOnly' | 'branch'> {
+  const { general, classOnly, branch } = talentScheduleOf(klass);
+  return { general, classOnly, branch };
 }
 
 /**

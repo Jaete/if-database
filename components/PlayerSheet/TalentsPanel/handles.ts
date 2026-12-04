@@ -39,6 +39,7 @@ const TalentsPanelHandles = [
   'sheetTalentOpenLabel',
   'sheetTalentNodeBtn',
   'sheetTalentPending',
+  'sheetGrantMore',
 ] as const;
 
 export default TalentsPanelHandles;

@@ -1,0 +1,55 @@
+@use '../../styles/globals' as *;
+
+.itemImage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-4;
+}
+
+.itemImageThumb {
+  flex: none;
+  border-radius: $radius-md;
+  border: 1px solid $color-border-strong;
+  background: $surface-raised center 40% / cover no-repeat;
+
+  &--square {
+    width: $spacing-18;
+    height: $spacing-18;
+  }
+
+  // Banner da categoria: retrato 2:3.
+  &--portrait {
+    width: $spacing-18;
+    height: calc(#{$spacing-18} * 1.5);
+  }
+}
+
+.itemImageBody {
+  display: grid;
+  gap: $spacing-2;
+  min-width: 0;
+  flex: 1 1 14rem;
+}
+
+.itemImageBody input[type='text'] {
+  width: 100%;
+  padding: $spacing-2 $spacing-3;
+  border-radius: $radius-md;
+  @include field-input;
+  @include main-sm($color-text, $font-weight-regular, 1.4);
+}
+
+.itemImageActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2;
+}
+
+.itemImageHint {
+  @include main-xs($color-text-subtle, $font-weight-regular, 1.4);
+}
+
+.itemImageError {
+  @include main-xs($color-error, $font-weight-regular, 1.4);
+}

@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import type { IEventView } from '@/services/levelUp.service';
 import type { ILevelPlan, ISealChoices } from '@/lib/levelUp';
 import type { IPublicPlayer } from '@/db/players/publicFields';
+import type { IPickAnswers } from '@/services/pendingPicks.service';
 
 /**
  * A subida de nível e a XP da ficha: quem vê o quê, o histórico, e a tela que
@@ -67,6 +68,12 @@ export interface ILevelUp {
   seal: (choices: ISealChoices, reason?: string) => Promise<boolean>;
   reopen: (level: number, reason: string) => Promise<boolean>;
   markSeen: (section: string) => void;
+  /**
+   * O dono responde escolhas pendentes e elas são gravadas na hora. Devolve a
+   * mensagem de erro do servidor, ou `null` se deu certo. Não mexe em `busy` nem
+   * em `error`: esses são da subida de nível.
+   */
+  answerPicks: (answers: IPickAnswers) => Promise<string | null>;
   clearError: () => void;
   player: IPublicPlayer;
 }
@@ -94,6 +101,7 @@ const LevelUpContext = createContext<ILevelUp>({
   seal: async () => false,
   reopen: async () => false,
   markSeen: () => {},
+  answerPicks: async () => 'Indisponível.',
   clearError: () => {},
   player: {} as IPublicPlayer,
 });

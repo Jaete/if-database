@@ -12,9 +12,19 @@ interface IProps {
   value: string;
   onChange: (next: string) => void;
   /** Forma da miniatura: retrato 3:4 (classes) ou paisagem 16:9 (magias). */
-  aspect?: 'portrait' | 'landscape';
+  aspect?: 'portrait' | 'landscape' | 'square' | 'wide';
   /** Dica sob o campo. */
   hint?: string;
+  /**
+   * `false` esconde o campo de URL: só o envio de arquivo preenche o valor, e
+   * a miniatura aceita também as artes do próprio app (caminhos com `/`).
+   */
+  allowExternal?: boolean;
+  /** Rota que recebe o arquivo. */
+  uploadUrl?: string;
+  /** Id do botão de envio (alvo de foco e de rótulo). */
+  id?: string;
+  describedBy?: string;
 }
 
 const isUrl = (value: string) => isImageUrl(value.trim());
@@ -22,14 +32,29 @@ const isUrl = (value: string) => isImageUrl(value.trim());
 const PLACEHOLDERS = {
   portrait: 'https://… (retrato vertical, ~3:4)',
   landscape: 'https://… (paisagem, ~16:9)',
+  square: 'https://… (quadrada, 1:1)',
+  wide: 'https://… (faixa larga, ~12:5)',
 } as const;
+
+// Nome mostrado no lugar do campo de URL quando só o envio é aceito.
+const fileName = (value: string) =>
+  isUploadedImageUrl(value) ? 'Imagem enviada' : value.split('/').pop() || '';
 
 /**
  * A URL de uma arte, com uma miniatura do que ela carrega. Aceita colar um
  * link, escolher um arquivo ou soltá-lo no campo: o arquivo vai para o app e a
  * URL devolvida preenche o valor.
  */
-const ImageField = ({ value, onChange, aspect = 'portrait', hint }: IProps) => {
+const ImageField = ({
+  value,
+  onChange,
+  aspect = 'portrait',
+  hint,
+  allowExternal = true,
+  uploadUrl,
+  id,
+  describedBy,
+}: IProps) => {
   const handles = useCssHandles(ImageFieldHandles);
   const prompt = useCssHandles(PromptModalHandles);
   const {
@@ -40,7 +65,8 @@ const ImageField = ({ value, onChange, aspect = 'portrait', hint }: IProps) => {
     dragging,
     uploading,
     error,
-  } = useImageField(onChange);
+  } = useImageField(onChange, uploadUrl);
+  const shown = allowExternal ? isUrl(value) : value.trim().startsWith('/');
 
   return (
     <>
@@ -56,28 +82,38 @@ const ImageField = ({ value, onChange, aspect = 'portrait', hint }: IProps) => {
             aspect
           )}`}
           style={
-            isUrl(value)
+            shown
               ? { backgroundImage: `url(${JSON.stringify(value.trim())})` }
               : undefined
           }
           aria-hidden="true"
         />
         <span className={handles.imageBody}>
-          <input
-            className={prompt.promptInput}
-            type="text"
-            inputMode="url"
-            value={value}
-            placeholder={PLACEHOLDERS[aspect]}
-            aria-label="Imagem (URL)"
-            onChange={(event) => onChange(event.target.value)}
-            // O Escape é do modal e as setas não devem vazar para a página atrás.
-            onKeyDown={(event) => event.stopPropagation()}
-          />
+          {allowExternal ? (
+            <input
+              className={prompt.promptInput}
+              type="text"
+              inputMode="url"
+              value={value}
+              placeholder={PLACEHOLDERS[aspect]}
+              aria-label="Imagem (URL)"
+              onChange={(event) => onChange(event.target.value)}
+              // O Escape é do modal e as setas não devem vazar para a página atrás.
+              onKeyDown={(event) => event.stopPropagation()}
+            />
+          ) : (
+            shown && (
+              <span className={handles.imageName}>
+                {fileName(value.trim())}
+              </span>
+            )
+          )}
           <span className={handles.imageActions}>
             <button
               type="button"
+              id={id}
               className={handles.imageUpload}
+              aria-describedby={describedBy}
               disabled={uploading}
               onClick={openPicker}
             >
@@ -90,13 +126,13 @@ const ImageField = ({ value, onChange, aspect = 'portrait', hint }: IProps) => {
               />
               {uploading
                 ? 'Enviando…'
-                : isUrl(value)
+                : shown
                   ? 'Substituir imagem'
                   : 'Enviar imagem'}
             </button>
             <span className={handles.imageHint}>ou solte um arquivo aqui</span>
           </span>
-          {isUploadedImageUrl(value.trim()) && (
+          {allowExternal && isUploadedImageUrl(value.trim()) && (
             <span className={handles.imageHint}>
               A imagem atual é substituída ao salvar.
             </span>

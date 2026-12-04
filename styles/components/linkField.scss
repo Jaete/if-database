@@ -1,0 +1,90 @@
+@use '../../styles/globals' as *;
+
+.linkFieldBox {
+  @include field-input;
+  display: flex;
+  align-items: stretch;
+  border-radius: $radius-md;
+
+  // O foco e o erro vão para a caixa; o campo de dentro fica sem moldura.
+  &:focus-within {
+    @include premium-input-focus;
+  }
+
+  &--invalid {
+    border-color: $color-error;
+  }
+}
+
+.linkFieldInput {
+  @include main-md($color-text, $font-weight-regular, 1.5);
+  flex: 1;
+  min-width: 0;
+  min-height: $spacing-11;
+  padding: $spacing-2 $spacing-3;
+  border: 0;
+  border-radius: $radius-md;
+  background: transparent;
+
+  &::placeholder {
+    color: $color-placeholder;
+    opacity: 1;
+  }
+
+  &:focus {
+    outline: none;
+  }
+}
+
+.linkFieldKind {
+  @include main-xs($color-text-muted, $font-weight-regular, 1.3);
+  display: flex;
+  align-items: center;
+  gap: $spacing-1;
+  padding: 0 $spacing-3;
+  border-left: 1px solid $color-border;
+  white-space: nowrap;
+
+  svg {
+    width: $spacing-3;
+    height: $spacing-3;
+  }
+
+  &--invalid {
+    color: $color-error;
+  }
+
+  @include mobile {
+    // Só o ícone: o texto do tipo não cabe ao lado do campo.
+    font-size: 0;
+
+    svg {
+      width: $spacing-4;
+      height: $spacing-4;
+    }
+  }
+}
+
+.linkFieldUnset {
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+  display: flex;
+  align-items: center;
+  gap: $spacing-2;
+  margin-top: $spacing-2;
+  cursor: pointer;
+}
+
+.linkFieldUnsetBox {
+  flex: none;
+  width: $spacing-4;
+  height: $spacing-4;
+  margin: 0;
+  accent-color: $color-accent-fill;
+  cursor: pointer;
+  @include focus-ring;
+}
+
+.linkFieldInput:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}

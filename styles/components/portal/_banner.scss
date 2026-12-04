@@ -1,0 +1,189 @@
+@use 'palette' as *;
+@use 'config/mixins' as *;
+
+.portalBanner {
+  background:
+    $portal-banner-shade,
+    $portal-night var(--portal-hero) center 44% / cover no-repeat;
+
+  @include dark {
+    background:
+      $portal-banner-shade-dark,
+      $portal-dark-bg var(--portal-hero) center 44% / cover no-repeat;
+  }
+
+  // After the dark block on purpose: it only moves the image on mobile.
+  @include portal-below($portal-bp-sm) {
+    background-position:
+      center,
+      center,
+      60% 44%;
+  }
+}
+
+.portalHero {
+  min-height: 348px;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  color: $portal-hero-text;
+
+  // Corner brackets
+  &::after {
+    position: absolute;
+    inset: 7px 8px 0;
+    z-index: -1;
+    pointer-events: none;
+    content: '';
+    background:
+      linear-gradient($portal-hero-bracket, $portal-hero-bracket) left top /
+        23px 1px no-repeat,
+      linear-gradient($portal-hero-bracket, $portal-hero-bracket) left top / 1px
+        23px no-repeat,
+      linear-gradient($portal-hero-bracket, $portal-hero-bracket) right top /
+        23px 1px no-repeat,
+      linear-gradient($portal-hero-bracket, $portal-hero-bracket) right top /
+        1px 23px no-repeat;
+  }
+
+  @include portal-below($portal-bp-sm) {
+    min-height: 280px;
+  }
+}
+
+.portalHeroInner {
+  padding: 20px 16px 32px;
+  text-shadow: 0 2px 12px $portal-hero-shadow;
+}
+
+.portalHeroLogo {
+  display: block;
+  width: clamp(220px, 48vw, 330px);
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+  filter: drop-shadow(0 3px 6px $portal-hero-logo-shadow);
+}
+
+.portalHeroLabel {
+  font-size: 0.73rem;
+  font-weight: 760;
+  letter-spacing: 0.18em;
+  color: $portal-hero-label;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  margin: 12px 0 9px;
+
+  &::before,
+  &::after {
+    content: '';
+    width: 25px;
+    height: 1px;
+    background: currentColor;
+    opacity: 0.7;
+  }
+}
+
+.portalHeroText {
+  font-size: 0.97rem;
+  margin: 0;
+}
+
+.portalJourney {
+  color: $portal-journey-text;
+  padding: 0 0 22px;
+  border-bottom: 1px solid $portal-journey-border;
+
+  @include dark {
+    border-bottom-color: transparent;
+  }
+}
+
+// No Guide under the hero: the banner closes with a brass line instead.
+.portalBanner--plain .portalHero {
+  padding-bottom: 22px;
+  border-bottom: 1px solid $portal-journey-border;
+
+  @include dark {
+    border-bottom-color: $portal-hero-close-dark;
+  }
+}
+
+// Centered title with side rules, shared by "Comece sua jornada" and "Destaques do mundo".
+.portalCenterTitle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+  text-align: center;
+  font-size: clamp(1.65rem, 3vw, 2.25rem);
+  line-height: 1;
+  margin: 0 0 15px;
+  letter-spacing: -0.03em;
+
+  &::before,
+  &::after {
+    content: '';
+    height: 1px;
+    width: clamp(15px, 11%, 110px);
+    background: currentColor;
+    opacity: 0.28;
+  }
+}
+
+.portalCenterTitleText {
+  display: inline-block;
+  padding: 7px 27px 8px;
+  background: $portal-forest;
+  color: $portal-chip-text;
+  border-block: 1px solid $portal-brass;
+  clip-path: polygon(
+    9px 0,
+    calc(100% - 9px) 0,
+    100% 50%,
+    calc(100% - 9px) 100%,
+    9px 100%,
+    0 50%
+  );
+
+  @include portal-below($portal-bp-sm) {
+    padding-inline: 15px;
+  }
+}
+
+.portalCenterTitle--journey {
+  margin-top: -16px;
+  position: relative;
+  z-index: 1;
+  color: $portal-journey-title;
+
+  @include portal-below($portal-bp-sm) {
+    margin-top: -13px;
+  }
+
+  .portalCenterTitleText {
+    background: $portal-chip-journey-bg;
+    color: $portal-chip-journey-text;
+
+    @include dark {
+      background: $portal-chip-journey-bg-dark;
+      color: $portal-chip-journey-text-dark;
+    }
+  }
+}
+
+.portalCenterTitle--world {
+  &::before,
+  &::after {
+    background: $portal-world-rule;
+    opacity: 0.55;
+
+    @include dark {
+      background: $portal-world-rule-dark;
+    }
+  }
+}

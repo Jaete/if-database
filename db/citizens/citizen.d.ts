@@ -1,5 +1,16 @@
-import ICreature from '../creatures/creatures';
-import { IItem } from '../items/item.d';
+import ICreature, { type ICombat } from '../creatures/creatures';
+import type { IAcClassRule } from '../../lib/armorClassRules';
+import type { IAcAdjustment } from '../../lib/combatMath';
+import type { IGrantedTalent, IPendingGrant } from '../../lib/grantedTalents';
+import type { IPendingFeaturePick } from '../../lib/pendingPicks';
+import type {
+  IInventoryLine,
+  ILegacyItem,
+  ISlotCopy,
+} from '../../lib/sheetItems';
+// Um espaço do equipamento: a cópia de um item do catálogo (ficha nova) ou o
+// texto cru / { name, description } das fichas antigas (ver lib/sheetItems.ts).
+type IItem = ISlotCopy | ILegacyItem;
 
 // ============================================================
 // Atributos com Breakdown (Valor / +Raça / +Classe / Total / Mod)
@@ -149,7 +160,10 @@ export interface IEquipment {
   accessory1?: IItem;
   accessory2?: IItem;
   gil?: number;
+  // O texto antigo da mochila; na tela é "Anotações".
   backpack?: string;
+  // O inventário de itens do catálogo (só fichas de jogador).
+  inventory?: IInventoryLine[];
 }
 
 // ============================================================
@@ -213,6 +227,19 @@ export interface ICitizenArchetype {
   pickLevel?: number;
   /** Quantas habilidades de arquétipo o nível atual já concede. */
   featureSlots?: number;
+  /** Quantas vagas de habilidade são fixas (concessão de opção única). */
+  fixedSlots?: number;
+  /**
+   * Vagas "Habilidade de Arquétipo ou Talento" até o nível da ficha, com o
+   * ramo gravado (`undefined` = a decidir). Derivado.
+   */
+  branchLevels?: { level: number; use?: 'archetype' | 'talent' }[];
+}
+
+/** O ramo escolhido numa vaga "Habilidade de Arquétipo ou Talento". */
+export interface IArchetypeBranch {
+  level: number;
+  use: 'archetype' | 'talent';
 }
 
 /** Uma habilidade racial apontada pela origem, sem copiar o texto. */
@@ -308,9 +335,11 @@ export interface ICitizenTalent {
   level: number;
   /**
    * De onde vem, quando não é a tabela da classe: `race` = concedido pela raça
-   * na criação. Não ocupa vaga de marco nem conta como "acima do limite".
+   * na criação; `list` = escolhido numa lista de classe (ex.: Arcanas
+   * Cavalheirescas). Nenhum ocupa vaga de marco nem conta como "acima do
+   * limite".
    */
-  source?: 'race';
+  source?: 'race' | 'list';
   /** Cópia do nome, para a ficha ler sem catálogo se o talento sumir dele. */
   name: string;
 
@@ -342,6 +371,8 @@ export interface ITalentMilestone {
 export interface ITalentSlots {
   general: number[];
   classOnly: number[];
+  /** Vagas "Habilidade de Arquétipo ou Talento"; `scope` diz de onde sai o talento. */
+  branch?: { level: number; scope: 'any' | 'class' }[];
   className?: string;
 }
 
@@ -349,7 +380,18 @@ export interface ITalentSlots {
 // Interface Principal — ICitizen
 // ============================================================
 
+/** O que a staff põe na conta da CA (lib/combatMath.ts). */
+export interface ICitizenCombat extends ICombat {
+  /** Ajustes da staff somados à CA calculada; o motivo é público. */
+  acAdjustments?: IAcAdjustment[];
+  /** CA fixada pela staff: vence o cálculo. */
+  acOverride?: IAcAdjustment | null;
+  /** A staff confirmou "usar o cálculo": some o aviso "a ficha dizia N". */
+  acLegacyAck?: boolean;
+}
+
 export default interface ICitizen extends ICreature {
+  combat?: ICitizenCombat;
   // ── Identidade ──
   race: string;
   gender: string;
@@ -407,13 +449,38 @@ export default interface ICitizen extends ICreature {
   /** Derivado na leitura a partir da tabela da classe; nunca gravado. */
   talentSlots?: ITalentSlots;
   /**
+   * Talentos concedidos por classe, características, arquétipo, listas e raça.
+   * Derivado na leitura (`lib/grantedTalents.ts`); nunca gravado, fora de
+   * `talents` e das vagas.
+   */
+  grantedTalents?: IGrantedTalent[];
+  /** Concessões sem resposta ainda (lista, categoria, texto livre). Derivado. */
+  pendingGrants?: IPendingGrant[];
+  /** Características com escolha já ganhas e sem resposta. Derivado; nunca gravado. */
+  pendingFeaturePicks?: IPendingFeaturePick[];
+  /**
    * O que foi feito com cada marco geral. Gravado: a ficha não tem como saber
    * se um "+2 em um atributo ou um Talento" foi para atributos ou talento.
    */
   talentMilestones?: ITalentMilestone[];
+  /**
+   * Gravado: a ficha não sabe para qual ramo foi a vaga "Habilidade de
+   * Arquétipo ou Talento". Sem registro = a decidir.
+   */
+  archetypeOrTalent?: IArchetypeBranch[];
 
   // ── Equipamento (slots + mochila + moedas) ──
   equipment?: IEquipment;
+  /**
+   * Derivado na leitura: os `itemId` de cópias da ficha que já não estão no
+   * catálogo (a cópia continua completa; é só a marca "fora do catálogo").
+   */
+  itemsGone?: string[];
+  /**
+   * Derivado na leitura: as regras de CA da classe (e do arquétipo) no nível
+   * da ficha. Fica no topo, nunca em `combat`, que o cliente reenvia inteiro.
+   */
+  acRules?: IAcClassRule[];
 
   // ── Aparência e História ──
   appearance?: string;

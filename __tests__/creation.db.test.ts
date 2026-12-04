@@ -46,6 +46,7 @@ async function main() {
   const { default: Player } = await import('../db/players/players');
   const { default: Cls } = await import('../db/classes/classes');
   const { default: Race } = await import('../db/races/races');
+  const { default: TalentTemp } = await import('../db/talents/talents');
   const { default: Spell } = await import('../db/spells/spells');
   const { default: User } = await import('../db/users/users');
   const { default: Event } = await import('../db/playerProgress/playerEvents');
@@ -63,6 +64,8 @@ async function main() {
       await Audit.deleteMany({ playerId: p._id });
     }
     await Player.deleteMany({ description: MARK });
+    await Race.deleteMany({ slug: /^zz-test-/ });
+    await TalentTemp.deleteMany({ slug: /^zz-test-/ });
   };
   for (const sig of ['SIGINT', 'SIGTERM'] as const) {
     process.on(sig, () => {
@@ -115,8 +118,16 @@ async function main() {
   const centauros = await race('centauros');
   const humanos = await race('humanos');
   const anoes = await race('anoes');
-  const estelar = await race('elfo-estelar');
-  assert.ok(mage && dragoon && centauros && humanos && anoes && estelar);
+  assert.ok(mage && dragoon && centauros && humanos && anoes);
+  // Raça única PRÓPRIA do teste: a real ("Elfo Estelar") pode já ter dona, e
+  // um teste não pode depender de dado de produção. Apagada em `cleanup`.
+  await Race.create({
+    name: 'Zz Test Raça Única',
+    slug: 'zz-test-raca-unica',
+    unique: true,
+  });
+  const estelar = await race('zz-test-raca-unica');
+  assert.ok(estelar);
 
   // ── Criar ──
   await test('blank sheet: status, level 1, placeholder slug, owner', async () => {
@@ -194,6 +205,26 @@ async function main() {
     assert.equal(s.equipment.backpack, 'Corda');
     assert.notEqual(s.equipment.gil, 99999, 'gil só muda pela rolagem');
     assert.equal(s.level, 1);
+  });
+  await test('draft ignores equipment slots: the staff copy stays', async () => {
+    const id = await blank();
+    const copy = {
+      itemId: 'a'.repeat(24),
+      snapshot: { name: 'Lâmina da staff', slots: ['hand'] },
+      refine: 2,
+    };
+    await Player.updateOne(
+      { _id: id },
+      { $set: { status: 'returned', 'equipment.hand': copy } }
+    );
+    await svc.saveDraft(
+      id,
+      { fields: { equipment: { hand: 'Espada de papel', head: 'Elmo' } } },
+      ownerActor
+    );
+    const s = await raw(id);
+    assert.equal(s.equipment.hand.snapshot.name, 'Lâmina da staff');
+    assert.equal(s.equipment.head, undefined);
   });
   await test('draft cannot touch level, xp or status', async () => {
     const id = await blank();
@@ -1176,14 +1207,14 @@ async function main() {
   const { default: TalentM } = await import('../db/talents/talents');
   const { requiredLevel } = await import('../lib/talentPrerequisite');
   const freeTalents = (
-    await TalentM.find()
+    await TalentM.find({ classSlug: { $in: [null, ''] } })
       .select('slug prerequisites')
       .limit(80)
       .lean<{ slug: string; prerequisites?: string }[]>()
   ).filter((t) => requiredLevel(t.prerequisites, undefined) <= 1);
   assert.ok(freeTalents.length >= 2, 'precisa de talentos gerais de nível 1');
   const gated = (
-    await TalentM.find()
+    await TalentM.find({ classSlug: { $in: [null, ''] } })
       .select('slug prerequisites')
       .lean<{ slug: string; prerequisites?: string }[]>()
   ).find((t) => requiredLevel(t.prerequisites, undefined) > 1);
@@ -1397,6 +1428,23 @@ async function main() {
     assert.ok(!after.issues.some((i) => i.kind === 'required'));
     assert.equal((await svc.submitSheet(id, ownerActor)).status, 'submitted');
     assert.equal((await svc.approveSheet(id, admin)).status, 'approved');
+  });
+  await test('o talento racial não pode ser um talento de classe', async () => {
+    await TalentM.create({
+      name: 'Zz Test Talento de Classe',
+      slug: 'zz-test-talento-de-classe',
+      classSlug: 'dragoon',
+      category: 'Teste',
+    });
+    const { id } = await humano();
+    await refuses(() =>
+      svc.saveDraft(
+        id,
+        { grants: { talents: ['zz-test-talento-de-classe'] } },
+        ownerActor
+      )
+    );
+    assert.equal((await raw(id)).talents?.length ?? 0, 0);
   });
   await test('versatile language and instrument feed languages/tools; Nórdicos lose the skill grant', async () => {
     const { id } = await humano();

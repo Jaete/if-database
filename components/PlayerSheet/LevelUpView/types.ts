@@ -7,3 +7,6 @@ export interface IStepProps {
   draft: IDraft;
   patch: (next: Partial<IDraft>) => void;
 }
+
+/** Marca/desmarca um talento numa vaga de lista (`orTalent`). */
+export type ToggleCatalogTalent = (slug: string, talentKey: string) => void;

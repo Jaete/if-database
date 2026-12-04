@@ -8,8 +8,10 @@
 import 'dotenv/config';
 import assert from 'node:assert/strict';
 import type { Types } from 'mongoose';
+import type { ITalent } from '../db/classes/class.d';
 import { connectDB } from '../lib/db';
 import type { ILevelPlan, ISealChoices } from '../lib/levelUp';
+import { featureKey } from '../db/l10n/classes';
 import { earnedLevel } from '../lib/xp';
 
 if (process.env.ALLOW_DB_TESTS !== '1') {
@@ -132,7 +134,15 @@ async function main() {
     assert.rejects(fn, (e: { status?: number }) => e.status === status, label);
 
   /** Escolhas válidas para um plano, sem ligar para o que significam. */
-  const auto = (plan: ILevelPlan, hp?: ISealChoices['hp']): ISealChoices => {
+  /**
+   * `full` também responde o ramo "arquétipo ou talento" e as listas da
+   * classe; sem ele, os testes que provam a recusa dessas escolhas as omitem.
+   */
+  const auto = (
+    plan: ILevelPlan,
+    hp?: ISealChoices['hp'],
+    full = false
+  ): ISealChoices => {
     const arch = plan.archetype;
     const slug = arch?.pickSlug ? arch.archetypes[0]?.slug : arch?.currentSlug;
     const pool = (
@@ -147,14 +157,47 @@ async function main() {
     const attr = (['str', 'dex', 'con', 'int', 'wis', 'cha'] as const).find(
       (k) => plan.attributes[k].total <= 18
     )!;
+    const archetypeFeatures = arch
+      ? pool
+          .slice(0, Math.min(arch.featureSlots, pool.length))
+          .map((f) => f.name)
+      : [];
+    // Vaga "habilidade de arquétipo ou talento": sem arquétipo, vai pelo talento.
+    const talentBranch = plan.talentOptions.find((t) => t.ok);
+    const branch: ISealChoices['branch'] = !plan.branch
+      ? undefined
+      : plan.branch.archetype.ok && plan.branch.archetype.features[0]
+        ? { use: 'archetype', feature: plan.branch.archetype.features[0].name }
+        : talentBranch
+          ? { use: 'talent', talentKey: talentBranch.key }
+          : undefined;
+    const featuresNow = new Set(
+      [
+        ...plan.archetypeFeaturesOwned,
+        ...archetypeFeatures,
+        ...(branch?.use === 'archetype' ? [branch.feature] : []),
+      ].map(featureKey)
+    );
     return {
       features: plan.featureChoices.map((g) => g.options[0].name),
+      ...(full && branch ? { branch } : {}),
       ...(arch?.pickSlug && slug ? { archetypeSlug: slug } : {}),
-      archetypeFeatures: arch
-        ? pool
-            .slice(0, Math.min(arch.featureSlots, pool.length))
-            .map((f) => f.name)
-        : [],
+      archetypeFeatures,
+      // Listas da classe: `need` itens de cada uma que este selo libera.
+      catalogPicks: (full ? plan.catalogPicks : [])
+        .filter(
+          (c) =>
+            (!c.requiresArchetype ||
+              c.requiresArchetype === (slug ?? plan.archetypeSlug)) &&
+            (!c.requiresFeature ||
+              featuresNow.has(featureKey(c.requiresFeature)))
+        )
+        .flatMap((c) =>
+          c.options
+            .filter((o) => o.ok)
+            .slice(0, c.need)
+            .map((o) => ({ catalog: c.slug, item: o.name }))
+        ),
       classTalentKeys: classTalents.length
         ? classTalents.slice(0, plan.classTalentSlots).map((t) => t.key)
         : [],
@@ -207,7 +250,7 @@ async function main() {
   };
   const sealAuto = async (id: string, actor = owner) => {
     const plan = await svc.getLevelPlan(id, actor);
-    return svc.sealLevel(id, auto(plan), actor);
+    return svc.sealLevel(id, auto(plan, undefined, true), actor);
   };
 
   try {
@@ -312,7 +355,7 @@ async function main() {
       await svc.editSealedLevel(
         id,
         lower,
-        auto(plan),
+        auto(plan, undefined, true),
         'teste de edição',
         admin
       );
@@ -454,6 +497,133 @@ async function main() {
       assert.equal((await svc.getLevelPlan(id, owner)).cantrips.need, 0);
     });
 
+    // ── 6b. talento de classe com nível de classe exigido ──
+    await test('Atirador 1 → 2 mostra as opções de Atirador 4 e 8, travadas, com o motivo', async () => {
+      const shooter = await Cls.findOne({ slug: 'atirador' }).lean<Doc>();
+      assert.ok(shooter, 'classe Atirador no banco');
+      const { talentRequiredLevel } = await import('../lib/talentRequirement');
+      const all = (shooter.talents ?? []) as ITalent[];
+      const gated = all.filter(
+        (t) => talentRequiredLevel(t, shooter.name as string) > 2
+      );
+      assert.ok(gated.length > 0, 'há talentos de Atirador 4+ no catálogo');
+      // O Atirador só tem vaga de talento nos níveis pares: 3 não oferece nenhum.
+      const id = await seed(shooter._id, 2);
+      const plan = await svc.getLevelPlan(id, owner);
+      assert.equal(plan.level, 2);
+      assert.ok(plan.classTalentSlots > 0, 'o nível 2 oferece talento');
+      for (const t of gated) {
+        const need = talentRequiredLevel(t, shooter.name as string);
+        const option = plan.talentOptions.find((o) => o.name === t.name);
+        assert.ok(option, `"${t.name}" devia aparecer`);
+        assert.equal(option.ok, false, `"${t.name}" devia estar travado`);
+        assert.ok(
+          option.missing.includes(`${shooter.name} ${need}`),
+          `"${t.name}": ${option.missing.join(' | ')}`
+        );
+      }
+      // Travado não se escolhe: nem a jogadora (400); a staff passa.
+      const locked = plan.talentOptions.find(
+        (o) =>
+          o.scope === 'class' && !o.ok && !o.missing.includes('já escolhido')
+      );
+      if (plan.classTalentSlots > 0 && locked) {
+        await reject(
+          () =>
+            svc.sealLevel(
+              id,
+              { ...auto(plan), classTalentKeys: [locked.key] },
+              owner
+            ),
+          400,
+          'jogadora não escolhe talento travado'
+        );
+      }
+    });
+
+    await test('talento que exige outro fica travado sem ele e livre com ele', async () => {
+      const shooter = await Cls.findOne({ slug: 'atirador' }).lean<Doc>();
+      assert.ok(shooter);
+      const all = (shooter.talents ?? []) as ITalent[];
+      const quick = all.find((t) => t.name === 'Pontaria: Saque Rápido');
+      const needs = all.find((t) => t.name === 'Disparo Reflexivo');
+      assert.ok(quick && needs, 'Saque Rápido e Disparo Reflexivo no catálogo');
+      const { classTalentOptions } = await import('../services/talentCatalog');
+      const quickKey = classTalentOptions(
+        shooter as unknown as Parameters<typeof classTalentOptions>[0]
+      ).find((o) => o.name === quick.name)!.key;
+
+      const without = await create(shooter._id, 1);
+      await give(without, 100_000);
+      const planA = await svc.getLevelPlan(without, owner);
+      const a = planA.talentOptions.find((o) => o.name === needs.name);
+      assert.ok(a, 'Disparo Reflexivo aparece');
+      assert.equal(a.ok, false);
+      // "Saque Rápido" também existe como talento geral: o pré-requisito cita
+      // esse nome, e o "Pontaria: Saque Rápido" (que o concede) o satisfaz.
+      assert.ok(
+        a.missing.includes('talento Saque Rápido') ||
+          a.missing.includes(`talento ${quick.name}`),
+        a.missing.join('|')
+      );
+
+      const withIt = await create(shooter._id, 1, {
+        talents: [{ key: quickKey, level: 1, name: quick.name }],
+      });
+      await give(withIt, 100_000);
+      const planB = await svc.getLevelPlan(withIt, owner);
+      const b = planB.talentOptions.find((o) => o.name === needs.name);
+      assert.ok(b);
+      assert.equal(b.ok, true, b.missing.join('|'));
+    });
+
+    await test('a gravação da jogadora recusa talento travado; a staff passa', async () => {
+      const shooter = await Cls.findOne({ slug: 'atirador' }).lean<Doc>();
+      assert.ok(shooter);
+      const { classTalentOptions } = await import('../services/talentCatalog');
+      const { prepareSheetLinksWrite } =
+        await import('../services/playerSheetLinks.service');
+      const options = classTalentOptions(
+        shooter as unknown as Parameters<typeof classTalentOptions>[0]
+      );
+      const reflex = options.find((o) => o.name === 'Disparo Reflexivo')!;
+      const quick = options.find((o) => o.name === 'Pontaria: Saque Rápido')!;
+      const stored = {
+        classId: shooter._id,
+        level: 4,
+        talents: [],
+      };
+      const write = (talents: unknown[], isStaff = false) =>
+        prepareSheetLinksWrite(
+          stored as never,
+          { classId: String(shooter._id), level: 4, talents },
+          { isStaff }
+        );
+      const entry = (o: { key: string; name: string }) => ({
+        key: o.key,
+        level: 4,
+        name: o.name,
+      });
+      await assert.rejects(
+        () => write([entry(reflex)]),
+        /travado.*Saque Rápido/,
+        'sem Saque Rápido'
+      );
+      await write([entry(reflex)], true);
+      await write([entry(quick), entry(reflex)]);
+      const high = options.find(
+        (o) =>
+          (o.requiredLevel ?? 0) > 4 && !o.prerequisites?.includes('alento')
+      );
+      if (high) {
+        await assert.rejects(
+          () => write([entry(high)]),
+          /travado/,
+          'nível acima'
+        );
+      }
+    });
+
     // ── 7. permissões ──
     await test('estranho não vê plano nem sela', async () => {
       const c = free.find((k) => row(k, 2))!;
@@ -584,6 +754,238 @@ async function main() {
         'estornada mesmo fora da 1ª página'
       );
       assert.equal(earnedLevel(1, (await fresh(id)).experience.current), 1);
+    });
+
+    await test('ramo arquétipo ou talento (Guerreiros, nível 5): os dois ramos selam, leem e reabrem', async () => {
+      const klass = await Cls.findOne({ slug: 'guerreiros' })
+        .select('_id archetypes')
+        .lean<{ _id: Types.ObjectId; archetypes: { slug: string }[] }>();
+      assert.ok(klass, 'classe Guerreiros');
+      const { resolveArchetype } =
+        await import('../services/classArchetypes.service');
+      const slotsOf = async (id: string) => {
+        const d = await fresh(id);
+        const out = await resolveArchetype(
+          String(klass._id),
+          d.level,
+          d.archetype as never,
+          undefined,
+          d.archetypeOrTalent as never
+        );
+        return out.archetype?.featureSlots ?? 0;
+      };
+      const arch = klass.archetypes[0].slug;
+      const start = async () => {
+        const id = await create(klass._id, 4, {
+          archetype: { slug: arch, features: [] },
+        });
+        await give(id, 100_000);
+        return id;
+      };
+      const withBranch = (
+        plan: ILevelPlan,
+        branch: NonNullable<ISealChoices['branch']>
+      ): ISealChoices => ({ ...auto(plan), branch });
+
+      // Ramo arquétipo.
+      let id = await start();
+      let plan = await svc.getLevelPlan(id, owner);
+      assert.ok(plan.branch, 'o nível 5 tem o ramo');
+      assert.equal(plan.branch.archetype.ok, true);
+      const feature = plan.branch.archetype.features[0].name;
+      await reject(() => svc.sealLevel(id, auto(plan), owner), 400, 'sem ramo');
+      const before = await slotsOf(id);
+      await svc.sealLevel(
+        id,
+        withBranch(plan, { use: 'archetype', feature }),
+        owner
+      );
+      let doc = await fresh(id);
+      assert.deepEqual(doc.archetypeOrTalent, [{ level: 5, use: 'archetype' }]);
+      assert.ok(
+        (doc.archetype as { features: string[] }).features.includes(feature)
+      );
+      assert.equal(await slotsOf(id), before + 1, 'featureSlots +1');
+
+      // Edição do nível selado passa pelo mesmo caminho.
+      const sealedPlan = await svc.getSealedPlan(id, 5, admin);
+      assert.ok(sealedPlan.branch);
+      await svc.editSealedLevel(
+        id,
+        5,
+        withBranch(sealedPlan, { use: 'archetype', feature }),
+        'teste de edição',
+        admin
+      );
+      doc = await fresh(id);
+      assert.equal(
+        (doc.archetype as { features: string[] }).features.filter(
+          (f) => f === feature
+        ).length,
+        1,
+        'sem duplicar na edição'
+      );
+
+      await svc.reopenLevel(id, 5, 'teste', admin);
+      doc = await fresh(id);
+      assert.deepEqual(doc.archetypeOrTalent ?? [], []);
+      assert.deepEqual((doc.archetype as { features: string[] }).features, []);
+      assert.equal(await slotsOf(id), before, 'featureSlots volta');
+
+      // Ramo talento.
+      id = await start();
+      plan = await svc.getLevelPlan(id, owner);
+      const pick = plan.talentOptions.find((t) => t.ok);
+      assert.ok(pick, 'um talento disponível');
+      await svc.sealLevel(
+        id,
+        withBranch(plan, { use: 'talent', talentKey: pick.key }),
+        owner
+      );
+      doc = await fresh(id);
+      assert.deepEqual(doc.archetypeOrTalent, [{ level: 5, use: 'talent' }]);
+      assert.ok(
+        (doc.talents as { key: string; level: number }[]).some(
+          (t) => t.key === pick.key && t.level === 5
+        )
+      );
+      assert.deepEqual((doc.archetype as { features: string[] }).features, []);
+      await svc.reopenLevel(id, 5, 'teste', admin);
+      doc = await fresh(id);
+      assert.deepEqual(doc.archetypeOrTalent ?? [], []);
+      assert.equal((doc.talents as unknown[]).length, 0);
+    });
+
+    await test('ramo sem arquétipo escolhido: o ramo arquétipo vem travado com o motivo', async () => {
+      const klass = await Cls.findOne({ slug: 'guerreiros' })
+        .select('_id')
+        .lean<{ _id: Types.ObjectId }>();
+      const id = await create(klass!._id, 4);
+      await give(id, 100_000);
+      const plan = await svc.getLevelPlan(id, owner);
+      assert.ok(plan.branch);
+      assert.equal(plan.branch.archetype.ok, false);
+      assert.match(plan.branch.archetype.reason ?? '', /Escolha o arquétipo/);
+      const base = auto(plan);
+      await reject(
+        () =>
+          svc.sealLevel(
+            id,
+            { ...base, branch: { use: 'archetype', feature: 'x' } },
+            owner
+          ),
+        400,
+        'ramo travado'
+      );
+    });
+
+    await test('lista com orTalent (Cavaleiro de Plutão, nível 10): sela com arcana e com talento, edita e reabre', async () => {
+      const klass = await Cls.findOne({ slug: 'cavaleiro' })
+        .select('_id')
+        .lean<{ _id: Types.ObjectId }>();
+      assert.ok(klass, 'classe Cavaleiro');
+      const slug = 'arcanas-cavalheirescas';
+      const start = async () => {
+        const id = await create(klass._id, 9, {
+          archetype: {
+            slug: 'cavaleiro-de-plutao',
+            features: ['Arcana Cavalheiresca'],
+          },
+        });
+        await give(id, 1_000_000);
+        return id;
+      };
+      const catOf = (plan: ILevelPlan) =>
+        plan.catalogPicks.find((c) => c.slug === slug)!;
+      const picks = (doc: Doc) =>
+        (doc.catalogPicks as { catalog: string; item: string }[]) ?? [];
+      const keys = (doc: Doc) =>
+        (doc.talents as { key: string }[]).map((t) => t.key);
+
+      // Com arcana.
+      let id = await start();
+      let plan = await svc.getLevelPlan(id, owner);
+      let cat = catOf(plan);
+      assert.equal(cat.orTalent, 'class');
+      assert.equal(cat.need, 1);
+      const item = cat.options.find((o) => o.ok)!.name;
+      const base = auto(plan);
+      await reject(
+        () => svc.sealLevel(id, base, owner),
+        400,
+        'sem escolha na lista'
+      );
+      await svc.sealLevel(
+        id,
+        { ...base, catalogPicks: [{ catalog: slug, item }] },
+        owner
+      );
+      let doc = await fresh(id);
+      assert.deepEqual(
+        picks(doc).map((p) => p.item),
+        [item]
+      );
+      await svc.reopenLevel(id, 10, 'teste', admin);
+
+      // Com talento da classe: entra em `talents`, não em `catalogPicks`.
+      id = await start();
+      plan = await svc.getLevelPlan(id, owner);
+      cat = catOf(plan);
+      const pick = plan.talentOptions.find(
+        (t) =>
+          t.scope === 'class' &&
+          t.ok &&
+          !auto(plan).classTalentKeys.includes(t.key)
+      );
+      assert.ok(pick, 'um talento de cavaleiro livre');
+      const withTalent = {
+        ...auto(plan),
+        catalogTalents: [{ catalog: slug, talentKey: pick.key }],
+      };
+      await svc.sealLevel(id, withTalent, owner);
+      doc = await fresh(id);
+      assert.deepEqual(picks(doc), []);
+      assert.equal(
+        (doc.talents as { key: string; level: number }[]).filter(
+          (t) => t.key === pick.key && t.level === 10
+        ).length,
+        1
+      );
+
+      assert.equal(
+        (doc.talents as { key: string; source?: string }[]).find(
+          (t) => t.key === pick.key
+        )?.source,
+        'list',
+        'talento de lista leva a marca de origem'
+      );
+
+      // Edição do nível selado: sem duplicar o talento.
+      await svc.editSealedLevel(id, 10, withTalent, 'teste de edição', admin);
+      const lock = (
+        (await fresh(id)).levelLocks as unknown as {
+          level: number;
+          choices: ISealChoices;
+        }[]
+      ).find((l) => l.level === 10);
+      assert.deepEqual(lock?.choices.catalogTalents, [
+        { catalog: slug, talentKey: pick.key },
+      ]);
+      doc = await fresh(id);
+      assert.equal(keys(doc).filter((k) => k === pick.key).length, 1);
+      assert.equal(
+        (doc.talents as { key: string; source?: string }[]).find(
+          (t) => t.key === pick.key
+        )?.source,
+        'list',
+        'a marca sobrevive à edição do nível'
+      );
+
+      // Reabrir desfaz.
+      await svc.reopenLevel(id, 10, 'teste', admin);
+      doc = await fresh(id);
+      assert.equal(keys(doc).includes(pick.key), false);
+      assert.deepEqual(picks(doc), []);
     });
   } finally {
     await cleanup();

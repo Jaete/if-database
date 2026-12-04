@@ -1,0 +1,166 @@
+@use '../../styles/globals' as *;
+
+.questionBody {
+  @include main-sm($color-text-muted, $font-weight-regular, 1.55);
+  max-width: 78ch;
+}
+
+.questionBodyText {
+  margin: 0 0 $spacing-2;
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+}
+
+.questionBodyBold {
+  color: $color-text;
+  font-weight: $font-weight-semibold;
+}
+
+.questionBodyItalic {
+  font-style: italic;
+}
+
+.questionBodyHeading {
+  @include caption($color-text, $font-weight-semibold);
+  margin: $spacing-3 0 $spacing-1;
+  text-transform: uppercase;
+}
+
+.questionBodyList {
+  display: grid;
+  gap: $spacing-1;
+  margin: $spacing-2 0 0;
+  padding: 0;
+  list-style: none;
+
+  .questionBodyHeading + & {
+    margin-top: 0;
+  }
+
+  > .questionBodyItem {
+    position: relative;
+    padding-left: $spacing-4;
+
+    // Losango do projeto no lugar do marcador padrão.
+    &::before {
+      content: '';
+      position: absolute;
+      left: $spacing-1;
+      top: 0.6em;
+      width: $spacing-1;
+      height: $spacing-1;
+      border-radius: 1px;
+      transform: rotate(45deg);
+      background: $color-accent-line-2;
+    }
+  }
+
+  &--chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $spacing-2;
+
+    > .questionBodyItem {
+      padding: $spacing-1 $spacing-2;
+      border: 1px solid $color-border-strong;
+      border-radius: $radius-sm;
+      background: $surface;
+      color: $color-text;
+
+      &::before {
+        display: none;
+      }
+    }
+  }
+
+  &--pairs > .questionBodyItem {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.2fr);
+    gap: $spacing-3;
+    align-items: baseline;
+    padding: $spacing-1 $spacing-3;
+    background: $surface;
+    border: 1px solid $color-border;
+    border-radius: $radius-sm;
+
+    &::before {
+      display: none;
+    }
+
+    @include mobile {
+      grid-template-columns: minmax(0, 1fr);
+      gap: $spacing-1;
+    }
+  }
+}
+
+.questionBodyPairSide:first-child {
+  color: $color-text;
+  font-weight: $font-weight-medium;
+}
+
+.questionBodyPairSep {
+  @include main-xs($color-accent, $font-weight-regular, 1.4, 0, center);
+  max-width: 16ch;
+
+  @include mobile {
+    text-align: left;
+    max-width: none;
+  }
+}
+
+.questionBodyRec {
+  @include caption($color-accent, $font-weight-semibold);
+  display: inline-block;
+  margin-left: $spacing-1;
+  padding: $spacing-1;
+  border: 1px solid with-alpha($color-accent-line, 0.45);
+  border-radius: $radius-sm;
+  font-style: normal;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.questionTable {
+  overflow-x: auto;
+  margin-top: $spacing-3;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  @include focus-ring();
+
+  table {
+    @include main-xs($color-text, $font-weight-regular, 1.5);
+    width: 100%;
+    min-width: 30rem;
+    border-collapse: collapse;
+  }
+
+  th,
+  td {
+    padding: $spacing-1 $spacing-3;
+    border-bottom: 1px solid $color-border;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  tr:last-child td {
+    border-bottom: 0;
+  }
+
+  th {
+    @include caption($color-text-muted, $font-weight-semibold);
+    background: $surface;
+    text-transform: uppercase;
+  }
+
+  td:last-child {
+    color: $color-text-muted;
+  }
+}
+
+.questionTableNote {
+  @include main-xs($color-text-muted, $font-weight-regular, 1.5);
+  margin: $spacing-2 0 0;
+}

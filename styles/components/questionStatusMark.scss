@@ -1,0 +1,28 @@
+@use '../../styles/globals' as *;
+
+.questionStatusMark {
+  display: inline-block;
+  flex: none;
+  box-sizing: border-box;
+  width: $spacing-3;
+  height: $spacing-3;
+
+  &--open {
+    border: 1px solid currentColor;
+    border-radius: $radius-full;
+    color: $color-text-muted;
+  }
+
+  &--answered {
+    color: $color-info;
+  }
+
+  &--applied {
+    color: $color-success;
+  }
+
+  // Dentro de um botão o glifo segue a cor dele (marcado ou não).
+  &--inherit {
+    color: currentColor;
+  }
+}
