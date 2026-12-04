@@ -43,13 +43,13 @@ $portal-cq-lg: 800px;
 
 // Theme roles (light = base, dark overrides via `@include dark`)
 $portal-ink: #292a25;
-$portal-ink-dark: #f5f5f5;
+$portal-ink-dark: #e9e1cf;
 $portal-paper: #f2eadb;
-$portal-dark-bg: #0a0a0a;
+$portal-dark-bg: #161d1d;
 $portal-ivory: #f8efde;
-$portal-ivory-dark: #151515;
+$portal-ivory-dark: #1d2626;
 $portal-line: #cfc1a8;
-$portal-line-dark: #333333;
+$portal-line-dark: #3b4741;
 
 // Page background
 $portal-body-bg: #efe3cd;
@@ -81,7 +81,7 @@ $portal-preview-text: $portal-night;
 
 // Header
 $portal-header-bg: #18282d;
-$portal-header-bg-dark: #050505;
+$portal-header-bg-dark: #101616;
 $portal-header-border: #8a744e;
 $portal-header-border-dark: #6e5b3b;
 $portal-header-text: #f3e4ca;
@@ -111,14 +111,14 @@ $portal-banner-shade:
     #172923d9 100%
   );
 $portal-banner-shade-dark:
-  radial-gradient(ellipse at 50% 26%, #0a0a0aa8, transparent 55%),
+  radial-gradient(ellipse at 50% 26%, #161d1da8, transparent 55%),
   linear-gradient(
     to bottom,
-    #0a0a0a12 6%,
-    #0a0a0a38 34%,
-    #0a0a0a73 58%,
-    #0a0a0abf 80%,
-    #0a0a0a 100%
+    #161d1d12 6%,
+    #161d1d38 34%,
+    #161d1d73 58%,
+    #161d1dbf 80%,
+    #161d1d 100%
   );
 $portal-journey-text: #faedda;
 $portal-journey-border: #a4804e;
@@ -128,7 +128,7 @@ $portal-journey-title: #eed1a0;
 $portal-chip-text: #f8e8c9;
 $portal-chip-journey-bg: #eedbb5;
 $portal-chip-journey-text: #3a2c22;
-$portal-chip-journey-bg-dark: #1e1e1e;
+$portal-chip-journey-bg-dark: #242f2d;
 $portal-chip-journey-text-dark: #efdcb6;
 $portal-world-rule: #896440;
 $portal-world-rule-dark: #a98557;
@@ -152,8 +152,8 @@ $portal-card-shade: linear-gradient(
 );
 $portal-card-shade-dark: linear-gradient(
   0deg,
-  #0a0a0afa,
-  #0a0a0a9e 43%,
+  #161d1dfa,
+  #161d1d9e 43%,
   transparent 84%
 );
 $portal-symbol-ink: #f2d6a1;
@@ -171,15 +171,14 @@ $portal-heading-link-dark: #e2bd8d;
 // Rows
 $portal-rows-border: #c5ad84;
 $portal-row-divider: #ddc8a7;
-$portal-row-divider-dark: #222222;
+$portal-row-divider-dark: #2c3836;
 $portal-row-hover: #eee0cb;
-$portal-row-hover-dark: #1e1e1e;
+$portal-row-hover-dark: #26322f;
 $portal-row-thumb-bg: #425448;
-$portal-row-thumb-bg-dark: #1e1e1e;
 $portal-row-sub: #514d42;
-$portal-row-sub-dark: #b3b3b3;
+$portal-row-sub-dark: #b9b09c;
 $portal-row-meta: #5e5548;
-$portal-row-meta-dark: #999999;
+$portal-row-meta-dark: #a59d8a;
 $portal-status: #6c3c2c;
 $portal-status-dark: #e5a78d;
 
@@ -192,7 +191,7 @@ $portal-last-name-dark: $portal-gold;
 
 // Map card
 $portal-map-bg: #dfccaa;
-$portal-map-bg-dark: #111111;
+$portal-map-bg-dark: #1b2423;
 $portal-map-border: #bcaa89;
 $portal-map-shade: linear-gradient(
   90deg,
@@ -202,9 +201,9 @@ $portal-map-shade: linear-gradient(
 );
 $portal-map-shade-dark: linear-gradient(
   90deg,
-  #0a0a0afa 8%,
-  #0a0a0ae6 44%,
-  #0a0a0a59
+  #161d1dfa 8%,
+  #161d1de6 44%,
+  #161d1d59
 );
 $portal-map-frame: #82613b8c;
 $portal-map-frame-dark: #a6834f8c;
@@ -235,33 +234,33 @@ $portal-footer-mobile-shade: linear-gradient(
 $portal-footer-shade-dark:
   linear-gradient(
     180deg,
-    #0a0a0a 0,
-    #0a0a0ae6 14%,
-    #0a0a0a8c 34%,
-    #0a0a0a00 60%,
-    #0a0a0a59 82%,
-    #0a0a0a 100%
+    #161d1d 0,
+    #161d1de6 14%,
+    #161d1d8c 34%,
+    #161d1d00 60%,
+    #161d1d59 82%,
+    #161d1d 100%
   ),
   linear-gradient(
     90deg,
-    #0a0a0a 0,
-    #0a0a0a80 6%,
-    #0a0a0a00 18%,
-    #0a0a0a00 82%,
-    #0a0a0a80 94%,
-    #0a0a0a 100%
+    #161d1d 0,
+    #161d1d80 6%,
+    #161d1d00 18%,
+    #161d1d00 82%,
+    #161d1d80 94%,
+    #161d1d 100%
   ),
-  linear-gradient(#0a0a0a4d, #0a0a0a4d);
+  linear-gradient(#161d1d4d, #161d1d4d);
 $portal-footer-shade-dark-mobile:
   linear-gradient(
     180deg,
-    #0a0a0a 0,
-    #0a0a0ae6 12%,
-    #0a0a0a73 32%,
-    #0a0a0a00 52%,
-    #0a0a0a 94%
+    #161d1d 0,
+    #161d1de6 12%,
+    #161d1d73 32%,
+    #161d1d00 52%,
+    #161d1d 94%
   ),
-  linear-gradient(#0a0a0a4d, #0a0a0a4d);
+  linear-gradient(#161d1d4d, #161d1d4d);
 $portal-footer-quote-rule: #ecd0a040;
 $portal-social-border: #b99a69;
 $portal-social-text: #f4d6a7;
@@ -271,7 +270,7 @@ $portal-logo-drop: #141911a0;
 // Dialog
 $portal-dialog-border: #ae9673;
 $portal-dialog-border-dark: #6e5b3b;
-$portal-dialog-bg-dark: #151515;
+$portal-dialog-bg-dark: #1d2626;
 $portal-backdrop: #10201bc9;
-$portal-backdrop-dark: #000000d9;
+$portal-backdrop-dark: #0a0f0fd9;
 $portal-eyebrow-dark: #e5a78d;
