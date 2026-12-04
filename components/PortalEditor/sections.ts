@@ -6,9 +6,9 @@ import type {
 import { newItemId } from './listOps';
 import { normalizePath } from './paths';
 
-// The index of the editor. The fixed screens (top, menu, dialogs, footer) are
+// The index of the editor. The fixed sections (top, menu, dialogs, footer) are
 // listed here; the home is a list of blocks read from `content.rows`, so every
-// block is a screen of its own (`bloco:<id>`).
+// block is a section of its own (`bloco:<id>`).
 
 export type PortalFixedId = 'topo' | 'menu' | 'dialogos' | 'rodape';
 export type PortalSectionId = PortalFixedId;
@@ -16,8 +16,10 @@ export type PortalSectionId = PortalFixedId;
 export type PortalBlockScreen = `bloco:${string}`;
 
 /**
- * What the main area can show: a fixed section, one block, the arrangement of
- * the home (`organizar`: rows and empty slots) or one of the two other screens.
+ * Anything the editor can point at: a fixed section, one block, the core of the
+ * home (`organizar`: its rows and empty slots, the "Núcleo" group) or one of the
+ * two separate pages (`historico`, `editores`). The first three live in the
+ * main stack and are scrolled to; the last two replace the stack.
  */
 export type PortalScreenId =
   PortalFixedId | 'organizar' | 'historico' | 'editores' | PortalBlockScreen;
@@ -36,8 +38,8 @@ export interface IPortalSectionDef {
 }
 
 export const PORTAL_GROUPS: readonly { id: PortalGroupId; name: string }[] = [
-  { id: 'top', name: 'Fixos no topo' },
-  { id: 'end', name: 'Fixos no fim' },
+  { id: 'top', name: 'Topo da página' },
+  { id: 'end', name: 'Fixo no fim' },
 ];
 
 export const PORTAL_SECTIONS: readonly IPortalSectionDef[] = [
@@ -59,7 +61,7 @@ export const PORTAL_SECTIONS: readonly IPortalSectionDef[] = [
   },
   {
     id: 'dialogos',
-    group: 'top',
+    group: 'end',
     name: 'Diálogos do menu',
     description: 'Janelas que alguns itens do menu abrem, em vez de navegar.',
     keys: ['sections'],

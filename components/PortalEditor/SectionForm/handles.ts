@@ -1,5 +1,10 @@
 const SectionFormHandles = [
   'portalEditorSection',
+  'portalEditorPanel',
+  'portalEditorPanelSummary',
+  'portalEditorPanelHead',
+  'portalEditorPanelChevron',
+  'portalEditorPanelBody',
   'portalEditorSectionHead',
   'portalEditorSectionKicker',
   'portalEditorSectionTitle',

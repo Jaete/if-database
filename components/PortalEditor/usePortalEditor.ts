@@ -21,6 +21,7 @@ import { portalCall, type PortalApi } from './api';
 import { CONFIRM_SAVE_DRAFT, NOTICE_MS, UNDO_NOTICE_MS } from './config';
 import { changedScreens, labelOfPath, type IChangedScreens } from './labels';
 import * as rowOps from './rows';
+import { scrollToSection, sectionTitleDomId } from './sectionDom';
 import { useEditors } from './useEditors';
 import { useRevisions } from './useRevisions';
 import {
@@ -66,8 +67,15 @@ export interface IPortalRemoval {
 
 type FocusTarget =
   | { kind: 'heading' }
+  /** Scrolls to a section of the stack and focuses its title. */
+  | { kind: 'section'; id: string }
   | { kind: 'field'; id: string }
   | { kind: 'selector'; selector: string };
+
+/** Where the main area is: the stack of sections, or one of two pages. */
+export type PortalPage = 'stack' | 'historico' | 'editores';
+
+const FLASH_MS = 1800;
 export type PortalStatusKind =
   'published' | 'draft' | 'unsaved' | 'conflict' | 'invalid';
 
@@ -129,7 +137,11 @@ export const usePortalEditor = ({
   );
   const [attempt, setAttempt] = useState(0);
 
-  const [screenState, setScreen] = useState<PortalScreenId>('topo');
+  const [page, setPage] = useState<PortalPage>('stack');
+  // The section nearest the top of the stack: the highlighted tree item.
+  const [activeState, setActive] = useState<PortalScreenId>('topo');
+  // The section just scrolled to, highlighted for a moment.
+  const [flash, setFlash] = useState<string | null>(null);
   const [view, setView] = useState<PortalView>('form');
   const [sheet, setSheet] = useState<'nav' | 'more' | null>(null);
   const [dialog, setDialog] = useState<PortalDialog>(null);
@@ -160,12 +172,14 @@ export const usePortalEditor = ({
     latest.current = content;
   }, [content]);
 
-  // A block screen whose block is gone (removed, or replaced by a restore)
-  // falls back to the top section instead of showing nothing.
+  // The highlighted item: the open page, or the active section of the stack. An
+  // active block that is gone (removed, or replaced by a restore) falls back to
+  // the top section.
   const screen: PortalScreenId = (() => {
-    const id = blockIdOfScreen(screenState);
-    if (id === null) return screenState;
-    return content && rowOps.locate(content.rows, id) ? screenState : 'topo';
+    if (page !== 'stack') return page;
+    const id = blockIdOfScreen(activeState);
+    if (id === null) return activeState;
+    return content && rowOps.locate(content.rows, id) ? activeState : 'topo';
   })();
 
   // The drawer only exists for a block that is still on the home.
@@ -180,6 +194,7 @@ export const usePortalEditor = ({
 
   // What to focus after the next render: the heading of the section, or a field.
   const pendingFocus = useRef<FocusTarget | null>(null);
+  const pendingScroll = useRef<string | null>(null);
   const [focusTick, setFocusTick] = useState(0);
 
   // ── load (logged in after the page came without data) ─────────────
@@ -389,6 +404,20 @@ export const usePortalEditor = ({
     setAutosaveTick((tick) => tick + 1);
   };
 
+  /** " O outro bloco da dupla agora está em linha única." when a pair broke up. */
+  const brokenPairNote = (
+    before: readonly IPortalRow[],
+    after: readonly IPortalRow[]
+  ): string => {
+    const broke = before.some(
+      (row) =>
+        row.kind === 'pair' &&
+        row.blocks.filter((b) => b !== null).length === 2 &&
+        after.some((r) => r.id === row.id && r.kind === 'single')
+    );
+    return broke ? ' O outro bloco da dupla agora está em linha única.' : '';
+  };
+
   /** "Notícias agora na linha 2, à direita." */
   const placeText = (blockId: string): string => {
     const current = latest.current;
@@ -518,18 +547,25 @@ export const usePortalEditor = ({
 
   /** Moves (or swaps, or pairs) a block already on the home. */
   const placeBlock = (blockId: string, target: rowOps.PlaceTarget) => {
-    const done =
-      applyRows((rows) => rowOps.placeBlock(rows, { blockId }, target)) !==
-      null;
-    if (done) announce(placeText(blockId));
-    return done;
+    const before = applyRows((rows) =>
+      rowOps.placeBlock(rows, { blockId }, target)
+    );
+    if (before && latest.current) {
+      announce(
+        placeText(blockId) + brokenPairNote(before, latest.current.rows)
+      );
+    }
+    return before !== null;
   };
 
   const nudgeBlock = (blockId: string, delta: -1 | 1) => {
-    const done =
-      applyRows((rows) => rowOps.nudgeBlock(rows, blockId, delta)) !== null;
-    if (done) announce(placeText(blockId));
-    return done;
+    const before = applyRows((rows) => rowOps.nudgeBlock(rows, blockId, delta));
+    if (before && latest.current) {
+      announce(
+        placeText(blockId) + brokenPairNote(before, latest.current.rows)
+      );
+    }
+    return before !== null;
   };
 
   // The live region speaks only when its text changes: an identical message in
@@ -599,7 +635,7 @@ export const usePortalEditor = ({
     announceRemoval(
       next.length < before.length
         ? `${name} removido. A linha ficou vazia e também saiu.`
-        : `${name} removido.`,
+        : `${name} removido.${brokenPairNote(before, next)}`,
       before
     );
     return true;
@@ -630,25 +666,42 @@ export const usePortalEditor = ({
   }, []);
 
   // ── navigation ────────────────────────────────────────────────────
-  const requestFocus = (target: FocusTarget) => {
+  // `scrollTo`: a section to bring into view before the focus (an error inside
+  // a block, whose field is in the drawer).
+  const requestFocus = (
+    target: FocusTarget,
+    scrollTo: string | null = null
+  ) => {
     pendingFocus.current = target;
+    pendingScroll.current = scrollTo;
     setFocusTick((tick) => tick + 1);
   };
 
+  /**
+   * Goes to a section of the stack (scroll, focus on its title, highlight) or
+   * opens one of the two pages, which replace the stack and close the drawer.
+   */
   const selectScreen = (next: PortalScreenId) => {
-    if (drawerState) {
-      setDrawerState(null);
-      requestAutosave();
-    }
-    setScreen(next);
     setView('form');
     setSheet(null);
-    requestFocus({ kind: 'heading' });
+    if (next === 'historico' || next === 'editores') {
+      if (drawerState) {
+        setDrawerState(null);
+        requestAutosave();
+      }
+      setPage(next);
+      requestFocus({ kind: 'heading' });
+      return;
+    }
+    setPage('stack');
+    setActive(next);
+    requestFocus({ kind: 'section', id: next });
   };
 
   /** Opens the drawer on a block, focused on one item (its card) or none. */
   const openDrawer = (blockId: string, itemId: string | null = null) => {
-    setScreen(blockScreen(blockId));
+    setPage('stack');
+    setActive(blockScreen(blockId));
     setDrawerState({ blockId, itemId });
     setOpenIds(new Set(itemId ? [itemId] : []));
     setSheet(null);
@@ -686,7 +739,8 @@ export const usePortalEditor = ({
   const goToError = (error: IPortalFieldError) => {
     const itemId = itemIdOfPath(content, error.path);
     const blockId = error.section ? blockIdOfScreen(error.section) : null;
-    if (error.section) setScreen(error.section);
+    setPage('stack');
+    if (error.section) setActive(error.section);
     // Errors inside a block are fixed in the drawer.
     if (blockId !== null) {
       setDrawerState({ blockId, itemId });
@@ -700,26 +754,68 @@ export const usePortalEditor = ({
     setSheet(null);
     setTouched((prev) => new Set(prev).add(error.path));
     if (itemId && blockId === null) openItem(itemId);
-    requestFocus({ kind: 'field', id: portalFieldId(error.path) });
+    requestFocus(
+      { kind: 'field', id: portalFieldId(error.path) },
+      error.section
+    );
   };
 
   useEffect(() => {
     const pending = pendingFocus.current;
     if (!pending) return;
     pendingFocus.current = null;
+    const scrollTo = pendingScroll.current;
+    pendingScroll.current = null;
+
+    // Waits a frame so a closing sheet has released the page scroll.
+    const reveal = (id: string, behavior?: ScrollBehavior) =>
+      requestAnimationFrame(() => {
+        if (scrollToSection(id, behavior)) setFlash(id);
+      });
+
+    if (pending.kind === 'section') {
+      reveal(pending.id);
+      document
+        .getElementById(sectionTitleDomId(pending.id))
+        ?.focus({ preventScroll: true });
+      return;
+    }
+    const field =
+      pending.kind === 'field' ? document.getElementById(pending.id) : null;
+    if (scrollTo) {
+      // With a field to focus the scroll is instant: the field scrolls next.
+      reveal(scrollTo, field ? 'auto' : undefined);
+    }
     const element =
       pending.kind === 'field'
-        ? document.getElementById(pending.id)
+        ? (field ??
+          (scrollTo
+            ? document.getElementById(sectionTitleDomId(scrollTo))
+            : null))
         : pending.kind === 'selector'
           ? (document.querySelector<HTMLElement>(pending.selector) ??
             document.getElementById('portal-editor-section-title'))
           : document.getElementById('portal-editor-section-title');
     if (!element) return;
     element.focus({ preventScroll: pending.kind === 'field' });
-    if (pending.kind === 'field') {
-      element.scrollIntoView({ block: 'center' });
+    if (field) {
+      for (
+        let node: HTMLElement | null = field;
+        node;
+        node = node.parentElement
+      ) {
+        if (node instanceof HTMLDetailsElement) node.open = true;
+      }
+      field.scrollIntoView({ block: 'center' });
     }
   }, [focusTick]);
+
+  // The highlight of a section fades after a moment.
+  useEffect(() => {
+    if (!flash) return;
+    const timer = window.setTimeout(() => setFlash(null), FLASH_MS);
+    return () => window.clearTimeout(timer);
+  }, [flash]);
 
   // ── unload warning ────────────────────────────────────────────────
   useEffect(() => {
@@ -1038,7 +1134,10 @@ export const usePortalEditor = ({
     content,
     // layout
     mobile,
+    page,
     screen,
+    setActiveSection: setActive,
+    flash,
     view,
     setView,
     sheet,

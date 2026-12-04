@@ -28,8 +28,8 @@ interface IProps {
 }
 
 const GROUP_TITLES: Record<TreeGroup, string> = {
-  top: 'Fixos no topo',
-  home: 'Home',
+  top: 'Topo da página',
+  home: 'Núcleo',
   end: 'Fixo no fim',
   meta: '',
 };
@@ -192,7 +192,8 @@ const HomeTree = ({ editor, variant, onAdd, onMove }: IProps) => {
           aria-current={editor.screen === 'organizar' ? 'page' : undefined}
           onClick={() => editor.selectScreen('organizar')}
         >
-          Home · {tree.blockCount} {tree.blockCount === 1 ? 'bloco' : 'blocos'}
+          Núcleo · {tree.blockCount}{' '}
+          {tree.blockCount === 1 ? 'bloco' : 'blocos'}
         </button>
         <button
           type="button"
@@ -207,7 +208,7 @@ const HomeTree = ({ editor, variant, onAdd, onMove }: IProps) => {
       <div
         ref={treeRef}
         role="tree"
-        aria-label="Telas e blocos"
+        aria-label="Seções e blocos"
         aria-describedby={`portal-tree-hint-${variant}`}
         className={handles.portalEditorTree}
         onPointerDown={tree.drag.onPointerDown}
@@ -244,8 +245,8 @@ const HomeTree = ({ editor, variant, onAdd, onMove }: IProps) => {
         id={`portal-tree-hint-${variant}`}
         className={shared.portalEditorSrOnly}
       >
-        Use as setas para andar, Enter para abrir, Alt e setas para mover,
-        Delete para remover e Shift F10 para o menu.
+        Use as setas para andar, Enter para ir até a seção, Alt e setas para
+        mover, Delete para remover e Shift F10 para o menu.
       </p>
       {tree.menu && (
         <ContextMenu

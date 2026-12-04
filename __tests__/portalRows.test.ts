@@ -64,6 +64,20 @@ const layout = (rows: readonly IPortalRow[]) =>
 const BASE_LAYOUT =
   's:guia s:mundo p:aventuras|avisos p:personagens|eventos s:forum s:mapa';
 
+/**
+ * A pair with an empty slot where `blockId` was: what the user gets on purpose
+ * ("Dupla", "Transformar em dupla"). Removing a block never leaves one.
+ */
+const hole = (rows: readonly IPortalRow[], blockId: string): IPortalRow[] =>
+  rows.map((row) =>
+    row.blocks.some((b) => b?.id === blockId)
+      ? {
+          ...row,
+          blocks: row.blocks.map((b) => (b?.id === blockId ? null : b)),
+        }
+      : row
+  );
+
 const block = (id: string, type: PortalBlockType = 'news'): IPortalBlock =>
   makeBlank(type, id);
 
@@ -180,7 +194,7 @@ test('drag rules: loose onto loose pairs, full pair swaps, gap makes a single', 
   // Between rows: a new single row.
   assert.equal(
     layout(placeBlock(rows, { blockId: 'avisos' }, { kind: 'gap', index: 0 })),
-    's:avisos s:guia s:mundo p:aventuras|_ p:personagens|eventos s:forum s:mapa'
+    's:avisos s:guia s:mundo s:aventuras p:personagens|eventos s:forum s:mapa'
   );
 });
 
@@ -198,7 +212,7 @@ test('setRowKind: pair -> single only with an empty side', () => {
   // Full pair: refuses (same array).
   assert.equal(setRowKind(rows, 'linha-3', 'single'), rows);
   // Left empty: the right block stays.
-  const gapLeft = removeBlock(rows, 'aventuras');
+  const gapLeft = hole(rows, 'aventuras');
   assert.equal(gapLeft[2].blocks[0], null);
   const single = setRowKind(gapLeft, 'linha-3', 'single');
   assert.equal(single[2].kind, 'single');
@@ -207,7 +221,7 @@ test('setRowKind: pair -> single only with an empty side', () => {
     ['avisos']
   );
   // Right empty.
-  const gapRight = removeBlock(rows, 'avisos');
+  const gapRight = hole(rows, 'avisos');
   assert.deepEqual(
     setRowKind(gapRight, 'linha-3', 'single')[2].blocks.map((b) => b?.id),
     ['aventuras']
@@ -226,7 +240,7 @@ test('splitRow: a full pair becomes two single rows, left keeps the id', () => {
   assert.notEqual(next[3].id, 'linha-3');
   assertSound(next, blockIds(rows));
   // A pair with an empty side just becomes single.
-  const gap = removeBlock(rows, 'avisos');
+  const gap = hole(rows, 'avisos');
   assert.equal(splitRow(gap, 'linha-3').length, rows.length);
   assert.equal(splitRow(rows, 'linha-1'), rows, 'single: nothing to split');
 });
@@ -234,7 +248,7 @@ test('splitRow: a full pair becomes two single rows, left keeps the id', () => {
 test('swapSides swaps a pair, also with an empty slot', () => {
   const rows = base().rows;
   assert.equal(swapSides(rows, 'linha-3')[2].blocks[0]?.id, 'avisos');
-  const gap = removeBlock(rows, 'avisos');
+  const gap = hole(rows, 'avisos');
   assert.deepEqual(
     swapSides(gap, 'linha-3')[2].blocks.map((b) => b?.id ?? null),
     [null, 'aventuras']
@@ -259,7 +273,7 @@ test('swapSlots: two rows, same row, refuses to empty a single row', () => {
     { rowId: 'linha-3', side: 1 }
   );
   assert.equal(inRow[2].blocks[0]?.id, 'avisos');
-  const gap = removeBlock(rows, 'avisos');
+  const gap = hole(rows, 'avisos');
   // Moving a block into the empty slot of a pair leaves its single row empty.
   assert.equal(
     swapSlots(
@@ -287,25 +301,36 @@ test('removeBlock: a single block takes its row with it', () => {
   assert.equal(removeBlock(rows, 'nope'), rows);
 });
 
-test('removeBlock: a pair keeps an empty slot (null) where it was', () => {
+test('removeBlock: the block left in a pair becomes a single row (same row id)', () => {
   const rows = base().rows;
+  const right = removeBlock(rows, 'avisos');
   assert.equal(
-    layout(removeBlock(rows, 'avisos')),
-    's:guia s:mundo p:aventuras|_ p:personagens|eventos s:forum s:mapa'
+    layout(right),
+    's:guia s:mundo s:aventuras p:personagens|eventos s:forum s:mapa'
   );
+  assert.equal(right[2].id, 'linha-3');
   assert.equal(
     layout(removeBlock(rows, 'aventuras')),
-    's:guia s:mundo p:_|avisos p:personagens|eventos s:forum s:mapa'
+    's:guia s:mundo s:avisos p:personagens|eventos s:forum s:mapa'
+  );
+  assertSound(right);
+});
+
+test('removeBlock: a deliberate pair with an empty slot disappears with its block', () => {
+  const rows = hole(base().rows, 'avisos');
+  assert.equal(
+    layout(removeBlock(rows, 'aventuras')),
+    's:guia s:mundo p:personagens|eventos s:forum s:mapa'
   );
 });
 
-test('removeBlock: a pair left with no block disappears', () => {
+test('removeBlock: a removed pair block leaves no empty slot behind', () => {
   const rows = base().rows;
-  const once = removeBlock(rows, 'avisos');
-  assert.equal(
-    layout(removeBlock(once, 'aventuras')),
-    's:guia s:mundo p:personagens|eventos s:forum s:mapa'
-  );
+  for (const id of ['aventuras', 'avisos']) {
+    const next = removeBlock(rows, id);
+    assert.ok(next.every((r) => r.blocks.every((b) => b !== null)));
+    assert.ok(next.every((r) => r.kind === 'single' || r.blocks.length === 2));
+  }
 });
 
 test('removeBlock: the only block of the home leaves no rows (the validator refuses)', () => {
@@ -318,7 +343,7 @@ test('removeBlock: the only block of the home leaves no rows (the validator refu
 // ── placeBlock ────────────────────────────────────────────────────
 
 test('placeBlock: empty slot is taken; the origin row is compacted', () => {
-  const rows = removeBlock(base().rows, 'avisos');
+  const rows = hole(base().rows, 'avisos');
   const next = placeBlock(
     rows,
     { blockId: 'forum' },
@@ -383,7 +408,7 @@ test('placeBlock: same slot is a no-op (same array)', () => {
 });
 
 test('placeBlock: inside a pair, moving to the empty slot of the same row', () => {
-  const rows = removeBlock(base().rows, 'avisos');
+  const rows = hole(base().rows, 'avisos');
   const next = placeBlock(
     rows,
     { blockId: 'aventuras' },
@@ -426,7 +451,7 @@ test('placeBlock: a block taken out of a pair into a gap becomes a single row', 
   );
   assert.equal(
     layout(next),
-    's:avisos s:guia s:mundo p:aventuras|_ p:personagens|eventos s:forum s:mapa'
+    's:avisos s:guia s:mundo s:aventuras p:personagens|eventos s:forum s:mapa'
   );
   assert.ok(!rows.some((r) => r.id === next[0].id));
   assertSound(next, blockIds(rows));
@@ -467,7 +492,7 @@ test('placeBlock: a block from a pair dropped on a loose block', () => {
   );
   assert.equal(
     layout(next),
-    'p:guia|avisos s:mundo p:aventuras|_ p:personagens|eventos s:forum s:mapa'
+    'p:guia|avisos s:mundo s:aventuras p:personagens|eventos s:forum s:mapa'
   );
   assertSound(next, blockIds(rows));
 });
@@ -487,7 +512,7 @@ test('placeBlock: onto a block that is in a pair behaves as that slot (swap)', (
 });
 
 test('placeBlock: a new block into an empty slot, a gap, or onto a loose block', () => {
-  const rows = removeBlock(base().rows, 'avisos');
+  const rows = hole(base().rows, 'avisos');
   const fresh = block('noticias');
   const slot = placeBlock(
     rows,
@@ -528,7 +553,7 @@ test('placeBlock: a new block over an occupied pair slot only if the other is fr
     rows,
     'full pair: refuses'
   );
-  const gap = removeBlock(rows, 'avisos');
+  const gap = hole(rows, 'avisos');
   const next = placeBlock(
     gap,
     { block: block('noticias') },
@@ -555,7 +580,7 @@ test('placeBlock: gap `pair` creates a pair with an empty right slot', () => {
 });
 
 test('placeBlock: a lone pair block dropped into a gap becomes a single row', () => {
-  const rows = removeBlock(base().rows, 'avisos');
+  const rows = hole(base().rows, 'avisos');
   const next = placeBlock(
     rows,
     { blockId: 'aventuras' },
@@ -609,11 +634,15 @@ test('nudgeBlock: a loose block moves its row; a pair block leaves the pair', ()
   const up = nudgeBlock(rows, 'avisos', -1);
   assert.equal(up[2].blocks[0]?.id, 'avisos');
   assert.equal(up[2].kind, 'single');
-  assert.equal(up[3].blocks[1], null);
+  assert.equal(up[3].kind, 'single');
+  assert.deepEqual(
+    up[3].blocks.map((b) => b?.id),
+    ['aventuras']
+  );
   const down = nudgeBlock(rows, 'aventuras', 1);
   assert.equal(
     layout(down),
-    's:guia s:mundo p:_|avisos s:aventuras p:personagens|eventos s:forum s:mapa'
+    's:guia s:mundo s:avisos s:aventuras p:personagens|eventos s:forum s:mapa'
   );
   assertSound(up, blockIds(rows));
   assertSound(down, blockIds(rows));
@@ -778,7 +807,7 @@ test('listDestinations: readable labels, no no-op places', () => {
 
 test('listDestinations: empty slots say "(vazio)"; a pair block is not its own destination', () => {
   const content = base();
-  content.rows = removeBlock(content.rows, 'avisos');
+  content.rows = hole(content.rows, 'avisos');
   const labels = listDestinations(content, 'forum').map((d) => d.label);
   assert.ok(labels.includes('Linha 3 · direita (vazio)'), labels.join(' | '));
   const own = listDestinations(content, 'aventuras').map((d) => d.label);

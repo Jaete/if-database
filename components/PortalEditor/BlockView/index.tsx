@@ -4,11 +4,11 @@ import { useEffect, useRef, type KeyboardEvent } from 'react';
 import type { IPortalBlock } from '@/db/portal/portal';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import type { PortalEditorApi } from '../usePortalEditor';
-import { PORTAL_BLOCK_DEFS, blockNames } from '../sections';
+import { PORTAL_BLOCK_DEFS, blockNames, blockScreen } from '../sections';
+import { sectionDomId, sectionTitleDomId } from '../sectionDom';
 import { locate } from '../rows';
 import { moveItem, newItemId } from '../listOps';
 import {
-  BLOCK_ICONS,
   ITEMS_MAX,
   ITEM_ID_PREFIX,
   ITEM_NOUNS,
@@ -35,7 +35,6 @@ interface IProps {
   editor: PortalEditorApi;
   blockId: string;
   onMove: (blockId: string) => void;
-  onAdd: (target?: { rowId: string; side: 0 | 1 }) => void;
 }
 
 /** What the "block header" box shows: the values that live in the drawer. */
@@ -61,11 +60,11 @@ function headerValues(block: IPortalBlock): { label: string; value: string }[] {
 }
 
 /**
- * Center of the panel for one block: its cards (thumbnail, kind, title), the
+ * One block of the stack: its cards (thumbnail, kind, title), the
  * line between what shows on the home and what only shows in "Ver todas", and
  * the box with the block header. Editing happens in the drawer.
  */
-const BlockView = ({ editor, blockId, onMove, onAdd }: IProps) => {
+const BlockView = ({ editor, blockId, onMove }: IProps) => {
   const handles = useCssHandles(BlockViewHandles);
   const shared = useCssHandles(PortalEditorHandles);
   const listRef = useRef<HTMLOListElement>(null);
@@ -99,6 +98,7 @@ const BlockView = ({ editor, blockId, onMove, onAdd }: IProps) => {
   const noun = isMap ? null : ITEM_NOUNS[block.type];
   const homeCount = homeCountOf(block.type);
   const filled = row.blocks.filter((b) => b !== null);
+  const sectionId = blockScreen(block.id);
   const partner = filled.find((b) => b.id !== block.id);
   const drawerItem =
     editor.drawer?.blockId === block.id ? editor.drawer.itemId : null;
@@ -135,28 +135,20 @@ const BlockView = ({ editor, blockId, onMove, onAdd }: IProps) => {
     pendingFocus.current = id;
   };
 
-  const rowLabel =
-    row.kind === 'pair' ? `Dupla (linha ${at.row + 1})` : `Linha ${at.row + 1}`;
-
   return (
-    <div className={handles.portalEditorBlock}>
-      <nav aria-label="Onde você está" className={handles.portalEditorCrumbs}>
-        <button type="button" onClick={() => editor.selectScreen('organizar')}>
-          Home
-        </button>
-        <span aria-hidden="true">/</span>
-        <span>{rowLabel}</span>
-        <span aria-hidden="true">/</span>
-        <span aria-current="page">
-          {BLOCK_ICONS[block.type]}
-          {names.get(block.id)}
-        </span>
-      </nav>
-
+    <div
+      id={sectionDomId(sectionId)}
+      data-section={sectionId}
+      className={`${handles.portalEditorBlock}${
+        editor.flash === sectionId
+          ? ` ${applyModifiers(handles.portalEditorBlock, 'flash')}`
+          : ''
+      }`}
+    >
       <header className={handles.portalEditorBlockHead}>
         <div>
           <h3
-            id="portal-editor-section-title"
+            id={sectionTitleDomId(sectionId)}
             className={handles.portalEditorBlockTitle}
             tabIndex={-1}
           >
@@ -185,34 +177,6 @@ const BlockView = ({ editor, blockId, onMove, onAdd }: IProps) => {
           </button>
         </div>
       </header>
-
-      {row.kind === 'pair' && filled.length === 1 && (
-        <div className={handles.portalEditorEmptySlot}>
-          <RowPairIcon />
-          <p>
-            <b>Dupla com um encaixe vazio.</b> Na home pública este bloco ocupa
-            a largura toda.
-          </p>
-          <button
-            type="button"
-            className={button('primary')}
-            onClick={() => editor.setRowKind(row.id, 'single')}
-          >
-            <RowSingleIcon />
-            Transformar em única
-          </button>
-          <button
-            type="button"
-            className={button('ghost')}
-            onClick={() =>
-              onAdd({ rowId: row.id, side: at.side === 0 ? 1 : 0 })
-            }
-          >
-            <PlusIcon />
-            Adicionar bloco no encaixe
-          </button>
-        </div>
-      )}
 
       {isMap ? (
         <button

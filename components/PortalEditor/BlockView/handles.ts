@@ -1,6 +1,5 @@
 const BlockViewHandles = [
   'portalEditorBlock',
-  'portalEditorCrumbs',
   'portalEditorBlockHead',
   'portalEditorBlockTitle',
   'portalEditorBlockText',
@@ -25,7 +24,6 @@ const BlockViewHandles = [
   'portalEditorCardAdd',
   'portalEditorCardsError',
   'portalEditorFact',
-  'portalEditorEmptySlot',
 ] as const;
 
 export default BlockViewHandles;

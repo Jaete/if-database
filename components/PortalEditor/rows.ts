@@ -270,8 +270,9 @@ export function swapSlots(
 // ── Blocks ────────────────────────────────────────────────────────
 
 /**
- * Takes a block off the home. A pair keeps an empty slot where it was; a row
- * left with no blocks (and a single row) disappears.
+ * Takes a block off the home. A pair that keeps one block turns into a single
+ * row with it (the row id survives); a row left with no blocks (and a single
+ * row) disappears. An empty slot in a pair exists only when the user makes it.
  */
 export function removeBlock(
   rows: readonly IPortalRow[],
@@ -281,10 +282,11 @@ export function removeBlock(
   if (!at) return rows as IPortalRow[];
   const row = rows[at.row];
   const blocks = row.blocks.map((b, side) => (side === at.side ? null : b));
-  if (row.kind === 'single' || blocks.every((b) => b === null)) {
+  const left = blocks.filter((b) => b !== null);
+  if (row.kind === 'single' || left.length === 0) {
     return rows.filter((_, i) => i !== at.row);
   }
-  return withRow(rows, at.row, withBlocks(row, blocks));
+  return withRow(rows, at.row, { ...row, kind: 'single', blocks: [left[0]] });
 }
 
 const sameRef = (a: IPortalBlock | null | undefined, b: IPortalBlock) =>

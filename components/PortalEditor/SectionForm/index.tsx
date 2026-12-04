@@ -1,14 +1,11 @@
 'use client';
 
-import { useCssHandles } from '@/hooks/useCssHandles';
+import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import type { PortalEditorApi } from '../usePortalEditor';
-import {
-  sectionById,
-  type PortalFixedId,
-  type PortalScreenId,
-} from '../sections';
-import Editors from '../Editors';
-import History from '../History';
+import { sectionById, type PortalFixedId } from '../sections';
+import { sectionDomId, sectionTitleDomId } from '../sectionDom';
+import { AlertIcon, ChevronDownIcon } from '../../Icons';
+import PortalEditorHandles from '../handles';
 import DialogosFields from './DialogosFields';
 import MenuFields from './MenuFields';
 import RodapeFields from './RodapeFields';
@@ -17,51 +14,23 @@ import SectionFormHandles from './handles';
 
 interface IProps {
   editor: PortalEditorApi;
+  sectionId: PortalFixedId;
 }
 
-const GROUP_KICKER = {
-  top: 'Fixo no topo',
-  end: 'Fixo no fim',
-} as const;
-
 /**
- * Despachante das telas que ocupam o centro por inteiro: os formulários fixos
- * (topo, menu, diálogos, rodapé), o Histórico e os Editores. Os blocos têm
- * cartões no centro e o formulário na gaveta (`BlockFields`).
+ * A fixed section of the home (topo, menu, rodapé, diálogos) as a collapsible
+ * panel of the stack. Open by default; scrolling to it (or to an error inside
+ * it) opens it again.
  */
-const SectionForm = ({ editor }: IProps) => {
+const SectionForm = ({ editor, sectionId }: IProps) => {
   const handles = useCssHandles(SectionFormHandles);
-  const screen: PortalScreenId = editor.screen;
+  const shared = useCssHandles(PortalEditorHandles);
+  const section = sectionById(sectionId);
+  const errors = editor.errorsBySection.get(sectionId) ?? 0;
+  const flashing = editor.flash === sectionId;
 
-  if (screen === 'historico' || screen === 'editores') {
-    const history = screen === 'historico';
-    return (
-      <div className={handles.portalEditorSection}>
-        <header className={handles.portalEditorSectionHead}>
-          <span className={handles.portalEditorSectionKicker}>
-            {history ? 'Publicações' : 'Só para os donos'}
-          </span>
-          <h3
-            id="portal-editor-section-title"
-            className={handles.portalEditorSectionTitle}
-            tabIndex={-1}
-          >
-            {history ? 'Histórico' : 'Editores do portal'}
-          </h3>
-          <p className={handles.portalEditorSectionText}>
-            {history
-              ? 'As últimas publicações. Restaurar copia a versão para o rascunho; a home só muda quando alguém publicar.'
-              : 'Quem pode salvar rascunhos, publicar e restaurar o histórico. Editores comuns não veem esta área.'}
-          </p>
-        </header>
-        {history ? <History editor={editor} /> : <Editors editor={editor} />}
-      </div>
-    );
-  }
-
-  const section = sectionById(screen as PortalFixedId);
   let body: React.ReactNode = null;
-  switch (section.id) {
+  switch (sectionId) {
     case 'topo':
       body = <TopoFields editor={editor} />;
       break;
@@ -77,22 +46,43 @@ const SectionForm = ({ editor }: IProps) => {
   }
 
   return (
-    <div className={handles.portalEditorSection}>
-      <header className={handles.portalEditorSectionHead}>
-        <span className={handles.portalEditorSectionKicker}>
-          {GROUP_KICKER[section.group]}
+    <details
+      id={sectionDomId(sectionId)}
+      data-section={sectionId}
+      className={`${handles.portalEditorPanel}${
+        flashing ? ` ${applyModifiers(handles.portalEditorPanel, 'flash')}` : ''
+      }`}
+      open
+    >
+      <summary className={handles.portalEditorPanelSummary}>
+        <span className={handles.portalEditorPanelHead}>
+          <h3
+            id={sectionTitleDomId(sectionId)}
+            className={handles.portalEditorSectionTitle}
+            tabIndex={-1}
+          >
+            {section.name}
+          </h3>
+          <span className={handles.portalEditorSectionText}>
+            {section.description}
+          </span>
         </span>
-        <h3
-          id="portal-editor-section-title"
-          className={handles.portalEditorSectionTitle}
-          tabIndex={-1}
-        >
-          {section.name}
-        </h3>
-        <p className={handles.portalEditorSectionText}>{section.description}</p>
-      </header>
-      {body}
-    </div>
+        {errors > 0 && (
+          <span className={shared.portalEditorBadge}>
+            <AlertIcon />
+            {errors}
+            <span className={shared.portalEditorSrOnly}>
+              {errors === 1 ? ' erro' : ' erros'}
+            </span>
+          </span>
+        )}
+        <ChevronDownIcon
+          className={handles.portalEditorPanelChevron}
+          aria-hidden="true"
+        />
+      </summary>
+      <div className={handles.portalEditorPanelBody}>{body}</div>
+    </details>
   );
 };
 

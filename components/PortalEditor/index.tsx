@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import type { IPortalState } from '@/services/portal.service';
 import { usePortalEditor, type PortalAccess } from './usePortalEditor';
-import { blockIdOfScreen, screenName } from './sections';
+import { screenName } from './sections';
 import { diffPortal } from './labels';
 import { formatValue, joinNames } from './format';
 import BottomSheet from '../BottomSheet';
@@ -23,16 +23,15 @@ import {
   UsersIcon,
 } from '../Icons';
 import BlockPicker from './BlockPicker';
-import BlockView from './BlockView';
 import ConflictAlert from './ConflictAlert';
-import HomeOverview from './HomeOverview';
 import HomeTree from './HomeTree';
 import ItemDrawer from './ItemDrawer';
 import MoveDialog from './MoveDialog';
 import PreviewFrame from './PreviewFrame';
+import PortalStack from './PortalStack';
 import PublishBar from './PublishBar';
-import SectionForm from './SectionForm';
 import Toast from './Toast';
+import UtilityPage from './UtilityPage';
 import ValidationAlert from './ValidationAlert';
 import ViewSwitch from './ViewSwitch';
 import PortalEditorHandles from './handles';
@@ -53,7 +52,7 @@ const PortalEditor = ({ initialState, initialIsOwner, access }: IProps) => {
   const editor = usePortalEditor({ initialState, initialIsOwner, access });
   const { phase, content, dialog } = editor;
   // The picker (a fixed slot, or free) and "Mover para…" open from several
-  // places (tree, cards, overview), so they live here.
+  // places (tree, cards, stack), so they live here.
   const [picker, setPicker] = useState<{
     slot: { rowId: string; side: 0 | 1 } | null;
   } | null>(null);
@@ -113,8 +112,7 @@ const PortalEditor = ({ initialState, initialIsOwner, access }: IProps) => {
   const theirs = editor.conflict?.draftUpdatedBy ?? 'outra pessoa';
   const sectionName = screenName(editor.screen, content);
   const sectionErrors = editor.visibleErrors.length;
-  const blockId = blockIdOfScreen(editor.screen);
-  const isForm = editor.screen !== 'historico' && editor.screen !== 'editores';
+  const onStack = editor.page === 'stack';
 
   const confirm = {
     save: {
@@ -171,7 +169,7 @@ const PortalEditor = ({ initialState, initialIsOwner, access }: IProps) => {
     </button>
   );
 
-  const showPreview = isForm && editor.view === 'preview';
+  const showPreview = onStack && editor.view === 'preview';
 
   const bar = <PublishBar editor={editor} />;
   const initial = (editor.user?.username ?? '?').charAt(0).toUpperCase();
@@ -213,11 +211,7 @@ const PortalEditor = ({ initialState, initialIsOwner, access }: IProps) => {
               <small className={handles.portalEditorSectionButtonLabel}>
                 Seção
               </small>
-              {isForm
-                ? sectionName
-                : editor.screen === 'historico'
-                  ? 'Histórico'
-                  : 'Editores'}
+              {sectionName}
             </span>
             {sectionErrors > 0 && (
               <span className={handles.portalEditorBadge}>
@@ -227,7 +221,7 @@ const PortalEditor = ({ initialState, initialIsOwner, access }: IProps) => {
             )}
             <ChevronDownIcon />
           </button>
-          {isForm && (
+          {onStack && (
             <ViewSwitch view={editor.view} onChange={editor.setView} compact />
           )}
         </div>
@@ -253,17 +247,14 @@ const PortalEditor = ({ initialState, initialIsOwner, access }: IProps) => {
         <div className={handles.portalEditorCenter}>
           {showPreview ? (
             <PreviewFrame editor={editor} />
-          ) : blockId !== null ? (
-            <BlockView
+          ) : editor.page === 'stack' ? (
+            <PortalStack
               editor={editor}
-              blockId={blockId}
-              onMove={setMoving}
               onAdd={openPicker}
+              onMove={setMoving}
             />
-          ) : editor.screen === 'organizar' ? (
-            <HomeOverview editor={editor} onAdd={openPicker} />
           ) : (
-            <SectionForm editor={editor} />
+            <UtilityPage editor={editor} page={editor.page} />
           )}
         </div>
         <ItemDrawer editor={editor} />

@@ -93,7 +93,6 @@ function buildNodes(
   };
   fixed('topo', 'top');
   fixed('menu', 'top');
-  fixed('dialogos', 'top');
 
   const rowTotal = content.rows.length;
   content.rows.forEach((row, rowIndex) => {
@@ -159,6 +158,7 @@ function buildNodes(
   });
 
   fixed('rodape', 'end');
+  fixed('dialogos', 'end');
   push({
     key: 'screen:historico',
     group: 'meta',

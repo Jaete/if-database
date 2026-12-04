@@ -14,6 +14,8 @@ $editor-drawer-narrow: $spacing-20 * 5.25;
 $editor-push-from: 75rem;
 // Altura da barra de publicação fixa, para o índice e a prévia grudarem abaixo.
 $editor-bar-offset: $spacing-20 + $spacing-4;
+// Distância que cada seção rolada pela árvore guarda do alto (abaixo da barra).
+$editor-scroll-margin: $editor-bar-offset + $spacing-4;
 
 // Insertion line of a drag-and-drop (parent must be `position: relative`).
 @mixin drop-line {
@@ -1309,40 +1311,18 @@ $editor-bar-offset: $spacing-20 + $spacing-4;
   gap: $spacing-4;
   align-content: start;
   min-width: 0;
-}
+  scroll-margin-top: $editor-scroll-margin;
+  transition: background-color 0.6s ease;
 
-.portalEditorCrumbs {
-  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: $spacing-2;
-
-  button {
-    padding: 0;
-    color: inherit;
-    font: inherit;
-    background: none;
-    border: 0;
-    cursor: pointer;
-    @include focus-ring();
-
-    &:hover {
-      color: $color-accent;
-    }
+  &--flash {
+    background: $accent-overlay;
+    outline: calc(#{$spacing-1} / 2) solid $color-accent-line;
+    outline-offset: $spacing-2;
+    border-radius: $radius-md;
   }
 
-  [aria-current='page'] {
-    display: inline-flex;
-    align-items: center;
-    gap: $spacing-1;
-    color: $color-text;
-    font-weight: $font-weight-semibold;
-  }
-
-  svg {
-    width: $spacing-4;
-    height: $spacing-4;
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
   }
 }
 
@@ -1376,34 +1356,6 @@ $editor-bar-offset: $spacing-20 + $spacing-4;
   display: flex;
   flex-wrap: wrap;
   gap: $spacing-2;
-}
-
-.portalEditorEmptySlot {
-  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: $spacing-3;
-  padding: $spacing-4;
-  border: 1px dashed $color-border-strong;
-  border-radius: $radius-lg;
-
-  > svg {
-    flex: none;
-    width: $spacing-6;
-    height: $spacing-6;
-    color: $color-accent;
-  }
-
-  p {
-    flex: 1 1 $spacing-20 * 2;
-    margin: 0;
-  }
-
-  b {
-    color: $color-text;
-    font-weight: $font-weight-semibold;
-  }
 }
 
 .portalEditorCards {
@@ -1724,83 +1676,223 @@ $editor-bar-offset: $spacing-20 + $spacing-4;
   }
 }
 
-// ── Centro: visão geral da home ─────────────────────────────
+// ── Pilha: todas as seções numa página só ──────────────────
 
-.portalEditorOverview {
+.portalEditorStack {
+  display: grid;
+  gap: $spacing-10;
+  min-width: 0;
+}
+
+.portalEditorStackGroup {
   display: grid;
   gap: $spacing-4;
   align-content: start;
   min-width: 0;
+  scroll-margin-top: $editor-scroll-margin;
 }
 
-.portalEditorOverviewTitle {
-  @include cinzel-xl($color-text, $font-weight-bold, 1.25, 0.04em);
+.portalEditorStackGroupHead {
+  display: grid;
+  gap: $spacing-1;
+  padding-bottom: $spacing-3;
+  border-bottom: 1px solid $color-accent-line;
+}
+
+.portalEditorStackGroupTitle {
+  @include cinzel-2xl($color-accent, $font-weight-bold, 1.2, 0.08em);
   margin: 0;
+  text-transform: uppercase;
+  scroll-margin-top: $editor-scroll-margin;
   @include focus-ring;
 }
 
-.portalEditorOverviewText {
+.portalEditorStackGroupText {
   @include main-sm($color-text-muted, $font-weight-regular, 1.5);
-  margin: $spacing-1 0 0;
+  margin: 0;
 }
 
-.portalEditorOverviewRows {
+.portalEditorStackGroupBody {
+  display: grid;
+  gap: $spacing-4;
+  min-width: 0;
+}
+
+.portalEditorStackFoot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2;
+}
+
+// Seção fixa recolhível (topo, menu, rodapé, diálogos).
+.portalEditorPanel {
+  min-width: 0;
+  scroll-margin-top: $editor-scroll-margin;
+  background: $surface;
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+  transition: background-color 0.6s ease;
+
+  &--flash {
+    background: $accent-overlay;
+    border-color: $color-accent-line;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.portalEditorPanelSummary {
+  display: flex;
+  align-items: center;
+  gap: $spacing-3;
+  padding: $spacing-4;
+  cursor: pointer;
+  list-style: none;
+  @include focus-ring;
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+}
+
+.portalEditorPanelHead {
+  display: grid;
+  flex: 1;
+  gap: $spacing-1;
+  min-width: 0;
+}
+
+.portalEditorPanelChevron {
+  flex: none;
+  width: $spacing-5;
+  height: $spacing-5;
+  color: $color-text-muted;
+  transition: transform 0.2s ease;
+
+  .portalEditorPanel[open] & {
+    transform: rotate(180deg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.portalEditorPanelBody {
+  padding: 0 $spacing-4 $spacing-4;
+}
+
+.portalEditorRows {
+  display: grid;
+  gap: $spacing-5;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.portalEditorRow {
   display: grid;
   gap: $spacing-3;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.portalEditorOverviewRow {
-  display: grid;
-  gap: $spacing-2;
-  padding: $spacing-3;
+  min-width: 0;
+  padding: $spacing-4;
   background: $surface-raised;
   border: 1px solid $color-border;
-  border-radius: $radius-md;
+  border-radius: $radius-lg;
 }
 
-.portalEditorOverviewRowTitle {
-  @include caption($color-text-subtle, $font-weight-semibold, 1.3, 0.12em);
-  margin: 0;
-}
-
-.portalEditorOverviewSlots {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
-  gap: $spacing-2;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.portalEditorOverviewSlot {
-  @include main-sm($color-text, $font-weight-regular, 1.4);
+.portalEditorRowHead {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: $spacing-2;
-  min-width: 0;
-  padding: $spacing-2 $spacing-3;
-  border: 1px dashed $color-border-strong;
-  border-radius: $radius-sm;
+}
+
+.portalEditorRowTitle {
+  @include caption($color-text-muted, $font-weight-semibold);
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-2;
+  margin: 0;
+}
+
+.portalEditorRowKind {
+  @include main-xs($color-text, $font-weight-semibold, 1);
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-1;
+  padding: calc(#{$spacing-1} / 2) $spacing-2;
+  text-transform: none;
+  letter-spacing: 0;
+  background: $surface;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-full;
 
   svg {
-    width: $spacing-4;
-    height: $spacing-4;
-    color: $color-text-muted;
+    width: $spacing-3;
+    height: $spacing-3;
   }
 
-  > :last-child {
-    margin-left: auto;
+  &--pair {
+    color: $color-accent;
+    border-color: $color-accent-line;
   }
 }
 
-.portalEditorOverviewActions {
+.portalEditorRowActions {
   display: flex;
   flex-wrap: wrap;
   gap: $spacing-2;
+}
+
+.portalEditorRowSlots {
+  display: grid;
+  gap: $spacing-4;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.portalEditorRowSlot {
+  display: grid;
+  gap: $spacing-2;
+  align-content: start;
+  min-width: 0;
+}
+
+.portalEditorRowSide {
+  @include caption($color-text-subtle, $font-weight-semibold);
+  margin: 0;
+}
+
+.portalEditorEmptySlot {
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-3;
+  padding: $spacing-4;
+  border: 1px dashed $color-border-strong;
+  border-radius: $radius-lg;
+
+  > svg {
+    flex: none;
+    width: $spacing-6;
+    height: $spacing-6;
+    color: $color-accent;
+  }
+
+  p {
+    flex: 1 1 $spacing-20 * 2;
+    margin: 0;
+  }
+
+  b {
+    color: $color-text;
+    font-weight: $font-weight-semibold;
+  }
 }
 
 // ── Gaveta ──────────────────────────────────────────────────

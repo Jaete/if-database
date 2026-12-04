@@ -419,7 +419,10 @@ test('server error paths land on a screen (every block type, fixed ones)', () =>
 
 test('an empty slot is an error on the arrangement screen', () => {
   const content = clone(PORTAL_CONTENT);
-  content.rows = removeBlock(content.rows, 'avisos');
+  // A pair with an empty slot only exists when the user makes it.
+  content.rows = content.rows.map((row) =>
+    row.id === 'linha-3' ? { ...row, blocks: [row.blocks[0], null] } : row
+  );
   const result = validatePortalContent(content);
   assert.equal(result.ok, false);
   if (result.ok) return;
