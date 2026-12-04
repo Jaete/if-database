@@ -48,6 +48,10 @@ export const PORTAL_HOME_COUNTS = {
   topics: 5,
 } as const;
 
+// An automatic list shows all its items on the home; past this many rows the
+// list scrolls inside the section instead of growing the page.
+export const PORTAL_SCROLL_AFTER = 5;
+
 export const PORTAL_BLOCK_TYPES = [
   'steps',
   'regions',

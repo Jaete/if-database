@@ -10,7 +10,7 @@ import type {
   IPortalTopic,
   PortalTone,
 } from '../db/portal/portal';
-import { PORTAL_HOME_COUNTS } from './portalLimits';
+import { PORTAL_HOME_COUNTS, PORTAL_SCROLL_AFTER } from './portalLimits';
 
 export function initials(name: string): string {
   return name
@@ -47,7 +47,14 @@ export const isHeadedBlock = (
 
 /** The items the home shows for a list block; the rest is "Ver todas". */
 export function homeItems<B extends IPortalListBlock>(block: B): B['items'] {
+  // An automatic block is already cut to the author's quantity: all of it shows.
+  if ('source' in block && block.source?.mode === 'auto') return block.items;
   return block.items.slice(0, PORTAL_HOME_COUNTS[block.type]);
+}
+
+/** Whether the home list of this block scrolls inside its section. */
+export function scrollsOnHome(block: IPortalListBlock): boolean {
+  return homeItems(block).length > PORTAL_SCROLL_AFTER;
 }
 
 /** Every item of a list block (the "Ver todas" index). */

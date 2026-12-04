@@ -14,7 +14,6 @@ import ForumPreview from './ForumPreview';
 import ReadOnlyField from '../ReadOnlyField';
 import StepperField from '../StepperField';
 import { FEED_OF, isFeedBlock, quantityNote } from './feedSource';
-import { homeCountOf } from './blockMeta';
 import type { IBlockHost } from './blockHost';
 
 // What each feed gives, in the words of the panel.
@@ -48,14 +47,12 @@ export const FeedSourceWidget = (props: IWidgetProps) => {
 
 /** "Quantidade": 1 to 20 topics, and how many of them the home shows. */
 export const FeedLimitWidget = (props: IWidgetProps) => {
-  const { block } = hostOf(props);
   const { minimum = 1, maximum = 20 } = props.field.schema;
   const current =
     typeof props.value === 'number'
       ? props.value
       : PORTAL_FEED_LIMITS.limit.default;
   const limit = clampNumber(props.field.schema, current);
-  const home = homeCountOf(block.type) ?? limit;
   return (
     <StepperField
       id={props.id}
@@ -63,7 +60,7 @@ export const FeedLimitWidget = (props: IWidgetProps) => {
       min={minimum}
       max={maximum}
       value={limit}
-      hint={`De ${minimum} a ${maximum}. ${quantityNote(limit, home)}`}
+      hint={`De ${minimum} a ${maximum}. ${quantityNote(limit)}`}
       onChange={props.onChange}
       error={props.error}
     />
@@ -86,7 +83,11 @@ export const ForumPreviewWidget = (props: IWidgetProps) => {
       block={block}
       content={editor.content!}
       exclude={exclude}
-      homeCount={homeCountOf(block.type) ?? PORTAL_FEED_LIMITS.limit.default}
+      homeCount={
+        typeof props.data.limit === 'number'
+          ? props.data.limit
+          : PORTAL_FEED_LIMITS.limit.default
+      }
       onChange={props.onChange}
       error={props.error}
     />

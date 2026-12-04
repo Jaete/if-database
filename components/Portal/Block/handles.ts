@@ -2,6 +2,7 @@ const PortalBlockHandles = [
   'portalBlock',
   'portalGuide',
   'portalRows',
+  'portalRowsScroll',
   'portalCards',
   'portalRegions',
   'portalShortcuts',

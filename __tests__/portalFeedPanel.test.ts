@@ -327,15 +327,13 @@ test('originOf: the tag and the summary of the tree', () => {
   assert.equal(originOf(other), null);
 });
 
-test('quantityNote: the count against what the home shows', () => {
+test('quantityNote: the home shows them all, scrolling past 5', () => {
   assert.equal(
-    quantityNote(10, 3),
-    'A home mostra 3; os outros 7 ficam em “Ver todas”.'
+    quantityNote(10),
+    'A home mostra os 10; a lista rola dentro da seção a partir de 6.'
   );
-  assert.equal(
-    quantityNote(2, 3),
-    'A home mostra 2; “Ver todas” repete os mesmos.'
-  );
+  assert.equal(quantityNote(5), 'A home mostra os 5.');
+  assert.equal(quantityNote(1), 'A home mostra o 1.');
 });
 
 // ── hiding topics ───────────────────────────────────────────────────

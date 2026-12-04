@@ -19,6 +19,7 @@ import {
   bannerBlock,
   buildIndex,
   homeItems,
+  scrollsOnHome,
   initials,
   resolvePortalHref,
   topicDetail,
@@ -168,6 +169,28 @@ test('homeItems corta pela contagem do tipo e allItems devolve tudo', () => {
   assert.equal(homeItems(many).length, 3);
   assert.equal(allItems(many).length, 8);
   assert.equal(homeItems(blockOf<IPortalTopicsBlock>('forum')).length, 5);
+});
+
+test('homeItems de bloco automático mostra tudo e rola acima de 5', () => {
+  const quests = blockOf<IPortalQuestsBlock>('aventuras');
+  const auto = (count: number): IPortalQuestsBlock => ({
+    ...quests,
+    source: {
+      mode: 'auto',
+      feed: 'recentes',
+      limit: count,
+      exclude: [],
+      images: [],
+    },
+    items: Array.from({ length: count }, (_, i) => ({
+      ...quests.items[0],
+      id: `quest-${i}`,
+    })),
+  });
+  assert.equal(homeItems(auto(12)).length, 12);
+  assert.equal(scrollsOnHome(auto(5)), false);
+  assert.equal(scrollsOnHome(auto(6)), true);
+  assert.equal(scrollsOnHome(quests), false);
 });
 
 test('bannerBlock: Guia só entra no Banner na 1ª linha única', () => {

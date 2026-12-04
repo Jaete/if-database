@@ -15,6 +15,7 @@ import {
   type IForumTopicEntry,
   type IPortalFeedSnapshot,
 } from '@/lib/portalFeeds';
+import { PORTAL_SCROLL_AFTER } from '@/lib/portalLimits';
 import { normalizePath } from './paths';
 
 export type FeedBlock = IPortalQuestsBlock | IPortalNewsBlock;
@@ -217,9 +218,9 @@ export function topicWhen(iso: string, now: number): string {
   return ageLabel(iso, now);
 }
 
-/** How the quantity splits between the home and "Ver todas". */
-export function quantityNote(limit: number, homeCount: number): string {
-  return limit > homeCount
-    ? `A home mostra ${homeCount}; os outros ${limit - homeCount} ficam em “Ver todas”.`
-    : `A home mostra ${limit}; “Ver todas” repete os mesmos.`;
+/** What the home shows for a quantity: all of it, scrolling past 5. */
+export function quantityNote(limit: number): string {
+  return limit > PORTAL_SCROLL_AFTER
+    ? `A home mostra os ${limit}; a lista rola dentro da seção a partir de ${PORTAL_SCROLL_AFTER + 1}.`
+    : `A home mostra ${limit === 1 ? 'o' : 'os'} ${limit}.`;
 }

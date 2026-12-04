@@ -7,6 +7,7 @@ import { PORTAL_SHORTCUTS } from '@/lib/portalFeeds';
 import {
   topicRowLink,
   homeItems,
+  scrollsOnHome,
   topicDetail,
   resolvePortalHref,
   type PortalHeadedBlock,
@@ -135,7 +136,21 @@ const Block = ({
         color={HEADING_COLOR[block.type]}
         onAction={() => onOpenIndex(block)}
       />
-      <div className={isCards ? handles.portalCards : handles.portalRows}>
+      <div
+        className={
+          isCards
+            ? handles.portalCards
+            : `${handles.portalRows}${
+                scrollsOnHome(block) ? ` ${handles.portalRowsScroll}` : ''
+              }`
+        }
+        // A scrolling list has to be reachable by keyboard.
+        tabIndex={!isCards && scrollsOnHome(block) ? 0 : undefined}
+        role={!isCards && scrollsOnHome(block) ? 'region' : undefined}
+        aria-label={
+          !isCards && scrollsOnHome(block) ? heading.title : undefined
+        }
+      >
         {block.type === 'quests' &&
           homeItems(block).map((quest) => (
             <ListRow

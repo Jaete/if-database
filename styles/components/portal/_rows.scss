@@ -12,6 +12,13 @@
   }
 }
 
+// More rows than fit: the list scrolls inside its section (5 rows of 80px).
+.portalRowsScroll {
+  max-height: 400px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 .portalRow {
   width: 100%;
   display: flex;
