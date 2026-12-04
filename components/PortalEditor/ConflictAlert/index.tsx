@@ -30,6 +30,7 @@ const ConflictAlert = ({ editor }: IProps) => {
       <SyncIcon />
       <div className={handles.portalEditorAlertBody}>
         <p className={handles.portalEditorAlertText}>
+          {editor.stale && <b>Esta aba está desatualizada. </b>}
           <b>
             {who} salvou outro rascunho
             {conflict.draftUpdatedAt && (
@@ -45,8 +46,11 @@ const ConflictAlert = ({ editor }: IProps) => {
               </>
             )}
           </b>{' '}
-          enquanto você editava. Nada do que você escreveu foi perdido: continua
-          no formulário, ainda não salvo.
+          {editor.stale
+            ? 'depois que você abriu o painel'
+            : 'enquanto você editava'}
+          . Nada do que você escreveu foi perdido: continua no formulário, ainda
+          não salvo.
         </p>
         <div className={handles.portalEditorAlertActions}>
           <button

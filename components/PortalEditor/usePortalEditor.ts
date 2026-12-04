@@ -34,6 +34,7 @@ import {
 import {
   blockIdOfScreen,
   blockNames,
+  blockScreen,
   sectionOfPath,
   type PortalScreenId,
 } from './sections';
@@ -45,7 +46,28 @@ export type PortalPhase =
   'ready' | 'loading' | 'error' | 'denied' | 'anonymous';
 export type PortalDialog =
   'save' | 'publish' | 'discard' | 'reload' | 'overwrite' | 'diff' | null;
+/** "Editar" shows the cards of the screen; "Prévia" shows the home. */
 export type PortalView = 'form' | 'preview';
+
+/** The drawer (right column): a block, optionally focused on one item. */
+export interface IPortalDrawer {
+  blockId: string;
+  itemId: string | null;
+}
+
+/** A block removal waiting for confirmation: other places link to it. */
+export interface IPortalRemoval {
+  /** A block removal; a row removal has `rowId` instead. */
+  blockId: string | null;
+  rowId?: string;
+  name: string;
+  links: number;
+}
+
+type FocusTarget =
+  | { kind: 'heading' }
+  | { kind: 'field'; id: string }
+  | { kind: 'selector'; selector: string };
 export type PortalStatusKind =
   'published' | 'draft' | 'unsaved' | 'conflict' | 'invalid';
 
@@ -86,7 +108,6 @@ const NO_CHANGES: IChangedScreens = {
   orderChanged: false,
 };
 
-const SPLIT_QUERY = '(min-width: 1360px)';
 const MOBILE_QUERY = '(max-width: 749px)';
 
 export const usePortalEditor = ({
@@ -96,7 +117,6 @@ export const usePortalEditor = ({
 }: IParams) => {
   const { user } = useAuth();
   const { preference, systemIsDark } = useThemePreference();
-  const split = useMediaQuery(SPLIT_QUERY);
   const mobile = useMediaQuery(MOBILE_QUERY);
 
   const [server, setServer] = useState<IPortalState | null>(initialState);
@@ -123,6 +143,17 @@ export const usePortalEditor = ({
   >(null);
   const [historyTick, setHistoryTick] = useState(0);
   const [notice, setNotice] = useState<IPortalNotice | null>(null);
+  const [drawerState, setDrawerState] = useState<IPortalDrawer | null>(null);
+  const [removal, setRemoval] = useState<IPortalRemoval | null>(null);
+  // Spoken by the live region: moves of rows and blocks.
+  const [announcement, setAnnouncement] = useState('');
+  const [autosavedAt, setAutosavedAt] = useState<Date | null>(null);
+  // A structural change or a closed drawer asks for an automatic save; the
+  // effect below runs it once the new content has rendered.
+  const autosaveWanted = useRef(false);
+  const [autosaveTick, setAutosaveTick] = useState(0);
+  // Rev of a conflict found by checking the server when the tab came back.
+  const [staleRev, setStaleRev] = useState<number | null>(null);
   // Mirror of `content`, updated synchronously by structural operations.
   const latest = useRef<IPortalContent | null>(content);
   useEffect(() => {
@@ -137,14 +168,18 @@ export const usePortalEditor = ({
     return content && rowOps.locate(content.rows, id) ? screenState : 'topo';
   })();
 
+  // The drawer only exists for a block that is still on the home.
+  const drawer =
+    drawerState && content && rowOps.locate(content.rows, drawerState.blockId)
+      ? drawerState
+      : null;
+
   const [previewKey, setPreviewKey] = useState(0);
   const [previewAt, setPreviewAt] = useState<Date | null>(null);
   const [previewWidth, setPreviewWidth] = useState<1200 | 936 | 400>(1200);
 
   // What to focus after the next render: the heading of the section, or a field.
-  const pendingFocus = useRef<
-    { kind: 'heading' } | { kind: 'field'; id: string } | null
-  >(null);
+  const pendingFocus = useRef<FocusTarget | null>(null);
   const [focusTick, setFocusTick] = useState(0);
 
   // ── load (logged in after the page came without data) ─────────────
@@ -348,6 +383,28 @@ export const usePortalEditor = ({
   );
 
   // ── structure of the home (rows and blocks) ───────────────────────
+  /** Asks for an automatic save once the next render has the new content. */
+  const requestAutosave = () => {
+    autosaveWanted.current = true;
+    setAutosaveTick((tick) => tick + 1);
+  };
+
+  /** "Notícias agora na linha 2, à direita." */
+  const placeText = (blockId: string): string => {
+    const current = latest.current;
+    const at = current && rowOps.locate(current.rows, blockId);
+    if (!current || !at) return '';
+    const name = blockNames(current).get(blockId) ?? 'Bloco';
+    const row = current.rows[at.row];
+    const side =
+      row.kind === 'pair'
+        ? at.side === 0
+          ? ', à esquerda'
+          : ', à direita'
+        : '';
+    return `${name} agora na linha ${at.row + 1}${side}.`;
+  };
+
   /**
    * Applies a rows operation to the LATEST content (`latest`, updated
    * synchronously), so two structural operations in the same tick both land.
@@ -369,6 +426,7 @@ export const usePortalEditor = ({
     setTouched((prev) => new Set(rowOps.remapPaths(prev, before, next)));
     setServerErrors([]);
     setNotice((prev) => (prev?.undoRows ? null : prev));
+    requestAutosave();
     return before;
   };
 
@@ -376,19 +434,31 @@ export const usePortalEditor = ({
   const announceRemoval = (text: string, before: IPortalRow[]) =>
     setNotice({ kind: 'ok', text, undoRows: before });
 
-  const addRow = (kind: rowOps.RowKind, at?: number) =>
-    applyRows((rows) => rowOps.addRow(rows, kind, at)) !== null;
-
-  const removeRow = (id: string) => {
-    const before = latest.current?.rows;
-    if (!before) return;
-    const index = before.findIndex((row) => row.id === id);
-    if (!applyRows((rows) => rowOps.removeRow(rows, id))) return;
-    announceRemoval(`Linha ${index + 1} removida.`, before);
+  const addRow = (kind: rowOps.RowKind, at?: number) => {
+    const done = applyRows((rows) => rowOps.addRow(rows, kind, at)) !== null;
+    if (done)
+      announce(kind === 'pair' ? 'Nova linha dupla.' : 'Nova linha única.');
+    return done;
   };
 
-  const moveRow = (id: string, to: number) =>
-    applyRows((rows) => rowOps.moveRow(rows, id, to)) !== null;
+  const removeRow = (id: string): boolean => {
+    const before = latest.current?.rows;
+    if (!before) return false;
+    const index = before.findIndex((row) => row.id === id);
+    if (!applyRows((rows) => rowOps.removeRow(rows, id))) return false;
+    announceRemoval(`Linha ${index + 1} removida.`, before);
+    return true;
+  };
+
+  const moveRow = (id: string, to: number) => {
+    const done = applyRows((rows) => rowOps.moveRow(rows, id, to)) !== null;
+    if (done) {
+      const index =
+        latest.current?.rows.findIndex((row) => row.id === id) ?? -1;
+      announce(`Linha movida para a posição ${index + 1}.`);
+    }
+    return done;
+  };
 
   /**
    * single <-> pair. A pair with two blocks cannot become single: the notice
@@ -397,7 +467,14 @@ export const usePortalEditor = ({
   const setRowKind = (id: string, kind: rowOps.RowKind) => {
     const rows = latest.current?.rows;
     if (!rows) return false;
-    if (applyRows((r) => rowOps.setRowKind(r, id, kind)) !== null) return true;
+    if (applyRows((r) => rowOps.setRowKind(r, id, kind)) !== null) {
+      announce(
+        kind === 'pair'
+          ? 'Linha transformada em dupla.'
+          : 'Linha transformada em única.'
+      );
+      return true;
+    }
     const row = rows.find((r) => r.id === id);
     if (row && row.kind !== kind) {
       setNotice({
@@ -408,10 +485,16 @@ export const usePortalEditor = ({
     return false;
   };
 
-  const splitRow = (id: string) =>
-    applyRows((rows) => rowOps.splitRow(rows, id)) !== null;
-  const swapSides = (id: string) =>
-    applyRows((rows) => rowOps.swapSides(rows, id)) !== null;
+  const splitRow = (id: string) => {
+    const done = applyRows((rows) => rowOps.splitRow(rows, id)) !== null;
+    if (done) announce('Dupla separada em duas linhas.');
+    return done;
+  };
+  const swapSides = (id: string) => {
+    const done = applyRows((rows) => rowOps.swapSides(rows, id)) !== null;
+    if (done) announce('Lados da dupla trocados.');
+    return done;
+  };
 
   /** A new block of `type`; without `target` it goes in a new row at the end. */
   const addBlock = (
@@ -429,33 +512,97 @@ export const usePortalEditor = ({
         target ?? { kind: 'gap', index: rows.length }
       )
     );
+    if (done) announce(placeText(id));
     return done ? id : null;
   };
 
   /** Moves (or swaps, or pairs) a block already on the home. */
-  const placeBlock = (blockId: string, target: rowOps.PlaceTarget) =>
-    applyRows((rows) => rowOps.placeBlock(rows, { blockId }, target)) !== null;
+  const placeBlock = (blockId: string, target: rowOps.PlaceTarget) => {
+    const done =
+      applyRows((rows) => rowOps.placeBlock(rows, { blockId }, target)) !==
+      null;
+    if (done) announce(placeText(blockId));
+    return done;
+  };
 
-  const nudgeBlock = (blockId: string, delta: -1 | 1) =>
-    applyRows((rows) => rowOps.nudgeBlock(rows, blockId, delta)) !== null;
+  const nudgeBlock = (blockId: string, delta: -1 | 1) => {
+    const done =
+      applyRows((rows) => rowOps.nudgeBlock(rows, blockId, delta)) !== null;
+    if (done) announce(placeText(blockId));
+    return done;
+  };
+
+  // The live region speaks only when its text changes: an identical message in
+  // a row gets an invisible suffix that alternates.
+  const announceFlip = useRef(false);
+  const announce = (text: string) => {
+    announceFlip.current = !announceFlip.current;
+    setAnnouncement(announceFlip.current ? `${text}\u200b` : text);
+  };
+
+  /**
+   * "Remover" of a block: removes at once (the toast offers "Desfazer"), unless
+   * other places link to it: then it waits for a confirmation with the count.
+   */
+  const requestRemoveBlock = (blockId: string): boolean => {
+    const current = latest.current;
+    if (!current) return false;
+    const links = rowOps.countLinksTo(current, blockId);
+    if (links === 0) return removeBlock(blockId);
+    setRemoval({
+      blockId,
+      name: blockNames(current).get(blockId) ?? 'Bloco',
+      links,
+    });
+    return false;
+  };
+  /**
+   * "Remover linha": goes through the same link check as `requestRemoveBlock`,
+   * counting the links to every block the row holds.
+   */
+  const requestRemoveRow = (rowId: string): boolean => {
+    const current = latest.current;
+    const index = current ? current.rows.findIndex((r) => r.id === rowId) : -1;
+    if (!current || index < 0) return false;
+    const names = blockNames(current);
+    const filled = current.rows[index].blocks.filter((b) => b !== null);
+    const links = rowOps.findLinksToRow(current, rowId).length;
+    if (links === 0) return removeRow(rowId);
+    setRemoval({
+      blockId: null,
+      rowId,
+      name:
+        filled.length === 1
+          ? (names.get(filled[0].id) ?? 'Bloco')
+          : `linha ${index + 1}`,
+      links,
+    });
+    return false;
+  };
+  const confirmRemoval = () => {
+    if (removal?.rowId) removeRow(removal.rowId);
+    else if (removal?.blockId) removeBlock(removal.blockId);
+    setRemoval(null);
+  };
 
   /** Takes a block off the home; the toast offers "Desfazer". */
-  const removeBlock = (blockId: string) => {
+  const removeBlock = (blockId: string): boolean => {
     const current = latest.current;
-    if (!current) return;
+    if (!current) return false;
     const name = blockNames(current).get(blockId) ?? 'Bloco';
     let next: IPortalRow[] = current.rows;
     const before = applyRows((rows) => {
       next = rowOps.removeBlock(rows, blockId);
       return next;
     });
-    if (!before) return;
+    if (!before) return false;
     announceRemoval(
       next.length < before.length
         ? `${name} removido. A linha ficou vazia e também saiu.`
         : `${name} removido.`,
       before
     );
+    return true;
   };
 
   /**
@@ -483,25 +630,76 @@ export const usePortalEditor = ({
   }, []);
 
   // ── navigation ────────────────────────────────────────────────────
-  const requestFocus = (target: NonNullable<typeof pendingFocus.current>) => {
+  const requestFocus = (target: FocusTarget) => {
     pendingFocus.current = target;
     setFocusTick((tick) => tick + 1);
   };
 
   const selectScreen = (next: PortalScreenId) => {
+    if (drawerState) {
+      setDrawerState(null);
+      requestAutosave();
+    }
     setScreen(next);
     setView('form');
     setSheet(null);
     requestFocus({ kind: 'heading' });
   };
 
+  /** Opens the drawer on a block, focused on one item (its card) or none. */
+  const openDrawer = (blockId: string, itemId: string | null = null) => {
+    setScreen(blockScreen(blockId));
+    setDrawerState({ blockId, itemId });
+    setOpenIds(new Set(itemId ? [itemId] : []));
+    setSheet(null);
+    requestFocus({ kind: 'selector', selector: '#portal-drawer-title' });
+  };
+
+  /** Closes the drawer, saves what changed and puts the focus back on the card. */
+  const closeDrawer = () => {
+    const closing = drawerState;
+    if (!closing) return;
+    setDrawerState(null);
+    requestAutosave();
+    requestFocus({
+      kind: 'selector',
+      selector: closing.itemId
+        ? `[data-card="${closing.itemId}"]`
+        : `[data-block-box="${closing.blockId}"]`,
+    });
+  };
+
+  /** Previous / next item of the block shown in the drawer. */
+  const stepDrawer = (delta: -1 | 1) => {
+    const current = latest.current;
+    if (!drawer || !current) return;
+    const block = rowOps.blockById(current.rows, drawer.blockId);
+    if (!block || block.type === 'map') return;
+    const items = block.items as { id: string }[];
+    const at = items.findIndex((item) => item.id === drawer.itemId);
+    const next = items[at + delta];
+    if (!next) return;
+    setDrawerState({ blockId: drawer.blockId, itemId: next.id });
+    setOpenIds(new Set([next.id]));
+  };
+
   const goToError = (error: IPortalFieldError) => {
+    const itemId = itemIdOfPath(content, error.path);
+    const blockId = error.section ? blockIdOfScreen(error.section) : null;
     if (error.section) setScreen(error.section);
+    // Errors inside a block are fixed in the drawer.
+    if (blockId !== null) {
+      setDrawerState({ blockId, itemId });
+      setOpenIds(new Set(itemId ? [itemId] : []));
+    } else if (drawerState) {
+      setDrawerState(null);
+    }
+    // Leaving a drawer saves what it changed, as closing it does.
+    if (drawerState) requestAutosave();
     setView('form');
     setSheet(null);
     setTouched((prev) => new Set(prev).add(error.path));
-    const itemId = itemIdOfPath(content, error.path);
-    if (itemId) openItem(itemId);
+    if (itemId && blockId === null) openItem(itemId);
     requestFocus({ kind: 'field', id: portalFieldId(error.path) });
   };
 
@@ -512,7 +710,10 @@ export const usePortalEditor = ({
     const element =
       pending.kind === 'field'
         ? document.getElementById(pending.id)
-        : document.getElementById('portal-editor-section-title');
+        : pending.kind === 'selector'
+          ? (document.querySelector<HTMLElement>(pending.selector) ??
+            document.getElementById('portal-editor-section-title'))
+          : document.getElementById('portal-editor-section-title');
     if (!element) return;
     element.focus({ preventScroll: pending.kind === 'field' });
     if (pending.kind === 'field') {
@@ -552,49 +753,59 @@ export const usePortalEditor = ({
     setServerErrors([]);
     setShowErrors(false);
     setConflict(null);
-    refreshPreview();
   };
 
-  const failed = (api: Api, what: string) => {
+  // An automatic save that fails must not take the "Desfazer" toast away.
+  const failed = (api: Api, what: string, silent = false) => {
+    const tell = (notice: IPortalNotice) =>
+      setNotice((prev) => (silent && prev?.undoRows ? prev : notice));
     if (api.status === 409 && api.data && isState(api.data.current)) {
       setConflict(api.data.current);
       return;
     }
     if (api.status === 400 && Array.isArray(api.data?.errors)) {
       setServerErrors(api.data.errors as IPortalError[]);
-      setShowErrors(true);
+      // Only an explicit action opens the list; an autosave stays quiet.
+      if (!silent) setShowErrors(true);
       return;
     }
     if (api.status === 401 || api.status === 403) {
-      setNotice({ kind: 'error', text: 'Você não tem mais acesso ao portal.' });
+      tell({ kind: 'error', text: 'Você não tem mais acesso ao portal.' });
       return;
     }
-    setNotice({
+    tell({
       kind: 'error',
       text: `Não foi possível ${what}. Nada foi perdido: tente de novo.`,
     });
   };
 
   /** Saves `body` on top of `rev`; returns the new state or null. */
-  const putDraft = async (body: IPortalContent, rev: number) => {
+  const putDraft = async (
+    body: IPortalContent,
+    rev: number,
+    silent = false
+  ) => {
     const api = await call('PUT', '/api/portal/draft', { content: body, rev });
     if (api.status === 200 && api.data && isState(api.data.portal)) {
       adopt(api.data.portal, body);
       return api.data.portal;
     }
-    failed(api, 'salvar o rascunho');
+    failed(api, 'salvar o rascunho', silent);
     return null;
   };
 
-  const runSave = async (overwrite = false) => {
+  const runSave = async (overwrite = false, silent = false) => {
     if (!server || !content || busy) return;
     setBusy('save');
     const saved = await putDraft(
       content,
-      overwrite && conflict ? conflict.rev : server.rev
+      overwrite && conflict ? conflict.rev : server.rev,
+      silent
     );
     setBusy(null);
-    if (saved) {
+    if (saved && silent) {
+      setAutosavedAt(new Date());
+    } else if (saved) {
       setNotice({
         kind: 'ok',
         text: overwrite
@@ -642,7 +853,6 @@ export const usePortalEditor = ({
       setServerErrors([]);
       setShowErrors(false);
       setConflict(null);
-      refreshPreview();
       setNotice({ kind: 'ok', text: 'Rascunho descartado.' });
       return;
     }
@@ -669,7 +879,6 @@ export const usePortalEditor = ({
       setShowErrors(false);
       setConflict(null);
       setHistoryTick((tick) => tick + 1);
-      refreshPreview();
       setNotice({
         kind: 'ok',
         text: 'Versão restaurada como rascunho. A home não mudou.',
@@ -700,9 +909,73 @@ export const usePortalEditor = ({
     setShowErrors(false);
     setOpenIds(new Set());
     setConflict(null);
-    refreshPreview();
     setNotice({ kind: 'ok', text: 'Formulário com a versão da outra pessoa.' });
   };
+
+  // ── autosave ──────────────────────────────────────────────────────
+  // Runs after a structural change or a closed drawer, once the new content has
+  // rendered. It never opens a dialog or a toast (that would hide "Desfazer"),
+  // and it waits when the content does not pass validation or a save is going.
+  const saveRef = useRef(runSave);
+  useEffect(() => {
+    saveRef.current = runSave;
+  });
+  useEffect(() => {
+    if (!autosaveWanted.current || busy || !server || !content) return;
+    if (sameJson(content, server.draft)) {
+      autosaveWanted.current = false;
+      return;
+    }
+    // The request stays pending while a conflict or errors block it; the
+    // dependencies re-run this when they clear.
+    if (conflict || errors.length > 0) return;
+    autosaveWanted.current = false;
+    void saveRef.current(false, true);
+  }, [autosaveTick, busy, server, content, conflict, errors.length]);
+
+  // ── stale tab ─────────────────────────────────────────────────────
+  // When the tab comes back to the front, compare with the server: if another
+  // person saved meanwhile, the conflict is shown before the next save fails.
+  const serverRef = useRef(server);
+  const busyRef = useRef(busy);
+  const hasServer = server !== null;
+  useEffect(() => {
+    serverRef.current = server;
+    busyRef.current = busy;
+  });
+  useEffect(() => {
+    if (!hasServer) return;
+    const check = async () => {
+      if (document.visibilityState !== 'visible' || busyRef.current) return;
+      const api = await call('GET', '/api/portal');
+      if (api.status !== 200 || !api.data || !isState(api.data.portal)) return;
+      const remote = api.data.portal;
+      // Judge against the state NOW: a save may have landed while fetching.
+      const base = serverRef.current;
+      if (!base || busyRef.current || remote.rev <= base.rev) return;
+      if (sameJson(remote.draft, base.draft)) {
+        // Same draft (a publication, say): just a new baseline.
+        setServer((prev) => (prev && prev.rev === base.rev ? remote : prev));
+        return;
+      }
+      const mine = latest.current;
+      if (!mine || sameJson(mine, base.draft)) {
+        // Nothing unsaved here: take the other person's version quietly.
+        setServer(remote);
+        setContent(remote.draft);
+        setServerErrors([]);
+        return;
+      }
+      setConflict((prev) => prev ?? remote);
+      setStaleRev(remote.rev);
+    };
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('focus', check);
+    return () => {
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('focus', check);
+    };
+  }, [hasServer]);
 
   // ── buttons ───────────────────────────────────────────────────────
   /** Opens the error list (and its first link) instead of calling the server. */
@@ -732,6 +1005,14 @@ export const usePortalEditor = ({
   };
 
   const confirmDialog = () => {
+    // An automatic save is still going: say so instead of ignoring the click.
+    if (busy && dialog !== 'reload') {
+      setNotice({
+        kind: 'ok',
+        text: 'Aguarde o salvamento terminar e confirme de novo.',
+      });
+      return;
+    }
     if (dialog === 'save') void runSave();
     else if (dialog === 'publish') void runPublish();
     else if (dialog === 'discard') void runDiscard();
@@ -756,7 +1037,6 @@ export const usePortalEditor = ({
     server,
     content,
     // layout
-    split,
     mobile,
     screen,
     view,
@@ -803,10 +1083,24 @@ export const usePortalEditor = ({
     swapSides,
     addBlock,
     placeBlock,
-    moveBlock: placeBlock,
     nudgeBlock,
     removeBlock,
+    requestRemoveBlock,
+    requestRemoveRow,
+    removal,
+    confirmRemoval,
+    cancelRemoval: () => setRemoval(null),
     undo,
+    // drawer
+    drawer,
+    openDrawer,
+    closeDrawer,
+    stepDrawer,
+    // autosave, announcements, stale tab
+    autosavedAt,
+    announcement,
+    announce,
+    stale: conflict !== null && staleRev === conflict.rev,
     openIds,
     toggleItem,
     openItem,

@@ -15,6 +15,20 @@ export function moveItem<T>(list: T[], index: number, delta: -1 | 1): T[] {
   return copy;
 }
 
+/**
+ * Drops the item at `from` in the gap `gap` (0..length, counted before the
+ * move, as a drop indicator between items). Same list when nothing changes.
+ */
+export function moveItemTo<T>(list: T[], from: number, gap: number): T[] {
+  if (from < 0 || from >= list.length) return list;
+  const to = Math.max(0, Math.min(gap > from ? gap - 1 : gap, list.length - 1));
+  if (to === from) return list;
+  const copy = [...list];
+  const [item] = copy.splice(from, 1);
+  copy.splice(to, 0, item);
+  return copy;
+}
+
 export const removeItem = <T>(list: T[], index: number): T[] =>
   list.filter((_, i) => i !== index);
 

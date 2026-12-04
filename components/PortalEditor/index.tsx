@@ -1,10 +1,11 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import type { IPortalState } from '@/services/portal.service';
 import { usePortalEditor, type PortalAccess } from './usePortalEditor';
-import { screenName } from './sections';
+import { blockIdOfScreen, screenName } from './sections';
 import { diffPortal } from './labels';
 import { formatValue, joinNames } from './format';
 import BottomSheet from '../BottomSheet';
@@ -16,20 +17,24 @@ import {
   AlertIcon,
   ArrowLeftIcon,
   ChevronDownIcon,
-  CheckIcon,
   HistoryIcon,
   LockIcon,
   TrashIcon,
   UsersIcon,
 } from '../Icons';
+import BlockPicker from './BlockPicker';
+import BlockView from './BlockView';
 import ConflictAlert from './ConflictAlert';
+import HomeOverview from './HomeOverview';
+import HomeTree from './HomeTree';
+import ItemDrawer from './ItemDrawer';
+import MoveDialog from './MoveDialog';
 import PreviewFrame from './PreviewFrame';
 import PublishBar from './PublishBar';
 import SectionForm from './SectionForm';
-import SectionNav from './SectionNav';
+import Toast from './Toast';
 import ValidationAlert from './ValidationAlert';
 import ViewSwitch from './ViewSwitch';
-import SectionNavHandles from './SectionNav/handles';
 import PortalEditorHandles from './handles';
 import '@/styles/components/portalEditor.scss';
 
@@ -45,9 +50,16 @@ const MAX_DIFF_ROWS = 30;
 /** Painel de edição do portal: índice, formulário, prévia e barra de publicação. */
 const PortalEditor = ({ initialState, initialIsOwner, access }: IProps) => {
   const handles = useCssHandles(PortalEditorHandles);
-  const nav = useCssHandles(SectionNavHandles);
   const editor = usePortalEditor({ initialState, initialIsOwner, access });
   const { phase, content, dialog } = editor;
+  // The picker (a fixed slot, or free) and "Mover para…" open from several
+  // places (tree, cards, overview), so they live here.
+  const [picker, setPicker] = useState<{
+    slot: { rowId: string; side: 0 | 1 } | null;
+  } | null>(null);
+  const [moving, setMoving] = useState<string | null>(null);
+  const openPicker = (slot?: { rowId: string; side: 0 | 1 }) =>
+    setPicker({ slot: slot ?? null });
 
   const button = (variant: 'primary' | 'secondary' | 'ghost' | 'danger') =>
     `${handles.portalEditorButton} ${applyModifiers(handles.portalEditorButton, variant)}`;
@@ -101,6 +113,7 @@ const PortalEditor = ({ initialState, initialIsOwner, access }: IProps) => {
   const theirs = editor.conflict?.draftUpdatedBy ?? 'outra pessoa';
   const sectionName = screenName(editor.screen, content);
   const sectionErrors = editor.visibleErrors.length;
+  const blockId = blockIdOfScreen(editor.screen);
   const isForm = editor.screen !== 'historico' && editor.screen !== 'editores';
 
   const confirm = {
@@ -150,17 +163,15 @@ const PortalEditor = ({ initialState, initialIsOwner, access }: IProps) => {
     <button
       key={key}
       type="button"
-      className={nav.portalEditorNavLink}
+      className={handles.portalEditorSheetItem}
       onClick={onClick}
     >
-      <span className={nav.portalEditorNavOrder}>{icon}</span>
-      <span className={nav.portalEditorNavName}>{label}</span>
-      <span />
+      <span aria-hidden="true">{icon}</span>
+      {label}
     </button>
   );
 
-  const showPreview = isForm && (editor.split || editor.view === 'preview');
-  const showForm = !isForm || editor.split || editor.view === 'form';
+  const showPreview = isForm && editor.view === 'preview';
 
   const bar = <PublishBar editor={editor} />;
   const initial = (editor.user?.username ?? '?').charAt(0).toUpperCase();
@@ -209,7 +220,7 @@ const PortalEditor = ({ initialState, initialIsOwner, access }: IProps) => {
                   : 'Editores'}
             </span>
             {sectionErrors > 0 && (
-              <span className={nav.portalEditorNavBadge}>
+              <span className={handles.portalEditorBadge}>
                 <AlertIcon />
                 {sectionErrors}
               </span>
@@ -224,51 +235,68 @@ const PortalEditor = ({ initialState, initialIsOwner, access }: IProps) => {
 
       <div
         className={`${handles.portalEditorShell}${
-          editor.split && isForm
-            ? ` ${applyModifiers(handles.portalEditorShell, 'split')}`
+          editor.drawer
+            ? ` ${applyModifiers(handles.portalEditorShell, 'drawer')}`
             : ''
         }`}
       >
-        {!editor.mobile && <SectionNav editor={editor} variant="side" />}
-        {showForm && <SectionForm editor={editor} />}
-        {showPreview && <PreviewFrame editor={editor} />}
+        {!editor.mobile && (
+          <div className={handles.portalEditorSide}>
+            <HomeTree
+              editor={editor}
+              variant="side"
+              onAdd={openPicker}
+              onMove={setMoving}
+            />
+          </div>
+        )}
+        <div className={handles.portalEditorCenter}>
+          {showPreview ? (
+            <PreviewFrame editor={editor} />
+          ) : blockId !== null ? (
+            <BlockView
+              editor={editor}
+              blockId={blockId}
+              onMove={setMoving}
+              onAdd={openPicker}
+            />
+          ) : editor.screen === 'organizar' ? (
+            <HomeOverview editor={editor} onAdd={openPicker} />
+          ) : (
+            <SectionForm editor={editor} />
+          )}
+        </div>
+        <ItemDrawer editor={editor} />
       </div>
 
       {editor.mobile && bar}
 
-      <div
-        className={`${handles.portalEditorToast}${
-          editor.notice
-            ? ` ${applyModifiers(handles.portalEditorToast, 'visible')}`
-            : ''
-        }${
-          editor.notice?.kind === 'error'
-            ? ` ${applyModifiers(handles.portalEditorToast, 'error')}`
-            : ''
-        }`}
+      <Toast editor={editor} />
+      <p
+        className={handles.portalEditorSrOnly}
         role="status"
         aria-live="polite"
       >
-        {editor.notice &&
-          (editor.notice.kind === 'ok' ? <CheckIcon /> : <AlertIcon />)}
-        {editor.notice?.text}
-        {editor.notice?.undoRows && (
-          <button
-            type="button"
-            className={button('ghost')}
-            onClick={editor.undo}
-          >
-            Desfazer
-          </button>
-        )}
-      </div>
+        {editor.announcement}
+      </p>
 
       <BottomSheet
         isOpen={editor.sheet === 'nav'}
         onClose={() => editor.setSheet(null)}
         title="Seções"
       >
-        <SectionNav editor={editor} variant="sheet" />
+        <HomeTree
+          editor={editor}
+          variant="sheet"
+          onAdd={(slot) => {
+            editor.setSheet(null);
+            openPicker(slot);
+          }}
+          onMove={(id) => {
+            editor.setSheet(null);
+            setMoving(id);
+          }}
+        />
       </BottomSheet>
       <BottomSheet
         isOpen={editor.sheet === 'more'}
@@ -292,6 +320,33 @@ const PortalEditor = ({ initialState, initialIsOwner, access }: IProps) => {
             )}
         </div>
       </BottomSheet>
+
+      {picker && (
+        <BlockPicker
+          editor={editor}
+          slot={picker.slot}
+          onClose={() => setPicker(null)}
+        />
+      )}
+      {moving !== null && (
+        <MoveDialog
+          editor={editor}
+          blockId={moving}
+          onClose={() => setMoving(null)}
+        />
+      )}
+      {editor.removal && (
+        <ConfirmModal
+          isOpen
+          onClose={editor.cancelRemoval}
+          onConfirm={editor.confirmRemoval}
+          title={`Remover ${editor.removal.name}?`}
+          message={`${editor.removal.links === 1 ? '1 link aponta' : `${editor.removal.links} links apontam`} para ${editor.removal.rowId ? 'os blocos desta linha' : 'este bloco'} e ${editor.removal.links === 1 ? 'ficará' : 'ficarão'} sem destino: será preciso corrigir antes de salvar. Dá para desfazer logo depois.`}
+          confirmLabel={
+            editor.removal.rowId ? 'Remover linha' : 'Remover bloco'
+          }
+        />
+      )}
 
       {confirming && (
         <ConfirmModal

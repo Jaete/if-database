@@ -9,6 +9,7 @@ import { validatePortalContent } from '../lib/portalValidate';
 import {
   dialogKeyProblem,
   moveEntry,
+  moveItemTo,
   newItemId,
   nextDialogKey,
   renameKey,
@@ -611,6 +612,17 @@ test('editorFailureMessage uses the server text when it knows the case', () => {
   assert.match(editorFailureMessage(403, 'x', 'add'), /donos/);
   assert.match(editorFailureMessage(0, undefined, 'add'), /adicionar/);
   assert.match(editorFailureMessage(500, undefined, 'remove'), /remover/);
+});
+
+test('moveItemTo: gap between items, counted before the move', () => {
+  const list = ['a', 'b', 'c', 'd'];
+  assert.deepEqual(moveItemTo(list, 0, 3), ['b', 'c', 'a', 'd']);
+  assert.deepEqual(moveItemTo(list, 3, 0), ['d', 'a', 'b', 'c']);
+  assert.deepEqual(moveItemTo(list, 1, 4), ['a', 'c', 'd', 'b']);
+  assert.equal(moveItemTo(list, 1, 1), list, 'gap right above: no-op');
+  assert.equal(moveItemTo(list, 1, 2), list, 'gap right below: no-op');
+  assert.equal(moveItemTo(list, 9, 0), list);
+  assert.deepEqual(list, ['a', 'b', 'c', 'd'], 'does not mutate');
 });
 
 if (failed > 0) {

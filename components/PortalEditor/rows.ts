@@ -417,6 +417,19 @@ export function placeBlock(
   return withRow(lifted, index, withBlocks(lifted[index], blocks));
 }
 
+/**
+ * The `to` of `moveRow` for dropping row `id` in gap `gap` (a position among
+ * the current rows, 0..length): dropping below the row shifts it by one.
+ */
+export function gapToIndex(
+  rows: readonly IPortalRow[],
+  id: string,
+  gap: number
+): number {
+  const from = rows.findIndex((row) => row.id === id);
+  return from >= 0 && gap > from ? gap - 1 : gap;
+}
+
 /** Moves the row `id` to the gap `index` (relative to `rows`). */
 function placeRowAt(
   rows: readonly IPortalRow[],
@@ -424,7 +437,6 @@ function placeRowAt(
   gap: number,
   originIndex: number
 ): IPortalRow[] {
-  // `gap` counts rows before the move: dropping below the row shifts it by one.
   const to = gap > originIndex ? gap - 1 : gap;
   return moveRow(rows, id, to);
 }
@@ -519,6 +531,27 @@ export const countLinksTo = (
   content: IPortalContent,
   blockId: string
 ): number => findLinksTo(content, blockId).length;
+
+/**
+ * Paths of the links that point to any block of the row `rowId`, from outside
+ * the row (links between its own blocks go away with it). Each path once.
+ */
+export function findLinksToRow(
+  content: IPortalContent,
+  rowId: string
+): string[] {
+  const index = content.rows.findIndex((row) => row.id === rowId);
+  if (index < 0) return [];
+  const prefix = `rows.${index}.blocks.`;
+  const found = new Set<string>();
+  for (const block of content.rows[index].blocks) {
+    if (!block) continue;
+    for (const path of findLinksTo(content, block.id)) {
+      if (!path.startsWith(prefix)) found.add(path);
+    }
+  }
+  return [...found];
+}
 
 /** `rows.N.blocks.M` of a block, or null. */
 export function blockPathOf(

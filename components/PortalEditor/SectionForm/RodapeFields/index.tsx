@@ -11,8 +11,8 @@ import type { PortalEditorApi } from '../../usePortalEditor';
 import { portalFieldId } from '../../paths';
 import LinesField from '../../../LinesField';
 import ListEditor from '../../../ListEditor';
-import { useListSection } from '../useListSection';
-import { useSectionFields } from '../useSectionFields';
+import { useListSection } from '../../useListSection';
+import { useSectionFields } from '../../useSectionFields';
 import SectionFormHandles from '../handles';
 
 interface IProps {

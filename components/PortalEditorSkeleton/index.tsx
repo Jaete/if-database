@@ -4,7 +4,7 @@ import { useCssHandles } from '@/hooks/useCssHandles';
 import Skeleton, { SkeletonStatus } from '../Skeleton';
 import PortalEditorHandles from '../PortalEditor/handles';
 import PublishBarHandles from '../PortalEditor/PublishBar/handles';
-import SectionNavHandles from '../PortalEditor/SectionNav/handles';
+import HomeTreeHandles from '../PortalEditor/HomeTree/handles';
 import SectionFormHandles from '../PortalEditor/SectionForm/handles';
 import '@/styles/components/portalEditor.scss';
 
@@ -29,7 +29,7 @@ const GHOST_LINKS = [
 const PortalEditorSkeleton = () => {
   const shell = useCssHandles(PortalEditorHandles);
   const bar = useCssHandles(PublishBarHandles);
-  const nav = useCssHandles(SectionNavHandles);
+  const tree = useCssHandles(HomeTreeHandles);
   const form = useCssHandles(SectionFormHandles);
 
   return (
@@ -61,33 +61,38 @@ const PortalEditorSkeleton = () => {
         </div>
       </div>
       <div className={shell.portalEditorShell}>
-        <div className={nav.portalEditorNav}>
-          {GHOST_LINKS.map((label) => (
-            <span key={label} className={nav.portalEditorNavLink}>
-              <span className={nav.portalEditorNavOrder} />
-              <span className={nav.portalEditorNavName}>
-                <Skeleton>{label}</Skeleton>
+        <div className={shell.portalEditorSide}>
+          <div className={tree.portalEditorTree}>
+            {GHOST_LINKS.map((label) => (
+              <span key={label} className={tree.portalEditorTreeItem}>
+                <span className={tree.portalEditorTreeGrip} />
+                <span className={tree.portalEditorTreeIcon} />
+                <span className={tree.portalEditorTreeName}>
+                  <Skeleton>{label}</Skeleton>
+                </span>
               </span>
-            </span>
-          ))}
+            ))}
+          </div>
         </div>
-        <div className={form.portalEditorSection}>
-          <header className={form.portalEditorSectionHead}>
-            <span className={form.portalEditorSectionKicker}>
-              <Skeleton>Bloco 3 da home</Skeleton>
-            </span>
-            <h3 className={form.portalEditorSectionTitle}>
-              <Skeleton>Aventuras</Skeleton>
-            </h3>
-            <p className={form.portalEditorSectionText}>
-              <Skeleton>Mural de aventuras em destaque.</Skeleton>
-            </p>
-          </header>
-          <div className={form.portalEditorCard}>
-            <Skeleton>
-              Uma linha de campo que ainda não chegou, com tamanho parecido com
-              o real e mais um pouco
-            </Skeleton>
+        <div className={shell.portalEditorCenter}>
+          <div className={form.portalEditorSection}>
+            <header className={form.portalEditorSectionHead}>
+              <span className={form.portalEditorSectionKicker}>
+                <Skeleton>Bloco 3 da home</Skeleton>
+              </span>
+              <h3 className={form.portalEditorSectionTitle}>
+                <Skeleton>Aventuras</Skeleton>
+              </h3>
+              <p className={form.portalEditorSectionText}>
+                <Skeleton>Mural de aventuras em destaque.</Skeleton>
+              </p>
+            </header>
+            <div className={form.portalEditorCard}>
+              <Skeleton>
+                Uma linha de campo que ainda não chegou, com tamanho parecido
+                com o real e mais um pouco
+              </Skeleton>
+            </div>
           </div>
         </div>
       </div>

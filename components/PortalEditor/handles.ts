@@ -9,12 +9,14 @@ const PortalEditorHandles = [
   'portalEditorWho',
   'portalEditorAvatar',
   'portalEditorShell',
-  'portalEditorMain',
+  'portalEditorSide',
+  'portalEditorCenter',
   'portalEditorMobileTop',
   'portalEditorSectionButton',
   'portalEditorSectionButtonLabel',
-  'portalEditorToast',
   'portalEditorSheetList',
+  'portalEditorSheetItem',
+  'portalEditorBadge',
   'portalEditorButton',
   'portalEditorSrOnly',
   'portalEditorNote',
@@ -22,6 +24,9 @@ const PortalEditorHandles = [
   'portalEditorDiffWrap',
   'portalEditorDiff',
   'portalEditorDiffActions',
+  'portalEditorDragGhost',
+  'portalEditorDragGhostName',
+  'portalEditorDragGhostHint',
 ] as const;
 
 export default PortalEditorHandles;

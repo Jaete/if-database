@@ -5,7 +5,7 @@ const PreviewFrameHandles = [
   'portalEditorPreviewWidths',
   'portalEditorPreviewWidth',
   'portalEditorPreviewStamp',
-  'portalEditorPreviewStale',
+  'portalEditorPreviewLive',
   'portalEditorPreviewBox',
   'portalEditorPreviewScaler',
   'portalEditorPreviewFrame',

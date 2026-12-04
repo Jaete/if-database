@@ -20,11 +20,12 @@ interface IProps {
   editor: PortalEditorApi;
 }
 
-const ICONS: Record<PortalStatusKind, ReactNode> = {
+const ICONS: Record<PortalStatusKind | 'saving', ReactNode> = {
   published: <CheckIcon />,
   draft: <ArchiveIcon />,
   unsaved: <PencilIcon />,
   conflict: <SyncIcon />,
+  saving: <SyncIcon />,
   invalid: <AlertIcon />,
 };
 
@@ -51,7 +52,10 @@ const PublishBar = ({ editor }: IProps) => {
 
   let title = '';
   let detail: ReactNode = null;
-  if (status === 'conflict') {
+  if (busy === 'save') {
+    title = 'Salvando…';
+    detail = 'Guardando o rascunho. A home não muda.';
+  } else if (status === 'conflict') {
     title = 'Conflito';
     detail = (
       <>
@@ -81,6 +85,7 @@ const PublishBar = ({ editor }: IProps) => {
             <When iso={server.draftUpdatedAt} />
           </>
         )}
+        {editor.autosavedAt && ' · salvo automaticamente'}
       </>
     );
   } else {
@@ -110,7 +115,9 @@ const PublishBar = ({ editor }: IProps) => {
         role="status"
         aria-live="polite"
       >
-        <span className={handles.portalEditorStatusIcon}>{ICONS[status]}</span>
+        <span className={handles.portalEditorStatusIcon}>
+          {ICONS[busy === 'save' ? 'saving' : status]}
+        </span>
         <span>
           <b className={handles.portalEditorStatusTitle}>{title}</b>
           <span className={handles.portalEditorStatusText}>{detail}</span>
@@ -124,7 +131,7 @@ const PublishBar = ({ editor }: IProps) => {
         </span>
       </div>
       <div className={handles.portalEditorActions}>
-        {!mobile && !editor.split && (
+        {!mobile && (
           <>
             <ViewSwitch view={editor.view} onChange={editor.setView} />
             <span

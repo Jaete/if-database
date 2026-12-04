@@ -17,7 +17,7 @@ import { portalFieldId } from '../../paths';
 import { listBlocks } from '../../sections';
 import ListEditor from '../../../ListEditor';
 import TextField from '../../../TextField';
-import { useSectionFields } from '../useSectionFields';
+import { useSectionFields } from '../../useSectionFields';
 import SectionFormHandles from '../handles';
 
 interface IProps {

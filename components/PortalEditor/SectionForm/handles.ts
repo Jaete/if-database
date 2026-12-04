@@ -11,12 +11,6 @@ const SectionFormHandles = [
   'portalEditorGroups',
   'portalEditorGroup',
   'portalEditorGroupTitle',
-  'portalEditorRows',
-  'portalEditorRow',
-  'portalEditorRowTitle',
-  'portalEditorRowSlots',
-  'portalEditorRowSlot',
-  'portalEditorRowActions',
 ] as const;
 
 export default SectionFormHandles;

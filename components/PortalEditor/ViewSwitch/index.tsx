@@ -2,7 +2,7 @@
 
 import type { PortalView } from '../usePortalEditor';
 import { useCssHandles } from '@/hooks/useCssHandles';
-import { EyeIcon, ListIcon } from '../../Icons';
+import { EyeIcon, PencilIcon } from '../../Icons';
 import ViewSwitchHandles from './handles';
 
 interface IProps {
@@ -12,11 +12,11 @@ interface IProps {
   compact?: boolean;
 }
 
-/** Chave Formulário / Prévia (telas abaixo de 1360px). */
+/** Chave Editar | Prévia: o centro mostra os cartões ou a home. */
 const ViewSwitch = ({ view, onChange, compact }: IProps) => {
   const handles = useCssHandles(ViewSwitchHandles);
   const items = [
-    { id: 'form', label: 'Formulário', Icon: ListIcon },
+    { id: 'form', label: 'Editar', Icon: PencilIcon },
     { id: 'preview', label: 'Prévia', Icon: EyeIcon },
   ] as const;
 

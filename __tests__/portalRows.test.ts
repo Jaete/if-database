@@ -19,6 +19,8 @@ import {
   compactRows,
   countLinksTo,
   findLinksTo,
+  findLinksToRow,
+  gapToIndex,
   listDestinations,
   locate,
   makeBlank,
@@ -134,6 +136,52 @@ test('removeRow and moveRow', () => {
   );
   assert.equal(moveRow(rows, 'linha-3', 2), rows, 'same place: same array');
   assert.equal(moveRow(rows, 'nope', 0), rows);
+});
+
+test('gapToIndex + moveRow: dropping a row in a gap between rows', () => {
+  const rows = base().rows;
+  // Gap 0..6 around linha-3 (index 2): the gaps next to it change nothing.
+  assert.equal(moveRow(rows, 'linha-3', gapToIndex(rows, 'linha-3', 2)), rows);
+  assert.equal(moveRow(rows, 'linha-3', gapToIndex(rows, 'linha-3', 3)), rows);
+  assert.equal(
+    layout(moveRow(rows, 'linha-3', gapToIndex(rows, 'linha-3', 6))),
+    's:guia s:mundo p:personagens|eventos s:forum s:mapa p:aventuras|avisos'
+  );
+  assert.equal(
+    layout(moveRow(rows, 'linha-3', gapToIndex(rows, 'linha-3', 0))),
+    'p:aventuras|avisos s:guia s:mundo p:personagens|eventos s:forum s:mapa'
+  );
+});
+
+test('drag rules: loose onto loose pairs, full pair swaps, gap makes a single', () => {
+  const rows = base().rows;
+  // Onto a loose block: both in a new pair, the dropped one on the chosen side.
+  assert.equal(
+    layout(
+      placeBlock(
+        rows,
+        { blockId: 'forum' },
+        { kind: 'block', blockId: 'mapa', side: 1 }
+      )
+    ),
+    's:guia s:mundo p:aventuras|avisos p:personagens|eventos p:mapa|forum'
+  );
+  // Onto a block of a full pair: they swap.
+  assert.equal(
+    layout(
+      placeBlock(
+        rows,
+        { blockId: 'forum' },
+        { kind: 'block', blockId: 'avisos', side: 1 }
+      )
+    ),
+    's:guia s:mundo p:aventuras|forum p:personagens|eventos s:avisos s:mapa'
+  );
+  // Between rows: a new single row.
+  assert.equal(
+    layout(placeBlock(rows, { blockId: 'avisos' }, { kind: 'gap', index: 0 })),
+    's:avisos s:guia s:mundo p:aventuras|_ p:personagens|eventos s:forum s:mapa'
+  );
 });
 
 test('setRowKind: single -> pair adds an empty slot on the right', () => {
@@ -667,6 +715,27 @@ test('countLinksTo: nav, dialogs, socials and the actions of other blocks', () =
   const paths = findLinksTo(content, 'guia');
   assert.ok(paths.includes('nav.1.href'), paths.join());
   assert.ok(paths.includes('sections.sistema.action.href'), paths.join());
+});
+
+test('findLinksToRow: links from outside the row, each once, none inside', () => {
+  const content = base();
+  const pair = content.rows.find((r) =>
+    r.blocks.some((b) => b?.id === 'avisos')
+  );
+  assert.ok(pair);
+  const paths = findLinksToRow(content, pair.id);
+  assert.equal(new Set(paths).size, paths.length);
+  const own = `rows.${content.rows.indexOf(pair)}.blocks.`;
+  assert.ok(paths.every((p) => !p.startsWith(own)));
+  const sum = pair.blocks.reduce(
+    (n, b) => n + (b ? countLinksTo(content, b.id) : 0),
+    0
+  );
+  assert.ok(paths.length <= sum);
+  assert.deepEqual(findLinksToRow(content, 'nope'), []);
+  const guia = content.rows.find((r) => r.blocks[0]?.id === 'guia');
+  assert.ok(guia);
+  assert.equal(findLinksToRow(content, guia.id).length, 2);
 });
 
 test('countLinksTo sees the hero, footer, step and map buttons too', () => {
