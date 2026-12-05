@@ -33,6 +33,7 @@ import {
   toggleExclude,
   topicWhen,
 } from '../components/PortalEditor/feedSource';
+import { makeBlank } from '../components/PortalEditor/rows';
 import { PORTAL_BLOCK_SCHEMAS } from '../components/PortalEditor/schemas';
 
 let failed = 0;
@@ -449,6 +450,21 @@ test('ageLabel and topicWhen: relative, then a date after a month', () => {
   assert.equal(topicWhen(ago(3 * 86_400_000), now), 'há 3 dias');
   assert.equal(topicWhen('2026-09-01T12:00:00.000Z', now), '01/09/2026');
   assert.equal(ageLabel('nope', now), '');
+});
+
+test('spotlight: originOf summarises the parts; includedTopicIds reads posts', () => {
+  const mesa = makeBlank('spotlight', 'mesa');
+  if (mesa.type !== 'spotlight') throw new Error('type');
+  assert.equal(originOf(mesa)?.summary, 'Trama · fórum (8)');
+  mesa.ads.show = true;
+  mesa.items.push({ id: 'slide-a', image: '', alt: '', href: null });
+  assert.match(originOf(mesa)!.summary, /1 anúncio$/);
+  const c = content();
+  c.rows.push({ id: 'linha-mesa', kind: 'single', blocks: [mesa] });
+  mesa.recent.exclude = [100];
+  const ids = includedTopicIds(c, 'mesa', snapshot(10));
+  assert.equal(ids.size, 8);
+  assert.ok(!ids.has(100) && ids.has(101));
 });
 
 if (failed > 0) {

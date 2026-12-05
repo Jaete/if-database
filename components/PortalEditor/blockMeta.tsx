@@ -7,6 +7,7 @@ import {
   MapIcon,
   ScrollIcon,
   ShieldIcon,
+  SpotlightIcon,
   SwordIcon,
   TableIcon,
   UserIcon,
@@ -22,8 +23,7 @@ export const BLOCK_ICONS: Record<PortalBlockType, ReactNode> = {
   events: <TableIcon />,
   topics: <ListIcon />,
   map: <MapIcon />,
-  // Placeholder until the designer picks the icon (F3).
-  spotlight: <ScrollIcon />,
+  spotlight: <SpotlightIcon />,
 };
 
 export interface IItemCard {

@@ -482,6 +482,47 @@ test('portalAnchorSuggestions: start, blocks by name (ordinal), dialogs', () => 
   assert.ok(suggestions.some((s) => s.value === '#sistema'));
 });
 
+test('spotlight: blank() plus one valid slide validates; ads need a slide', () => {
+  const content = clone(PORTAL_CONTENT);
+  const mesa = makeBlank('spotlight', 'mesa');
+  if (mesa.type !== 'spotlight') throw new Error('type');
+  mesa.items.push({
+    id: 'slide-a1',
+    image: PORTAL_CONTENT.hero.image,
+    alt: 'Cartaz',
+    href: null,
+  });
+  mesa.ads.show = true;
+  content.rows.push({ id: 'linha-mesa', kind: 'single', blocks: [mesa] });
+  {
+    const r = validatePortalContent(content);
+    assert.equal(r.ok, true, JSON.stringify(r));
+  }
+  mesa.items = [];
+  const result = validatePortalContent(content);
+  assert.equal(result.ok, false);
+  mesa.ads.show = false;
+  assert.equal(validatePortalContent(content).ok, true);
+  mesa.items.push({
+    id: 'slide-a1',
+    image: 'https://i.ibb.co/x.png',
+    alt: '',
+    href: null,
+  });
+  assert.equal(validatePortalContent(content).ok, false);
+});
+
+test('spotlight: error paths have readable labels', () => {
+  for (const path of [
+    'rows[0].blocks[0].plot.text',
+    'rows[0].blocks[0].recent.pairLimit',
+    'rows[0].blocks[0].ads.autoplay',
+  ]) {
+    const label = labelOfPath(path);
+    assert.ok(label && !/^(text|pairLimit|autoplay)$/.test(label), path);
+  }
+});
+
 test('PORTAL_BLOCK_DEFS covers the nine types with unique id prefixes', () => {
   const types = Object.keys(PORTAL_BLOCK_DEFS);
   assert.equal(types.length, 9);

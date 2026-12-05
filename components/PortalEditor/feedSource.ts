@@ -105,6 +105,20 @@ export interface IBlockOrigin {
 
 /** Origin of a block, for the tree and the card header; null if it has none. */
 export function originOf(block: IPortalBlock): IBlockOrigin | null {
+  if (block.type === 'spotlight') {
+    const parts: string[] = [];
+    if (block.plot.show) parts.push('Trama');
+    if (block.recent.show) parts.push(`fórum (${block.recent.limit})`);
+    if (block.ads.show) {
+      const n = block.items.length;
+      parts.push(`${n} ${n === 1 ? 'anúncio' : 'anúncios'}`);
+    }
+    return {
+      mode: block.recent.show ? 'auto' : 'manual',
+      tag: block.recent.show ? 'Com fórum' : 'Manual',
+      summary: parts.length > 0 ? parts.join(' · ') : 'Tudo desligado',
+    };
+  }
   if (!isFeedBlock(block)) return null;
   if (block.source.mode === 'auto') {
     return {
@@ -141,7 +155,15 @@ export function includedTopicIds(
   const ids = new Set<number>();
   for (const row of applied.rows) {
     for (const block of row.blocks) {
-      if (!block || block.id !== blockId || !isFeedBlock(block)) continue;
+      if (!block || block.id !== blockId) continue;
+      if (block.type === 'spotlight') {
+        for (const post of block.recent.posts ?? []) {
+          const topic = /^forum-t(\d+)$/.exec(post.id);
+          if (topic) ids.add(Number(topic[1]));
+        }
+        continue;
+      }
+      if (!isFeedBlock(block)) continue;
       for (const item of block.items) {
         const topic = /^forum-t(\d+)$/.exec(item.id);
         if (topic) ids.add(Number(topic[1]));

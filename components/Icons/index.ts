@@ -81,3 +81,4 @@ export { default as RefreshIcon } from './RefreshIcon';
 export { default as RssIcon } from './RssIcon';
 export { default as ReplyIcon } from './ReplyIcon';
 export { default as LoadingIcon } from './LoadingIcon';
+export { default as SpotlightIcon } from './SpotlightIcon';

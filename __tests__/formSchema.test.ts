@@ -27,6 +27,7 @@ import {
   itemsSchemaOf,
 } from '../components/PortalEditor/schemas';
 import { PORTAL_CONTENT } from '../lib/portalContent';
+import { PORTAL_BLOCK_DEFS } from '../components/PortalEditor/sections';
 
 let failed = 0;
 function test(name: string, run: () => void) {
@@ -535,19 +536,55 @@ test('block schemas: item schema, required fields and the "ver todas" header', (
   for (const type of Object.keys(
     PORTAL_BLOCK_SCHEMAS
   ) as (keyof typeof PORTAL_BLOCK_SCHEMAS)[]) {
-    // The spotlight form is a placeholder until the editor phase (F3).
-    if (type === 'spotlight') continue;
     const schema = PORTAL_BLOCK_SCHEMAS[type];
     const item = itemSchemaOf(type);
     assert.equal(item === null, type === 'map', type);
     if (item) {
       const list = itemsSchemaOf(type)!;
-      assert.deepEqual(listLimits(list), { min: 1, max: 20 }, type);
+      // The ads of the spotlight may be none (0..10); the other lists 1..20.
+      assert.deepEqual(
+        listLimits(list),
+        type === 'spotlight' ? { min: 0, max: 10 } : { min: 1, max: 20 },
+        type
+      );
       assert.equal(widgetFor(list, schema), 'object-list', type);
       assert.ok(activeFields(schema, item, {}).length > 0, type);
     }
   }
   assert.equal(itemSchemaOf('quests')?.properties?.image.type, 'string');
+});
+
+test('spotlight schema covers the fields of a blank block', () => {
+  const blank = PORTAL_BLOCK_DEFS.spotlight.blank();
+  const schema = PORTAL_BLOCK_SCHEMAS.spotlight;
+  const stored = leaves(blank).sort();
+  const editable = schemaLeaves(schema, schema).sort();
+  // Optional: absent from the blank block (the slides list is empty).
+  const optional = new Set(['plot.image', 'items[].image', 'items[].alt']);
+  assert.deepEqual(
+    editable.filter((path) => !optional.has(path) && !path.startsWith('items')),
+    stored.filter((path) => !optional.has(path) && !path.startsWith('items'))
+  );
+  const item = itemSchemaOf('spotlight')!;
+  assert.deepEqual(Object.keys(item.properties ?? {}).sort(), [
+    'alt',
+    'href',
+    'image',
+  ]);
+  assert.equal(item.properties?.image['ui:widget'], 'image');
+  assert.equal(item.properties?.href['ui:options']?.nullable, true);
+});
+
+test('spotlight schema: a hidden part keeps its fields (whenHidden keep)', () => {
+  const schema = PORTAL_BLOCK_SCHEMAS.spotlight;
+  for (const part of ['plot', 'recent', 'ads'] as const) {
+    const group = schema.properties![part];
+    const on = (group.dependencies!.show as { oneOf: IFormSchema[] }).oneOf[0];
+    for (const [key, field] of Object.entries(on.properties!)) {
+      if (key === 'show') continue;
+      assert.equal(field['ui:options']?.whenHidden, 'keep', `${part}.${key}`);
+    }
+  }
 });
 
 if (failed > 0) {

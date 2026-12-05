@@ -6,6 +6,7 @@ import {
   PORTAL_FEED_LIMITS,
   isPortalFeedKey,
 } from '@/lib/portalFeeds';
+import { PORTAL_SPOTLIGHT } from '@/lib/portalLimits';
 import { clampNumber } from '@/lib/formSchema/eval';
 import type { IWidgetProps } from '../SchemaForm/registry';
 import FeedArts from './FeedArts';
@@ -13,6 +14,7 @@ import FeedShortcuts from './FeedShortcuts';
 import ForumPreview from './ForumPreview';
 import ReadOnlyField from '../ReadOnlyField';
 import StepperField from '../StepperField';
+import { locate } from './rows';
 import { FEED_OF, isFeedBlock, quantityNote } from './feedSource';
 import type { IBlockHost } from './blockHost';
 
@@ -24,6 +26,13 @@ const FEED_TEXT: Record<PortalFeedKey, string> = {
 };
 
 const hostOf = (props: IWidgetProps) => props.host as IBlockHost;
+
+/** True when the block of the host sits in a pair row (half width). */
+const inPairRow = (props: IWidgetProps): boolean => {
+  const { editor, block } = hostOf(props);
+  const at = editor.content ? locate(editor.content.rows, block.id) : null;
+  return at !== null && editor.content!.rows[at.row].kind === 'pair';
+};
 
 const feedOf = (props: IWidgetProps): PortalFeedKey => {
   const { block } = hostOf(props);
@@ -67,6 +76,45 @@ export const FeedLimitWidget = (props: IWidgetProps) => {
   );
 };
 
+/**
+ * "Quantidade em linha dupla" (Mesa da trama): only drawn while the block
+ * shares its row; alone on the row the home uses "Quantidade".
+ */
+export const SpotlightPairLimitWidget = (props: IWidgetProps) => {
+  if (!inPairRow(props)) return null;
+  const { minimum = 1, maximum = 20 } = props.field.schema;
+  const current =
+    typeof props.value === 'number'
+      ? props.value
+      : PORTAL_SPOTLIGHT.pairDefault;
+  const limit = clampNumber(props.field.schema, current);
+  return (
+    <StepperField
+      id={props.id}
+      label={props.label}
+      min={minimum}
+      max={maximum}
+      value={limit}
+      hint={`De ${minimum} a ${maximum}. Vale enquanto o bloco divide a linha com outro.`}
+      onChange={props.onChange}
+      error={props.error}
+    />
+  );
+};
+
+/** Rows the home shows for this block: the pair count when it shares its row. */
+const homeCountOf = (props: IWidgetProps): number => {
+  if (inPairRow(props) && typeof props.data.pairLimit === 'number') {
+    return props.data.pairLimit;
+  }
+  if (inPairRow(props) && hostOf(props).block.type === 'spotlight') {
+    return PORTAL_SPOTLIGHT.pairDefault;
+  }
+  return typeof props.data.limit === 'number'
+    ? props.data.limit
+    : PORTAL_FEED_LIMITS.limit.default;
+};
+
 /** "Agora no fórum": the live list; only the hidden topic ids are stored. */
 export const ForumPreviewWidget = (props: IWidgetProps) => {
   const { editor, block } = hostOf(props);
@@ -83,11 +131,7 @@ export const ForumPreviewWidget = (props: IWidgetProps) => {
       block={block}
       content={editor.content!}
       exclude={exclude}
-      homeCount={
-        typeof props.data.limit === 'number'
-          ? props.data.limit
-          : PORTAL_FEED_LIMITS.limit.default
-      }
+      homeCount={homeCountOf(props)}
       onChange={props.onChange}
       error={props.error}
     />
@@ -121,6 +165,7 @@ export const ShortcutsWidget = (props: IWidgetProps) => (
 export const FEED_WIDGETS = {
   'feed-source': FeedSourceWidget,
   'feed-limit': FeedLimitWidget,
+  'spotlight-pair-limit': SpotlightPairLimitWidget,
   'forum-preview': ForumPreviewWidget,
   'feed-arts': FeedArtsWidget,
   shortcuts: ShortcutsWidget,
