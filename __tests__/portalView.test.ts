@@ -24,6 +24,7 @@ import {
   formatCount,
   initials,
   onlineCountsText,
+  onlineDayText,
   onlineMembersText,
   onlineUpdatedAt,
   onlineUsersWord,
@@ -351,17 +352,51 @@ test('online: interruptores escondem só a sua parte; contagens ficam', () => {
   assert.equal(view.counts, '4 registrados, 1 invisível e 1 visitante');
 });
 
-test('online: só visitantes e totais sem nenhum número somem', () => {
+test('online: só visitantes (sem invisíveis) marca onlyGuests, e totais sem nenhum número somem', () => {
   const view = onlineView(
     onlineBlock(
       {},
-      { registered: 0, now: [], members: null, posts: null, record: null }
+      {
+        registered: 0,
+        hidden: 0,
+        guests: 3,
+        now: [],
+        members: null,
+        posts: null,
+        record: null,
+      }
     )
   );
   assert.ok(view);
   assert.equal(view.onlyGuests, true);
+  assert.equal(view.onlyHidden, false);
   assert.equal(view.totals, null);
   assert.equal(view.hasAside, false);
+});
+
+test('online: sem registrados mas com invisíveis não é "só visitantes"', () => {
+  const view = onlineView(
+    onlineBlock({}, { registered: 0, hidden: 2, guests: 0, now: [] })
+  );
+  assert.ok(view);
+  assert.equal(view.onlyGuests, false);
+  assert.equal(view.onlyHidden, true);
+  assert.deepEqual(view.names, []);
+});
+
+test('online: com registrados nenhuma das duas mensagens', () => {
+  const view = onlineView(onlineBlock());
+  assert.ok(view);
+  assert.equal(view.onlyGuests, false);
+  assert.equal(view.onlyHidden, false);
+});
+
+test('online: "N membros ou mais" só quando bate o teto do parser', () => {
+  assert.equal(onlineDayText(31), '31 membros');
+  assert.equal(onlineDayText(1), '1 membro');
+  assert.equal(onlineDayText(49), '49 membros');
+  assert.equal(onlineDayText(50), '50 membros ou mais');
+  assert.equal(onlineDayText(50, 60), '50 membros');
 });
 
 if (failed) {

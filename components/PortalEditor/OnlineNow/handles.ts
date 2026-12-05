@@ -7,7 +7,6 @@ const OnlineNowHandles = [
   'onlineNowLine',
   'onlineNowMeta',
   'onlineNowStatus',
-  'onlineNowDot',
   'onlineNowSpin',
   'onlineNowMessage',
 ] as const;

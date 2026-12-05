@@ -8,13 +8,14 @@ import type { IForumOnlineUser } from '@/lib/forumOnline';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import {
   formatCount,
-  onlineMembersText,
+  onlineDayText,
   onlineUsersWord,
   onlineView,
   resolvePortalHref,
 } from '@/lib/portalView';
 import { PORTAL_ONLINE_SCROLL_AFTER } from '@/lib/portalLimits';
 
+import { ChevronDownIcon } from '../../Icons';
 import SectionHeading from '../SectionHeading';
 import PortalOnlineHandles from './handles';
 
@@ -117,9 +118,11 @@ const OnlineBlock = ({ block, forumOrigin }: IProps) => {
             {view.showNow && (
               <>
                 <span className={handles.portalOnlineRule} aria-hidden="true" />
-                {view.onlyGuests ? (
+                {view.onlyGuests || view.onlyHidden ? (
                   <p className={handles.portalOnlineGuests}>
-                    Nenhum membro conectado agora, só visitantes.
+                    {view.onlyGuests
+                      ? 'Nenhum membro conectado agora, só visitantes.'
+                      : 'Nenhum membro visível conectado agora.'}
                   </p>
                 ) : (
                   view.names.length > 0 && (
@@ -174,24 +177,16 @@ const OnlineBlock = ({ block, forumOrigin }: IProps) => {
                     {dayLabel}
                   </span>
                   <span className={handles.portalOnlineToggleCount}>
-                    {onlineMembersText(last24h.length)}
+                    {onlineDayText(last24h.length)}
                   </span>
-                  <svg
+                  <ChevronDownIcon
                     className={`${handles.portalOnlineChevron}${
                       open ? ` ${handles.portalOnlineChevron}--open` : ''
                     }`}
-                    aria-hidden="true"
-                    width="16"
-                    height="16"
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M4 6l4 4 4-4" />
-                  </svg>
+                    width={16}
+                    height={16}
+                    strokeWidth={1.6}
+                  />
                 </button>
               </h3>
               <div

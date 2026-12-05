@@ -12,6 +12,7 @@ import type {
   IPortalTopic,
   PortalTone,
 } from '../db/portal/portal';
+import { FORUM_ONLINE_LIMITS } from './forumOnline';
 import { PORTAL_HOME_COUNTS, PORTAL_SCROLL_AFTER } from './portalLimits';
 
 export function initials(name: string): string {
@@ -245,6 +246,17 @@ export function onlineMembersText(count: number): string {
 }
 
 /**
+ * "31 membros" for the 24 h toggle; "50 membros ou mais" when the parser hit
+ * its cap (the list may be cut, so the count is a floor).
+ */
+export function onlineDayText(
+  count: number,
+  cap: number = FORUM_ONLINE_LIMITS.names
+): string {
+  return `${onlineMembersText(count)}${count >= cap ? ' ou mais' : ''}`;
+}
+
+/**
  * "hh:mm" of an ISO instant at GMT-3 (the forum's clock), plus the matching
  * local ISO string for <time>. Pure UTC arithmetic: no Intl and no time zone
  * of the machine, so the server and the browser print the same text.
@@ -280,7 +292,10 @@ export function onlineView(block: IPortalOnlineBlock) {
     showNow: show.now,
     names,
     more,
-    onlyGuests: snap.registered === 0,
+    // Nobody registered and nobody invisible: only guests (or nobody at all).
+    onlyGuests: snap.registered === 0 && snap.hidden === 0,
+    // Nobody registered in view, but some invisible members are online.
+    onlyHidden: snap.registered === 0 && snap.hidden > 0,
     last24h,
     record,
     totals,
