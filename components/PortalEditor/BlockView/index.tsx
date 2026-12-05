@@ -20,6 +20,7 @@ import type { IBlockHost } from '../blockHost';
 import SchemaForm from '../../SchemaForm';
 import type { WidgetComponent } from '../../SchemaForm/registry';
 import ItemCards from '../ItemCards';
+import OnlineNow from '../OnlineNow';
 import {
   AnchorIcon,
   CopyIcon,
@@ -159,6 +160,9 @@ const BlockView = ({ editor, blockId, onMove }: IProps) => {
           widgets={WIDGETS}
           host={{ editor, block, base } satisfies IBlockHost}
         />
+        {block.type === 'online' && (
+          <OnlineNow onRenewed={editor.refreshPreview} />
+        )}
       </div>
 
       <p className={handles.portalEditorFact}>

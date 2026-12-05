@@ -19,7 +19,17 @@ import {
   type IForumTopicEntry,
   type IPortalFeedSnapshot,
 } from '@/lib/portalFeeds';
+import {
+  FORUM_ONLINE_LIMITS,
+  type IForumOnlineSnapshot,
+} from '@/lib/forumOnline';
 import { PORTAL_SCROLL_AFTER } from '@/lib/portalLimits';
+import {
+  formatCount,
+  onlineCountsText,
+  onlineMembersText,
+  onlineUpdatedAt,
+} from '@/lib/portalView';
 import { normalizePath } from './paths';
 
 export type FeedBlock = IPortalQuestsBlock | IPortalNewsBlock;
@@ -130,6 +140,15 @@ export function originOf(
       mode: block.recent.show ? 'auto' : 'manual',
       tag: block.recent.show ? 'Com fórum' : 'Manual',
       summary: parts.length > 0 ? parts.join(' · ') : 'Tudo desligado',
+    };
+  }
+  if (block.type === 'online') {
+    return {
+      mode: 'auto',
+      tag: 'Dados do fórum',
+      summary: block.show.now
+        ? `Online · até ${block.limit} ${block.limit === 1 ? 'nome' : 'nomes'}`
+        : 'Online · só as contagens',
     };
   }
   if (!isFeedBlock(block)) return null;
@@ -258,4 +277,78 @@ export function quantityNote(limit: number): string {
   return limit > PORTAL_SCROLL_AFTER
     ? `A home mostra os ${limit}; a lista rola dentro da seção a partir de ${PORTAL_SCROLL_AFTER + 1}.`
     : `A home mostra ${limit === 1 ? 'o' : 'os'} ${limit}.`;
+}
+
+const isCount = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0;
+
+const isList = (value: unknown): value is unknown[] => Array.isArray(value);
+
+/**
+ * The online snapshot out of the body of GET /api/portal/feeds?feed=online, or
+ * null when the body is not a usable read (the forum did not answer, or the
+ * shape is not the one the server sends).
+ */
+export function readOnlineBody(body: unknown): IForumOnlineSnapshot | null {
+  if (typeof body !== 'object' || body === null) return null;
+  const { ok, fetchedAt, snapshot } = body as Record<string, unknown>;
+  if (ok !== true || typeof fetchedAt !== 'string') return null;
+  if (typeof snapshot !== 'object' || snapshot === null) return null;
+  const s = snapshot as Record<string, unknown>;
+  if (
+    !isCount(s.total) ||
+    !isCount(s.registered) ||
+    !isCount(s.hidden) ||
+    !isCount(s.guests) ||
+    !isList(s.now) ||
+    !isList(s.last24h)
+  ) {
+    return null;
+  }
+  return snapshot as unknown as IForumOnlineSnapshot;
+}
+
+export interface IOnlineLines {
+  /** "14 online (9 registrados, 1 invisível e 4 visitantes)". */
+  now: string;
+  /** "31 membros nas últimas 24 horas · recorde de 87 em ... · 1.284 membros". */
+  more: string;
+}
+
+/** What the "Agora no fórum" box says about a reading. */
+export function onlineLines(snap: IForumOnlineSnapshot): IOnlineLines {
+  const read = onlineUpdatedAt(snap.fetchedAt);
+  const capped = snap.last24h.length >= FORUM_ONLINE_LIMITS.names;
+  const parts = [
+    `${onlineMembersText(snap.last24h.length)}${capped ? ' ou mais' : ''} nas últimas 24 horas`,
+  ];
+  if (snap.record) {
+    parts.push(
+      `recorde de ${formatCount(snap.record.count)}${snap.record.when ? ` em ${snap.record.when}` : ''}`
+    );
+  }
+  if (snap.members !== null) parts.push(onlineMembersText(snap.members));
+  if (snap.posts !== null) {
+    parts.push(
+      `${formatCount(snap.posts)} ${snap.posts === 1 ? 'mensagem' : 'mensagens'}`
+    );
+  }
+  return {
+    now: `${read ? `Leitura das ${read.text} · ` : ''}${formatCount(snap.total)} online (${onlineCountsText(snap.registered, snap.hidden, snap.guests)})`,
+    more: parts.join(' · '),
+  };
+}
+
+/** What the last "Atualizar" did, in the words of the panel. */
+export function refreshNotice(
+  failed: boolean,
+  before: string | null,
+  after: string | null,
+  done: string
+): string {
+  if (failed) return 'O fórum não respondeu.';
+  if (after === before) {
+    return 'O fórum foi consultado há pouco; o app pede de novo no máximo uma vez por minuto.';
+  }
+  return done;
 }

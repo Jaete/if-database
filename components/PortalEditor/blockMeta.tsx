@@ -5,6 +5,7 @@ import {
   ForkIcon,
   ListIcon,
   MapIcon,
+  OnlineIcon,
   ScrollIcon,
   ShieldIcon,
   SpotlightIcon,
@@ -24,8 +25,7 @@ export const BLOCK_ICONS: Record<PortalBlockType, ReactNode> = {
   topics: <ListIcon />,
   map: <MapIcon />,
   spotlight: <SpotlightIcon />,
-  // Placeholder until the designer picks the icon (F3).
-  online: <UserIcon />,
+  online: <OnlineIcon />,
 };
 
 export interface IItemCard {

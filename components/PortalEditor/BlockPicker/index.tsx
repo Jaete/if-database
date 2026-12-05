@@ -23,10 +23,7 @@ interface IProps {
 
 type Pick = PortalBlockType | 'pair';
 
-// The online block has no editor form yet (F3): keep it out of the picker.
-const TYPES = (Object.keys(PORTAL_BLOCK_DEFS) as PortalBlockType[]).filter(
-  (type) => type !== 'online'
-);
+const TYPES = Object.keys(PORTAL_BLOCK_DEFS) as PortalBlockType[];
 
 type Origin = 'manual' | 'auto';
 

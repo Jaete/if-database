@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useCssHandles } from '@/hooks/useCssHandles';
+import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import FieldFrame from '../FieldFrame';
 import { fieldAria } from '../FieldFrame/aria';
 import { MinusIcon, PlusIcon } from '../Icons';
@@ -18,6 +18,8 @@ interface IProps {
   max: number;
   hint?: string;
   error?: string | null;
+  /** Desligado: o valor fica guardado, mas não se mexe nele. */
+  disabled?: boolean;
 }
 
 /** Número inteiro com − e +; digitar vale ao sair do campo. */
@@ -30,6 +32,7 @@ const StepperField = ({
   max,
   hint,
   error,
+  disabled,
 }: IProps) => {
   const handles = useCssHandles(StepperFieldHandles);
   // What is being typed; `null` shows the stored value.
@@ -42,12 +45,16 @@ const StepperField = ({
 
   return (
     <FieldFrame id={id} label={label} hint={hint} error={error}>
-      <span className={handles.stepperField}>
+      <span
+        className={`${handles.stepperField}${
+          disabled ? ` ${applyModifiers(handles.stepperField, 'disabled')}` : ''
+        }`}
+      >
         <button
           type="button"
           className={handles.stepperFieldButton}
           aria-label="Menos um"
-          disabled={value <= min}
+          disabled={disabled || value <= min}
           onClick={() => commit(value - 1)}
         >
           <MinusIcon />
@@ -57,6 +64,7 @@ const StepperField = ({
           className={handles.stepperFieldInput}
           type="text"
           inputMode="numeric"
+          disabled={disabled}
           value={typing ?? String(value)}
           {...fieldAria(id, { hasHint: !!hint, error })}
           onChange={(event) => setTyping(event.target.value.replace(/\D/g, ''))}
@@ -74,7 +82,7 @@ const StepperField = ({
           type="button"
           className={handles.stepperFieldButton}
           aria-label="Mais um"
-          disabled={value >= max}
+          disabled={disabled || value >= max}
           onClick={() => commit(value + 1)}
         >
           <PlusIcon />

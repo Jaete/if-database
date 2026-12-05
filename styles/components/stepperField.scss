@@ -7,6 +7,10 @@
   background: $color-input-bg;
   border: 1px solid $color-border-control;
   border-radius: $radius-md;
+
+  &--disabled {
+    opacity: 0.55;
+  }
 }
 
 .stepperFieldButton {
@@ -54,4 +58,9 @@
   @include mobile {
     height: $spacing-11;
   }
+}
+
+.stepperFieldInput:disabled {
+  color: $color-text-subtle;
+  cursor: not-allowed;
 }

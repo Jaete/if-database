@@ -6,7 +6,7 @@ import {
   PORTAL_FEED_LIMITS,
   isPortalFeedKey,
 } from '@/lib/portalFeeds';
-import { PORTAL_SPOTLIGHT } from '@/lib/portalLimits';
+import { PORTAL_ONLINE, PORTAL_SPOTLIGHT } from '@/lib/portalLimits';
 import { spotlightHomeLimit } from '@/lib/portalFeedApply';
 import { clampNumber } from '@/lib/formSchema/eval';
 import type { IWidgetProps } from '../SchemaForm/registry';
@@ -125,6 +125,30 @@ export const SpotlightPairLimitWidget = (props: IWidgetProps) => {
   );
 };
 
+/**
+ * "Nomes em Online agora": 1 to 50, only for the list of names. Off with
+ * "Mostrar online agora": the number stays stored, the control just rests.
+ */
+export const OnlineLimitWidget = (props: IWidgetProps) => {
+  const { min: minimum, max: maximum } = PORTAL_ONLINE.limit;
+  const show = props.data.show as { now?: unknown } | undefined;
+  const current =
+    typeof props.value === 'number' ? props.value : PORTAL_ONLINE.limit.default;
+  return (
+    <StepperField
+      id={props.id}
+      label={props.label}
+      min={minimum}
+      max={maximum}
+      value={clampNumber(props.field.schema, current)}
+      disabled={show?.now !== true}
+      hint={`De ${minimum} a ${maximum}. Vale só para “Online agora”; quem passar do limite vira “e mais N”.`}
+      onChange={props.onChange}
+      error={props.error}
+    />
+  );
+};
+
 /** "Agora no fórum": the live list; only the hidden topic ids are stored. */
 export const ForumPreviewWidget = (props: IWidgetProps) => {
   const { editor, block } = hostOf(props);
@@ -177,6 +201,7 @@ export const FEED_WIDGETS = {
   'feed-limit': FeedLimitWidget,
   'spotlight-pair-limit': SpotlightPairLimitWidget,
   'forum-preview': ForumPreviewWidget,
+  'online-limit': OnlineLimitWidget,
   'feed-arts': FeedArtsWidget,
   shortcuts: ShortcutsWidget,
 };

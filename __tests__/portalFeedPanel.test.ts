@@ -28,14 +28,31 @@ import {
   autoSourceFor,
   feedView,
   includedTopicIds,
+  onlineLines,
   originOf,
   quantityNote,
+  readOnlineBody,
+  refreshNotice,
   syncAutoSymbol,
   toggleExclude,
   topicWhen,
 } from '../components/PortalEditor/feedSource';
+import { readTopicsBody } from '../components/PortalEditor/ForumPreview/useFeedPreview';
 import { makeBlank } from '../components/PortalEditor/rows';
 import { PORTAL_BLOCK_SCHEMAS } from '../components/PortalEditor/schemas';
+
+const ONLINE_SNAPSHOT = {
+  total: 14,
+  registered: 9,
+  hidden: 1,
+  guests: 4,
+  now: [{ userId: 2, name: 'Ana', groupId: null }],
+  last24h: [{ userId: 2, name: 'Ana', groupId: null }],
+  record: { count: 87, when: 'Sáb 12 Out 2024 - 21:14' },
+  members: 1284,
+  posts: 96310,
+  fetchedAt: '2026-12-05T17:32:00.000Z',
+};
 
 let failed = 0;
 const test = (name: string, fn: () => void) => {
@@ -489,6 +506,98 @@ test('spotlight: the tagline hint does not repeat "opcional" from the label', ()
   const text = JSON.stringify(schema);
   assert.equal(/Opcional\. Aparece/.test(text), false);
   assert.ok(text.includes('Aparece em destaque depois do texto.'));
+});
+
+test('online: the tree summary follows the switches and the limit', () => {
+  const online = makeBlank('online', 'online');
+  if (online.type !== 'online') throw new Error('type');
+  const origin = originOf(online);
+  assert.equal(origin?.summary, 'Online · até 20 nomes');
+  assert.equal(origin?.mode, 'auto');
+  online.limit = 1;
+  assert.equal(originOf(online)?.summary, 'Online · até 1 nome');
+  online.show.now = false;
+  assert.equal(originOf(online)?.summary, 'Online · só as contagens');
+});
+
+test('online: the form validates blank() and mirrors the strict validator', () => {
+  const content = JSON.parse(JSON.stringify(PORTAL_CONTENT));
+  const online = makeBlank('online', 'online');
+  if (online.type !== 'online') throw new Error('type');
+  content.rows.push({ id: 'linha-online', kind: 'single', blocks: [online] });
+  assert.equal(validatePortalContent(content).ok, true);
+  const limit = PORTAL_BLOCK_SCHEMAS.online.properties!.limit;
+  for (const bad of [0, 51]) {
+    online.limit = bad;
+    assert.equal(validatePortalContent(content).ok, false, `limit ${bad}`);
+    assert.ok(bad < limit.minimum! || bad > limit.maximum!);
+  }
+  for (const good of [1, 50]) {
+    online.limit = good;
+    assert.equal(validatePortalContent(content).ok, true, `limit ${good}`);
+  }
+  // A heading title past the schema's max is refused by both.
+  const title =
+    PORTAL_BLOCK_SCHEMAS.online.properties!.heading.properties!.title;
+  online.limit = 20;
+  online.heading.title = 'x'.repeat(title.maxLength! + 1);
+  assert.equal(validatePortalContent(content).ok, false);
+});
+
+test('online: readOnlineBody accepts the server body only', () => {
+  const good = {
+    feed: 'online',
+    ok: true,
+    fetchedAt: ONLINE_SNAPSHOT.fetchedAt,
+    snapshot: ONLINE_SNAPSHOT,
+  };
+  assert.equal(readOnlineBody(good)?.total, 14);
+  assert.equal(readOnlineBody({ ...good, ok: false, snapshot: null }), null);
+  assert.equal(readOnlineBody({ ...good, fetchedAt: null }), null);
+  assert.equal(readOnlineBody({ ...good, snapshot: { total: 1 } }), null);
+  assert.equal(
+    readOnlineBody({ ...good, snapshot: { ...ONLINE_SNAPSHOT, now: 'x' } }),
+    null
+  );
+  assert.equal(readOnlineBody(null), null);
+  assert.equal(readOnlineBody('x'), null);
+});
+
+test('readTopicsBody keeps the topics feeds as they were', () => {
+  const read = readTopicsBody('recentes');
+  assert.equal(read({ ok: false, fetchedAt: null, entries: [] }), null);
+  assert.equal(read({ ok: true, fetchedAt: 'x', entries: 'no' }), null);
+  assert.deepEqual(read({ ok: true, fetchedAt: 'x', entries: [] }), {
+    feed: 'recentes',
+    entries: [],
+    fetchedAt: 'x',
+  });
+});
+
+test('online: the box says the counts, the record and the totals', () => {
+  const lines = onlineLines(ONLINE_SNAPSHOT);
+  assert.equal(
+    lines.now,
+    'Leitura das 14:32 · 14 online (9 registrados, 1 invisível e 4 visitantes)'
+  );
+  assert.equal(
+    lines.more,
+    '1 membro nas últimas 24 horas · recorde de 87 em Sáb 12 Out 2024 - 21:14 · 1.284 membros · 96.310 mensagens'
+  );
+  const bare = onlineLines({
+    ...ONLINE_SNAPSHOT,
+    record: null,
+    members: null,
+    posts: null,
+  });
+  assert.equal(bare.more, '1 membro nas últimas 24 horas');
+});
+
+test('online: the refresh notice tells failure, cooldown and news', () => {
+  assert.equal(refreshNotice(true, 'a', 'a', 'ok'), 'O fórum não respondeu.');
+  assert.match(refreshNotice(false, 'a', 'a', 'ok'), /há pouco/);
+  assert.equal(refreshNotice(false, 'a', 'b', 'ok'), 'ok');
+  assert.equal(refreshNotice(false, null, 'b', 'ok'), 'ok');
 });
 
 if (failed > 0) {

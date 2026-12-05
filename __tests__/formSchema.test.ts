@@ -536,11 +536,9 @@ test('block schemas: item schema, required fields and the "ver todas" header', (
   for (const type of Object.keys(
     PORTAL_BLOCK_SCHEMAS
   ) as (keyof typeof PORTAL_BLOCK_SCHEMAS)[]) {
-    // The online form is a placeholder until the editor phase (F3).
-    if (type === 'online') continue;
     const schema = PORTAL_BLOCK_SCHEMAS[type];
     const item = itemSchemaOf(type);
-    assert.equal(item === null, type === 'map', type);
+    assert.equal(item === null, type === 'map' || type === 'online', type);
     if (item) {
       const list = itemsSchemaOf(type)!;
       // The ads of the spotlight may be none (0..10); the other lists 1..20.
@@ -587,6 +585,46 @@ test('spotlight schema: a hidden part keeps its fields (whenHidden keep)', () =>
       assert.equal(field['ui:options']?.whenHidden, 'keep', `${part}.${key}`);
     }
   }
+});
+
+test('online schema covers the stored fields; the limit is 1..50, default 20', () => {
+  const blank = PORTAL_BLOCK_DEFS.online.blank();
+  const schema = PORTAL_BLOCK_SCHEMAS.online;
+  // The icon and the "Ver todas" parts of the heading are stored, never edited.
+  const hidden = new Set([
+    'heading.icon',
+    'heading.action',
+    'heading.indexTitle',
+  ]);
+  assert.deepEqual(
+    schemaLeaves(schema, schema).sort(),
+    leaves(blank)
+      .filter((path) => !hidden.has(path))
+      .sort()
+  );
+  const limit = schema.properties!.limit;
+  assert.equal(limit.minimum, 1);
+  assert.equal(limit.maximum, 50);
+  assert.equal(limit.default, 20);
+  assert.equal(widgetFor(limit, schema), 'online-limit');
+  // Four switches, each with its hint, in the order of the block.
+  const show = schema.properties!.show;
+  assert.deepEqual(Object.keys(show.properties!), [
+    'now',
+    'last24h',
+    'record',
+    'totals',
+  ]);
+  for (const part of Object.values(show.properties!)) {
+    assert.equal(widgetFor(part, schema), 'switch');
+    assert.ok(part.description && part.description.length > 0);
+  }
+  // No conditional (hidden) fields: everything is on screen.
+  assert.equal(schema.dependencies, undefined);
+  assert.equal(
+    activeFields(schema, schema, blank as unknown as FormValue).length,
+    3
+  );
 });
 
 if (failed > 0) {

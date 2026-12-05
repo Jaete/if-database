@@ -522,6 +522,27 @@ test('spotlight: error paths have readable labels', () => {
   }
 });
 
+test('online: error paths have readable labels', () => {
+  const content = clone(PORTAL_CONTENT);
+  content.rows.push({
+    id: 'linha-online',
+    kind: 'single',
+    blocks: [makeBlank('online', 'online')],
+  });
+  const at = content.rows.length - 1;
+  for (const [rest, expected] of [
+    ['limit', 'Nomes em “Online agora”'],
+    ['show.now', 'Mostrar online agora'],
+    ['heading.title', 'Título'],
+  ] as const) {
+    assert.equal(
+      labelOfPath(`rows[${at}].blocks[0].${rest}`, content),
+      expected,
+      rest
+    );
+  }
+});
+
 test('PORTAL_BLOCK_DEFS covers the ten types with unique id prefixes', () => {
   const types = Object.keys(PORTAL_BLOCK_DEFS);
   assert.equal(types.length, 10);
