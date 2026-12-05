@@ -294,7 +294,7 @@ async function main() {
       fetchImpl: ((url: string, init: RequestInit) => {
         calls += 1;
         urls.push(url);
-        assert.equal(init.redirect, 'error');
+        assert.equal(init.redirect, 'manual');
         assert.equal(init.credentials, 'omit');
         return responder();
       }) as unknown as typeof fetch,
@@ -438,21 +438,141 @@ async function main() {
     assert.equal(await get(h), null);
   });
 
-  await test('serviço: redirect é erro (nunca segue)', async () => {
-    let redirect = false;
+  // Scripted hops: each entry answers the request for the URL it is keyed by.
+  type Hop = (signal: AbortSignal) => Promise<Response> | Response;
+  const redirect = (location: string | null, status = 301) => {
+    const headers: Record<string, string> = {};
+    if (location !== null) headers.location = location;
+    return new Response('', { status, headers });
+  };
+  function hopHarness(hops: Record<string, Hop>) {
+    const seen: string[] = [];
+    const signals: AbortSignal[] = [];
     const store = createOnlineStore({
       origin: 'https://f.test',
       now: () => 1,
-      fetchImpl: (async (_url: string, init: RequestInit) => {
-        if (redirect) {
-          assert.equal(init.redirect, 'error');
-          throw new TypeError('redirect mode is set to error');
-        }
-        return htmlRes(PAGE());
+      fetchImpl: ((url: string, init: RequestInit) => {
+        seen.push(url);
+        assert.equal(init.redirect, 'manual');
+        assert.equal(init.credentials, 'omit');
+        const signal = init.signal as AbortSignal;
+        signals.push(signal);
+        const hop = hops[url];
+        if (!hop) throw new Error(`salto inesperado: ${url}`);
+        return hop(signal);
       }) as unknown as typeof fetch,
     });
-    redirect = true;
-    assert.equal(await store.getSnapshot(100), null);
+    return { store, seen, signals };
+  }
+  const page: Hop = () => htmlRes(PAGE());
+
+  await test('redirect: mesmo origin é seguido (/forum → /)', async () => {
+    const h = hopHarness({
+      'https://f.test/forum': () => redirect('/'),
+      'https://f.test/': page,
+    });
+    assert.equal((await h.store.getSnapshot(200))?.total, 6);
+    assert.deepEqual(h.seen, ['https://f.test/forum', 'https://f.test/']);
+  });
+
+  await test('redirect: Location absoluta do mesmo origin é seguida', async () => {
+    const h = hopHarness({
+      'https://f.test/forum': () => redirect('https://f.test/x?y=1', 302),
+      'https://f.test/x?y=1': page,
+    });
+    assert.equal((await h.store.getSnapshot(200))?.total, 6);
+  });
+
+  await test('redirect: outro host, http, outra porta ou protocolo = falha', async () => {
+    for (const location of [
+      'https://evil.test/',
+      'http://f.test/',
+      'https://f.test:8443/',
+      '//evil.test/',
+      'javascript:alert(1)',
+    ]) {
+      const h = hopHarness({
+        'https://f.test/forum': () => redirect(location),
+      });
+      assert.equal(await h.store.getSnapshot(200), null, location);
+      assert.deepEqual(h.seen, ['https://f.test/forum'], location);
+    }
+  });
+
+  await test('redirect: loop = falha após 3 saltos', async () => {
+    const h = hopHarness({
+      'https://f.test/forum': () => redirect('/a'),
+      'https://f.test/a': () => redirect('/b'),
+      'https://f.test/b': () => redirect('/a'),
+    });
+    assert.equal(await h.store.getSnapshot(200), null);
+    // /forum + 3 saltos seguidos = 4 pedidos; o 4º 3xx não é seguido.
+    assert.equal(h.seen.length, 4);
+  });
+
+  await test('redirect: 3 saltos ainda aceitos, o 4º = falha', async () => {
+    const ok = hopHarness({
+      'https://f.test/forum': () => redirect('/1'),
+      'https://f.test/1': () => redirect('/2'),
+      'https://f.test/2': () => redirect('/3'),
+      'https://f.test/3': page,
+    });
+    assert.equal((await ok.store.getSnapshot(200))?.total, 6);
+    assert.equal(ok.seen.length, 4);
+    const tooMany = hopHarness({
+      'https://f.test/forum': () => redirect('/1'),
+      'https://f.test/1': () => redirect('/2'),
+      'https://f.test/2': () => redirect('/3'),
+      'https://f.test/3': () => redirect('/4'),
+      'https://f.test/4': page,
+    });
+    assert.equal(await tooMany.store.getSnapshot(200), null);
+    assert.equal(tooMany.seen.length, 4);
+  });
+
+  await test('redirect: 3xx sem Location = falha', async () => {
+    const h = hopHarness({ 'https://f.test/forum': () => redirect(null, 302) });
+    assert.equal(await h.store.getSnapshot(200), null);
+    assert.equal(h.seen.length, 1);
+  });
+
+  await test('redirect: corpo do 3xx é descartado', async () => {
+    let cancelled = false;
+    const body = new ReadableStream({
+      pull(c) {
+        c.enqueue(new TextEncoder().encode('usuários'));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    const h = hopHarness({
+      'https://f.test/forum': () =>
+        new Response(body, { status: 301, headers: { location: '/' } }),
+      'https://f.test/': page,
+    });
+    assert.equal((await h.store.getSnapshot(200))?.total, 6);
+    assert.equal(cancelled, true);
+  });
+
+  await test('redirect: timeout de 5 s cobre todos os saltos', async () => {
+    // Hop 1 answers after 3 s; hop 2 hangs. A per-hop timeout would finish
+    // near 8 s; one shared budget aborts hop 2 at 5 s.
+    const h = hopHarness({
+      'https://f.test/forum': () =>
+        new Promise<Response>((r) => setTimeout(() => r(redirect('/')), 3_000)),
+      'https://f.test/': (signal) =>
+        new Promise<Response>((_, reject) => {
+          signal.addEventListener('abort', () =>
+            reject(new DOMException('aborted', 'AbortError'))
+          );
+        }),
+    });
+    const t0 = Date.now();
+    assert.equal(await h.store.getSnapshot(10_000), null);
+    const elapsed = Date.now() - t0;
+    assert.equal(h.signals[0], h.signals[1]);
+    assert.ok(elapsed >= 4_900 && elapsed < 7_000, `levou ${elapsed} ms`);
   });
 
   await test('serviço: origem não-https nunca busca', async () => {

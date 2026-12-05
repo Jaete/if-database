@@ -12,7 +12,9 @@ import {
 /**
  * "Who is online" for the portal, read from the forum home page on the server
  * with an in-process cache. Origin from FORUM_ORIGIN, fixed path, anonymous
- * request (no cookies), no redirects. Failures log only the error message,
+ * request (no cookies). Redirects are followed by hand, at most 3 hops, and
+ * only to the same origin as FORUM_ORIGIN (the forum moves /forum to /). One
+ * timeout covers every hop and the body. Failures log only the error message,
  * never anything from the page (it names users).
  */
 
@@ -23,6 +25,7 @@ const FRESH_MS = 60_000;
 const RETRY_MS = 60_000;
 const STALE_MAX_MS = 30 * 60_000;
 const KEY = 'online';
+const MAX_HOPS = 3;
 
 export interface IOnlineStoreDeps {
   fetchImpl: typeof fetch;
@@ -37,13 +40,29 @@ export function createOnlineStore(deps: IOnlineStoreDeps) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
     try {
-      const res = await deps.fetchImpl(origin.origin + PATH, {
-        redirect: 'error',
-        credentials: 'omit',
-        cache: 'no-store',
-        signal: controller.signal,
-        headers: { 'user-agent': USER_AGENT, accept: 'text/html' },
-      });
+      let url = origin.origin + PATH;
+      let hops = 0;
+      let res: Response;
+      for (;;) {
+        res = await deps.fetchImpl(url, {
+          redirect: 'manual',
+          credentials: 'omit',
+          cache: 'no-store',
+          signal: controller.signal,
+          headers: { 'user-agent': USER_AGENT, accept: 'text/html' },
+        });
+        if (res.status < 300 || res.status > 399) break;
+        await res.body?.cancel().catch(() => undefined);
+        if (hops >= MAX_HOPS) throw new Error('Redirecionamentos demais');
+        hops += 1;
+        const location = res.headers.get('location');
+        if (!location) throw new Error('Redirecionamento sem destino');
+        const next = new URL(location, url);
+        if (next.origin !== origin.origin) {
+          throw new Error('Redirecionamento para outra origem');
+        }
+        url = next.href;
+      }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       if (!(res.headers.get('content-type') ?? '').includes('html')) {
         throw new Error('Resposta não é HTML');
