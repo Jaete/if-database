@@ -54,6 +54,9 @@ export const PORTAL_HOME_COUNTS = {
 // list scrolls inside the section instead of growing the page.
 export const PORTAL_SCROLL_AFTER = 5;
 
+// The online block's 24 h name list scrolls inside past this many names.
+export const PORTAL_ONLINE_SCROLL_AFTER = 24;
+
 // "Mesa da trama" block. The recent-posts counts reuse PORTAL_FEED_LIMITS.limit
 // (1..20); these are only the defaults.
 export const PORTAL_SPOTLIGHT = {

@@ -17,6 +17,7 @@ import Card from '../Card';
 import CenterTitle from '../CenterTitle';
 import ListRow from '../ListRow';
 import MapCard from '../MapCard';
+import OnlineBlock from '../OnlineBlock';
 import SectionHeading from '../SectionHeading';
 import Spotlight from '../Spotlight';
 import TopicRow from '../TopicRow';
@@ -57,8 +58,9 @@ const Block = ({
     return <Spotlight block={block} forumOrigin={forumOrigin} />;
   }
 
-  // Rendered in F2 (components/Portal/Online).
-  if (block.type === 'online') return null;
+  if (block.type === 'online') {
+    return <OnlineBlock block={block} forumOrigin={forumOrigin} />;
+  }
 
   if (block.type === 'map') {
     return (

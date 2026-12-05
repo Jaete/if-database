@@ -106,6 +106,17 @@
   font: 18px/1 $portal-serif;
 }
 
+.portalHeadingMeta {
+  margin: 0;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  color: $portal-row-meta;
+
+  @include dark {
+    color: $portal-row-meta-dark;
+  }
+}
+
 .portalHeadingAction {
   white-space: nowrap;
   font-size: 0.75rem;

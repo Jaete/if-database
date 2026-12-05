@@ -3,6 +3,7 @@ const PortalSectionHeadingHandles = [
   'portalHeadingTitle',
   'portalHeadingIcon',
   'portalHeadingAction',
+  'portalHeadingMeta',
 ] as const;
 
 export default PortalSectionHeadingHandles;

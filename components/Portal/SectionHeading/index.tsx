@@ -1,5 +1,7 @@
 'use client';
 
+import type { ReactNode } from 'react';
+
 import { useCssHandles } from '@/hooks/useCssHandles';
 
 import PortalSectionHeadingHandles from './handles';
@@ -11,6 +13,8 @@ interface IProps {
   icon?: string;
   title: string;
   action?: string;
+  // Plain note on the right (e.g. "atualizado às 14:32"); not interactive.
+  meta?: ReactNode;
   color: 'slate' | 'oxblood' | 'forest';
   onAction?: () => void;
 }
@@ -20,6 +24,7 @@ const SectionHeading = ({
   icon,
   title,
   action,
+  meta,
   color,
   onAction,
 }: IProps) => {
@@ -38,6 +43,7 @@ const SectionHeading = ({
         )}
         {title}
       </h2>
+      {meta && <p className={handles.portalHeadingMeta}>{meta}</p>}
       {action && (
         <button
           type="button"

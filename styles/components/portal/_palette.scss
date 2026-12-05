@@ -66,7 +66,10 @@ $portal-slate: #294350;
 $portal-forest: #304d3d;
 $portal-rust: #794333;
 $portal-night: #172923;
-$portal-focus: #c87844;
+// Focus ring: light needs a deeper orange to reach 3:1 on the ivory (#c87844
+// was 2.95:1); the original stays for dark.
+$portal-focus: #b0652f;
+$portal-focus-dark: #c87844;
 $portal-white: #fff;
 
 // Tones used by region cards and avatars

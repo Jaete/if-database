@@ -5,6 +5,7 @@ import type {
   IPortalDetail,
   IPortalIndex,
   IPortalListBlock,
+  IPortalOnlineBlock,
   IPortalRegionsBlock,
   IPortalSpotlightBlock,
   IPortalStepsBlock,
@@ -211,4 +212,79 @@ export function spotlightParts(block: IPortalSpotlightBlock) {
 export function wrapSlide(index: number, delta: number, count: number): number {
   if (count <= 0) return 0;
   return (((index + delta) % count) + count) % count;
+}
+
+// ---- "Quem está no fórum" (online block)
+
+const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+
+/** pt-BR thousands separator, done by hand so server and browser always agree. */
+export function formatCount(n: number): string {
+  return String(Math.trunc(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+/** "usuário" / "usuários" for the big sentence "Há N usuários online". */
+export function onlineUsersWord(total: number): string {
+  return plural(total, 'usuário', 'usuários');
+}
+
+/** "9 registrados, 1 invisível e 4 visitantes" (singular/plural per number). */
+export function onlineCountsText(
+  registered: number,
+  hidden: number,
+  guests: number
+): string {
+  const part = (n: number, one: string, many: string) =>
+    `${formatCount(n)} ${plural(n, one, many)}`;
+  return `${part(registered, 'registrado', 'registrados')}, ${part(hidden, 'invisível', 'invisíveis')} e ${part(guests, 'visitante', 'visitantes')}`;
+}
+
+/** "31 membros" for the 24 h toggle. */
+export function onlineMembersText(count: number): string {
+  return `${formatCount(count)} ${plural(count, 'membro', 'membros')}`;
+}
+
+/**
+ * "hh:mm" of an ISO instant at GMT-3 (the forum's clock), plus the matching
+ * local ISO string for <time>. Pure UTC arithmetic: no Intl and no time zone
+ * of the machine, so the server and the browser print the same text.
+ */
+export function onlineUpdatedAt(
+  iso: string
+): { text: string; dateTime: string } | null {
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return null;
+  const local = new Date(ms - 3 * 3_600_000).toISOString();
+  return { text: local.slice(11, 16), dateTime: `${local.slice(0, 16)}-03:00` };
+}
+
+/** What the online block shows, derived from its switches and snapshot. */
+export function onlineView(block: IPortalOnlineBlock) {
+  const snap = block.snapshot;
+  if (!snap) return null;
+  const { show } = block;
+  const names = show.now ? snap.now.slice(0, block.limit) : [];
+  // The feed cuts the names to `limit`; the rest is what the counts still owe.
+  const more = show.now ? Math.max(0, snap.registered - names.length) : 0;
+  const last24h = show.last24h ? snap.last24h : [];
+  const record = show.record ? snap.record : null;
+  const totals =
+    show.totals && (snap.members !== null || snap.posts !== null)
+      ? { members: snap.members, posts: snap.posts }
+      : null;
+  return {
+    total: snap.total,
+    totalText: formatCount(snap.total),
+    usersWord: onlineUsersWord(snap.total),
+    counts: onlineCountsText(snap.registered, snap.hidden, snap.guests),
+    showNow: show.now,
+    names,
+    more,
+    onlyGuests: snap.registered === 0,
+    last24h,
+    record,
+    totals,
+    hasAside: record !== null || totals !== null,
+    updated: onlineUpdatedAt(snap.fetchedAt),
+  };
 }

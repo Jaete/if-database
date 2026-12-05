@@ -69,6 +69,10 @@ body {
 :where(.portal) :is(button, a):focus-visible {
   outline: 3px solid $portal-focus;
   outline-offset: 3px;
+
+  @include dark {
+    outline-color: $portal-focus-dark;
+  }
 }
 
 :where(.portal) [hidden] {

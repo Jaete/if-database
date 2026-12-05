@@ -9,6 +9,7 @@ import type {
   IPortalCharactersBlock,
   IPortalEventsBlock,
   IPortalNewsBlock,
+  IPortalOnlineBlock,
   IPortalQuestsBlock,
   IPortalTopicsBlock,
 } from '../db/portal/portal';
@@ -20,7 +21,13 @@ import {
   buildIndex,
   homeItems,
   scrollsOnHome,
+  formatCount,
   initials,
+  onlineCountsText,
+  onlineMembersText,
+  onlineUpdatedAt,
+  onlineUsersWord,
+  onlineView,
   resolvePortalHref,
   topicDetail,
   wrapSlide,
@@ -238,6 +245,123 @@ test('wrapSlide: avança e volta em círculo; sem slides fica em 0', () => {
   assert.equal(wrapSlide(0, -1, 3), 2);
   assert.equal(wrapSlide(1, -1, 1), 0);
   assert.equal(wrapSlide(4, 1, 0), 0);
+});
+
+test('online: plurais das contagens', () => {
+  assert.equal(onlineUsersWord(1), 'usuário');
+  assert.equal(onlineUsersWord(0), 'usuários');
+  assert.equal(onlineUsersWord(14), 'usuários');
+  assert.equal(
+    onlineCountsText(9, 1, 4),
+    '9 registrados, 1 invisível e 4 visitantes'
+  );
+  assert.equal(
+    onlineCountsText(1, 0, 1),
+    '1 registrado, 0 invisíveis e 1 visitante'
+  );
+  assert.equal(onlineMembersText(1), '1 membro');
+  assert.equal(onlineMembersText(31), '31 membros');
+});
+
+test('online: milhar com ponto, sem depender de Intl', () => {
+  assert.equal(formatCount(0), '0');
+  assert.equal(formatCount(999), '999');
+  assert.equal(formatCount(1284), '1.284');
+  assert.equal(formatCount(1234567), '1.234.567');
+});
+
+test('online: "atualizado às" em GMT-3, determinístico', () => {
+  assert.deepEqual(onlineUpdatedAt('2026-12-05T17:32:10.000Z'), {
+    text: '14:32',
+    dateTime: '2026-12-05T14:32-03:00',
+  });
+  // Crosses midnight backwards.
+  assert.deepEqual(onlineUpdatedAt('2026-12-05T01:05:00.000Z'), {
+    text: '22:05',
+    dateTime: '2026-12-04T22:05-03:00',
+  });
+  assert.equal(onlineUpdatedAt('ontem'), null);
+});
+
+const onlineBlock = (
+  patch: Partial<IPortalOnlineBlock['show']> = {},
+  snapshot?: Partial<NonNullable<IPortalOnlineBlock['snapshot']>>
+): IPortalOnlineBlock => ({
+  id: 'on',
+  type: 'online',
+  heading: {
+    icon: '◎',
+    title: 'Quem está no fórum',
+    action: '',
+    indexTitle: '',
+  },
+  show: { now: true, last24h: true, record: true, totals: true, ...patch },
+  limit: 2,
+  snapshot: {
+    total: 6,
+    registered: 4,
+    hidden: 1,
+    guests: 1,
+    now: [
+      { userId: 1, name: 'Aa', groupId: null },
+      { userId: 2, name: 'Bb', groupId: null },
+      { userId: 3, name: 'Cc', groupId: null },
+    ],
+    last24h: [{ userId: 9, name: 'Zz', groupId: null }],
+    record: { count: 87, when: 'Sáb 12 Out 2024 - 21:14' },
+    members: 1284,
+    posts: null,
+    fetchedAt: '2026-12-05T17:32:00.000Z',
+    ...snapshot,
+  },
+});
+
+test('online: sem snapshot não há visão (bloco mostra o aviso)', () => {
+  const block = onlineBlock();
+  delete block.snapshot;
+  assert.equal(onlineView(block), null);
+});
+
+test('online: nomes cortados no limit e "e mais N" pelo que as contagens devem', () => {
+  const view = onlineView(onlineBlock());
+  assert.ok(view);
+  assert.deepEqual(
+    view.names.map((n) => n.name),
+    ['Aa', 'Bb']
+  );
+  assert.equal(view.more, 2);
+  assert.equal(view.onlyGuests, false);
+  assert.equal(view.updated?.text, '14:32');
+  assert.deepEqual(view.totals, { members: 1284, posts: null });
+  assert.equal(view.hasAside, true);
+});
+
+test('online: interruptores escondem só a sua parte; contagens ficam', () => {
+  const view = onlineView(
+    onlineBlock({ now: false, last24h: false, record: false, totals: false })
+  );
+  assert.ok(view);
+  assert.equal(view.showNow, false);
+  assert.deepEqual(view.names, []);
+  assert.equal(view.more, 0);
+  assert.deepEqual(view.last24h, []);
+  assert.equal(view.record, null);
+  assert.equal(view.totals, null);
+  assert.equal(view.hasAside, false);
+  assert.equal(view.counts, '4 registrados, 1 invisível e 1 visitante');
+});
+
+test('online: só visitantes e totais sem nenhum número somem', () => {
+  const view = onlineView(
+    onlineBlock(
+      {},
+      { registered: 0, now: [], members: null, posts: null, record: null }
+    )
+  );
+  assert.ok(view);
+  assert.equal(view.onlyGuests, true);
+  assert.equal(view.totals, null);
+  assert.equal(view.hasAside, false);
 });
 
 if (failed) {
