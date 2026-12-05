@@ -41,7 +41,7 @@ const PAGE = (
 <div><titulo>Mensagens enviadas no Fórum</titulo><i></i> 56.789 </div>
 <div><titulo>Recorde de Usuários Online</titulo><span class="recorde-online" id="recorde-online">${
   o.record ??
-  'O recorde de utilizadores online foi de <strong>377</strong> em 10/10/2025, 00:37'
+  'O recorde de utilizadores online foi de <strong>48</strong> em 03/02/2024, 15:21'
 }</span></div></div>
 </body></html>`;
 
@@ -60,7 +60,7 @@ async function main() {
       s.last24h.map((u) => u.userId),
       [1, 9, 7]
     );
-    assert.deepEqual(s.record, { count: 377, when: '10/10/2025, 00:37' });
+    assert.deepEqual(s.record, { count: 48, when: '03/02/2024, 15:21' });
     assert.equal(s.members, 1234);
     assert.equal(s.posts, 56789);
     assert.equal(s.fetchedAt, 'T');
@@ -105,7 +105,11 @@ async function main() {
   await test('parser: limite de nomes e duplicados', () => {
     const many = Array.from({ length: 80 }, (_, i) => link(i + 1, `U${i}`));
     const s = parseForumOnline(
-      PAGE({ now: [...many, link(1, 'Dup')].join(', ') })
+      PAGE({
+        counts:
+          'Há 80 usuários online :: 80 registrados, 0 invisíveis e 0 visitantes',
+        now: [...many, link(1, 'Dup')].join(', '),
+      })
     )!;
     assert.equal(s.now.length, 50);
   });
@@ -115,15 +119,161 @@ async function main() {
     assert.equal(parseForumOnline(''), null);
   });
 
-  await test('parser: plano B textual sem as caixas', () => {
+  await test('parser: sem as caixas esperadas → null (sem plano B)', () => {
+    assert.equal(
+      parseForumOnline(
+        '<p>Há <b>3</b> usuários online :: 1 registrados, 0 invisíveis e 2 visitantes</p>'
+      ),
+      null
+    );
+    // Counts box present but the users box gone while someone is online.
+    assert.equal(
+      parseForumOnline(
+        '<div class="sam-dadosonline">Há 3 usuários online :: 1 registrados, 0 invisíveis e 2 visitantes</div>'
+      ),
+      null
+    );
+    // No registered users: the users box may be absent.
     const s = parseForumOnline(
-      '<p>Há <b>3</b> usuários online :: 1 registrados, 0 invisíveis e 2 visitantes</p><p>O recorde foi de 12 em ontem</p>'
+      '<div class="sam-dadosonline">Há 2 usuários online :: 0 registrados, 0 invisíveis e 2 visitantes</div>'
+    );
+    assert.equal(s?.guests, 2);
+    assert.equal(s?.record, null);
+    assert.equal(s?.members, null);
+  });
+
+  await test('parser: caracteres bidi, invisíveis e surrogates somem', () => {
+    const bad = '\u202E\u2066\u200B\u200F\uFEFF\u0085\uD800';
+    const s = parseForumOnline(
+      PAGE({
+        now: `<a href="/u5"><strong>Zé${bad}&#x202E;&#x200B;&#xD800;&#1114112;&#0;ro</strong></a>`,
+        counts:
+          'Há 1 usuários online :: 1 registrados, 0 invisíveis e 0 visitantes',
+      })
     )!;
-    assert.equal(s.total, 3);
-    assert.equal(s.guests, 2);
-    assert.deepEqual(s.now, []);
-    assert.equal(s.record?.count, 12);
-    assert.equal(s.members, null);
+    assert.equal(s.now[0].name, 'Zéro');
+  });
+
+  await test('parser: corte por code points não parte pares surrogate', () => {
+    const s = parseForumOnline(
+      PAGE({
+        now: `<a href="/u5">${'😀'.repeat(60)}</a>`,
+        counts:
+          'Há 1 usuários online :: 1 registrados, 0 invisíveis e 0 visitantes',
+        record: `foi de 5 em ${'😀'.repeat(100)}`,
+      })
+    )!;
+    assert.equal(Array.from(s.now[0].name).length, 40);
+    assert.ok(!/\p{Cs}/u.test(s.now[0].name));
+    assert.ok(s.now[0].name.endsWith('…'));
+    assert.equal(Array.from(s.record!.when).length, 60);
+    assert.ok(!/\p{Cs}/u.test(s.record!.when));
+  });
+
+  await test('parser: groupId só da marcação, não do nome', () => {
+    const s = parseForumOnline(
+      PAGE({
+        now: `<a href="/u5"><strong>group-5</strong></a>, <a href="/u6"><span class="group-9"><strong>x</strong></span></a>`,
+      })
+    )!;
+    assert.equal(s.now[0].groupId, null);
+    assert.equal(s.now[1].groupId, 9);
+  });
+
+  await test('parser: nome com o rótulo das 24 h não desloca a lista', () => {
+    const s = parseForumOnline(
+      PAGE({
+        now: `${link(1, 'últimas 24 horas: x')}, ${link(2, 'Beta')}`,
+        day: link(3, 'Gama'),
+      })
+    )!;
+    assert.deepEqual(
+      s.now.map((u) => u.userId),
+      [1, 2]
+    );
+    assert.deepEqual(
+      s.last24h.map((u) => u.userId),
+      [3]
+    );
+  });
+
+  await test('parser: contagens inconsistentes ou ausentes → null', () => {
+    const counts = (c: string) => parseForumOnline(PAGE({ counts: c }));
+    assert.equal(counts('Há 6 usuários online'), null);
+    assert.equal(
+      counts('Há 6 usuários online :: 2 registrados, 1 invisíveis'),
+      null
+    );
+    assert.equal(
+      counts(
+        'Há 60 usuários online :: 2 registrados, 1 invisíveis e 3 visitantes'
+      ),
+      null
+    );
+    // More named users than registered (2 listed, 1 registered).
+    assert.equal(
+      counts(
+        'Há 4 usuários online :: 1 registrados, 0 invisíveis e 3 visitantes'
+      ),
+      null
+    );
+    assert.equal(
+      counts(
+        'Há 9999999999 usuários online :: 2 registrados, 1 invisíveis e 3 visitantes'
+      ),
+      null
+    );
+  });
+
+  await test('parser: recorde ancorado em "foi de", frase solta ignorada', () => {
+    const s = parseForumOnline(
+      PAGE({ record: 'Dia 5: recorde foi de <b>77</b> em hoje, 10:00' })
+    )!;
+    assert.deepEqual(s.record, { count: 77, when: 'hoje, 10:00' });
+    // A number before "foi de" is not the record.
+    const t = parseForumOnline(
+      PAGE({ record: '12 usuários; foi de 9 em ontem' })
+    )!;
+    assert.equal(t.record?.count, 9);
+    // A user-text phrase elsewhere in the page is not used.
+    const html = PAGE({ record: 'sem dados' }).replace(
+      '</body>',
+      '<p>foi de 999 em hoje</p></body>'
+    );
+    assert.equal(parseForumOnline(html)?.record, null);
+  });
+
+  await test('parser: entrada adversária de 1 MB roda em tempo linear', () => {
+    const MB = 1024 * 1024;
+    const digits = '9'.repeat(MB);
+    const box = (inner: string) =>
+      `<div class="sam-dadosonline">${inner}</div>`;
+    const okCounts =
+      'Há 1 usuários online :: 0 registrados, 0 invisíveis e 1 visitantes';
+    const cases: Record<string, string> = {
+      lt: '<'.repeat(MB),
+      ltLetter: '<a'.repeat(MB / 2),
+      ltThenGt: `${'<a'.repeat(MB / 2)}>`,
+      openBoxes: '<div class="sam-dadosonline">'.repeat(Math.floor(MB / 29)),
+      openLinks: `<div class="sam-useronline">${'<a href="/u1">x'.repeat(Math.floor(MB / 15))}`,
+      manyLinks: `${box(okCounts)}<div class="sam-useronline">${'<a href="/u1">x</a>'.repeat(Math.floor(MB / 20))}</div>`,
+      digitsCounts: box(`Há ${digits} usuários online ${digits} registrados`),
+      digitsSpaces: box(`${okCounts} ${'1 '.repeat(MB / 2)}`),
+      commas: box(`${okCounts} ${','.repeat(MB)}x`),
+      digitsRecord: `${box(okCounts)}<span id="recorde-online">foi de ${digits}</span>`,
+      titulos: '<titulo>Membros Registrados</titulo>'.repeat(
+        Math.floor(MB / 35)
+      ),
+      entities: box(`${okCounts} ${'&#x;&#1;&amp'.repeat(MB / 12)}`),
+      labelInNames: `${box(okCounts)}<div class="sam-useronline">${'últimas 24 horas'.repeat(MB / 16)}</div>`,
+    };
+    for (const [name, html] of Object.entries(cases)) {
+      const t0 = performance.now();
+      parseForumOnline(html, 'T');
+      const ms = performance.now() - t0;
+      // Measured at a few ms to ~150 ms; the ceiling is generous for slow CI.
+      assert.ok(ms < 3000, `${name} levou ${Math.round(ms)} ms`);
+    }
   });
 
   await test('parser: sem recorde → null', () => {
@@ -175,6 +325,8 @@ async function main() {
       htmlRes(
         PAGE({
           counts: `Há ${total} usuários online :: 0 registrados, 0 invisíveis e ${total} visitantes`,
+          now: '',
+          day: '',
         })
       )
     );
@@ -243,6 +395,37 @@ async function main() {
       const h = harness(async () => make());
       assert.equal(await get(h), null);
     }
+  });
+
+  await test('serviço: content-length acima do limite é falha', async () => {
+    const h = harness(
+      async () =>
+        new Response(PAGE(), {
+          status: 200,
+          headers: {
+            'content-type': 'text/html',
+            'content-length': String(1024 * 1024 + 1),
+          },
+        })
+    );
+    assert.equal(await get(h), null);
+  });
+
+  await test('serviço: redirect é erro (nunca segue)', async () => {
+    let redirect = false;
+    const store = createOnlineStore({
+      origin: 'https://f.test',
+      now: () => 1,
+      fetchImpl: (async (_url: string, init: RequestInit) => {
+        if (redirect) {
+          assert.equal(init.redirect, 'error');
+          throw new TypeError('redirect mode is set to error');
+        }
+        return htmlRes(PAGE());
+      }) as unknown as typeof fetch,
+    });
+    redirect = true;
+    assert.equal(await store.getSnapshot(100), null);
   });
 
   await test('serviço: origem não-https nunca busca', async () => {
