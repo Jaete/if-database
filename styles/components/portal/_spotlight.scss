@@ -1,6 +1,10 @@
 @use 'palette' as *;
 @use 'config/mixins' as *;
 
+// The poster art is exactly this size; the ad column follows its ratio.
+$spot-poster-w: 327px;
+$spot-poster-h: 492px;
+
 // "Mesa da trama": plot, latest forum activity and ads in one ivory box. The
 // frame is the size container (its box is styled by the child, .portalSpot),
 // so the layout follows the width of the block: three columns from 800px, plot
@@ -12,7 +16,8 @@
 
 .portalSpot {
   display: flex;
-  min-height: 470px;
+  // The ad poster is 327x492: the card never ends before it does.
+  min-height: $spot-poster-h;
   border: 1px solid $portal-rows-border;
   border-radius: 6px;
   overflow: hidden;
@@ -317,7 +322,9 @@
 
 .portalSpotAds {
   position: relative;
-  flex: 0 0 262px;
+  // Wide when there is room, narrower as the block narrows; the poster inside
+  // always keeps its ratio.
+  flex: 0 0 clamp(240px, 30cqw, $spot-poster-w);
   display: flex;
   flex-direction: column;
   background: $portal-spot-ads-bg;
@@ -339,11 +346,14 @@
   }
 }
 
-// Fills the column; never shorter than a readable poster.
+// Exactly the poster's ratio: shown whole, never stretched or cropped.
 .portalSpotSlide {
   position: relative;
-  flex: 1 1 auto;
-  min-height: 330px;
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: $spot-poster-w;
+  margin-inline: auto;
+  aspect-ratio: calc(#{$spot-poster-w} / #{$spot-poster-h});
   // The track slides inside; nothing leaks out of the card.
   overflow: hidden;
 }
@@ -372,8 +382,9 @@
   overflow: hidden;
   background: $portal-card-bg;
 
+  // Art with another ratio is letterboxed on the card's dark, never cropped.
   img {
-    object-fit: cover;
+    object-fit: contain;
   }
 
   // The clip would cut the focus outline: draw it inside.
@@ -489,6 +500,11 @@
   }
 }
 
+// Ads without the other parts: a full band, poster centred on the dark.
+.portalSpot--adsAlone .portalSpotAds {
+  flex: 1 1 100%;
+}
+
 // ---- Container variants ---------------------------------------------------
 
 // Half of a pair (432-799px): plot on top, posts and ad side by side.
@@ -551,7 +567,7 @@
   }
 
   .portalSpotAds {
-    flex: 0 0 196px;
+    flex: 0 0 clamp(196px, 42cqw, $spot-poster-w);
     border-left: 1px solid $portal-row-divider;
 
     @include dark {
@@ -561,10 +577,6 @@
     > .portalSpotLabel {
       padding: 12px 12px 6px;
     }
-  }
-
-  .portalSpotSlide {
-    min-height: 240px;
   }
 
   .portalSpotButton {
@@ -581,17 +593,8 @@
     }
   }
 
-  // Ad without posts next to it: a full-width band, poster centred.
   .portalSpot--adsAlone .portalSpotAds {
-    flex: 1 1 100%;
     border-left: 0;
-  }
-
-  .portalSpot--adsAlone .portalSpotSlide {
-    flex: 0 0 auto;
-    min-height: 0;
-    aspect-ratio: 16 / 9;
-    max-height: 360px;
   }
 }
 
@@ -643,13 +646,5 @@
     @include dark {
       border-color: $portal-row-divider-dark;
     }
-  }
-
-  .portalSpotSlide,
-  .portalSpot--adsAlone .portalSpotSlide {
-    flex: 0 0 auto;
-    min-height: 0;
-    max-height: none;
-    aspect-ratio: 330 / 410;
   }
 }

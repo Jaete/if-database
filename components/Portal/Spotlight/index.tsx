@@ -70,9 +70,8 @@ const Spotlight = ({ block, forumOrigin }: IProps) => {
       src={item.image}
       alt={item.alt}
       fill
-      // Column of 262px, or the whole block in the phone layout and in the
-      // ads-only band.
-      sizes="(max-width: 1023px) 100vw, 262px"
+      // The poster is at most 327px wide.
+      sizes="(max-width: 327px) 100vw, 327px"
       loading="eager"
       draggable={false}
     />
@@ -266,45 +265,45 @@ const Spotlight = ({ block, forumOrigin }: IProps) => {
                   );
                 })}
               </div>
-            </div>
-            {block.items.length > 1 && (
-              <div className={handles.portalSpotControls}>
-                <button
-                  type="button"
-                  className={handles.portalSpotButton}
-                  aria-label="Anúncio anterior"
-                  onClick={carousel.prev}
-                >
-                  ‹
-                </button>
-                <div className={handles.portalSpotDots}>
-                  {block.items.map((item, index) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      className={`${handles.portalSpotDot}${
-                        index === carousel.index
-                          ? ` ${handles.portalSpotDot}--on`
-                          : ''
-                      }`}
-                      aria-label={`Ir ao anúncio ${index + 1} de ${block.items.length}`}
-                      aria-current={
-                        index === carousel.index ? 'true' : undefined
-                      }
-                      onClick={() => carousel.goTo(index)}
-                    />
-                  ))}
+              {block.items.length > 1 && (
+                <div className={handles.portalSpotControls}>
+                  <button
+                    type="button"
+                    className={handles.portalSpotButton}
+                    aria-label="Anúncio anterior"
+                    onClick={carousel.prev}
+                  >
+                    ‹
+                  </button>
+                  <div className={handles.portalSpotDots}>
+                    {block.items.map((item, index) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className={`${handles.portalSpotDot}${
+                          index === carousel.index
+                            ? ` ${handles.portalSpotDot}--on`
+                            : ''
+                        }`}
+                        aria-label={`Ir ao anúncio ${index + 1} de ${block.items.length}`}
+                        aria-current={
+                          index === carousel.index ? 'true' : undefined
+                        }
+                        onClick={() => carousel.goTo(index)}
+                      />
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    className={handles.portalSpotButton}
+                    aria-label="Próximo anúncio"
+                    onClick={carousel.next}
+                  >
+                    ›
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  className={handles.portalSpotButton}
-                  aria-label="Próximo anúncio"
-                  onClick={carousel.next}
-                >
-                  ›
-                </button>
-              </div>
-            )}
+              )}
+            </div>
           </aside>
         )}
       </div>
