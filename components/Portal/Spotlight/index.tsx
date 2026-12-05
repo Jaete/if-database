@@ -6,6 +6,8 @@ import { useState, type CSSProperties, type FocusEvent } from 'react';
 import type { IPortalSpotlightBlock } from '@/db/portal/portal';
 
 import { useCssHandles } from '@/hooks/useCssHandles';
+import ChevronLeftIcon from '@/components/Icons/ChevronLeftIcon';
+import ChevronRightIcon from '@/components/Icons/ChevronRightIcon';
 import { PORTAL_SHORTCUTS } from '@/lib/portalFeeds';
 import { PORTAL_SCROLL_AFTER } from '@/lib/portalLimits';
 import {
@@ -273,7 +275,7 @@ const Spotlight = ({ block, forumOrigin }: IProps) => {
                     aria-label="Anúncio anterior"
                     onClick={carousel.prev}
                   >
-                    ‹
+                    <ChevronLeftIcon />
                   </button>
                   <div className={handles.portalSpotDots}>
                     {block.items.map((item, index) => (
@@ -299,7 +301,7 @@ const Spotlight = ({ block, forumOrigin }: IProps) => {
                     aria-label="Próximo anúncio"
                     onClick={carousel.next}
                   >
-                    ›
+                    <ChevronRightIcon />
                   </button>
                 </div>
               )}

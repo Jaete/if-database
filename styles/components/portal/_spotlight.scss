@@ -294,6 +294,12 @@ $spot-poster-h: 492px;
   gap: 8px;
   margin-top: auto;
   padding: 10px 16px 12px;
+
+  // Two shortcuts share one row 50/50.
+  > .portalSpotShortcut {
+    flex: 1 1 0;
+    min-width: 0;
+  }
 }
 
 .portalSpotShortcut {
@@ -301,7 +307,13 @@ $spot-poster-h: 492px;
   color: $portal-heading-link;
   border: 1px solid $portal-rows-border;
   border-radius: 6px;
-  padding: 6px 12px;
+  padding: 0 12px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.25;
   text-decoration: none;
 
   @include dark {
@@ -419,10 +431,14 @@ $spot-poster-h: 492px;
   border-radius: 50%;
   background: $portal-spot-nav-bg;
   color: $portal-spot-nav-fg;
-  font:
-    22px/1 $portal-serif,
-    serif;
   cursor: pointer;
+
+  svg {
+    width: 22px;
+    height: 22px;
+    stroke-width: 2.5;
+  }
+
   transition: background-color 0.15s;
 
   @include dark {
