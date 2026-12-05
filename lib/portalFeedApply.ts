@@ -110,6 +110,19 @@ export function spotlightPostFromEntry(
   };
 }
 
+/**
+ * Topics the spotlight's recent list shows on the home: the pair count when the
+ * block shares its row (half width), the single count otherwise. Shared by the
+ * home and the editor so both name the same number.
+ */
+export function spotlightHomeLimit(
+  recent: Pick<IPortalSpotlightBlock['recent'], 'limit' | 'pairLimit'>,
+  inPair: boolean
+): number {
+  if (inPair) return recent.pairLimit ?? PORTAL_SPOTLIGHT.pairDefault;
+  return recent.limit;
+}
+
 function applySpotlight(
   block: IPortalSpotlightBlock,
   kind: IPortalRow['kind'],
@@ -126,10 +139,7 @@ function applySpotlight(
   }
   const hidden = new Set(recent.exclude);
   // A pair row is half width: it shows its own (smaller) count.
-  const limit =
-    kind === 'pair'
-      ? (recent.pairLimit ?? PORTAL_SPOTLIGHT.pairDefault)
-      : recent.limit;
+  const limit = spotlightHomeLimit(recent, kind === 'pair');
   const posts = snapshot.entries
     .filter((entry) => !hidden.has(entry.topicId))
     .slice(0, limit)

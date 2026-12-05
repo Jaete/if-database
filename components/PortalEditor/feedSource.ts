@@ -9,7 +9,11 @@ import type {
   IPortalQuestsBlock,
   PortalFeedKey,
 } from '@/db/portal/portal';
-import { applyPortalFeeds, formatFeedDate } from '@/lib/portalFeedApply';
+import {
+  applyPortalFeeds,
+  formatFeedDate,
+  spotlightHomeLimit,
+} from '@/lib/portalFeedApply';
 import {
   PORTAL_FEED_LIMITS,
   type IForumTopicEntry,
@@ -103,12 +107,21 @@ export interface IBlockOrigin {
   summary: string;
 }
 
-/** Origin of a block, for the tree and the card header; null if it has none. */
-export function originOf(block: IPortalBlock): IBlockOrigin | null {
+/**
+ * Origin of a block, for the tree and the card header; null if it has none.
+ * `inPair`: the block shares its row, so the spotlight shows its pair count.
+ */
+export function originOf(
+  block: IPortalBlock,
+  inPair = false
+): IBlockOrigin | null {
   if (block.type === 'spotlight') {
     const parts: string[] = [];
     if (block.plot.show) parts.push('Trama');
-    if (block.recent.show) parts.push(`fórum (${block.recent.limit})`);
+    if (block.recent.show) {
+      const shown = spotlightHomeLimit(block.recent, inPair);
+      parts.push(`fórum (${shown})`);
+    }
     if (block.ads.show) {
       const n = block.items.length;
       parts.push(`${n} ${n === 1 ? 'anúncio' : 'anúncios'}`);

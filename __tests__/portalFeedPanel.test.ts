@@ -19,6 +19,7 @@ import {
 import type { FormValue } from '../lib/formSchema/types';
 import { PORTAL_CONTENT } from '../lib/portalContent';
 import type { IForumTopicEntry } from '../lib/portalFeeds';
+import { spotlightHomeLimit } from '../lib/portalFeedApply';
 import { validatePortalContent } from '../lib/portalValidate';
 import {
   AUTO_TITLES,
@@ -465,6 +466,29 @@ test('spotlight: originOf summarises the parts; includedTopicIds reads posts', (
   const ids = includedTopicIds(c, 'mesa', snapshot(10));
   assert.equal(ids.size, 8);
   assert.ok(!ids.has(100) && ids.has(101));
+});
+
+test('spotlight: the pair row shows its own count, in the tree and the home', () => {
+  const mesa = makeBlank('spotlight', 'mesa');
+  if (mesa.type !== 'spotlight') throw new Error('type');
+  assert.equal(spotlightHomeLimit(mesa.recent, false), 8);
+  assert.equal(spotlightHomeLimit(mesa.recent, true), 3);
+  assert.equal(spotlightHomeLimit({ limit: 8, pairLimit: 5 }, true), 5);
+  assert.equal(originOf(mesa, true)?.summary, 'Trama · fórum (3)');
+  assert.equal(originOf(mesa, false)?.summary, 'Trama · fórum (8)');
+  mesa.recent.pairLimit = 5;
+  assert.equal(originOf(mesa, true)?.summary, 'Trama · fórum (5)');
+  mesa.recent.show = false;
+  assert.equal(originOf(mesa, true)?.summary, 'Trama');
+});
+
+test('spotlight: the tagline hint does not repeat "opcional" from the label', () => {
+  const schema = PORTAL_BLOCK_SCHEMAS.spotlight as unknown as {
+    properties: Record<string, unknown>;
+  };
+  const text = JSON.stringify(schema);
+  assert.equal(/Opcional\. Aparece/.test(text), false);
+  assert.ok(text.includes('Aparece em destaque depois do texto.'));
 });
 
 if (failed > 0) {

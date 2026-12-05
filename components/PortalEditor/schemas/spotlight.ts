@@ -68,7 +68,7 @@ const spotlightSchema: IFormSchema = {
                 tagline: {
                   ...text('Chamada final', PORTAL_TEXT.heroLine),
                   'ui:options': {
-                    hint: 'Opcional. Aparece em destaque depois do texto.',
+                    hint: 'Aparece em destaque depois do texto.',
                     ...KEEP,
                   },
                 },

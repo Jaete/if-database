@@ -73,7 +73,7 @@ const BlockView = ({ editor, blockId, onMove }: IProps) => {
   const base = `rows.${at.row}.blocks.${at.side}`;
   const heading = blockHeading(block).trim() || def.name;
   const sectionId = blockScreen(block.id);
-  const origin = originOf(block);
+  const origin = originOf(block, row.kind === 'pair');
   const partner = row.blocks.find((b) => b !== null && b.id !== block.id);
 
   const button = (variant: 'secondary' | 'ghost' | 'danger' | 'primary') =>

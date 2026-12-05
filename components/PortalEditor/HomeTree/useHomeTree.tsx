@@ -108,16 +108,17 @@ function buildNodes(
       side: 0 | 1,
       position: number,
       setSize: number
-    ) =>
-      push({
+    ) => {
+      const origin = originOf(block, row.kind === 'pair');
+      return push({
         key: `block:${block.id}`,
         group: 'home',
         kind: 'block',
         level,
         label: blockHeading(block).trim() || names.get(block.id) || block.id,
         icon: BLOCK_ICONS[block.type],
-        sub: originOf(block)?.summary,
-        auto: originOf(block)?.mode === 'auto',
+        sub: origin?.summary,
+        auto: origin?.mode === 'auto',
         screen: blockScreen(block.id),
         rowId: row.id,
         blockId: block.id,
@@ -126,6 +127,7 @@ function buildNodes(
         position,
         setSize,
       });
+    };
     if (row.kind === 'single') {
       const block = blocks[0];
       if (block) blockNode(block, 1, 0, rowIndex + 1, rowTotal);

@@ -7,6 +7,7 @@ import {
   isPortalFeedKey,
 } from '@/lib/portalFeeds';
 import { PORTAL_SPOTLIGHT } from '@/lib/portalLimits';
+import { spotlightHomeLimit } from '@/lib/portalFeedApply';
 import { clampNumber } from '@/lib/formSchema/eval';
 import type { IWidgetProps } from '../SchemaForm/registry';
 import FeedArts from './FeedArts';
@@ -54,6 +55,28 @@ export const FeedSourceWidget = (props: IWidgetProps) => {
   );
 };
 
+/**
+ * What the home shows for this block: the same count the home uses (the pair
+ * count when the block shares its row), so the panel names the real number.
+ */
+const homeCountOf = (props: IWidgetProps): number => {
+  const limit =
+    typeof props.data.limit === 'number'
+      ? props.data.limit
+      : PORTAL_FEED_LIMITS.limit.default;
+  if (hostOf(props).block.type !== 'spotlight') return limit;
+  return spotlightHomeLimit(
+    {
+      limit,
+      pairLimit:
+        typeof props.data.pairLimit === 'number'
+          ? props.data.pairLimit
+          : undefined,
+    },
+    inPairRow(props)
+  );
+};
+
 /** "Quantidade": 1 to 20 topics, and how many of them the home shows. */
 export const FeedLimitWidget = (props: IWidgetProps) => {
   const { minimum = 1, maximum = 20 } = props.field.schema;
@@ -69,7 +92,7 @@ export const FeedLimitWidget = (props: IWidgetProps) => {
       min={minimum}
       max={maximum}
       value={limit}
-      hint={`De ${minimum} a ${maximum}. ${quantityNote(limit)}`}
+      hint={`De ${minimum} a ${maximum}. ${quantityNote(homeCountOf(props))}`}
       onChange={props.onChange}
       error={props.error}
     />
@@ -100,19 +123,6 @@ export const SpotlightPairLimitWidget = (props: IWidgetProps) => {
       error={props.error}
     />
   );
-};
-
-/** Rows the home shows for this block: the pair count when it shares its row. */
-const homeCountOf = (props: IWidgetProps): number => {
-  if (inPairRow(props) && typeof props.data.pairLimit === 'number') {
-    return props.data.pairLimit;
-  }
-  if (inPairRow(props) && hostOf(props).block.type === 'spotlight') {
-    return PORTAL_SPOTLIGHT.pairDefault;
-  }
-  return typeof props.data.limit === 'number'
-    ? props.data.limit
-    : PORTAL_FEED_LIMITS.limit.default;
 };
 
 /** "Agora no fórum": the live list; only the hidden topic ids are stored. */
