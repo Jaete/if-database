@@ -516,10 +516,9 @@ test('spotlight: error paths have readable labels', () => {
   for (const path of [
     'rows[0].blocks[0].plot.text',
     'rows[0].blocks[0].recent.pairLimit',
-    'rows[0].blocks[0].ads.autoplay',
   ]) {
     const label = labelOfPath(path);
-    assert.ok(label && !/^(text|pairLimit|autoplay)$/.test(label), path);
+    assert.ok(label && !/^(text|pairLimit)$/.test(label), path);
   }
 });
 

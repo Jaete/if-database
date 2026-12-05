@@ -498,7 +498,7 @@ async function main() {
         exclude: [],
         ...recent,
       },
-      ads: { show: false, label: 'Anúncios', autoplay: true },
+      ads: { show: false, label: 'Anúncios' },
       items: [],
     };
     c.rows = [

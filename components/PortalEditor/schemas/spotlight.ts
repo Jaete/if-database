@@ -169,19 +169,12 @@ const spotlightSchema: IFormSchema = {
           oneOf: [
             {
               title: 'Com anúncios',
-              required: ['label', 'autoplay'],
+              required: ['label'],
               properties: {
                 show: { const: true },
                 label: {
                   ...text('Rótulo', PORTAL_TEXT.label),
                   'ui:options': { half: true, ...KEEP },
-                },
-                autoplay: {
-                  title: 'Troca automática',
-                  description:
-                    'Passa de um anúncio para o outro sozinho; quem prefere pode pausar.',
-                  type: 'boolean',
-                  'ui:options': KEEP,
                 },
               },
             },

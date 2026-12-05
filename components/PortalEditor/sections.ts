@@ -329,7 +329,7 @@ export const PORTAL_BLOCK_DEFS: { [T in PortalBlockType]: IBlockDef<T> } = {
         shortcuts: ['mine', 'unanswered'],
       },
       // Off until the first poster is uploaded (images must be the app's own).
-      ads: { show: false, label: 'Anúncios', autoplay: true },
+      ads: { show: false, label: 'Anúncios' },
       items: [],
     }),
   },

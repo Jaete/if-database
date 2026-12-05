@@ -109,7 +109,6 @@ const BLOCK_FIELD_LABELS: Record<string, string> = {
   'spotlight.ads': 'Anúncios',
   'spotlight.ads.show': 'Mostrar os anúncios',
   'spotlight.ads.label': 'Rótulo dos anúncios',
-  'spotlight.ads.autoplay': 'Troca automática',
   'spotlight.items': 'Slides dos anúncios',
   'spotlight.items.image': 'Pôster',
   'spotlight.items.alt': 'Descrição da imagem',

@@ -316,6 +316,7 @@
 // ---- Ads ------------------------------------------------------------------
 
 .portalSpotAds {
+  position: relative;
   flex: 0 0 262px;
   display: flex;
   flex-direction: column;
@@ -325,67 +326,54 @@
     background: $portal-spot-ads-bg-dark;
   }
 
+  // The poster covers the whole column, so the label is read, not shown.
   > .portalSpotLabel {
-    display: block;
-    padding: 14px 16px 10px;
-    color: $portal-row-meta;
-
-    @include dark {
-      color: $portal-row-meta-dark;
-    }
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 
+// Fills the column; never shorter than a readable poster.
 .portalSpotSlide {
-  margin: 0 14px;
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 330px;
+  // The track slides inside; nothing leaks out of the card.
+  overflow: hidden;
 }
 
-// The poster has the clipped corners and brass frame of the portal cards.
-.portalSpotPoster {
-  --cut: 12px;
+.portalSpotTrack {
+  position: absolute;
+  inset: 0;
+  transition: transform 0.5s cubic-bezier(0.45, 0, 0.2, 1);
 
-  position: relative;
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.portalSpotSlot {
+  position: absolute;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.portalSpotPoster {
+  position: absolute;
+  inset: 0;
   display: block;
-  aspect-ratio: 330 / 410;
   overflow: hidden;
   background: $portal-card-bg;
-  border: 1px solid $portal-card-border;
-  box-shadow: inset 0 0 0 2px $portal-card-inset;
-  clip-path: polygon(
-    var(--cut) 0,
-    calc(100% - var(--cut)) 0,
-    100% var(--cut),
-    100% calc(100% - var(--cut)),
-    calc(100% - var(--cut)) 100%,
-    var(--cut) 100%,
-    0 calc(100% - var(--cut)),
-    0 var(--cut)
-  );
 
   img {
     object-fit: cover;
-  }
-
-  &::after {
-    content: '';
-    position: absolute;
-    inset: 5px;
-    border: 1px solid $portal-card-frame;
-    pointer-events: none;
-    clip-path: polygon(
-      7px 0,
-      calc(100% - 7px) 0,
-      100% 7px,
-      100% calc(100% - 7px),
-      calc(100% - 7px) 100%,
-      7px 100%,
-      0 calc(100% - 7px),
-      0 7px
-    );
-  }
-
-  &:is(a):hover::after {
-    border-color: $portal-card-frame-active;
   }
 
   // The clip would cut the focus outline: draw it inside.
@@ -394,52 +382,84 @@
   }
 }
 
+// Buttons float over the artwork: the layer ignores the pointer, its children
+// do not.
 .portalSpotControls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 4px 10px;
-  padding: 12px 14px 14px;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+
+  > * {
+    pointer-events: auto;
+  }
 }
 
+// Translucent dark disc + light glyph reads on any art; solid on hover/focus.
 .portalSpotButton {
+  position: absolute;
+  top: 50%;
   display: grid;
   place-items: center;
   width: 40px;
   height: 40px;
+  margin-top: -20px;
   padding: 0;
-  border: 1px solid $portal-spot-control;
-  border-radius: 4px;
-  background: transparent;
-  color: inherit;
+  border: 1px solid $portal-spot-nav-border;
+  border-radius: 50%;
+  background: $portal-spot-nav-bg;
+  color: $portal-spot-nav-fg;
   font:
-    18px/1 $portal-serif,
+    22px/1 $portal-serif,
     serif;
   cursor: pointer;
+  transition: background-color 0.15s;
 
   @include dark {
-    border-color: $portal-spot-control-dark;
+    background: $portal-spot-nav-bg-dark;
   }
 
-  &:hover {
-    background: $portal-row-hover;
+  &:first-child {
+    left: 8px;
+  }
+
+  &:last-child {
+    right: 8px;
+  }
+
+  &:hover,
+  &:focus-visible {
+    background: $portal-spot-nav-solid;
 
     @include dark {
-      background: $portal-row-hover-dark;
+      background: $portal-spot-nav-solid-dark;
     }
+  }
+
+  &:focus-visible {
+    outline: 2px solid $portal-spot-nav-fg;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px $portal-spot-nav-solid;
   }
 }
 
 .portalSpotDots {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: center;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: $portal-spot-nav-bg;
+
+  @include dark {
+    background: $portal-spot-nav-bg-dark;
+  }
 }
 
-// 24px hit area around an 8px diamond. The diamond is the only state cue, so
-// on the light ads band it uses $portal-spot-control (>= 3:1, WCAG 1.4.11);
-// brass stays for dark, where it already has 5:1.
+// 24px hit area around an 8px diamond; light on the dark pill.
 .portalSpotDot {
   width: 24px;
   height: 24px;
@@ -455,19 +475,17 @@
     height: 8px;
     margin: auto;
     transform: rotate(45deg);
-    border: 1px solid $portal-spot-control;
-
-    @include dark {
-      border-color: $portal-brass;
-    }
+    border: 1px solid $portal-spot-nav-fg;
   }
 
   &--on::before {
-    background: $portal-spot-control;
+    background: $portal-spot-nav-fg;
+  }
 
-    @include dark {
-      background: $portal-brass;
-    }
+  &:focus-visible {
+    outline: 2px solid $portal-spot-nav-fg;
+    outline-offset: -2px;
+    border-radius: 50%;
   }
 }
 
@@ -546,17 +564,21 @@
   }
 
   .portalSpotSlide {
-    margin: 0 10px;
-  }
-
-  .portalSpotControls {
-    gap: 4px 6px;
-    padding: 10px;
+    min-height: 240px;
   }
 
   .portalSpotButton {
     width: 36px;
     height: 36px;
+    margin-top: -18px;
+
+    &:first-child {
+      left: 6px;
+    }
+
+    &:last-child {
+      right: 6px;
+    }
   }
 
   // Ad without posts next to it: a full-width band, poster centred.
@@ -566,8 +588,10 @@
   }
 
   .portalSpot--adsAlone .portalSpotSlide {
-    width: min(100%, 262px);
-    margin-inline: auto;
+    flex: 0 0 auto;
+    min-height: 0;
+    aspect-ratio: 16 / 9;
+    max-height: 360px;
   }
 }
 
@@ -621,8 +645,11 @@
     }
   }
 
-  .portalSpotSlide {
-    width: min(100%, 330px);
-    margin-inline: auto;
+  .portalSpotSlide,
+  .portalSpot--adsAlone .portalSpotSlide {
+    flex: 0 0 auto;
+    min-height: 0;
+    max-height: none;
+    aspect-ratio: 330 / 410;
   }
 }

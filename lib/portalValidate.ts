@@ -879,15 +879,13 @@ function readSpotlight(
     }),
   };
 
+  // `autoplay` was removed (rotation follows prefers-reduced-motion); it is
+  // still accepted, and dropped, so older drafts keep loading.
   const a = r.obj(o.ads, `${at}.ads`, ['show', 'label', 'autoplay']) ?? {};
   const adsShow = showFlag(r, a.show, `${at}.ads.show`);
-  if (typeof a.autoplay !== 'boolean') {
-    r.fail(`${at}.ads.autoplay`, 'Precisa ser verdadeiro ou falso.');
-  }
   const ads = {
     show: adsShow,
     label: partText(r, a.label, `${at}.ads.label`, T.label, adsShow),
-    autoplay: a.autoplay === true,
   };
 
   const slides = r.withIds(
@@ -996,7 +994,6 @@ function repairSpotlight(
   const ads = {
     show: a.show === true && items.length > 0,
     label: cleanText(a.label, T.label),
-    autoplay: typeof a.autoplay === 'boolean' ? a.autoplay : true,
   };
   if (!ads.label) ads.show = false;
 

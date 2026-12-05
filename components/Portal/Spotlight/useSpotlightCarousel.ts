@@ -2,8 +2,6 @@
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
-import { wrapSlide } from '@/lib/portalView';
-
 // Slides change every 8 s.
 const INTERVAL_MS = 8000;
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
@@ -22,21 +20,26 @@ const useReducedMotion = () =>
     () => true
   );
 
-export const useSpotlightCarousel = (count: number, autoplay: boolean) => {
-  const [index, setIndex] = useState(0);
-  // The reader's own pause button.
-  const [stopped, setStopped] = useState(false);
+export const useSpotlightCarousel = (count: number) => {
+  // `pos` is an unbounded position on the track (the slide shown is
+  // pos mod count), so going from the last slide to the first keeps sliding
+  // forward. `from` is where the last move started, to render the slides in
+  // between.
+  const [move, setMove] = useState({ pos: 0, from: 0 });
   // Pointer over the carousel or focus inside it.
   const [engaged, setEngaged] = useState(false);
   const [tabHidden, setTabHidden] = useState(false);
   const reduced = useReducedMotion();
 
-  // Automatic rotation exists (and needs a pause control, WCAG 2.2.2) only
-  // when allowed, wanted and there is something to rotate to.
-  const rotates = autoplay && !reduced && count > 1;
-  const running = rotates && !stopped && !engaged && !tabHidden;
-  // Index is clamped here: the slide list may shrink while editing.
-  const current = count > 0 ? Math.min(index, count - 1) : 0;
+  // Rotation is decided only by prefers-reduced-motion. It also pauses while
+  // the pointer or focus is inside (behaviour, not a button) and in a hidden tab.
+  const rotates = !reduced && count > 1;
+  const running = rotates && !engaged && !tabHidden;
+  const mod = (value: number) =>
+    count > 0 ? ((value % count) + count) % count : 0;
+  const current = mod(move.pos);
+  const go = (delta: number) =>
+    setMove((m) => ({ from: m.pos, pos: m.pos + delta }));
 
   useEffect(() => {
     const onVisibility = () => setTabHidden(document.hidden);
@@ -48,22 +51,22 @@ export const useSpotlightCarousel = (count: number, autoplay: boolean) => {
   useEffect(() => {
     if (!running) return;
     const timer = window.setTimeout(
-      () => setIndex(wrapSlide(current, 1, count)),
+      () => setMove((m) => ({ from: m.pos, pos: m.pos + 1 })),
       INTERVAL_MS
     );
     return () => window.clearTimeout(timer);
-  }, [running, current, count]);
+  }, [running, move.pos, count]);
 
   return {
     index: current,
     rotates,
     running,
-    // What the reader sees: paused by the button, hover/focus or a hidden tab.
-    paused: !running,
-    next: () => setIndex(wrapSlide(current, 1, count)),
-    prev: () => setIndex(wrapSlide(current, -1, count)),
-    goTo: (target: number) => setIndex(wrapSlide(target, 0, count)),
-    toggleStopped: () => setStopped((value) => !value),
+    pos: move.pos,
+    from: move.from,
+    mod,
+    next: () => go(1),
+    prev: () => go(-1),
+    goTo: (target: number) => go(target - current),
     setEngaged,
   };
 };

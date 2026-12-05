@@ -543,7 +543,7 @@ const spotlight = (): IPortalSpotlightBlock => ({
     exclude: [7],
     shortcuts: ['mine'],
   },
-  ads: { show: true, label: 'Anúncios', autoplay: true },
+  ads: { show: true, label: 'Anúncios' },
   items: [
     {
       id: 'slide-a',
@@ -565,6 +565,17 @@ const BP = `rows[${PORTAL_CONTENT.rows.length}].blocks[0]`;
 
 test('spotlight: bloco completo válido no estrito', () => {
   assert.deepEqual(errorsOf(withSpotlight()), []);
+});
+
+test('spotlight: ads.autoplay antigo é aceito e descartado (estrito e tolerante)', () => {
+  const legacy = (b: IPortalSpotlightBlock) => {
+    (b.ads as unknown as { autoplay: unknown }).autoplay = false;
+  };
+  assert.deepEqual(errorsOf(withSpotlight(legacy)), []);
+  const out = sanitizePortalContent(withSpotlight(legacy));
+  const block = blocks(out).find((x) => x?.type === 'spotlight') as
+    IPortalSpotlightBlock | undefined;
+  assert.ok(block && !('autoplay' in block.ads));
 });
 
 test('spotlight: parte desligada aceita texto vazio; ligada vazia falha', () => {

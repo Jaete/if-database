@@ -25,7 +25,7 @@ interface IProps {
 const Spotlight = ({ block, forumOrigin }: IProps) => {
   const handles = useCssHandles(PortalSpotlightHandles);
   const [expanded, setExpanded] = useState(false);
-  const carousel = useSpotlightCarousel(block.items.length, block.ads.autoplay);
+  const carousel = useSpotlightCarousel(block.items.length);
 
   const parts = spotlightParts(block);
   const { plot, recent, ads } = block;
@@ -43,9 +43,16 @@ const Spotlight = ({ block, forumOrigin }: IProps) => {
   const textId = `${block.id}-trama-texto`;
   const recentId = `${block.id}-mensagens`;
   const adsId = `${block.id}-anuncios`;
+  const total = block.items.length;
   const slide = block.items[carousel.index];
-  const slideLink = slide ? resolvePortalHref(slide.href, forumOrigin) : null;
-  const slideLabel = `Anúncio ${carousel.index + 1} de ${block.items.length}`;
+  // Slots on the track: every position between where the last move started
+  // and where it ended, plus one neighbour each side.
+  const first = Math.min(carousel.pos, carousel.from) - 1;
+  const last = Math.max(carousel.pos, carousel.from) + 1;
+  const slots = Array.from(
+    { length: total > 1 ? last - first + 1 : 1 },
+    (_, k) => (total > 1 ? first + k : 0)
+  );
 
   // Name of the whole block: the first part that is on.
   const nameProps = parts.plot
@@ -58,14 +65,15 @@ const Spotlight = ({ block, forumOrigin }: IProps) => {
     }
   };
 
-  const poster = slide && (
+  const renderPoster = (item: (typeof block.items)[number]) => (
     <Image
-      src={slide.image}
-      alt={slide.alt}
+      src={item.image}
+      alt={item.alt}
       fill
-      // Widest the poster gets: 330px in the one-column phone layout (under
-      // 480px of viewport), 262px in every other layout (ads-only band).
-      sizes="(max-width: 479px) 330px, 262px"
+      // Column of 262px, or the whole block in the phone layout and in the
+      // ads-only band.
+      sizes="(max-width: 1023px) 100vw, 262px"
+      loading="eager"
       draggable={false}
     />
   );
@@ -211,32 +219,53 @@ const Spotlight = ({ block, forumOrigin }: IProps) => {
             <h3 id={adsId} className={handles.portalSpotLabel}>
               {ads.label}
             </h3>
-            <div
-              className={handles.portalSpotSlide}
-              role="group"
-              aria-roledescription="slide"
-              aria-label={slideLabel}
-              aria-live={carousel.running ? 'off' : 'polite'}
-            >
-              {slideLink &&
-              (slideLink.kind === 'forum' ||
-                slideLink.kind === 'external' ||
-                slideLink.kind === 'anchor') ? (
-                <a
-                  href={slideLink.href}
-                  {...(slideLink.kind !== 'anchor' && {
-                    target: slideLink.target,
-                    rel: slideLink.rel,
-                  })}
-                  // An image without alt text still needs a name as a link.
-                  aria-label={slide.alt ? undefined : slideLabel}
-                  className={handles.portalSpotPoster}
-                >
-                  {poster}
-                </a>
-              ) : (
-                <div className={handles.portalSpotPoster}>{poster}</div>
-              )}
+            <div className={handles.portalSpotSlide}>
+              <div
+                className={handles.portalSpotTrack}
+                style={{ transform: `translateX(${-carousel.pos * 100}%)` }}
+                aria-live={carousel.running ? 'off' : 'polite'}
+              >
+                {slots.map((position) => {
+                  const at = carousel.mod(position);
+                  const item = block.items[at];
+                  const active = position === carousel.pos;
+                  const link = resolvePortalHref(item.href, forumOrigin);
+                  const label = `Anúncio ${at + 1} de ${total}`;
+                  const poster = renderPoster(item);
+                  return (
+                    <div
+                      key={position}
+                      className={handles.portalSpotSlot}
+                      style={{ left: `${position * 100}%` }}
+                      role="group"
+                      aria-roledescription="slide"
+                      aria-label={label}
+                      // Off-screen slides are out of the tab order and hidden
+                      // from screen readers.
+                      inert={!active}
+                    >
+                      {link.kind === 'forum' ||
+                      link.kind === 'external' ||
+                      link.kind === 'anchor' ? (
+                        <a
+                          href={link.href}
+                          {...(link.kind !== 'anchor' && {
+                            target: link.target,
+                            rel: link.rel,
+                          })}
+                          // An image without alt text still needs a name.
+                          aria-label={item.alt ? undefined : label}
+                          className={handles.portalSpotPoster}
+                        >
+                          {poster}
+                        </a>
+                      ) : (
+                        <div className={handles.portalSpotPoster}>{poster}</div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
             {block.items.length > 1 && (
               <div className={handles.portalSpotControls}>
@@ -274,21 +303,6 @@ const Spotlight = ({ block, forumOrigin }: IProps) => {
                 >
                   ›
                 </button>
-                {carousel.rotates && (
-                  <button
-                    type="button"
-                    className={handles.portalSpotButton}
-                    aria-label={
-                      carousel.paused
-                        ? 'Retomar troca automática'
-                        : 'Pausar troca automática'
-                    }
-                    aria-pressed={carousel.paused}
-                    onClick={carousel.toggleStopped}
-                  >
-                    {carousel.paused ? '▶' : '❚❚'}
-                  </button>
-                )}
               </div>
             )}
           </aside>

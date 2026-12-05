@@ -298,7 +298,7 @@ export interface IPortalSpotlightBlock {
     shortcuts?: PortalShortcut[];
     posts?: IPortalSpotlightPost[];
   };
-  ads: { show: boolean; label: string; autoplay: boolean };
+  ads: { show: boolean; label: string };
   // The ads (0..10); `items` keeps the editor's item machinery working.
   items: IPortalSpotlightSlide[];
 }

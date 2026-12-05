@@ -306,6 +306,14 @@ $portal-spot-fade-v-dark: linear-gradient(
 );
 $portal-spot-ads-bg: #f3e8d5;
 $portal-spot-ads-bg-dark: #192121;
-// Outline of the carousel buttons (>= 3:1 on the ivory / dark surface).
+// Outline of the plot "read more" button (>= 3:1 on the ivory / dark surface).
 $portal-spot-control: #8a744e;
 $portal-spot-control-dark: #957e55;
+// Carousel buttons float over artwork: dark translucent disc, light glyph
+// (>= 4.5:1 even over bright art), solid on hover/focus.
+$portal-spot-nav-bg: #101414a6;
+$portal-spot-nav-bg-dark: #0b0f0fb3;
+$portal-spot-nav-solid: #101414;
+$portal-spot-nav-solid-dark: #060808;
+$portal-spot-nav-fg: #f7efdf;
+$portal-spot-nav-border: #f7efdf59;

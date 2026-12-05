@@ -20,6 +20,8 @@ const PortalSpotlightHandles = [
   'portalSpotShortcut',
   'portalSpotAds',
   'portalSpotSlide',
+  'portalSpotTrack',
+  'portalSpotSlot',
   'portalSpotPoster',
   'portalSpotControls',
   'portalSpotButton',

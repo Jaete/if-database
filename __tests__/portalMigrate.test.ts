@@ -178,7 +178,7 @@ test('v2 com spotlight válido passa intacto', () => {
       limit: 8,
       exclude: [],
     },
-    ads: { show: true, label: 'Anúncios', autoplay: true },
+    ads: { show: true, label: 'Anúncios' },
     items: [
       { id: 'slide-a', image: '/portal/rift.webp', alt: 'Evento', href: null },
     ],
