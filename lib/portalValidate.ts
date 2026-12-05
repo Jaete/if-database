@@ -325,10 +325,14 @@ const isBlockType = (v: unknown): v is IPortalBlock['type'] =>
 
 // A stored block the tolerant read can render. A list block with a missing or
 // unknown source but with items is downgraded to manual instead of dropped.
-function readableBlock(raw: unknown, anchors: ReadonlySet<string>): unknown {
+function readableBlock(
+  raw: unknown,
+  anchors: ReadonlySet<string>,
+  usedIds: Set<string>
+): unknown {
   if (!isRecord(raw) || !isBlockType(raw.type)) return null;
   if (raw.type === 'map') return raw;
-  if (raw.type === 'spotlight') return repairSpotlight(raw, anchors);
+  if (raw.type === 'spotlight') return repairSpotlight(raw, anchors, usedIds);
   if (
     isRecord(raw.source) &&
     (raw.source.mode === 'manual' || raw.source.mode === 'auto')
@@ -359,16 +363,41 @@ export function collectBlockAnchors(rows: unknown): Set<string> {
   return anchors;
 }
 
+// Every id the strict read counts as used outside the spotlight slides: nav,
+// socials and the items of the other blocks. A repaired slide id must not
+// match any of them, or the strict read of the home fails on a repeated id.
+function collectForeignIds(
+  root: Record<string, unknown>,
+  rows: unknown[]
+): Set<string> {
+  const ids = new Set<string>();
+  const add = (list: unknown) => {
+    if (!Array.isArray(list)) return;
+    for (const entry of list) {
+      if (isRecord(entry) && typeof entry.id === 'string') ids.add(entry.id);
+    }
+  };
+  add(root.nav);
+  add(root.socials);
+  for (const row of rows) {
+    if (!isRecord(row) || !Array.isArray(row.blocks)) continue;
+    for (const block of row.blocks) {
+      if (isRecord(block) && block.type !== 'spotlight') add(block.items);
+    }
+  }
+  return ids;
+}
+
 // Tolerant read: unknown/empty blocks are dropped and rows closed up (a pair
 // left with one block becomes single, a row left empty disappears).
-function compactRows(rows: unknown): unknown {
+function compactRows(rows: unknown, foreignIds: Set<string>): unknown {
   if (!Array.isArray(rows)) return rows;
   const anchors = collectBlockAnchors(rows);
   const out: unknown[] = [];
   rows.forEach((row, index) => {
     if (!isRecord(row) || !Array.isArray(row.blocks)) return;
     const blocks = row.blocks
-      .map((block) => readableBlock(block, anchors))
+      .map((block) => readableBlock(block, anchors, foreignIds))
       .filter((block) => block !== null)
       .slice(0, 2);
     if (blocks.length === 0) return;
@@ -891,12 +920,14 @@ const cleanText = (v: unknown, max: number, multiline = false) => {
  * reporting it (one error would send the whole public home back to the
  * built-in content). A bad `recent` or `ads` is switched off, a slide with a
  * bad image is dropped, derived `posts` are stripped. null when nothing is
- * left to show. The result is checked by the strict reader, so the main read
- * can never fail on it.
+ * left to show. Slide ids are unique in the whole content (`usedIds` is shared
+ * by every block): a repeated one gets a fresh `slide-*` id. The result is
+ * checked by the strict reader, so the main read can never fail on it.
  */
 function repairSpotlight(
   raw: Record<string, unknown>,
-  anchors: ReadonlySet<string>
+  anchors: ReadonlySet<string>,
+  usedIds: Set<string>
 ): IPortalSpotlightBlock | null {
   const rec = (v: unknown): Record<string, unknown> => (isRecord(v) ? v : {});
   const p = rec(raw.plot);
@@ -936,7 +967,6 @@ function repairSpotlight(
   const shortcuts = readShortcuts(new Reader(true), q.shortcuts, 'x');
   if (shortcuts !== undefined) recent.shortcuts = shortcuts;
 
-  const seen = new Set<string>();
   const items: IPortalSpotlightSlide[] = [];
   for (const item of Array.isArray(raw.items) ? raw.items : []) {
     if (items.length >= PORTAL_SPOTLIGHT.slides.max) break;
@@ -944,11 +974,13 @@ function repairSpotlight(
     const img = typeof s.image === 'string' ? s.image.trim() : '';
     if (!isPortalImage(img)) continue;
     const given = typeof s.id === 'string' ? s.id : '';
-    const slideId =
-      ITEM_ID.test(given) && !seen.has(given)
-        ? given
-        : `slide-${Math.random().toString(36).slice(2, 10)}`;
-    seen.add(slideId);
+    let slideId = given;
+    if (!ITEM_ID.test(given) || usedIds.has(given)) {
+      do {
+        slideId = `slide-${Math.random().toString(36).slice(2, 10)}`;
+      } while (usedIds.has(slideId));
+    }
+    usedIds.add(slideId);
     const href =
       typeof s.href === 'string'
         ? normalizePortalHref(s.href.trim(), { anchors })
@@ -1330,7 +1362,11 @@ export function sanitizePortalContent(raw: unknown): IPortalContent {
   try {
     const upgraded = upgradePortalContent(raw);
     if (!isRecord(upgraded)) return PORTAL_CONTENT;
-    const rows = compactRows(upgraded.rows);
+    const foreignIds = collectForeignIds(
+      upgraded,
+      Array.isArray(upgraded.rows) ? upgraded.rows : []
+    );
+    const rows = compactRows(upgraded.rows, foreignIds);
     if (!Array.isArray(rows) || rows.length === 0) return PORTAL_CONTENT;
     const compact = { ...upgraded, rows };
     const r = new Reader(true, collectBlockAnchors(rows));

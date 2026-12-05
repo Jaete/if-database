@@ -160,6 +160,39 @@ test('lixo, null, undefined, array e v2 passam intactos', () => {
   assert.equal(upgradePortalContent(v2), v2);
 });
 
+test('v2 com spotlight válido passa intacto', () => {
+  const v2 = up(v1()) as unknown as Record<string, unknown>;
+  const spotlight = {
+    id: 'mesa',
+    type: 'spotlight',
+    plot: {
+      show: true,
+      label: 'Trama em curso',
+      title: 'Crepúsculo',
+      text: 'Primeiro parágrafo.',
+    },
+    recent: {
+      show: true,
+      label: 'Últimas mensagens',
+      feed: 'recentes',
+      limit: 8,
+      exclude: [],
+    },
+    ads: { show: true, label: 'Anúncios', autoplay: true },
+    items: [
+      { id: 'slide-a', image: '/portal/rift.webp', alt: 'Evento', href: null },
+    ],
+  };
+  const withSpot = {
+    ...v2,
+    rows: [
+      ...(v2.rows as unknown[]),
+      { id: 'linha-mesa', kind: 'single', blocks: [spotlight] },
+    ],
+  };
+  assert.deepEqual(upgradePortalContent(withSpot), withSpot);
+});
+
 test('v1 parcial não lança', () => {
   for (const x of [
     { schemaVersion: 1 },

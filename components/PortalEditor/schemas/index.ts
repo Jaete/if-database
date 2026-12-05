@@ -5,9 +5,9 @@ import charactersSchema from './characters';
 import eventsSchema from './events';
 import mapSchema from './map';
 import newsSchema from './news';
-import spotlightSchema from './spotlight';
 import questsSchema from './quests';
 import regionsSchema from './regions';
+import spotlightSchema from './spotlight';
 import stepsSchema from './steps';
 import topicsSchema from './topics';
 

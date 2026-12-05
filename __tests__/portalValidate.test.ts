@@ -816,6 +816,60 @@ test('spotlight: leitura tolerante nunca derruba a home', () => {
   assert.deepEqual(errorsOf(sane(withSpotlight())), []);
 });
 
+test('spotlight tolerante: slide id repetido entre dois blocos não derruba a home', () => {
+  const twin = () => {
+    const c = clone();
+    const first = spotlight();
+    const second = { ...spotlight(), id: 'mesa-2' };
+    first.items = [
+      { id: 'dd', image: '/portal/rift.webp', alt: '', href: null },
+      { id: 'slide-b', image: '/portal/book.webp', alt: '', href: null },
+    ];
+    second.items = [
+      { id: 'dd', image: '/portal/map.webp', alt: '', href: null },
+      { id: 'slide-c', image: '/portal/book.webp', alt: '', href: null },
+    ];
+    c.rows = [
+      ...c.rows,
+      { id: 'linha-mesa', kind: 'single', blocks: [first] },
+      { id: 'linha-mesa-2', kind: 'single', blocks: [second] },
+    ];
+    return c;
+  };
+  const out = sanitizePortalContent(twin());
+  assert.notEqual(out, PORTAL_CONTENT);
+  const spots = blocks(out).filter(
+    (b): b is IPortalSpotlightBlock => b?.type === 'spotlight'
+  );
+  assert.equal(spots.length, 2);
+  const slideIds = spots.flatMap((s) => s.items.map((i) => i.id));
+  assert.equal(slideIds.length, 4);
+  assert.equal(new Set(slideIds).size, 4, slideIds.join(','));
+  // the first occurrence keeps its id; only the collision is renamed
+  assert.equal(spots[0].items[0].id, 'dd');
+  assert.notEqual(spots[1].items[0].id, 'dd');
+  assert.match(spots[1].items[0].id, /^slide-[a-z0-9]+$/);
+  assert.deepEqual(errorsOf(out), []);
+});
+
+test('spotlight tolerante: slide id igual ao de item de outro bloco é trocado', () => {
+  const c = clone();
+  const news = c.rows.flatMap((r) => r.blocks).find((b) => b?.type === 'news');
+  const newsItemId = (news as IPortalListBlock).items[0].id;
+  const b = spotlight();
+  b.items = [
+    { id: newsItemId, image: '/portal/rift.webp', alt: '', href: null },
+  ];
+  c.rows = [...c.rows, { id: 'linha-mesa', kind: 'single', blocks: [b] }];
+  const out = sanitizePortalContent(c);
+  assert.notEqual(out, PORTAL_CONTENT);
+  assert.deepEqual(errorsOf(out), []);
+  const slide = (
+    blocks(out).find((x) => x?.type === 'spotlight') as IPortalSpotlightBlock
+  ).items[0];
+  assert.notEqual(slide.id, newsItemId);
+});
+
 test('PORTAL_BLOCK_DEFS.spotlight: nome, prefixo e padrão válido com 1 slide', () => {
   const def = PORTAL_BLOCK_DEFS.spotlight;
   assert.equal(def.name, 'Mesa da trama');
