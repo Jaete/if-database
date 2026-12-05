@@ -1,0 +1,618 @@
+@use 'palette' as *;
+@use 'config/mixins' as *;
+
+// "Mesa da trama": plot, latest forum activity and ads in one ivory box. The
+// frame is the size container (its box is styled by the child, .portalSpot),
+// so the layout follows the width of the block: three columns from 800px, plot
+// on top with the other two below from 480px, one column under that.
+.portalSpotFrame {
+  min-width: 0;
+  container: portal-block / inline-size;
+}
+
+.portalSpot {
+  display: flex;
+  min-height: 470px;
+  border: 1px solid $portal-rows-border;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--portal-ivory);
+
+  @include dark {
+    border-color: $portal-line-dark;
+  }
+
+  > * {
+    min-width: 0;
+  }
+
+  > * + * {
+    border-left: 1px solid $portal-row-divider;
+
+    @include dark {
+      border-color: $portal-row-divider-dark;
+    }
+  }
+}
+
+.portalSpotLabel {
+  margin: 0;
+  font:
+    750 10.5px/1 $portal-sans,
+    sans-serif;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: $portal-status;
+
+  @include dark {
+    color: $portal-status-dark;
+  }
+}
+
+// ---- Plot ---------------------------------------------------------------
+
+.portalSpotPlot {
+  position: relative;
+  isolation: isolate;
+  flex: 1.32 1 0;
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 26px 30px 28px;
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  // The art is optional: without it the ivory shows through.
+  &::before {
+    z-index: -2;
+    background: var(--portal-spot-art, none) right center / cover;
+  }
+
+  &::after {
+    z-index: -1;
+    background: $portal-spot-fade;
+
+    @include dark {
+      background: $portal-spot-fade-dark;
+    }
+  }
+}
+
+.portalSpotPlotTitle {
+  margin: 0;
+  display: grid;
+  gap: 12px;
+  font:
+    400 clamp(2rem, 3vw, 2.6rem) / 1.02 $portal-serif,
+    serif;
+  letter-spacing: -0.02em;
+  color: $portal-rust;
+
+  @include dark {
+    color: $portal-gold;
+  }
+
+  &::after {
+    content: '';
+    width: 56px;
+    height: 1px;
+    background: $portal-brass;
+  }
+}
+
+.portalSpotPlotText {
+  display: grid;
+  gap: 10px;
+  max-width: 54ch;
+
+  p {
+    margin: 0;
+    font-size: 14.5px;
+    line-height: 1.62;
+  }
+}
+
+.portalSpotTagline {
+  margin: 0;
+  font:
+    italic 17px/1.35 $portal-serif,
+    serif;
+  color: $portal-rust;
+
+  @include dark {
+    color: $portal-gold;
+  }
+}
+
+// Only half-width blocks fold the plot, so the button is off by default.
+.portalSpotMore {
+  display: none;
+  justify-self: start;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid $portal-spot-control;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font:
+    600 12.5px/1 $portal-sans,
+    sans-serif;
+  cursor: pointer;
+
+  @include dark {
+    border-color: $portal-spot-control-dark;
+  }
+
+  &:hover {
+    background: $portal-row-hover;
+
+    @include dark {
+      background: $portal-row-hover-dark;
+    }
+  }
+}
+
+// ---- Latest posts ---------------------------------------------------------
+
+.portalSpotRecent {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+
+  > .portalSpotLabel {
+    display: block;
+    padding: 14px 16px 10px;
+    border-bottom: 1px solid $portal-row-divider;
+    color: $portal-row-meta;
+
+    @include dark {
+      border-color: $portal-row-divider-dark;
+      color: $portal-row-meta-dark;
+    }
+  }
+}
+
+.portalSpotScroll--on {
+  max-height: 320px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.portalSpotList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.portalSpotPost {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: center;
+  height: 64px;
+  padding: 6px 16px 6px 12px;
+  border-bottom: 1px solid $portal-row-divider;
+
+  @include dark {
+    border-color: $portal-row-divider-dark;
+  }
+
+  &:hover {
+    background: $portal-row-hover;
+
+    @include dark {
+      background: $portal-row-hover-dark;
+    }
+  }
+}
+
+.portalSpotPostSymbol {
+  grid-row: span 2;
+  text-align: center;
+  font:
+    15px/1 $portal-serif,
+    serif;
+  font-variant-emoji: text;
+  color: $portal-rust;
+
+  @include dark {
+    color: $portal-topic-symbol-dark;
+  }
+}
+
+.portalSpotPostTitle,
+.portalSpotPostMeta {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.portalSpotPostTitle {
+  font:
+    700 15px/1.15 $portal-serif,
+    serif;
+}
+
+.portalSpotPostMeta {
+  margin-top: 4px;
+  font-size: 12px;
+  color: $portal-row-meta;
+
+  @include dark {
+    color: $portal-row-meta-dark;
+  }
+}
+
+.portalSpotPostCategory {
+  font:
+    750 10.5px/1 $portal-sans,
+    sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: $portal-status;
+
+  @include dark {
+    color: $portal-status-dark;
+  }
+}
+
+.portalSpotEmpty {
+  margin: 0;
+  padding: 16px;
+  font-size: 13px;
+  color: $portal-row-sub;
+
+  @include dark {
+    color: $portal-row-sub-dark;
+  }
+
+  a {
+    color: $portal-heading-link;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+
+    @include dark {
+      color: $portal-heading-link-dark;
+    }
+  }
+}
+
+.portalSpotShortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding: 10px 16px 12px;
+}
+
+.portalSpotShortcut {
+  font-size: 12px;
+  color: $portal-heading-link;
+  border: 1px solid $portal-rows-border;
+  border-radius: 6px;
+  padding: 6px 12px;
+  text-decoration: none;
+
+  @include dark {
+    color: $portal-heading-link-dark;
+    border-color: $portal-line-dark;
+  }
+
+  &:hover {
+    background: $portal-row-hover;
+
+    @include dark {
+      background: $portal-row-hover-dark;
+    }
+  }
+}
+
+// ---- Ads ------------------------------------------------------------------
+
+.portalSpotAds {
+  flex: 0 0 262px;
+  display: flex;
+  flex-direction: column;
+  background: $portal-spot-ads-bg;
+
+  @include dark {
+    background: $portal-spot-ads-bg-dark;
+  }
+
+  > .portalSpotLabel {
+    display: block;
+    padding: 14px 16px 10px;
+    color: $portal-row-meta;
+
+    @include dark {
+      color: $portal-row-meta-dark;
+    }
+  }
+}
+
+.portalSpotSlide {
+  margin: 0 14px;
+}
+
+// The poster has the clipped corners and brass frame of the portal cards.
+.portalSpotPoster {
+  --cut: 12px;
+
+  position: relative;
+  display: block;
+  aspect-ratio: 330 / 410;
+  overflow: hidden;
+  background: $portal-card-bg;
+  border: 1px solid $portal-card-border;
+  box-shadow: inset 0 0 0 2px $portal-card-inset;
+  clip-path: polygon(
+    var(--cut) 0,
+    calc(100% - var(--cut)) 0,
+    100% var(--cut),
+    100% calc(100% - var(--cut)),
+    calc(100% - var(--cut)) 100%,
+    var(--cut) 100%,
+    0 calc(100% - var(--cut)),
+    0 var(--cut)
+  );
+
+  img {
+    object-fit: cover;
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 5px;
+    border: 1px solid $portal-card-frame;
+    pointer-events: none;
+    clip-path: polygon(
+      7px 0,
+      calc(100% - 7px) 0,
+      100% 7px,
+      100% calc(100% - 7px),
+      calc(100% - 7px) 100%,
+      7px 100%,
+      0 calc(100% - 7px),
+      0 7px
+    );
+  }
+
+  &:is(a):hover::after {
+    border-color: $portal-card-frame-active;
+  }
+
+  // The clip would cut the focus outline: draw it inside.
+  &:is(a):focus-visible {
+    outline-offset: -4px;
+  }
+}
+
+.portalSpotControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 10px;
+  padding: 12px 14px 14px;
+}
+
+.portalSpotButton {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid $portal-spot-control;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font:
+    18px/1 $portal-serif,
+    serif;
+  cursor: pointer;
+
+  @include dark {
+    border-color: $portal-spot-control-dark;
+  }
+
+  &:hover {
+    background: $portal-row-hover;
+
+    @include dark {
+      background: $portal-row-hover-dark;
+    }
+  }
+}
+
+.portalSpotDots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+// 24px hit area around an 8px diamond.
+.portalSpotDot {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+
+  &::before {
+    content: '';
+    display: block;
+    width: 8px;
+    height: 8px;
+    margin: auto;
+    transform: rotate(45deg);
+    border: 1px solid $portal-brass;
+  }
+
+  &--on::before {
+    background: $portal-brass;
+  }
+}
+
+// ---- Container variants ---------------------------------------------------
+
+// Half of a pair (432-799px): plot on top, posts and ad side by side.
+@include portal-block-below($portal-cq-lg) {
+  .portalSpot {
+    flex-wrap: wrap;
+    min-height: 0;
+
+    > * + * {
+      border-left: 0;
+    }
+  }
+
+  .portalSpotPlot {
+    flex: 0 0 100%;
+    padding: 20px 20px 18px;
+    gap: 10px;
+    border-bottom: 1px solid $portal-row-divider;
+
+    @include dark {
+      border-color: $portal-row-divider-dark;
+    }
+
+    &::after {
+      background: $portal-spot-fade;
+
+      @include dark {
+        background: $portal-spot-fade-dark;
+      }
+    }
+  }
+
+  .portalSpotPlotTitle {
+    font-size: 1.9rem;
+    gap: 10px;
+  }
+
+  .portalSpotPlotText {
+    p {
+      font-size: 14px;
+    }
+
+    // Folded: only the first paragraph (the closing line stays visible).
+    .portalSpotPlot:not(.portalSpotPlot--open) & p:nth-child(n + 2) {
+      display: none;
+    }
+  }
+
+  .portalSpotMore {
+    display: inline-block;
+  }
+
+  // A real basis (not 0): it is what makes the posts wrap under the plot.
+  .portalSpotRecent {
+    flex: 1 1 200px;
+  }
+
+  .portalSpotScroll--on {
+    max-height: 256px;
+  }
+
+  .portalSpotAds {
+    flex: 0 0 196px;
+    border-left: 1px solid $portal-row-divider;
+
+    @include dark {
+      border-color: $portal-row-divider-dark;
+    }
+
+    > .portalSpotLabel {
+      padding: 12px 12px 6px;
+    }
+  }
+
+  .portalSpotSlide {
+    margin: 0 10px;
+  }
+
+  .portalSpotControls {
+    gap: 4px 6px;
+    padding: 10px;
+  }
+
+  .portalSpotButton {
+    width: 36px;
+    height: 36px;
+  }
+
+  // Ad without posts next to it: a full-width band, poster centred.
+  .portalSpot--adsAlone .portalSpotAds {
+    flex: 1 1 100%;
+    border-left: 0;
+  }
+
+  .portalSpot--adsAlone .portalSpotSlide {
+    width: min(100%, 262px);
+    margin-inline: auto;
+  }
+}
+
+// Phone (under 480px): one column.
+@include portal-block-below($portal-cq-xs) {
+  .portalSpot {
+    flex-direction: column;
+    flex-wrap: nowrap;
+  }
+
+  .portalSpotPlot,
+  .portalSpotRecent,
+  .portalSpotAds {
+    flex: 0 0 auto;
+  }
+
+  .portalSpotPlot::after {
+    background: $portal-spot-fade-v;
+
+    @include dark {
+      background: $portal-spot-fade-v-dark;
+    }
+  }
+
+  .portalSpotPlotTitle {
+    font-size: 1.75rem;
+  }
+
+  .portalSpotPost {
+    height: 72px;
+  }
+
+  .portalSpotScroll--on {
+    max-height: 288px;
+  }
+
+  .portalSpotRecent {
+    border-top: 1px solid $portal-row-divider;
+
+    @include dark {
+      border-color: $portal-row-divider-dark;
+    }
+  }
+
+  .portalSpotAds {
+    border-left: 0;
+    border-top: 1px solid $portal-row-divider;
+
+    @include dark {
+      border-color: $portal-row-divider-dark;
+    }
+  }
+
+  .portalSpotSlide {
+    width: min(100%, 330px);
+    margin-inline: auto;
+  }
+}

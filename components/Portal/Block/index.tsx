@@ -18,6 +18,7 @@ import CenterTitle from '../CenterTitle';
 import ListRow from '../ListRow';
 import MapCard from '../MapCard';
 import SectionHeading from '../SectionHeading';
+import Spotlight from '../Spotlight';
 import TopicRow from '../TopicRow';
 import PortalBlockHandles from './handles';
 
@@ -52,8 +53,9 @@ const Block = ({
   const handles = useCssHandles(PortalBlockHandles);
   const titleId = `${block.id}-titulo`;
 
-  // Rendered in F2 (components/Portal/Spotlight).
-  if (block.type === 'spotlight') return null;
+  if (block.type === 'spotlight') {
+    return <Spotlight block={block} forumOrigin={forumOrigin} />;
+  }
 
   if (block.type === 'map') {
     return (

@@ -274,3 +274,38 @@ $portal-dialog-bg-dark: #1d2626;
 $portal-backdrop: #10201bc9;
 $portal-backdrop-dark: #0a0f0fd9;
 $portal-eyebrow-dark: #e5a78d;
+
+// Spotlight block ("Mesa da trama")
+// Fade over the plot art: solid on the text side, lets the art show on the right.
+$portal-spot-fade: linear-gradient(
+  90deg,
+  #f8efde 0,
+  #f8efdefa 62%,
+  #f8efdee6 78%,
+  #f8efde8c 100%
+);
+$portal-spot-fade-dark: linear-gradient(
+  90deg,
+  #1d2626 0,
+  #1d2626fa 62%,
+  #1d2626e6 78%,
+  #1d262699 100%
+);
+// Same fade, bottom-up, for the stacked layout.
+$portal-spot-fade-v: linear-gradient(
+  0deg,
+  #f8efde 0,
+  #f8efdefa 55%,
+  #f8efdee0 100%
+);
+$portal-spot-fade-v-dark: linear-gradient(
+  0deg,
+  #1d2626 0,
+  #1d2626fa 55%,
+  #1d2626e0 100%
+);
+$portal-spot-ads-bg: #f3e8d5;
+$portal-spot-ads-bg-dark: #192121;
+// Outline of the carousel buttons (>= 3:1 on the ivory / dark surface).
+$portal-spot-control: #8a744e;
+$portal-spot-control-dark: #957e55;

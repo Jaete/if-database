@@ -206,3 +206,9 @@ export function spotlightParts(block: IPortalSpotlightBlock) {
     ads: block.ads.show && block.items.length > 0,
   };
 }
+
+/** Slide index after moving `delta` steps, wrapping around (0 when there is nothing to show). */
+export function wrapSlide(index: number, delta: number, count: number): number {
+  if (count <= 0) return 0;
+  return (((index + delta) % count) + count) % count;
+}

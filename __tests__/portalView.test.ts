@@ -23,6 +23,7 @@ import {
   initials,
   resolvePortalHref,
   topicDetail,
+  wrapSlide,
 } from '../lib/portalView';
 
 const blockOf = <T extends IPortalListBlock>(id: string) => {
@@ -229,6 +230,14 @@ test('espaçamento entre linhas: 23px, e 18px só single+single (desktop)', () =
     css,
     /\.portalHomeRow--pair \{[^}]*grid-template-columns: 1fr 1fr;/
   );
+});
+
+test('wrapSlide: avança e volta em círculo; sem slides fica em 0', () => {
+  assert.equal(wrapSlide(0, 1, 3), 1);
+  assert.equal(wrapSlide(2, 1, 3), 0);
+  assert.equal(wrapSlide(0, -1, 3), 2);
+  assert.equal(wrapSlide(1, -1, 1), 0);
+  assert.equal(wrapSlide(4, 1, 0), 0);
 });
 
 if (failed) {
