@@ -48,7 +48,7 @@ async function main() {
     `  rascunho = publicado = conteúdo embutido (rev 0, por 'seed'): ` +
       `${c.nav.length} itens de menu, ${c.rows.length} linhas, ` +
       `${blocks.length} blocos (${blocks
-        .map((b) => `${b?.id}:${b?.items.length}`)
+        .map((b) => `${b?.id}:${b && 'items' in b ? b.items.length : 0}`)
         .join(', ')}), ${c.socials.length} redes.`
   );
   if (!apply) return;

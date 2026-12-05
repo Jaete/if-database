@@ -16,8 +16,8 @@ import ItemCardsHandles from './handles';
 
 interface IProps {
   editor: PortalEditorApi;
-  /** A list block (never the map). */
-  block: Exclude<IPortalBlock, { type: 'map' }>;
+  /** A list block (never the map nor the online block). */
+  block: Exclude<IPortalBlock, { type: 'map' | 'online' }>;
   /** Path of the block: `rows.N.blocks.M`. */
   base: string;
   /** The schema of the `items` array: title, limits and nouns. */

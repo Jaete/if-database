@@ -76,6 +76,8 @@ export function createOnlineStore(deps: IOnlineStoreDeps) {
   return {
     /** The online snapshot, or null when there is nothing usable. */
     getSnapshot: (waitMs: number) => store.get(KEY, waitMs),
+    /** Forces a read, at most once a minute (the panel's "Atualizar"). */
+    refresh: (waitMs: number) => store.refresh(KEY, waitMs),
   };
 }
 
@@ -95,3 +97,6 @@ function defaultStore(): OnlineStore {
 
 export const getForumOnline = (waitMs: number) =>
   defaultStore().getSnapshot(waitMs);
+
+export const refreshForumOnline = (waitMs: number) =>
+  defaultStore().refresh(waitMs);

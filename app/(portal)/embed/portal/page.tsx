@@ -1,8 +1,13 @@
 import { unstable_cache } from 'next/cache';
 import Portal from '@/components/Portal';
 import { PORTAL_CONTENT } from '@/lib/portalContent';
-import { applyPortalFeeds, collectFeedKeys } from '@/lib/portalFeedApply';
+import {
+  applyPortalFeeds,
+  collectFeedKeys,
+  hasOnlineBlock,
+} from '@/lib/portalFeedApply';
 import { getFeedSnapshots } from '@/services/forumFeed.service';
+import { getForumOnline } from '@/services/forumOnline.service';
 import { loadPublishedPortal } from '@/services/portal.service';
 
 export const dynamic = 'force-dynamic';
@@ -27,11 +32,16 @@ export default async function PortalPage() {
   // schedule; any failure leaves the manual items (the reserve) in place.
   try {
     const keys = collectFeedKeys(content);
-    if (keys.length > 0) {
-      content = applyPortalFeeds(
-        content,
-        await getFeedSnapshots(keys, { waitMs: 1500 })
-      );
+    // The online page is only read when the home has an online block.
+    const wantsOnline = hasOnlineBlock(content);
+    if (keys.length > 0 || wantsOnline) {
+      const [feeds, online] = await Promise.all([
+        keys.length > 0
+          ? getFeedSnapshots(keys, { waitMs: 1500 })
+          : Promise.resolve({}),
+        wantsOnline ? getForumOnline(1500) : Promise.resolve(null),
+      ]);
+      content = applyPortalFeeds(content, feeds, online);
     }
   } catch (error) {
     console.error('Falha ao aplicar os feeds do fórum', error);

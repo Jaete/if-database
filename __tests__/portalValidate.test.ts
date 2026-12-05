@@ -8,6 +8,7 @@ import type {
   IPortalContent,
   IPortalListBlock,
   IPortalMapBlock,
+  IPortalOnlineBlock,
   IPortalSpotlightBlock,
 } from '../db/portal/portal';
 import { PORTAL_CONTENT } from '../lib/portalContent';
@@ -909,6 +910,216 @@ test('PORTAL_BLOCK_DEFS.spotlight: nome, prefixo e padrão válido com 1 slide',
     },
   ];
   assert.deepEqual(errorsOf(c), []);
+});
+
+// ── Online ("Quem está no fórum") ─────────────────────────────────
+
+const online = (): IPortalOnlineBlock => ({
+  id: 'online',
+  type: 'online',
+  heading: {
+    icon: '◈',
+    title: 'Quem está no fórum',
+    action: '',
+    indexTitle: '',
+  },
+  show: { now: true, last24h: true, record: true, totals: true },
+  limit: 20,
+});
+const withOnline = (mutate?: (b: IPortalOnlineBlock) => void) => {
+  const c = clone();
+  const b = online();
+  mutate?.(b);
+  c.rows = [...c.rows, { id: 'linha-online', kind: 'single', blocks: [b] }];
+  return c;
+};
+const OP = `rows[${PORTAL_CONTENT.rows.length}].blocks[0]`;
+const asRecord = (b: IPortalOnlineBlock) =>
+  b as unknown as Record<string, unknown>;
+
+test('online: bloco do blank() e o completo validam no estrito', () => {
+  assert.deepEqual(errorsOf(withOnline()), []);
+  const blank = PORTAL_BLOCK_DEFS.online.blank();
+  const c = clone();
+  c.rows.push({
+    id: 'linha-online',
+    kind: 'single',
+    blocks: [{ id: 'online', type: 'online', ...blank }],
+  });
+  assert.deepEqual(errorsOf(c), []);
+});
+
+test('online: limit inteiro de 1 a 50', () => {
+  for (const limit of [1, 20, 50]) {
+    assert.deepEqual(
+      errorsOf(withOnline((b) => (b.limit = limit))),
+      [],
+      String(limit)
+    );
+  }
+  for (const limit of [0, 51, -1, 2.5, NaN, '20']) {
+    assert.ok(
+      hasError(
+        withOnline((b) => ((asRecord(b) as { limit: unknown }).limit = limit)),
+        `${OP}.limit`
+      ),
+      String(limit)
+    );
+  }
+  assert.ok(
+    hasError(
+      withOnline((b) => delete (asRecord(b) as { limit?: unknown }).limit),
+      `${OP}.limit`
+    )
+  );
+});
+
+test('online: show exige quatro booleanos, sem chave extra', () => {
+  for (const key of ['now', 'last24h', 'record', 'totals'] as const) {
+    assert.ok(
+      hasError(
+        withOnline((b) => ((b.show as Record<string, unknown>)[key] = 'sim')),
+        `${OP}.show.${key}`
+      ),
+      key
+    );
+    assert.ok(
+      hasError(
+        withOnline((b) => delete (b.show as Record<string, unknown>)[key]),
+        `${OP}.show.${key}`
+      ),
+      key
+    );
+  }
+  assert.ok(
+    errorsOf(
+      withOnline((b) => ((b.show as Record<string, unknown>).extra = true))
+    ).length > 0
+  );
+  // every part off is fine: the counts at the top always show
+  assert.deepEqual(
+    errorsOf(
+      withOnline((b) => {
+        b.show = { now: false, last24h: false, record: false, totals: false };
+      })
+    ),
+    []
+  );
+});
+
+test('online: título obrigatório; snapshot e chaves extras são recusados', () => {
+  assert.ok(
+    hasError(
+      withOnline((b) => (b.heading.title = '')),
+      `${OP}.heading.title`
+    )
+  );
+  assert.ok(
+    errorsOf(
+      withOnline((b) => {
+        asRecord(b).snapshot = { total: 1 };
+      })
+    ).length > 0
+  );
+  assert.ok(
+    errorsOf(
+      withOnline((b) => {
+        asRecord(b).items = [];
+      })
+    ).length > 0
+  );
+});
+
+test('online tolerante: repara sem derrubar a home', () => {
+  const sane = (c: IPortalContent) => sanitizePortalContent(c);
+  const find = (c: IPortalContent) =>
+    blocks(c).find((b) => b?.type === 'online') as
+      IPortalOnlineBlock | undefined;
+
+  const ok = sane(withOnline());
+  assert.notEqual(ok, PORTAL_CONTENT);
+  assert.deepEqual(find(ok), online());
+
+  // limit clamped / defaulted
+  const limitOf = (v: unknown) =>
+    find(
+      sane(withOnline((b) => ((asRecord(b) as { limit: unknown }).limit = v)))
+    )?.limit;
+  assert.equal(limitOf(0), 1);
+  assert.equal(limitOf(-5), 1);
+  assert.equal(limitOf(999), 50);
+  assert.equal(limitOf(7.6), 8);
+  assert.equal(limitOf('x'), 20);
+  assert.equal(limitOf(NaN), 20);
+  assert.equal(limitOf(undefined), 20);
+
+  // bad switches turn on; real false stays
+  const switches = find(
+    sane(
+      withOnline((b) => {
+        (b.show as Record<string, unknown>).now = 'x';
+        (b.show as Record<string, unknown>).record = false;
+        delete (b.show as Record<string, unknown>).totals;
+      })
+    )
+  );
+  assert.deepEqual(switches?.show, {
+    now: true,
+    last24h: true,
+    record: false,
+    totals: true,
+  });
+
+  // derived snapshot and unknown keys are stripped
+  const stripped = find(
+    sane(
+      withOnline((b) => {
+        asRecord(b).snapshot = { total: 9 };
+        asRecord(b).items = [1];
+      })
+    )
+  );
+  assert.ok(stripped);
+  assert.ok(!('snapshot' in stripped));
+  assert.ok(!('items' in stripped));
+
+  // garbage heading / show: default title, block stays
+  const junk = withOnline();
+  const target = junk.rows[junk.rows.length - 1].blocks[0] as unknown as Record<
+    string,
+    unknown
+  >;
+  target.heading = 5;
+  target.show = null;
+  target.limit = {};
+  const junked = sane(junk);
+  assert.notEqual(junked, PORTAL_CONTENT);
+  assert.deepEqual(find(junked), online());
+
+  // a stored button / index title is dropped (the block has no index)
+  const button = find(
+    sane(
+      withOnline((b) => {
+        b.heading.action = 'Ver todas';
+        b.heading.indexTitle = 'Todas';
+      })
+    )
+  );
+  assert.equal(button?.heading.action, '');
+
+  // unknown types are still dropped; the result is valid in the strict gate
+  assert.deepEqual(errorsOf(sane(withOnline())), []);
+  assert.deepEqual(
+    errorsOf(
+      sane(
+        withOnline((b) => {
+          (asRecord(b) as { limit: unknown }).limit = 500;
+          asRecord(b).snapshot = {};
+        })
+      )
+    ),
+    []
+  );
 });
 
 if (failed > 0) {

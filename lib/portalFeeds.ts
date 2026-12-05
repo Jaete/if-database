@@ -86,3 +86,28 @@ export interface IPortalFeedSnapshot {
 export type PortalFeedSnapshots = Partial<
   Record<PortalFeedKey, IPortalFeedSnapshot | null>
 >;
+
+// What GET /api/portal/feeds accepts: a forum feed or the online snapshot
+// (which is not a feed: it is read from the forum home page).
+export type PortalPanelFeed = PortalFeedKey | 'online';
+
+export type PortalFeedsQuery =
+  | { ok: true; feed: PortalPanelFeed; refresh: boolean }
+  | { ok: false; error: string };
+
+/** Validates the query string of GET /api/portal/feeds (pure, so it is tested). */
+export function parseFeedsQuery(params: URLSearchParams): PortalFeedsQuery {
+  for (const name of params.keys()) {
+    if (name !== 'feed' && name !== 'refresh') {
+      return { ok: false, error: 'Pedido inválido' };
+    }
+  }
+  const feed = params.get('feed');
+  if (feed !== 'online' && !isPortalFeedKey(feed)) {
+    return {
+      ok: false,
+      error: `Use feed=${[...Object.keys(PORTAL_FEEDS), 'online'].join('|')}`,
+    };
+  }
+  return { ok: true, feed, refresh: params.get('refresh') === '1' };
+}

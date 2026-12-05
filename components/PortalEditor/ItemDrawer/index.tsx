@@ -49,7 +49,9 @@ const ItemDrawer = ({ editor }: IProps) => {
   const index = cards.findIndex((card) => card.id === drawer.itemId);
   const card = index >= 0 ? cards[index] : null;
   const itemSchema = itemSchemaOf(block.type);
-  if (!card || !itemSchema || block.type === 'map') return null;
+  if (!card || !itemSchema || block.type === 'map' || block.type === 'online') {
+    return null;
+  }
   const blockSchema = PORTAL_BLOCK_SCHEMAS[block.type];
   const itemsPath = `rows.${at.row}.blocks.${at.side}.items`;
   const { min } = listLimits(itemsSchemaOf(block.type)!);

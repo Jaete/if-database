@@ -3,7 +3,7 @@ import type {
   IPortalContent,
   PortalBlockType,
 } from '@/db/portal/portal';
-import { PORTAL_SPOTLIGHT } from '@/lib/portalLimits';
+import { PORTAL_ONLINE, PORTAL_SPOTLIGHT } from '@/lib/portalLimits';
 import { newItemId } from './listOps';
 import { normalizePath } from './paths';
 
@@ -331,6 +331,22 @@ export const PORTAL_BLOCK_DEFS: { [T in PortalBlockType]: IBlockDef<T> } = {
       // Off until the first poster is uploaded (images must be the app's own).
       ads: { show: false, label: 'Anúncios' },
       items: [],
+    }),
+  },
+  online: {
+    name: 'Quem está no fórum',
+    description: 'Quem está online agora, nas últimas 24 horas e o recorde.',
+    idPrefix: 'online',
+    blank: () => ({
+      // No "Ver todas" button: the block has no index window.
+      heading: {
+        icon: '◈',
+        title: 'Quem está no fórum',
+        action: '',
+        indexTitle: '',
+      },
+      show: { now: true, last24h: true, record: true, totals: true },
+      limit: PORTAL_ONLINE.limit.default,
     }),
   },
 };

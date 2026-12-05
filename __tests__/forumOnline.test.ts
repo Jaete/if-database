@@ -339,6 +339,33 @@ async function main() {
     assert.equal(h.calls(), 2);
   });
 
+  await test('serviço: refresh força a leitura no máximo uma vez por minuto', async () => {
+    const h = harness(async () => htmlRes(PAGE()));
+    await get(h);
+    assert.equal(h.calls(), 1);
+    // inside the cooldown: no new request, the current snapshot comes back
+    h.advance(10_000);
+    assert.ok(await h.store.refresh(200));
+    assert.equal(h.calls(), 1);
+    // past it: a real read even though the cache is still fresh enough
+    h.advance(51_000);
+    const forced = await h.store.refresh(200);
+    assert.ok(forced);
+    assert.equal(h.calls(), 2);
+    assert.equal(forced.fetchedAt, new Date(1_061_000).toISOString());
+    // a second click right after does not read again
+    await h.store.refresh(200);
+    assert.equal(h.calls(), 2);
+  });
+
+  await test('serviço: refresh sem leitura anterior e com falha devolve null', async () => {
+    const h = harness(async () => {
+      throw new Error('fora do ar');
+    });
+    assert.equal(await h.store.refresh(200), null);
+    assert.equal(h.calls(), 1);
+  });
+
   await test('serviço: falha mantém o último bom e espera 60 s', async () => {
     let fail = false;
     const h = harness(async () => {

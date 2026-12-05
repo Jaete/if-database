@@ -8,6 +8,7 @@ import type {
   IPortalHeading,
   IPortalNews,
   IPortalQuest,
+  IPortalOnlineBlock,
   IPortalRegion,
   IPortalRow,
   IPortalSection,
@@ -37,6 +38,7 @@ import {
   PORTAL_JSON_MAX,
   PORTAL_LIST_MAX,
   PORTAL_LIST_MIN,
+  PORTAL_ONLINE,
   PORTAL_RESERVED_IDS,
   PORTAL_ROWS_MIN,
   PORTAL_ROOT_ANCHOR,
@@ -333,6 +335,7 @@ function readableBlock(
   if (!isRecord(raw) || !isBlockType(raw.type)) return null;
   if (raw.type === 'map') return raw;
   if (raw.type === 'spotlight') return repairSpotlight(raw, anchors, usedIds);
+  if (raw.type === 'online') return repairOnline(raw, anchors);
   if (
     isRecord(raw.source) &&
     (raw.source.mode === 'manual' || raw.source.mode === 'auto')
@@ -1012,6 +1015,83 @@ function repairSpotlight(
   return check.errors.length === 0 ? block : null;
 }
 
+// ── Online ("Quem está no fórum") ─────────────────────────────────
+
+const ONLINE_KEYS = ['id', 'type', 'heading', 'show', 'limit'];
+const ONLINE_SHOW_KEYS = ['now', 'last24h', 'record', 'totals'] as const;
+
+// `snapshot` is not allowed here: it is derived, never stored.
+function readOnline(
+  r: Reader,
+  raw: Record<string, unknown>,
+  at: string,
+  id: string
+): IPortalOnlineBlock {
+  const o = r.obj(raw, at, ONLINE_KEYS) ?? {};
+  const s = r.obj(o.show, `${at}.show`, [...ONLINE_SHOW_KEYS]) ?? {};
+  const L = PORTAL_ONLINE.limit;
+  const limit = r.int(o.limit, `${at}.limit`, L.max);
+  if (limit < L.min)
+    r.fail(`${at}.limit`, `Precisa ser de ${L.min} a ${L.max}.`);
+  return {
+    id,
+    type: 'online',
+    heading: heading(r, o.heading, `${at}.heading`),
+    show: {
+      now: showFlag(r, s.now, `${at}.show.now`),
+      last24h: showFlag(r, s.last24h, `${at}.show.last24h`),
+      record: showFlag(r, s.record, `${at}.show.record`),
+      totals: showFlag(r, s.totals, `${at}.show.totals`),
+    },
+    limit,
+  };
+}
+
+/**
+ * Tolerant read of a stored online block: repairs what is wrong instead of
+ * reporting it (one error would send the whole public home back to the
+ * built-in content). A switch that is not a boolean turns on, a limit outside
+ * 1..50 is clamped (default when it is not a number), the heading falls back
+ * to the default title, derived `snapshot` is stripped. The result is checked
+ * by the strict reader; the block is dropped only if that still fails (a bad
+ * id), never reported.
+ */
+function repairOnline(
+  raw: Record<string, unknown>,
+  anchors: ReadonlySet<string>
+): IPortalOnlineBlock | null {
+  const rec = (v: unknown): Record<string, unknown> => (isRecord(v) ? v : {});
+  const h = rec(raw.heading);
+  const s = rec(raw.show);
+  const L = PORTAL_ONLINE.limit;
+  const limit =
+    typeof raw.limit === 'number' && Number.isFinite(raw.limit)
+      ? Math.min(L.max, Math.max(L.min, Math.round(raw.limit)))
+      : L.default;
+  const title = cleanText(h.title, T.title) || 'Quem está no fórum';
+  const block: IPortalOnlineBlock = {
+    id: typeof raw.id === 'string' ? raw.id : '',
+    type: 'online',
+    // No "Ver todas" button: the block has no index window.
+    heading: {
+      icon: cleanText(h.icon, T.short) || '◈',
+      title,
+      action: '',
+      indexTitle: '',
+    },
+    show: {
+      now: s.now !== false,
+      last24h: s.last24h !== false,
+      record: s.record !== false,
+      totals: s.totals !== false,
+    },
+    limit,
+  };
+  const check = new Reader(false, anchors);
+  readOnline(check, block as unknown as Record<string, unknown>, 'x', '');
+  return check.errors.length === 0 ? block : null;
+}
+
 function readBlock(
   r: Reader,
   raw: unknown,
@@ -1059,6 +1139,7 @@ function readBlock(
   }
 
   if (type === 'spotlight') return readSpotlight(r, raw, at, id);
+  if (type === 'online') return readOnline(r, raw, at, id);
 
   const extra =
     type === 'steps' || type === 'regions'

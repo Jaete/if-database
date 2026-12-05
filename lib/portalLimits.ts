@@ -63,6 +63,12 @@ export const PORTAL_SPOTLIGHT = {
   pairDefault: 3,
 } as const;
 
+// "Quem está no fórum" block: names listed in "online now" (the reader keeps
+// at most FORUM_ONLINE_LIMITS.names of each list).
+export const PORTAL_ONLINE = {
+  limit: { min: 1, max: 50, default: 20 },
+} as const;
+
 export const PORTAL_BLOCK_TYPES = [
   'steps',
   'regions',
@@ -73,6 +79,7 @@ export const PORTAL_BLOCK_TYPES = [
   'topics',
   'map',
   'spotlight',
+  'online',
 ] as const;
 
 // Block ids double as DOM ids and as `#anchor` targets.

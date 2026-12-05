@@ -682,6 +682,19 @@ test('makeBlank: one empty item, default titles, manual source', () => {
       assert.ok(blank.title);
       continue;
     }
+    if (blank.type === 'online') {
+      assert.equal(blank.id, 'online');
+      assert.equal(blank.heading.title, 'Quem está no fórum');
+      assert.deepEqual(blank.show, {
+        now: true,
+        last24h: true,
+        record: true,
+        totals: true,
+      });
+      assert.equal(blank.limit, 20);
+      assert.ok(!('snapshot' in blank));
+      continue;
+    }
     if (blank.type === 'spotlight') {
       assert.equal(blank.id, 'mesa');
       assert.equal(blank.items.length, 0);

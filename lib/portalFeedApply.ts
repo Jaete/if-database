@@ -4,12 +4,14 @@ import type {
   IPortalAutoSource,
   IPortalBlock,
   IPortalContent,
+  IPortalOnlineBlock,
   IPortalNews,
   IPortalQuest,
   IPortalRow,
   IPortalSpotlightBlock,
   IPortalSpotlightPost,
 } from '../db/portal/portal';
+import type { IForumOnlineSnapshot } from './forumOnline';
 import { cleanForumExcerpt, cleanForumTitle } from './forumRss';
 import {
   PORTAL_FEEDS,
@@ -147,11 +149,36 @@ function applySpotlight(
   return { ...block, recent: { ...recent, posts } };
 }
 
+/**
+ * Attaches the online snapshot to an online block, cut to what the block shows:
+ * the counts at the top always stay; a part switched off carries nothing (its
+ * names never reach the page) and "online now" is cut to `limit`. No snapshot
+ * leaves the block as is (the block then shows "no data").
+ */
+function applyOnline(
+  block: IPortalOnlineBlock,
+  online: IForumOnlineSnapshot | null | undefined
+): IPortalOnlineBlock {
+  if (!online) return block;
+  const { show } = block;
+  const snapshot: IForumOnlineSnapshot = {
+    ...online,
+    now: show.now ? online.now.slice(0, block.limit) : [],
+    last24h: show.last24h ? online.last24h : [],
+    record: show.record ? online.record : null,
+    members: show.totals ? online.members : null,
+    posts: show.totals ? online.posts : null,
+  };
+  return { ...block, snapshot };
+}
+
 function applyToBlock(
   block: IPortalBlock,
   kind: IPortalRow['kind'],
-  snapshots: PortalFeedSnapshots
+  snapshots: PortalFeedSnapshots,
+  online: IForumOnlineSnapshot | null | undefined
 ): IPortalBlock {
+  if (block.type === 'online') return applyOnline(block, online);
   if (block.type === 'spotlight') return applySpotlight(block, kind, snapshots);
   if (
     (block.type !== 'quests' && block.type !== 'news') ||
@@ -174,17 +201,22 @@ function applyToBlock(
     : { ...block, items: entries.map((e) => newsFromEntry(e, source)) };
 }
 
-/** The content with automatic blocks filled from the snapshots (new object; the input is untouched). */
+/**
+ * The content with automatic blocks filled from the snapshots (new object; the
+ * input is untouched). The online snapshot comes apart from the feeds: it is
+ * not a feed, it is read from the forum home page.
+ */
 export function applyPortalFeeds(
   content: IPortalContent,
-  snapshots: PortalFeedSnapshots
+  snapshots: PortalFeedSnapshots,
+  online?: IForumOnlineSnapshot | null
 ): IPortalContent {
   let changed = false;
   const rows = content.rows.map((row) => {
     let rowChanged = false;
     const blocks = row.blocks.map((block) => {
       if (!block) return block;
-      const next = applyToBlock(block, row.kind, snapshots);
+      const next = applyToBlock(block, row.kind, snapshots, online);
       if (next !== block) rowChanged = true;
       return next;
     });
@@ -212,3 +244,9 @@ export function collectFeedKeys(content: IPortalContent) {
   }
   return [...keys];
 }
+
+/** Whether the content has an online block (only then the home reads the forum's online page). */
+export const hasOnlineBlock = (content: IPortalContent) =>
+  content.rows.some((row) =>
+    row.blocks.some((block) => block?.type === 'online')
+  );

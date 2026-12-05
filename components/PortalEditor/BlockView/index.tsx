@@ -41,7 +41,7 @@ interface IProps {
 /** A list of objects: compact cards in the block, each one opens in the drawer. */
 const ItemList: WidgetComponent = ({ host, field }) => {
   const { editor, block, base } = host as IBlockHost;
-  if (block.type === 'map') return null;
+  if (block.type === 'map' || block.type === 'online') return null;
   return (
     <ItemCards
       editor={editor}

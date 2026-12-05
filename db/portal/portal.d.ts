@@ -1,3 +1,5 @@
+import type { IForumOnlineSnapshot } from '../../lib/forumOnline';
+
 // Content of the /embed/portal page. Plain interfaces (no Mongoose Document).
 // The seed lives in lib/portalContent.ts; the CMS stores it in the `portals`
 // collection. Every list item carries a stable `id` (React key and editing
@@ -145,7 +147,8 @@ export type PortalBlockType =
   | 'events'
   | 'topics'
   | 'map'
-  | 'spotlight';
+  | 'spotlight'
+  | 'online';
 
 // Forum feeds a list block can follow (lib/portalFeeds.ts holds the table).
 export type PortalFeedKey = 'recentes' | 'noticias';
@@ -303,6 +306,26 @@ export interface IPortalSpotlightBlock {
   items: IPortalSpotlightSlide[];
 }
 
+// "Quem está no fórum": who is online, read from the forum home page. The
+// block stores only its switches; the snapshot is derived, attached at runtime
+// by applyPortalFeeds and never stored (the strict validator refuses it).
+export interface IPortalOnlineBlock {
+  id: string;
+  type: 'online';
+  heading: IPortalHeading;
+  show: {
+    // The list of names online now (the counts at the top always show).
+    now: boolean;
+    last24h: boolean;
+    record: boolean;
+    totals: boolean;
+  };
+  // 1..50, default 20: names listed in "online now" only.
+  limit: number;
+  // Runtime only. Absent = no data (the block shows a notice and a forum link).
+  snapshot?: IForumOnlineSnapshot;
+}
+
 export type IPortalListBlock =
   | IPortalStepsBlock
   | IPortalRegionsBlock
@@ -313,7 +336,10 @@ export type IPortalListBlock =
   | IPortalCharactersBlock;
 
 export type IPortalBlock =
-  IPortalListBlock | IPortalMapBlock | IPortalSpotlightBlock;
+  | IPortalListBlock
+  | IPortalMapBlock
+  | IPortalSpotlightBlock
+  | IPortalOnlineBlock;
 
 export interface IPortalRow {
   id: string;

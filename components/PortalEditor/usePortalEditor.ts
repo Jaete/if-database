@@ -778,7 +778,7 @@ export const usePortalEditor = ({
     const current = latest.current;
     if (!drawer || !current) return;
     const block = rowOps.blockById(current.rows, drawer.blockId);
-    if (!block || block.type === 'map') return;
+    if (!block || block.type === 'map' || block.type === 'online') return;
     const items = block.items as { id: string }[];
     const at = items.findIndex((item) => item.id === drawer.itemId);
     const next = items[at + delta];

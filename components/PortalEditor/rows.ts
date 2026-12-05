@@ -109,7 +109,7 @@ export function cloneBlock(
   if (copy.type === 'spotlight') copy.plot.title = mark(copy.plot.title);
   else if ('heading' in copy) copy.heading.title = mark(copy.heading.title);
   else copy.title = mark(copy.title);
-  if (copy.type !== 'map') {
+  if (copy.type !== 'map' && copy.type !== 'online') {
     for (const item of copy.items) {
       item.id = newItemId(item.id.replace(/-[^-]*$/, '') || 'item');
     }

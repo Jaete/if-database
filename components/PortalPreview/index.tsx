@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import type { IPortalContent } from '@/db/portal/portal';
+import type { IForumOnlineSnapshot } from '@/lib/forumOnline';
 import type { PortalFeedSnapshots } from '@/lib/portalFeeds';
 import { applyPortalFeeds } from '@/lib/portalFeedApply';
 import { PORTAL_CONTENT } from '@/lib/portalContent';
@@ -13,6 +14,8 @@ interface IProps {
   initialContent: IPortalContent;
   /** Forum snapshots loaded on the server, to fill automatic blocks. */
   feeds: PortalFeedSnapshots;
+  /** "Who is online" snapshot loaded on the server (null: no data). */
+  online: IForumOnlineSnapshot | null;
   forumOrigin: string;
   previewLabel: string;
 }
@@ -51,6 +54,7 @@ function readDraft(raw: unknown): IPortalContent | null {
 const PortalPreview = ({
   initialContent,
   feeds,
+  online,
   forumOrigin,
   previewLabel,
 }: IProps) => {
@@ -85,7 +89,7 @@ const PortalPreview = ({
 
   return (
     <Portal
-      content={applyPortalFeeds(content, feeds)}
+      content={applyPortalFeeds(content, feeds, online)}
       forumOrigin={forumOrigin}
       previewLabel={previewLabel}
     />

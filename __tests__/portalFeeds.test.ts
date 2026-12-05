@@ -5,14 +5,21 @@
 import assert from 'node:assert/strict';
 import type {
   IPortalContent,
+  IPortalOnlineBlock,
   IPortalNewsBlock,
   IPortalQuestsBlock,
   IPortalSpotlightBlock,
 } from '../db/portal/portal';
 import { PORTAL_CONTENT } from '../lib/portalContent';
-import { applyPortalFeeds, collectFeedKeys } from '../lib/portalFeedApply';
+import type { IForumOnlineSnapshot } from '../lib/forumOnline';
+import {
+  applyPortalFeeds,
+  collectFeedKeys,
+  hasOnlineBlock,
+} from '../lib/portalFeedApply';
 import {
   PORTAL_SHORTCUTS,
+  parseFeedsQuery,
   type IForumTopicEntry,
   type IPortalFeedSnapshot,
 } from '../lib/portalFeeds';
@@ -582,6 +589,181 @@ async function main() {
     });
     assert.equal(validatePortalContent(out).ok, false);
     assert.equal(validatePortalContent(mesa('single')).ok, true);
+  });
+
+  // ---- online ("Quem está no fórum")
+  const people = (n: number, from = 1) =>
+    Array.from({ length: n }, (_, i) => ({
+      userId: from + i,
+      name: `Jogador ${from + i}`,
+      groupId: 2,
+    }));
+  const onlineSnap = (
+    extra: Partial<IForumOnlineSnapshot> = {}
+  ): IForumOnlineSnapshot => ({
+    total: 40,
+    registered: 30,
+    hidden: 2,
+    guests: 8,
+    now: people(30),
+    last24h: people(45),
+    record: { count: 48, when: '03/02/2024, 15:21' },
+    members: 1234,
+    posts: 56789,
+    fetchedAt: '2026-12-04T00:00:00.000Z',
+    ...extra,
+  });
+  const onlineBlock = (
+    extra: Partial<IPortalOnlineBlock> = {}
+  ): IPortalOnlineBlock => ({
+    id: 'online',
+    type: 'online',
+    heading: {
+      icon: '◈',
+      title: 'Quem está no fórum',
+      action: '',
+      indexTitle: '',
+    },
+    show: { now: true, last24h: true, record: true, totals: true },
+    limit: 20,
+    ...extra,
+  });
+  const withOnline = (
+    kind: 'single' | 'pair',
+    extra: Partial<IPortalOnlineBlock> = {}
+  ) => {
+    const c = clone();
+    const block = onlineBlock(extra);
+    c.rows = [
+      ...c.rows,
+      {
+        id: 'linha-online',
+        kind,
+        blocks: kind === 'pair' ? [block, c.rows[0].blocks[0]] : [block],
+      },
+    ];
+    return c;
+  };
+  const onlineOf = (c: IPortalContent) =>
+    blockOf<IPortalOnlineBlock>(c, 'online');
+
+  await test('online: o snapshot é anexado ao bloco e cortado pelo limit só em "agora"', () => {
+    const input = withOnline('single', { limit: 5 });
+    const before = structuredClone(input);
+    const out = applyPortalFeeds(input, {}, onlineSnap());
+    assert.deepEqual(input, before);
+    assert.notEqual(out, input);
+    const s = onlineOf(out).snapshot!;
+    assert.equal(s.now.length, 5);
+    assert.deepEqual(
+      s.now.map((u) => u.userId),
+      [1, 2, 3, 4, 5]
+    );
+    // the 24 h list is not cut by `limit`
+    assert.equal(s.last24h.length, 45);
+    // the counts and the fetch time stay untouched
+    assert.equal(s.total, 40);
+    assert.equal(s.registered, 30);
+    assert.equal(s.hidden, 2);
+    assert.equal(s.guests, 8);
+    assert.equal(s.fetchedAt, '2026-12-04T00:00:00.000Z');
+    assert.deepEqual(s.record, { count: 48, when: '03/02/2024, 15:21' });
+    assert.equal(s.members, 1234);
+    assert.equal(s.posts, 56789);
+  });
+
+  await test('online: parte desligada não leva dados; contagens do topo ficam', () => {
+    const out = applyPortalFeeds(
+      withOnline('single', {
+        show: { now: false, last24h: false, record: false, totals: false },
+      }),
+      {},
+      onlineSnap()
+    );
+    const s = onlineOf(out).snapshot!;
+    assert.deepEqual(s.now, []);
+    assert.deepEqual(s.last24h, []);
+    assert.equal(s.record, null);
+    assert.equal(s.members, null);
+    assert.equal(s.posts, null);
+    assert.equal(s.total, 40);
+    assert.equal(s.registered, 30);
+    assert.equal(s.guests, 8);
+  });
+
+  await test('online: sem snapshot o bloco fica como está ("sem dados")', () => {
+    const input = withOnline('single');
+    assert.equal(applyPortalFeeds(input, {}, null), input);
+    assert.equal(applyPortalFeeds(input, {}), input);
+    assert.equal(applyPortalFeeds(input, { recentes: null }, undefined), input);
+    assert.equal(onlineOf(input).snapshot, undefined);
+  });
+
+  await test('online: linha dupla recebe o mesmo snapshot', () => {
+    const out = applyPortalFeeds(withOnline('pair'), {}, onlineSnap());
+    assert.equal(onlineOf(out).snapshot?.now.length, 20);
+    // the other block of the pair row is untouched
+    assert.deepEqual(
+      out.rows[out.rows.length - 1].blocks[1],
+      clone().rows[0].blocks[0]
+    );
+  });
+
+  await test('online: collectFeedKeys ignora o bloco; hasOnlineBlock o encontra', () => {
+    assert.deepEqual(
+      collectFeedKeys(withOnline('single')),
+      collectFeedKeys(clone())
+    );
+    assert.equal(hasOnlineBlock(clone()), false);
+    assert.equal(hasOnlineBlock(withOnline('single')), true);
+    assert.equal(hasOnlineBlock(withOnline('pair')), true);
+  });
+
+  await test('online: snapshot derivado nunca passa no estrito', () => {
+    const out = applyPortalFeeds(withOnline('single'), {}, onlineSnap());
+    assert.equal(validatePortalContent(out).ok, false);
+    assert.equal(validatePortalContent(withOnline('single')).ok, true);
+    // and the tolerant read strips it
+    const safe = sanitizePortalContent(out);
+    assert.notEqual(safe, PORTAL_CONTENT);
+    assert.equal(onlineOf(safe).snapshot, undefined);
+  });
+
+  await test('rota de feeds: parseFeedsQuery aceita feeds e online, com refresh', () => {
+    const q = (s: string) => parseFeedsQuery(new URLSearchParams(s));
+    assert.deepEqual(q('feed=online'), {
+      ok: true,
+      feed: 'online',
+      refresh: false,
+    });
+    assert.deepEqual(q('feed=online&refresh=1'), {
+      ok: true,
+      feed: 'online',
+      refresh: true,
+    });
+    assert.deepEqual(q('feed=recentes&refresh=1'), {
+      ok: true,
+      feed: 'recentes',
+      refresh: true,
+    });
+    assert.deepEqual(q('feed=noticias&refresh=0'), {
+      ok: true,
+      feed: 'noticias',
+      refresh: false,
+    });
+    for (const bad of [
+      '',
+      'feed=outro',
+      'feed=ONLINE',
+      'feed=online&x=1',
+      'feed=online&url=http://x',
+      'refresh=1',
+    ]) {
+      const r = q(bad);
+      assert.equal(r.ok, false, bad);
+    }
+    const msg = q('feed=x');
+    assert.ok(!msg.ok && msg.error.includes('online'));
   });
 
   if (failed > 0) {

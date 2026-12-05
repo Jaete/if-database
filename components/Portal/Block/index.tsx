@@ -57,6 +57,9 @@ const Block = ({
     return <Spotlight block={block} forumOrigin={forumOrigin} />;
   }
 
+  // Rendered in F2 (components/Portal/Online).
+  if (block.type === 'online') return null;
+
   if (block.type === 'map') {
     return (
       <MapCard block={block} forumOrigin={forumOrigin} onSelect={onSelect} />
