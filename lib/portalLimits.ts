@@ -8,6 +8,8 @@ export const PORTAL_TEXT = {
   status: 120,
   preview: 240,
   copy: 1200,
+  // Spotlight plot text (several paragraphs).
+  plot: 2000,
   heroLine: 160,
   // Short display fields (icons, symbols, day/month, dates, names).
   short: 40,
@@ -52,6 +54,15 @@ export const PORTAL_HOME_COUNTS = {
 // list scrolls inside the section instead of growing the page.
 export const PORTAL_SCROLL_AFTER = 5;
 
+// "Mesa da trama" block. The recent-posts counts reuse PORTAL_FEED_LIMITS.limit
+// (1..20); these are only the defaults.
+export const PORTAL_SPOTLIGHT = {
+  slides: { max: 10 },
+  recentDefault: 8,
+  // Rows shown when the block sits in a pair row (half width).
+  pairDefault: 3,
+} as const;
+
 export const PORTAL_BLOCK_TYPES = [
   'steps',
   'regions',
@@ -61,6 +72,7 @@ export const PORTAL_BLOCK_TYPES = [
   'events',
   'topics',
   'map',
+  'spotlight',
 ] as const;
 
 // Block ids double as DOM ids and as `#anchor` targets.

@@ -16,6 +16,7 @@ import { validatePortalContent } from '../lib/portalValidate';
 import {
   addRow,
   blockById,
+  cloneBlock,
   compactRows,
   countLinksTo,
   findLinksTo,
@@ -681,6 +682,12 @@ test('makeBlank: one empty item, default titles, manual source', () => {
       assert.ok(blank.title);
       continue;
     }
+    if (blank.type === 'spotlight') {
+      assert.equal(blank.id, 'mesa');
+      assert.equal(blank.items.length, 0);
+      assert.ok(blank.plot.title && blank.plot.text);
+      continue;
+    }
     assert.deepEqual(blank.source, { mode: 'manual' });
     assert.equal(blank.items.length, 1);
     assert.match(blank.items[0].id, /^[a-z0-9-]{1,64}$/);
@@ -699,6 +706,20 @@ test('a blank block of each type validates, apart from its empty texts', () => {
   for (const error of result.errors) {
     assert.match(error.path, /^rows\[0\]\.blocks\[0\]\.items\[0\]/, error.path);
   }
+});
+
+test('nextBlockId: spotlight uses the mesa prefix; cloneBlock marks plot.title', () => {
+  assert.equal(nextBlockId('spotlight', []), 'mesa');
+  assert.equal(nextBlockId('spotlight', ['mesa']), 'mesa-2');
+  const original = makeBlank('spotlight', 'mesa');
+  if (original.type !== 'spotlight') throw new Error('type');
+  original.items.push({ id: 'slide-a1', image: '', alt: '', href: null });
+  const copy = cloneBlock(original, ['mesa']);
+  if (copy.type !== 'spotlight') throw new Error('type');
+  assert.equal(copy.id, 'mesa-2');
+  assert.notEqual(copy.items[0].id, 'slide-a1');
+  assert.ok(copy.plot.title.startsWith(original.plot.title));
+  assert.notEqual(copy.plot.title, original.plot.title);
 });
 
 test('nextBlockId: base id, then the first free number', () => {

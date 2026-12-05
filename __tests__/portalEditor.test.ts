@@ -482,12 +482,12 @@ test('portalAnchorSuggestions: start, blocks by name (ordinal), dialogs', () => 
   assert.ok(suggestions.some((s) => s.value === '#sistema'));
 });
 
-test('PORTAL_BLOCK_DEFS covers the eight types with unique id prefixes', () => {
+test('PORTAL_BLOCK_DEFS covers the nine types with unique id prefixes', () => {
   const types = Object.keys(PORTAL_BLOCK_DEFS);
-  assert.equal(types.length, 8);
+  assert.equal(types.length, 9);
   assert.equal(
     new Set(types.map((t) => PORTAL_BLOCK_DEFS[t as 'map'].idPrefix)).size,
-    8
+    9
   );
 });
 

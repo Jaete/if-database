@@ -535,6 +535,8 @@ test('block schemas: item schema, required fields and the "ver todas" header', (
   for (const type of Object.keys(
     PORTAL_BLOCK_SCHEMAS
   ) as (keyof typeof PORTAL_BLOCK_SCHEMAS)[]) {
+    // The spotlight form is a placeholder until the editor phase (F3).
+    if (type === 'spotlight') continue;
     const schema = PORTAL_BLOCK_SCHEMAS[type];
     const item = itemSchemaOf(type);
     assert.equal(item === null, type === 'map', type);

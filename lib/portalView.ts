@@ -6,6 +6,7 @@ import type {
   IPortalIndex,
   IPortalListBlock,
   IPortalRegionsBlock,
+  IPortalSpotlightBlock,
   IPortalStepsBlock,
   IPortalTopic,
   PortalTone,
@@ -187,4 +188,21 @@ export function resolvePortalHref(
     };
   }
   return { kind: 'pending' };
+}
+
+/** Paragraphs of a spotlight plot text (split on blank lines). */
+export function plotParagraphs(text: string): string[] {
+  return text
+    .split(/\n\s*\n/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+/** Which parts of a spotlight block render (hidden parts and parts with nothing to show are out). */
+export function spotlightParts(block: IPortalSpotlightBlock) {
+  return {
+    plot: block.plot.show,
+    recent: block.recent.show,
+    ads: block.ads.show && block.items.length > 0,
+  };
 }

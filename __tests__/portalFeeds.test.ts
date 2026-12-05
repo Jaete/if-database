@@ -7,6 +7,7 @@ import type {
   IPortalContent,
   IPortalNewsBlock,
   IPortalQuestsBlock,
+  IPortalSpotlightBlock,
 } from '../db/portal/portal';
 import { PORTAL_CONTENT } from '../lib/portalContent';
 import { applyPortalFeeds, collectFeedKeys } from '../lib/portalFeedApply';
@@ -476,6 +477,111 @@ async function main() {
       null
     );
     assert.equal(calls, 0);
+  });
+
+  // ── Spotlight ("Mesa da trama") ─────────────────────────────────
+  const mesa = (
+    kind: 'single' | 'pair',
+    recent: Partial<IPortalSpotlightBlock['recent']> = {}
+  ): IPortalContent => {
+    const c = clone();
+    const block: IPortalSpotlightBlock = {
+      id: 'mesa',
+      type: 'spotlight',
+      plot: { show: true, label: 'Trama', title: 'T', text: 'x' },
+      recent: {
+        show: true,
+        label: 'Mensagens',
+        feed: 'recentes',
+        limit: 4,
+        pairLimit: 2,
+        exclude: [],
+        ...recent,
+      },
+      ads: { show: false, label: 'Anúncios', autoplay: true },
+      items: [],
+    };
+    c.rows = [
+      ...c.rows,
+      {
+        id: 'linha-mesa',
+        kind,
+        blocks: kind === 'pair' ? [block, c.rows[0].blocks[0]] : [block],
+      },
+    ];
+    return c;
+  };
+  const mesaOf = (c: IPortalContent) =>
+    blockOf<IPortalSpotlightBlock>(c, 'mesa');
+  const five = [1, 2, 3, 4, 5].map((n) => entry(n));
+
+  await test('spotlight: preenche posts com limit, exclude, título limpo e data GMT-3', () => {
+    const input = mesa('single', { exclude: [2] });
+    const out = applyPortalFeeds(input, { recentes: snap('recentes', five) });
+    const posts = mesaOf(out).recent.posts!;
+    assert.deepEqual(
+      posts.map((p) => p.id),
+      ['forum-t1', 'forum-t3', 'forum-t4', 'forum-t5']
+    );
+    assert.equal(posts[0].title, 'Tópico 1');
+    assert.equal(posts[0].href, '/t1-x');
+    assert.equal(posts[0].author, 'Nocturne');
+    assert.equal(posts[0].category, 'Reino Luvret');
+    // 2026-12-04T01:30Z is 03/12 22:30 in GMT-3
+    assert.equal(posts[0].when, '03/12/2026 às 22:30');
+  });
+
+  await test('spotlight: linha dupla usa pairLimit (padrão 3 sem ele)', () => {
+    const snaps = { recentes: snap('recentes', five) };
+    assert.equal(
+      mesaOf(applyPortalFeeds(mesa('pair'), snaps)).recent.posts!.length,
+      2
+    );
+    assert.equal(
+      mesaOf(applyPortalFeeds(mesa('pair', { pairLimit: undefined }), snaps))
+        .recent.posts!.length,
+      3
+    );
+    assert.equal(
+      mesaOf(applyPortalFeeds(mesa('single', { limit: 20 }), snaps)).recent
+        .posts!.length,
+      5
+    );
+  });
+
+  await test('spotlight: snapshot nulo ou ausente deixa posts sem valor', () => {
+    for (const snaps of [{ recentes: null }, {}]) {
+      const input = mesa('single');
+      const out = applyPortalFeeds(input, snaps);
+      assert.equal(out, input);
+      assert.equal(mesaOf(out).recent.posts, undefined);
+    }
+  });
+
+  await test('spotlight: collectFeedKeys só com recent.show; entrada intacta', () => {
+    assert.deepEqual(collectFeedKeys(mesa('single')), ['recentes']);
+    assert.deepEqual(collectFeedKeys(mesa('single', { show: false })), []);
+    const input = mesa('single');
+    const before = structuredClone(input);
+    const out = applyPortalFeeds(input, { recentes: snap('recentes', five) });
+    assert.deepEqual(input, before);
+    assert.notEqual(out, input);
+    assert.equal(
+      mesaOf(
+        applyPortalFeeds(mesa('single', { show: false }), {
+          recentes: snap('recentes', five),
+        })
+      ).recent.posts,
+      undefined
+    );
+  });
+
+  await test('spotlight: posts derivados nunca passam no estrito', () => {
+    const out = applyPortalFeeds(mesa('single'), {
+      recentes: snap('recentes', five),
+    });
+    assert.equal(validatePortalContent(out).ok, false);
+    assert.equal(validatePortalContent(mesa('single')).ok, true);
   });
 
   if (failed > 0) {

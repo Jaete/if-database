@@ -6,6 +6,9 @@ import type {
   IPortalContent,
   IPortalNews,
   IPortalQuest,
+  IPortalRow,
+  IPortalSpotlightBlock,
+  IPortalSpotlightPost,
 } from '../db/portal/portal';
 import { cleanForumExcerpt, cleanForumTitle } from './forumRss';
 import {
@@ -13,7 +16,7 @@ import {
   type IForumTopicEntry,
   type PortalFeedSnapshots,
 } from './portalFeeds';
-import { PORTAL_TEXT } from './portalLimits';
+import { PORTAL_SPOTLIGHT, PORTAL_TEXT } from './portalLimits';
 
 const DEFAULT_SYMBOL = '⚔';
 
@@ -25,6 +28,13 @@ const dateFormat = new Intl.DateTimeFormat('pt-BR', {
   day: '2-digit',
   month: '2-digit',
   year: 'numeric',
+});
+
+const timeFormat = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: 'America/Sao_Paulo',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
 });
 
 /** dd/mm/aaaa in the forum's time zone (GMT-3). */
@@ -81,10 +91,58 @@ export function newsFromEntry(
   };
 }
 
+/** "dd/mm/aaaa às HH:mm" in GMT-3, formatted on the server (no hydration drift). */
+export const formatFeedDateTime = (iso: string) => {
+  const date = new Date(iso);
+  return `${dateFormat.format(date)} às ${timeFormat.format(date)}`;
+};
+
+export function spotlightPostFromEntry(
+  entry: IForumTopicEntry
+): IPortalSpotlightPost {
+  return {
+    id: `forum-t${entry.topicId}`,
+    title: cap(cleanForumTitle(entry.rawTitle), PORTAL_TEXT.title),
+    href: entry.path,
+    author: entry.author,
+    category: entry.category || 'Fórum',
+    when: formatFeedDateTime(entry.lastPostAt),
+  };
+}
+
+function applySpotlight(
+  block: IPortalSpotlightBlock,
+  kind: IPortalRow['kind'],
+  snapshots: PortalFeedSnapshots
+): IPortalSpotlightBlock {
+  const { recent } = block;
+  if (!recent.show) return block;
+  const snapshot = snapshots[recent.feed];
+  if (
+    !snapshot ||
+    !PORTAL_FEEDS[recent.feed].blockTypes.includes('spotlight')
+  ) {
+    return block;
+  }
+  const hidden = new Set(recent.exclude);
+  // A pair row is half width: it shows its own (smaller) count.
+  const limit =
+    kind === 'pair'
+      ? (recent.pairLimit ?? PORTAL_SPOTLIGHT.pairDefault)
+      : recent.limit;
+  const posts = snapshot.entries
+    .filter((entry) => !hidden.has(entry.topicId))
+    .slice(0, limit)
+    .map(spotlightPostFromEntry);
+  return { ...block, recent: { ...recent, posts } };
+}
+
 function applyToBlock(
   block: IPortalBlock,
+  kind: IPortalRow['kind'],
   snapshots: PortalFeedSnapshots
 ): IPortalBlock {
+  if (block.type === 'spotlight') return applySpotlight(block, kind, snapshots);
   if (
     (block.type !== 'quests' && block.type !== 'news') ||
     block.source.mode !== 'auto'
@@ -116,7 +174,7 @@ export function applyPortalFeeds(
     let rowChanged = false;
     const blocks = row.blocks.map((block) => {
       if (!block) return block;
-      const next = applyToBlock(block, snapshots);
+      const next = applyToBlock(block, row.kind, snapshots);
       if (next !== block) rowChanged = true;
       return next;
     });
@@ -137,6 +195,8 @@ export function collectFeedKeys(content: IPortalContent) {
         block.source.mode === 'auto'
       ) {
         keys.add(block.source.feed);
+      } else if (block?.type === 'spotlight' && block.recent.show) {
+        keys.add(block.recent.feed);
       }
     }
   }

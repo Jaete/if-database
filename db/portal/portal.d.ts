@@ -144,7 +144,8 @@ export type PortalBlockType =
   | 'characters'
   | 'events'
   | 'topics'
-  | 'map';
+  | 'map'
+  | 'spotlight';
 
 // Forum feeds a list block can follow (lib/portalFeeds.ts holds the table).
 export type PortalFeedKey = 'recentes' | 'noticias';
@@ -244,6 +245,64 @@ export interface IPortalMapBlock {
   action: IPortalAction;
 }
 
+// One forum topic of the spotlight "recent" column. Runtime only: filled by
+// applyPortalFeeds from the feed snapshot, never stored (the strict validator
+// refuses `recent.posts`).
+export interface IPortalSpotlightPost {
+  id: `forum-t${number}`;
+  title: string;
+  // Forum topic path (`/t316-slug`).
+  href: string;
+  // Who opened the topic (the feed has no last poster).
+  author: string;
+  category: string;
+  // Date of the last activity, already formatted on the server (GMT-3).
+  when: string;
+}
+
+export interface IPortalSpotlightSlide {
+  id: string;
+  image: string;
+  // May be empty.
+  alt: string;
+  href: string | null;
+}
+
+// "Mesa da trama": the plot, the latest forum activity and the ads in one
+// block. Each part has its own `show` switch (at least one on). A hidden part
+// keeps what was written (the editor keeps it), so its texts may be empty.
+export interface IPortalSpotlightBlock {
+  id: string;
+  type: 'spotlight';
+  plot: {
+    show: boolean;
+    label: string;
+    title: string;
+    // Paragraphs separated by a blank line.
+    text: string;
+    // Closing call, shown with its own style.
+    tagline?: string;
+    image?: string;
+  };
+  recent: {
+    show: boolean;
+    label: string;
+    // Always a feed that serves spotlight blocks (`recentes`).
+    feed: PortalFeedKey;
+    // 1..20; past PORTAL_SCROLL_AFTER rows the list scrolls inside.
+    limit: number;
+    // 1..20, default 3: the limit when the block sits in a pair row.
+    pairLimit?: number;
+    // Forum topic ids hidden from the feed (<= 50, unique).
+    exclude: number[];
+    shortcuts?: PortalShortcut[];
+    posts?: IPortalSpotlightPost[];
+  };
+  ads: { show: boolean; label: string; autoplay: boolean };
+  // The ads (0..10); `items` keeps the editor's item machinery working.
+  items: IPortalSpotlightSlide[];
+}
+
 export type IPortalListBlock =
   | IPortalStepsBlock
   | IPortalRegionsBlock
@@ -253,7 +312,8 @@ export type IPortalListBlock =
   | IPortalTopicsBlock
   | IPortalCharactersBlock;
 
-export type IPortalBlock = IPortalListBlock | IPortalMapBlock;
+export type IPortalBlock =
+  IPortalListBlock | IPortalMapBlock | IPortalSpotlightBlock;
 
 export interface IPortalRow {
   id: string;

@@ -11,8 +11,11 @@ import type {
   IPortalRegion,
   IPortalRow,
   IPortalSection,
+  IPortalSpotlightBlock,
+  IPortalSpotlightSlide,
   IPortalStep,
   IPortalTopic,
+  PortalFeedKey,
   PortalShortcut,
   PortalTone,
 } from '../db/portal/portal';
@@ -38,6 +41,7 @@ import {
   PORTAL_ROWS_MIN,
   PORTAL_ROOT_ANCHOR,
   PORTAL_ROW_ID,
+  PORTAL_SPOTLIGHT,
   PORTAL_TEXT,
   PORTAL_TONES,
   measurePortalJson,
@@ -321,9 +325,10 @@ const isBlockType = (v: unknown): v is IPortalBlock['type'] =>
 
 // A stored block the tolerant read can render. A list block with a missing or
 // unknown source but with items is downgraded to manual instead of dropped.
-function readableBlock(raw: unknown): unknown {
+function readableBlock(raw: unknown, anchors: ReadonlySet<string>): unknown {
   if (!isRecord(raw) || !isBlockType(raw.type)) return null;
   if (raw.type === 'map') return raw;
+  if (raw.type === 'spotlight') return repairSpotlight(raw, anchors);
   if (
     isRecord(raw.source) &&
     (raw.source.mode === 'manual' || raw.source.mode === 'auto')
@@ -358,11 +363,12 @@ export function collectBlockAnchors(rows: unknown): Set<string> {
 // left with one block becomes single, a row left empty disappears).
 function compactRows(rows: unknown): unknown {
   if (!Array.isArray(rows)) return rows;
+  const anchors = collectBlockAnchors(rows);
   const out: unknown[] = [];
   rows.forEach((row, index) => {
     if (!isRecord(row) || !Array.isArray(row.blocks)) return;
     const blocks = row.blocks
-      .map(readableBlock)
+      .map((block) => readableBlock(block, anchors))
       .filter((block) => block !== null)
       .slice(0, 2);
     if (blocks.length === 0) return;
@@ -614,6 +620,55 @@ function readSource(
   return manual;
 }
 
+// feed / limit / exclude, shared by the automatic list sources and the
+// spotlight "recent" column. null = the feed is unusable here (reported).
+function readFeedFields(
+  r: Reader,
+  o: Record<string, unknown>,
+  at: string,
+  type: string
+): { feed: PortalFeedKey; limit: number; exclude: number[] } | null {
+  if (!isPortalFeedKey(o.feed)) {
+    r.fail(`${at}.feed`, 'Fonte desconhecida.');
+    return null;
+  }
+  const feed = o.feed;
+  if (!(PORTAL_FEEDS[feed].blockTypes as readonly string[]).includes(type)) {
+    r.fail(`${at}.feed`, 'Essa fonte não serve a este bloco.');
+    return null;
+  }
+  const L = PORTAL_FEED_LIMITS;
+  const limit = readFeedCount(r, o.limit, `${at}.limit`);
+  const exclude: number[] = [];
+  if (!Array.isArray(o.exclude) || o.exclude.length > L.exclude.max) {
+    r.fail(`${at}.exclude`, `Precisa ser uma lista de até ${L.exclude.max}.`);
+  } else {
+    for (const id of o.exclude) {
+      if (
+        typeof id !== 'number' ||
+        !Number.isInteger(id) ||
+        id < 1 ||
+        id > 1e9
+      ) {
+        r.fail(`${at}.exclude`, 'Id de tópico inválido.');
+      } else if (exclude.includes(id)) {
+        r.fail(`${at}.exclude`, 'Id de tópico repetido.');
+      } else exclude.push(id);
+    }
+  }
+  return { feed, limit, exclude };
+}
+
+// A row count of a feed block: an integer from 1 to 20.
+function readFeedCount(r: Reader, v: unknown, path: string): number {
+  const L = PORTAL_FEED_LIMITS.limit;
+  const n = r.int(v, path, L.max);
+  if (n < L.min) {
+    r.fail(path, `Precisa ser de ${L.min} a ${L.max}.`);
+  }
+  return n;
+}
+
 function readAutoSource(
   r: Reader,
   raw: unknown,
@@ -641,37 +696,10 @@ function readAutoSource(
     r.fail(`${at}.mode`, 'Este bloco só aceita itens manuais.');
     return fallback;
   }
-  if (!isPortalFeedKey(o.feed)) {
-    r.fail(`${at}.feed`, 'Fonte desconhecida.');
-    return fallback;
-  }
-  const feed = o.feed;
-  if (!(PORTAL_FEEDS[feed].blockTypes as readonly string[]).includes(type)) {
-    r.fail(`${at}.feed`, 'Essa fonte não serve a este bloco.');
-    return fallback;
-  }
+  const fields = readFeedFields(r, o, at, type);
+  if (!fields) return fallback;
+  const { feed, limit, exclude } = fields;
   const L = PORTAL_FEED_LIMITS;
-  const limit = r.int(o.limit, `${at}.limit`, L.limit.max);
-  if (limit < L.limit.min) {
-    r.fail(`${at}.limit`, `Precisa ser de ${L.limit.min} a ${L.limit.max}.`);
-  }
-  const exclude: number[] = [];
-  if (!Array.isArray(o.exclude) || o.exclude.length > L.exclude.max) {
-    r.fail(`${at}.exclude`, `Precisa ser uma lista de até ${L.exclude.max}.`);
-  } else {
-    for (const id of o.exclude) {
-      if (
-        typeof id !== 'number' ||
-        !Number.isInteger(id) ||
-        id < 1 ||
-        id > 1e9
-      ) {
-        r.fail(`${at}.exclude`, 'Id de tópico inválido.');
-      } else if (exclude.includes(id)) {
-        r.fail(`${at}.exclude`, 'Id de tópico repetido.');
-      } else exclude.push(id);
-    }
-  }
   let images: string[] | undefined;
   if (o.images !== undefined) {
     images = r.list(o.images, `${at}.images`, 0, L.images.max, (img, p) => {
@@ -723,6 +751,238 @@ function readShortcuts(
   return out;
 }
 
+// ── Spotlight ("Mesa da trama") ───────────────────────────────────
+
+const SPOTLIGHT_KEYS = ['id', 'type', 'plot', 'recent', 'ads', 'items'];
+
+// A text of a spotlight part. A hidden part keeps what was written, so its
+// texts may be empty (everything else is still checked).
+function partText(
+  r: Reader,
+  v: unknown,
+  path: string,
+  max: number,
+  show: boolean,
+  multiline = false
+): string {
+  if (!show && typeof v === 'string' && v.trim() === '') return '';
+  return r.str(v, path, max, multiline);
+}
+
+function showFlag(r: Reader, v: unknown, path: string): boolean {
+  if (typeof v === 'boolean') return v;
+  r.fail(path, 'Precisa ser verdadeiro ou falso.');
+  return false;
+}
+
+const slideItem: ItemReader<IPortalSpotlightSlide> = (r, raw, at) => {
+  const o = r.obj(raw, at, ['image', 'alt', 'href'], ['id']) ?? {};
+  // `alt` may be empty (a decorative poster).
+  const alt =
+    typeof o.alt === 'string' && o.alt.trim() === ''
+      ? ''
+      : r.str(o.alt, `${at}.alt`, T.label);
+  return {
+    id: '',
+    image: r.image(o.image, `${at}.image`, FALLBACK_ART.quests),
+    alt,
+    href: r.nullableHref(o.href, `${at}.href`),
+  };
+};
+
+function readSpotlight(
+  r: Reader,
+  raw: Record<string, unknown>,
+  at: string,
+  id: string
+): IPortalSpotlightBlock {
+  const o = r.obj(raw, at, SPOTLIGHT_KEYS) ?? {};
+
+  const p =
+    r.obj(
+      o.plot,
+      `${at}.plot`,
+      ['show', 'label', 'title', 'text'],
+      ['tagline', 'image']
+    ) ?? {};
+  const plotShow = showFlag(r, p.show, `${at}.plot.show`);
+  // '' = cleared in the editor; stored as absent.
+  const tagline =
+    typeof p.tagline === 'string' && p.tagline.trim() === ''
+      ? undefined
+      : p.tagline;
+  const plotImage =
+    typeof p.image === 'string' && p.image.trim() === '' ? undefined : p.image;
+  const plot: IPortalSpotlightBlock['plot'] = {
+    show: plotShow,
+    label: partText(r, p.label, `${at}.plot.label`, T.label, plotShow),
+    title: partText(r, p.title, `${at}.plot.title`, T.title, plotShow),
+    text: partText(r, p.text, `${at}.plot.text`, T.plot, plotShow, true),
+    ...(tagline !== undefined && {
+      tagline: r.str(tagline, `${at}.plot.tagline`, T.heroLine),
+    }),
+    ...(plotImage !== undefined && {
+      image: r.image(plotImage, `${at}.plot.image`, FALLBACK_ART.quests),
+    }),
+  };
+
+  // `posts` is not allowed here: it is derived, never stored.
+  const q =
+    r.obj(
+      o.recent,
+      `${at}.recent`,
+      ['show', 'label', 'feed', 'limit', 'exclude'],
+      ['pairLimit', 'shortcuts']
+    ) ?? {};
+  const recentShow = showFlag(r, q.show, `${at}.recent.show`);
+  const fields = readFeedFields(r, q, `${at}.recent`, 'spotlight');
+  const recent: IPortalSpotlightBlock['recent'] = {
+    show: recentShow,
+    label: partText(r, q.label, `${at}.recent.label`, T.label, recentShow),
+    feed: fields?.feed ?? 'recentes',
+    limit: fields?.limit ?? PORTAL_SPOTLIGHT.recentDefault,
+    exclude: fields?.exclude ?? [],
+    ...(q.pairLimit !== undefined && {
+      pairLimit: readFeedCount(r, q.pairLimit, `${at}.recent.pairLimit`),
+    }),
+    ...(q.shortcuts !== undefined && {
+      shortcuts: readShortcuts(r, q.shortcuts, `${at}.recent.shortcuts`),
+    }),
+  };
+
+  const a = r.obj(o.ads, `${at}.ads`, ['show', 'label', 'autoplay']) ?? {};
+  const adsShow = showFlag(r, a.show, `${at}.ads.show`);
+  if (typeof a.autoplay !== 'boolean') {
+    r.fail(`${at}.ads.autoplay`, 'Precisa ser verdadeiro ou falso.');
+  }
+  const ads = {
+    show: adsShow,
+    label: partText(r, a.label, `${at}.ads.label`, T.label, adsShow),
+    autoplay: a.autoplay === true,
+  };
+
+  const slides = r.withIds(
+    r.list(o.items, `${at}.items`, 0, PORTAL_SPOTLIGHT.slides.max, (s, sAt) =>
+      slideItem(r, s, sAt)
+    ),
+    o.items,
+    `${at}.items`,
+    'slide'
+  );
+  if (adsShow && slides.length === 0) {
+    r.fail(`${at}.items`, 'Com os anúncios ligados, precisa de ao menos 1.');
+  }
+  if (!plotShow && !recentShow && !adsShow) {
+    r.fail(at, 'Deixe ao menos uma parte ligada.');
+  }
+  return { id, type: 'spotlight', plot, recent, ads, items: slides };
+}
+
+const cleanText = (v: unknown, max: number, multiline = false) => {
+  if (typeof v !== 'string') return '';
+  const strip = multiline
+    ? /[\u0000-\u0009\u000b-\u001f\u007f]/g
+    : /[\u0000-\u001f\u007f]/g;
+  return v.replace(strip, ' ').trim().slice(0, max).trim();
+};
+
+/**
+ * Tolerant read of a stored spotlight: repairs what is wrong instead of
+ * reporting it (one error would send the whole public home back to the
+ * built-in content). A bad `recent` or `ads` is switched off, a slide with a
+ * bad image is dropped, derived `posts` are stripped. null when nothing is
+ * left to show. The result is checked by the strict reader, so the main read
+ * can never fail on it.
+ */
+function repairSpotlight(
+  raw: Record<string, unknown>,
+  anchors: ReadonlySet<string>
+): IPortalSpotlightBlock | null {
+  const rec = (v: unknown): Record<string, unknown> => (isRecord(v) ? v : {});
+  const p = rec(raw.plot);
+  const plot: IPortalSpotlightBlock['plot'] = {
+    show: p.show === true,
+    label: cleanText(p.label, T.label),
+    title: cleanText(p.title, T.title),
+    text: cleanText(p.text, T.plot, true),
+  };
+  const tagline = cleanText(p.tagline, T.heroLine);
+  if (tagline) plot.tagline = tagline;
+  const image = typeof p.image === 'string' ? p.image.trim() : '';
+  if (isPortalImage(image)) plot.image = image;
+  if (!plot.label || !plot.title || !plot.text) plot.show = false;
+
+  const q = rec(raw.recent);
+  const feedCheck = new Reader(false);
+  const fields = readFeedFields(feedCheck, q, 'recent', 'spotlight');
+  const recent: IPortalSpotlightBlock['recent'] = {
+    show: q.show === true && fields !== null && feedCheck.errors.length === 0,
+    label: cleanText(q.label, T.label),
+    feed: fields?.feed ?? 'recentes',
+    limit: PORTAL_SPOTLIGHT.recentDefault,
+    exclude: [],
+  };
+  if (fields && feedCheck.errors.length === 0) {
+    recent.limit = fields.limit;
+    recent.exclude = fields.exclude;
+  }
+  if (!recent.label) recent.show = false;
+  const pair = new Reader(false);
+  const pairLimit =
+    q.pairLimit === undefined ? 0 : readFeedCount(pair, q.pairLimit, 'x');
+  if (q.pairLimit !== undefined && pair.errors.length === 0) {
+    recent.pairLimit = pairLimit;
+  }
+  const shortcuts = readShortcuts(new Reader(true), q.shortcuts, 'x');
+  if (shortcuts !== undefined) recent.shortcuts = shortcuts;
+
+  const seen = new Set<string>();
+  const items: IPortalSpotlightSlide[] = [];
+  for (const item of Array.isArray(raw.items) ? raw.items : []) {
+    if (items.length >= PORTAL_SPOTLIGHT.slides.max) break;
+    const s = rec(item);
+    const img = typeof s.image === 'string' ? s.image.trim() : '';
+    if (!isPortalImage(img)) continue;
+    const given = typeof s.id === 'string' ? s.id : '';
+    const slideId =
+      ITEM_ID.test(given) && !seen.has(given)
+        ? given
+        : `slide-${Math.random().toString(36).slice(2, 10)}`;
+    seen.add(slideId);
+    const href =
+      typeof s.href === 'string'
+        ? normalizePortalHref(s.href.trim(), { anchors })
+        : null;
+    items.push({
+      id: slideId,
+      image: img,
+      alt: cleanText(s.alt, T.label),
+      href,
+    });
+  }
+  const a = rec(raw.ads);
+  const ads = {
+    show: a.show === true && items.length > 0,
+    label: cleanText(a.label, T.label),
+    autoplay: typeof a.autoplay === 'boolean' ? a.autoplay : true,
+  };
+  if (!ads.label) ads.show = false;
+
+  if (!plot.show && !recent.show && !ads.show) return null;
+  const block: IPortalSpotlightBlock = {
+    id: typeof raw.id === 'string' ? raw.id : '',
+    type: 'spotlight',
+    plot,
+    recent,
+    ads,
+    items,
+  };
+  // Safety net: whatever is still wrong, the block is dropped, not reported.
+  const check = new Reader(false, anchors);
+  readSpotlight(check, block as unknown as Record<string, unknown>, 'x', '');
+  return check.errors.length === 0 ? block : null;
+}
+
 function readBlock(
   r: Reader,
   raw: unknown,
@@ -768,6 +1028,8 @@ function readBlock(
       action: r.action(o.action, `${at}.action`),
     };
   }
+
+  if (type === 'spotlight') return readSpotlight(r, raw, at, id);
 
   const extra =
     type === 'steps' || type === 'regions'

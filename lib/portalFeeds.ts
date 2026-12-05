@@ -6,13 +6,17 @@ import type { PortalFeedKey, PortalShortcut } from '../db/portal/portal';
 // comes from FORUM_ORIGIN and the path from this table.
 export const PORTAL_FEEDS: Record<
   PortalFeedKey,
-  { label: string; path: string; blockTypes: readonly ('quests' | 'news')[] }
+  {
+    label: string;
+    path: string;
+    blockTypes: readonly ('quests' | 'news' | 'spotlight')[];
+  }
 > = {
   // The 20 topics with the most recent activity, every public forum.
   recentes: {
     label: 'Últimas postagens do fórum',
     path: '/rss',
-    blockTypes: ['quests'],
+    blockTypes: ['quests', 'spotlight'],
   },
   // Forum "Notícias" (f22).
   noticias: {

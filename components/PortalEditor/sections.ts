@@ -3,6 +3,7 @@ import type {
   IPortalContent,
   PortalBlockType,
 } from '@/db/portal/portal';
+import { PORTAL_SPOTLIGHT } from '@/lib/portalLimits';
 import { newItemId } from './listOps';
 import { normalizePath } from './paths';
 
@@ -111,6 +112,13 @@ export interface IBlockDef<T extends PortalBlockType> {
 }
 
 const manual = { mode: 'manual' } as const;
+
+// The current "Crepúsculo" plot of the forum; the closing call is the tagline.
+const SPOTLIGHT_PLOT_TEXT = [
+  'Após dois anos de isolamento, a barreira mágica que selava a cidade portuária de Kokar começou a ruir. O que antes era uma quarentena contra a invasão vampírica tornou-se uma fresta para o caos: as criaturas já escapam das ruínas e avançam pelo continente Salazar.',
+  'O perigo atinge um ponto crítico com a aproximação de uma frota de Amazonas. Sem saber da queda da cidade, elas pretendem atracar em Kokar. Se os vampiros tomarem seu sangue guerreiro, a linhagem se espalhará além do mar, condenando também a ilha das Amazonas.',
+  'Diante do desastre iminente, Stan, o estrategista do Império, convoca todos os aventureiros e tropas. O objetivo é claro: marchar contra o porto, interceptar o navio e retomar Kokar.',
+].join('\n\n');
 
 export const PORTAL_BLOCK_DEFS: { [T in PortalBlockType]: IBlockDef<T> } = {
   steps: {
@@ -296,6 +304,33 @@ export const PORTAL_BLOCK_DEFS: { [T in PortalBlockType]: IBlockDef<T> } = {
       title: 'Mapa',
       items: [''],
       action: { label: '', href: '' },
+    }),
+  },
+  spotlight: {
+    name: 'Mesa da trama',
+    description: 'Trama em curso, mensagens recentes do fórum e anúncios.',
+    idPrefix: 'mesa',
+    blankItem: () => ({ image: '', alt: '', href: null }),
+    blank: () => ({
+      plot: {
+        show: true,
+        label: 'Trama em curso',
+        title: 'Crepúsculo',
+        text: SPOTLIGHT_PLOT_TEXT,
+        tagline: 'O tempo está acabando. A caçada começou.',
+      },
+      recent: {
+        show: true,
+        label: 'Últimas mensagens',
+        feed: 'recentes',
+        limit: PORTAL_SPOTLIGHT.recentDefault,
+        pairLimit: PORTAL_SPOTLIGHT.pairDefault,
+        exclude: [],
+        shortcuts: ['mine', 'unanswered'],
+      },
+      // Off until the first poster is uploaded (images must be the app's own).
+      ads: { show: false, label: 'Anúncios', autoplay: true },
+      items: [],
     }),
   },
 };

@@ -8,6 +8,7 @@ import type {
   IPortalContent,
   IPortalListBlock,
   IPortalMapBlock,
+  IPortalSpotlightBlock,
 } from '../db/portal/portal';
 import { PORTAL_CONTENT } from '../lib/portalContent';
 import {
@@ -16,6 +17,7 @@ import {
   PORTAL_JSON_MAX,
 } from '../lib/portalLimits';
 import { upgradePortalContent } from '../lib/portalMigrate';
+import { PORTAL_BLOCK_DEFS } from '../components/PortalEditor/sections';
 import { PORTAL_CONTENT_V1 } from './fixtures/portalContentV1';
 import {
   NULL_BLOCK_MESSAGE,
@@ -517,6 +519,331 @@ test('a home corta pelas contagens e o índice mantém tudo', () => {
     events: 3,
     topics: 5,
   });
+});
+
+// ── Spotlight ("Mesa da trama") ───────────────────────────────────
+
+const spotlight = (): IPortalSpotlightBlock => ({
+  id: 'mesa',
+  type: 'spotlight',
+  plot: {
+    show: true,
+    label: 'Trama em curso',
+    title: 'Crepúsculo',
+    text: 'Primeiro parágrafo.\n\nSegundo parágrafo.',
+    tagline: 'A caçada começou.',
+    image: '/portal/map.webp',
+  },
+  recent: {
+    show: true,
+    label: 'Últimas mensagens',
+    feed: 'recentes',
+    limit: 8,
+    pairLimit: 3,
+    exclude: [7],
+    shortcuts: ['mine'],
+  },
+  ads: { show: true, label: 'Anúncios', autoplay: true },
+  items: [
+    {
+      id: 'slide-a',
+      image: '/portal/rift.webp',
+      alt: 'Evento',
+      href: '/t405-x',
+    },
+    { id: 'slide-b', image: '/portal/book.webp', alt: '', href: null },
+  ],
+});
+const withSpotlight = (mutate?: (b: IPortalSpotlightBlock) => void) => {
+  const c = clone();
+  const b = spotlight();
+  mutate?.(b);
+  c.rows = [...c.rows, { id: 'linha-mesa', kind: 'single', blocks: [b] }];
+  return c;
+};
+const BP = `rows[${PORTAL_CONTENT.rows.length}].blocks[0]`;
+
+test('spotlight: bloco completo válido no estrito', () => {
+  assert.deepEqual(errorsOf(withSpotlight()), []);
+});
+
+test('spotlight: parte desligada aceita texto vazio; ligada vazia falha', () => {
+  const off = withSpotlight((b) => {
+    b.plot = { ...b.plot, show: false, label: '', title: '', text: '' };
+    b.recent.show = false;
+    b.recent.label = '';
+  });
+  assert.deepEqual(errorsOf(off), []);
+  assert.ok(
+    hasError(
+      withSpotlight((b) => {
+        b.plot.title = '';
+      }),
+      `${BP}.plot.title`
+    )
+  );
+  assert.ok(
+    hasError(
+      withSpotlight((b) => {
+        b.recent.label = '  ';
+      }),
+      `${BP}.recent.label`
+    )
+  );
+});
+
+test('spotlight: tudo desligado falha; anúncios ligados sem slide falham', () => {
+  const none = withSpotlight((b) => {
+    b.plot.show = false;
+    b.recent.show = false;
+    b.ads.show = false;
+  });
+  assert.ok(hasError(none, BP));
+  const noSlides = withSpotlight((b) => {
+    b.items = [];
+  });
+  assert.ok(hasError(noSlides, `${BP}.items`));
+  const noSlidesOff = withSpotlight((b) => {
+    b.items = [];
+    b.ads.show = false;
+  });
+  assert.deepEqual(errorsOf(noSlidesOff), []);
+});
+
+test('spotlight: href perigoso e imagem externa falham; alt vazio passa', () => {
+  for (const href of ['javascript:alert(1)', 'http://x.com/a']) {
+    assert.ok(
+      hasError(
+        withSpotlight((b) => {
+          b.items[0].href = href;
+        }),
+        `${BP}.items[0].href`
+      ),
+      href
+    );
+  }
+  assert.ok(
+    hasError(
+      withSpotlight((b) => {
+        b.items[0].image = 'https://i.ibb.co/ycP3K071/poster.png';
+      }),
+      `${BP}.items[0].image`
+    )
+  );
+  assert.ok(
+    hasError(
+      withSpotlight((b) => {
+        b.plot.image = 'https://i.imgur.com/gDC4XP6.jpeg';
+      }),
+      `${BP}.plot.image`
+    )
+  );
+  assert.equal(spotlight().items[1].alt, '');
+  assert.deepEqual(errorsOf(withSpotlight()), []);
+});
+
+test('spotlight: limites 1..20 de limit e pairLimit; recent.posts é recusado', () => {
+  for (const bad of [0, 21, 1.5]) {
+    assert.ok(
+      hasError(
+        withSpotlight((b) => {
+          b.recent.limit = bad;
+        }),
+        `${BP}.recent.limit`
+      ),
+      `limit ${bad}`
+    );
+    assert.ok(
+      hasError(
+        withSpotlight((b) => {
+          b.recent.pairLimit = bad;
+        }),
+        `${BP}.recent.pairLimit`
+      ),
+      `pairLimit ${bad}`
+    );
+  }
+  assert.deepEqual(
+    errorsOf(
+      withSpotlight((b) => {
+        b.recent.limit = 20;
+        b.recent.pairLimit = 1;
+      })
+    ),
+    []
+  );
+  assert.deepEqual(
+    errorsOf(
+      withSpotlight((b) => {
+        delete b.recent.pairLimit;
+      })
+    ),
+    []
+  );
+  assert.ok(
+    hasError(
+      withSpotlight((b) => {
+        b.recent.posts = [];
+      }),
+      `${BP}.recent.posts`
+    )
+  );
+  assert.ok(
+    hasError(
+      withSpotlight((b) => {
+        (b.recent as { feed: string }).feed = 'noticias';
+      }),
+      `${BP}.recent.feed`
+    )
+  );
+});
+
+test('spotlight: limite de slides e de texto da trama', () => {
+  assert.ok(
+    hasError(
+      withSpotlight((b) => {
+        b.items = Array.from({ length: 11 }, (_, i) => ({
+          id: `slide-${i}`,
+          image: '/portal/rift.webp',
+          alt: '',
+          href: null,
+        }));
+      }),
+      `${BP}.items`
+    )
+  );
+  assert.ok(
+    hasError(
+      withSpotlight((b) => {
+        b.plot.text = 'a'.repeat(2001);
+      }),
+      `${BP}.plot.text`
+    )
+  );
+});
+
+test('spotlight: leitura tolerante nunca derruba a home', () => {
+  const sane = (c: IPortalContent) => sanitizePortalContent(c);
+  const find = (c: IPortalContent) =>
+    blocks(c).find((b) => b?.type === 'spotlight') as
+      IPortalSpotlightBlock | undefined;
+
+  const ok = sane(withSpotlight());
+  assert.notEqual(ok, PORTAL_CONTENT);
+  assert.equal(find(ok)?.items.length, 2);
+
+  // bad slide image: the slide goes, the home stays
+  const badSlide = sane(
+    withSpotlight((b) => {
+      b.items[0].image = 'https://i.ibb.co/x.png';
+    })
+  );
+  assert.notEqual(badSlide, PORTAL_CONTENT);
+  assert.deepEqual(
+    find(badSlide)?.items.map((i) => i.id),
+    ['slide-b']
+  );
+
+  // bad recent: switched off without complaint
+  const badRecent = sane(
+    withSpotlight((b) => {
+      (b.recent as unknown as { limit: unknown }).limit = 'x';
+    })
+  );
+  assert.notEqual(badRecent, PORTAL_CONTENT);
+  assert.equal(find(badRecent)?.recent.show, false);
+
+  // no valid slide left: ads off
+  const noAds = sane(
+    withSpotlight((b) => {
+      b.items = [{ id: 'slide-a', image: 'javascript:x', alt: '', href: null }];
+    })
+  );
+  assert.notEqual(noAds, PORTAL_CONTENT);
+  assert.equal(find(noAds)?.ads.show, false);
+  assert.equal(find(noAds)?.items.length, 0);
+
+  // stored posts are stripped; empty required text turns the part off
+  const stripped = sane(
+    withSpotlight((b) => {
+      b.recent.posts = [];
+      b.plot.title = '';
+    })
+  );
+  assert.notEqual(stripped, PORTAL_CONTENT);
+  assert.equal(find(stripped)?.recent.posts, undefined);
+  assert.equal(find(stripped)?.plot.show, false);
+
+  // everything off: the block is dropped, the home stays
+  const gone = sane(
+    withSpotlight((b) => {
+      b.plot.show = false;
+      b.recent.show = false;
+      b.ads.show = false;
+    })
+  );
+  assert.notEqual(gone, PORTAL_CONTENT);
+  assert.equal(find(gone), undefined);
+
+  // garbage inside the block
+  const junk = withSpotlight();
+  const target = junk.rows[junk.rows.length - 1].blocks[0] as unknown as Record<
+    string,
+    unknown
+  >;
+  target.plot = 5;
+  target.ads = null;
+  target.items = 'x';
+  const junked = sane(junk);
+  assert.notEqual(junked, PORTAL_CONTENT);
+  assert.equal(find(junked)?.recent.show, true);
+
+  // unknown types are still dropped
+  const unknown = withSpotlight();
+  (
+    unknown.rows[unknown.rows.length - 1].blocks[0] as unknown as {
+      type: string;
+    }
+  ).type = 'nope';
+  const dropped = sane(unknown);
+  assert.notEqual(dropped, PORTAL_CONTENT);
+  assert.equal(
+    blocks(dropped).some((b) => (b?.type as string) === 'nope'),
+    false
+  );
+
+  // the tolerant result is stable (idempotent) and valid in the strict gate
+  assert.deepEqual(errorsOf(sane(withSpotlight())), []);
+});
+
+test('PORTAL_BLOCK_DEFS.spotlight: nome, prefixo e padrão válido com 1 slide', () => {
+  const def = PORTAL_BLOCK_DEFS.spotlight;
+  assert.equal(def.name, 'Mesa da trama');
+  assert.equal(def.idPrefix, 'mesa');
+  const blank = def.blank();
+  assert.equal(blank.recent.limit, 8);
+  assert.equal(blank.recent.pairLimit, 3);
+  assert.ok(blank.plot.text.length > 0 && blank.plot.text.length <= 2000);
+  const c = clone();
+  c.rows = [
+    ...c.rows,
+    {
+      id: 'linha-mesa',
+      kind: 'single',
+      blocks: [
+        {
+          id: 'mesa',
+          type: 'spotlight',
+          ...blank,
+          ads: { ...blank.ads, show: true },
+          items: [
+            { id: 'slide-1', ...def.blankItem!(), image: '/portal/rift.webp' },
+          ],
+        },
+      ],
+    },
+  ];
+  assert.deepEqual(errorsOf(c), []);
 });
 
 if (failed > 0) {

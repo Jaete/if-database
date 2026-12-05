@@ -106,7 +106,8 @@ export function cloneBlock(
     title.length + COPY_SUFFIX.length > PORTAL_TEXT.title
       ? title.slice(0, PORTAL_TEXT.title - COPY_SUFFIX.length) + COPY_SUFFIX
       : title + COPY_SUFFIX;
-  if ('heading' in copy) copy.heading.title = mark(copy.heading.title);
+  if (copy.type === 'spotlight') copy.plot.title = mark(copy.plot.title);
+  else if ('heading' in copy) copy.heading.title = mark(copy.heading.title);
   else copy.title = mark(copy.title);
   if (copy.type !== 'map') {
     for (const item of copy.items) {

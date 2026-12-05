@@ -23,7 +23,10 @@ interface IProps {
 
 type Pick = PortalBlockType | 'pair';
 
-const TYPES = Object.keys(PORTAL_BLOCK_DEFS) as PortalBlockType[];
+// The spotlight has no editor form yet (F3): keep it out of the picker.
+const TYPES = (Object.keys(PORTAL_BLOCK_DEFS) as PortalBlockType[]).filter(
+  (type) => type !== 'spotlight'
+);
 
 type Origin = 'manual' | 'auto';
 

@@ -5,6 +5,7 @@ import charactersSchema from './characters';
 import eventsSchema from './events';
 import mapSchema from './map';
 import newsSchema from './news';
+import spotlightSchema from './spotlight';
 import questsSchema from './quests';
 import regionsSchema from './regions';
 import stepsSchema from './steps';
@@ -20,6 +21,7 @@ export const PORTAL_BLOCK_SCHEMAS: Record<PortalBlockType, IFormSchema> = {
   events: eventsSchema,
   topics: topicsSchema,
   map: mapSchema,
+  spotlight: spotlightSchema,
 };
 
 /** The `items` list of a block, as the card draws it (its title varies with the origin). */

@@ -52,6 +52,9 @@ const Block = ({
   const handles = useCssHandles(PortalBlockHandles);
   const titleId = `${block.id}-titulo`;
 
+  // Rendered in F2 (components/Portal/Spotlight).
+  if (block.type === 'spotlight') return null;
+
   if (block.type === 'map') {
     return (
       <MapCard block={block} forumOrigin={forumOrigin} onSelect={onSelect} />

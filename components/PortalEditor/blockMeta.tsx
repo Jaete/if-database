@@ -22,6 +22,8 @@ export const BLOCK_ICONS: Record<PortalBlockType, ReactNode> = {
   events: <TableIcon />,
   topics: <ListIcon />,
   map: <MapIcon />,
+  // Placeholder until the designer picks the icon (F3).
+  spotlight: <ScrollIcon />,
 };
 
 export interface IItemCard {
@@ -35,11 +37,12 @@ export interface IItemCard {
 
 /** How many items the home shows; the rest only in "Ver todas". */
 export const homeCountOf = (type: PortalBlockType): number | null =>
-  type === 'map' ? null : PORTAL_HOME_COUNTS[type];
+  type === 'map' || type === 'spotlight' ? null : PORTAL_HOME_COUNTS[type];
 
 /** The title the block shows on the home (its own heading). */
 export function blockHeading(block: IPortalBlock): string {
   if (block.type === 'map') return block.title;
+  if (block.type === 'spotlight') return block.plot.title || 'Mesa da trama';
   if ('heading' in block) return block.heading.title;
   return block.title;
 }
@@ -103,6 +106,14 @@ export function itemCards(block: IPortalBlock): IItemCard[] {
         image: '',
         glyph: item.icon,
       }));
+    case 'spotlight':
+      return block.items.map((item) => ({
+        id: item.id,
+        title: item.alt || 'Anúncio',
+        kicker: item.href ?? '',
+        image: item.image,
+        glyph: '◆',
+      }));
     case 'map':
       return [];
   }
@@ -110,6 +121,7 @@ export function itemCards(block: IPortalBlock): IItemCard[] {
 
 /** Prefix of the ids of new items (`quest-ab12cd`), per list block. */
 export const ITEM_ID_PREFIX: Record<Exclude<PortalBlockType, 'map'>, string> = {
+  spotlight: 'slide',
   steps: 'step',
   regions: 'region',
   quests: 'quest',
