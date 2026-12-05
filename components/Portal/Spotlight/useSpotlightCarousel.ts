@@ -58,7 +58,8 @@ export const useSpotlightCarousel = (count: number, autoplay: boolean) => {
     index: current,
     rotates,
     running,
-    stopped,
+    // What the reader sees: paused by the button, hover/focus or a hidden tab.
+    paused: !running,
     next: () => setIndex(wrapSlide(current, 1, count)),
     prev: () => setIndex(wrapSlide(current, -1, count)),
     goTo: (target: number) => setIndex(wrapSlide(target, 0, count)),

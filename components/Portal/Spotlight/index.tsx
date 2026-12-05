@@ -63,7 +63,9 @@ const Spotlight = ({ block, forumOrigin }: IProps) => {
       src={slide.image}
       alt={slide.alt}
       fill
-      sizes="262px"
+      // Widest the poster gets: 330px in the one-column phone layout (under
+      // 480px of viewport), 262px in every other layout (ads-only band).
+      sizes="(max-width: 479px) 330px, 262px"
       draggable={false}
     />
   );
@@ -277,14 +279,14 @@ const Spotlight = ({ block, forumOrigin }: IProps) => {
                     type="button"
                     className={handles.portalSpotButton}
                     aria-label={
-                      carousel.stopped
+                      carousel.paused
                         ? 'Retomar troca automática'
                         : 'Pausar troca automática'
                     }
-                    aria-pressed={carousel.stopped}
+                    aria-pressed={carousel.paused}
                     onClick={carousel.toggleStopped}
                   >
-                    {carousel.stopped ? '▶' : '❚❚'}
+                    {carousel.paused ? '▶' : '❚❚'}
                   </button>
                 )}
               </div>

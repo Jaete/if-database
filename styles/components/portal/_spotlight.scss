@@ -437,7 +437,9 @@
   justify-content: center;
 }
 
-// 24px hit area around an 8px diamond.
+// 24px hit area around an 8px diamond. The diamond is the only state cue, so
+// on the light ads band it uses $portal-spot-control (>= 3:1, WCAG 1.4.11);
+// brass stays for dark, where it already has 5:1.
 .portalSpotDot {
   width: 24px;
   height: 24px;
@@ -453,11 +455,19 @@
     height: 8px;
     margin: auto;
     transform: rotate(45deg);
-    border: 1px solid $portal-brass;
+    border: 1px solid $portal-spot-control;
+
+    @include dark {
+      border-color: $portal-brass;
+    }
   }
 
   &--on::before {
-    background: $portal-brass;
+    background: $portal-spot-control;
+
+    @include dark {
+      background: $portal-brass;
+    }
   }
 }
 
