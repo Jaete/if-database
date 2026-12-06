@@ -184,7 +184,8 @@
   color: $portal-ink-dark;
   text-decoration: none;
 
-  &:hover {
+  &:hover,
+  &--highlight {
     color: $portal-gold;
   }
 

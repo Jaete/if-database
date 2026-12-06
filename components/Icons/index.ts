@@ -91,7 +91,7 @@ export { default as BookBookmarkIcon } from './BookBookmarkIcon';
 export { default as FileLinesIcon } from './FileLinesIcon';
 export { default as PawIcon } from './PawIcon';
 export { default as HandSparklesIcon } from './HandSparklesIcon';
-export { default as LogInIcon } from './LogInIcon';
+export { default as PowerOffIcon } from './PowerOffIcon';
 export { default as UserPlusIcon } from './UserPlusIcon';
 export { default as UserNurseIcon } from './UserNurseIcon';
 export { default as FoldedMapIcon } from './FoldedMapIcon';

@@ -9,9 +9,9 @@ import {
   FoldedMapIcon,
   HandSparklesIcon,
   HomeIcon,
-  LogInIcon,
   MailOpenIcon,
   PawIcon,
+  PowerOffIcon,
   SlidersIcon,
   UserNurseIcon,
   UserPlusIcon,
@@ -27,7 +27,12 @@ export interface IHeaderItem {
   viewer?: PortalViewer;
   // "Sair": the forum page knows the session key the logout link needs.
   logout?: true;
+  // The forum paints "Registrar-se" in its hover color.
+  highlight?: true;
 }
+
+// Forumeiros' default avatar, shown to visitors and members without one.
+export const BLANK_AVATAR = 'https://2img.net/i/fa/invision/pp-blank-thumb.png';
 
 // Same links as the forum's top bar (GENERATED_NAV_BAR + the custom menu).
 export const ACCOUNT_ITEMS: Record<'in' | 'out', IHeaderItem[]> = {
@@ -57,11 +62,17 @@ export const ACCOUNT_ITEMS: Record<'in' | 'out', IHeaderItem[]> = {
     { id: 'inicio', label: 'Início', href: '/', icon: HomeIcon },
     {
       id: 'registrar',
-      label: 'Registrar',
+      label: 'Registrar-se',
       href: '/register',
       icon: UserPlusIcon,
+      highlight: true,
     },
-    { id: 'entrar', label: 'Entrar', href: '/login', icon: LogInIcon },
+    {
+      id: 'entrar',
+      label: 'Conectar-se',
+      href: '/login',
+      icon: PowerOffIcon,
+    },
   ],
 };
 

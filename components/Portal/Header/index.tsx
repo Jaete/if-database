@@ -10,7 +10,7 @@ import { useCssHandles } from '@/hooks/useCssHandles';
 import { useHeader } from './useHeader';
 
 import { UserIcon } from '../../Icons';
-import { ACCOUNT_ITEMS, SHORTCUTS, SITE_ITEMS } from './navItems';
+import { ACCOUNT_ITEMS, BLANK_AVATAR, SHORTCUTS, SITE_ITEMS } from './navItems';
 import PortalHeaderHandles from './handles';
 
 interface IProps {
@@ -45,6 +45,9 @@ const Header = ({
   const loggedIn = viewer?.loggedIn === true;
   // Until the forum answers, the account links stay out (no flash of "Entrar").
   const account = viewer ? ACCOUNT_ITEMS[loggedIn ? 'in' : 'out'] : [];
+  const avatar = viewer
+    ? (viewer.loggedIn && viewer.avatar) || BLANK_AVATAR
+    : null;
   const forum = (path: string) => forumOrigin + path;
 
   const renderItem = (item: IHeaderItem, separated = false) => (
@@ -53,7 +56,7 @@ const Header = ({
       className={`${handles.portalHeaderItem}${separated ? ` ${handles.portalHeaderItem}--separated` : ''}`}
     >
       <a
-        className={handles.portalHeaderLink}
+        className={`${handles.portalHeaderLink}${item.highlight ? ` ${handles.portalHeaderLink}--highlight` : ''}`}
         href={forum(item.href)}
         target="_top"
         rel={item.logout ? 'nofollow' : undefined}
@@ -75,10 +78,10 @@ const Header = ({
       <div className={handles.portalHeaderBar}>
         <div className={handles.portalHeaderUser}>
           <span className={handles.portalHeaderAvatar}>
-            {viewer?.loggedIn && viewer.avatar ? (
+            {avatar ? (
               <Image
                 className={handles.portalHeaderAvatarImage}
-                src={viewer.avatar}
+                src={avatar}
                 width={50}
                 height={50}
                 unoptimized
@@ -91,7 +94,7 @@ const Header = ({
           <p className={handles.portalHeaderWelcome}>
             <span className={handles.portalHeaderHello}>Boas-vindas</span>
             <span className={handles.portalHeaderName}>
-              {viewer?.loggedIn ? viewer.username : viewer ? 'Visitante' : ''}
+              {viewer?.loggedIn ? viewer.username : viewer ? 'Anonymous' : ''}
             </span>
           </p>
         </div>
