@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { MouseEvent } from 'react';
 
+import type { IPortalNavItem, PortalViewer } from '@/db/portal/portal';
+
 const SCROLL_DELTA = 6;
 
 const subscribeHash = (onChange: () => void) => {
@@ -13,7 +15,10 @@ const getHash = () => window.location.hash || '#inicio';
 // The server can't know the hash: starts on #inicio and the client corrects it.
 const getServerHash = () => '#inicio';
 
-export function useHeader(onOpenSection: (key: string) => void) {
+export function useHeader(
+  onOpenSection: (key: string) => void,
+  onOpenViewer: (key: PortalViewer) => void
+) {
   const [open, setOpen] = useState(false);
   const [hidden, setHidden] = useState(false);
   const headerRef = useRef<HTMLElement>(null);
@@ -63,13 +68,30 @@ export function useHeader(onOpenSection: (key: string) => void) {
   const toggleMenu = () => setOpen((value) => !value);
   const show = () => setHidden(false);
 
-  const onNavClick = (event: MouseEvent<HTMLElement>, section?: string) => {
+  // Returns whether the item opened a dialog or a viewer.
+  const onNavClick = (
+    event: MouseEvent<HTMLElement>,
+    item: Pick<IPortalNavItem, 'section' | 'viewer'>
+  ) => {
     if (open) menuRef.current?.focus();
     setOpen(false);
-    if (section) {
+    if (item.viewer) {
+      // Ctrl/Cmd/Shift/Alt-click on a link keeps the browser's default.
+      const modified =
+        event.ctrlKey || event.metaKey || event.shiftKey || event.altKey;
+      if (modified && event.currentTarget instanceof HTMLAnchorElement) {
+        return false;
+      }
       event.preventDefault();
-      onOpenSection(section);
+      onOpenViewer(item.viewer);
+      return true;
     }
+    if (item.section) {
+      event.preventDefault();
+      onOpenSection(item.section);
+      return true;
+    }
+    return false;
   };
 
   return {

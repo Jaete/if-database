@@ -29,6 +29,7 @@ import {
   onlineUpdatedAt,
   onlineUsersWord,
   onlineView,
+  resolveNavHref,
   resolvePortalHref,
   topicDetail,
   wrapSlide,
@@ -164,6 +165,19 @@ test('resolvePortalHref: âncora, fórum, externo e pendente', () => {
   assert.deepEqual(resolvePortalHref('//evil.example', ''), {
     kind: 'pending',
   });
+});
+
+test('resolveNavHref: newTab troca o target; sem ele vale o padrão', () => {
+  const origin = 'https://f.example';
+  const target = (href: string, newTab?: boolean) => {
+    const link = resolveNavHref({ href, newTab }, origin);
+    return 'target' in link ? link.target : null;
+  };
+  assert.equal(target('/forum'), '_top');
+  assert.equal(target('/forum', true), '_blank');
+  assert.equal(target('https://discord.gg/x'), '_blank');
+  assert.equal(target('https://discord.gg/x', false), '_top');
+  assert.equal(target('#mundo', true), null);
 });
 
 test('homeItems corta pela contagem do tipo e allItems devolve tudo', () => {

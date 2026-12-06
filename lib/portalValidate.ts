@@ -19,6 +19,7 @@ import type {
   PortalFeedKey,
   PortalShortcut,
   PortalTone,
+  PortalViewer,
 } from '../db/portal/portal';
 import { isUploadedImageUrl } from './imageUrl';
 import { PORTAL_CONTENT } from './portalContent';
@@ -30,6 +31,7 @@ import {
   isPortalShortcut,
 } from './portalFeeds';
 import { upgradePortalContent } from './portalMigrate';
+import { isPortalViewer } from './portalViewers';
 import {
   PORTAL_ART_FILES,
   PORTAL_BLOCK_ID,
@@ -1274,7 +1276,16 @@ function build(raw: unknown, r: Reader): IPortalContent | null {
   const nav = r.withIds(
     r.list(root.nav, 'nav', MIN.nav, MAX.nav, (raw, at) => {
       const o =
-        r.obj(raw, at, ['label', 'href', 'icon'], ['id', 'section']) ?? {};
+        r.obj(
+          raw,
+          at,
+          ['label', 'icon'],
+          ['id', 'href', 'section', 'viewer', 'newTab']
+        ) ?? {};
+      const newTab =
+        o.newTab === undefined
+          ? undefined
+          : showFlag(r, o.newTab, `${at}.newTab`);
       let section: string | undefined;
       if (o.section !== undefined) {
         section = r.str(o.section, `${at}.section`, 32);
@@ -1282,12 +1293,28 @@ function build(raw: unknown, r: Reader): IPortalContent | null {
           r.fail(`${at}.section`, 'Seção inexistente.');
         }
       }
+      let viewer: PortalViewer | undefined;
+      if (o.viewer !== undefined) {
+        if (!isPortalViewer(o.viewer)) {
+          r.fail(`${at}.viewer`, 'Visualizador inexistente.');
+        } else if (section !== undefined) {
+          r.fail(`${at}.viewer`, 'Escolha um diálogo ou um visualizador.');
+        } else {
+          viewer = o.viewer;
+        }
+      }
       return {
         id: '',
         label: r.str(o.label, `${at}.label`, T.short),
-        href: r.href(o.href, `${at}.href`, section !== undefined),
+        // A viewer item never navigates: whatever link it had is dropped.
+        href:
+          viewer !== undefined
+            ? ''
+            : r.href(o.href, `${at}.href`, section !== undefined),
         icon: r.str(o.icon, `${at}.icon`, T.short),
         ...(section !== undefined && { section }),
+        ...(viewer !== undefined && { viewer }),
+        ...(newTab !== undefined && viewer === undefined && { newTab }),
       };
     }),
     root.nav,

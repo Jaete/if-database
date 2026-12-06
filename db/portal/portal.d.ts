@@ -13,6 +13,9 @@ export interface IPortalAction {
   href: string;
 }
 
+// App embeds a menu item can open in a modal (lib/portalViewers.ts).
+export type PortalViewer = 'classes' | 'class-or-spell' | 'spells' | 'races';
+
 export interface IPortalNavItem {
   id: string;
   label: string;
@@ -20,6 +23,12 @@ export interface IPortalNavItem {
   icon: string;
   // When set, the item opens the dialog for `sections[section]` instead of navigating.
   section?: string;
+  // When set, the item opens this embed in a modal; `href` stays for Ctrl/middle click.
+  // Never together with `section`.
+  viewer?: PortalViewer;
+  // Forum/https links only: true opens a new tab, false the same tab. Unset
+  // keeps the default (forum in the same tab, https in a new one).
+  newTab?: boolean;
 }
 
 export interface IPortalSection {

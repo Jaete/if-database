@@ -13,6 +13,7 @@ import Block from './Block';
 import DetailDialog from './DetailDialog';
 import Footer from './Footer';
 import Header from './Header';
+import ViewerDialog from './ViewerDialog';
 import PortalHandles from './handles';
 
 import '@/styles/components/portal.scss';
@@ -27,8 +28,16 @@ interface IProps {
 
 const Portal = ({ content, forumOrigin, previewLabel }: IProps) => {
   const handles = useCssHandles(PortalHandles);
-  const { dialog, openDetail, openIndex, openSection, close } =
-    usePortal(content);
+  const {
+    dialog,
+    openDetail,
+    openIndex,
+    openSection,
+    close,
+    viewer,
+    openViewer,
+    closeViewer,
+  } = usePortal(content);
 
   // The Guide moves into the banner only when it opens the page alone.
   const banner = bannerBlock(content);
@@ -52,6 +61,7 @@ const Portal = ({ content, forumOrigin, previewLabel }: IProps) => {
         items={content.nav}
         forumOrigin={forumOrigin}
         onOpenSection={openSection}
+        onOpenViewer={openViewer}
         onSelect={openDetail}
       />
       <main>
@@ -94,6 +104,7 @@ const Portal = ({ content, forumOrigin, previewLabel }: IProps) => {
         onSelect={openDetail}
         onClose={close}
       />
+      <ViewerDialog viewer={viewer} onClose={closeViewer} />
     </div>
   );
 };

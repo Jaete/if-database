@@ -145,6 +145,8 @@ const FIELD_LABELS: Record<string, string> = {
   'nav.icon': 'Ícone',
   'nav.href': 'Link',
   'nav.section': 'Ao clicar',
+  'nav.viewer': 'Ao clicar',
+  'nav.newTab': 'Abrir em nova aba',
   'sections.*': 'Identificador',
   'sections.*.title': 'Título',
   'sections.*.copy': 'Texto',

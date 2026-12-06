@@ -5,6 +5,7 @@ import type {
   IPortalDetail,
   IPortalIndex,
   IPortalListBlock,
+  IPortalNavItem,
   IPortalOnlineBlock,
   IPortalRegionsBlock,
   IPortalSpotlightBlock,
@@ -191,6 +192,30 @@ export function resolvePortalHref(
   }
   return { kind: 'pending' };
 }
+
+export type PortalNavHref =
+  | Exclude<PortalHref, { kind: 'forum' | 'external' }>
+  | {
+      kind: 'forum' | 'external';
+      href: string;
+      target: '_top' | '_blank';
+      rel: string;
+    };
+
+/** Link of a menu item: `newTab`, when set, overrides the default target. */
+export function resolveNavHref(
+  item: Pick<IPortalNavItem, 'href' | 'newTab'>,
+  forumOrigin: string
+): PortalNavHref {
+  const link = resolvePortalHref(item.href, forumOrigin);
+  if (item.newTab === undefined) return link;
+  if (link.kind !== 'forum' && link.kind !== 'external') return link;
+  return { ...link, target: item.newTab ? '_blank' : '_top' };
+}
+
+/** Whether a menu item link opens a new tab when `newTab` is unset. */
+export const navOpensNewTabByDefault = (href: string) =>
+  /^https:\/\//i.test(href);
 
 /** Paragraphs of a spotlight plot text (split on blank lines). */
 export function plotParagraphs(text: string): string[] {

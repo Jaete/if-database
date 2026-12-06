@@ -2,10 +2,14 @@
 
 import Image from 'next/image';
 
-import type { IPortalDetail, IPortalNavItem } from '@/db/portal/portal';
+import type {
+  IPortalDetail,
+  IPortalNavItem,
+  PortalViewer,
+} from '@/db/portal/portal';
 
 import { useCssHandles } from '@/hooks/useCssHandles';
-import { resolvePortalHref } from '@/lib/portalView';
+import { resolveNavHref } from '@/lib/portalView';
 import { useHeader } from './useHeader';
 
 import PortalHeaderHandles from './handles';
@@ -15,6 +19,7 @@ interface IProps {
   items: IPortalNavItem[];
   forumOrigin: string;
   onOpenSection: (key: string) => void;
+  onOpenViewer: (key: PortalViewer) => void;
   onSelect: (detail: IPortalDetail) => void;
 }
 
@@ -23,6 +28,7 @@ const Header = ({
   items,
   forumOrigin,
   onOpenSection,
+  onOpenViewer,
   onSelect,
 }: IProps) => {
   const handles = useCssHandles(PortalHeaderHandles);
@@ -35,7 +41,7 @@ const Header = ({
     toggleMenu,
     show,
     onNavClick,
-  } = useHeader(onOpenSection);
+  } = useHeader(onOpenSection, onOpenViewer);
 
   return (
     <header
@@ -74,25 +80,23 @@ const Header = ({
           aria-label="Navegação principal"
         >
           {items.map((item) => {
-            const link = resolvePortalHref(item.href, forumOrigin);
+            const link = resolveNavHref(item, forumOrigin);
             const icon = (
               <span className={handles.portalHeaderIcon} aria-hidden="true">
                 {item.icon}
               </span>
             );
+            const popup = item.viewer || item.section ? 'dialog' : undefined;
             if (link.kind === 'pending') {
-              // Section items still open their dialog; the others say the link is missing.
+              // Section and viewer items still open; the others say the link is missing.
               return (
                 <button
                   key={item.id}
                   type="button"
                   className={handles.portalHeaderLink}
+                  aria-haspopup={popup}
                   onClick={(event) => {
-                    if (item.section) {
-                      onNavClick(event, item.section);
-                      return;
-                    }
-                    onNavClick(event);
+                    if (onNavClick(event, item)) return;
                     onSelect({
                       label: 'Menu',
                       title: item.label,
@@ -111,11 +115,12 @@ const Header = ({
                 className={handles.portalHeaderLink}
                 href={link.href}
                 aria-current={item.href === current ? 'location' : undefined}
+                aria-haspopup={popup}
                 {...(link.kind !== 'anchor' && {
                   target: link.target,
                   rel: link.rel,
                 })}
-                onClick={(event) => onNavClick(event, item.section)}
+                onClick={(event) => onNavClick(event, item)}
               >
                 {icon}
                 {item.label}

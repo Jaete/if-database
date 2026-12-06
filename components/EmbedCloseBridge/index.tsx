@@ -7,18 +7,29 @@ interface IProps {
 }
 
 /**
- * Ponte entre o embed e o modal do fórum que o hospeda: leva o Esc até ele e
- * avisa quando um modal do embed está aberto (ver `modal:inner` abaixo).
+ * Ponte entre o embed e o modal que o hospeda: leva o Esc até ele e avisa
+ * quando um modal do embed está aberto (ver `modal:inner` abaixo).
  *
- * Com o foco dentro do iframe, a tecla nunca chega ao documento do fórum, e o
+ * O modal pode ser o do fórum (class-modal.js) ou o do portal, que roda na
+ * origem do próprio app: cada mensagem vai para as duas origens e o navegador
+ * só entrega à que for de fato a do pai.
+ *
+ * Com o foco dentro do iframe, a tecla nunca chega ao documento do pai, e o
  * Esc só fecharia o modal até o primeiro clique no conteúdo. Um modal do
- * próprio embed aberto fica com o Esc: ele fecha primeiro, o do fórum depois.
+ * próprio embed aberto fica com o Esc: ele fecha primeiro, o do pai depois.
  *
- * Não desenha nada. Sem `forumOrigin` (acesso direto ao embed) fica inerte.
+ * Não desenha nada. Fora de um iframe (acesso direto ao embed) fica inerte.
  */
 const EmbedCloseBridge = ({ forumOrigin }: IProps) => {
   useEffect(() => {
-    if (!forumOrigin || window.parent === window) return;
+    if (window.parent === window) return;
+    const origins = [forumOrigin, window.location.origin].filter(Boolean);
+    const post = (message: Record<string, unknown>) => {
+      for (const origin of origins) {
+        window.parent.postMessage({ source: 'ifdb-embed', ...message }, origin);
+      }
+    };
+
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       // Já consumido por algo do embed (a classe aberta sobre o seletor).
@@ -26,16 +37,13 @@ const EmbedCloseBridge = ({ forumOrigin }: IProps) => {
       if (document.querySelector('.modal--open, [data-inner-open]')) return;
       // Edição pendente (a ficha marca `data-unsaved`): fechar perderia tudo.
       if (document.querySelector('[data-unsaved]')) return;
-      window.parent.postMessage(
-        { source: 'ifdb-embed', type: 'modal:close' },
-        forumOrigin
-      );
+      post({ type: 'modal:close' });
     };
     document.addEventListener('keydown', onKeyDown);
 
-    // Avisa o fórum quando um modal do próprio embed (Progressão, Talentos…) ou
+    // Avisa o pai quando um modal do próprio embed (Progressão, Talentos…) ou
     // a camada de escolha da ficha (`data-inner-open`) abre ou fecha: no celular ele ocupa o iframe inteiro e o X do modal do
-    // fórum, sobre o mesmo canto, fica escondido enquanto isso. Só manda
+    // pai, sobre o mesmo canto, fica escondido enquanto isso. Só manda
     // mensagem quando o estado muda.
     let innerOpen = false;
     const syncInner = () => {
@@ -44,10 +52,7 @@ const EmbedCloseBridge = ({ forumOrigin }: IProps) => {
       );
       if (open === innerOpen) return;
       innerOpen = open;
-      window.parent.postMessage(
-        { source: 'ifdb-embed', type: 'modal:inner', open },
-        forumOrigin
-      );
+      post({ type: 'modal:inner', open });
     };
     const observer = new MutationObserver(syncInner);
     observer.observe(document.body, {

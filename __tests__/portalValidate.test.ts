@@ -358,6 +358,35 @@ test('nav.section órfão e chaves de sections', () => {
   assert.ok(hasError(withCtor, 'nav[2].section'));
 });
 
+test('nav.viewer: chave conhecida, nunca junto de section', () => {
+  const c = clone();
+  c.nav[0] = { ...c.nav[0], href: '', viewer: 'classes' };
+  assert.deepEqual(errorsOf(c), []);
+  const noHref: Record<string, unknown> = { ...c.nav[0] };
+  delete noHref.href;
+  c.nav[0] = noHref as unknown as IPortalContent['nav'][number];
+  assert.deepEqual(errorsOf(c), []);
+  const unknown = clone();
+  (unknown.nav[0] as { viewer?: string }).viewer = 'monstros';
+  assert.ok(hasError(unknown, 'nav[0].viewer'));
+  const both = clone();
+  both.nav[2].viewer = 'spells';
+  assert.ok(hasError(both, 'nav[2].viewer'));
+});
+
+test('nav.newTab: booleano; some no item com visualizador', () => {
+  const c = clone();
+  c.nav[0] = { ...c.nav[0], href: '/forum', newTab: true };
+  assert.deepEqual(errorsOf(c), []);
+  (c.nav[0] as { newTab?: unknown }).newTab = 'sim';
+  assert.ok(hasError(c, 'nav[0].newTab'));
+  const viewer = clone();
+  viewer.nav[0] = { ...viewer.nav[0], href: '', viewer: 'races', newTab: true };
+  const result = validatePortalContent(viewer);
+  assert.ok(result.ok);
+  assert.equal(result.content.nav[0].newTab, undefined);
+});
+
 test('tone fora do enum e focusY', () => {
   const c = clone();
   (list(c, 'mundo').items[0] as { tone: string }).tone = 'pink';

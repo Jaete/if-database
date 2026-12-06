@@ -6,6 +6,7 @@ import type {
   IPortalContent,
   IPortalDetail,
   IPortalIndexItem,
+  PortalViewer,
 } from '@/db/portal/portal';
 import { buildIndex, type PortalHeadedBlock } from '@/lib/portalView';
 
@@ -42,5 +43,19 @@ export function usePortal(content: IPortalContent) {
 
   const close = () => setDialog(null);
 
-  return { dialog, openDetail, openIndex, openSection, close };
+  // Nav items such as "Classes" open an app embed in a modal.
+  const [viewer, setViewer] = useState<PortalViewer | null>(null);
+  const openViewer = (key: PortalViewer) => setViewer(key);
+  const closeViewer = () => setViewer(null);
+
+  return {
+    dialog,
+    openDetail,
+    openIndex,
+    openSection,
+    close,
+    viewer,
+    openViewer,
+    closeViewer,
+  };
 }
