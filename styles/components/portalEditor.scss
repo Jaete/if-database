@@ -1,6 +1,6 @@
 @use '../../styles/globals' as *;
 
-// Painel de edição do portal (/portal). Um arquivo só para a casca e para as
+// Painel de edição do portal (/cms/portal). Um arquivo só para a casca e para as
 // partes aninhadas (PublishBar, SectionNav, PreviewFrame, alertas, formulários
 // por seção): elas compartilham o mesmo conjunto de classes `portalEditor*`.
 // O painel é parte do app normal: só tokens semânticos, nada da paleta do

@@ -31,7 +31,7 @@ export const useNavDrawer = () => {
   const navItems: readonly { href: string; label: string }[] = [
     ...NAV_ITEMS,
     ...(user?.canUseQuestions ? [{ href: '/duvidas', label: 'Dúvidas' }] : []),
-    ...(user?.canEditPortal ? [{ href: '/portal', label: 'Portal' }] : []),
+    ...(user?.canEditPortal ? [{ href: '/cms/portal', label: 'Portal' }] : []),
   ];
 
   const isActive = (href: string) => pathname === href;
