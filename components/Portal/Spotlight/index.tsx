@@ -44,7 +44,7 @@ const Spotlight = ({ block, forumOrigin }: IProps) => {
   const plotId = `${block.id}-trama`;
   const textId = `${block.id}-trama-texto`;
   const recentId = `${block.id}-mensagens`;
-  const adsId = `${block.id}-anuncios`;
+  const boardId = `${block.id}-cartazes`;
   const total = block.items.length;
   const slide = block.items[carousel.index];
   // Slots on the track: every position between where the last move started
@@ -59,7 +59,7 @@ const Spotlight = ({ block, forumOrigin }: IProps) => {
   // Name of the whole block: the first part that is on.
   const nameProps = parts.plot
     ? { 'aria-labelledby': plotId }
-    : { 'aria-labelledby': parts.recent ? recentId : adsId };
+    : { 'aria-labelledby': parts.recent ? recentId : boardId };
 
   const onBlur = (event: FocusEvent<HTMLElement>) => {
     if (!event.currentTarget.contains(event.relatedTarget)) {
@@ -83,7 +83,7 @@ const Spotlight = ({ block, forumOrigin }: IProps) => {
     <section id={block.id} className={handles.portalSpotFrame} {...nameProps}>
       <div
         className={`${handles.portalSpot}${
-          parts.ads && !parts.recent ? ` ${handles.portalSpot}--adsAlone` : ''
+          parts.ads && !parts.recent ? ` ${handles.portalSpot}--boardAlone` : ''
         }`}
       >
         {parts.plot && (
@@ -209,15 +209,15 @@ const Spotlight = ({ block, forumOrigin }: IProps) => {
 
         {parts.ads && slide && (
           <aside
-            className={handles.portalSpotAds}
+            className={handles.portalSpotBoard}
             aria-roledescription="carrossel"
-            aria-labelledby={adsId}
+            aria-labelledby={boardId}
             onMouseEnter={() => carousel.setEngaged(true)}
             onMouseLeave={() => carousel.setEngaged(false)}
             onFocus={() => carousel.setEngaged(true)}
             onBlur={onBlur}
           >
-            <h3 id={adsId} className={handles.portalSpotLabel}>
+            <h3 id={boardId} className={handles.portalSpotLabel}>
               {ads.label}
             </h3>
             <div className={handles.portalSpotSlide}>
@@ -231,12 +231,12 @@ const Spotlight = ({ block, forumOrigin }: IProps) => {
                   const item = block.items[at];
                   const active = position === carousel.pos;
                   const link = resolvePortalHref(item.href, forumOrigin);
-                  const label = `Anúncio ${at + 1} de ${total}`;
+                  const label = `Cartaz ${at + 1} de ${total}`;
                   const poster = renderPoster(item);
                   return (
                     <div
                       key={position}
-                      className={handles.portalSpotSlot}
+                      className={handles.portalSpotPane}
                       style={{ left: `${position * 100}%` }}
                       role="group"
                       aria-roledescription="slide"
@@ -272,7 +272,7 @@ const Spotlight = ({ block, forumOrigin }: IProps) => {
                   <button
                     type="button"
                     className={handles.portalSpotButton}
-                    aria-label="Anúncio anterior"
+                    aria-label="Cartaz anterior"
                     onClick={carousel.prev}
                   >
                     <ChevronLeftIcon />
@@ -287,7 +287,7 @@ const Spotlight = ({ block, forumOrigin }: IProps) => {
                             ? ` ${handles.portalSpotDot}--on`
                             : ''
                         }`}
-                        aria-label={`Ir ao anúncio ${index + 1} de ${block.items.length}`}
+                        aria-label={`Ir ao cartaz ${index + 1} de ${block.items.length}`}
                         aria-current={
                           index === carousel.index ? 'true' : undefined
                         }
@@ -298,7 +298,7 @@ const Spotlight = ({ block, forumOrigin }: IProps) => {
                   <button
                     type="button"
                     className={handles.portalSpotButton}
-                    aria-label="Próximo anúncio"
+                    aria-label="Próximo cartaz"
                     onClick={carousel.next}
                   >
                     <ChevronRightIcon />

@@ -332,7 +332,7 @@ $spot-poster-h: 492px;
 
 // ---- Ads ------------------------------------------------------------------
 
-.portalSpotAds {
+.portalSpotBoard {
   position: relative;
   // Wide when there is room, narrower as the block narrows; the poster inside
   // always keeps its ratio.
@@ -380,7 +380,7 @@ $spot-poster-h: 492px;
   }
 }
 
-.portalSpotSlot {
+.portalSpotPane {
   position: absolute;
   top: 0;
   width: 100%;
@@ -517,7 +517,7 @@ $spot-poster-h: 492px;
 }
 
 // Ads without the other parts: a full band, poster centred on the dark.
-.portalSpot--adsAlone .portalSpotAds {
+.portalSpot--boardAlone .portalSpotBoard {
   flex: 1 1 100%;
 }
 
@@ -582,7 +582,7 @@ $spot-poster-h: 492px;
     max-height: 256px;
   }
 
-  .portalSpotAds {
+  .portalSpotBoard {
     flex: 0 0 clamp(196px, 42cqw, $spot-poster-w);
     border-left: 1px solid $portal-row-divider;
 
@@ -609,7 +609,7 @@ $spot-poster-h: 492px;
     }
   }
 
-  .portalSpot--adsAlone .portalSpotAds {
+  .portalSpot--boardAlone .portalSpotBoard {
     border-left: 0;
   }
 }
@@ -623,7 +623,7 @@ $spot-poster-h: 492px;
 
   .portalSpotPlot,
   .portalSpotRecent,
-  .portalSpotAds {
+  .portalSpotBoard {
     flex: 0 0 auto;
   }
 
@@ -655,7 +655,7 @@ $spot-poster-h: 492px;
     }
   }
 
-  .portalSpotAds {
+  .portalSpotBoard {
     border-left: 0;
     border-top: 1px solid $portal-row-divider;
 
