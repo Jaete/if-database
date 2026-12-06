@@ -8,7 +8,7 @@ import type { IPortalSpotlightBlock } from '@/db/portal/portal';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import ChevronLeftIcon from '@/components/Icons/ChevronLeftIcon';
 import ChevronRightIcon from '@/components/Icons/ChevronRightIcon';
-import { PORTAL_SHORTCUTS } from '@/lib/portalFeeds';
+import { PORTAL_SHORTCUTS, visibleShortcuts } from '@/lib/portalFeeds';
 import { PORTAL_SCROLL_AFTER } from '@/lib/portalLimits';
 import {
   plotParagraphs,
@@ -16,6 +16,7 @@ import {
   spotlightParts,
 } from '@/lib/portalView';
 import { useSpotlightCarousel } from './useSpotlightCarousel';
+import { usePortalSession } from '../forumSession';
 
 import PortalSpotlightHandles from './handles';
 
@@ -27,19 +28,22 @@ interface IProps {
 const Spotlight = ({ block, forumOrigin }: IProps) => {
   const handles = useCssHandles(PortalSpotlightHandles);
   const [expanded, setExpanded] = useState(false);
-  const carousel = useSpotlightCarousel(block.items.length);
+  const { loggedIn, simple } = usePortalSession();
+  const carousel = useSpotlightCarousel(block.items.length, simple);
 
   const parts = spotlightParts(block);
   const { plot, recent, ads } = block;
   const paragraphs = plotParagraphs(plot.text);
   const posts = recent.posts;
   const scrolls = (posts?.length ?? 0) > PORTAL_SCROLL_AFTER;
-  const shortcuts = (recent.shortcuts ?? []).flatMap((key) => {
-    const link = resolvePortalHref(PORTAL_SHORTCUTS[key].href, forumOrigin);
-    return link.kind === 'forum'
-      ? [{ key, label: PORTAL_SHORTCUTS[key].label, link }]
-      : [];
-  });
+  const shortcuts = visibleShortcuts(recent.shortcuts ?? [], loggedIn).flatMap(
+    (key) => {
+      const link = resolvePortalHref(PORTAL_SHORTCUTS[key].href, forumOrigin);
+      return link.kind === 'forum'
+        ? [{ key, label: PORTAL_SHORTCUTS[key].label, link }]
+        : [];
+    }
+  );
 
   const plotId = `${block.id}-trama`;
   const textId = `${block.id}-trama-texto`;
@@ -92,7 +96,7 @@ const Spotlight = ({ block, forumOrigin }: IProps) => {
               expanded ? ` ${handles.portalSpotPlot}--open` : ''
             }`}
             style={
-              plot.image
+              plot.image && !simple
                 ? ({
                     '--portal-spot-art': `url(${JSON.stringify(plot.image)})`,
                   } as CSSProperties)

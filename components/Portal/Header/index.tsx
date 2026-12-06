@@ -2,46 +2,69 @@
 
 import Image from 'next/image';
 
-import type {
-  IPortalDetail,
-  IPortalNavItem,
-  PortalViewer,
-} from '@/db/portal/portal';
+import type { PortalViewer } from '@/db/portal/portal';
+import type { ForumViewer } from '@/lib/forumSession';
+import type { IHeaderItem } from './navItems';
 
 import { useCssHandles } from '@/hooks/useCssHandles';
-import { resolveNavHref } from '@/lib/portalView';
 import { useHeader } from './useHeader';
 
+import { UserIcon } from '../../Icons';
+import { ACCOUNT_ITEMS, SHORTCUTS, SITE_ITEMS } from './navItems';
 import PortalHeaderHandles from './handles';
 
 interface IProps {
-  logo: string;
-  items: IPortalNavItem[];
   forumOrigin: string;
-  onOpenSection: (key: string) => void;
+  // null while the forum has not answered yet.
+  viewer: ForumViewer | null;
+  simple: boolean;
+  bridged: boolean;
+  onSimpleChange: (on: boolean) => void;
+  onLogout: () => void;
   onOpenViewer: (key: PortalViewer) => void;
-  onSelect: (detail: IPortalDetail) => void;
 }
 
+/** Copy of the forum's top bar (.menulateral, .nav-top, .atalhos, .modo-visual-toggle). */
 const Header = ({
-  logo,
-  items,
   forumOrigin,
-  onOpenSection,
+  viewer,
+  simple,
+  bridged,
+  onSimpleChange,
+  onLogout,
   onOpenViewer,
-  onSelect,
 }: IProps) => {
   const handles = useCssHandles(PortalHeaderHandles);
-  const {
-    open,
-    hidden,
-    current,
-    headerRef,
-    menuRef,
-    toggleMenu,
-    show,
-    onNavClick,
-  } = useHeader(onOpenSection, onOpenViewer);
+  const { headerRef, hidden, show, onItemClick } = useHeader({
+    simple,
+    bridged,
+    onOpenViewer,
+    onLogout,
+  });
+
+  const loggedIn = viewer?.loggedIn === true;
+  // Until the forum answers, the account links stay out (no flash of "Entrar").
+  const account = viewer ? ACCOUNT_ITEMS[loggedIn ? 'in' : 'out'] : [];
+  const forum = (path: string) => forumOrigin + path;
+
+  const renderItem = (item: IHeaderItem, separated = false) => (
+    <li
+      key={item.id}
+      className={`${handles.portalHeaderItem}${separated ? ` ${handles.portalHeaderItem}--separated` : ''}`}
+    >
+      <a
+        className={handles.portalHeaderLink}
+        href={forum(item.href)}
+        target="_top"
+        rel={item.logout ? 'nofollow' : undefined}
+        aria-haspopup={item.viewer ? 'dialog' : undefined}
+        onClick={(event) => onItemClick(event, item)}
+      >
+        <item.icon className={handles.portalHeaderIcon} />
+        {item.label}
+      </a>
+    </li>
+  );
 
   return (
     <header
@@ -49,85 +72,88 @@ const Header = ({
       className={`${handles.portalHeader}${hidden ? ` ${handles.portalHeader}--hidden` : ''}`}
       onFocus={show}
     >
-      <div className={`${handles.portalWrap} ${handles.portalHeaderBar}`}>
-        <a
-          className={handles.portalHeaderLogo}
-          href="#inicio"
-          aria-label="Isekai Fantasy, início"
-        >
-          <Image
-            className={handles.portalHeaderLogoImage}
-            src={logo}
-            width={1512}
-            height={1040}
-            sizes="88px"
-            alt=""
-          />
-        </a>
-        <button
-          ref={menuRef}
-          type="button"
-          className={handles.portalHeaderMenu}
-          aria-expanded={open}
-          aria-controls="nav"
-          onClick={toggleMenu}
-        >
-          Menu
-        </button>
+      <div className={handles.portalHeaderBar}>
+        <div className={handles.portalHeaderUser}>
+          <span className={handles.portalHeaderAvatar}>
+            {viewer?.loggedIn && viewer.avatar ? (
+              <Image
+                className={handles.portalHeaderAvatarImage}
+                src={viewer.avatar}
+                width={50}
+                height={50}
+                unoptimized
+                alt=""
+              />
+            ) : (
+              <UserIcon className={handles.portalHeaderAvatarIcon} />
+            )}
+          </span>
+          <p className={handles.portalHeaderWelcome}>
+            <span className={handles.portalHeaderHello}>Boas-vindas</span>
+            <span className={handles.portalHeaderName}>
+              {viewer?.loggedIn ? viewer.username : viewer ? 'Visitante' : ''}
+            </span>
+          </p>
+        </div>
         <nav
-          id="nav"
-          className={`${handles.portalHeaderNav}${open ? ` ${handles.portalHeaderNav}--open` : ''}`}
-          aria-label="Navegação principal"
+          className={handles.portalHeaderNav}
+          aria-label="Navegação do fórum"
         >
-          {items.map((item) => {
-            const link = resolveNavHref(item, forumOrigin);
-            const icon = (
-              <span className={handles.portalHeaderIcon} aria-hidden="true">
-                {item.icon}
-              </span>
-            );
-            const popup = item.viewer || item.section ? 'dialog' : undefined;
-            if (link.kind === 'pending') {
-              // Section and viewer items still open; the others say the link is missing.
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={handles.portalHeaderLink}
-                  aria-haspopup={popup}
-                  onClick={(event) => {
-                    if (onNavClick(event, item)) return;
-                    onSelect({
-                      label: 'Menu',
-                      title: item.label,
-                      copy: 'Este link ainda não foi cadastrado.',
-                    });
-                  }}
-                >
-                  {icon}
-                  {item.label}
-                </button>
-              );
-            }
-            return (
-              <a
-                key={item.id}
-                className={handles.portalHeaderLink}
-                href={link.href}
-                aria-current={item.href === current ? 'location' : undefined}
-                aria-haspopup={popup}
-                {...(link.kind !== 'anchor' && {
-                  target: link.target,
-                  rel: link.rel,
-                })}
-                onClick={(event) => onNavClick(event, item)}
-              >
-                {icon}
-                {item.label}
-              </a>
-            );
-          })}
+          <ul className={handles.portalHeaderList}>
+            {account.map((item) => renderItem(item))}
+            {SITE_ITEMS.map((item, index) => renderItem(item, index === 0))}
+          </ul>
         </nav>
+      </div>
+      <div className={handles.portalHeaderStrip}>
+        <p className={handles.portalHeaderCrumb}>
+          <a
+            className={handles.portalHeaderCrumbLink}
+            href={forum('/')}
+            target="_top"
+          >
+            Isekai Fantasy RPG
+          </a>
+        </p>
+        <nav
+          className={handles.portalHeaderShortcuts}
+          aria-label="Atalhos de busca"
+        >
+          {loggedIn && (
+            <a
+              className={handles.portalHeaderShortcut}
+              href={forum(SHORTCUTS.mine.href)}
+              target="_top"
+            >
+              {SHORTCUTS.mine.label}
+            </a>
+          )}
+          <a
+            className={handles.portalHeaderShortcut}
+            href={forum(SHORTCUTS.unanswered.href)}
+            target="_top"
+          >
+            {SHORTCUTS.unanswered.label}
+          </a>
+        </nav>
+        <div className={handles.portalHeaderToggle}>
+          <input
+            id="portal-modo-simples"
+            className={handles.portalHeaderSwitch}
+            type="checkbox"
+            role="switch"
+            checked={simple}
+            onChange={(event) => onSimpleChange(event.target.checked)}
+          />
+          <label
+            className={handles.portalHeaderSwitchLabel}
+            htmlFor="portal-modo-simples"
+          >
+            <span className={handles.portalHeaderSwitchText}>
+              Modo visual simples
+            </span>
+          </label>
+        </div>
       </div>
     </header>
   );

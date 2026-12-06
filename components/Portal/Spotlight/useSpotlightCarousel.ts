@@ -20,7 +20,7 @@ const useReducedMotion = () =>
     () => true
   );
 
-export const useSpotlightCarousel = (count: number) => {
+export const useSpotlightCarousel = (count: number, simple = false) => {
   // `pos` is an unbounded position on the track (the slide shown is
   // pos mod count), so going from the last slide to the first keeps sliding
   // forward. `from` is where the last move started, to render the slides in
@@ -31,9 +31,10 @@ export const useSpotlightCarousel = (count: number) => {
   const [tabHidden, setTabHidden] = useState(false);
   const reduced = useReducedMotion();
 
-  // Rotation is decided only by prefers-reduced-motion. It also pauses while
-  // the pointer or focus is inside (behaviour, not a button) and in a hidden tab.
-  const rotates = !reduced && count > 1;
+  // Rotation is decided by prefers-reduced-motion and the simple visual mode.
+  // It also pauses while the pointer or focus is inside (behaviour, not a
+  // button) and in a hidden tab.
+  const rotates = !reduced && !simple && count > 1;
   const running = rotates && !engaged && !tabHidden;
   const mod = (value: number) =>
     count > 0 ? ((value % count) + count) % count : 0;

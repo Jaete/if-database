@@ -85,12 +85,22 @@ body {
   font-weight: normal;
 }
 
-// Anchored sections stop below the sticky header (67px; 56px on mobile).
+// Anchored sections stop below the sticky header (bar + strip; + shortcuts row).
 :where(.portal) section[id] {
-  scroll-margin-top: 67px;
+  scroll-margin-top: 110px;
 
-  @include portal-below($portal-bp-sm) {
-    scroll-margin-top: 56px;
+  @include portal-below($portal-bp-bar-md) {
+    scroll-margin-top: 138px;
+  }
+}
+
+.portal--simple {
+  &,
+  & *,
+  & *::before,
+  & *::after {
+    animation: none !important;
+    transition: none !important;
   }
 }
 

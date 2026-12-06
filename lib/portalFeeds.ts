@@ -43,11 +43,13 @@ export const PORTAL_FEED_LIMITS = {
 // requests them (robots.txt disallows /search for crawlers).
 export const PORTAL_SHORTCUTS: Record<
   PortalShortcut,
-  { label: string; href: string }
+  // `login`: only makes sense for a visitor logged in on the forum.
+  { label: string; href: string; login?: true }
 > = {
   mine: {
     label: 'Encontrar minhas mensagens',
     href: '/search?search_id=egosearch',
+    login: true,
   },
   unanswered: {
     label: 'Tópicos sem resposta',
@@ -61,6 +63,13 @@ export const PORTAL_SHORTCUT_KEYS = Object.keys(
 
 export const isPortalShortcut = (v: unknown): v is PortalShortcut =>
   typeof v === 'string' && Object.hasOwn(PORTAL_SHORTCUTS, v);
+
+/** The shortcuts to show: login-only ones need a visitor known to be logged in. */
+export const visibleShortcuts = (
+  keys: readonly PortalShortcut[],
+  loggedIn: boolean | null
+): PortalShortcut[] =>
+  keys.filter((key) => loggedIn === true || !PORTAL_SHORTCUTS[key].login);
 
 // One topic as the feed gives it, already sanitised.
 export interface IForumTopicEntry {

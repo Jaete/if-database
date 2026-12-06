@@ -3,7 +3,7 @@
 import type { IPortalBlock, IPortalDetail } from '@/db/portal/portal';
 
 import { useCssHandles } from '@/hooks/useCssHandles';
-import { PORTAL_SHORTCUTS } from '@/lib/portalFeeds';
+import { PORTAL_SHORTCUTS, visibleShortcuts } from '@/lib/portalFeeds';
 import {
   topicRowLink,
   homeItems,
@@ -12,6 +12,8 @@ import {
   resolvePortalHref,
   type PortalHeadedBlock,
 } from '@/lib/portalView';
+
+import { usePortalSession } from '../forumSession';
 
 import Card from '../Card';
 import CenterTitle from '../CenterTitle';
@@ -52,6 +54,7 @@ const Block = ({
   onOpenIndex,
 }: IProps) => {
   const handles = useCssHandles(PortalBlockHandles);
+  const { loggedIn } = usePortalSession();
   const titleId = `${block.id}-titulo`;
 
   if (block.type === 'spotlight') {
@@ -248,10 +251,9 @@ const Block = ({
           ))}
       </div>
       {block.type === 'quests' &&
-        block.shortcuts &&
-        block.shortcuts.length > 0 && (
+        visibleShortcuts(block.shortcuts ?? [], loggedIn).length > 0 && (
           <div className={handles.portalShortcuts}>
-            {block.shortcuts.map((key) => {
+            {visibleShortcuts(block.shortcuts ?? [], loggedIn).map((key) => {
               const link = resolvePortalHref(
                 PORTAL_SHORTCUTS[key].href,
                 forumOrigin

@@ -6,8 +6,10 @@ import type { IPortalContent } from '@/db/portal/portal';
 
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { usePortal } from './usePortal';
+import { useForumSession } from './useForumSession';
 import { bannerBlock } from '@/lib/portalView';
 
+import { PortalSessionContext } from './forumSession';
 import Banner from './Banner';
 import Block from './Block';
 import DetailDialog from './DetailDialog';
@@ -32,80 +34,93 @@ const Portal = ({ content, forumOrigin, previewLabel }: IProps) => {
     dialog,
     openDetail,
     openIndex,
-    openSection,
     close,
     viewer,
     openViewer,
     closeViewer,
   } = usePortal(content);
+  const session = useForumSession(forumOrigin);
+  const { simple } = session;
 
   // The Guide moves into the banner only when it opens the page alone.
   const banner = bannerBlock(content);
   const rows = banner ? content.rows.slice(1) : content.rows;
 
-  // Hero/footer art come from data, so they reach the SCSS as custom properties.
+  // Hero/footer art come from data, so they reach the SCSS as custom
+  // properties. The simple visual mode drops them (heavy art).
+  const art = (image: string) =>
+    simple ? 'none' : `url(${JSON.stringify(image)})`;
   const artVars = {
-    '--portal-hero': `url(${JSON.stringify(content.hero.image)})`,
-    '--portal-footer': `url(${JSON.stringify(content.footer.image)})`,
+    '--portal-hero': art(content.hero.image),
+    '--portal-footer': art(content.footer.image),
   } as CSSProperties;
 
   return (
-    <div id="inicio" className={handles.portal} style={artVars}>
-      {previewLabel && (
-        <p role="status" className={handles.portalPreview}>
-          {previewLabel}
-        </p>
-      )}
-      <Header
-        logo={content.logo}
-        items={content.nav}
-        forumOrigin={forumOrigin}
-        onOpenSection={openSection}
-        onOpenViewer={openViewer}
-        onSelect={openDetail}
-      />
-      <main>
-        <Banner content={content} steps={banner} onSelect={openDetail} />
-        <div className={`${handles.portalWrap} ${handles.portalContent}`}>
-          {rows.map((row) => {
-            const blocks = row.blocks.filter((block) => block !== null);
-            // A pair holding one block shows it at full width; an empty row is gone.
-            if (blocks.length === 0) return null;
-            const kind =
-              row.kind === 'pair' && blocks.length === 2 ? 'pair' : 'single';
-            return (
-              <div
-                key={row.id}
-                className={`${handles.portalHomeRow} ${handles.portalHomeRow}--${kind}`}
-              >
-                {blocks.map((block) => (
-                  <Block
-                    key={block.id}
-                    block={block}
-                    paired={kind === 'pair'}
-                    forumOrigin={forumOrigin}
-                    onSelect={openDetail}
-                    onOpenIndex={openIndex}
-                  />
-                ))}
-              </div>
-            );
-          })}
-        </div>
-      </main>
-      <Footer
-        content={content}
-        forumOrigin={forumOrigin}
-        onSelect={openDetail}
-      />
-      <DetailDialog
-        entry={dialog}
-        forumOrigin={forumOrigin}
-        onSelect={openDetail}
-        onClose={close}
-      />
-      <ViewerDialog viewer={viewer} onClose={closeViewer} />
-    </div>
+    <PortalSessionContext
+      value={{ loggedIn: session.viewer?.loggedIn ?? null, simple }}
+    >
+      <div
+        id="inicio"
+        className={`${handles.portal}${simple ? ` ${handles.portal}--simple` : ''}`}
+        style={artVars}
+      >
+        {previewLabel && (
+          <p role="status" className={handles.portalPreview}>
+            {previewLabel}
+          </p>
+        )}
+        <Header
+          forumOrigin={forumOrigin}
+          viewer={session.viewer}
+          simple={simple}
+          bridged={session.bridged}
+          onSimpleChange={session.setSimple}
+          onLogout={session.logout}
+          onOpenViewer={openViewer}
+        />
+        <main>
+          <Banner content={content} steps={banner} onSelect={openDetail} />
+          <div className={`${handles.portalWrap} ${handles.portalContent}`}>
+            {rows.map((row) => {
+              const blocks = row.blocks.filter((block) => block !== null);
+              // A pair holding one block shows it at full width; an empty row is gone.
+              if (blocks.length === 0) return null;
+              const kind =
+                row.kind === 'pair' && blocks.length === 2 ? 'pair' : 'single';
+              return (
+                <div
+                  key={row.id}
+                  className={`${handles.portalHomeRow} ${handles.portalHomeRow}--${kind}`}
+                >
+                  {blocks.map((block) => (
+                    <Block
+                      key={block.id}
+                      block={block}
+                      paired={kind === 'pair'}
+                      forumOrigin={forumOrigin}
+                      onSelect={openDetail}
+                      onOpenIndex={openIndex}
+                    />
+                  ))}
+                </div>
+              );
+            })}
+          </div>
+        </main>
+        <Footer
+          content={content}
+          forumOrigin={forumOrigin}
+          onSelect={openDetail}
+        />
+        <DetailDialog
+          entry={dialog}
+          forumOrigin={forumOrigin}
+          onSelect={openDetail}
+          onClose={close}
+        />
+        <ViewerDialog viewer={viewer} onClose={closeViewer} />
+      </div>
+    </PortalSessionContext>
   );
 };
 

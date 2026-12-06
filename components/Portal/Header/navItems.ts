@@ -1,0 +1,101 @@
+import type { ComponentType, SVGProps } from 'react';
+
+import type { PortalViewer } from '@/db/portal/portal';
+
+import {
+  BookBookmarkIcon,
+  DoorOpenIcon,
+  FileLinesIcon,
+  FoldedMapIcon,
+  HandSparklesIcon,
+  HomeIcon,
+  LogInIcon,
+  MailOpenIcon,
+  PawIcon,
+  SlidersIcon,
+  UserNurseIcon,
+  UserPlusIcon,
+} from '../../Icons';
+
+export interface IHeaderItem {
+  id: string;
+  label: string;
+  // Forum path; Ctrl/middle click still follows it on viewer items.
+  href: string;
+  icon: ComponentType<SVGProps<SVGSVGElement>>;
+  // Opens this app embed in a modal instead of navigating (like header-modal.js).
+  viewer?: PortalViewer;
+  // "Sair": the forum page knows the session key the logout link needs.
+  logout?: true;
+}
+
+// Same links as the forum's top bar (GENERATED_NAV_BAR + the custom menu).
+export const ACCOUNT_ITEMS: Record<'in' | 'out', IHeaderItem[]> = {
+  in: [
+    { id: 'inicio', label: 'Início', href: '/', icon: HomeIcon },
+    {
+      id: 'editar',
+      label: 'Editar',
+      href: '/profile?mode=editprofile',
+      icon: SlidersIcon,
+    },
+    {
+      id: 'mensagens',
+      label: 'Mensagens',
+      href: '/privmsg?folder=inbox',
+      icon: MailOpenIcon,
+    },
+    {
+      id: 'sair',
+      label: 'Sair',
+      href: '/login?logout=1',
+      icon: DoorOpenIcon,
+      logout: true,
+    },
+  ],
+  out: [
+    { id: 'inicio', label: 'Início', href: '/', icon: HomeIcon },
+    {
+      id: 'registrar',
+      label: 'Registrar',
+      href: '/register',
+      icon: UserPlusIcon,
+    },
+    { id: 'entrar', label: 'Entrar', href: '/login', icon: LogInIcon },
+  ],
+};
+
+export const SITE_ITEMS: IHeaderItem[] = [
+  { id: 'sistema', label: 'Sistema', href: '/f1-', icon: BookBookmarkIcon },
+  { id: 'fichas', label: 'Fichas', href: '/f2-', icon: FileLinesIcon },
+  {
+    id: 'racas',
+    label: 'Raças',
+    href: '/f27-',
+    icon: PawIcon,
+    viewer: 'races',
+  },
+  {
+    id: 'classes',
+    label: 'Classes',
+    href: '/classes',
+    icon: UserNurseIcon,
+    viewer: 'classes',
+  },
+  {
+    id: 'magias',
+    label: 'Magias',
+    href: '/f26-',
+    icon: HandSparklesIcon,
+    viewer: 'spells',
+  },
+  { id: 'narracoes', label: 'Narrações', href: '/c3-', icon: FoldedMapIcon },
+];
+
+export const SHORTCUTS = {
+  mine: { label: 'Ver seus posts', href: '/search?search_id=egosearch' },
+  unanswered: {
+    label: 'Ver tópicos sem resposta',
+    href: '/search?search_id=unanswered',
+  },
+};
