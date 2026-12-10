@@ -17,6 +17,9 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: 'Bestiário de Terralém',
   description: 'Database de monstros para o sistema Isakai Fantasy',
+  verification: {
+    google: 'NsIr9pPAVzLWvCSpe9UFdyY7DJ5UMLP5CLhjaX5Nw-k',
+  },
 };
 
 // Both schemes are supported; the `color-scheme` set on :root by the theme
