@@ -9,6 +9,7 @@ import LevelUpButton from '../../LevelUpButton';
 import LevelUpDetail from '../../LevelUpDetail';
 import LevelUpViewHandles from '../../LevelUpView/handles';
 import CreationViewHandles from '../handles';
+import { GilRollAsk } from '../RollDialog';
 import { useStep } from '../useStep';
 
 /**
@@ -20,7 +21,6 @@ const EquipmentStep = () => {
   const handles = useCssHandles(CreationViewHandles);
   const { creation, data, player, d } = useStep();
   const [text, setText] = useState<string | null>(null);
-  const [ack, setAck] = useState(false);
   const [asking, setAsking] = useState(false);
   const k = d.klass;
   const formula = parseGilFormula(k?.startingGil);
@@ -32,7 +32,6 @@ const EquipmentStep = () => {
 
   const doRoll = async () => {
     setAsking(false);
-    setAck(false);
     sheetSounds.die(0.8);
     const result = await creation.rollGil();
     if (result) sheetSounds.play('dieBell');
@@ -107,34 +106,12 @@ const EquipmentStep = () => {
           )
         )}
         {asking && (
-          <div
-            className={lu.luNote}
-            role="alertdialog"
-            aria-label="Rolar o gil"
-          >
-            <b>A rolagem é definitiva.</b> Fica gravada com data e hora, e não
-            há segunda rolagem.
-            <label className={lu.luCheck}>
-              <input
-                type="checkbox"
-                checked={ack}
-                onChange={(e) => setAck(e.target.checked)}
-              />
-              Entendi que o resultado é definitivo
-            </label>
-            <div className={lu.luDialogActs}>
-              <LevelUpButton onClick={() => setAsking(false)}>
-                Cancelar
-              </LevelUpButton>
-              <LevelUpButton
-                variant="primary"
-                disabled={!ack}
-                onClick={() => void doRoll()}
-              >
-                Rolar
-              </LevelUpButton>
-            </div>
-          </div>
+          <GilRollAsk
+            formula={k?.startingGil ?? ''}
+            busy={creation.busy}
+            onCancel={() => setAsking(false)}
+            onRoll={() => void doRoll()}
+          />
         )}
       </div>
       <LevelUpDetail

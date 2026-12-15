@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { droppedIndex } from '@/lib/creation';
-import { D10Icon, LockIcon } from '../../../Icons';
+import { CoinIcon, D10Icon, LockIcon } from '../../../Icons';
 import LevelUpButton from '../../LevelUpButton';
 import LevelUpViewHandles from '../../LevelUpView/handles';
 import { useDialogFocus } from '../../LevelUpView/useDialogFocus';
@@ -82,6 +82,92 @@ export const AttributeRollAsk = ({ onCancel, onRoll, busy }: IAskProps) => {
             onClick={onRoll}
           >
             Rolar 6 × 4d6
+          </LevelUpButton>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+interface IGilAskProps {
+  formula: string;
+  onCancel: () => void;
+  onRoll: () => void;
+  busy: boolean;
+}
+
+/**
+ * O aviso antes de rolar o gil inicial: mesmo padrão da rolagem de atributos.
+ * Não há segunda rolagem, e o botão só liga com o "Entendi" marcado.
+ */
+export const GilRollAsk = ({
+  formula,
+  onCancel,
+  onRoll,
+  busy,
+}: IGilAskProps) => {
+  const lu = useCssHandles(LevelUpViewHandles);
+  const [ack, setAck] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(panelRef);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        onCancel();
+      }
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, [onCancel]);
+
+  return (
+    <div className={lu.luVeil}>
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className={lu.luSealDlg}
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="cr-gil-title"
+      >
+        <div className={lu.luWax} data-roll>
+          <CoinIcon />
+        </div>
+        <h3 id="cr-gil-title">Rolar o gil inicial?</h3>
+        <p>
+          A rolagem da classe é {formula}. O total vira o gil inicial do
+          personagem.
+        </p>
+        <ul className={lu.luWarnList}>
+          <li>
+            <b>A rolagem é definitiva.</b> Não há segunda rolagem e o valor não
+            muda depois.
+          </li>
+          <li>
+            <b>Fica gravada com data e hora</b> no banco, junto com o ID da
+            rolagem para auditoria.
+          </li>
+        </ul>
+        <label className={lu.luCheck}>
+          <input
+            type="checkbox"
+            checked={ack}
+            onChange={(e) => setAck(e.target.checked)}
+          />
+          Entendi que o resultado é definitivo
+        </label>
+        <div className={lu.luDialogActs}>
+          <LevelUpButton onClick={onCancel}>Cancelar</LevelUpButton>
+          <LevelUpButton
+            variant="primary"
+            size="lg"
+            disabled={!ack || busy}
+            onClick={onRoll}
+          >
+            Rolar {formula}
           </LevelUpButton>
         </div>
       </div>
