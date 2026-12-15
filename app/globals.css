@@ -10,6 +10,7 @@ html {
 
 body {
   background-color: var(--color-bg);
+  background-image: var(--page-texture);
   color: var(--color-text);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;

@@ -72,6 +72,11 @@
   }
 }
 
+// Light page background texture (portal's $portal-body-texture).
+$page-texture-light: radial-gradient(ellipse at 0 28%, #b8854523, transparent 55%),
+  radial-gradient(ellipse at 100% 68%, #986d3e20, transparent 50%),
+  repeating-linear-gradient(116deg, #51351c04 0 1px, transparent 1px 5px);
+
 $themes: (
   dark: $theme-dark,
   light: $theme-light,
@@ -94,29 +99,30 @@ $themes: (
     --color-#{$key}: #{$value};
   }
   @if $theme == light {
-    // Rounded: color.mix yields fractional channels.
+    // Rounded: keeps the triplet as plain integers.
     --shadow-ink: #{math.round(color.channel($ink-light, 'red'))}, #{math.round(color.channel($ink-light, 'green'))}, #{math.round(color.channel($ink-light, 'blue'))};
-    --shadow-1: 0 1px 2px rgba(var(--shadow-ink), 0.1);
-    --shadow-2: 0 4px 12px rgba(var(--shadow-ink), 0.12), 0 0 0 1px #{rgba($gold-400, 0.14)};
-    --shadow-3: 0 8px 24px rgba(var(--shadow-ink), 0.16), 0 0 0 1px #{rgba($gold-400, 0.18)};
-    --shadow-4: 0 16px 40px rgba(var(--shadow-ink), 0.22), 0 0 0 1px #{rgba($gold-400, 0.22)};
-    --glow-accent: 0 0 0 1px #{rgba($gold-400, 0.35)};
-    --glow-accent-strong: 0 0 0 1px #{rgba($gold-400, 0.5)}, 0 2px 8px rgba(var(--shadow-ink), 0.12);
-    --accent-gradient: linear-gradient(135deg, #{$gold-500}, #{$gold-600});
-    --accent-fill-gradient: linear-gradient(135deg, #{$gold-500}, #{$gold-600});
-    --accent-fill-gradient-hover: #{$gold-600};
+    --shadow-1: 0 1px 2px #51351c14;
+    --shadow-2: 0 4px 12px #51351c1f;
+    --shadow-3: 0 8px 24px #51351c2e;
+    --shadow-4: 0 16px 40px #51351c38;
+    --page-texture: #{$page-texture-light};
   } @else {
     --shadow-ink: 0, 0, 0;
-    --shadow-1: 0 1px 3px rgba(var(--shadow-ink), 0.3);
-    --shadow-2: 0 4px 12px rgba(var(--shadow-ink), 0.4), 0 0 0 1px #{rgba($gold-100, 0.1)};
-    --shadow-3: 0 8px 24px rgba(var(--shadow-ink), 0.5), 0 0 20px #{rgba($gold-100, 0.12)};
-    --shadow-4: 0 16px 40px rgba(var(--shadow-ink), 0.6), 0 0 30px #{rgba($gold-100, 0.15)};
-    --glow-accent: 0 0 15px #{rgba($gold-100, 0.15)};
-    --glow-accent-strong: 0 0 25px #{rgba($gold-100, 0.25)};
-    --accent-gradient: linear-gradient(135deg, #{$gold-100}, #{$primary-100}, #{$gold-300});
-    --accent-fill-gradient: linear-gradient(135deg, #{$gold-200}, #{$primary-100});
-    --accent-fill-gradient-hover: linear-gradient(135deg, #{$gold-100}, #{$gold-200});
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.33);
+    --shadow-2: 0 4px 12px rgba(0, 0, 0, 0.4);
+    --shadow-3: 0 8px 24px rgba(0, 0, 0, 0.53);
+    --shadow-4: 0 16px 40px rgba(0, 0, 0, 0.6);
+    --page-texture: none;
   }
+  // Flat theme: no glow. `0 0 0 0 transparent` (not `none`) because these vars
+  // sit inside box-shadow lists, where `none` would invalidate the declaration.
+  --glow-accent: 0 0 0 0 transparent;
+  --glow-accent-strong: 0 0 0 0 transparent;
+  // Solid "gradients" (same color twice) so `background: $accent-gradient`
+  // and `background-clip` consumers keep working.
+  --accent-gradient: linear-gradient(#{map.get($map, 'accent')}, #{map.get($map, 'accent')});
+  --accent-fill-gradient: linear-gradient(#{map.get($map, 'accent-fill')}, #{map.get($map, 'accent-fill')});
+  --accent-fill-gradient-hover: linear-gradient(#{map.get($map, 'accent-hover')}, #{map.get($map, 'accent-hover')});
   color-scheme: $theme;
 }
 
@@ -140,12 +146,7 @@ $themes: (
     inset: 0;
     border-radius: inherit;
     padding: $width;
-    background: linear-gradient(
-      135deg,
-      with-alpha($color-accent-line, $opacity),
-      with-alpha($color-accent-line-2, $opacity * 0.7),
-      with-alpha($color-accent-line, $opacity)
-    );
+    background: with-alpha($color-accent-line, $opacity);
     -webkit-mask:
       linear-gradient(#fff 0 0) content-box,
       linear-gradient(#fff 0 0);
@@ -164,25 +165,14 @@ $themes: (
     width: $width;
     height: $height;
     margin-top: $spacing-2;
-    background: linear-gradient(
-      90deg,
-      transparent,
-      with-alpha($color-accent-line, 0.6),
-      $color-accent-line,
-      with-alpha($color-accent-line-2, 0.6),
-      transparent
-    );
+    background: with-alpha($color-accent-line, 0.6);
   }
 }
 
 /// Gold gradient text (themed; no local light override needed)
 @mixin gold-gradient-text {
-  // Fallback for forced-colors / no background-clip support.
+  // Flat theme: plain accent color, no background-clip.
   color: $color-accent;
-  background: $accent-gradient;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
 }
 
 /// Premium input focus style
@@ -192,31 +182,16 @@ $themes: (
   box-shadow: 0 0 0 2px with-alpha($color-focus, 0.25);
 }
 
-/// Gold glow shadow
-@mixin gold-glow($intensity: 1) {
-  // $intensity is kept for API compatibility; the glow itself is themed.
-  box-shadow:
-    var(--shadow-2),
-    $glow-gold;
-}
-
 /// Section card style
 @mixin premium-card($padding: $spacing-5) {
-  background: linear-gradient(
-    180deg,
-    $surface-raised 0%,
-    $surface 100%
-  );
+  background: $surface;
   border: 1px solid $color-border;
   border-radius: $radius-lg;
   padding: $padding;
-  transition:
-    border-color 0.3s ease,
-    box-shadow 0.3s ease;
+  transition: border-color 0.3s ease;
 
   &:hover {
-    border-color: with-alpha($color-accent-line, 0.3);
-    box-shadow: $glow-gold;
+    border-color: with-alpha($color-accent-line, 0.5);
   }
 }
 
@@ -240,25 +215,6 @@ $themes: (
     box-shadow: none;
   } @else {
     box-shadow: var(--shadow-#{$level});
-  }
-}
-
-/// Subtle noise texture via CSS (no image needed)
-@mixin noise-texture($opacity: 0.03) {
-  &::after {
-    content: '';
-    position: fixed;
-    inset: 0;
-    opacity: $opacity;
-    pointer-events: none;
-    z-index: 9999;
-    background: repeating-conic-gradient(
-      #000 0.000001%,
-      transparent 0.0001%,
-      transparent 0.00015%,
-      #000 0.0002%
-    );
-    background-size: 200px 200px;
   }
 }
 
@@ -321,7 +277,7 @@ $themes: (
 @mixin btn-danger {
   border: 1px solid $error-border;
   background: transparent;
-  color: $color-error;
+  color: $color-danger;
   @include focus-ring($color-error);
 
   &:hover:not(:disabled) {

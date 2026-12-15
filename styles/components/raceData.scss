@@ -183,24 +183,24 @@ $bar-h: $spacing-13;
     ),
     linear-gradient(
       90deg,
-      with-alpha($neutral-100, 0.9) 0,
-      with-alpha($neutral-100, 0.78) 30%,
-      with-alpha($neutral-100, 0.42) 50%,
-      with-alpha($neutral-100, 0.1) 72%,
-      with-alpha($neutral-100, 0.04) 100%
+      with-alpha($art-shade, 0.9) 0,
+      with-alpha($art-shade, 0.78) 30%,
+      with-alpha($art-shade, 0.42) 50%,
+      with-alpha($art-shade, 0.1) 72%,
+      with-alpha($art-shade, 0.04) 100%
     ),
-    linear-gradient(180deg, with-alpha($neutral-100, 0.5) 0, transparent 26%);
+    linear-gradient(180deg, with-alpha($art-shade, 0.5) 0, transparent 26%);
 
   @include mobile {
     background:
       linear-gradient(180deg, transparent calc(100% - 5rem), $color-bg 100%),
       linear-gradient(
         180deg,
-        with-alpha($neutral-100, 0.3) 0,
-        with-alpha($neutral-100, 0.06) 14%,
-        with-alpha($neutral-100, 0.66) 30%,
-        with-alpha($neutral-100, 0.86) 50%,
-        with-alpha($neutral-100, 0.92) 100%
+        with-alpha($art-shade, 0.3) 0,
+        with-alpha($art-shade, 0.06) 14%,
+        with-alpha($art-shade, 0.66) 30%,
+        with-alpha($art-shade, 0.86) 50%,
+        with-alpha($art-shade, 0.92) 100%
       );
   }
 
@@ -224,7 +224,7 @@ $bar-h: $spacing-13;
     @include theme-scope(dark);
 
     button {
-      background: with-alpha($neutral-200, 0.78);
+      background: with-alpha($slate-surface, 0.78);
       backdrop-filter: blur(6px);
     }
   }
@@ -293,7 +293,7 @@ $bar-h: $spacing-13;
 
 .raceHeroName {
   margin: $spacing-3 0 0;
-  text-shadow: 0 2px 18px with-alpha($neutral-100, 0.65);
+  text-shadow: 0 2px 18px with-alpha($art-shade, 0.65);
   @include cinzel-3xl($color-text, $font-weight-bold, 1, 0.05em);
   font-size: clamp(2.75rem, 5.6vw, 5rem);
 }
@@ -388,7 +388,7 @@ $bar-h: $spacing-13;
 .raceHeroLead {
   max-width: 54ch;
   margin: $spacing-5 0 0;
-  text-shadow: 0 2px 18px with-alpha($neutral-100, 0.65);
+  text-shadow: 0 2px 18px with-alpha($art-shade, 0.65);
   @include main-md($color-text, $font-weight-regular, 1.6);
 
   // O "Ver mais": recolhido em 4 linhas (o `LINES` de useHeroLead); aberto,
@@ -407,7 +407,7 @@ $bar-h: $spacing-13;
 
   // A última linha some num degradê no lugar das reticências.
   &--clamped {
-    mask-image: linear-gradient(to bottom, $neutral-100 60%, transparent);
+    mask-image: linear-gradient(to bottom, $art-shade 60%, transparent);
   }
 }
 
@@ -518,15 +518,15 @@ $bar-h: $spacing-13;
   -webkit-mask-image: linear-gradient(
     180deg,
     transparent 0,
-    $neutral-100 12rem,
-    with-alpha($neutral-100, 0.7) 45%,
+    $art-shade 12rem,
+    with-alpha($art-shade, 0.7) 45%,
     transparent 92%
   );
   mask-image: linear-gradient(
     180deg,
     transparent 0,
-    $neutral-100 12rem,
-    with-alpha($neutral-100, 0.7) 45%,
+    $art-shade 12rem,
+    with-alpha($art-shade, 0.7) 45%,
     transparent 92%
   );
 
@@ -1264,7 +1264,7 @@ $bar-h: $spacing-13;
 
   h3 {
     margin: $spacing-2 0 0;
-    text-shadow: 0 2px 18px with-alpha($neutral-100, 0.65);
+    text-shadow: 0 2px 18px with-alpha($art-shade, 0.65);
     @include cinzel-3xl($color-text, $font-weight-bold, 1.02, 0.04em);
     font-size: clamp(2rem, 3.6vw, 2.75rem);
   }
@@ -1291,11 +1291,11 @@ $bar-h: $spacing-13;
       linear-gradient(180deg, transparent calc(100% - 2rem), $surface 100%),
       linear-gradient(
         90deg,
-        with-alpha($neutral-100, 0.9) 0,
-        with-alpha($neutral-100, 0.68) 40%,
-        with-alpha($neutral-100, 0.15) 78%
+        with-alpha($art-shade, 0.9) 0,
+        with-alpha($art-shade, 0.68) 40%,
+        with-alpha($art-shade, 0.15) 78%
       ),
-      linear-gradient(0deg, with-alpha($neutral-100, 0.55) 0, transparent 55%);
+      linear-gradient(0deg, with-alpha($art-shade, 0.55) 0, transparent 55%);
   }
 }
 
@@ -1327,7 +1327,7 @@ $bar-h: $spacing-13;
   padding: $spacing-1 $spacing-2;
   border: 1px solid $color-border-strong;
   border-radius: $radius-full;
-  background: with-alpha($neutral-200, 0.7);
+  background: with-alpha($slate-surface, 0.7);
   @include caption($color-text-muted, $font-weight-semibold, 1);
 
   .racePanelHead > &:first-of-type {
@@ -1358,8 +1358,8 @@ $bar-h: $spacing-13;
   height: 28rem;
   overflow: hidden;
   pointer-events: none;
-  -webkit-mask-image: linear-gradient(180deg, $neutral-100, transparent);
-  mask-image: linear-gradient(180deg, $neutral-100, transparent);
+  -webkit-mask-image: linear-gradient(180deg, $art-shade, transparent);
+  mask-image: linear-gradient(180deg, $art-shade, transparent);
 
   > span {
     inset: -3rem;
@@ -1847,11 +1847,11 @@ $bar-h: $spacing-13;
   width: $spacing-6;
   height: $spacing-6;
   transform: translate(-50%, -50%);
-  border: $spacing-1 * 0.5 solid $neutral-2000;
+  border: $spacing-1 * 0.5 solid $parchment-float;
   border-radius: $radius-full;
   box-shadow:
-    0 0 0 #{$spacing-1 * 0.5} with-alpha($neutral-100, 0.65),
-    0 0 0 9999px with-alpha($neutral-100, 0.12);
+    0 0 0 #{$spacing-1 * 0.5} with-alpha($art-shade, 0.65),
+    0 0 0 9999px with-alpha($art-shade, 0.12);
   pointer-events: none;
   transition:
     left 0.15s ease,
@@ -1862,7 +1862,7 @@ $bar-h: $spacing-13;
     position: absolute;
     inset: 40%;
     border-radius: $radius-full;
-    background: $gold-100;
+    background: $brass-100;
   }
 }
 
@@ -1932,7 +1932,7 @@ $bar-h: $spacing-13;
       background: linear-gradient(
         180deg,
         transparent 45%,
-        with-alpha($neutral-100, 0.9)
+        with-alpha($art-shade, 0.9)
       );
     }
   }
@@ -1943,8 +1943,8 @@ $bar-h: $spacing-13;
     &::before {
       background: linear-gradient(
         90deg,
-        with-alpha($neutral-100, 0.88),
-        with-alpha($neutral-100, 0.45) 50%,
+        with-alpha($art-shade, 0.88),
+        with-alpha($art-shade, 0.45) 50%,
         transparent 75%
       );
     }
@@ -1957,7 +1957,7 @@ $bar-h: $spacing-13;
       background: linear-gradient(
         180deg,
         transparent 25%,
-        with-alpha($neutral-100, 0.88) 60%
+        with-alpha($art-shade, 0.88) 60%
       );
     }
   }
@@ -1986,7 +1986,7 @@ $bar-h: $spacing-13;
   z-index: 2;
   padding: $spacing-1 * 0.5 $spacing-1 * 1.5;
   overflow: hidden;
-  background: with-alpha($neutral-100, 0.7);
+  background: with-alpha($art-shade, 0.7);
   white-space: nowrap;
   text-overflow: ellipsis;
   @include caption($color-text-muted, $font-weight-semibold, 1.2);

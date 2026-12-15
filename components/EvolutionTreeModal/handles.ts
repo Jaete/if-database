@@ -11,6 +11,7 @@ const EvolutionTreeModalHandles = [
   'toolbarBackButton',
   'toolbarAddButton',
   'edgeCanvas',
+  'treeLine',
   'treeNameInput',
   'saveButton',
   'canvas',

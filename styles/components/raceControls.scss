@@ -110,7 +110,7 @@
   // Sobre arte, que fica escura nos dois temas.
   &--art {
     @include theme-scope(dark);
-    background: with-alpha($neutral-200, 0.78);
+    background: with-alpha($slate-surface, 0.78);
     backdrop-filter: blur(6px);
   }
 }

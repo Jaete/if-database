@@ -28,7 +28,6 @@
 
 html {
   scroll-behavior: smooth;
-  @include noise-texture(0.025);
 }
 
 ::selection {

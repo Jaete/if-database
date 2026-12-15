@@ -391,12 +391,6 @@
 .clsSlot {
   @include slot-pip;
   background: $color-accent-line-2;
-  box-shadow: 0 0 calc(#{$spacing-1} * 1.5) with-alpha($color-accent-line, 0.45);
-
-  // Sobre o pergaminho o brilho vira sujeira: o contraste do dourado já basta.
-  @include light {
-    box-shadow: none;
-  }
 }
 
 .clsProgLegend {

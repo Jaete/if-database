@@ -97,12 +97,8 @@
   height: 100%;
   object-fit: cover;
   // Só o alfa conta na máscara: funde no fundo da página nos dois temas.
-  -webkit-mask-image: linear-gradient(
-    180deg,
-    $neutral-100 45%,
-    transparent 100%
-  );
-  mask-image: linear-gradient(180deg, $neutral-100 45%, transparent 100%);
+  -webkit-mask-image: linear-gradient(180deg, $art-shade 45%, transparent 100%);
+  mask-image: linear-gradient(180deg, $art-shade 45%, transparent 100%);
 }
 
 // Sem arte: o astrolábio com o glifo da escola, mais baixo.
@@ -186,9 +182,7 @@
   border-radius: $radius-md;
   background: linear-gradient(180deg, $surface-elevated, $surface-raised);
   border: 1px solid with-alpha($color-accent-line, 0.35);
-  box-shadow:
-    0 8px 24px rgba(#{$shadow-ink}, 0.5),
-    $glow-primary;
+  box-shadow: 0 8px 24px rgba(#{$shadow-ink}, 0.5);
   text-align: center;
 
   @include mobile {
@@ -215,7 +209,7 @@
 .spellDetailName {
   margin: 0;
   overflow-wrap: anywhere;
-  text-shadow: 0 1px 2px rgba($neutral-100, 0.85);
+  text-shadow: 0 1px 2px rgba($art-shade, 0.85);
   @include cinzel-3xl($color-text, $font-weight-bold, 1.15, 0.04em);
 
   @include light {

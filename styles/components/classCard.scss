@@ -95,12 +95,12 @@
 
 .pickArt {
   position: absolute;
-  inset: 0 0 auto;
-  height: 66%;
+  inset: 0;
   z-index: -1;
   overflow: hidden;
 
-  // O gradiente até a cor do corpo é o que faz o nome pousar sobre a imagem.
+  // Só um véu no topo, para as etiquetas; a fusão com as informações é feita
+  // pelo `::before` do `.pickInfo`, que sobe sobre a arte.
   &::after {
     content: '';
     position: absolute;
@@ -108,21 +108,12 @@
     background: linear-gradient(
       180deg,
       rgba(#{$shadow-ink}, 0.35) 0%,
-      transparent 22%,
-      transparent 40%,
-      with-alpha($surface, 0.8) 78%,
-      $surface 100%
+      transparent 22%
     );
   }
 
   &--empty {
-    background:
-      radial-gradient(
-        circle at 50% 42%,
-        with-alpha($color-accent-line, 0.1) 0%,
-        transparent 55%
-      ),
-      linear-gradient(180deg, $surface-raised, $surface);
+    background: linear-gradient(180deg, $surface-raised, $surface);
   }
 }
 
@@ -324,19 +315,55 @@
   min-height: $spacing-8;
 }
 
-// ── Cabeçalho ──────────────────────────────────────────────
+// ── Informações ────────────────────────────────────────────
 
-// Véu próprio: o nome fica legível sobre qualquer imagem, nos dois temas.
+// Bloco com o fundo do card. O `::before` sobe sobre a arte (bottom: 100%) e
+// vai de transparente até a MESMA superfície, então não há degrau, borda nem
+// filete onde a arte termina. Paradas em curva suave (inclinação zero nas
+// pontas) para não formar faixa. Âncora no topo do bloco: acompanha a altura
+// do texto sozinho. Sem posicionamento de z-index: o ::after do link do nome
+// (abaixo) precisa continuar cobrindo o card inteiro.
+.pickInfo {
+  position: relative;
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  // Num card de altura fixa o bloco encolhe e quem perde altura é o `.pickBody`.
+  min-height: 0;
+  background: $surface;
+  // Cobre a costura de 1px acima do bloco quando o card está escalado.
+  box-shadow: 0 -1px 0 $surface;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    // 1px de sobreposição no fundo opaco do bloco: evita costura de subpixel
+    // sob o scale() dos cards laterais.
+    bottom: calc(100% - 1px);
+    height: 10.625rem;
+    pointer-events: none;
+    background: linear-gradient(
+      to bottom,
+      with-alpha($surface, 0) 0%,
+      with-alpha($surface, 0.03) 10%,
+      with-alpha($surface, 0.1) 20%,
+      with-alpha($surface, 0.35) 40%,
+      with-alpha($surface, 0.65) 60%,
+      with-alpha($surface, 0.9) 80%,
+      with-alpha($surface, 0.97) 90%,
+      $surface 100%
+    );
+
+    // Arte escura sobre pergaminho: a fusão é mais longa.
+    @include light {
+      height: 11.875rem;
+    }
+  }
+}
+
 .pickHead {
-  padding: $spacing-10 $spacing-5 0;
-  margin-top: -$spacing-10;
-  background: linear-gradient(
-    180deg,
-    transparent 0,
-    with-alpha($surface, 0.7) 40%,
-    with-alpha($surface, 0.92) 75%,
-    $surface 100%
-  );
+  padding: 0 $spacing-5;
 }
 
 .pickUnique {
@@ -352,19 +379,11 @@
 .pickName {
   margin: 0;
   @include cinzel-2xl($color-text, $font-weight-bold, 1.15, 0.04em);
-  // `text-shadow`, e não `filter: drop-shadow`: um filtro tornaria o título o
-  // bloco de contenção do `::after` do link, que então cobriria só o nome.
-  text-shadow: 0 1px 2px rgba(#{$shadow-ink}, 0.5);
-
-  .pickCard--focused & {
-    @include gold-gradient-text;
-    // Sob o preenchimento transparente do gradiente, a sombra apareceria por
-    // dentro das letras.
-    text-shadow: none;
-  }
 }
 
-// O link cobre o card inteiro: o clique em qualquer ponto é do nome.
+// O link cobre o card inteiro: o clique em qualquer ponto é do nome. O
+// ancestral posicionado é o `.pickInfo`, então o véu sobe além dele (o
+// `overflow: hidden` do card corta o excesso).
 .pickNameLink {
   color: inherit;
   text-decoration: none;
@@ -373,7 +392,7 @@
   &::after {
     content: '';
     position: absolute;
-    inset: 0;
+    inset: -100vh 0 0;
     z-index: 1;
     border-radius: $radius-lg;
   }
@@ -385,7 +404,6 @@
   align-items: center;
   gap: $spacing-2;
   padding: $spacing-3 $spacing-5 0;
-  background: $surface;
   color: $color-accent-line-2;
   font-size: $spacing-2;
 
@@ -422,7 +440,6 @@
   flex-direction: column;
   gap: $spacing-3;
   padding: $spacing-3 $spacing-5 $spacing-5;
-  background: $surface;
   // Num card de altura fixa (desktop, celular, embed baixo) o corpo encolhe
   // depois do espaçador, e quem perde altura são os atributos — não o "Ver
   // tudo", que precisa continuar à vista para abrir o resto.

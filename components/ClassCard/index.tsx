@@ -228,90 +228,92 @@ const ClassCard = ({
 
       <div className={handles.pickSpacer} />
 
-      <div className={handles.pickHead}>
-        {choice && (
-          <span className={handles.pickChoiceTags}>
-            {isCurrent && <ChoiceTag kind="current">Atual</ChoiceTag>}
-            {isChosen && <ChoiceTag kind="chosen">Escolhida</ChoiceTag>}
-            {klass.isUnique && (
-              <ChoiceTag kind={takenBy ? 'blocked' : 'unique'}>
-                {takenBy ? `Única · ${takenBy}` : 'Classe única'}
-              </ChoiceTag>
-            )}
-          </span>
-        )}
-        {klass.isUnique && !choice && (
-          <span
-            className={handles.pickUnique}
-            title={
-              klass.takenBy
-                ? `Classe única, com ${klass.takenBy.name}`
-                : 'Classe única, sem dono no momento'
-            }
-          >
-            {klass.takenBy ? `única · ${klass.takenBy.name}` : 'única'}
-          </span>
-        )}
-        <h3 className={handles.pickName}>
-          <Link
-            href={`${basePath}/${klass.slug}`}
-            className={handles.pickNameLink}
-            prefetch={false}
-            onClick={onLinkClick}
-          >
-            {klass.name}
-          </Link>
-        </h3>
-        <ClassRoles roles={klass.roles} />
-      </div>
-
-      <div className={handles.pickClasp} aria-hidden="true">
-        ◆
-      </div>
-
-      <div className={handles.pickBody} ref={bodyRef}>
-        {klass.shortDescription && (
-          <p className={handles.pickDesc} title={klass.shortDescription}>
-            {klass.shortDescription}
-          </p>
-        )}
-        <div className={handles.pickStats}>
-          {renderGroup('Pontos de vida', hitPoints)}
-          {renderGroup('Proficiências', proficiencyRows)}
+      <div className={handles.pickInfo}>
+        <div className={handles.pickHead}>
+          {choice && (
+            <span className={handles.pickChoiceTags}>
+              {isCurrent && <ChoiceTag kind="current">Atual</ChoiceTag>}
+              {isChosen && <ChoiceTag kind="chosen">Escolhida</ChoiceTag>}
+              {klass.isUnique && (
+                <ChoiceTag kind={takenBy ? 'blocked' : 'unique'}>
+                  {takenBy ? `Única · ${takenBy}` : 'Classe única'}
+                </ChoiceTag>
+              )}
+            </span>
+          )}
+          {klass.isUnique && !choice && (
+            <span
+              className={handles.pickUnique}
+              title={
+                klass.takenBy
+                  ? `Classe única, com ${klass.takenBy.name}`
+                  : 'Classe única, sem dono no momento'
+              }
+            >
+              {klass.takenBy ? `única · ${klass.takenBy.name}` : 'única'}
+            </span>
+          )}
+          <h3 className={handles.pickName}>
+            <Link
+              href={`${basePath}/${klass.slug}`}
+              className={handles.pickNameLink}
+              prefetch={false}
+              onClick={onLinkClick}
+            >
+              {klass.name}
+            </Link>
+          </h3>
+          <ClassRoles roles={klass.roles} />
         </div>
-        {/* Presente em todo card que trunca, e só escondido fora de foco: se
+
+        <div className={handles.pickClasp} aria-hidden="true">
+          ◆
+        </div>
+
+        <div className={handles.pickBody} ref={bodyRef}>
+          {klass.shortDescription && (
+            <p className={handles.pickDesc} title={klass.shortDescription}>
+              {klass.shortDescription}
+            </p>
+          )}
+          <div className={handles.pickStats}>
+            {renderGroup('Pontos de vida', hitPoints)}
+            {renderGroup('Proficiências', proficiencyRows)}
+          </div>
+          {/* Presente em todo card que trunca, e só escondido fora de foco: se
             entrasse no DOM ao ganhar o foco, empurraria o card inteiro para
             cima no meio da animação. */}
-        {choice && (
-          <button
-            type="button"
-            className={handles.pickChoose}
-            tabIndex={focused ? undefined : -1}
-            aria-hidden={focused ? undefined : true}
-            disabled={!!takenBy || isCurrent}
-            onClick={() => choice.onPick(klass)}
-          >
-            {takenBy
-              ? 'Classe única já tomada'
-              : isCurrent
-                ? 'Classe atual'
-                : isChosen
-                  ? 'Escolhida · ver bandeja'
-                  : `Escolher ${klass.name}`}
-          </button>
-        )}
-        {(overflowing || open) && (
-          <button
-            type="button"
-            className={handles.pickMore}
-            tabIndex={focused ? undefined : -1}
-            aria-hidden={focused ? undefined : true}
-            aria-expanded={open}
-            onClick={toggle}
-          >
-            {open ? 'Ver menos' : 'Ver tudo'}
-          </button>
-        )}
+          {choice && (
+            <button
+              type="button"
+              className={handles.pickChoose}
+              tabIndex={focused ? undefined : -1}
+              aria-hidden={focused ? undefined : true}
+              disabled={!!takenBy || isCurrent}
+              onClick={() => choice.onPick(klass)}
+            >
+              {takenBy
+                ? 'Classe única já tomada'
+                : isCurrent
+                  ? 'Classe atual'
+                  : isChosen
+                    ? 'Escolhida · ver bandeja'
+                    : `Escolher ${klass.name}`}
+            </button>
+          )}
+          {(overflowing || open) && (
+            <button
+              type="button"
+              className={handles.pickMore}
+              tabIndex={focused ? undefined : -1}
+              aria-hidden={focused ? undefined : true}
+              aria-expanded={open}
+              onClick={toggle}
+            >
+              {open ? 'Ver menos' : 'Ver tudo'}
+            </button>
+          )}
+        </div>
       </div>
     </article>
   );

@@ -39,7 +39,6 @@
   &:hover {
     background-color: $surface-raised;
     border-color: with-alpha($color-accent-line, 0.35);
-    box-shadow: $glow-gold;
   }
 
   &:active {
@@ -108,7 +107,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   text-transform: uppercase;
-  text-shadow: 0 1px 2px rgba($neutral-100, 0.85);
+  text-shadow: 0 1px 2px rgba($art-shade, 0.85);
   transition: color 0.2s ease;
   @include cinzel-sm($color-text, $font-weight-bold, 1.5, 0.06em);
 
@@ -127,7 +126,7 @@
 
 .spellbookRowSchool {
   flex: none;
-  text-shadow: 0 1px 2px rgba($neutral-100, 0.85);
+  text-shadow: 0 1px 2px rgba($art-shade, 0.85);
   @include caption($color-text-muted, $font-weight-semibold);
 
   @include light {
@@ -152,14 +151,14 @@
   -webkit-mask-image: linear-gradient(
     90deg,
     transparent 0%,
-    rgba($neutral-100, 0.35) 30%,
-    $neutral-100 72%
+    rgba($art-shade, 0.35) 30%,
+    $art-shade 72%
   );
   mask-image: linear-gradient(
     90deg,
     transparent 0%,
-    rgba($neutral-100, 0.35) 30%,
-    $neutral-100 72%
+    rgba($art-shade, 0.35) 30%,
+    $art-shade 72%
   );
 
   @include mobile {

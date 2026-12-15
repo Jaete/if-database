@@ -17,7 +17,7 @@
 
   // A última linha some num degradê no lugar das reticências.
   &--clamped {
-    mask-image: linear-gradient(to bottom, $neutral-100 60%, transparent);
+    mask-image: linear-gradient(to bottom, $art-shade 60%, transparent);
   }
 }
 

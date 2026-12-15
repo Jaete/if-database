@@ -118,40 +118,44 @@ const ClassGridSkeleton = ({ compact = false, readOnly = false }: IProps) => {
           <span className={card.pickKind} />
         </div>
         <div className={card.pickSpacer} />
-        <div className={card.pickHead}>
-          <h3 className={card.pickName}>
-            <Skeleton>{GHOST_NAMES[index]}</Skeleton>
-          </h3>
-          <ul
-            className={`${roles.classRoles} ${applyModifiers(roles.classRoles, 'skeleton')}`}
-          >
-            <li
-              className={`${roles.classRole} ${applyModifiers(roles.classRole, 'primary')}`}
+        <div className={card.pickInfo}>
+          <div className={card.pickHead}>
+            <h3 className={card.pickName}>
+              <Skeleton>{GHOST_NAMES[index]}</Skeleton>
+            </h3>
+            <ul
+              className={`${roles.classRoles} ${applyModifiers(roles.classRoles, 'skeleton')}`}
             >
-              <span className={roles.classRoleIcon} />
-              <Skeleton>{primaryRole}</Skeleton>
-            </li>
-            <li className={roles.classRole}>
-              <Skeleton>{secondaryRole}</Skeleton>
-            </li>
-          </ul>
-        </div>
-        <div className={card.pickClasp}>◆</div>
-        <div className={card.pickBody}>
-          <p className={card.pickDesc}>
-            <Skeleton>{GHOST_DESC}</Skeleton>
-          </p>
-          <div className={card.pickStats}>
-            <section className={card.pickGroup}>
-              <h4 className={card.pickGroupTitle}>Pontos de vida</h4>
-              <dl className={card.pickRows}>{renderRows(GHOST_HIT_POINTS)}</dl>
-            </section>
-            <section className={card.pickGroup}>
-              <h4 className={card.pickGroupTitle}>Proficiências</h4>
-              <dl className={card.pickRows}>
-                {renderRows(GHOST_PROFICIENCIES)}
-              </dl>
-            </section>
+              <li
+                className={`${roles.classRole} ${applyModifiers(roles.classRole, 'primary')}`}
+              >
+                <span className={roles.classRoleIcon} />
+                <Skeleton>{primaryRole}</Skeleton>
+              </li>
+              <li className={roles.classRole}>
+                <Skeleton>{secondaryRole}</Skeleton>
+              </li>
+            </ul>
+          </div>
+          <div className={card.pickClasp}>◆</div>
+          <div className={card.pickBody}>
+            <p className={card.pickDesc}>
+              <Skeleton>{GHOST_DESC}</Skeleton>
+            </p>
+            <div className={card.pickStats}>
+              <section className={card.pickGroup}>
+                <h4 className={card.pickGroupTitle}>Pontos de vida</h4>
+                <dl className={card.pickRows}>
+                  {renderRows(GHOST_HIT_POINTS)}
+                </dl>
+              </section>
+              <section className={card.pickGroup}>
+                <h4 className={card.pickGroupTitle}>Proficiências</h4>
+                <dl className={card.pickRows}>
+                  {renderRows(GHOST_PROFICIENCIES)}
+                </dl>
+              </section>
+            </div>
           </div>
         </div>
       </div>

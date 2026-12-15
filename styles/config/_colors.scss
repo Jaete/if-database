@@ -1,138 +1,166 @@
 @use 'sass:color';
 
-$primary-100: #9c841c;
-$primary-200: #836e12;
-$primary-300: #685607;
-$primary-400: #463900;
-
-// Expanded gold palette for premium effects
-$gold-100: #d4a843;
-$gold-200: #c49a2c;
-$gold-300: #b8891a;
-$gold-400: #9c7410;
-$gold-500: #7a5a08;
-$gold-600: #5c4204;
-
-$neutral-100: #0a0a0a;
-$neutral-200: #151515;
-$neutral-300: #1e1e1e;
-$neutral-400: #2a2a2a;
-$neutral-500: #363636;
-$neutral-600: #424242;
-$neutral-700: #505050;
-$neutral-800: #606060;
-$neutral-900: #707070;
-$neutral-1000: #808080;
-$neutral-2000: #f5f5f5;
-$neutral-2100: #faf8f4;
-$neutral-2200: #f5f2ec;
-$neutral-2300: #f0ece4;
-$neutral-2400: #ebe6dc;
-$neutral-2500: #e6e0d4;
-$neutral-2600: #e1dacc;
-$neutral-2700: #dcd4c4;
-$neutral-2800: #d7cebc;
-$neutral-2900: #d2c8b4;
-
 $success: #4caf50;
 $info: #2196f3;
 $warning: #ff9800;
 $error: #f44336;
 
-// ── Theme maps ──────────────────────────────────────────────
-// Single source of truth for everything that changes between dark and light.
-// Each key becomes a `--color-<key>` custom property (see `theme-vars` in
-// _mixins.scss); the semantic Sass tokens below resolve to those properties.
-// Only primitives are referenced here — no new hex, except the two dark
-// surface literals that already existed as $surface-elevated / $surface-float.
+// ── New theme primitives (forum/portal palette) ─────────────
+// Promoted from styles/components/portal/_palette.scss and the forum's
+// css-base.css.
+// slate (dark surfaces)
+$slate-bg: #161d1d;
+$slate-surface: #1d2626;
+$slate-raised: #26322f;
+$slate-elevated: #2c3836;
+$slate-code: #121818;
+$slate-bar: #101616;
+$slate-line: #3b4741;
+$slate-ink: #172923; // text over brass fill
+// parchment (light surfaces)
+$parchment-bg: #efe3cd;
+$parchment-surface: #f8efde;
+$parchment-raised: #f2eadb;
+$parchment-elevated: #eee0cb;
+$parchment-float: #fbf6ec;
+$parchment-code: #f2e8d6;
+$parchment-line: #cfc1a8;
+$parchment-line-strong: #c5ad84;
+// ink (text)
+$ink-text-dark: #e9e1cf;
+$ink-muted-dark: #b9b09c;
+$ink-subtle-dark: #a59d8a;
+$ink-text-light: #292a25;
+$ink-muted-light: #514d42;
+$ink-subtle-light: #5e5548;
+// brass (dark accent) / rust (light accent)
+$brass-100: #e4bd83;
+$brass-200: #e5a78d;
+$brass-300: #a98557;
+$brass-400: #6e5b3b;
+$brass-500: #957e55;
+$rust-100: #794333;
+$rust-200: #6c3c2c;
+$rust-300: #ae8856;
+$rust-400: #896440;
+$rust-500: #8a744e;
+$focus-dark: #c87844;
+$focus-light: #9a5426;
+// states (new theme)
+$state-info-dark: #40a4f5;
+$state-success-dark: #55b559;
+$state-error-text-dark: #f57a70;
+$state-info-light: #1f5f99;
+$state-success-light: #2e6b3a;
+$state-warning-light: #7a4a00;
+$state-error-light: #9b2c21;
+$danger-dark: #f08a74;
+$danger-light: #a2311f;
+$ok-dark: #8fc79a;
+$ok-light: #2f6b3c;
+// seals: fixed in both themes
+$seal-read: #304d3d;
+$seal-new: #794333;
+$seal-lock: #294350;
+$seal-ox: #63372f;
+$seal-ink: #f2d6a1;
+$seal-edge: #ddbc7b;
+$art-shade: #111b15;
 
-// Light-mode "ink" for shadows: a dark sepia derived from the deepest gold, so
-// shadows on parchment are not blue-grey. ≈ rgb(59 44 6).
-$ink-light: color.mix($gold-600, $neutral-100, 60%);
+// Light-mode "ink" for shadows and overlay: sepia, as in the portal.
+$ink-light: #51351c;
 
 $theme-dark: (
   // surfaces (elevation ladder 0–4)
-  'bg': $neutral-100,
-  'surface': $neutral-200,
-  'surface-raised': $neutral-300,
-  'surface-elevated': #262626,
-  'surface-float': #2e2e2e,
-  'overlay': rgba($neutral-100, 0.6),
+  'bg': $slate-bg,
+  'surface': $slate-surface,
+  'surface-raised': $slate-raised,
+  'surface-elevated': $slate-elevated,
+  'surface-float': $slate-elevated,
+  'sunk': $slate-bg,
+  'code': $slate-code,
+  'overlay': rgba($slate-bg, 0.6),
   // text
-  'text': $neutral-2000,
-  'text-muted': color.mix($neutral-1000, $neutral-2000, 80%),
-  'text-subtle': $neutral-1000,
-  'text-on-accent': $neutral-100,
+  'text': $ink-text-dark,
+  'text-muted': $ink-muted-dark,
+  'text-subtle': $ink-subtle-dark,
+  'text-on-accent': $slate-ink,
   // borders
-  'border': $neutral-400,
-  'border-strong': $neutral-600,
-  'border-control': $neutral-900,
-  // gold
-  'accent': $gold-100,
-  'accent-hover': $gold-200,
-  'accent-line': $gold-100,
-  'accent-line-2': $gold-300,
-  'accent-fill': $primary-100,
-  'accent-tint': rgba($primary-100, 0.04),
-  'accent-tint-hover': rgba($primary-100, 0.08),
-  'focus': $primary-100,
+  'border': $slate-line,
+  'border-strong': $brass-400,
+  'border-control': $brass-500,
+  // accent (brass)
+  'accent': $brass-100,
+  'accent-hover': $brass-200,
+  'accent-line': $brass-300,
+  'accent-line-2': $brass-400,
+  'accent-fill': $brass-100,
+  'accent-tint': rgba($brass-100, 0.04),
+  'accent-tint-hover': rgba($brass-100, 0.08),
+  'focus': $focus-dark,
   // controls
-  'input-bg': $neutral-200,
-  'placeholder': color.mix($neutral-1000, $neutral-2000, 80%),
+  'input-bg': $slate-surface,
+  'placeholder': $ink-muted-dark,
   // states: text / background / border
-  'success': $success,
-  'success-bg': rgba($success, 0.12),
-  'success-border': rgba($success, 0.35),
+  'success': $state-success-dark,
+  'success-bg': rgba($state-success-dark, 0.12),
+  'success-border': rgba($state-success-dark, 0.35),
   'warning': $warning,
   'warning-bg': rgba($warning, 0.12),
   'warning-border': rgba($warning, 0.35),
-  'error': $error,
+  'error': $state-error-text-dark,
   'error-bg': rgba($error, 0.12),
   'error-border': rgba($error, 0.35),
-  'info': $info,
-  'info-bg': rgba($info, 0.12),
-  'info-border': rgba($info, 0.35),
+  'info': $state-info-dark,
+  'info-bg': rgba($state-info-dark, 0.12),
+  'info-border': rgba($state-info-dark, 0.35),
+  'danger': $danger-dark,
+  'ok': $ok-dark,
   // scrollbar
-  'scrollbar': $gold-400,
+  'scrollbar': $brass-400,
 );
 
 $theme-light: (
-  'bg': $neutral-2100,
-  'surface': $neutral-2200,
-  'surface-raised': $neutral-2300,
-  'surface-elevated': $neutral-2400,
-  'surface-float': $neutral-2100,
+  'bg': $parchment-bg,
+  'surface': $parchment-surface,
+  'surface-raised': $parchment-raised,
+  'surface-elevated': $parchment-elevated,
+  'surface-float': $parchment-float,
+  'sunk': $parchment-bg,
+  'code': $parchment-code,
   'overlay': rgba($ink-light, 0.35),
-  'text': $neutral-100,
-  'text-muted': $neutral-700,
-  'text-subtle': $neutral-800,
-  'text-on-accent': $neutral-2100,
-  'border': $neutral-2600,
-  'border-strong': $neutral-2900,
-  'border-control': $neutral-1000,
-  'accent': $gold-500,
-  'accent-hover': $gold-600,
-  'accent-line': $gold-400,
-  'accent-line-2': $gold-500,
-  'accent-fill': $gold-500,
-  'accent-tint': rgba($gold-400, 0.06),
-  'accent-tint-hover': rgba($gold-400, 0.12),
-  'focus': $gold-500,
-  'input-bg': $neutral-2100,
-  'placeholder': $neutral-700,
-  'success': color.mix($success, $neutral-100, 55%),
-  'success-bg': rgba($success, 0.1),
-  'success-border': rgba($success, 0.45),
-  'warning': color.mix($warning, $neutral-100, 50%),
-  'warning-bg': rgba($warning, 0.1),
-  'warning-border': rgba($warning, 0.45),
-  'error': color.mix($error, $neutral-100, 70%),
-  'error-bg': rgba($error, 0.08),
-  'error-border': rgba($error, 0.45),
-  'info': color.mix($info, $neutral-100, 62%),
-  'info-bg': rgba($info, 0.08),
-  'info-border': rgba($info, 0.45),
-  'scrollbar': $gold-500,
+  'text': $ink-text-light,
+  'text-muted': $ink-muted-light,
+  'text-subtle': $ink-subtle-light,
+  'text-on-accent': $parchment-surface,
+  'border': $parchment-line,
+  'border-strong': $parchment-line-strong,
+  'border-control': $rust-500,
+  'accent': $rust-100,
+  'accent-hover': $rust-200,
+  'accent-line': $rust-300,
+  'accent-line-2': $rust-400,
+  'accent-fill': $rust-100,
+  'accent-tint': rgba($rust-100, 0.06),
+  'accent-tint-hover': rgba($rust-100, 0.12),
+  'focus': $focus-light,
+  'input-bg': $parchment-surface,
+  'placeholder': $ink-muted-light,
+  'success': $state-success-light,
+  'success-bg': rgba($state-success-light, 0.1),
+  'success-border': rgba($state-success-light, 0.45),
+  'warning': $state-warning-light,
+  'warning-bg': rgba($state-warning-light, 0.1),
+  'warning-border': rgba($state-warning-light, 0.45),
+  'error': $state-error-light,
+  'error-bg': rgba($state-error-light, 0.08),
+  'error-border': rgba($state-error-light, 0.45),
+  'info': $state-info-light,
+  'info-bg': rgba($state-info-light, 0.08),
+  'info-border': rgba($state-info-light, 0.45),
+  'danger': $danger-light,
+  'ok': $ok-light,
+  'scrollbar': $rust-400,
 );
 
 // Semantic tokens: same names as ever, but the value is a custom property that
@@ -150,7 +178,6 @@ $accent-overlay: var(--color-accent-tint);
 $accent-overlay-hover: var(--color-accent-tint-hover);
 $glow-gold: var(--glow-accent);
 $glow-gold-strong: var(--glow-accent-strong);
-$glow-primary: var(--glow-accent);
 
 // page, text, borders
 $color-bg: var(--color-bg);
@@ -169,6 +196,12 @@ $color-accent-line: var(--color-accent-line); // hairlines, ◆, gold borders (u
 $color-accent-line-2: var(--color-accent-line-2); // 2nd gradient stop, spell-slot pips
 $color-accent-fill: var(--color-accent-fill); // small solid gold fill
 $color-focus: var(--color-focus);
+
+// new (skin v3)
+$color-sunk: var(--color-sunk); // quote / sunken block background
+$color-code: var(--color-code); // code background
+$color-danger: var(--color-danger); // destructive action text
+$color-ok: var(--color-ok); // success text (>= 4.5:1 on elevated)
 
 // controls
 $color-input-bg: var(--color-input-bg);
@@ -195,26 +228,21 @@ $accent-gradient: var(--accent-gradient);
 $accent-fill-gradient: var(--accent-fill-gradient);
 $accent-fill-gradient-hover: var(--accent-fill-gradient-hover);
 
-// Static (do NOT change with the theme). DEPRECATED: a `light` override that
-// only swaps a token for its -inverse is redundant now — delete it.
-$color-bg-inverse: $neutral-2100;
-$color-text-inverse: $neutral-100;
-$color-text-muted-inverse: $neutral-700;
-$color-border-inverse: $neutral-2600;
-
 // Semantic — spell schools (grimoire). Accent only: the row's side bar, the
 // school glyph and the haze behind the placeholder — never text or fills.
 // `adivinhacao` has a darker light-mode variant below.
-$school-abjuracao: $info;
-$school-adivinhacao: $neutral-2900;
-$school-adivinhacao-light: $neutral-800;
-$school-conjuracao: $warning;
-$school-encantamento: color.mix($error, $neutral-2000, 55%);
-$school-evocacao: $error;
-$school-ilusao: color.mix($info, $error, 50%);
-$school-necromancia: color.mix($success, $neutral-500, 50%);
-$school-transmutacao: $success;
-$school-outra: $neutral-1000;
+// Pinned to the hex they had before the theme change (they used to derive from
+// $info/$error/$success/$neutral-*): schools look the same in both themes.
+$school-abjuracao: #2196f3;
+$school-adivinhacao: #d2c8b4;
+$school-adivinhacao-light: #606060;
+$school-conjuracao: #ff9800;
+$school-encantamento: #f4938c;
+$school-evocacao: #f44336;
+$school-ilusao: #8b6d95;
+$school-necromancia: #417343;
+$school-transmutacao: #4caf50;
+$school-outra: #808080;
 $school-colors: (
   'abjuracao': $school-abjuracao,
   'adivinhacao': $school-adivinhacao,

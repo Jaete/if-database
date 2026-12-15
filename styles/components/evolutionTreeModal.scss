@@ -394,3 +394,10 @@
     pointer-events: none;
   }
 }
+
+.treeLine {
+  fill: none;
+  stroke: $color-accent-line;
+  stroke-width: 2;
+  opacity: 0.6;
+}

@@ -20,10 +20,11 @@ $spacing-18: 4.5rem;
 $spacing-19: 4.75rem;
 $spacing-20: 5rem;
 
-$radius-sm: 0.25rem;
-$radius-md: 0.5rem;
-$radius-lg: 0.75rem;
-$radius-xl: 1rem;
+// Forum radii: 2 / 4 / 6 / 6 px.
+$radius-sm: 2px;
+$radius-md: 4px;
+$radius-lg: 6px;
+$radius-xl: 6px;
 $radius-full: 9999px;
 
 // Largura da régua de seções (components/SectionRail). Fica aqui porque

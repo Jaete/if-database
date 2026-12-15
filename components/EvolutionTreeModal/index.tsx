@@ -213,10 +213,7 @@ const EvolutionTreeModal = ({ isOpen, onClose, monsters }: IProps) => {
                     <path
                       key={`line-${node.id}`}
                       d={`M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}`}
-                      fill="none"
-                      stroke="#9c841c"
-                      strokeWidth="2"
-                      opacity="0.6"
+                      className={handles.treeLine}
                     />
                   );
                 })}

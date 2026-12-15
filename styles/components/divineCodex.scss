@@ -572,12 +572,7 @@
   width: $spacing-2;
   height: $spacing-2;
   background: $color-accent-line-2;
-  box-shadow: 0 0 6px with-alpha($color-accent-line, 0.45);
   transform: rotate(45deg);
-
-  @include light {
-    box-shadow: none;
-  }
 }
 
 // ── Prévia lateral ───────────────────────────────────────────────────────────

@@ -12,6 +12,7 @@ const ClassCardHandles = [
   'pickPlayersCount',
   'pickEdit',
   'pickSpacer',
+  'pickInfo',
   'pickHead',
   'pickUnique',
   'pickName',

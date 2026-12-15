@@ -108,11 +108,6 @@ $radiance: with-alpha($color-accent-line, 0.28);
     transform: translateX(100%);
   }
 }
-@keyframes luCtaPulse {
-  50% {
-    box-shadow: $glow-gold;
-  }
-}
 @keyframes luTumble {
   0% {
     transform: translateY(-2rem) rotateX(-40deg) rotateY(30deg) rotateZ(0);
@@ -1344,7 +1339,6 @@ $radiance: with-alpha($color-accent-line, 0.28);
     // (`abilityCard`): o card já tinha o gradiente, faltava o brilho.
     &:hover {
       border-color: $color-accent-line;
-      box-shadow: $glow-gold;
     }
   }
   &[aria-pressed='true'] {
@@ -1993,7 +1987,7 @@ $radiance: with-alpha($color-accent-line, 0.28);
       background: linear-gradient(
         90deg,
         $success,
-        color-mix(in srgb, #{$success} 60%, #{$neutral-2000})
+        color-mix(in srgb, #{$success} 60%, #{$parchment-float})
       );
       transform-origin: left;
       animation: luGrow 0.9s ease-out both;
