@@ -186,7 +186,11 @@ const Spotlight = ({ block, forumOrigin }: IProps) => {
                 {!posts && (
                   <>
                     {' '}
-                    <a href={forumOrigin || '/'} target="_top" rel="noopener">
+                    <a
+                      href={`${forumOrigin}/forum`}
+                      target="_top"
+                      rel="noopener"
+                    >
                       Ver no fórum
                     </a>
                   </>

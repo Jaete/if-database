@@ -112,7 +112,7 @@ const Header = ({
         <p className={handles.portalHeaderCrumb}>
           <a
             className={handles.portalHeaderCrumbLink}
-            href={forum('/')}
+            href={forum('/forum')}
             target="_top"
           >
             Isekai Fantasy RPG
