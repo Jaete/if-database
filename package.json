@@ -19,6 +19,7 @@
     "seed:monsters": "npx tsx ./scripts/seedMonsters.ts",
     "portal:seed": "npx tsx ./scripts/seedPortal.ts",
     "portal:migrate": "npx tsx ./scripts/migratePortal.ts",
+    "portal:provisional": "npx tsx ./scripts/portalProvisional.ts",
     "test:portal:db": "npx tsx __tests__/portal.db.test.ts",
     "seed:admin": "npx tsx ./scripts/seedAdmin.ts",
     "backfill:provider": "npx tsx ./scripts/backfillUserProvider.ts",
