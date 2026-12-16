@@ -15,7 +15,7 @@
   border: 1px solid $portal-map-border;
   border-radius: 0;
   background: $portal-map-bg var(--portal-map) center / cover;
-  padding: 15px 22px;
+  padding: 26px 34px;
   overflow: hidden;
   clip-path: polygon(
     var(--cut) 0,
@@ -96,7 +96,7 @@
 .portalMapList {
   padding: 0;
   list-style: none;
-  margin: 8px 0;
+  margin: 14px 0 22px;
   font-size: 0.85rem;
 }
 
@@ -110,21 +110,38 @@
   }
 }
 
+// Call to action: a filled oxblood button with a brass hairline. Fixed colours
+// in both themes (like the wax seal), so it reads the same on the parchment
+// and on the dark map.
 .portalMapLink {
-  padding: 0;
-  border: 0;
-  background: none;
   display: inline-flex;
   gap: 8px;
   align-items: center;
-  color: $portal-rust;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  font-size: 0.84rem;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 1px solid $portal-brass;
+  border-radius: 2px;
+  background: $portal-oxblood;
+  color: $portal-heading-text;
+  font-size: 14px;
   font-weight: 700;
+  line-height: 1.2;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
 
-  @include dark {
-    color: $portal-map-accent-dark;
+  &::after {
+    content: '→';
+    flex: none;
+  }
+
+  &:hover {
+    background: $portal-rust;
+  }
+
+  &:active {
+    transform: translateY(1px);
   }
 }
 
