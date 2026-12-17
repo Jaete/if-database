@@ -7,6 +7,7 @@ import type { IPortalContent } from '@/db/portal/portal';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { usePortal } from './usePortal';
 import { useForumSession } from './useForumSession';
+import { usePortalGo } from './usePortalGo';
 import { bannerBlock } from '@/lib/portalView';
 
 import { PortalSessionContext } from './forumSession';
@@ -41,6 +42,10 @@ const Portal = ({ content, forumOrigin, previewLabel }: IProps) => {
   } = usePortal(content);
   const session = useForumSession(forumOrigin);
   const { simple } = session;
+  const onGo = usePortalGo(
+    session.bridged && session.viewer?.loggedIn === true,
+    session.go
+  );
 
   // The Guide moves into the banner only when it opens the page alone.
   const banner = bannerBlock(content);
@@ -63,6 +68,7 @@ const Portal = ({ content, forumOrigin, previewLabel }: IProps) => {
         id="inicio"
         className={`${handles.portal}${simple ? ` ${handles.portal}--simple` : ''}`}
         style={artVars}
+        onClick={onGo}
       >
         {previewLabel && (
           <p role="status" className={handles.portalPreview}>

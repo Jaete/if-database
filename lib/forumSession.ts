@@ -17,8 +17,43 @@ export interface IForumState {
   simple: boolean;
 }
 
+// `go`: open a page of the app in the top window, carrying the forum login
+// (the forum page trades the viewer for a ticket and does the navigation).
 export type PortalMessage =
-  { type: 'hello' } | { type: 'simple'; on: boolean } | { type: 'logout' };
+  | { type: 'hello' }
+  | { type: 'simple'; on: boolean }
+  | { type: 'logout' }
+  | { type: 'go'; path: string };
+
+const GO_PATH_MAX = 300;
+
+/**
+ * A path the forum page may relay to the app: one leading slash, no `//`, no
+ * backslash, no control characters, short, and never the SSO routes themselves.
+ * The forum page applies the same rule again on its side.
+ */
+export function isRelayablePath(path: string): boolean {
+  if (path.length > GO_PATH_MAX) return false;
+  if (!path.startsWith('/') || path.startsWith('//')) return false;
+  if (path.includes('\\') || /[\u0000-\u001f\u007f]/.test(path)) return false;
+  return !path.startsWith('/api/auth/forum/');
+}
+
+/**
+ * The relayable path of `href` when it points at a page of the app (same
+ * origin as `appOrigin`); null for anything else, so it is left alone.
+ */
+export function appLinkPath(href: string, appOrigin: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(href, appOrigin);
+  } catch {
+    return null;
+  }
+  if (url.origin !== appOrigin) return null;
+  const path = url.pathname + url.search + url.hash;
+  return isRelayablePath(path) ? path : null;
+}
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);

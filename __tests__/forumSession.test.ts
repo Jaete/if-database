@@ -2,7 +2,11 @@
  * Mensagens do fórum para o portal e atalhos que exigem login. Roda com `npm run test:portal`.
  */
 import assert from 'node:assert/strict';
-import { parseForumState } from '../lib/forumSession';
+import {
+  appLinkPath,
+  isRelayablePath,
+  parseForumState,
+} from '../lib/forumSession';
 import { visibleShortcuts } from '../lib/portalFeeds';
 
 let failed = 0;
@@ -85,6 +89,38 @@ test('visibleShortcuts: "mine" só para quem está logado', () => {
     'unanswered',
   ]);
   assert.deepEqual(visibleShortcuts(['mine'], null), []);
+});
+
+test('isRelayablePath: aceita caminhos do app, recusa o resto', () => {
+  assert.equal(isRelayablePath('/monsters'), true);
+  assert.equal(isRelayablePath('/classes?x=1#a'), true);
+  for (const bad of [
+    '//evil.com',
+    'https://evil.com',
+    'monsters',
+    '/api/auth/forum/callback',
+    '/\\evil',
+    '\\evil',
+    '/a\nb',
+    '/' + 'a'.repeat(300),
+  ]) {
+    assert.equal(isRelayablePath(bad), false, bad);
+  }
+  assert.equal(isRelayablePath('/' + 'a'.repeat(299)), true);
+});
+
+test('appLinkPath: só links da origem do app', () => {
+  const app = 'https://app.test';
+  assert.equal(
+    appLinkPath('https://app.test/monsters?q=1#x', app),
+    '/monsters?q=1#x'
+  );
+  assert.equal(appLinkPath('/aventuras', app), '/aventuras');
+  assert.equal(appLinkPath('https://evil.test/monsters', app), null);
+  assert.equal(appLinkPath('https://app.test.evil.com/x', app), null);
+  assert.equal(appLinkPath('https://app.test/api/auth/forum/x', app), null);
+  assert.equal(appLinkPath('//evil.test/x', app), null);
+  assert.equal(appLinkPath('javascript:alert(1)', app), null);
 });
 
 if (failed > 0) {

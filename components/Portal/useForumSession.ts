@@ -73,5 +73,6 @@ export function useForumSession(forumOrigin: string) {
       post({ type: 'simple', on });
     },
     logout: () => post({ type: 'logout' }),
+    go: (path: string) => post({ type: 'go', path }),
   };
 }
