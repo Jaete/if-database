@@ -1,7 +1,7 @@
 import type { IPublicPlayer } from '@/db/players/publicFields';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import { formatModifier } from '@/lib/stats';
-import Portrait from '../Portrait';
+import Portrait from '@/components/Portrait';
 import { DASH, formatMeters } from '../sheetData';
 import HeaderHandles from './handles';
 import { useEditing } from '../EditingContext';

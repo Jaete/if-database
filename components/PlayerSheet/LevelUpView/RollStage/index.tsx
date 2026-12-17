@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { D10Icon, LockIcon } from '../../../Icons';
-import LevelUpButton from '../../LevelUpButton';
+import LevelUpButton from '@/components/LevelUpButton';
 import LevelUpViewHandles from '../handles';
 import { useDialogFocus } from '../useDialogFocus';
 

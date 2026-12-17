@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { ClassSigilIcon } from '../../Icons';
-import LevelUpButton from '../LevelUpButton';
+import LevelUpButton from '@/components/LevelUpButton';
 import { useLevelUp } from '../LevelUpContext';
 import SoundButton from '../SoundButton';
 import LevelUpRiteHandles from './handles';

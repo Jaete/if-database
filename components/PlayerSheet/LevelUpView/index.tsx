@@ -5,7 +5,7 @@ import { useCssHandles } from '@/hooks/useCssHandles';
 import { sheetSounds } from '@/lib/sheetSounds';
 import { catalogItemNoun } from '@/lib/catalogPicks';
 import { ClassSigilIcon, CheckIcon } from '../../Icons';
-import LevelUpButton from '../LevelUpButton';
+import LevelUpButton from '@/components/LevelUpButton';
 import LevelUpPill from '../LevelUpPill';
 import { useLevelUp } from '../LevelUpContext';
 import SoundButton from '../SoundButton';

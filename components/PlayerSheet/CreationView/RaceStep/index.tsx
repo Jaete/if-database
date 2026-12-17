@@ -5,7 +5,7 @@ import { sheetSounds } from '@/lib/sheetSounds';
 import { ATTRIBUTE_LABELS } from '@/lib/levelUp';
 import type { AttributeKey } from '@/lib/stats';
 import { useCatalogRequest } from '../../CatalogLayerContext';
-import LevelUpButton from '../../LevelUpButton';
+import LevelUpButton from '@/components/LevelUpButton';
 import LevelUpDetail from '../../LevelUpDetail';
 import LevelUpPill from '../../LevelUpPill';
 import LevelUpViewHandles from '../../LevelUpView/handles';

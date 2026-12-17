@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Image from 'next/image';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
-import { LevelUpIcon, PortraitPlaceholderIcon } from '../../Icons';
+import { LevelUpIcon, PortraitPlaceholderIcon } from '../Icons';
 import { isImageUrl } from '@/lib/imageUrl';
 import PortraitHandles from './handles';
 

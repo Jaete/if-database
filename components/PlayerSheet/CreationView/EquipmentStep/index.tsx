@@ -5,7 +5,7 @@ import { useCssHandles } from '@/hooks/useCssHandles';
 import { sheetSounds } from '@/lib/sheetSounds';
 import { parseGilFormula } from '@/lib/creation';
 import { LockIcon } from '../../../Icons';
-import LevelUpButton from '../../LevelUpButton';
+import LevelUpButton from '@/components/LevelUpButton';
 import LevelUpDetail from '../../LevelUpDetail';
 import LevelUpViewHandles from '../../LevelUpView/handles';
 import CreationViewHandles from '../handles';

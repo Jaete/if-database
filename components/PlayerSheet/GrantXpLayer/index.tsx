@@ -2,22 +2,19 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useCssHandles } from '@/hooks/useCssHandles';
-import {
-  XP_CATEGORIES,
-  XP_PRESETS,
-  creatureXp,
-  formatXp,
-  raidXp,
-  tournamentXp,
-  xpProgress,
-  xpToNext,
-} from '@/lib/xp';
+import { XP_CATEGORIES, formatXp, xpProgress, xpToNext } from '@/lib/xp';
 import { sheetSounds } from '@/lib/sheetSounds';
-import { ArrowLeftIcon, CloseIcon, PlusIcon } from '../../Icons';
-import LevelUpButton from '../LevelUpButton';
+import { ArrowLeftIcon } from '../../Icons';
+import XpFreeValue from '../../XpFreeValue';
+import XpLines from '../../XpLines';
+import XpSegs from '../../XpSegs';
+import XpSources from '../../XpSources';
+import type { IXpSourceLine } from '../../XpSources';
+import LevelUpButton from '@/components/LevelUpButton';
 import { useLevelUp } from '../LevelUpContext';
 import GrantXpLayerHandles from './handles';
 import '@/styles/components/levelUp.scss';
+import '@/styles/components/xpReceipt.scss';
 
 interface ILine {
   line: string;
@@ -37,19 +34,12 @@ const GrantXpLayer = () => {
     useLevelUp();
   const name = String(player.name);
 
-  const [cat, setCat] = useState(
-    grantPrefill?.reversalOf ? 'correcao' : 'missoes'
-  );
   const [lines, setLines] = useState<ILine[]>(
     grantPrefill?.lines?.map((l) => ({ line: l.line, value: l.value })) ?? []
   );
-  const [free, setFree] = useState('');
   const [reason, setReason] = useState(grantPrefill?.reason ?? '');
   const [touched, setTouched] = useState(!!grantPrefill?.reason);
   const [confirming, setConfirming] = useState(false);
-  const [cre, setCre] = useState({ lvl: Math.max(1, progress.level), qty: 1 });
-  const [raid, setRaid] = useState({ n: 4, days: 0 });
-  const [tour, setTour] = useState({ r: 1, win: false });
   const rootRef = useRef<HTMLDivElement>(null);
 
   const total = lines.reduce((sum, l) => sum + l.value, 0);
@@ -73,221 +63,14 @@ const GrantXpLayer = () => {
     return () => document.removeEventListener('keydown', onKey);
   }, [confirming, close]);
 
-  const add = (line: string, value: number) => {
+  const add = (line: string, value: number) =>
     setLines((prev) => [...prev, { line, value }]);
-    sheetSounds.play('coinsUi');
-  };
 
-  const stepper = (
-    value: number,
-    min: number,
-    max: number,
-    set: (n: number) => void,
-    label: string
-  ) => (
-    <span className={handles.luGrantStep}>
-      <button
-        type="button"
-        disabled={value <= min}
-        aria-label={`Diminuir ${label}`}
-        onClick={() => set(value - 1)}
-      >
-        −
-      </button>
-      <output>{value}</output>
-      <button
-        type="button"
-        disabled={value >= max}
-        aria-label={`Aumentar ${label}`}
-        onClick={() => set(value + 1)}
-      >
-        +
-      </button>
-    </span>
-  );
-
-  const sourcePane = () => {
-    const presets = XP_PRESETS[cat];
-    if (presets) {
-      return (
-        <>
-          <div className={handles.luGrantGrid}>
-            {presets.map((p, i) => (
-              <button
-                key={i}
-                type="button"
-                className={`${handles.luGrantSrc}${p.big ? ` ${handles.luGrantSrc}--rank` : ''}`}
-                onClick={() => add(p.line, p.value)}
-              >
-                <span>{p.kind}</span>
-                <b>{p.big ?? p.name}</b>
-                <em>+{formatXp(p.value)}</em>
-                <i aria-hidden="true">+</i>
-              </button>
-            ))}
-          </div>
-          {cat === 'exploracao' && (
-            <p className={handles.luGrantFormula}>
-              Ruínas somam as criaturas à parte: use a aba Criaturas.
-            </p>
-          )}
-          {cat === 'eventos' && (
-            <div className={handles.luGrantCalc}>
-              <h3>Torneio</h3>
-              <div className={handles.luGrantRow}>
-                <label className={handles.luGrantLabel}>
-                  <span>Rodadas vencidas</span>
-                  {stepper(
-                    tour.r,
-                    0,
-                    30,
-                    (r) => setTour({ ...tour, r }),
-                    'rodadas'
-                  )}
-                </label>
-                <label className={handles.luGrantCheck}>
-                  <input
-                    type="checkbox"
-                    checked={tour.win}
-                    onChange={(e) =>
-                      setTour({ ...tour, win: e.target.checked })
-                    }
-                  />
-                  Campeão (+1.000)
-                </label>
-              </div>
-              <div className={handles.luGrantFormula}>
-                250 × {tour.r}
-                {tour.win ? ' + 1.000' : ''} ={' '}
-                <b>{formatXp(tournamentXp(tour.r, tour.win))}</b>
-              </div>
-              <div>
-                <LevelUpButton
-                  disabled={tournamentXp(tour.r, tour.win) === 0}
-                  onClick={() =>
-                    add(
-                      `Torneio: ${tour.r} rodadas${tour.win ? ', campeão' : ''}`,
-                      tournamentXp(tour.r, tour.win)
-                    )
-                  }
-                >
-                  <PlusIcon width={14} height={14} />
-                  Somar {formatXp(tournamentXp(tour.r, tour.win))} XP
-                </LevelUpButton>
-              </div>
-            </div>
-          )}
-        </>
-      );
-    }
-    if (cat === 'criaturas') {
-      const each = creatureXp(cre.lvl, level);
-      const diff = cre.lvl - level;
-      return (
-        <div className={handles.luGrantCalc}>
-          <h3>Calculadora de criaturas</h3>
-          <div className={handles.luGrantRow}>
-            <label className={handles.luGrantLabel}>
-              <span>Nível da criatura</span>
-              {stepper(
-                cre.lvl,
-                1,
-                30,
-                (lvl) => setCre({ ...cre, lvl }),
-                'nível da criatura'
-              )}
-            </label>
-            <label className={handles.luGrantLabel}>
-              <span>Quantidade</span>
-              {stepper(
-                cre.qty,
-                1,
-                20,
-                (qty) => setCre({ ...cre, qty }),
-                'quantidade'
-              )}
-            </label>
-          </div>
-          <div className={handles.luGrantFormula}>
-            200 {diff >= 0 ? '+' : '−'} 50 × {Math.abs(diff)} (nível {cre.lvl}{' '}
-            contra {name} {level}) = <b>{formatXp(each)}</b>
-            {each === 20 ? ' (mínimo)' : ''} × {cre.qty} ={' '}
-            <b>{formatXp(each * cre.qty)}</b>
-          </div>
-          <div>
-            <LevelUpButton
-              onClick={() =>
-                add(
-                  `${cre.qty > 1 ? `${cre.qty} criaturas` : 'Criatura'} nv ${cre.lvl}`,
-                  each * cre.qty
-                )
-              }
-            >
-              <PlusIcon width={14} height={14} />
-              Somar {formatXp(each * cre.qty)} XP
-            </LevelUpButton>
-          </div>
-        </div>
-      );
-    }
-    if (cat === 'raide') {
-      const value = raidXp(raid.n, raid.days);
-      return (
-        <div className={handles.luGrantCalc}>
-          <h3>Raide</h3>
-          <div className={handles.luGrantRow}>
-            <label className={handles.luGrantLabel}>
-              <span>Participantes</span>
-              {stepper(
-                raid.n,
-                1,
-                30,
-                (n) => setRaid({ ...raid, n }),
-                'participantes'
-              )}
-            </label>
-            <label className={handles.luGrantLabel}>
-              <span>Dias no jogo</span>
-              {stepper(
-                raid.days,
-                0,
-                30,
-                (days) => setRaid({ ...raid, days }),
-                'dias'
-              )}
-            </label>
-          </div>
-          <div className={handles.luGrantFormula}>
-            5.000 ÷ {raid.n} + 500 × {raid.days} = <b>{formatXp(value)}</b>
-          </div>
-          <div>
-            <LevelUpButton
-              onClick={() =>
-                add(
-                  `Raide (${raid.n} participantes, ${raid.days} ${raid.days === 1 ? 'dia' : 'dias'})`,
-                  value
-                )
-              }
-            >
-              <PlusIcon width={14} height={14} />
-              Somar {formatXp(value)} XP
-            </LevelUpButton>
-          </div>
-        </div>
-      );
-    }
-    // Correção: estornar uma concessão ou lançar valor livre negativo.
-    return (
-      <div className={handles.luGrantCalc}>
-        <h3>Correção</h3>
-        <p className={handles.luGrantFormula}>
-          Corrige sem apagar o histórico. Use o valor livre com sinal negativo,
-          por exemplo <b>−250</b>, ou estorne uma concessão no diário.{' '}
-          <b>O nível nunca cai:</b> se a XP passar de zero para baixo, a barra
-          fica negativa até as próximas concessões compensarem.
-        </p>
-      </div>
-    );
+  const target = {
+    id: 'player',
+    name,
+    level,
+    xp: progress.pool,
   };
 
   if (confirming) {
@@ -390,46 +173,6 @@ const GrantXpLayer = () => {
     );
   }
 
-  // Prévia da barra: um segmento por nível coberto.
-  const segN = Math.max(1, ups + 1);
-  const segs: React.ReactNode[] = [];
-  if (after.into < 0) {
-    const cap = xpToNext(progress.earned) ?? 1;
-    segs.push(
-      <span
-        key="neg"
-        className={`${handles.luGrantSegs}--neg`}
-        style={{ flex: 1 }}
-      >
-        <i style={{ width: `${Math.min(1, -after.into / cap) * 100}%` }} />
-      </span>
-    );
-  } else {
-    for (let i = 0; i < segN; i += 1) {
-      const cap = xpToNext(progress.earned + i) ?? Math.max(1, after.into);
-      const from = i === 0 ? progress.into : 0;
-      const to = i === segN - 1 ? after.into : cap;
-      segs.push(
-        <span
-          key={i}
-          className={i > 0 ? `${handles.luGrantSegs}--up` : undefined}
-          style={{ flex: segN > 3 ? 1 : cap }}
-        >
-          <i
-            data-was
-            style={{ width: `${(Math.max(0, from) / cap) * 100}%` }}
-          />
-          <i
-            style={{
-              left: `${(Math.max(0, from) / cap) * 100}%`,
-              width: `${(Math.max(0, to - Math.max(0, from)) / cap) * 100}%`,
-            }}
-          />
-        </span>
-      );
-    }
-  }
-
   const needNow = xpToNext(progress.earned);
   return (
     <div
@@ -462,84 +205,38 @@ const GrantXpLayer = () => {
               Toque numa fonte para somar ao recibo. Dá para juntar várias, por
               exemplo uma missão e o chefe que caiu nela.
             </p>
-            <div
-              className={handles.luGrantCats}
-              role="tablist"
-              aria-label="Fontes"
-            >
-              {XP_CATEGORIES.map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  role="tab"
-                  aria-selected={cat === key}
-                  onClick={() => {
-                    setCat(key);
-                    sheetSounds.play('pageTurn');
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            {sourcePane()}
+            <XpSources
+              targets={[target]}
+              categories={XP_CATEGORIES}
+              initialCategory={
+                grantPrefill?.reversalOf ? 'correcao' : 'missoes'
+              }
+              withTournament
+              onAdd={(l: IXpSourceLine) => add(l.line, l.value)}
+              onSound={(sound) => sheetSounds.play(sound)}
+            />
           </div>
           <aside className={handles.luGrantReceipt} aria-label="Recibo">
             <div className={handles.luGrantReceiptIn}>
               <h3>Recibo</h3>
-              <ul className={handles.luGrantLines}>
-                {lines.length ? (
-                  lines.map((l, i) => (
-                    <li key={i}>
-                      <span>{l.line}</span>
-                      <b
-                        className={
-                          l.value < 0
-                            ? `${handles.luGrantLines}--neg`
-                            : undefined
-                        }
-                      >
-                        {signed(l.value)}
-                      </b>
-                      <button
-                        type="button"
-                        aria-label={`Remover ${l.line}`}
-                        onClick={() => {
-                          setLines((prev) => prev.filter((_, at) => at !== i));
-                          sheetSounds.play('crumple');
-                        }}
-                      >
-                        <CloseIcon width={13} height={13} />
-                      </button>
-                    </li>
-                  ))
-                ) : (
-                  <li data-empty>Nenhuma fonte ainda.</li>
-                )}
-              </ul>
-              <label className={handles.luGrantLabel}>
-                <span>Valor livre</span>
-                <span className={handles.luGrantFree}>
-                  <input
-                    className={handles.luGrantField}
-                    type="number"
-                    inputMode="numeric"
-                    placeholder="0"
-                    value={free}
-                    onChange={(e) => setFree(e.target.value)}
-                  />
-                  <LevelUpButton
-                    onClick={() => {
-                      const v = parseInt(free, 10);
-                      if (!v) return;
-                      add(v < 0 ? 'Correção' : 'Valor livre', v);
-                      setFree('');
-                    }}
-                  >
-                    Somar
-                  </LevelUpButton>
-                </span>
-              </label>
+              <XpLines
+                items={lines.map((l) => ({
+                  label: l.line,
+                  amount: signed(l.value),
+                  negative: l.value < 0,
+                }))}
+                emptyText="Nenhuma fonte ainda."
+                onRemove={(i) => {
+                  setLines((prev) => prev.filter((_, at) => at !== i));
+                  sheetSounds.play('crumple');
+                }}
+              />
+              <XpFreeValue
+                onAdd={(v) => {
+                  add(v < 0 ? 'Correção' : 'Valor livre', v);
+                  sheetSounds.play('coinsUi');
+                }}
+              />
               <div className={handles.luGrantTotal}>
                 <span>Total</span>
                 <b>{signed(total)}</b>
@@ -566,20 +263,12 @@ const GrantXpLayer = () => {
                     {formatXp(xpToNext(after.earned) ?? 0)}
                   </b>
                 </div>
-                <div className={handles.luGrantSegs}>{segs}</div>
-                <div className={handles.luGrantSegLabels}>
-                  {Array.from({ length: segN }, (_, i) => (
-                    <span
-                      key={i}
-                      style={{
-                        flex:
-                          segN > 3 ? 1 : (xpToNext(progress.earned + i) ?? 1),
-                      }}
-                    >
-                      nv {progress.earned + i}
-                    </span>
-                  ))}
-                </div>
+                <XpSegs
+                  level={level}
+                  pool={progress.pool}
+                  total={total}
+                  labels
+                />
                 <div
                   className={`${handles.luGrantUpLine}${
                     after.into < 0

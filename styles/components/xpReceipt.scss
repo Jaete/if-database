@@ -1,0 +1,309 @@
+@use '../../styles/globals' as *;
+@use 'playerSheet/vars' as *;
+
+// Fontes de XP, linhas do recibo, valor livre e barra segmentada: as peças do
+// recibo que a ficha (conceder XP) e a finalização de aventura compartilham.
+// Os nomes seguem `luGrant*` porque a ficha já os usava.
+
+.luGrantCats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-1;
+  padding: $spacing-1;
+  border-radius: $radius-md;
+  border: 1px solid $color-border-control;
+  background: $surface;
+
+  button {
+    padding: $spacing-1 $spacing-3;
+    border: 1px solid transparent;
+    border-radius: $radius-sm;
+    background: transparent;
+    white-space: nowrap;
+    cursor: pointer;
+    @include main-xs($color-text-muted, $font-weight-medium, 1.2);
+    @include focus-ring;
+
+    &:hover {
+      color: $color-text;
+    }
+    &[aria-selected='true'] {
+      background: $surface-raised;
+      border-color: with-alpha($color-accent-line, 0.6);
+      color: $color-accent;
+      @include elevation(1);
+    }
+  }
+}
+
+.luGrantGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: $spacing-2;
+}
+
+.luGrantSrc {
+  position: relative;
+  display: grid;
+  gap: $spacing-1;
+  padding: $spacing-3;
+  border-radius: $radius-md;
+  border: 1px solid $color-border-strong;
+  background: $surface;
+  text-align: left;
+  cursor: pointer;
+  color: $color-text;
+  @include focus-ring;
+
+  span {
+    @include caption($color-text-muted, $font-weight-semibold);
+  }
+  b {
+    @include cinzel-md($color-text, $font-weight-bold, 1.3, 0.03em);
+  }
+  em {
+    font-style: normal;
+    @include mono-sm($color-accent, $font-weight-bold, 1.3);
+  }
+  i {
+    position: absolute;
+    top: $spacing-2;
+    right: $spacing-3;
+    font-style: normal;
+    @include mono-sm($color-text-muted, $font-weight-semibold, 1);
+  }
+  &:hover {
+    border-color: $color-accent-line;
+    background: $accent-overlay-hover;
+
+    i {
+      color: $color-accent;
+    }
+  }
+  &--rank b {
+    @include cinzel-2xl($color-text, $font-weight-bold, 1.1, 0.03em);
+  }
+}
+
+.luGrantCalc {
+  display: grid;
+  gap: $spacing-3;
+  padding: $spacing-4;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-lg;
+  background: $surface-raised;
+
+  h3 {
+    @include cinzel-sm($color-text, $font-weight-semibold, 1.3, 0.04em);
+  }
+}
+
+.luGrantRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-3 $spacing-5;
+}
+
+.luGrantFormula {
+  @include mono-xs($color-text-muted, $font-weight-regular, 1.5);
+
+  b {
+    color: $color-accent;
+  }
+}
+
+.luGrantStep {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid $color-border-control;
+  border-radius: $radius-sm;
+  overflow: hidden;
+  background: $color-input-bg;
+
+  button {
+    width: 2rem;
+    height: 2rem;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    @include mono-md($color-text, $font-weight-semibold, 1);
+    // Depois do mixin, que alinha à esquerda: o sinal fica no meio da tecla.
+    display: grid;
+    place-items: center;
+    padding: 0;
+    text-align: center;
+    @include focus-ring;
+
+    &:hover:not(:disabled) {
+      background: $accent-overlay-hover;
+      color: $color-accent;
+    }
+    &:disabled {
+      color: $color-text-subtle;
+      cursor: not-allowed;
+    }
+  }
+  output {
+    min-width: 2.6rem;
+    border-inline: 1px solid $color-border-strong;
+    @include mono-sm($color-text, $font-weight-bold, 2rem);
+    text-align: center;
+  }
+}
+
+.luGrantLabel,
+.xpFreeLabel,
+.xpSourcesLabel {
+  display: grid;
+  gap: $spacing-1;
+
+  > span:first-child {
+    @include caption($color-text-muted, $font-weight-semibold);
+  }
+}
+
+.luGrantCheck {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-2;
+  @include main-sm($color-text, $font-weight-regular);
+
+  input {
+    accent-color: $color-accent-fill;
+    width: 1rem;
+    height: 1rem;
+  }
+}
+
+.luGrantField,
+.xpFreeField {
+  width: 100%;
+  min-width: 0;
+  padding: $spacing-2 $spacing-3;
+  border-radius: $radius-sm;
+  @include field-input;
+  @include main-sm($color-text, $font-weight-regular, 1.4);
+
+  &[type='number'] {
+    @include mono-md($color-text, $font-weight-bold, 1.3);
+  }
+}
+
+.luGrantLines {
+  display: grid;
+  gap: $spacing-1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: $spacing-2;
+    padding: $spacing-1 0;
+    border-bottom: 1px dashed $color-border;
+    @include main-sm($color-text, $font-weight-regular);
+
+    &[data-empty] {
+      display: block;
+      border: 0;
+      color: $color-text-muted;
+    }
+    b {
+      @include mono-sm($color-text, $font-weight-bold);
+    }
+    button {
+      display: grid;
+      place-items: center;
+      padding: $spacing-1 $spacing-1;
+      border: 0;
+      border-radius: $radius-sm;
+      background: none;
+      color: $color-text-subtle;
+      cursor: pointer;
+      @include focus-ring;
+
+      &:hover {
+        color: $color-error;
+        background: $error-bg;
+      }
+    }
+  }
+  &--neg {
+    color: $color-error;
+  }
+}
+
+.luGrantFree {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: $spacing-2;
+}
+
+.luGrantSegs {
+  display: flex;
+  gap: $spacing-1;
+  height: 0.5rem;
+
+  > span {
+    position: relative;
+    flex: 1;
+    border-radius: $radius-full;
+    background: $color-border;
+    overflow: hidden;
+
+    i {
+      position: absolute;
+      inset: 0 auto 0 0;
+      border-radius: $radius-full;
+      background: $accent-fill-gradient;
+      transition: width 0.5s $ease-out;
+
+      &[data-was] {
+        background: color-mix(
+          in srgb,
+          #{$color-accent-fill} 45%,
+          #{$color-border-strong}
+        );
+      }
+    }
+  }
+  &--up {
+    box-shadow: 0 0 0 1px $color-accent-line;
+  }
+  &--neg i {
+    background: repeating-linear-gradient(
+      135deg,
+      $color-error 0 4px,
+      with-alpha($color-error, 0.5) 4px 8px
+    );
+  }
+}
+
+.luGrantSegLabels {
+  display: flex;
+  gap: $spacing-1;
+
+  > span {
+    flex: 1;
+    @include mono-xs($color-text-muted, $font-weight-regular, 1.2);
+  }
+}
+
+@include compact {
+  .luGrantGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.luGrantLines li small {
+  display: block;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.3);
+}
+
+.xpFreeError {
+  margin: 0;
+  @include main-xs($color-error, $font-weight-semibold, 1.4);
+}

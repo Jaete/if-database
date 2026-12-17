@@ -5,7 +5,7 @@ import { useCssHandles } from '@/hooks/useCssHandles';
 import { FREE_TEXT_MAX } from '@/lib/catalogPicks';
 import type { IPendingFeaturePick } from '@/lib/pendingPicks';
 import Modal from '@/components/Modal';
-import LevelUpButton from '../LevelUpButton';
+import LevelUpButton from '@/components/LevelUpButton';
 import LevelUpChoice from '../LevelUpChoice';
 import PendingFeaturePickHandles from './handles';
 import '@/styles/components/levelUp.scss';

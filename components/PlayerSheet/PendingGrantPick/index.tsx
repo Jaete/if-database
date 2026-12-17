@@ -6,7 +6,7 @@ import type { IPendingGrant } from '@/lib/grantedTalents';
 import type { IPlanGrant } from '@/lib/levelUp';
 import { LOCKED_REASON_MIN } from '@/lib/pendingPicks';
 import Modal from '@/components/Modal';
-import LevelUpButton from '../LevelUpButton';
+import LevelUpButton from '@/components/LevelUpButton';
 import LevelUpChoice from '../LevelUpChoice';
 import LevelUpPill from '../LevelUpPill';
 import PendingGrantPickHandles from './handles';

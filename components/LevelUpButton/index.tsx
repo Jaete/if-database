@@ -1,6 +1,7 @@
 import type { ComponentProps } from 'react';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import LevelUpButtonHandles from './handles';
+import '@/styles/components/levelUpButton.scss';
 
 interface IProps extends ComponentProps<'button'> {
   variant?: 'primary' | 'secondary' | 'ghost' | 'danger';

@@ -7,7 +7,7 @@ import { ATTRIBUTES, sortedDesc, type Base } from '@/lib/creation';
 import { ATTRIBUTE_LABELS } from '@/lib/levelUp';
 import { formatModifier, modifierOf, type AttributeKey } from '@/lib/stats';
 import { ChevronDownIcon, ChevronUpIcon } from '../../../../Icons';
-import LevelUpButton from '../../../LevelUpButton';
+import LevelUpButton from '@/components/LevelUpButton';
 import CreationViewHandles from '../../handles';
 
 interface IProps {

@@ -2,7 +2,7 @@ import AuditLog from '../../AuditLog';
 import type { IPublicPlayer } from '@/db/players/publicFields';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import Block from '../Block';
-import Portrait from '../Portrait';
+import Portrait from '@/components/Portrait';
 import { formatDate, isHttpUrl, splitLines } from '../sheetData';
 import ChroniclePanelHandles from './handles';
 import { useEditing } from '../EditingContext';

@@ -3,7 +3,7 @@
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { CheckIcon, ClassSigilIcon } from '../../Icons';
 import CopyFichaTag from '../../CopyFichaTag';
-import LevelUpButton from '../LevelUpButton';
+import LevelUpButton from '@/components/LevelUpButton';
 import { useCreation } from '../CreationContext';
 import CreationViewHandles from '../CreationView/handles';
 import '@/styles/components/creation.scss';

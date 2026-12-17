@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { WaxSealIcon } from '../../Icons';
-import LevelUpButton from '../LevelUpButton';
+import LevelUpButton from '@/components/LevelUpButton';
 import LevelUpPill from '../LevelUpPill';
 import { useLevelUp } from '../LevelUpContext';
 import SealedCelebrationHandles from './handles';

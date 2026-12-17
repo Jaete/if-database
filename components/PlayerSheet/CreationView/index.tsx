@@ -5,7 +5,7 @@ import { useCssHandles } from '@/hooks/useCssHandles';
 import { sheetSounds } from '@/lib/sheetSounds';
 import type { WizardStepId } from '@/lib/creation';
 import { ClassSigilIcon, CheckIcon } from '../../Icons';
-import LevelUpButton from '../LevelUpButton';
+import LevelUpButton from '@/components/LevelUpButton';
 import LevelUpPill from '../LevelUpPill';
 import SoundButton from '../SoundButton';
 import CatalogLayerHost from '../CatalogLayerHost';

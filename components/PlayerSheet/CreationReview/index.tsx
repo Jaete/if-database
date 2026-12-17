@@ -8,7 +8,7 @@ import { ATTRIBUTE_LABELS } from '@/lib/levelUp';
 import { formatModifier } from '@/lib/stats';
 import { ClassSigilIcon, CheckIcon, LockIcon } from '../../Icons';
 import CopyFichaTag from '../../CopyFichaTag';
-import LevelUpButton from '../LevelUpButton';
+import LevelUpButton from '@/components/LevelUpButton';
 import LevelUpPill from '../LevelUpPill';
 import LevelUpViewHandles from '../LevelUpView/handles';
 import SoundButton from '../SoundButton';
