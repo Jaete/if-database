@@ -20,7 +20,7 @@ const Drawer = ({
   id = 'creature-drawer',
 }: IProps) => {
   const handles = useCssHandles(DrawerHandles);
-  const { isOpen, handleClose } = useDrawer(eventKey);
+  const { isOpen, handleClose, drawerRef } = useDrawer(eventKey);
 
   const drawerClassName = [
     handles.drawer,
@@ -32,7 +32,15 @@ const Drawer = ({
 
   return (
     <>
-      <div className={drawerClassName} id={id} aria-hidden={!isOpen}>
+      <div
+        ref={drawerRef}
+        className={drawerClassName}
+        id={id}
+        tabIndex={-1}
+        aria-hidden={!isOpen}
+        // Off-screen but still in the DOM: keep it out of the tab order.
+        inert={!isOpen}
+      >
         {children}
       </div>
 

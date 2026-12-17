@@ -188,6 +188,12 @@
     &:hover {
       color: $color-accent;
     }
+
+    // Touch target on narrow screens.
+    @include mobile {
+      min-width: $spacing-11;
+      min-height: $spacing-11;
+    }
   }
 
   .content {

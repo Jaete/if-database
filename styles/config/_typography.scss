@@ -232,6 +232,13 @@ $font-size-display: clamp(2.5rem, 4.2vw, 4rem);
     text-transform: uppercase;
 }
 
+// Same look as `caption` but at the 12px floor (main-xs), for labels that must
+// stay legible (adventure screens). `caption` itself stays 10px for the rest.
+@mixin label-xs ($color, $weight, $line-height: 1.2, $spacing: 1px, $align: left) {
+    @include main-xs($color, $weight, $line-height, $spacing, $align);
+    text-transform: uppercase;
+}
+
 @mixin stat-value ($color, $weight: bold, $line-height: 1.2, $spacing: 0, $align: center) {
     font-family: 'Consolas', monospace;
     font-size: 22px;

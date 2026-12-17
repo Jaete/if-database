@@ -182,6 +182,15 @@ $themes: (
   box-shadow: 0 0 0 2px with-alpha($color-focus, 0.25);
 }
 
+/// Solid outline for text fields on top of the border/glow of `field-input`,
+/// so the focus state is visible without relying on a border color change.
+@mixin input-focus-outline($color: $color-focus) {
+  &:focus-visible {
+    outline: 2px solid $color;
+    outline-offset: 1px;
+  }
+}
+
 /// Section card style
 @mixin premium-card($padding: $spacing-5) {
   background: $surface;

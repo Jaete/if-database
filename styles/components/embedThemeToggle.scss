@@ -24,6 +24,12 @@
     border-color 0.2s ease;
   @include focus-ring;
 
+  // Touch target on narrow frames.
+  @include mobile {
+    width: $spacing-11;
+    height: $spacing-11;
+  }
+
   &:hover,
   &:focus-visible {
     opacity: 1;

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
+import { roleLabel } from '@/lib/roles';
 import { useNavDrawer } from './useNavDrawer';
 import Drawer from '../Drawer';
 import ThemeSwitch from '../ThemeSwitch';
@@ -74,7 +75,9 @@ const NavDrawer = () => {
               {user?.username ?? '—'}
             </span>
             <span className={handles.navAccountMeta}>
-              {[user?.role, user?.provider].filter(Boolean).join(' · ')}
+              {[user?.role ? roleLabel(user.role) : null, user?.provider]
+                .filter(Boolean)
+                .join(' · ')}
             </span>
           </span>
         </div>

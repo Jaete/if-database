@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useSyncExternalStore } from 'react';
+import { useId, useRef, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { useCssHandles, applyModifiers } from '@/hooks/useCssHandles';
 import { useModal } from './useModal';
@@ -40,8 +40,9 @@ const Modal = ({
 }: IProps) => {
   const handles = useCssHandles(ModalHandles);
   const contentRef = useRef<HTMLDivElement>(null);
-  useModal(isOpen, onClose);
-
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const shellRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
   // `document` não existe na renderização do servidor, e o portal é avaliado
   // já no render. Funcionava enquanto todo chamador montava o Modal só depois
   // de abri-lo, por um clique; quem o deixa montado fechado derrubava a
@@ -56,6 +57,8 @@ const Modal = ({
     () => true,
     () => false
   );
+  // Só depois da hidratação a caixa existe no DOM para receber o foco.
+  useModal(isOpen && isClient, onClose, dialogRef, shellRef);
   if (!isClient) return null;
 
   const overlayClass = isOpen
@@ -68,6 +71,7 @@ const Modal = ({
       {/* A casca não tem overflow nem transform: serve de sistema de
           coordenadas para a régua, que o `overflow: hidden` do modal cortaria. */}
       <div
+        ref={shellRef}
         className={`${handles.modalShell}${
           sectionRail ? ` ${applyModifiers(handles.modalShell, 'railed')}` : ''
         }${
@@ -77,6 +81,11 @@ const Modal = ({
         }${className ? ` ${className}` : ''}`}
       >
         <div
+          ref={dialogRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={title ? titleId : undefined}
+          tabIndex={-1}
           className={`${handles.modal}${isOpen ? ` ${applyModifiers(handles.modal, 'open')}` : ''}`}
           onClick={(e) => e.stopPropagation()}
         >
@@ -84,10 +93,18 @@ const Modal = ({
             {eyebrow ? (
               <div className={handles.titleGroup}>
                 <p className={handles.eyebrow}>{eyebrow}</p>
-                {title && <h2 className={handles.title}>{title}</h2>}
+                {title && (
+                  <h2 id={titleId} className={handles.title}>
+                    {title}
+                  </h2>
+                )}
               </div>
             ) : (
-              title && <h2 className={handles.title}>{title}</h2>
+              title && (
+                <h2 id={titleId} className={handles.title}>
+                  {title}
+                </h2>
+              )
             )}
             <button
               className={handles.closeButton}

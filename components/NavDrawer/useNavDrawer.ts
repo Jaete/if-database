@@ -31,10 +31,16 @@ export const useNavDrawer = () => {
   const navItems: readonly { href: string; label: string }[] = [
     ...NAV_ITEMS,
     ...(user?.canUseQuestions ? [{ href: '/duvidas', label: 'Dúvidas' }] : []),
+    ...(user?.canManageAdventures
+      ? [{ href: '/aventuras', label: 'Aventuras' }]
+      : []),
     ...(user?.canEditPortal ? [{ href: '/cms/portal', label: 'Portal' }] : []),
   ];
 
-  const isActive = (href: string) => pathname === href;
+  // O detalhe de uma aventura (/aventuras/<id>) também acende o item da lista.
+  const isActive = (href: string) =>
+    pathname === href ||
+    (href === '/aventuras' && !!pathname?.startsWith('/aventuras/'));
 
   const handleLogout = async () => {
     if (isLoggingOut) return;
