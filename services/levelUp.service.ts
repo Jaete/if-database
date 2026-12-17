@@ -262,11 +262,16 @@ export async function getHistory(
   }));
 }
 
+/** Largest single XP entry `grantXp` accepts. */
+export const XP_GRANT_MAX = 1_000_000;
+
 export interface IGrantInput {
   amount: number;
   reason: string;
   lines?: IXpLine[];
   reversalOf?: string;
+  /** Adventure that originated the grant (stable reference on the event). */
+  adventureId?: Types.ObjectId;
 }
 
 /**
@@ -279,11 +284,51 @@ export async function grantXp(
   actor: IActor
 ) {
   assertAdmin(actor);
+  return applyXpGrant(playerId, input, actor);
+}
+
+/**
+ * The ONLY other door to an XP grant: an adventure's narrator, from inside
+ * the adventure finish (services/adventure.service.ts). The permission was
+ * checked there (narrator of this adventure, role re-read, participant of it).
+ * Deliberately narrower than `grantXp`: no reversals, positive amount only,
+ * and the actor is never staff, so nothing else in this file opens up.
+ */
+export async function grantAdventureXp(
+  playerId: string,
+  input: { amount: number; reason: string; adventureId?: Types.ObjectId },
+  narrator: { username: string; forumUserId: number; role?: string }
+) {
+  if (!(Number(input.amount) > 0)) {
+    throw new LevelUpError('Informe um valor de XP maior que zero.');
+  }
+  return applyXpGrant(
+    playerId,
+    {
+      amount: input.amount,
+      reason: input.reason,
+      ...(input.adventureId ? { adventureId: input.adventureId } : {}),
+    },
+    {
+      username: narrator.username,
+      forumUserId: narrator.forumUserId,
+      role: narrator.role,
+      isStaff: false,
+      isOwner: false,
+    }
+  );
+}
+
+async function applyXpGrant(
+  playerId: string,
+  input: IGrantInput,
+  actor: IActor
+) {
   const amount = Math.round(Number(input.amount));
   if (!Number.isFinite(amount) || amount === 0) {
     throw new LevelUpError('Informe um valor de XP diferente de zero.');
   }
-  if (Math.abs(amount) > 1_000_000) {
+  if (Math.abs(amount) > XP_GRANT_MAX) {
     throw new LevelUpError('Valor de XP fora do limite.');
   }
   const reason = String(input.reason ?? '')
@@ -343,6 +388,7 @@ export async function grantXp(
       reason,
       lines,
       ...(reversalOf ? { reversalOf } : {}),
+      ...(input.adventureId ? { adventureId: input.adventureId } : {}),
     },
     () =>
       PlayerModel.findOneAndUpdate(
@@ -1870,12 +1916,20 @@ async function withEvent<T>(
     at: new Date(),
     ...data,
   });
+  let result: T | null;
   try {
-    const result = await write();
-    if (result === null) {
-      await PlayerEventModel.deleteOne({ _id: event._id });
-      throw new LevelUpError('A ficha mudou. Recarregue e tente de novo.', 409);
-    }
+    result = await write();
+  } catch (error) {
+    await PlayerEventModel.deleteOne({ _id: event._id });
+    throw error;
+  }
+  if (result === null) {
+    await PlayerEventModel.deleteOne({ _id: event._id });
+    throw new LevelUpError('A ficha mudou. Recarregue e tente de novo.', 409);
+  }
+  // From here the sheet HAS changed: the event must stay, or a retry would
+  // grant again with no trace. A failure below is logged, not rethrown.
+  try {
     if (after) {
       await PlayerEventModel.updateOne(
         { _id: event._id },
@@ -1899,11 +1953,10 @@ async function withEvent<T>(
         force: kind === 'grant' || kind === 'correction' || kind === 'edit',
       }
     );
-    return result;
   } catch (error) {
-    await PlayerEventModel.deleteOne({ _id: event._id });
-    throw error;
+    console.error('withEvent: post-write step failed (event kept):', error);
   }
+  return result;
 }
 
 /** O instantâneo de um nível selado sem o efeito dele, para planejar a edição. */

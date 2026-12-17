@@ -33,6 +33,7 @@ export const PlayerEventSchema = new Schema<IPlayerEvent>(
     reversalOf: { type: Schema.Types.ObjectId },
     level: { type: Number },
     earnedAfter: { type: Number },
+    adventureId: { type: Schema.Types.ObjectId },
     byUsername: { type: String, required: true },
     byForumUserId: { type: Number, required: true },
     at: { type: Date, required: true, default: () => new Date() },
@@ -40,6 +41,11 @@ export const PlayerEventSchema = new Schema<IPlayerEvent>(
   { collection: 'playerevents' }
 );
 PlayerEventSchema.index({ playerId: 1, at: -1 });
+// Lookup of an adventure's grant when its xp retry decides whether it happened.
+PlayerEventSchema.index(
+  { playerId: 1, adventureId: 1 },
+  { partialFilterExpression: { adventureId: { $exists: true } } }
+);
 
 export const HpRollSchema = new Schema<IHpRoll>(
   {

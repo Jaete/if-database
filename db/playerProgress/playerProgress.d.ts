@@ -34,6 +34,8 @@ export interface IPlayerEvent {
   level?: number;
   /** Nível alcançado depois da concessão, para o rótulo "→ nível 8". */
   earnedAfter?: number;
+  /** Adventure that originated an XP grant (idempotency of its retry). */
+  adventureId?: Types.ObjectId;
   byUsername: string;
   byForumUserId: number;
   at: Date;
