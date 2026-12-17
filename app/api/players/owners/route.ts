@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { getAuthorizedSession } from '@/services/auth.service';
 import { listOwnersWithSheets } from '@/services/creation.service';
+import { isStaff } from '@/lib/roles';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,7 +11,7 @@ export const dynamic = 'force-dynamic';
 export async function GET() {
   try {
     const session = await getAuthorizedSession();
-    if (!session || session.role === 'viewer') {
+    if (!session || !isStaff(session.role)) {
       return NextResponse.json({ error: 'Não autorizado' }, { status: 403 });
     }
     await connectDB();

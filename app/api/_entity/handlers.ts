@@ -3,6 +3,7 @@ import { connectDB } from '@/lib/db';
 import { getAuthorizedSession } from '@/services/auth.service';
 import { stripUnsafeKeys } from '@/lib/sanitize';
 import type { IEntityService } from '@/services/createEntityService';
+import { canEditCatalog } from '@/lib/roles';
 
 /**
  * Os handlers REST que as entidades compartilham. As rotas de monstro, cidadão
@@ -78,7 +79,7 @@ function serverError(error: unknown) {
 
 async function isStaffReader() {
   const session = await getAuthorizedSession();
-  return !!session && session.role !== 'viewer';
+  return !!session && canEditCatalog(session.role);
 }
 
 async function barWrite(slug: string, guard?: IOptions<unknown>['guardWrite']) {
@@ -97,7 +98,7 @@ const plain = (doc: unknown): Record<string, unknown> =>
 // Escrita exige sessão com papel de edição. Leitura é aberta, como sempre foi.
 async function denyIfNotEditor() {
   const session = await getAuthorizedSession();
-  if (!session || session.role === 'viewer') {
+  if (!session || !canEditCatalog(session.role)) {
     return NextResponse.json({ error: 'Não autorizado' }, { status: 403 });
   }
   return null;

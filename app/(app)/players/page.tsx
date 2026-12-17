@@ -4,6 +4,7 @@ import { getAuthorizedSession } from '@/services/auth.service';
 import { redactPlayer } from '@/db/players/redact';
 import PlayersPageClient from './PlayersPageClient';
 import IPlayer from '@/db/players/player';
+import { isStaff } from '@/lib/roles';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,7 +14,7 @@ export default async function PlayersPage() {
     await connectDB();
     const players = await getAllPlayers();
     const session = await getAuthorizedSession();
-    const staff = !!session && session.role !== 'viewer';
+    const staff = !!session && isStaff(session.role);
     // Rascunho e estado de criação só para a staff.
     serialized = JSON.parse(JSON.stringify(players)).map((p: IPlayer) =>
       redactPlayer(p, staff)

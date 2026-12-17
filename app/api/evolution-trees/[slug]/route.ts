@@ -7,6 +7,7 @@ import {
 } from '@/services/evolutionTree.service';
 import { getAuthorizedSession } from '@/services/auth.service';
 import { corsResponse, corsOptions } from '@/lib/cors';
+import { canEditCatalog } from '@/lib/roles';
 
 export async function OPTIONS() {
   return corsOptions();
@@ -37,7 +38,7 @@ export async function PUT(
 ) {
   try {
     const session = await getAuthorizedSession();
-    if (!session || session.role === 'viewer') {
+    if (!session || !canEditCatalog(session.role)) {
       return NextResponse.json({ error: 'Nao autorizado' }, { status: 403 });
     }
 
@@ -60,7 +61,7 @@ export async function DELETE(
 ) {
   try {
     const session = await getAuthorizedSession();
-    if (!session || session.role === 'viewer') {
+    if (!session || !canEditCatalog(session.role)) {
       return NextResponse.json({ error: 'Nao autorizado' }, { status: 403 });
     }
 

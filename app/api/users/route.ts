@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import User from '@/db/users/users';
 import { getAuthorizedSession } from '@/services/auth.service';
+import { isStaff } from '@/lib/roles';
 
 /**
  * Lista enxuta de contas para o seletor de dono de personagem. Restrita a quem
@@ -11,7 +12,7 @@ import { getAuthorizedSession } from '@/services/auth.service';
 export async function GET() {
   try {
     const session = await getAuthorizedSession();
-    if (!session || session.role === 'viewer') {
+    if (!session || !isStaff(session.role)) {
       return NextResponse.json({ error: 'Não autorizado' }, { status: 403 });
     }
 

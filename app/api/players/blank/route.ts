@@ -5,6 +5,7 @@ import { CreationError, createBlankSheet } from '@/services/creation.service';
 import { isSameOrigin } from '@/lib/embedRequest';
 import { fichaTag } from '@/lib/forumTag';
 import User from '@/db/users/users';
+import { isStaff } from '@/lib/roles';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,7 +14,7 @@ export const dynamic = 'force-dynamic';
 export async function POST(request: NextRequest) {
   try {
     const session = await getAuthorizedSession();
-    if (!session || session.role === 'viewer') {
+    if (!session || !isStaff(session.role)) {
       return NextResponse.json({ error: 'Não autorizado' }, { status: 403 });
     }
     // O app autentica por cookie ambiente; a origem barra o CSRF.

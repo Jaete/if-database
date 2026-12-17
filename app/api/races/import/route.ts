@@ -3,6 +3,7 @@ import { connectDB } from '@/lib/db';
 import { getAuthorizedSession } from '@/services/auth.service';
 import { ForumSheetError } from '@/services/forumSheet.service';
 import { importRaceTopic } from '@/services/race.service';
+import { canEditCatalog } from '@/lib/roles';
 
 /**
  * Importa um tópico de raça do fórum.
@@ -12,7 +13,7 @@ import { importRaceTopic } from '@/services/race.service';
 export async function POST(request: Request) {
   try {
     const session = await getAuthorizedSession();
-    if (!session || session.role === 'viewer') {
+    if (!session || !canEditCatalog(session.role)) {
       return NextResponse.json({ error: 'Não autorizado' }, { status: 403 });
     }
 

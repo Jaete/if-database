@@ -4,6 +4,7 @@ import { getAuthorizedSession } from '@/services/auth.service';
 import { stripUnsafeKeys } from '@/lib/sanitize';
 import { ItemInputError } from '@/lib/itemCatalog';
 import { ItemConflictError } from '@/services/itemCatalog.service';
+import { canEditCatalog } from '@/lib/roles';
 
 /**
  * Peças comuns das rotas de itens, efeitos e categorias: a guarda de staff, a
@@ -20,7 +21,7 @@ export type KeyContext<K extends string> = {
 /** Escrita exige sessão de admin ou editor; leitura é aberta. */
 export async function denyIfNotStaff() {
   const session = await getAuthorizedSession();
-  if (!session || (session.role !== 'admin' && session.role !== 'editor')) {
+  if (!session || !canEditCatalog(session.role)) {
     return NextResponse.json({ error: 'Não autorizado' }, { status: 403 });
   }
   return null;
@@ -28,7 +29,7 @@ export async function denyIfNotStaff() {
 
 export async function isStaffReader() {
   const session = await getAuthorizedSession();
-  return !!session && (session.role === 'admin' || session.role === 'editor');
+  return !!session && canEditCatalog(session.role);
 }
 
 /** Corpo JSON como objeto sem chaves perigosas; corpo inválido vira 400. */

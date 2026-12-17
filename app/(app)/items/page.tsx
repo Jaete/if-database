@@ -3,6 +3,7 @@ import { getAuthorizedSession } from '@/services/auth.service';
 import { getCatalog } from '@/services/itemCatalog.service';
 import type { ICatalog } from '@/lib/itemCatalog';
 import ItemCatalog from '@/components/ItemCatalog';
+import { canEditCatalog } from '@/lib/roles';
 
 // Dinâmica: a leitura da staff leva marcas (curadoria, avisos) que o visitante
 // não recebe, e o catálogo muda a cada edição.
@@ -20,8 +21,7 @@ export default async function ItemsPage({
   try {
     await connectDB();
     const session = await getAuthorizedSession();
-    const staff =
-      !!session && (session.role === 'admin' || session.role === 'editor');
+    const staff = !!session && canEditCatalog(session.role);
     catalog = JSON.parse(JSON.stringify(await getCatalog(staff)));
   } catch (error) {
     console.error('Failed to load items:', error);

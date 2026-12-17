@@ -7,7 +7,7 @@ const UserSchema = new Schema<IUser>(
     password: { type: String, required: false },
     role: {
       type: String,
-      enum: ['admin', 'editor', 'viewer'],
+      enum: ['admin', 'editor', 'narrator', 'viewer'],
       default: 'viewer',
     },
     provider: {

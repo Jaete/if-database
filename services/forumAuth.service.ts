@@ -2,6 +2,12 @@ import { createHmac, timingSafeEqual, randomBytes } from 'crypto';
 import { connectDB } from '@/lib/db';
 import User from '@/db/users/users';
 import Time from '@/lib/time';
+import {
+  isLocalAccount,
+  recognizedGroupIds,
+  syncNarratorRoleWith,
+  type SyncAccount,
+} from '@/lib/forumGroups';
 
 const TICKET_SECRET = process.env.JWT_SECRET || 'fallback-dev-secret';
 const TICKET_EXPIRY = Time.minutes(1);
@@ -11,6 +17,7 @@ const FORUM_BASE =
   process.env.FORUM_ORIGIN || 'https://isekaifantasy.forumbrasil.net';
 const VERIFY_EXPIRY = Time.minutes(2);
 const VERIFY_PURPOSE = 'forum-verify';
+const GROUPS_TIMEOUT_MS = 4000;
 
 export interface ForumIdentity {
   username: string;
@@ -252,6 +259,39 @@ export async function readForumProfile(userId: number): Promise<{
   }
 }
 
+/** Group ids of a forum user, or null on failure/timeout/unrecognized page. */
+export async function readForumGroups(
+  userId: number
+): Promise<number[] | null> {
+  try {
+    const res = await fetch(`${FORUM_BASE}/u${userId}groups`, {
+      signal: AbortSignal.timeout(GROUPS_TIMEOUT_MS),
+    });
+    if (!res.ok) return null;
+    return recognizedGroupIds(await res.text());
+  } catch (error) {
+    console.error('Forum groups read error:', error);
+    return null;
+  }
+}
+
+/** See syncNarratorRoleWith for the verified/unverified rules. */
+function syncNarratorRole(
+  account: SyncAccount,
+  mode: 'verified' | 'unverified'
+): Promise<string> {
+  return syncNarratorRoleWith(account, mode, {
+    readGroups: readForumGroups,
+    updateRole: async (id, expectedRole, next) => {
+      const res = await User.updateOne(
+        { _id: id, role: expectedRole as 'viewer' | 'narrator' },
+        { $set: { role: next } }
+      );
+      return res.modifiedCount;
+    },
+  });
+}
+
 // ===== USER RESOLUTION =====
 
 type ResolveResult =
@@ -272,7 +312,7 @@ export async function resolveForumUser(
     const linked = await User.findOne({ forumUserId: identity.forumUserId });
 
     if (linked) {
-      if (linked.password || linked.role !== 'viewer') {
+      if (isLocalAccount(linked)) {
         return { success: false, error: 'conta_local' };
       }
 
@@ -293,14 +333,17 @@ export async function resolveForumUser(
 
       return {
         success: true,
-        user: { username: linked.username, role: linked.role },
+        user: {
+          username: linked.username,
+          role: await syncNarratorRole(linked, 'unverified'),
+        },
       };
     }
 
     const byName = await User.findOne({ username: identity.username });
 
     if (byName) {
-      if (byName.password || byName.role !== 'viewer') {
+      if (isLocalAccount(byName)) {
         return { success: false, error: 'conta_local' };
       }
 
@@ -311,7 +354,10 @@ export async function resolveForumUser(
 
       return {
         success: true,
-        user: { username: byName.username, role: byName.role },
+        user: {
+          username: byName.username,
+          role: byName.role,
+        },
       };
     }
 
@@ -325,7 +371,10 @@ export async function resolveForumUser(
 
     return {
       success: true,
-      user: { username: created.username, role: created.role },
+      user: {
+        username: created.username,
+        role: created.role,
+      },
     };
   } catch (error) {
     console.error('Forum SSO resolve error:', error);
@@ -361,7 +410,10 @@ export async function resolveVerifiedForumUser(
       }
       return {
         success: true,
-        user: { username: linked.username, role: linked.role },
+        user: {
+          username: linked.username,
+          role: await syncNarratorRole(linked, 'verified'),
+        },
       };
     }
 
@@ -373,7 +425,10 @@ export async function resolveVerifiedForumUser(
       await byName.save();
       return {
         success: true,
-        user: { username: byName.username, role: byName.role },
+        user: {
+          username: byName.username,
+          role: await syncNarratorRole(byName, 'verified'),
+        },
       };
     }
 
@@ -386,7 +441,10 @@ export async function resolveVerifiedForumUser(
     });
     return {
       success: true,
-      user: { username: created.username, role: created.role },
+      user: {
+        username: created.username,
+        role: await syncNarratorRole(created, 'verified'),
+      },
     };
   } catch (error) {
     console.error('Forum verified resolve error:', error);

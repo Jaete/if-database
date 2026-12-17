@@ -5,11 +5,11 @@
 // conta), os poderes de staff não valem. Ela é tratada só como jogadora, para
 // ser moderada por OUTRO membro da staff. O dono vence o papel.
 
-/** Os papéis que moderam fichas dos outros. Alargar é mudar esta linha. */
-export const SHEET_STAFF_ROLES: readonly string[] = ['admin', 'editor'];
+import { canModerateSheets } from './roles';
 
+/** Quem modera fichas dos outros: a regra vive em lib/roles.ts. */
 export const isStaffRole = (role?: string | null): boolean =>
-  !!role && SHEET_STAFF_ROLES.includes(role);
+  canModerateSheets(role);
 
 export interface ISheetFlags {
   /** A conta é a dona da ficha. */

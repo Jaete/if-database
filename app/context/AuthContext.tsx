@@ -7,6 +7,7 @@ import {
   useEffect,
   useCallback,
 } from 'react';
+import { canEditCatalog } from '@/lib/roles';
 
 interface IUser {
   username: string;
@@ -18,6 +19,8 @@ interface IUser {
   forumUserId?: number;
   // Só mostra o link das dúvidas; a barreira real é a página e a API.
   canUseQuestions?: boolean;
+  // Só mostra o link das aventuras; a barreira real é a página e a API.
+  canManageAdventures?: boolean;
   // Só mostram o link do painel do portal; a barreira real é a API.
   canEditPortal?: boolean;
   isPortalOwner?: boolean;
@@ -146,7 +149,7 @@ export default function AuthProvider({
         user,
         isAuthenticated: !!user,
         isLoading,
-        canEdit: user?.role === 'admin' || user?.role === 'editor',
+        canEdit: canEditCatalog(user?.role),
         forumLink,
         login,
         loginWithForum,

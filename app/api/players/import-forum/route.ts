@@ -4,11 +4,12 @@ import {
   ForumSheetError,
   importForumSheet,
 } from '@/services/forumSheet.service';
+import { isStaff } from '@/lib/roles';
 
 export async function POST(request: Request) {
   try {
     const session = await getAuthorizedSession();
-    if (!session || session.role === 'viewer') {
+    if (!session || !isStaff(session.role)) {
       return NextResponse.json({ error: 'Não autorizado' }, { status: 403 });
     }
 

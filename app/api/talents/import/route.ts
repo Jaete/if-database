@@ -3,6 +3,7 @@ import { connectDB } from '@/lib/db';
 import { getAuthorizedSession } from '@/services/auth.service';
 import { ForumSheetError } from '@/services/forumSheet.service';
 import { importTalentTopic } from '@/services/talent.service';
+import { canEditCatalog } from '@/lib/roles';
 
 /**
  * Importa o tópico de talentos gerais do fórum.
@@ -16,7 +17,7 @@ import { importTalentTopic } from '@/services/talent.service';
 export async function POST(request: Request) {
   try {
     const session = await getAuthorizedSession();
-    if (!session || session.role === 'viewer') {
+    if (!session || !canEditCatalog(session.role)) {
       return NextResponse.json({ error: 'Não autorizado' }, { status: 403 });
     }
 
