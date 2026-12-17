@@ -1,0 +1,865 @@
+@use '../../styles/globals' as *;
+
+// Admin page of adventures (/aventuras): list, filters, table / cards, the
+// create modal's form. The pieces other screens share (status seal, topic link,
+// narrator picker...) have their own stylesheets.
+
+// ── Page shell ──────────────────────────────────────────────
+
+.adventureAdmin {
+  max-width: 76rem;
+  margin: 0 auto;
+  // The menu button floats at the top left: the left padding clears it.
+  padding: $spacing-8 $spacing-6 calc($spacing-10 + 3.5rem) $spacing-20;
+  background-color: $color-bg;
+
+  @include mobile {
+    padding: $spacing-16 $spacing-4 calc($spacing-10 + 3.5rem);
+  }
+}
+
+.adventureAdminSrOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+// ── Buttons ──
+
+.adventureAdminBtn {
+  @include flex-center();
+  gap: $spacing-2;
+  min-height: $spacing-10;
+  padding: $spacing-2 $spacing-4;
+  border-radius: $radius-sm;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  @include cinzel-sm($color-text, $font-weight-bold, 1.2, 0.02em);
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+
+  svg {
+    flex: none;
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+
+  &--big {
+    min-height: $spacing-11;
+    padding: $spacing-3 $spacing-5;
+    @include cinzel-md($color-text, $font-weight-bold, 1.2, 0.02em);
+  }
+
+  // Variants after the typography: they set the text color.
+  &--primary {
+    @include btn-primary;
+  }
+
+  &--secondary {
+    @include btn-secondary;
+  }
+
+  &--ghost {
+    @include btn-ghost;
+  }
+
+  &--danger {
+    @include btn-danger;
+  }
+
+  &--small {
+    min-height: $spacing-8;
+    padding: $spacing-1 $spacing-3;
+    @include cinzel-xs($color-text, $font-weight-bold, 1.2, 0.02em);
+  }
+
+  // Touch target: 44px on narrow screens, compact on desktop.
+  @include mobile {
+    min-height: $spacing-11;
+  }
+
+  &--secondary:disabled,
+  &--ghost:disabled,
+  &--danger:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+// ── Header ──
+
+.adventureAdminHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: $spacing-4 $spacing-6;
+  margin-bottom: $spacing-5;
+
+  @include mobile {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+.adventureAdminHeading {
+  flex: 1 1 22rem;
+  min-width: 0;
+
+  // In a column the flex-basis would be a height.
+  @include mobile {
+    flex: none;
+  }
+}
+
+.adventureAdminTitle {
+  margin: 0;
+  text-wrap: balance;
+  @include cinzel-3xl($color-accent, $font-weight-bold, 1.1, 0.06em);
+
+  @include mobile {
+    @include cinzel-2xl($color-accent, $font-weight-bold, 1.1, 0.06em);
+  }
+}
+
+.adventureAdminLead {
+  max-width: 62ch;
+  margin: $spacing-2 0 0;
+  text-wrap: pretty;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+}
+
+.adventureAdminSummary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: $spacing-1;
+  margin: $spacing-2 0 0;
+  @include main-md($color-text, $font-weight-regular, 1.5);
+
+  @include mobile {
+    @include main-sm($color-text, $font-weight-regular, 1.5);
+  }
+}
+
+.adventureAdminNumber {
+  @include mono-lg($color-accent, $font-weight-bold, 1);
+}
+
+.adventureAdminSep {
+  margin-inline: $spacing-2;
+  color: $color-text-subtle;
+
+  // Wrapped lines would strand the dot at an edge: the gap does the job.
+  @include mobile {
+    display: none;
+  }
+}
+
+.adventureAdminFlag {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-1;
+  align-self: center;
+  min-height: $spacing-9;
+  padding: $spacing-1 $spacing-2;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: $radius-sm;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: $spacing-1;
+  @include main-xs($color-warning, $font-weight-semibold, 1.4);
+  @include focus-ring();
+
+  &:hover {
+    background: $accent-overlay;
+  }
+
+  // Pressed = the list is filtered by it.
+  &[aria-pressed='true'] {
+    background: $surface-raised;
+    border-color: currentcolor;
+    text-decoration: none;
+  }
+
+  @include mobile {
+    min-height: $spacing-11;
+  }
+
+  svg {
+    width: $spacing-3;
+    height: $spacing-3;
+  }
+
+  &--error {
+    color: $color-error;
+  }
+}
+
+.adventureAdminCreate {
+  display: grid;
+  gap: $spacing-2;
+  justify-items: end;
+  max-width: 20rem;
+
+  @include mobile {
+    justify-items: stretch;
+    max-width: none;
+
+    .adventureAdminBtn {
+      width: 100%;
+    }
+  }
+}
+
+.adventureAdminHint {
+  margin: 0;
+  text-align: right;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.4);
+
+  @include mobile {
+    text-align: left;
+  }
+}
+
+// ── Filters (AdventureFilters) ──
+
+.adventureFilters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-3;
+  margin-bottom: $spacing-3;
+
+  @include mobile {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+.adventureFiltersStatus {
+  display: inline-flex;
+  gap: $spacing-1;
+  padding: $spacing-1;
+  background: $surface;
+  border: 1px solid $color-border-control;
+  border-radius: $radius-md;
+
+  @include mobile {
+    display: flex;
+  }
+}
+
+.adventureFiltersOption {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-2;
+  min-height: $spacing-9;
+  padding: $spacing-1 $spacing-3;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: $radius-sm;
+  cursor: pointer;
+  @include main-sm($color-text-muted, $font-weight-medium, 1.2);
+  @include focus-ring();
+
+  &:hover {
+    color: $color-text;
+  }
+
+  &[aria-pressed='true'] {
+    background: $surface-raised;
+    border-color: with-alpha($color-accent-line, 0.6);
+    color: $color-accent;
+    @include elevation(1);
+
+    .adventureFiltersCount {
+      color: $color-accent;
+    }
+  }
+
+  @include mobile {
+    flex: 1;
+    justify-content: center;
+    min-height: $spacing-11;
+    padding: $spacing-1 $spacing-2;
+    @include main-xs($color-text-muted, $font-weight-medium, 1.2);
+
+    &[aria-pressed='true'] {
+      color: $color-accent;
+    }
+  }
+}
+
+.adventureFiltersCount {
+  @include mono-xs($color-text-subtle, $font-weight-bold, 1);
+}
+
+.adventureFiltersSearch {
+  position: relative;
+  flex: 1 1 18rem;
+  min-width: 0;
+
+  @include mobile {
+    flex: none;
+  }
+}
+
+.adventureFiltersSearchIcon {
+  position: absolute;
+  top: 50%;
+  left: $spacing-3;
+  width: $spacing-4;
+  height: $spacing-4;
+  transform: translateY(-50%);
+  color: $color-text-muted;
+  pointer-events: none;
+}
+
+.adventureFiltersInput,
+.adventureFiltersSort {
+  @include field-input;
+  @include main-md($color-text, $font-weight-regular, 1.5);
+  width: 100%;
+  min-height: $spacing-11;
+  box-sizing: border-box;
+  padding: $spacing-2 $spacing-3;
+  border-radius: $radius-md;
+  @include input-focus-outline;
+}
+
+.adventureFiltersInput {
+  padding-left: $spacing-10;
+}
+
+.adventureFiltersSort {
+  min-width: 14rem;
+  cursor: pointer;
+}
+
+.adventureFiltersSrOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+// ── Body: table on desktop, cards on mobile ──
+
+.adventureAdminBody {
+  transition: opacity 0.15s ease;
+
+  &--refreshing {
+    opacity: 0.55;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.adventureAdminTitleLink {
+  display: block;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+  border-radius: $radius-sm;
+  @include cinzel-md($color-text, $font-weight-bold, 1.3);
+  @include focus-ring();
+
+  &:hover {
+    color: $color-accent;
+    text-decoration: underline;
+    text-underline-offset: $spacing-1;
+  }
+
+  &--untitled {
+    color: $color-text-muted;
+    font-style: italic;
+  }
+
+  // Touch target on the cards.
+  @include mobile {
+    display: flex;
+    align-items: center;
+    min-height: $spacing-11;
+  }
+}
+
+.adventureTableScroll {
+  overflow-x: auto;
+  background: $surface;
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+  @include elevation(1);
+
+  @include mobile {
+    display: none;
+  }
+}
+
+.adventureTable {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.adventureTableHead {
+  padding: $spacing-3 $spacing-4;
+  background: $surface-raised;
+  border-bottom: 1px solid $color-border-strong;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+  @include main-xs($color-text-muted, $font-weight-semibold, 1.4, 1px);
+}
+
+.adventureTableRow {
+  transition: background-color 0.15s ease;
+
+  &:hover {
+    background: $accent-overlay-hover;
+  }
+
+  &:last-child .adventureTableCell {
+    border-bottom: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.adventureTableCell {
+  padding: $spacing-3 $spacing-4;
+  border-bottom: 1px solid $color-border;
+  vertical-align: middle;
+  @include main-sm($color-text, $font-weight-regular, 1.4);
+}
+
+.adventureTableTitle {
+  margin-bottom: $spacing-1;
+}
+
+.adventureTableNarrator {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-2;
+}
+
+.adventureTableGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-2;
+}
+
+// Overlapping portraits, each ringed with the row's surface color.
+.adventureTableStack {
+  display: inline-flex;
+
+  .adventurePortrait {
+    margin-bottom: 0;
+    box-shadow: 0 0 0 2px $surface;
+    border-radius: $radius-md;
+
+    + .adventurePortrait {
+      margin-left: -$spacing-2;
+    }
+  }
+}
+
+.adventureTableCount {
+  @include mono-sm($color-text, $font-weight-bold, 1);
+}
+
+.adventureTableNobody {
+  @include main-xs($color-text-subtle, $font-weight-regular, 1.4);
+}
+
+.adventureTableDate {
+  white-space: nowrap;
+  @include mono-xs($color-text, $font-weight-regular, 1.4);
+
+  &--none {
+    color: $color-text-subtle;
+  }
+}
+
+.adventureCards {
+  display: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  @include mobile {
+    display: grid;
+    gap: $spacing-2;
+  }
+}
+
+.adventureAdminCard {
+  display: grid;
+  gap: $spacing-2;
+  padding: $spacing-3 $spacing-4;
+  background: $surface;
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+  @include elevation(1);
+}
+
+.adventureAdminCardMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-1 $spacing-3;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+}
+
+.adventureAdminCardNarrator {
+  color: $color-text;
+  font-weight: $font-weight-semibold;
+}
+
+.adventureAdminCardDates {
+  @include mono-xs($color-text-muted, $font-weight-regular, 1.4);
+}
+
+// ── Pagination ──
+
+.adventurePagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-3;
+  margin-top: $spacing-4;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+
+  b {
+    color: $color-text;
+    @include mono-xs($color-text, $font-weight-bold, 1.4);
+  }
+
+  @include mobile {
+    justify-content: center;
+    text-align: center;
+  }
+}
+
+.adventurePaginationInfo {
+  @include mobile {
+    width: 100%;
+  }
+}
+
+.adventurePaginationNumbers {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-1;
+}
+
+.adventurePaginationButton {
+  @include flex-center();
+  min-width: $spacing-10;
+  min-height: $spacing-10;
+  background: $surface;
+  border: 1px solid $color-border;
+  border-radius: $radius-sm;
+  cursor: pointer;
+  @include mono-sm($color-text-muted, $font-weight-semibold, 1);
+  @include focus-ring();
+
+  @include mobile {
+    min-width: $spacing-11;
+    min-height: $spacing-11;
+  }
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+
+  &:hover:not(:disabled) {
+    border-color: $color-accent-line;
+    color: $color-accent;
+  }
+
+  &[aria-current='page'] {
+    background: $color-accent-fill;
+    border-color: $color-accent-fill;
+    color: $color-text-on-accent;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.adventurePaginationGap {
+  min-width: $spacing-6;
+  text-align: center;
+  color: $color-text-subtle;
+}
+
+// ── Empty / error states ──
+
+.adventureAdminState {
+  @include flex-col-center();
+  gap: $spacing-3;
+  padding: $spacing-14 $spacing-5;
+  border: 1px dashed $color-border-strong;
+  border-radius: $radius-lg;
+  text-align: center;
+
+  &--error .adventureAdminStateIcon {
+    background: $error-bg;
+    border-color: $error-border;
+    color: $color-error;
+  }
+}
+
+.adventureAdminOrnament {
+  color: $color-accent-line;
+  letter-spacing: 0.6em;
+  @include main-sm($color-accent-line, $font-weight-regular, 1);
+}
+
+.adventureAdminStateIcon {
+  @include flex-center();
+  width: $spacing-12;
+  height: $spacing-12;
+  background: $color-bg;
+  border: 1px solid with-alpha($color-accent-line, 0.4);
+  border-radius: $radius-full;
+  color: $color-accent;
+
+  svg {
+    width: $spacing-6;
+    height: $spacing-6;
+  }
+}
+
+.adventureAdminStateTitle {
+  margin: 0;
+  @include cinzel-xl($color-text, $font-weight-bold, 1.25);
+}
+
+.adventureAdminStateTitle {
+  text-wrap: balance;
+}
+
+.adventureAdminStateText {
+  max-width: 50ch;
+  margin: 0;
+  text-wrap: pretty;
+  @include main-md($color-text-muted, $font-weight-regular, 1.5);
+}
+
+// ── Create modal (CreateAdventureModal) ──
+
+.createAdventure {
+  display: grid;
+  gap: $spacing-4;
+  min-width: 0;
+}
+
+.createAdventureLead {
+  margin: 0;
+  text-wrap: pretty;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+}
+
+.createAdventureField {
+  display: grid;
+  gap: $spacing-2;
+  min-width: 0;
+}
+
+.createAdventureLabel {
+  @include main-sm($color-text, $font-weight-semibold, 1.4);
+}
+
+.createAdventureOptional {
+  @include main-sm($color-text-muted, $font-weight-regular, 1.4);
+}
+
+.createAdventureInput {
+  @include field-input;
+  @include main-md($color-text, $font-weight-regular, 1.5);
+  width: 100%;
+  min-height: $spacing-11;
+  box-sizing: border-box;
+  padding: $spacing-2 $spacing-3;
+  border-radius: $radius-md;
+
+  &--mono {
+    @include mono-md($color-text, $font-weight-regular, 1.5);
+  }
+
+  // One focus cue: the outline below, not field-input's border plus ring.
+  &:focus {
+    border-color: $color-border-control;
+    box-shadow: none;
+  }
+
+  @include input-focus-outline;
+
+  &--invalid {
+    border-color: $color-error;
+    box-shadow: 0 0 0 1px $color-error;
+  }
+}
+
+.createAdventureHelp,
+.createAdventureError {
+  text-wrap: pretty;
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-2;
+  margin: 0;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.5);
+}
+
+.createAdventureError {
+  color: $color-error;
+
+  svg {
+    flex: none;
+    width: $spacing-4;
+    height: $spacing-4;
+    margin-top: $spacing-1;
+  }
+
+  b {
+    color: $color-text;
+  }
+}
+
+.createAdventureLink {
+  border-radius: $radius-sm;
+  color: $color-accent;
+  font-weight: $font-weight-semibold;
+  text-decoration: underline;
+  text-underline-offset: $spacing-1;
+  @include focus-ring();
+
+  &:hover {
+    color: $color-accent-hover;
+  }
+}
+
+.createAdventurePreview {
+  display: flex;
+  align-items: center;
+  gap: $spacing-3;
+  padding: $spacing-3;
+  background: $surface-raised;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-md;
+
+  > svg {
+    flex: none;
+    width: $spacing-5;
+    height: $spacing-5;
+    color: $color-accent;
+  }
+
+  em {
+    flex: none;
+    font-style: normal;
+    @include mono-xs($color-accent, $font-weight-bold, 1);
+  }
+}
+
+.createAdventurePreviewText {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+
+  b {
+    overflow-wrap: anywhere;
+    @include cinzel-sm($color-text, $font-weight-bold, 1.3);
+  }
+
+  span {
+    @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+  }
+}
+
+.createAdventureSpinner {
+  display: inline-block;
+  flex: none;
+  width: $spacing-3;
+  height: $spacing-3;
+  border: 2px solid $color-border-strong;
+  border-top-color: $color-accent;
+  border-radius: $radius-full;
+  animation: spin 0.8s linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation-duration: 2.4s;
+  }
+}
+
+.createAdventureBanner {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-2;
+  padding: $spacing-3;
+  background: $error-bg;
+  border: 1px solid $error-border;
+  border-radius: $radius-md;
+  @include main-sm($color-text, $font-weight-regular, 1.5);
+
+  svg {
+    flex: none;
+    width: $spacing-4;
+    height: $spacing-4;
+    margin-top: $spacing-1;
+    color: $color-error;
+  }
+
+  b {
+    color: $color-error;
+  }
+}
+
+.createAdventureActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: $spacing-2;
+  padding-top: $spacing-4;
+  border-top: 1px solid $color-border;
+
+  @include mobile {
+    .adventureAdminBtn {
+      flex: 1 1 auto;
+    }
+  }
+}
+
+// Skeleton: the filters row is one ghost line as tall as the real controls.
+.adventureAdminSkeletonFilters {
+  min-height: $spacing-11;
+  @include main-md($color-text, $font-weight-regular, 1.5);
+}
+
+.adventureAdminNotice {
+  margin-bottom: $spacing-4;
+}

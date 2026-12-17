@@ -1,0 +1,28 @@
+const AdventurePanelHandles = [
+  'adventurePanel',
+  'adventureBtn',
+  'adventureHeader',
+  'adventureHeaderText',
+  'adventureTitleRow',
+  'adventureEyebrow',
+  'adventureTitle',
+  'adventureMeta',
+  'adventureLink',
+  'adventureActions',
+  'adventureSeal',
+  'adventureChip',
+  'adventureBody',
+  'adventureSkeleton',
+  'adventureSkeletonLine',
+  'adventureSkeletonAvatar',
+  'adventureSkeletonCard',
+  'adventureSkeletonLines',
+  'adventureParty',
+  'adventureLive',
+  'adventureSpinner',
+  'adventureXpNotice',
+  'adventureXpNoticeText',
+  'adventureXpNoticeError',
+] as const;
+
+export default AdventurePanelHandles;

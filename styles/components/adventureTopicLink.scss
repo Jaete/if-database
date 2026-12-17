@@ -1,0 +1,38 @@
+@use '../../styles/globals' as *;
+
+.adventureTopicLink {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-1;
+  border-radius: $radius-sm;
+  text-decoration: none;
+  @include mono-xs($color-accent, $font-weight-semibold, 1.4);
+  @include focus-ring();
+
+  // Touch target on narrow screens.
+  @include mobile {
+    min-height: $spacing-11;
+    padding-inline: $spacing-1;
+  }
+
+  svg {
+    flex: none;
+    width: $spacing-3;
+    height: $spacing-3;
+  }
+
+  &:hover {
+    color: $color-accent-hover;
+    text-decoration: underline;
+  }
+}
+
+.adventureTopicLinkHint {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

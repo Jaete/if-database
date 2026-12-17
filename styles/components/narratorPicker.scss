@@ -1,0 +1,161 @@
+@use '../../styles/globals' as *;
+
+.narratorPicker {
+  position: relative;
+}
+
+// ── Chosen narrator ──
+.narratorPickerSelected {
+  display: flex;
+  align-items: center;
+  gap: $spacing-3;
+  min-height: $spacing-11;
+  padding: $spacing-2 $spacing-2 $spacing-2 $spacing-3;
+  border: 1px solid $color-border-control;
+  border-radius: $radius-md;
+  background: $color-input-bg;
+
+  &--invalid {
+    border-color: $color-error;
+    box-shadow: 0 0 0 1px $color-error;
+  }
+}
+
+.narratorPickerWho {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: $spacing-2;
+  min-width: 0;
+
+  > span:last-child {
+    display: grid;
+    min-width: 0;
+  }
+}
+
+.narratorPickerName {
+  @include main-sm($color-text, $font-weight-semibold, 1.3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.narratorPickerMeta {
+  @include main-xs($color-text-muted, $font-weight-regular, 1.3);
+}
+
+.narratorPickerChange {
+  min-height: $spacing-8;
+  padding: $spacing-1 $spacing-3;
+  border-radius: $radius-sm;
+  cursor: pointer;
+  @include main-xs($color-text, $font-weight-semibold, 1.2);
+  @include btn-ghost;
+
+  @include mobile {
+    min-height: $spacing-11;
+    padding-inline: $spacing-4;
+  }
+}
+
+// ── Search field and list ──
+.narratorPickerField {
+  position: relative;
+}
+
+.narratorPickerSearchIcon {
+  position: absolute;
+  top: 50%;
+  left: $spacing-3;
+  width: $spacing-4;
+  height: $spacing-4;
+  transform: translateY(-50%);
+  color: $color-text-muted;
+  pointer-events: none;
+}
+
+.narratorPickerInput {
+  @include field-input;
+  @include main-md($color-text, $font-weight-regular, 1.5);
+  width: 100%;
+  min-height: $spacing-11;
+  box-sizing: border-box;
+  padding: $spacing-2 $spacing-3 $spacing-2 $spacing-10;
+  border-radius: $radius-md;
+  // One focus cue: the outline below, not field-input's border plus ring.
+  &:focus {
+    border-color: $color-border-control;
+    box-shadow: none;
+  }
+
+  @include input-focus-outline;
+
+  &--invalid {
+    border-color: $color-error;
+    box-shadow: 0 0 0 1px $color-error;
+  }
+}
+
+.narratorPickerList {
+  // In the flow, not floating: the modal around it scrolls, and a floating
+  // list would be cut by its edge.
+  max-height: 13rem;
+  margin: $spacing-1 0 0;
+  padding: $spacing-1;
+  overflow-y: auto;
+  list-style: none;
+  background: $surface-float;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-md;
+  @include elevation(2);
+}
+
+.narratorPickerOption {
+  display: flex;
+  align-items: center;
+  gap: $spacing-3;
+  min-height: $spacing-11;
+  padding: $spacing-2 $spacing-3;
+  border-radius: $radius-sm;
+  cursor: pointer;
+  @include main-sm($color-text, $font-weight-regular, 1.3);
+
+  &:hover,
+  &--active {
+    background: $accent-overlay-hover;
+  }
+
+  &[aria-selected='true'] {
+    color: $color-accent;
+  }
+
+  &[aria-disabled='true'] {
+    color: $color-text-subtle;
+    cursor: not-allowed;
+
+    &:hover {
+      background: transparent;
+    }
+  }
+}
+
+.narratorPickerOptionText {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.narratorPickerOptionNote {
+  @include main-xs($color-text-subtle, $font-weight-regular, 1.3);
+}
+
+.narratorPickerOptionRole {
+  flex: none;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.3);
+}
+
+.narratorPickerEmpty {
+  padding: $spacing-3;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.4);
+}

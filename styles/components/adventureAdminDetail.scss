@@ -1,0 +1,987 @@
+@use '../../styles/globals' as *;
+
+// Detail of an adventure (/aventuras/<topic>): header, group, picker, data form,
+// log, critical actions and their modals. Buttons, the status seal and the
+// narrator picker come from their own stylesheets.
+
+// ── Shell ───────────────────────────────────────────────────
+
+.adventureDetail {
+  max-width: 76rem;
+  margin: 0 auto;
+  // The menu button floats at the top left: the left padding clears it.
+  padding: $spacing-8 $spacing-6 calc($spacing-10 + 3.5rem) $spacing-20;
+  background-color: $color-bg;
+
+  @include mobile {
+    padding: $spacing-16 $spacing-4 calc($spacing-10 + 3.5rem);
+  }
+}
+
+.adventureDetailBack {
+  display: inline-flex;
+  width: fit-content;
+  margin: 0 0 $spacing-3 (-$spacing-2);
+}
+
+.adventureDetailNotice {
+  margin-bottom: $spacing-5;
+}
+
+.adventureDetailGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 22rem;
+  gap: $spacing-5;
+  align-items: start;
+
+  @include mobile {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.adventureDetailColumn {
+  display: grid;
+  gap: $spacing-5;
+  min-width: 0;
+}
+
+.adventureDetailSrOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.adventureDetailGhostHeader {
+  margin-bottom: $spacing-5;
+  padding-bottom: $spacing-4;
+  border-bottom: 1px solid $color-border-strong;
+
+  p {
+    margin: $spacing-2 0 0;
+    @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+  }
+}
+
+.adventureDetailGhostTitle {
+  margin: 0;
+  @include cinzel-3xl($color-text, $font-weight-bold, 1.15);
+}
+
+// ── Header ──────────────────────────────────────────────────
+
+.detailHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: $spacing-3 $spacing-5;
+  margin-bottom: $spacing-5;
+  padding-bottom: $spacing-4;
+  border-bottom: 1px solid $color-border-strong;
+
+  @include mobile {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+.detailHeaderMain {
+  flex: 1 1 26rem;
+  min-width: 0;
+
+  @include mobile {
+    flex: none;
+  }
+}
+
+.detailHeaderMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-2 $spacing-3;
+  margin-bottom: $spacing-1;
+}
+
+.detailHeaderTitle {
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  // A very long title keeps to three lines; the full text is in `title`.
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  @include cinzel-3xl($color-text, $font-weight-bold, 1.15);
+
+  &--untitled {
+    color: $color-text-muted;
+    font-style: italic;
+  }
+
+  @include mobile {
+    @include cinzel-xl($color-text, $font-weight-bold, 1.15);
+
+    &--untitled {
+      color: $color-text-muted;
+    }
+  }
+}
+
+.detailHeaderLead {
+  margin: $spacing-2 0 0;
+  text-wrap: pretty;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+
+  b {
+    color: $color-text;
+    font-weight: $font-weight-semibold;
+  }
+}
+
+// ── Panels ──────────────────────────────────────────────────
+
+.adventureDetailPanel {
+  position: relative;
+  min-width: 0;
+  padding: $spacing-4 $spacing-5 $spacing-5;
+  background: $surface;
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+  @include elevation(1);
+
+  @include mobile {
+    padding: $spacing-3 $spacing-3 $spacing-4;
+  }
+}
+
+.adventureDetailPanelOrnament {
+  @include corner-ornament();
+
+  &::before {
+    top: $spacing-2;
+    right: $spacing-3;
+    left: auto;
+  }
+}
+
+.adventureDetailPanelTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-3;
+  margin: 0 0 $spacing-3;
+  @include cinzel-lg($color-text, $font-weight-bold, 1.3);
+}
+
+.adventureDetailCount {
+  font-style: normal;
+  @include mono-sm($color-accent, $font-weight-bold, 1);
+}
+
+.adventureDetailSpacer {
+  flex: 1;
+}
+
+.adventureDetailEmpty {
+  margin: 0;
+  padding: $spacing-2 0;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+}
+
+.adventureDetailHint {
+  margin: 0;
+  text-wrap: pretty;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.5);
+}
+
+.adventureDetailMono {
+  @include mono-sm($color-accent, $font-weight-bold, 1.5);
+}
+
+.adventureDetailLink {
+  min-height: $spacing-7;
+  padding: $spacing-1 $spacing-1;
+  border: 0;
+
+  border-radius: $radius-sm;
+  background: none;
+  color: $color-accent;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: $spacing-1;
+  @include main-xs($color-accent, $font-weight-semibold, 1.4);
+  @include focus-ring();
+
+  @include mobile {
+    min-height: $spacing-11;
+    padding-inline: $spacing-2;
+  }
+
+  &:hover:not(:disabled) {
+    color: $color-accent-hover;
+  }
+
+  &:disabled {
+    color: $color-text-subtle;
+    cursor: not-allowed;
+  }
+}
+
+.adventureDetailSpinner {
+  display: inline-block;
+  flex: none;
+  width: $spacing-3;
+  height: $spacing-3;
+  border: 2px solid $color-border-strong;
+  border-top-color: $color-accent;
+  border-radius: $radius-full;
+  animation: spin 0.8s linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation-duration: 2.4s;
+  }
+}
+
+.adventureDetailBanner {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-2;
+  padding: $spacing-3;
+  background: $error-bg;
+  border: 1px solid $error-border;
+  border-radius: $radius-md;
+  @include main-sm($color-text, $font-weight-regular, 1.5);
+
+  svg {
+    flex: none;
+    width: $spacing-4;
+    height: $spacing-4;
+    margin-top: $spacing-1;
+    color: $color-error;
+  }
+
+  b {
+    color: $color-error;
+  }
+
+  &--warning {
+    background: $warning-bg;
+    border-color: $warning-border;
+
+    svg,
+    b {
+      color: $color-warning;
+    }
+  }
+}
+
+// ── Group ───────────────────────────────────────────────────
+
+.detailGroupRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: $spacing-1 $spacing-3;
+  padding: $spacing-3 0;
+
+  & + & {
+    border-top: 1px solid $color-border;
+  }
+
+  @include mobile {
+    // XP gets its own left-aligned line under the name, same column in every row.
+    .detailGroupSide:has(.detailGroupXp) {
+      grid-column: 2 / -1;
+      justify-content: flex-start;
+      text-align: left;
+    }
+  }
+}
+
+.detailGroupInfo {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-1;
+  min-width: 0;
+}
+
+.detailGroupName {
+  overflow-wrap: anywhere;
+  @include main-md($color-text, $font-weight-semibold, 1.3);
+}
+
+.detailGroupSub {
+  @include main-sm($color-text-muted, $font-weight-regular, 1.4);
+
+  b {
+    color: $color-text;
+    font-weight: $font-weight-semibold;
+  }
+}
+
+.detailGroupMeta {
+  @include main-xs($color-text-subtle, $font-weight-regular, 1.4);
+}
+
+.detailGroupSheetFlag {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-1;
+  @include main-xs($color-warning, $font-weight-semibold, 1.4);
+
+  svg {
+    width: $spacing-3;
+    height: $spacing-3;
+  }
+}
+
+.detailGroupSide {
+  display: flex;
+  justify-content: flex-end;
+  text-align: right;
+}
+
+.detailGroupRemove {
+  @include flex-center();
+  width: $spacing-9;
+  height: $spacing-9;
+  border: 1px solid transparent;
+  border-radius: $radius-md;
+  background: none;
+  color: $color-text-muted;
+  cursor: pointer;
+  @include focus-ring();
+
+  @include mobile {
+    width: $spacing-11;
+    height: $spacing-11;
+  }
+
+  &:hover:not(:disabled) {
+    border-color: $error-border;
+    background: $error-bg;
+    color: $color-danger;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+}
+
+.detailGroupConfirm {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: $spacing-2 $spacing-3;
+
+  p {
+    flex: 1 1 14rem;
+    margin: 0;
+    @include main-sm($color-text, $font-weight-regular, 1.5);
+  }
+}
+
+.detailGroupXp {
+  display: grid;
+  justify-items: end;
+  gap: $spacing-1;
+
+  @include mobile {
+    justify-items: start;
+    text-align: left;
+  }
+}
+
+.detailGroupXpValue {
+  @include mono-md($color-accent, $font-weight-bold, 1.2);
+
+  &--muted {
+    color: $color-text-subtle;
+  }
+}
+
+.detailGroupXpState {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-1;
+  @include main-xs($color-warning, $font-weight-semibold, 1.4);
+
+  svg {
+    width: $spacing-3;
+    height: $spacing-3;
+  }
+
+  &--ok {
+    color: $color-ok;
+    font-weight: $font-weight-regular;
+  }
+
+  &--error {
+    color: $color-error;
+  }
+}
+
+.detailGroupXpError {
+  max-width: 24ch;
+  @include main-xs($color-error, $font-weight-regular, 1.4);
+}
+
+.detailGroupTotal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: $spacing-2;
+  margin-top: $spacing-3;
+  padding-top: $spacing-3;
+  border-top: 1px solid $color-border-strong;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.4);
+
+  b {
+    @include mono-xl($color-accent, $font-weight-bold, 1);
+  }
+}
+
+.detailGroupFinish {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-2 $spacing-3;
+  margin-top: $spacing-3;
+  padding-top: $spacing-3;
+  border-top: 1px solid $color-border;
+}
+
+.detailGroupFinishText {
+  flex: 1 1 14rem;
+  margin: 0;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+}
+
+.detailGroupLock {
+  display: flex;
+  align-items: center;
+  gap: $spacing-2;
+  margin: $spacing-3 0 0;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.5);
+
+  svg {
+    flex: none;
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+}
+
+// ── Picker ──────────────────────────────────────────────────
+
+.detailPickerSearch {
+  position: relative;
+  display: block;
+
+  > svg {
+    position: absolute;
+    top: 50%;
+    left: $spacing-3;
+    width: $spacing-4;
+    height: $spacing-4;
+    color: $color-text-muted;
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+}
+
+.detailPickerInput {
+  @include field-input;
+  @include main-md($color-text, $font-weight-regular, 1.5);
+  width: 100%;
+  min-height: $spacing-11;
+  box-sizing: border-box;
+  padding: $spacing-2 $spacing-3 $spacing-2 $spacing-10;
+  border-radius: $radius-md;
+  @include input-focus-outline;
+}
+
+.detailPickerCount {
+  margin: $spacing-3 0 $spacing-1;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.5);
+
+  b {
+    @include mono-xs($color-text, $font-weight-bold, 1.5);
+  }
+}
+
+.detailPickerList {
+  max-height: 27rem;
+  margin-top: $spacing-2;
+  padding-right: $spacing-1;
+  overflow: auto;
+  scrollbar-color: $color-scrollbar transparent;
+
+  &[aria-busy='true'] {
+    opacity: 0.6;
+  }
+
+  @include mobile {
+    max-height: none;
+  }
+}
+
+.detailPickerBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-2 $spacing-3;
+  margin-bottom: $spacing-2;
+  padding: $spacing-2 0;
+  background: $surface;
+  border-bottom: 1px solid $color-border;
+}
+
+.detailPickerBarText {
+  @include main-sm($color-text-muted, $font-weight-regular, 1.4);
+}
+
+.detailPickerCheck {
+  cursor: pointer;
+  @include flex-center();
+  flex: none;
+  width: $spacing-8;
+  min-height: $spacing-8;
+
+  input {
+    width: $spacing-5;
+    height: $spacing-5;
+    margin: 0;
+    accent-color: $color-accent-fill;
+    cursor: pointer;
+    @include input-focus-outline;
+  }
+
+  @include mobile {
+    width: $spacing-11;
+    min-height: $spacing-11;
+  }
+}
+
+.detailPickerRow {
+  display: flex;
+  align-items: center;
+  gap: $spacing-3;
+  padding: $spacing-2 0;
+  border-bottom: 1px solid $color-border;
+
+  &:last-child {
+    border-bottom: 0;
+  }
+
+  &[aria-disabled='true'] .detailPickerName {
+    color: $color-text-muted;
+  }
+
+  @include mobile {
+    flex-wrap: wrap;
+  }
+}
+
+.detailPickerInfo {
+  display: flex;
+  flex: 1 1 10rem;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.detailPickerName {
+  overflow-wrap: anywhere;
+  @include main-md($color-text, $font-weight-regular, 1.3);
+}
+
+.detailPickerSub {
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+
+  b {
+    color: $color-text;
+    font-weight: $font-weight-semibold;
+  }
+}
+
+.detailPickerState {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: $spacing-1;
+  min-width: 0;
+  max-width: 14rem;
+  text-align: right;
+
+  @include mobile {
+    flex: 1 0 100%;
+    align-items: flex-start;
+    max-width: none;
+    margin-left: calc($spacing-11 + $spacing-6 + $spacing-6);
+    text-align: left;
+  }
+}
+
+.detailPickerTag {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-1;
+  @include main-xs($color-ok, $font-weight-semibold, 1.4);
+
+  svg {
+    width: $spacing-3;
+    height: $spacing-3;
+  }
+
+  &--off {
+    color: $color-text-muted;
+  }
+}
+
+.detailPickerNote {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  @include main-xs($color-text-subtle, $font-weight-regular, 1.4);
+}
+
+a.detailPickerNote {
+  color: $color-accent;
+  text-decoration: underline;
+  text-underline-offset: $spacing-1;
+  @include focus-ring();
+
+  &:hover {
+    color: $color-accent-hover;
+  }
+}
+
+.detailPickerDivider {
+  display: flex;
+  align-items: center;
+  gap: $spacing-3;
+  margin: $spacing-4 0 $spacing-1;
+  @include label-xs($color-text-subtle, $font-weight-semibold);
+
+  &::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: $color-border;
+  }
+}
+
+.detailPickerEmpty {
+  margin: 0;
+  padding: $spacing-2 0;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+}
+
+// ── Data form ───────────────────────────────────────────────
+
+.detailData {
+  display: grid;
+  gap: $spacing-4;
+}
+
+.detailDataField {
+  display: grid;
+  gap: $spacing-2;
+  min-width: 0;
+}
+
+.detailDataLabel {
+  @include main-sm($color-text, $font-weight-semibold, 1.4);
+}
+
+.detailDataInput {
+  @include field-input;
+  @include main-md($color-text, $font-weight-regular, 1.5);
+  width: 100%;
+  min-height: $spacing-11;
+  box-sizing: border-box;
+  padding: $spacing-2 $spacing-3;
+  border-radius: $radius-md;
+  @include input-focus-outline;
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
+.detailDataHelp {
+  margin: 0;
+  text-wrap: pretty;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.5);
+}
+
+.detailDataError {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-2;
+  margin: 0;
+  @include main-xs($color-error, $font-weight-regular, 1.5);
+
+  svg {
+    flex: none;
+    width: $spacing-4;
+    height: $spacing-4;
+    margin-top: $spacing-1;
+  }
+}
+
+.detailDataActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: $spacing-2;
+}
+
+// ── Log ─────────────────────────────────────────────────────
+
+.detailLogQuiet {
+  padding-block: $spacing-3;
+  background: transparent;
+  box-shadow: none;
+}
+
+.detailLogTitle {
+  margin: 0 0 $spacing-2;
+  @include label-xs($color-text-subtle, $font-weight-semibold);
+}
+
+.detailLogSituation {
+  margin: 0 0 $spacing-2;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+}
+
+.detailLogFlag {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-1;
+  @include main-xs($color-warning, $font-weight-semibold, 1.4);
+
+  svg {
+    width: $spacing-3;
+    height: $spacing-3;
+  }
+}
+
+.detailLogDates {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: $spacing-1 $spacing-4;
+  margin: 0;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+
+  dd {
+    margin: 0;
+    @include mono-xs($color-text, $font-weight-regular, 1.4);
+  }
+}
+
+.detailLogList {
+  display: grid;
+  gap: $spacing-3;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.detailLogItem {
+  display: grid;
+  gap: $spacing-1;
+}
+
+.detailLogTime {
+  @include mono-xs($color-text-subtle, $font-weight-regular, 1.4);
+}
+
+.detailLogText {
+  overflow-wrap: anywhere;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+
+  b {
+    color: $color-text;
+    font-weight: $font-weight-semibold;
+  }
+}
+
+// ── Critical actions ────────────────────────────────────────
+
+.detailDanger {
+  border-color: $error-border;
+
+  .adventureDetailPanelTitle {
+    color: $color-danger;
+  }
+}
+
+.detailDangerRow {
+  display: grid;
+  gap: $spacing-2;
+  padding: $spacing-3 0;
+  border-bottom: 1px solid $color-border;
+
+  &:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  b {
+    @include main-sm($color-text, $font-weight-semibold, 1.4);
+  }
+
+  .adventureAdminBtn {
+    justify-self: start;
+  }
+}
+
+.detailDangerText {
+  margin: 0;
+  text-wrap: pretty;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.5);
+}
+
+// Why the button is off: always visible, never only on click.
+.detailDangerReason {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-2;
+  margin: 0;
+  text-wrap: pretty;
+  @include main-xs($color-warning, $font-weight-semibold, 1.5);
+
+  svg {
+    flex: none;
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+}
+
+.detailDangerActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2;
+
+  .adventureAdminBtn {
+    justify-self: auto;
+  }
+}
+
+// ── Modals ──────────────────────────────────────────────────
+
+.detailReopen,
+.detailDelete {
+  display: grid;
+  gap: $spacing-4;
+  min-width: 0;
+}
+
+.detailDeleteLead {
+  margin: 0;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+}
+
+.detailReopenList,
+.detailDeleteList {
+  display: grid;
+  gap: $spacing-2;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: flex-start;
+    gap: $spacing-3;
+    @include main-sm($color-text, $font-weight-regular, 1.5);
+  }
+
+  svg {
+    flex: none;
+    width: $spacing-4;
+    height: $spacing-4;
+    margin-top: $spacing-1;
+  }
+}
+
+.detailDeleteEffects {
+  display: grid;
+  gap: $spacing-2;
+
+  h3 {
+    margin: 0;
+    @include label-xs($color-text-muted, $font-weight-semibold);
+  }
+
+  svg {
+    color: $color-danger;
+  }
+
+  &--stay svg {
+    color: $color-ok;
+  }
+}
+
+.detailReopenItem svg {
+  color: $color-accent;
+}
+
+.detailDeleteField {
+  display: grid;
+  gap: $spacing-2;
+}
+
+.detailDeleteLabel {
+  @include main-sm($color-text, $font-weight-semibold, 1.4);
+}
+
+.detailDeleteInput {
+  @include field-input;
+  @include mono-md($color-text, $font-weight-regular, 1.5);
+  width: 100%;
+  min-height: $spacing-11;
+  box-sizing: border-box;
+  padding: $spacing-2 $spacing-3;
+  border-radius: $radius-md;
+  @include input-focus-outline;
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
+.detailReopenActions,
+.detailDeleteActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: $spacing-2;
+  padding-top: $spacing-4;
+  border-top: 1px solid $color-border;
+
+  @include mobile {
+    .adventureAdminBtn {
+      flex: 1 1 auto;
+    }
+  }
+}

@@ -1,0 +1,27 @@
+const AdventureAdminHandles = [
+  'adventureAdmin',
+  'adventureAdminHeader',
+  'adventureAdminHeading',
+  'adventureAdminTitle',
+  'adventureAdminLead',
+  'adventureAdminSummary',
+  'adventureAdminNumber',
+  'adventureAdminSep',
+  'adventureAdminCreate',
+  'adventureAdminHint',
+  'adventureAdminFlag',
+  'adventureAdminBtn',
+  'adventureAdminBody',
+  'adventureAdminState',
+  'adventureAdminStateSlot',
+  'adventureAdminStateIcon',
+  'adventureAdminStateTitle',
+  'adventureAdminStateText',
+  'adventureAdminOrnament',
+  'adventureAdminTitleLink',
+  'adventureAdminDate',
+  'adventureAdminSrOnly',
+  'adventureAdminNotice',
+] as const;
+
+export default AdventureAdminHandles;

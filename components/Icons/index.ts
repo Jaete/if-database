@@ -95,3 +95,5 @@ export { default as PowerOffIcon } from './PowerOffIcon';
 export { default as UserPlusIcon } from './UserPlusIcon';
 export { default as UserNurseIcon } from './UserNurseIcon';
 export { default as FoldedMapIcon } from './FoldedMapIcon';
+export { default as ClockIcon } from './ClockIcon';
+export { default as FlagIcon } from './FlagIcon';

@@ -1,0 +1,73 @@
+@use '../../styles/globals' as *;
+
+// Inline feedback strip (success / error / info).
+
+.inlineNotice {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-3;
+  padding: $spacing-3 $spacing-4;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-md;
+  background: $surface-raised;
+
+  > svg {
+    flex: none;
+    width: $spacing-5;
+    height: $spacing-5;
+    margin-top: $spacing-1;
+  }
+
+  &--success {
+    border-color: $success-border;
+    background: $success-bg;
+
+    > svg {
+      color: $color-ok;
+    }
+  }
+
+  &--error {
+    border-color: $error-border;
+    background: $error-bg;
+
+    > svg {
+      color: $color-error;
+    }
+  }
+
+  &--info > svg {
+    color: $color-accent;
+  }
+}
+
+.inlineNoticeText {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  @include main-sm($color-text, $font-weight-regular, 1.5);
+}
+
+.inlineNoticeClose {
+  flex: none;
+  @include flex-center();
+  width: $spacing-8;
+  height: $spacing-8;
+  margin: (-$spacing-1) (-$spacing-2) 0 0;
+  border: 0;
+  border-radius: $radius-md;
+  background: transparent;
+  color: $color-text-muted;
+  cursor: pointer;
+  @include focus-ring();
+
+  &:hover {
+    color: $color-text;
+    background: $accent-overlay-hover;
+  }
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+}

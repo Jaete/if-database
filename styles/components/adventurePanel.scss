@@ -1,0 +1,872 @@
+@use '../../styles/globals' as *;
+
+// The [aventura] embed: as tall as its content (the panel reports its height to
+// the forum, which sizes the iframe). Nothing here may depend on the viewport
+// height, or the iframe growing would grow the measure.
+
+body:has(.adventurePanel) {
+  background-color: transparent;
+  background-image: none;
+
+  @include light {
+    background-color: $color-bg;
+  }
+
+  // The corner toggle stays bottom right like in every embed; this room under
+  // the content keeps it from covering the last card.
+  padding-bottom: $spacing-16;
+}
+
+.adventurePanel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: $surface;
+  border: 1px solid with-alpha($color-accent-line, 0.5);
+  border-radius: $radius-lg;
+  overflow: hidden;
+  @include elevation(1);
+}
+
+// ── Buttons ──
+.adventureBtn {
+  @include flex-center();
+  gap: $spacing-2;
+  min-height: $spacing-9;
+  padding: $spacing-2 $spacing-4;
+  border-radius: $radius-md;
+  cursor: pointer;
+  white-space: nowrap;
+  @include main-sm($color-text, $font-weight-semibold, 1.2);
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+
+  svg {
+    flex: none;
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+
+  // Touch target: 44px on narrow frames, compact on wide ones.
+  @include mobile {
+    min-height: $spacing-11;
+  }
+
+  // Sizes first: the variants below set the text color and must win.
+  &--sm {
+    min-height: $spacing-8;
+    padding: $spacing-1 $spacing-3;
+    @include main-xs($color-text, $font-weight-semibold, 1.2);
+
+    @include mobile {
+      min-height: $spacing-11;
+    }
+  }
+
+  &--lg {
+    min-height: $spacing-11;
+    padding: $spacing-3 $spacing-6;
+    @include main-md($color-text, $font-weight-semibold, 1.2);
+  }
+
+  &--primary {
+    @include btn-primary;
+  }
+
+  &--secondary {
+    @include btn-secondary;
+  }
+
+  &--ghost {
+    @include btn-ghost;
+  }
+
+  &--danger {
+    @include btn-danger;
+  }
+}
+
+// ── Header ──
+.adventureHeader {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-2 $spacing-3;
+  padding: $spacing-2 $spacing-12 $spacing-2 $spacing-4;
+  border-bottom: 1px solid $color-border-strong;
+
+  @include mobile {
+    padding: $spacing-2 $spacing-12 $spacing-2 $spacing-3;
+  }
+}
+
+.adventureHeaderText {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.adventureTitleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: $spacing-1 $spacing-2;
+}
+
+.adventureEyebrow {
+  text-transform: uppercase;
+  @include label-xs($color-accent, $font-weight-semibold);
+}
+
+.adventureTitle {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  // Long titles stop at three lines so they do not push the group away.
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  @include cinzel-md($color-text, $font-weight-bold, 1.3);
+}
+
+.adventureMeta {
+  text-wrap: pretty;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+}
+
+.adventureLink {
+  color: $color-accent;
+  font-weight: $font-weight-semibold;
+  text-decoration: none;
+  @include focus-ring();
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  // Inline in a sentence: grow the tap area with a pseudo-element instead of
+  // changing the line box.
+  @include mobile {
+    position: relative;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: (-$spacing-4) (-$spacing-1);
+    }
+  }
+}
+
+.adventureActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2;
+
+  @include mobile {
+    width: 100%;
+
+    .adventureBtn {
+      flex: 1;
+    }
+  }
+}
+
+.adventureSeal {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: $spacing-1;
+  padding: 0 $spacing-2 0 $spacing-1;
+  border-radius: $radius-sm;
+  background: $seal-read;
+  color: $seal-ink;
+  box-shadow: inset 0 0 0 1px $seal-edge;
+  @include label-xs($seal-ink, $font-weight-bold, 1.6);
+
+  svg {
+    width: $spacing-3;
+    height: $spacing-3;
+  }
+}
+
+.adventureChip {
+  align-self: center;
+  padding: 0 $spacing-2;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-sm;
+  @include label-xs($color-text-muted, $font-weight-semibold, 1.6);
+}
+
+// ── Body ──
+.adventureBody {
+  padding: $spacing-3 $spacing-4;
+
+  @include mobile {
+    padding: $spacing-3;
+  }
+}
+
+.adventureSectionLabel {
+  display: flex;
+  align-items: center;
+  gap: $spacing-2;
+  margin-bottom: $spacing-2;
+  text-transform: uppercase;
+  @include label-xs($color-text-subtle, $font-weight-semibold, 1.2);
+}
+
+.adventureSectionCount {
+  font-style: normal;
+  @include mono-xs($color-accent, $font-weight-bold, 1.2);
+}
+
+// ── Party cards ──
+.adventureParty {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: $spacing-2;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  @include mobile {
+    grid-template-columns: minmax(0, 1fr);
+    gap: $spacing-2;
+  }
+}
+
+.adventureCard {
+  display: flex;
+  align-items: center;
+  gap: $spacing-3;
+  padding: $spacing-2 $spacing-3;
+  background: $surface-raised;
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+  color: inherit;
+  text-decoration: none;
+  @include elevation(1);
+  transition:
+    border-color 0.2s ease,
+    transform 0.2s ease;
+  @include focus-ring();
+
+  &:hover {
+    border-color: with-alpha($color-accent-line, 0.55);
+    transform: translateY(-1px);
+  }
+
+  &:hover .adventureCardName {
+    color: $color-accent;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+
+    &:hover {
+      transform: none;
+    }
+  }
+}
+
+.adventureCardText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.adventureCardName {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  transition: color 0.2s ease;
+  @include cinzel-sm($color-text, $font-weight-bold, 1.3);
+}
+
+.adventureCardClass {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  @include main-xs($color-text, $font-weight-regular, 1.4);
+
+  b {
+    font-weight: $font-weight-semibold;
+  }
+}
+
+.adventureCardXp {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-1;
+  @include mono-xs($color-accent, $font-weight-bold, 1.3);
+
+  svg {
+    flex: none;
+    width: $spacing-3;
+    height: $spacing-3;
+  }
+
+  &--none {
+    color: $color-text-subtle;
+  }
+
+  &--warn {
+    color: $color-warning;
+  }
+
+  &--error {
+    color: $color-error;
+  }
+}
+
+// ── XP not delivered: what the group sees and, for the narrator, the retry ──
+.adventureXpNotice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-2 $spacing-3;
+  margin-top: $spacing-3;
+  padding: $spacing-3;
+  background: $warning-bg;
+  border: 1px solid $warning-border;
+  border-radius: $radius-md;
+
+  &--error {
+    background: $error-bg;
+    border-color: $error-border;
+  }
+}
+
+.adventureXpNoticeText {
+  flex: 1 1 14rem;
+  min-width: 0;
+  margin: 0;
+  text-wrap: pretty;
+  @include main-sm($color-text, $font-weight-regular, 1.5);
+
+  b {
+    font-weight: $font-weight-semibold;
+  }
+}
+
+.adventureXpNoticeError {
+  flex-basis: 100%;
+  margin: 0;
+  @include main-xs($color-error, $font-weight-regular, 1.5);
+}
+
+// ── Centered states ──
+.adventureState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: $spacing-2;
+  padding: $spacing-5 $spacing-12;
+  text-align: center;
+
+  // Already inside the panel's card: no second frame, just a quiet block.
+  &--inline {
+    padding: $spacing-4;
+  }
+}
+
+.adventureStateOrnament {
+  color: $color-accent-line;
+  letter-spacing: $spacing-2;
+  @include main-sm($color-accent-line, $font-weight-regular, 1);
+}
+
+.adventureStateTitle {
+  margin: 0;
+  text-wrap: balance;
+  @include cinzel-lg($color-text, $font-weight-bold, 1.2);
+
+  .adventureState--inline & {
+    @include cinzel-md($color-text, $font-weight-bold, 1.2);
+  }
+}
+
+.adventureStateText {
+  max-width: 48ch;
+  margin: 0;
+  text-wrap: pretty;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+}
+
+.adventureStateHint {
+  @include main-xs($color-text-subtle, $font-weight-regular, 1.4);
+
+  b {
+    font-weight: $font-weight-semibold;
+    color: $color-text-muted;
+  }
+}
+
+.adventureStateError {
+  display: flex;
+  align-items: center;
+  gap: $spacing-2;
+  @include main-sm($color-error, $font-weight-regular, 1.4);
+
+  svg {
+    flex: none;
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+}
+
+// ── Loading ──
+.adventureSkeleton {
+  display: block;
+  border-radius: $radius-md;
+  background: linear-gradient(
+    90deg,
+    $surface-raised 25%,
+    $accent-overlay-hover 50%,
+    $surface-raised 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.5s ease-in-out infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+.adventureSkeletonAvatar {
+  flex: none;
+  width: $spacing-8;
+  height: $spacing-8;
+}
+
+.adventureSkeletonLine {
+  height: $spacing-4;
+  width: 70%;
+
+  &--short {
+    height: $spacing-3;
+    width: 45%;
+  }
+}
+
+.adventureSkeletonCard {
+  display: flex;
+  align-items: center;
+  gap: $spacing-3;
+  padding: $spacing-2 $spacing-3;
+  background: $surface-raised;
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+}
+
+.adventureSkeletonLines {
+  flex: 1;
+  display: grid;
+  gap: $spacing-2;
+}
+
+.adventureLive {
+  display: flex;
+  align-items: center;
+  gap: $spacing-2;
+  margin-top: $spacing-3;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+}
+
+.adventureSpinner {
+  flex: none;
+  width: $spacing-3;
+  height: $spacing-3;
+  border: 2px solid $color-border-strong;
+  border-top-color: $color-accent;
+  border-radius: $radius-full;
+  animation: spin 0.8s linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation-duration: 2.4s;
+  }
+}
+
+// ── Editing: group on the left, candidates on the right ──
+// Own height in rem (never the iframe's): each column scrolls on its own.
+.adventureEditor {
+  display: grid;
+  grid-template-columns: 16rem minmax(0, 1fr);
+  grid-template-rows: minmax(0, 24rem);
+  height: 24rem;
+
+  @include mobile {
+    display: flex;
+    flex-direction: column;
+    height: 30rem;
+    overflow: auto;
+  }
+}
+
+.adventureRoster,
+.adventurePicker {
+  min-height: 0;
+  overflow: auto;
+  padding: $spacing-3 $spacing-4;
+  scrollbar-color: $color-accent-line-2 transparent;
+
+  @include mobile {
+    flex: none;
+    overflow: visible;
+  }
+}
+
+.adventureRoster {
+  border-right: 1px solid $color-border;
+  background: color-mix(in srgb, $color-bg 35%, $surface);
+
+  @include mobile {
+    border-right: 0;
+    border-bottom: 1px solid $color-border;
+    padding: $spacing-3;
+  }
+}
+
+.adventurePicker {
+  @include mobile {
+    padding: $spacing-3;
+  }
+}
+
+.adventureRosterList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  @include mobile {
+    display: none;
+  }
+}
+
+.adventureRosterRow {
+  display: flex;
+  align-items: center;
+  gap: $spacing-3;
+  padding: $spacing-2 0;
+  border-bottom: 1px solid $color-border;
+
+  &:last-child {
+    border-bottom: 0;
+  }
+
+  &--confirm {
+    flex-direction: column;
+    align-items: stretch;
+    gap: $spacing-2;
+    margin: $spacing-1 0;
+    padding: $spacing-3;
+    background: $error-bg;
+    border: 1px solid $error-border;
+    border-radius: $radius-md;
+  }
+}
+
+.adventureRowText {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.adventureRowName {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  @include cinzel-sm($color-text, $font-weight-bold, 1.3);
+}
+
+.adventureRowMeta {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+
+  b {
+    font-weight: $font-weight-semibold;
+  }
+}
+
+.adventureIconButton {
+  @include flex-center();
+  flex: none;
+  width: $spacing-8;
+  height: $spacing-8;
+  padding: 0;
+  border-radius: $radius-md;
+  cursor: pointer;
+  @include btn-ghost;
+
+  @include mobile {
+    width: $spacing-11;
+    height: $spacing-11;
+  }
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+
+  &:hover:not(:disabled) {
+    color: $color-danger;
+    border-color: $error-border;
+    background: $error-bg;
+  }
+}
+
+.adventureConfirmText {
+  margin: 0;
+  @include main-sm($color-text, $font-weight-regular, 1.4);
+}
+
+.adventureConfirmError {
+  margin: 0;
+  @include main-xs($color-error, $font-weight-regular, 1.4);
+}
+
+.adventureConfirmActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: $spacing-2;
+}
+
+// Mobile: the group becomes a strip of chips.
+.adventureChips {
+  display: none;
+  gap: $spacing-2;
+  margin: 0;
+  padding: 0 0 $spacing-1;
+  list-style: none;
+  // Wraps onto more lines instead of scrolling sideways, so no chip hides.
+  flex-wrap: wrap;
+
+  @include mobile {
+    display: flex;
+  }
+}
+
+.adventureChipItem {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: $spacing-2;
+  padding: $spacing-1;
+  background: $surface-raised;
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+  max-width: 100%;
+  @include main-xs($color-text, $font-weight-regular, 1.3);
+}
+
+.adventureChipName {
+  min-width: 0;
+  max-width: 9rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.adventureCheck {
+  cursor: pointer;
+  @include flex-center();
+  flex: none;
+  width: $spacing-8;
+  min-height: $spacing-8;
+
+  input {
+    width: $spacing-5;
+    height: $spacing-5;
+    margin: 0;
+    accent-color: $color-accent-fill;
+    cursor: pointer;
+    @include input-focus-outline;
+  }
+
+  @include mobile {
+    width: $spacing-11;
+    min-height: $spacing-11;
+  }
+}
+
+.adventureBulkBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-2 $spacing-3;
+  margin: $spacing-2 0;
+  padding-bottom: $spacing-2;
+  border-bottom: 1px solid $color-border;
+}
+
+.adventureBulkText {
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+}
+
+.adventureChipConfirm {
+  display: none;
+  margin-top: $spacing-2;
+
+  @include mobile {
+    display: block;
+  }
+}
+
+.adventureEmptyList {
+  margin: 0;
+  padding: $spacing-3 0;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.4);
+}
+
+// ── Candidates ──
+.adventureCount {
+  margin: $spacing-3 0 $spacing-1;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+
+  b {
+    color: $color-text;
+    font-family: inherit;
+  }
+}
+
+.adventureCandidates {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.adventureCandidate {
+  display: flex;
+  align-items: center;
+  gap: $spacing-3;
+  padding: $spacing-2 0;
+  border-bottom: 1px solid $color-border;
+
+  &--off .adventureRowName {
+    color: $color-text-muted;
+  }
+}
+
+.adventureCandidateStatus {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: $spacing-1;
+  text-align: right;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.3);
+
+  small {
+    max-width: 10.5rem;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    @include main-xs($color-text-subtle, $font-weight-regular, 1.3);
+
+    @include mobile {
+      max-width: 7.5rem;
+    }
+  }
+}
+
+.adventureTag {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-2;
+  @include main-xs($color-text-subtle, $font-weight-semibold, 1.3);
+
+  svg {
+    width: $spacing-3;
+    height: $spacing-3;
+  }
+
+  &--in {
+    color: $color-ok;
+  }
+
+  &--error {
+    color: $color-error;
+  }
+}
+
+.adventureLinkButton {
+  min-height: $spacing-7;
+  padding: $spacing-1 $spacing-1;
+  border: 0;
+  background: none;
+  color: $color-accent;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  @include main-xs($color-accent, $font-weight-semibold, 1.2);
+  @include focus-ring();
+
+  @include mobile {
+    min-height: $spacing-11;
+    padding-inline: $spacing-2;
+  }
+
+  &:hover {
+    color: $color-accent-hover;
+  }
+}
+
+.adventureDivider {
+  display: flex;
+  align-items: center;
+  gap: $spacing-3;
+  margin: $spacing-4 0 $spacing-1;
+  text-transform: uppercase;
+  @include label-xs($color-text-subtle, $font-weight-semibold, 1.4);
+
+  &::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: $color-border;
+  }
+}
+
+.adventureNotice {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-3;
+  margin: 0 0 $spacing-3;
+  padding: $spacing-3;
+  background: $error-bg;
+  border: 1px solid $error-border;
+  border-radius: $radius-md;
+  @include main-sm($color-text, $font-weight-regular, 1.4);
+
+  svg {
+    flex: none;
+    width: $spacing-5;
+    height: $spacing-5;
+    margin-top: 1px;
+    color: $color-error;
+  }
+
+  b {
+    color: $color-error;
+    font-weight: $font-weight-semibold;
+  }
+
+  &--ok {
+    background: $success-bg;
+    border-color: $success-border;
+
+    svg {
+      color: $color-ok;
+    }
+  }
+}

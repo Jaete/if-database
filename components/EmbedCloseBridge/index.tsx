@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { postToHost } from '@/lib/embedHost';
 
 interface IProps {
   forumOrigin: string;
@@ -23,12 +24,8 @@ interface IProps {
 const EmbedCloseBridge = ({ forumOrigin }: IProps) => {
   useEffect(() => {
     if (window.parent === window) return;
-    const origins = [forumOrigin, window.location.origin].filter(Boolean);
-    const post = (message: Record<string, unknown>) => {
-      for (const origin of origins) {
-        window.parent.postMessage({ source: 'ifdb-embed', ...message }, origin);
-      }
-    };
+    const post = (message: Record<string, unknown>) =>
+      postToHost(forumOrigin, message);
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;

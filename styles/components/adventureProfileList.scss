@@ -1,0 +1,249 @@
+@use '../../styles/globals' as *;
+
+body:has(.adventureProfile) {
+  // Room for the corner theme toggle (fixed, bottom right) below the content.
+  padding-bottom: $spacing-16;
+  background-color: transparent;
+  background-image: none;
+
+  @include light {
+    background-color: $color-bg;
+  }
+}
+
+// Not a fixed-height frame: the iframe in the profile is as tall as it needs.
+.adventureProfile {
+  position: relative;
+  padding: $spacing-4 $spacing-4 $spacing-4;
+  background: $surface;
+  border: 1px solid with-alpha($color-accent-line, 0.5);
+  border-radius: $radius-lg;
+  @include elevation(1);
+
+  &::after {
+    content: '\25C6';
+    position: absolute;
+    top: $spacing-2;
+    right: $spacing-3;
+    @include main-xs($color-accent, $font-weight-regular, inherit);
+    color: $color-accent;
+    opacity: 0.3;
+  }
+}
+
+.adventureProfileTitle {
+  margin: 0 0 $spacing-3;
+  @include cinzel-md($color-text, $font-weight-bold, 1.3);
+}
+
+.adventureProfileGrid {
+  display: grid;
+  // minmax(0, ...) so a long title cannot widen the column past the frame.
+  grid-template-columns: minmax(0, 1fr);
+  gap: $spacing-4;
+
+  @media (min-width: 37.5rem) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: $spacing-5;
+
+    &--single {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+}
+
+.adventureProfileSection {
+  min-width: 0;
+}
+
+.adventureProfileHeading {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 $spacing-1;
+  text-transform: uppercase;
+  @include label-xs($color-text-muted, $font-weight-semibold, 1.4);
+
+  em {
+    font-style: normal;
+    @include mono-xs($color-text-subtle, $font-weight-regular, 1.2);
+  }
+}
+
+.adventureProfileRow {
+  padding: $spacing-2 0;
+  border-bottom: 1px solid $color-border;
+
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
+.adventureProfileRowTop {
+  display: flex;
+  align-items: baseline;
+  gap: $spacing-2;
+}
+
+.adventureProfileLink {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  text-decoration: none;
+  @include main-sm($color-accent, $font-weight-semibold, 1.4);
+  @include focus-ring();
+
+  a#{&}:hover {
+    text-decoration: underline;
+  }
+
+  // Touch target: the row is tall enough to tap on a narrow frame.
+  @include mobile {
+    min-height: 2.75rem;
+  }
+}
+
+// Long titles wrap up to two lines and then get an ellipsis (full text in title).
+.adventureProfileLinkText {
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.adventureProfileCount {
+  flex: none;
+  @include mono-xs($color-text-muted, $font-weight-regular, 1.4);
+}
+
+.adventureProfileSub {
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+}
+
+.adventureProfileMini {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2;
+  margin-top: $spacing-2;
+}
+
+.adventureProfileMiniItem {
+  display: flex;
+  align-items: center;
+  gap: $spacing-2;
+  padding: $spacing-1 $spacing-2 $spacing-1 $spacing-1;
+  background: $surface-raised;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.3);
+  max-width: 100%;
+  min-width: 0;
+
+  b {
+    font-weight: $font-weight-semibold;
+    color: $color-text;
+  }
+}
+
+.adventureProfileMiniName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.adventureProfileMiniMeta {
+  flex: none;
+  white-space: nowrap;
+}
+
+// Finished ones: collapsed and quieter than the ones in progress.
+.adventureProfileDone {
+  margin-top: $spacing-2;
+
+  .adventureProfileLink {
+    color: $color-text-muted;
+    font-weight: $font-weight-medium;
+
+    &:hover {
+      color: $color-accent;
+    }
+  }
+
+  .adventureProfileMiniItem {
+    background: transparent;
+
+    b {
+      color: $color-text-muted;
+      font-weight: $font-weight-medium;
+    }
+  }
+}
+
+.adventureProfileDoneSummary {
+  display: flex;
+  align-items: center;
+  gap: $spacing-2;
+  min-height: $spacing-7;
+  padding: $spacing-1 0;
+  cursor: pointer;
+  list-style: none;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.3);
+  @include focus-ring();
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+
+  &::before {
+    content: '';
+    width: $spacing-1;
+    height: $spacing-1;
+    padding: 1px;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(-45deg);
+    transition: transform 0.15s ease;
+  }
+
+  &:hover {
+    color: $color-accent;
+  }
+
+  details[open] > &::before {
+    transform: rotate(45deg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &::before {
+      transition: none;
+    }
+  }
+
+  @include mobile {
+    min-height: 2.75rem;
+  }
+}
+
+.adventureProfileEmpty {
+  display: flex;
+  align-items: center;
+  gap: $spacing-3;
+  margin: 0;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+}
+
+.adventureProfileOrnament {
+  color: $color-accent-line;
+}
