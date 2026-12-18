@@ -4,9 +4,13 @@
 import {
   Schema,
   type MongooseDefaultQueryMiddleware,
+  type Types,
   type Query,
 } from 'mongoose';
 import IPlayer from './player';
+import PlayerEvent from '../playerProgress/playerEvents';
+import HpRoll from '../playerProgress/hpRolls';
+import CreationRoll from '../playerProgress/creationRolls';
 import {
   classIdFromUpdate,
   recountClassPlayersSafely,
@@ -371,8 +375,49 @@ PlayerSchema.pre<PlayerQuery>(UPDATES, async function captureOnUpdate() {
   if (change.touched) await rememberClassesBefore(this, change.value);
 });
 
+// Cascata como no SQL: apagou a ficha, apagam-se os dados de progresso dela:
+// `playerevents` (histórico de XP e nível), `hprolls` e `creationrolls`. A auditoria da ficha (`sheetaudits`) NÃO entra: ela
+// guarda o retrato da exclusão de propósito.
+//
+// O `pre` anota as fichas que a query alcança; o `post` confere quais sumiram de
+// fato (um `deleteOne` com filtro largo apaga só uma) e só limpa os dados dessas.
+const doomedPlayers = new WeakMap<object, unknown[]>();
+
+async function rememberPlayersBefore(query: PlayerQuery) {
+  doomedPlayers.set(
+    query,
+    await query.model.distinct('_id', query.getFilter())
+  );
+}
+
+async function cascadeProgressOfGone(query: PlayerQuery) {
+  const ids = doomedPlayers.get(query);
+  if (!ids) return;
+  doomedPlayers.delete(query);
+  if (!ids.length) return;
+  try {
+    const alive = new Set(
+      (await query.model.distinct('_id', { _id: { $in: ids } })).map(String)
+    );
+    const gone = ids.filter((id) => !alive.has(String(id)));
+    if (gone.length) {
+      const filter = { playerId: { $in: gone as Types.ObjectId[] } };
+      await Promise.all([
+        PlayerEvent.deleteMany(filter),
+        HpRoll.deleteMany(filter),
+        CreationRoll.deleteMany(filter),
+      ]);
+    }
+  } catch (error) {
+    // A ficha já foi apagada: falhar aqui só deixa dados órfãos, que um
+    // próximo passe de limpeza alcança. Não derruba a exclusão.
+    console.error('Cascade of player progress failed:', error);
+  }
+}
+
 PlayerSchema.pre<PlayerQuery>(DELETES, async function captureOnDelete() {
   await rememberClassesBefore(this);
+  await rememberPlayersBefore(this);
 });
 
 PlayerSchema.post<PlayerQuery>(
@@ -381,5 +426,9 @@ PlayerSchema.post<PlayerQuery>(
     await recountRemembered(this);
   }
 );
+
+PlayerSchema.post<PlayerQuery>(DELETES, async function cascadeOnDelete() {
+  await cascadeProgressOfGone(this);
+});
 
 export default PlayerSchema;
