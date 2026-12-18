@@ -11,6 +11,7 @@ import type {
   ItemSlot,
 } from '../db/items/item.d';
 import { isImageUrl } from './imageUrl';
+import { columnKey, forbiddenKeysOf, type CellValue } from './itemColumns';
 import {
   ABILITY_LABELS,
   CONDITION_LABELS,
@@ -55,7 +56,7 @@ export interface IItemView {
   weapon: IItemWeapon | null;
   armor: IItemArmorClass | null;
   target: string | null;
-  extra: Record<string, string>;
+  extra: Record<string, CellValue>;
   packSize: number | null;
   effects: ItemEffect[];
   notes: string[];
@@ -137,7 +138,7 @@ export function toItemView(doc: Raw, staff: boolean): IItemView {
     weapon: (doc.weapon as IItemWeapon | null) ?? null,
     armor: (doc.armor as IItemArmorClass | null) ?? null,
     target: (doc.target as string | null) ?? null,
-    extra: (doc.extra as Record<string, string>) ?? {},
+    extra: (doc.extra as Record<string, CellValue>) ?? {},
     packSize: (doc.packSize as number | null) ?? null,
     effects: (doc.effects as ItemEffect[]) ?? [],
     notes: (doc.notes as string[]) ?? [],
@@ -240,18 +241,7 @@ export function statOf(
   return null;
 }
 
-/** Chave que o importador dá à coluna extra (`extra.alcanceExtra`). */
-export const columnKey = (label: string): string =>
-  label
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim()
-    .split(' ')
-    .filter(Boolean)
-    .map((word, i) => (i === 0 ? word : word[0].toUpperCase() + word.slice(1)))
-    .join('');
+export { columnKey };
 
 export interface IExtraColumn {
   key: string;
@@ -492,6 +482,11 @@ const isRecord = (v: unknown): v is Raw =>
   !!v && typeof v === 'object' && !Array.isArray(v);
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 const optional = (v: unknown) => text(v) || undefined;
+// Células genéricas: texto, número finito ou sim/não; o resto some.
+const extraValue = (v: unknown): CellValue =>
+  typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v))
+    ? v
+    : text(v);
 
 export class ItemInputError extends Error {
   constructor(message: string) {
@@ -673,10 +668,12 @@ const ITEM_FIELDS: Record<string, (v: unknown) => unknown> = {
   offShop: (v) => !!v,
   extra: (v) => {
     if (!isRecord(v)) return fail('Campos extras: formato inválido.');
+    if (forbiddenKeysOf(v).length)
+      return fail('Campos extras: chave inválida.');
     return Object.fromEntries(
       Object.entries(v)
-        .map(([k, value]) => [k, text(value)] as const)
-        .filter(([, value]) => value)
+        .map(([k, value]) => [k, extraValue(value)] as const)
+        .filter(([, value]) => value !== '')
     );
   },
   weapon: (v) => (v === null ? null : isRecord(v) ? v : fail('Arma inválida.')),

@@ -1,0 +1,551 @@
+/**
+ * Colunas genéricas das categorias de item (módulo puro). Os cabeçalhos são o
+ * retrato das 35 categorias reais do banco em 17/12/2026.
+ * `npm run test:item-columns`.
+ */
+import assert from 'node:assert/strict';
+import {
+  camelCase,
+  canRemoveColumn,
+  cleanCells,
+  cleanColumnDefs,
+  columnChangeImpact,
+  columnDefsOf,
+  columnKey,
+  COLUMN_ID_PATTERN,
+  deriveColumnDefs,
+  defaultNewCategoryDefs,
+  generateColumnId,
+  isForbiddenKey,
+  norm,
+  parseNumber,
+  ROLE_TABLE,
+  roleOfHeader,
+  type IColumnDef,
+} from '../lib/itemColumns';
+import { columnKey as catalogColumnKey } from '../lib/itemCatalog';
+import { cleanItemInput } from '../lib/itemCatalog';
+import { camelCase as serviceCamelCase } from '../services/itemTopic.service';
+
+let failed = 0;
+const test = (name: string, fn: () => void) => {
+  try {
+    fn();
+    console.log(`  ok  ${name}`);
+  } catch (e) {
+    failed += 1;
+    console.error(`FAIL  ${name}\n`, e);
+  }
+};
+
+const REAL_COLUMNS: string[][] = [
+  ['Tipo', 'Tier', 'Custo', 'Dispon.', 'Dano', 'Habilidade', 'Alcance extra'],
+  ['Tipo', 'Tier', 'Custo', 'Dispon.', 'Dano', 'Habilidade'],
+  ['Tipo', 'Tier', 'Custo', 'Dispon.', 'Dano', 'Habilidade'],
+  ['Tipo', 'Tier', 'Custo', 'Dispon.', 'Dano', 'Habilidade'],
+  ['Tipo', 'Tier', 'Custo', 'Dispon.', 'Dano', 'Habilidade', 'Alcance extra'],
+  ['Tipo', 'Tier', 'Custo', 'Dispon.', 'Dano', 'Habilidade'],
+  ['Tipo', 'Tier', 'Custo', 'Dispon.', 'Dano', 'Habilidade'],
+  ['Tipo', 'Tier', 'Custo', 'Dispon.', 'Dano', 'Habilidade'],
+  ['Tipo', 'Tier', 'Custo', 'Dispon.', 'Dano', 'Habilidade'],
+  ['Tipo', 'Tier', 'Custo', 'Dispon.', 'Dano', 'Habilidade'],
+  ['Tipo', 'Tier', 'Custo', 'Dispon.', 'Dano', 'Habilidade'],
+  ['Tipo', 'Tier', 'Custo', 'Dispon.', 'Dano', 'Habilidade'],
+  ['Tipo', 'Tier', 'Custo', 'Dispon.', 'Dano', 'Habilidade'],
+  ['Tipo', 'Tier', 'Custo', 'Dispon.', 'Dano', 'Habilidade'],
+  ['Tipo', 'Tier', 'Custo', 'Dispon.', 'Dano', 'Habilidade'],
+  ['Tipo', 'Tier', 'Custo', 'Dispon.', 'Dano', 'Habilidade'],
+  ['Tipo', 'Categoria', 'Custo', 'Alcance', 'Dano', 'Tiros'],
+  ['Tipo', 'Tier', 'Custo', 'Dispon.', 'Dano', 'Habilidade'],
+  ['Tipo', 'Tier', 'Custo', 'Dispon.', 'Dano', 'Habilidade'],
+  ['Tipo', 'Tier', 'Custo', 'Dispon.', 'CA', 'Habilidades'],
+  ['Tipo', 'Tier', 'Custo', 'Dispon.', 'CA', 'Habilidades'],
+  ['Tipo', 'Tier', 'Custo', 'Dispon.', 'CA', 'Habilidades'],
+  ['Tipo', 'Tier', 'Custo', 'Dispon.', 'CA', 'Habilidades'],
+  ['Tipo', 'Tier', 'Custo', 'Dispon.', 'Alvo', 'Efeito'],
+  ['Tipo', 'Tier', 'Custo', 'Dispon.', 'Habilidade'],
+  ['Tipo', 'Tier', 'Custo', 'Dispon.', 'Habilidade'],
+  ['Tipo', 'Tier', 'Custo', 'Dispon.', 'Habilidade'],
+  ['Tipo', 'Tier', 'Custo', 'Dispon', 'Dano', 'Notas'],
+  ['Tipo', 'Tier', 'Custo', 'Dispon', 'Dano', 'Notas'],
+  ['Descrição', 'Custo', 'Dispon.'],
+  ['Qualidade do quarto', 'Preço', 'Tipo de descanso'],
+  ['Kit', 'Conteúdo', 'Preço'],
+  ['Item', 'Descrição', 'Preço (Gil)'],
+  ['Feitiço', 'Descrição', 'Custo de Mana'],
+  [],
+];
+const HEADERS = [...new Set(REAL_COLUMNS.flat())];
+
+const def = (over: Partial<IColumnDef> & { id: string }): IColumnDef => ({
+  label: over.id,
+  role: null,
+  type: 'text',
+  required: false,
+  table: true,
+  sortable: true,
+  filterable: false,
+  searchable: true,
+  ...over,
+});
+const NAME = def({ id: 'nome', label: 'Nome', role: 'name', required: true });
+const errs = (r: ReturnType<typeof cleanColumnDefs>) =>
+  r.ok ? '' : r.errors.join(' | ');
+
+test('derives defs for the 35 real categories', () => {
+  assert.equal(REAL_COLUMNS.length, 35);
+  for (const columns of REAL_COLUMNS) {
+    const defs = columnDefsOf({ columns });
+    // Categoria sem cabeçalhos (nenhuma hoje) cai no padrão Nome + Preço.
+    assert.equal(defs.length, columns.length || 2);
+    assert.equal(defs.filter((d) => d.role === 'name').length, 1);
+    assert.equal(defs[0].role, 'name');
+    assert.equal(new Set(defs.map((d) => d.id)).size, defs.length);
+    defs.forEach((d, i) => {
+      assert.ok(COLUMN_ID_PATTERN.test(d.id), d.id);
+      assert.equal(d.forumHeader, columns[i]);
+    });
+    const roles = defs.map((d) => d.role).filter(Boolean);
+    assert.equal(new Set(roles).size, roles.length);
+  }
+});
+
+test('legacy derivation: fixed headers get roles, the rest are text extras', () => {
+  const defs = columnDefsOf({
+    columns: ['Tipo', 'Tier', 'Preço', 'Dispon.', 'Dano', 'Alcance extra'],
+  });
+  assert.deepEqual(
+    defs.map((d) => [d.role, d.type]),
+    [
+      ['name', 'text'],
+      ['tier', 'select'],
+      ['price', 'gil'],
+      ['availability', 'number'],
+      ['damage', 'text'],
+      [null, 'text'],
+    ]
+  );
+  assert.equal(defs[5].id, 'alcanceExtra');
+  assert.equal(defs[0].required, true);
+});
+
+test('legacy derivation: repeated roles and ids are deduplicated', () => {
+  const defs = columnDefsOf({
+    columns: ['Item', 'Custo', 'Preço', 'Notas', 'Efeito', 'Tiros', 'Tiros'],
+  });
+  assert.deepEqual(
+    defs.map((d) => d.role),
+    ['name', 'price', null, 'effects', null, null, null]
+  );
+  assert.equal(new Set(defs.map((d) => d.id)).size, defs.length);
+});
+
+test('columnDefsOf never throws on bad input', () => {
+  for (const bad of [
+    {},
+    { columns: null },
+    { columns: [1, null, {}] },
+    { columns: ['', '###', 'constructor', '$x'], columnDefs: 'x' },
+  ]) {
+    const defs = columnDefsOf(bad);
+    assert.ok(defs.length >= 1);
+    assert.ok(defs.every((d) => !isForbiddenKey(d.id)));
+  }
+  assert.deepEqual(columnDefsOf({ columns: [] }), defaultNewCategoryDefs());
+});
+
+test('columnDefsOf returns valid columnDefs cleaned, ignores invalid ones', () => {
+  const stored = [{ ...NAME, junk: 1 }];
+  assert.deepEqual(
+    columnDefsOf({ columns: ['X'], columnDefs: stored }).map((d) => d.id),
+    ['nome']
+  );
+  assert.equal(
+    columnDefsOf({ columns: ['X'], columnDefs: [{ id: 'a' }] })[0].forumHeader,
+    'X'
+  );
+});
+
+test('columnKey is identical to the importer camelCase for every real header', () => {
+  for (const h of [...HEADERS, 'Tiros &amp; Alcance', 'Ação  Rápida!', '']) {
+    assert.equal(columnKey(h), serviceCamelCase(h), h);
+    assert.equal(columnKey(h), camelCase(h), h);
+    assert.equal(catalogColumnKey(h), columnKey(h), h);
+  }
+  assert.equal(columnKey('Alcance extra'), 'alcanceExtra');
+  assert.equal(columnKey('Preço (Gil)'), 'precoGil');
+});
+
+test('ROLE_TABLE headers match the importer header recognition', () => {
+  const expected: Record<string, string> = {
+    tier: 'tier',
+    custo: 'price',
+    preco: 'price',
+    'preco gil': 'price',
+    dispon: 'availability',
+    disponibilidade: 'availability',
+    habilidade: 'effects',
+    habilidades: 'effects',
+    notas: 'effects',
+    efeito: 'effects',
+    dano: 'damage',
+    ca: 'ac',
+    alvo: 'target',
+    conteudo: 'contents',
+    descricao: 'description',
+  };
+  for (const [header, role] of Object.entries(expected)) {
+    assert.equal(roleOfHeader(header), role, header);
+  }
+  const all = Object.values(ROLE_TABLE).flatMap((r) => r.headers);
+  assert.equal(all.length, Object.keys(expected).length);
+  for (const h of HEADERS) {
+    const known = Object.hasOwn(expected, norm(h));
+    assert.equal(roleOfHeader(h) !== null, known, h);
+  }
+});
+
+test('forbidden keys are rejected in ids, cells and extra', () => {
+  for (const k of [
+    '__proto__',
+    'constructor',
+    'prototype',
+    'a$b',
+    'a.b',
+    '$x',
+  ]) {
+    assert.ok(isForbiddenKey(k), k);
+    const r = cleanColumnDefs([NAME, def({ id: k })]);
+    assert.equal(r.ok, false, k);
+  }
+  const bad = JSON.parse('{"__proto__": "x", "nome": "A", "a.b": "y"}');
+  const { cells, errors } = cleanCells([NAME], bad);
+  assert.deepEqual(cells, { nome: 'A' });
+  assert.deepEqual(errors.map((e) => e.columnId).sort(), ['__proto__', 'a.b']);
+  assert.equal(Object.getPrototypeOf(cells), Object.prototype);
+  assert.equal(({} as Record<string, unknown>).x, undefined);
+  assert.throws(() =>
+    cleanItemInput(
+      { extra: JSON.parse('{"__proto__": "x"}') },
+      { partial: true }
+    )
+  );
+  assert.throws(() =>
+    cleanItemInput({ extra: { 'a.b': 'x' } }, { partial: true })
+  );
+  const ok = cleanItemInput(
+    { extra: { tiros: 6, ativo: true, v: ' x ', z: '' } },
+    { partial: true }
+  );
+  assert.deepEqual((ok as { extra: unknown }).extra, {
+    tiros: 6,
+    ativo: true,
+    v: 'x',
+  });
+});
+
+test('limits: 30 columns, 50 options, 60-char label, name rules', () => {
+  const many = Array.from({ length: 31 }, (_, i) =>
+    def({ id: `c${i}`, label: `C${i}` })
+  );
+  assert.equal(cleanColumnDefs([NAME, ...many.slice(1)]).ok, false);
+  const thirty = [
+    NAME,
+    ...Array.from({ length: 29 }, (_, i) => def({ id: `c${i}` })),
+  ];
+  assert.equal(cleanColumnDefs(thirty).ok, true);
+  assert.equal(cleanColumnDefs([...thirty, def({ id: 'extra1' })]).ok, false);
+
+  const opts = (n: number) => Array.from({ length: n }, (_, i) => `o${i}`);
+  const sel = (options: string[]) => def({ id: 's', type: 'select', options });
+  assert.equal(cleanColumnDefs([NAME, sel(opts(50))]).ok, true);
+  assert.equal(cleanColumnDefs([NAME, sel(opts(51))]).ok, false);
+  assert.equal(cleanColumnDefs([NAME, sel([])]).ok, false);
+  assert.equal(cleanColumnDefs([NAME, sel(['a', 'a'])]).ok, false);
+  assert.equal(cleanColumnDefs([NAME, sel(['a', ' '])]).ok, false);
+  assert.equal(cleanColumnDefs([NAME, sel(['x'.repeat(61)])]).ok, false);
+
+  assert.equal(
+    cleanColumnDefs([NAME, def({ id: 'a', label: 'x'.repeat(60) })]).ok,
+    true
+  );
+  assert.equal(
+    cleanColumnDefs([NAME, def({ id: 'a', label: 'x'.repeat(61) })]).ok,
+    false
+  );
+  assert.equal(
+    cleanColumnDefs([NAME, def({ id: 'a', label: '  ' })]).ok,
+    false
+  );
+
+  assert.equal(cleanColumnDefs([def({ id: 'a' })]).ok, false);
+  assert.match(errs(cleanColumnDefs([def({ id: 'a' })])), /nome/);
+  assert.equal(
+    cleanColumnDefs([NAME, def({ id: 'n2', role: 'name', required: true })]).ok,
+    false
+  );
+  assert.equal(cleanColumnDefs([NAME, NAME]).ok, false);
+  const p = def({ id: 'p', role: 'price', type: 'gil' });
+  assert.equal(cleanColumnDefs([NAME, p, { ...p, id: 'p2' }]).ok, false);
+  assert.equal(
+    cleanColumnDefs([def({ id: 'a' })], { requireName: false }).ok,
+    true
+  );
+  assert.equal(cleanColumnDefs('x').ok, false);
+});
+
+test('role/type coherence and option, unit, link rules', () => {
+  const bad = (d: Partial<IColumnDef> & { id: string }) =>
+    cleanColumnDefs([NAME, def(d)]).ok;
+  assert.equal(bad({ id: 'a', role: 'price', type: 'text' }), false);
+  assert.equal(bad({ id: 'a', role: 'price', type: 'gil' }), true);
+  assert.equal(bad({ id: 'a', role: 'tier', type: 'bool' }), false);
+  assert.equal(bad({ id: 'a', role: 'tier', type: 'number' }), true);
+  assert.equal(bad({ id: 'a', role: 'availability', type: 'gil' }), false);
+  assert.equal(bad({ id: 'a', role: 'availability', type: 'text' }), true);
+  assert.equal(bad({ id: 'a', role: 'damage', type: 'number' }), false);
+  assert.equal(bad({ id: 'a', options: ['x'] }), false);
+  assert.equal(bad({ id: 'a', unit: 'm' }), false);
+  assert.equal(bad({ id: 'a', type: 'number', unit: 'm' }), true);
+  assert.equal(bad({ id: 'a', type: 'number', asLink: true }), false);
+  assert.equal(bad({ id: 'a', asLink: true }), true);
+  assert.equal(bad({ id: 'a', type: 'gil', unit: 'g' }), false);
+  assert.equal(cleanColumnDefs([{ ...NAME, type: 'longtext' }]).ok, false);
+  assert.equal(cleanColumnDefs([{ ...NAME, required: false }]).ok, false);
+  assert.equal(
+    cleanColumnDefs([{ ...NAME, id: 'proto' + '1', type: 'nope' }]).ok,
+    false
+  );
+  assert.equal(cleanColumnDefs([NAME, def({ id: 'Bad' })]).ok, false);
+  assert.equal(cleanColumnDefs([NAME, def({ id: 'a', width: 0 })]).ok, false);
+  assert.equal(cleanColumnDefs([NAME, def({ id: 'a', width: 120 })]).ok, true);
+  const trimmed = cleanColumnDefs([{ ...NAME, label: '  Nome  ' }]);
+  assert.equal(trimmed.ok && trimmed.defs[0].label, 'Nome');
+});
+
+test('cell coercion per type, including pt-BR numbers', () => {
+  const defs = [
+    NAME,
+    def({ id: 'n', label: 'N', type: 'number' }),
+    def({ id: 'g', label: 'G', type: 'gil' }),
+    def({ id: 'b', label: 'B', type: 'bool' }),
+    def({ id: 's', label: 'S', type: 'select', options: ['A', 'B'] }),
+    def({ id: 't', label: 'T', type: 'text' }),
+    def({ id: 'l', label: 'L', type: 'longtext' }),
+  ];
+  const run = (cells: Record<string, unknown>) =>
+    cleanCells(defs, { nome: 'X', ...cells });
+  assert.equal(run({ n: '1.234,5' }).cells.n, 1234.5);
+  assert.equal(run({ n: '1234.5' }).cells.n, 1234.5);
+  assert.equal(run({ n: '1234,5' }).cells.n, 1234.5);
+  assert.equal(run({ n: '1.234' }).cells.n, 1234);
+  assert.equal(run({ n: 7 }).cells.n, 7);
+  assert.equal(run({ n: '-2,5' }).cells.n, -2.5);
+  assert.equal(run({ n: 'abc' }).errors[0].columnId, 'n');
+  assert.equal(run({ n: Infinity }).errors[0].columnId, 'n');
+  assert.equal(parseNumber('1.2.3'), null);
+  assert.equal(run({ g: '1.500' }).cells.g, 1500);
+  assert.equal(run({ g: '1,5' }).errors[0].columnId, 'g');
+  assert.equal(run({ g: -1 }).errors[0].columnId, 'g');
+  for (const v of [true, 'true', 'sim', 'Sim'])
+    assert.equal(run({ b: v }).cells.b, true);
+  for (const v of [false, 'false', 'não', 'nao'])
+    assert.equal(run({ b: v }).cells.b, false);
+  assert.equal(run({ b: 'talvez' }).errors[0].columnId, 'b');
+  assert.equal(run({ s: ' A ' }).cells.s, 'A');
+  assert.equal(run({ s: 'C' }).errors[0].columnId, 's');
+  assert.equal(run({ t: '  oi ' }).cells.t, 'oi');
+  assert.equal(run({ t: 'x'.repeat(300) }).errors.length, 0);
+  assert.equal(run({ t: 'x'.repeat(301) }).errors[0].columnId, 't');
+  assert.equal(run({ l: 'x'.repeat(4000) }).errors.length, 0);
+  assert.equal(run({ l: 'x'.repeat(4001) }).errors[0].columnId, 'l');
+  assert.deepEqual(
+    run({ n: '', t: '  ', s: null, g: undefined, zzz: 1 }).cells,
+    { nome: 'X' }
+  );
+  assert.deepEqual(
+    cleanCells(defs, { n: 1 }).errors.map((e) => e.columnId),
+    ['nome']
+  );
+  assert.equal(cleanCells(defs, 'x').errors.length, 1);
+  assert.equal(cleanCells(defs, null).errors.length, 1);
+  assert.equal(run({ b: false }).cells.b, false);
+});
+
+test('columnChangeImpact: removal, type change, options, role', () => {
+  const old = [
+    NAME,
+    def({ id: 'tiros', label: 'Tiros' }),
+    def({ id: 'obs', label: 'Obs' }),
+    def({ id: 'p', label: 'Preço', role: 'price', type: 'gil' }),
+    def({ id: 'cor', label: 'Cor', type: 'select', options: ['a', 'b'] }),
+  ];
+  const items = [
+    { nome: 'A', tiros: '6', obs: 'x', cor: 'a' },
+    { nome: 'B', tiros: '1.234,5', cor: 'b' },
+    { nome: 'C', tiros: 'muitos', cor: 'a' },
+    { nome: 'D' },
+  ];
+  const next = [
+    NAME,
+    def({ id: 'tiros', label: 'Tiros', type: 'number' }),
+    def({ id: 'cor', label: 'Cor', type: 'select', options: ['a'] }),
+    def({ id: 'novo', label: 'Novo' }),
+  ];
+  const r = columnChangeImpact(old, next, items);
+  assert.deepEqual(
+    r.removed.map((x) => [x.id, x.withData, x.blocked]),
+    [
+      ['obs', 1, false],
+      ['p', 0, true],
+    ]
+  );
+  const t = r.typeChanges.find((x) => x.id === 'tiros')!;
+  assert.deepEqual([t.converted, t.lost, t.empty], [2, 1, 1]);
+  assert.equal(t.examples.length, 3);
+  assert.deepEqual(t.examples[2], { value: 'muitos', result: null });
+  const c = r.typeChanges.find((x) => x.id === 'cor')!;
+  assert.deepEqual([c.converted, c.lost, c.empty], [2, 1, 1]);
+  assert.deepEqual(r.added, ['novo']);
+  assert.deepEqual(r.roleChanges, []);
+  const changed = columnChangeImpact(
+    old,
+    old.map((d) =>
+      d.id === 'p' ? { ...d, role: null, type: 'text' as const } : d
+    ),
+    items
+  );
+  assert.deepEqual(changed.roleChanges, ['p']);
+  assert.deepEqual(JSON.parse(JSON.stringify(r)), r);
+  assert.equal(canRemoveColumn(old[0]), false);
+  assert.equal(canRemoveColumn(old[1]), true);
+});
+
+test('generateColumnId is unique, valid and never forbidden', () => {
+  assert.equal(generateColumnId('Alcance extra'), 'alcanceExtra');
+  assert.equal(
+    generateColumnId('Alcance extra', ['alcanceExtra']),
+    'alcanceExtra2'
+  );
+  const taken = new Set<string>();
+  for (let i = 0; i < 12; i += 1) taken.add(generateColumnId('Tiros', taken));
+  assert.equal(taken.size, 12);
+  for (const label of [
+    '',
+    '###',
+    '3 dados',
+    'constructor',
+    'prototype',
+    '__proto__',
+    '$x.y',
+    'x'.repeat(200),
+    'Ação Rápida',
+  ]) {
+    const id = generateColumnId(label, ['coluna', 'constructorCol']);
+    assert.ok(COLUMN_ID_PATTERN.test(id), `${label} -> ${id}`);
+    assert.ok(!isForbiddenKey(id), id);
+  }
+  assert.equal(generateColumnId('3 dados'), 'col3Dados');
+  assert.equal(generateColumnId('constructor'), 'constructorCol');
+  const long = 'x'.repeat(200);
+  const first = generateColumnId(long);
+  assert.notEqual(generateColumnId(long, [first]), first);
+});
+
+test('defaultNewCategoryDefs: Nome + Preço, valid', () => {
+  const defs = defaultNewCategoryDefs();
+  assert.deepEqual(
+    defs.map((d) => [d.label, d.role, d.type, d.required]),
+    [
+      ['Nome', 'name', 'text', true],
+      ['Preço', 'price', 'gil', false],
+    ]
+  );
+  const r = cleanColumnDefs(defs);
+  assert.ok(r.ok);
+  assert.deepEqual(r.ok && r.defs, defs);
+});
+
+test('round trip: derived defs pass cleanColumnDefs unchanged', () => {
+  for (const columns of REAL_COLUMNS) {
+    const defs = columnDefsOf({ columns });
+    const r = cleanColumnDefs(defs);
+    assert.ok(r.ok, errs(r));
+    assert.deepEqual(r.ok && r.defs, defs);
+    assert.deepEqual(columnDefsOf({ columns: ['Z'], columnDefs: defs }), defs);
+  }
+});
+
+test('legacy headers blank or over 60 chars still round-trip', () => {
+  for (const columns of [
+    ['Nome', '  ', ' '],
+    ['Nome', 'x'.repeat(100)],
+  ]) {
+    const defs = deriveColumnDefs(columns);
+    const r = cleanColumnDefs(defs);
+    assert.ok(r.ok, errs(r));
+    assert.deepEqual(r.ok && r.defs, defs);
+  }
+  assert.equal(deriveColumnDefs(['Nome', '  '])[1].forumHeader, undefined);
+  assert.equal(
+    deriveColumnDefs(['Nome', 'x'.repeat(100)])[1].forumHeader,
+    'x'.repeat(60)
+  );
+});
+
+test('numbers above 1e12 are rejected, as number and as text', () => {
+  const big = '1' + '0'.repeat(300);
+  assert.equal(parseNumber(1e300), null);
+  assert.equal(parseNumber(big), null);
+  assert.equal(parseNumber(1e12), 1e12);
+  const n = def({ id: 'n', label: 'N', type: 'number' });
+  const g = def({ id: 'g', label: 'G', type: 'gil' });
+  for (const d of [n, g]) {
+    for (const v of [1e300, big]) {
+      const r = cleanCells([NAME, d], { nome: 'X', [d.id]: v });
+      assert.equal(r.errors.length, 1, `${d.id} ${String(v).slice(0, 5)}`);
+      assert.equal(r.errors[0].columnId, d.id);
+      assert.equal(d.id in r.cells, false);
+    }
+  }
+});
+
+test('-0 is stored as 0 for number and gil', () => {
+  assert.ok(Object.is(parseNumber('-0'), 0));
+  assert.ok(Object.is(parseNumber(-0), 0));
+  assert.ok(Object.is(parseNumber('-0,0'), 0));
+  const defs = [
+    NAME,
+    def({ id: 'n', label: 'N', type: 'number' }),
+    def({ id: 'g', label: 'G', type: 'gil' }),
+  ];
+  for (const v of ['-0', -0, '-0,0']) {
+    const { cells, errors } = cleanCells(defs, { nome: 'X', n: v, g: v });
+    assert.equal(errors.length, 0);
+    assert.ok(Object.is(cells.n, 0), String(v));
+    assert.ok(Object.is(cells.g, 0), String(v));
+  }
+});
+
+test('columnChangeImpact examples are cut to 80 characters', () => {
+  const r = columnChangeImpact(
+    [NAME, def({ id: 't', label: 'T' })],
+    [NAME, def({ id: 't', label: 'T', type: 'number' })],
+    [{ nome: 'A', t: 'x'.repeat(5000) }]
+  );
+  const ex = r.typeChanges[0].examples[0];
+  assert.ok(ex.value.length <= 80, String(ex.value.length));
+  assert.ok(ex.value.endsWith('…'));
+  assert.equal(ex.result, null);
+  const short = columnChangeImpact(
+    [NAME, def({ id: 't', label: 'T' })],
+    [NAME, def({ id: 't', label: 'T', type: 'number' })],
+    [{ nome: 'A', t: 'x'.repeat(80) }]
+  );
+  assert.equal(short.typeChanges[0].examples[0].value, 'x'.repeat(80));
+});
+
+if (failed) {
+  console.error(`${failed} falhou`);
+  process.exit(1);
+}

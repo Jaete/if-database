@@ -17,6 +17,7 @@ import {
   type ICatalog,
   type IColumnImpact,
 } from '../lib/itemCatalog';
+import type { CellValue } from '../lib/itemColumns';
 import { SCOPE_LABELS, prettyFormula } from '../lib/itemFormat';
 import { deleteUnreferencedImages, uploadedImageIds } from './image.service';
 import {
@@ -395,7 +396,7 @@ export async function updateCategoryFromInput(
   if (Array.isArray(clean.columns)) {
     const rows = await ItemModel.find({ categoryId: current._id })
       .select('extra')
-      .lean<{ extra?: Record<string, string> }[]>();
+      .lean<{ extra?: Record<string, CellValue> }[]>();
     const extraKeys = new Set(rows.flatMap((r) => Object.keys(r.extra ?? {})));
     const dropped = droppedColumns(
       current.columns,
@@ -405,7 +406,7 @@ export async function updateCategoryFromInput(
     impact = dropped
       .map((d) => ({
         ...d,
-        items: rows.filter((r) => (r.extra?.[d.key] ?? '').trim() !== '')
+        items: rows.filter((r) => String(r.extra?.[d.key] ?? '').trim() !== '')
           .length,
       }))
       .filter((d) => d.items > 0);

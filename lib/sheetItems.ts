@@ -6,6 +6,7 @@ import type {
 } from '../services/itemTopic.service';
 import type { IItemWeapon, ItemSlot } from '../db/items/item.d';
 import type { ICatalog, IItemView } from './itemCatalog';
+import type { CellValue } from './itemColumns';
 import { armorText, damageText, effectText } from './itemFormat';
 
 /**
@@ -76,7 +77,7 @@ export interface IItemSnapshot {
   weapon: IItemWeapon | null;
   armor: IItemArmorClass | null;
   target: string | null;
-  extra: Record<string, string>;
+  extra: Record<string, CellValue>;
   packSize: number | null;
   effects: ItemEffect[];
   namedEffects: INamedEffect[];

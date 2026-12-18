@@ -1,4 +1,5 @@
 import { extractPostBodies } from './forumSheet.service';
+import { camelCase, decode, fold, norm } from '../lib/itemColumns';
 
 /**
  * Lê os tópicos de itens do fórum: as lojas do Mercado (f8) e o tópico de
@@ -226,39 +227,10 @@ export interface IEffectsTopicResult {
 
 // ─── Utilidades de texto ───────────────────────────────────────────────────
 
-export function decode(text: string): string {
-  return text
-    .replace(/&nbsp;|&#8195;|&#8194;|&ensp;|&emsp;/g, ' ')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#0?39;|&apos;/g, "'")
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) =>
-      String.fromCharCode(parseInt(hex, 16))
-    )
-    .replace(/&#(\d+);/g, (_, code: string) =>
-      String.fromCharCode(Number(code))
-    )
-    .replace(/&amp;/g, '&');
-}
-
-export const fold = (text: string): string =>
-  text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-
-/** Chave de comparação: sem acento, sem pontuação, espaços colapsados. */
-export const norm = (text: string): string =>
-  fold(decode(text))
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
+// Moradas em lib/itemColumns (módulo puro); reexportadas para quem importa daqui.
+export { decode, fold, norm, camelCase };
 
 export const slugify = (text: string): string => norm(text).replace(/ /g, '-');
-
-export const camelCase = (text: string): string =>
-  norm(text)
-    .split(' ')
-    .filter(Boolean)
-    .map((word, i) => (i === 0 ? word : word[0].toUpperCase() + word.slice(1)))
-    .join('');
 
 const SMALL_WORDS = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'a', 'o']);
 

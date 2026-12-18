@@ -94,7 +94,7 @@ const Detail = ({
   const details: [string, string][] = [];
   for (const column of extras) {
     if (item.extra[column.key])
-      details.push([column.label, item.extra[column.key]]);
+      details.push([column.label, String(item.extra[column.key])]);
   }
   if (weapon?.range) details.push(['Alcance', weapon.range]);
   if (weapon?.extraRange && !extras.some((c) => c.key === 'alcanceExtra')) {

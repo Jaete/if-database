@@ -35,6 +35,7 @@
     "test:portal-bridge": "npx tsx __tests__/forumSession.test.ts",
     "test:adventures": "npx tsx __tests__/adventure.test.ts && npx tsx __tests__/adventureFinish.test.ts && npx tsx __tests__/adventureAdmin.test.ts && ALLOW_DB_TESTS=1 npx tsx __tests__/adventure.db.test.ts && ALLOW_DB_TESTS=1 npx tsx __tests__/adventureAdmin.db.test.ts && ALLOW_DB_TESTS=1 npx tsx __tests__/adventureLog.db.test.ts",
     "test:roles": "npx tsx __tests__/roles.test.ts",
+    "test:item-columns": "npx tsx __tests__/itemColumns.test.ts",
     "test:branch": "npx tsx __tests__/archetypeBranch.test.ts",
     "test:branchpanel": "npx tsx __tests__/talentProgressBranch.test.ts",
     "test:levelup": "npx tsx __tests__/levelUp.test.ts",

@@ -1,4 +1,5 @@
 import type { Document, Types } from 'mongoose';
+import type { CellValue } from '../../lib/itemColumns';
 import type {
   IGrimoireSpell,
   IItemArmorClass,
@@ -76,7 +77,7 @@ export interface IItemDoc extends Document {
   weapon: IItemWeapon | null;
   armor: IItemArmorClass | null;
   target: string | null;
-  extra: Record<string, string>;
+  extra: Record<string, CellValue>;
   // Tamanho do pacote de munição ("x10 por compra").
   packSize: number | null;
 

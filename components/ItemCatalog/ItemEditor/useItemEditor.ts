@@ -56,7 +56,9 @@ export function draftFromItem(item: IItemView): IItemDraft {
     damageRaw: prettyFormula(item.weapon?.damage.raw),
     armorRaw: prettyFormula(item.armor?.raw),
     target: item.target ?? '',
-    extra: { ...item.extra },
+    extra: Object.fromEntries(
+      Object.entries(item.extra).map(([k, v]) => [k, String(v)])
+    ),
     effects: item.effects.map(draftOf),
     circles: (item.contents ?? []).map((s) => text(s.circle)),
   };
