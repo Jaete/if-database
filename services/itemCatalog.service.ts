@@ -7,6 +7,7 @@ import type { IItemCategoryDoc } from '../db/itemCategories/itemCategory.d';
 import {
   ItemInputError,
   cleanCategoryInput,
+  cleanNewCategoryInput,
   cleanEffectInput,
   shelveStoredRefs,
   cleanItemInput,
@@ -15,6 +16,7 @@ import {
   ownExtra,
   hasStoredColumnDefs,
   toCategoryView,
+  unsupportedItemKeys,
   toEffectView,
   toItemView,
   type ICatalog,
@@ -32,6 +34,7 @@ import { SCOPE_LABELS, prettyFormula } from '../lib/itemFormat';
 import { deleteUnreferencedImages, uploadedImageIds } from './image.service';
 import {
   camelCase,
+  slugify,
   parseArmorClass,
   parseDamage,
   starAbilitiesOf,
@@ -51,6 +54,8 @@ import {
   updateItemEffect,
 } from './itemEffect.service';
 import {
+  createItemCategory,
+  deleteItemCategory,
   getItemCategoryByKey,
   getItemCategoryById,
   updateItemCategory,
@@ -107,9 +112,20 @@ export async function getCatalog(staff: boolean): Promise<ICatalog> {
     }
   }
 
+  // A categoria criada no app e ainda sem item é rascunho: só a staff a vê
+  // (o nome não vaza para o visitante).
+  const filled = new Set(items.map((i) => String(i.categoryId)));
+  const visible = staff
+    ? categories
+    : categories.filter(
+        (c) =>
+          (c.source as { source?: string } | undefined)?.source !== 'app' ||
+          filled.has(String(c._id))
+      );
+
   return {
     items: items.map((doc) => toItemView(doc as unknown as Raw, staff)),
-    categories: categories.map((doc) =>
+    categories: visible.map((doc) =>
       toCategoryView(doc as unknown as Raw, staff)
     ),
     effects: effects.map((doc) =>
@@ -226,11 +242,31 @@ function applyFormulas(
   }
 }
 
+const omitKeys = (body: Raw, keys: readonly string[]): Raw =>
+  Object.fromEntries(Object.entries(body).filter(([k]) => !keys.includes(k)));
+
+/**
+ * Categoria do app com colunas próprias: os campos tipados que dependem de um
+ * papel ausente (dano, CA, equipar) são descartados, sem erro. Categoria do
+ * fórum não muda.
+ */
+function gatedKeysOf(category: IItemCategoryDoc): string[] {
+  const raw = category as unknown as Raw;
+  const own =
+    (raw.source as { source?: string } | undefined)?.source === 'app' &&
+    hasStoredColumnDefs(raw);
+  return own ? unsupportedItemKeys(columnDefsOf(raw)) : [];
+}
+
 /** Item novo, de origem `app`: a reimportação não o toca. */
-export async function createItemFromInput(body: Raw) {
-  const clean = cleanItemInput(body, { partial: false });
-  const category = await getItemCategoryById(String(clean.categoryId));
+export async function createItemFromInput(rawBody: Raw) {
+  // Sem categoria no corpo, a validação do corpo é que explica.
+  if (!rawBody.categoryId) cleanItemInput(rawBody, { partial: false });
+  const category = await getItemCategoryById(String(rawBody.categoryId));
   if (!category) throw new ItemInputError('Categoria não encontrada.');
+  const gated = gatedKeysOf(category);
+  const body = omitKeys(rawBody, gated);
+  const clean = cleanItemInput(body, { partial: false });
   applyFormulas(clean, body, null, category.description);
   clean.extra = cleanItemExtra(category, (clean.extra as Raw) ?? {});
   if (clean.effects) {
@@ -244,6 +280,8 @@ export async function createItemFromInput(body: Raw) {
     twoHanded: category.twoHanded,
     properties: category.properties,
     ...rest,
+    // Categoria só de inventário: sem papel de equipamento, nada se equipa.
+    ...(gated.includes('slots') ? { slots: [], twoHanded: false } : {}),
     categoryId: category._id,
   } as Parameters<typeof createItem>[0]);
 }
@@ -253,9 +291,13 @@ export async function createItemFromInput(body: Raw) {
  * `curatedFields`; trocar a categoria o mantém ligado ao fórum, com
  * `categoryId`, `categoryKey` e `categoryName` protegidos.
  */
-export async function updateItemFromInput(slug: string, body: Raw) {
+export async function updateItemFromInput(slug: string, rawBody: Raw) {
   const current = await getItemBySlug(slug);
   if (!current) return null;
+  const target = rawBody.categoryId
+    ? await getItemCategoryById(String(rawBody.categoryId))
+    : await getItemCategoryById(String(current.categoryId));
+  const body = target ? omitKeys(rawBody, gatedKeysOf(target)) : rawBody;
   const shelved = shelveStoredRefs(body.effects, current.effects ?? []);
   const clean = cleanItemInput(
     'effects' in body ? { ...body, effects: shelved.rows } : body,
@@ -657,4 +699,66 @@ export async function updateCategoryFromInput(
   }
   if ('banner' in changes) await dropImages([current.banner]);
   return updated;
+}
+
+/** Primeira chave `app:<slug>` livre: o mesmo nome ganha sufixo (`-2`, `-3`…). */
+async function freeCategorySlug(name: string): Promise<string> {
+  const base = slugify(name).slice(0, 60) || 'categoria';
+  for (let n = 1; n < 1000; n += 1) {
+    const slug = n === 1 ? base : `${base}-${n}`;
+    if (!(await getItemCategoryByKey(`app:${slug}`))) return slug;
+  }
+  throw new ItemConflictError(
+    'Já existem categorias demais com esse nome.',
+    'category-exists'
+  );
+}
+
+/**
+ * Categoria nova do app: só inventário (sem dano, CA ou efeito que não venha de
+ * coluna ligada a papel), na loja escolhida e com as colunas validadas. A
+ * reimportação do fórum não a toca.
+ */
+export async function createCategoryFromInput(body: Raw) {
+  const clean = cleanNewCategoryInput(body);
+  const defs = clean.columnDefs as IColumnDef[];
+  const slug = await freeCategorySlug(String(clean.name));
+  const created = await createItemCategory({
+    ...clean,
+    slug,
+    columns: defs.map((d) => d.label),
+  } as Parameters<typeof createItemCategory>[0]);
+  return { _id: String(created._id), key: created.key, slug: created.slug };
+}
+
+/**
+ * Exclui uma categoria do app que não tem item algum (conta os que saíram da
+ * loja também). A do fórum não se apaga: a próxima importação a traria de volta.
+ */
+export async function deleteCategoryByKey(key: string): Promise<boolean> {
+  const current = await getItemCategoryByKey(key);
+  if (!current) return false;
+  if (current.source.source !== 'app') {
+    throw new ItemConflictError(
+      `"${current.name}" veio do fórum: a próxima importação a traria de volta, então ela não é excluída no app.`,
+      'category-from-forum'
+    );
+  }
+  const items = await ItemModel.countDocuments({ categoryId: current._id });
+  if (items > 0) {
+    throw new ItemConflictError(
+      `"${current.name}" tem ${plural(items, 'item', 'itens')}. Só categorias vazias podem ser excluídas.`,
+      'category-has-items',
+      409,
+      { items }
+    );
+  }
+  if (!(await deleteItemCategory(key))) {
+    throw new ItemConflictError(
+      'A categoria mudou desde que você a abriu. Recarregue e tente de novo.',
+      'category-changed'
+    );
+  }
+  await dropImages([current.banner]);
+  return true;
 }

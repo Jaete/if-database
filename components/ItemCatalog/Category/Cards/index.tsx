@@ -1,7 +1,13 @@
 'use client';
 
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
-import { statOf, type ICategoryView, type IItemView } from '@/lib/itemCatalog';
+import {
+  isRoleHidden,
+  statOf,
+  type ICategoryView,
+  type IItemView,
+} from '@/lib/itemCatalog';
+import type { ColumnRole } from '@/lib/itemColumns';
 import { effectText } from '@/lib/itemFormat';
 import { AlertIcon } from '../../../Icons';
 import ItemIcon from '../../../ItemIcon';
@@ -18,20 +24,26 @@ interface IProps {
 }
 
 /** A linha de resumo do cartão: o que o item faz, em uma ou duas linhas. */
-function summary(item: IItemView): string {
-  if (item.kind === 'grimoire') {
+function summary(item: IItemView, category: ICategoryView): string {
+  const hidden = (...roles: ColumnRole[]) => isRoleHidden(category, ...roles);
+  if (item.kind === 'grimoire' && !hidden('contents')) {
     const spells = item.contents ?? [];
     const pending = spells.some((s) => s.circle === null);
     return `${spells.length} ${spells.length === 1 ? 'feitiço' : 'feitiços'}${
       pending ? ' · círculos ainda não definidos' : ''
     }`;
   }
-  if (item.kind === 'kit' && item.description) return item.description;
+  const description = hidden('description') ? null : item.description;
+  if (item.kind === 'kit' && description) return description;
   const parts: string[] = [];
   const stat = statOf(item);
-  if (stat?.value) parts.push(`${stat.label} ${stat.value}`);
-  if (item.effects.length) parts.push(item.effects.map(effectText).join(' · '));
-  if (!parts.length && item.description) parts.push(item.description);
+  if (stat?.value && !hidden('damage', 'ac')) {
+    parts.push(`${stat.label} ${stat.value}`);
+  }
+  if (item.effects.length && !hidden('effects')) {
+    parts.push(item.effects.map(effectText).join(' · '));
+  }
+  if (!parts.length && description) parts.push(description);
   if (!parts.length && item.kind === 'service') {
     parts.push('Serviço: só catálogo, não vai para o inventário');
   }
@@ -56,7 +68,9 @@ const Cards = ({
     >
       {items.map((item) => {
         const flagged = canEdit && (item.warnings?.length ?? 0) > 0;
-        const line = summary(item);
+        const line = summary(item, category);
+        const showTier = !isRoleHidden(category, 'tier');
+        const showPrice = !isRoleHidden(category, 'price');
         return (
           <li key={item.slug}>
             <button
@@ -74,16 +88,18 @@ const Cards = ({
               />
               <span className={handles.itemCardTop}>
                 <span className={handles.itemCardName}>{item.name}</span>
-                {item.tier && <ItemTier tier={item.tier} />}
+                {showTier && item.tier && <ItemTier tier={item.tier} />}
               </span>
               {line && <span className={handles.itemCardLine}>{line}</span>}
               <span className={handles.itemCardFoot}>
-                <span className={handles.itemCardGil}>
-                  {item.price === null
-                    ? '—'
-                    : item.price.toLocaleString('pt-BR')}{' '}
-                  <small>Gil</small>
-                </span>
+                {showPrice && (
+                  <span className={handles.itemCardGil}>
+                    {item.price === null
+                      ? '—'
+                      : item.price.toLocaleString('pt-BR')}{' '}
+                    <small>Gil</small>
+                  </span>
+                )}
                 {item.packSize && (
                   <span className={handles.itemCardTag}>
                     ×{item.packSize} por compra

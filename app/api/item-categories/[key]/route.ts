@@ -1,4 +1,7 @@
-import { updateCategoryFromInput } from '@/services/itemCatalog.service';
+import {
+  deleteCategoryByKey,
+  updateCategoryFromInput,
+} from '@/services/itemCatalog.service';
 import {
   asStaff,
   decodeSegment,
@@ -26,5 +29,18 @@ export async function PUT(request: Request, { params }: KeyContext<'key'>) {
       expectedUpdatedAt,
     });
     return updated ? ok({ key }) : notFound('Categoria não encontrada');
+  });
+}
+
+/**
+ * Exclui a categoria. Só a criada no app e sem itens: a do fórum responde 409
+ * `category-from-forum`; com itens, 409 `category-has-items` e `details.items`.
+ */
+export async function DELETE(_request: Request, { params }: KeyContext<'key'>) {
+  return asStaff(async () => {
+    const key = decodeSegment((await params).key);
+    return (await deleteCategoryByKey(key))
+      ? ok({ success: true })
+      : notFound('Categoria não encontrada');
   });
 }

@@ -1,14 +1,13 @@
 const ItemCategoryEditorHandles = [
-  'itemCatEd',
   'itemCatEdProps',
   'itemCatEdProp',
   'itemCatEdAdd',
-  'itemCatEdFixed',
-  'itemCatEdFixedChip',
-  'itemCatEdCol',
-  'itemCatEdColActs',
-  'itemCatEdConfirm',
-  'itemCatEdConfirmText',
+  'itemCatEdCount',
+  'itemCatEdBanner',
+  'itemCatEdSub',
+  'itemCatEdSlots',
+  'itemCatEdDelete',
+  'itemCatEdReload',
 ] as const;
 
 export default ItemCategoryEditorHandles;

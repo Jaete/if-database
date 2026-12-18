@@ -2,8 +2,12 @@
 
 import { useCssHandles } from '@/hooks/useCssHandles';
 import {
+  EQUIPPABLE_KINDS,
+  categorySupport,
+  kindsOfCategory,
   SHOPS,
   ownExtra,
+  shopIdOf,
   shopOf,
   type ICatalog,
   type IItemView,
@@ -16,6 +20,7 @@ import ItemFxBuilder from '../../ItemFxBuilder';
 import ItemImageField from '../../ItemImageField';
 import ItemSlotDoll from '../../ItemSlotDoll';
 import Modal from '../../Modal';
+import ColumnField from './ColumnField';
 import { useItemEditor } from './useItemEditor';
 import ItemEditorHandles from './handles';
 import '@/styles/components/itemEditor.scss';
@@ -78,14 +83,37 @@ const ItemEditor = ({
     onRelease: () => void ed.release(field),
   });
 
+  // Categoria só de inventário: o tipo precisa caber nas colunas ligadas (o
+  // tipo que o item já tem fica, para não sumir da lista).
+  const kindOptions = KINDS.filter(
+    (k) =>
+      k === draft.kind || !category || kindsOfCategory(category).includes(k)
+  );
   const service = draft.kind === 'service';
   const stackable = ['consumable', 'ammo', 'thrown'].includes(draft.kind);
-  const hasStat =
-    draft.kind === 'weapon' ||
-    draft.kind === 'armor' ||
-    draft.kind === 'shield';
   const isBook = draft.kind === 'grimoire' && !!item?.contents;
-  const shop = shopOf(category?.topic ?? 't17');
+  const shop = shopOf(category ? shopIdOf(category) : 't17');
+  // Categoria do app com colunas próprias: só aparece o que uma coluna ligada
+  // a papel (ou o tipo de item) pede. As do fórum seguem como sempre.
+  const own = !!category?.isApp && !!category.hasStoredColumnDefs;
+  const has = (role: string) =>
+    !own || !!category?.columnDefs.some((d) => d.role === role);
+  const showTier = has('tier');
+  const showPrice = has('price');
+  const showAvail = has('availability');
+  const showPack = stackable && !own;
+  const showDesc = has('description');
+  const showEquip =
+    !service &&
+    (!own ||
+      (EQUIPPABLE_KINDS.includes(draft.kind) &&
+        categorySupport(category?.columnDefs ?? []).equip));
+  const showDamage = draft.kind === 'weapon' && has('damage');
+  const showArmor =
+    (draft.kind === 'armor' || draft.kind === 'shield') && has('ac');
+  const showTarget = draft.kind === 'consumable' && has('target');
+  const showFx = has('effects');
+  const showIdentityRow = showTier || showPrice || showAvail || showPack;
 
   const sections: { id: string; label: string; keys: string[] }[] = [
     {
@@ -94,17 +122,27 @@ const ItemEditor = ({
       keys: ['name', 'price', 'availability', 'packSize'],
     },
     { id: 'item-ed-icon', label: 'Ícone', keys: [] },
-    ...(!service ? [{ id: 'item-ed-slots', label: 'Equipar', keys: [] }] : []),
+    ...(showEquip
+      ? [{ id: 'item-ed-slots', label: 'Equipar', keys: [] as string[] }]
+      : []),
     {
       id: 'item-ed-fields',
       label: `Campos de ${category?.name ?? 'categoria'}`,
-      keys: ['damageRaw', 'armorRaw'],
+      keys: [
+        'damageRaw',
+        'armorRaw',
+        ...Object.keys(errors).filter((k) => k.startsWith('x:')),
+      ],
     },
-    {
-      id: 'item-ed-fx',
-      label: 'Efeitos',
-      keys: Object.keys(errors).filter((k) => k.startsWith('fx')),
-    },
+    ...(showFx
+      ? [
+          {
+            id: 'item-ed-fx',
+            label: 'Efeitos',
+            keys: Object.keys(errors).filter((k) => k.startsWith('fx')),
+          },
+        ]
+      : []),
     ...(isBook ? [{ id: 'item-ed-spells', label: 'Feitiços', keys: [] }] : []),
   ];
 
@@ -177,7 +215,7 @@ const ItemEditor = ({
                 >
                   {SHOPS.map((s) => {
                     const list = catalog.categories.filter(
-                      (c) => c.topic === s.id
+                      (c) => shopIdOf(c) === s.id
                     );
                     return list.length ? (
                       <optgroup key={s.id} label={s.name}>
@@ -208,7 +246,7 @@ const ItemEditor = ({
                     patch({ kind: e.target.value as typeof draft.kind })
                   }
                 >
-                  {KINDS.map((k) => (
+                  {kindOptions.map((k) => (
                     <option key={k} value={k}>
                       {KIND_LABELS[k]}
                     </option>
@@ -216,90 +254,100 @@ const ItemEditor = ({
                 </select>
               </ItemField>
             </div>
-            <div className={`${handles.itemEdGrid4} ${handles.itemEdForum}`}>
+            {showIdentityRow && (
+              <div className={`${handles.itemEdGrid4} ${handles.itemEdForum}`}>
+                {showTier && (
+                  <ItemField
+                    label="Tier"
+                    htmlFor="item-ed-tier"
+                    hint={
+                      item?.tierRaw && draft.tier
+                        ? `No fórum: rank ${item.tierRaw}. Tier ${draft.tier} = +${tierBonus(draft.tier)}.`
+                        : undefined
+                    }
+                    {...rel('tier')}
+                  >
+                    <select
+                      id="item-ed-tier"
+                      value={draft.tier}
+                      onChange={(e) => patch({ tier: e.target.value })}
+                    >
+                      <option value="">Sem tier</option>
+                      {TIERS.map((t) => (
+                        <option key={t} value={t}>
+                          {t} · bônus +{tierBonus(t)}
+                        </option>
+                      ))}
+                    </select>
+                  </ItemField>
+                )}
+                {showPrice && (
+                  <ItemField
+                    label="Custo (Gil)"
+                    htmlFor="item-ed-price"
+                    required={!item || item.price !== null}
+                    error={err('price')}
+                    {...rel('price')}
+                  >
+                    <input
+                      id="item-ed-price"
+                      inputMode="numeric"
+                      value={draft.price}
+                      onChange={(e) => patch({ price: e.target.value })}
+                    />
+                  </ItemField>
+                )}
+                {showAvail && (
+                  <ItemField
+                    label="Disponibilidade (%)"
+                    htmlFor="item-ed-avail"
+                    hint="Raridade no mundo; é só informativa."
+                    error={err('availability')}
+                    {...rel('availability')}
+                  >
+                    <input
+                      id="item-ed-avail"
+                      inputMode="numeric"
+                      value={draft.availability}
+                      onChange={(e) => patch({ availability: e.target.value })}
+                    />
+                  </ItemField>
+                )}
+                {showPack ? (
+                  <ItemField
+                    label="Unidades por compra"
+                    htmlFor="item-ed-pack"
+                    hint="Quantas unidades vêm numa compra. Não há limite de pilha."
+                    error={err('packSize')}
+                    {...rel('packSize')}
+                  >
+                    <input
+                      id="item-ed-pack"
+                      inputMode="numeric"
+                      value={draft.packSize}
+                      onChange={(e) => patch({ packSize: e.target.value })}
+                    />
+                  </ItemField>
+                ) : (
+                  <div />
+                )}
+              </div>
+            )}
+            {showDesc && (
               <ItemField
-                label="Tier"
-                htmlFor="item-ed-tier"
-                hint={
-                  item?.tierRaw && draft.tier
-                    ? `No fórum: rank ${item.tierRaw}. Tier ${draft.tier} = +${tierBonus(draft.tier)}.`
-                    : undefined
-                }
-                {...rel('tier')}
+                className={handles.itemEdSpanAll}
+                label="Descrição (opcional)"
+                htmlFor="item-ed-desc"
+                {...rel('description')}
               >
-                <select
-                  id="item-ed-tier"
-                  value={draft.tier}
-                  onChange={(e) => patch({ tier: e.target.value })}
-                >
-                  <option value="">Sem tier</option>
-                  {TIERS.map((t) => (
-                    <option key={t} value={t}>
-                      {t} · bônus +{tierBonus(t)}
-                    </option>
-                  ))}
-                </select>
-              </ItemField>
-              <ItemField
-                label="Custo (Gil)"
-                htmlFor="item-ed-price"
-                required={!item || item.price !== null}
-                error={err('price')}
-                {...rel('price')}
-              >
-                <input
-                  id="item-ed-price"
-                  inputMode="numeric"
-                  value={draft.price}
-                  onChange={(e) => patch({ price: e.target.value })}
+                <textarea
+                  id="item-ed-desc"
+                  value={draft.description}
+                  placeholder="Texto próprio do item. Sem texto, vale a descrição da categoria."
+                  onChange={(e) => patch({ description: e.target.value })}
                 />
               </ItemField>
-              <ItemField
-                label="Disponibilidade (%)"
-                htmlFor="item-ed-avail"
-                hint="Raridade no mundo; é só informativa."
-                error={err('availability')}
-                {...rel('availability')}
-              >
-                <input
-                  id="item-ed-avail"
-                  inputMode="numeric"
-                  value={draft.availability}
-                  onChange={(e) => patch({ availability: e.target.value })}
-                />
-              </ItemField>
-              {stackable ? (
-                <ItemField
-                  label="Unidades por compra"
-                  htmlFor="item-ed-pack"
-                  hint="Quantas unidades vêm numa compra. Não há limite de pilha."
-                  error={err('packSize')}
-                  {...rel('packSize')}
-                >
-                  <input
-                    id="item-ed-pack"
-                    inputMode="numeric"
-                    value={draft.packSize}
-                    onChange={(e) => patch({ packSize: e.target.value })}
-                  />
-                </ItemField>
-              ) : (
-                <div />
-              )}
-            </div>
-            <ItemField
-              className={handles.itemEdSpanAll}
-              label="Descrição (opcional)"
-              htmlFor="item-ed-desc"
-              {...rel('description')}
-            >
-              <textarea
-                id="item-ed-desc"
-                value={draft.description}
-                placeholder="Texto próprio do item. Sem texto, vale a descrição da categoria."
-                onChange={(e) => patch({ description: e.target.value })}
-              />
-            </ItemField>
+            )}
           </section>
 
           <section className={handles.itemEdSec} id="item-ed-icon">
@@ -317,7 +365,7 @@ const ItemEditor = ({
             />
           </section>
 
-          {!service && (
+          {showEquip && (
             <section className={handles.itemEdSec} id="item-ed-slots">
               <h3 className={handles.itemEdSecTitle}>Equipar</h3>
               <p className={handles.itemEdHint}>
@@ -345,7 +393,7 @@ const ItemEditor = ({
               edite a categoria.
             </p>
             <div className={handles.itemEdGrid2}>
-              {draft.kind === 'weapon' && (
+              {showDamage && (
                 <ItemField
                   label="Dano"
                   htmlFor="item-ed-damage"
@@ -361,7 +409,7 @@ const ItemEditor = ({
                   />
                 </ItemField>
               )}
-              {(draft.kind === 'armor' || draft.kind === 'shield') && (
+              {showArmor && (
                 <ItemField
                   label="CA"
                   htmlFor="item-ed-armor"
@@ -377,7 +425,7 @@ const ItemEditor = ({
                   />
                 </ItemField>
               )}
-              {draft.kind === 'consumable' && (
+              {showTarget && (
                 <ItemField
                   label="Alvo"
                   htmlFor="item-ed-target"
@@ -391,95 +439,48 @@ const ItemEditor = ({
                   />
                 </ItemField>
               )}
-              {extraColumns.map((column) => {
-                const inputId = `item-ed-x-${column.key}`;
-                const value = String(ownExtra(draft.extra, column.key) ?? '');
-                const change = (next: string) =>
-                  patch({ extra: { ...draft.extra, [column.key]: next } });
-                const { type, options } = column.def;
-                return (
-                  <ItemField
-                    key={column.key}
-                    label={column.label}
-                    htmlFor={inputId}
-                    {...rel('extra')}
-                  >
-                    {type === 'select' || type === 'bool' ? (
-                      <select
-                        id={inputId}
-                        value={value}
-                        onChange={(e) => change(e.target.value)}
-                      >
-                        <option value="" />
-                        {type === 'bool' ? (
-                          <>
-                            <option value="true">Sim</option>
-                            <option value="false">Não</option>
-                          </>
-                        ) : (
-                          // Valor gravado que saiu da lista continua visível.
-                          [
-                            ...(options ?? []),
-                            ...(value && !options?.includes(value)
-                              ? [value]
-                              : []),
-                          ].map((o) => (
-                            <option key={o} value={o}>
-                              {o}
-                            </option>
-                          ))
-                        )}
-                      </select>
-                    ) : type === 'longtext' ? (
-                      <textarea
-                        id={inputId}
-                        value={value}
-                        onChange={(e) => change(e.target.value)}
-                      />
-                    ) : (
-                      <input
-                        id={inputId}
-                        value={value}
-                        inputMode={
-                          type === 'number' || type === 'gil'
-                            ? 'decimal'
-                            : undefined
-                        }
-                        placeholder={
-                          type === 'number' ? column.def.unit : undefined
-                        }
-                        onChange={(e) => change(e.target.value)}
-                      />
-                    )}
-                  </ItemField>
-                );
-              })}
+              {extraColumns.map((column) => (
+                <ColumnField
+                  key={column.key}
+                  def={column.def}
+                  value={String(ownExtra(draft.extra, column.key) ?? '')}
+                  error={err(`x:${column.key}`)}
+                  curated={ed.isCurated('extra')}
+                  onRelease={() => void ed.release('extra')}
+                  onChange={(next) =>
+                    patch({ extra: { ...draft.extra, [column.key]: next } })
+                  }
+                />
+              ))}
             </div>
-            {!hasStat &&
-              !extraColumns.length &&
-              draft.kind !== 'consumable' && (
+            {!showDamage &&
+              !showArmor &&
+              !showTarget &&
+              !extraColumns.length && (
                 <p className={handles.itemEdEmpty}>
                   Esta categoria não tem campos próprios.
                 </p>
               )}
           </section>
 
-          <section className={handles.itemEdSec} id="item-ed-fx">
-            <h3 className={handles.itemEdSecTitle}>Efeitos</h3>
-            <p className={handles.itemEdHint}>
-              Cada linha é um efeito que a ficha entende. Combine quantos
-              precisar; a ordem é a de leitura no detalhe. Editar qualquer linha
-              protege a lista inteira contra a importação.
-            </p>
-            <ItemField label="" {...rel('effects')}>
-              <ItemFxBuilder
-                effects={draft.effects}
-                onChange={(effects) => patch({ effects })}
-                catalog={catalog.effects}
-                showErrors={tried}
-              />
-            </ItemField>
-          </section>
+          {showFx && (
+            <section className={handles.itemEdSec} id="item-ed-fx">
+              <h3 className={handles.itemEdSecTitle}>Efeitos</h3>
+              <p className={handles.itemEdHint}>
+                Cada linha é um efeito que a ficha entende. Combine quantos
+                precisar; a ordem é a de leitura no detalhe. Editar qualquer
+                linha protege a lista inteira contra a importação.
+              </p>
+              <ItemField label="" {...rel('effects')}>
+                <ItemFxBuilder
+                  effects={draft.effects}
+                  onChange={(effects) => patch({ effects })}
+                  catalog={catalog.effects}
+                  showErrors={tried}
+                />
+              </ItemField>
+            </section>
+          )}
 
           {isBook && item?.contents && (
             <section className={handles.itemEdSec} id="item-ed-spells">

@@ -9,11 +9,13 @@ import {
   effectToSend,
   isUntouchedUnresolvedRef,
   customColumnsOf,
+  defaultKindOf,
   type EffectDraft,
   type ICatalog,
   type ICategoryView,
   type IItemView,
 } from '@/lib/itemCatalog';
+import { parseNumber, type IColumnDef } from '@/lib/itemColumns';
 import { prettyFormula } from '@/lib/itemFormat';
 import { api, itemUrl } from '../api';
 
@@ -68,7 +70,7 @@ export function draftNew(category: ICategoryView): IItemDraft {
   return {
     name: '',
     categoryId: category._id,
-    kind: category.kind,
+    kind: defaultKindOf(category),
     tier: '',
     price: '',
     availability: '',
@@ -94,7 +96,12 @@ export type DraftErrors = Record<string, string>;
 /** Erros que dá para ver antes de mandar; o servidor valida de novo. */
 export function validate(
   draft: IItemDraft,
-  options: { priceRequired: boolean; baseEffects?: EffectDraft[] }
+  options: {
+    priceRequired: boolean;
+    baseEffects?: EffectDraft[];
+    // Colunas personalizadas da categoria (chaves `x:<id>` nos erros).
+    customDefs?: IColumnDef[];
+  }
 ): DraftErrors {
   const errors: DraftErrors = {};
   if (!draft.name.trim()) errors.name = 'Dê um nome ao item.';
@@ -119,6 +126,24 @@ export function validate(
   }
   if (draft.armorRaw.trim() && !ARMOR.test(draft.armorRaw.trim())) {
     errors.armorRaw = 'Use um número, "+2" ou algo como 12 + DES (máx. 2).';
+  }
+  for (const def of options.customDefs ?? []) {
+    const raw = (draft.extra[def.id] ?? '').trim();
+    if (!raw) {
+      if (def.required) errors[`x:${def.id}`] = `“${def.label}” é obrigatória.`;
+    } else if (def.type === 'number' || def.type === 'gil') {
+      const n = parseNumber(raw);
+      if (n === null) errors[`x:${def.id}`] = 'Informe um número.';
+      else if (def.type === 'gil' && (!Number.isInteger(n) || n < 0)) {
+        errors[`x:${def.id}`] = 'Informe o valor em gil (inteiro, 0 ou mais).';
+      }
+    } else if (
+      def.type === 'text' &&
+      def.asLink &&
+      !/^https?:\/\//i.test(raw)
+    ) {
+      errors[`x:${def.id}`] = 'Use um endereço que comece com https://';
+    }
   }
   // Só a lista alterada é validada, e só nas linhas que mudaram: o item do
   // fórum pode trazer um `ref` sem par no catálogo que o editor não tocou.
@@ -222,9 +247,14 @@ export const useItemEditor = ({
   const category = catalog.categories.find((c) => c._id === draft.categoryId);
   const extraColumns = category ? customColumnsOf(category) : [];
 
+  const ownColumns = !!category?.isApp && !!category.hasStoredColumnDefs;
+  const hasPriceRole = category?.columnDefs.some((d) => d.role === 'price');
   const errors = validate(draft, {
-    priceRequired: !item || item.price !== null,
+    // Categoria do app sem coluna de preço não pede custo.
+    priceRequired:
+      (!item || item.price !== null) && (!ownColumns || !!hasPriceRole),
     baseEffects: base?.effects,
+    customDefs: extraColumns.map((c) => c.def),
   });
   const errorCount = Object.keys(errors).length;
 
@@ -244,7 +274,7 @@ export const useItemEditor = ({
     }
     patch({
       categoryId,
-      kind: next.kind,
+      kind: defaultKindOf(next),
       slots: [...next.defaultSlots],
       twoHanded: next.twoHanded,
       extra: {},

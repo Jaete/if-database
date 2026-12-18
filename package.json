@@ -37,6 +37,7 @@
     "test:roles": "npx tsx __tests__/roles.test.ts",
     "test:item-columns": "npx tsx __tests__/itemColumns.test.ts",
     "test:item-columns:db": "ALLOW_DB_TESTS=1 npx tsx __tests__/itemColumns.db.test.ts",
+    "test:item-category-create:db": "ALLOW_DB_TESTS=1 npx tsx __tests__/itemCategoryCreate.db.test.ts",
     "test:branch": "npx tsx __tests__/archetypeBranch.test.ts",
     "test:branchpanel": "npx tsx __tests__/talentProgressBranch.test.ts",
     "test:levelup": "npx tsx __tests__/levelUp.test.ts",

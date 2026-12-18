@@ -7,15 +7,18 @@ import {
   ownExtra,
   formatCell,
   hasEffect,
+  isRoleHidden,
   statOf,
   type ICategoryView,
   type IItemView,
 } from '@/lib/itemCatalog';
+import type { ColumnRole } from '@/lib/itemColumns';
 import { effectText } from '@/lib/itemFormat';
 import { AlertIcon, PencilIcon, TrashIcon } from '../../../Icons';
 import ItemIcon from '../../../ItemIcon';
 import ItemIconButton from '../../../ItemButton/IconButton';
 import ItemTier from '../../../ItemTier';
+import CellValue from '../../CellValue';
 import ItemTableHandles from './handles';
 
 interface IProps {
@@ -46,11 +49,33 @@ const Table = ({
 }: IProps) => {
   const handles = useCssHandles(ItemTableHandles);
   const extras = customColumnsOf(category).filter((c) => c.def.table);
-  const showAvailability = all.some((i) => i.availability !== null);
-  const showEffect = all.some(hasEffect);
+  // Categoria do app com colunas próprias: o papel decide quais colunas
+  // existem. As demais seguem pelos dados. Em qualquer uma, o olho do
+  // construtor (`table: false`) esconde a coluna do papel.
+  const own = !!category.isApp && category.hasStoredColumnDefs;
+  const roleShown = (role: ColumnRole) =>
+    category.columnDefs.some((d) => d.role === role && d.table);
+  const hidden = (...roles: ColumnRole[]) => isRoleHidden(category, ...roles);
+  const showTier = !hidden('tier') && (!own || roleShown('tier'));
+  const showCost = !hidden('price') && (!own || roleShown('price'));
+  const showAvailability =
+    !hidden('availability') &&
+    (own
+      ? roleShown('availability')
+      : all.some((i) => i.availability !== null));
+  const showStat =
+    !hidden('damage', 'ac') && (!own || roleShown('damage') || roleShown('ac'));
+  const showEffect =
+    !hidden('effects') && (own ? roleShown('effects') : all.some(hasEffect));
   const statLabel =
     all.map((i) => statOf(i)).find(Boolean)?.label ??
-    (category.kind === 'weapon' ? 'Dano' : 'CA');
+    (own
+      ? roleShown('damage')
+        ? 'Dano'
+        : 'CA'
+      : category.kind === 'weapon'
+        ? 'Dano'
+        : 'CA');
 
   const keyOpen = (event: KeyboardEvent, slug: string) => {
     if (event.target !== event.currentTarget) return;
@@ -75,11 +100,11 @@ const Table = ({
       <table className={handles.itemTable}>
         <thead>
           <tr>
-            <th scope="col">Tier</th>
+            {showTier && <th scope="col">Tier</th>}
             <th scope="col">Item</th>
-            <th scope="col">Custo</th>
+            {showCost && <th scope="col">Custo</th>}
             {showAvailability && <th scope="col">Dispon.</th>}
-            <th scope="col">{statLabel}</th>
+            {showStat && <th scope="col">{statLabel}</th>}
             {showEffect && <th scope="col">Efeito</th>}
             {extras.map((column) => (
               <th key={column.key} scope="col">
@@ -108,9 +133,11 @@ const Table = ({
                 onClick={() => onOpen(item.slug)}
                 onKeyDown={(e) => keyOpen(e, item.slug)}
               >
-                <td className={handles.itemCellTier}>
-                  <ItemTier tier={item.tier} />
-                </td>
+                {showTier && (
+                  <td className={handles.itemCellTier}>
+                    <ItemTier tier={item.tier} />
+                  </td>
+                )}
                 <td className={handles.itemCellName}>
                   <span className={handles.itemName}>
                     <ItemIcon
@@ -130,11 +157,13 @@ const Table = ({
                     )}
                   </span>
                 </td>
-                <td className={handles.itemCellCost}>
-                  <span {...curatedProps(curated(item, 'price'))}>
-                    {gil(item.price)}
-                  </span>
-                </td>
+                {showCost && (
+                  <td className={handles.itemCellCost}>
+                    <span {...curatedProps(curated(item, 'price'))}>
+                      {gil(item.price)}
+                    </span>
+                  </td>
+                )}
                 {showAvailability && (
                   <td className={handles.itemCellAvail}>
                     <span
@@ -146,15 +175,17 @@ const Table = ({
                     </span>
                   </td>
                 )}
-                <td className={handles.itemCellX} data-label={statLabel}>
-                  {stat ? (
-                    <span {...curatedProps(curated(item, statField))}>
-                      {stat.value}
-                    </span>
-                  ) : (
-                    <span className={handles.itemDash}>—</span>
-                  )}
-                </td>
+                {showStat && (
+                  <td className={handles.itemCellX} data-label={statLabel}>
+                    {stat ? (
+                      <span {...curatedProps(curated(item, statField))}>
+                        {stat.value}
+                      </span>
+                    ) : (
+                      <span className={handles.itemDash}>—</span>
+                    )}
+                  </td>
+                )}
                 {showEffect && (
                   <td
                     className={`${handles.itemCellX}${
@@ -190,7 +221,11 @@ const Table = ({
                       data-label={column.label}
                     >
                       {value !== null ? (
-                        <span className={handles.itemMono}>{value}</span>
+                        <CellValue
+                          def={column.def}
+                          value={ownExtra(item.extra, column.key)}
+                          className={handles.itemMono}
+                        />
                       ) : (
                         <span className={handles.itemDash}>—</span>
                       )}

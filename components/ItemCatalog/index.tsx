@@ -3,7 +3,7 @@
 import { useOptionalAuth } from '@/app/context/AuthContext';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { plural } from '@/lib/plural';
-import type { ICatalog } from '@/lib/itemCatalog';
+import { shopIdOf, type ICatalog } from '@/lib/itemCatalog';
 import { CloseIcon, DownloadIcon, PlusIcon } from '../Icons';
 import ConfirmModal from '../ConfirmModal';
 import ItemButton from '../ItemButton';
@@ -56,10 +56,11 @@ const ItemCatalog = ({ initial, initialItem }: IProps) => {
     !!cat.itemEditor ||
     !!cat.effectEditor ||
     !!cat.categoryEditor ||
+    !!cat.newCategory ||
     cat.importing ||
     !!cat.deleting;
-  const sheetCategories = catalog.categories.filter(
-    (c) => !filters.shop || c.topic === filters.shop
+  const sheetCategories = cat.orderedCategories.filter(
+    (c) => !filters.shop || shopIdOf(c) === filters.shop
   );
 
   const results = () => {
@@ -179,6 +180,9 @@ const ItemCatalog = ({ initial, initialItem }: IProps) => {
             onEditItem={(slug) => cat.setItemEditor({ slug })}
             onDeleteItem={cat.setDeleting}
             onEditCategory={cat.setCategoryEditor}
+            onAddItem={(categoryId) =>
+              cat.setItemEditor({ slug: null, categoryId })
+            }
           />
         ))}
       </>
@@ -230,6 +234,12 @@ const ItemCatalog = ({ initial, initialItem }: IProps) => {
                     Importar do fórum
                   </ItemButton>
                   <ItemButton
+                    icon={<PlusIcon />}
+                    onClick={() => cat.setNewCategory({ shop: null })}
+                  >
+                    Nova categoria
+                  </ItemButton>
+                  <ItemButton
                     variant="primary"
                     icon={<PlusIcon />}
                     onClick={() => cat.setItemEditor({ slug: null })}
@@ -257,6 +267,8 @@ const ItemCatalog = ({ initial, initialItem }: IProps) => {
               total={total}
               shop={filters.shop}
               category={filters.category}
+              canEdit={canEdit}
+              onNewCategory={(shop) => cat.setNewCategory({ shop })}
               onShop={(shop) => cat.patchFilters({ shop, category: null })}
               onCategory={(category) => cat.patchFilters({ category })}
             />
@@ -313,7 +325,7 @@ const ItemCatalog = ({ initial, initialItem }: IProps) => {
           key={cat.itemEditor.slug ?? 'new'}
           item={editingItem}
           catalog={catalog}
-          defaultCategoryId={filters.category}
+          defaultCategoryId={cat.itemEditor.categoryId ?? filters.category}
           onClose={() => cat.setItemEditor(null)}
           onSaved={cat.onSaved}
           onReleased={cat.reload}
@@ -329,14 +341,27 @@ const ItemCatalog = ({ initial, initialItem }: IProps) => {
           onReleased={cat.reload}
         />
       )}
-      {canEdit && editingCategory && (
+      {canEdit && (editingCategory || cat.newCategory) && (
         <CategoryEditor
-          key={editingCategory.key}
+          key={editingCategory?.key ?? 'new'}
           category={editingCategory}
           catalog={catalog}
-          onClose={() => cat.setCategoryEditor(null)}
+          initialShop={cat.newCategory?.shop ?? null}
+          onClose={() => {
+            cat.setCategoryEditor(null);
+            cat.setNewCategory(null);
+          }}
           onSaved={cat.onSaved}
           onReleased={cat.reload}
+          onCreated={cat.onCategoryCreated}
+          onDeleted={cat.onCategoryDeleted}
+          onShowItems={(categoryId) => {
+            const owner = cat.categoryById.get(categoryId);
+            cat.patchFilters({
+              shop: owner ? shopIdOf(owner) : null,
+              category: categoryId,
+            });
+          }}
         />
       )}
       {canEdit && cat.importing && (

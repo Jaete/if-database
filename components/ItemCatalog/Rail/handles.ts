@@ -1,4 +1,5 @@
 const ItemRailHandles = [
+  'itemRailWrap',
   'itemRail',
   'itemRailHead',
   'itemRailShop',
@@ -6,6 +7,10 @@ const ItemRailHandles = [
   'itemRailCount',
   'itemRailCats',
   'itemRailCat',
+  'itemRailCatName',
+  'itemRailSeal',
+  'itemRailNew',
+  'itemRailBar',
 ] as const;
 
 export default ItemRailHandles;

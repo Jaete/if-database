@@ -23,9 +23,33 @@ import {
   roleOfHeader,
   type IColumnDef,
 } from '../lib/itemColumns';
+import {
+  addColumn,
+  addRoleColumn,
+  canAddColumn,
+  finalizeIds,
+  freeRoles,
+  isColumnRemovable,
+  mapServerColumnErrors,
+  moveColumn,
+  setColumnType,
+  validateDefs,
+} from '../lib/itemColumnsEdit';
+import { flagBlockedReason } from '../lib/itemColumnLabels';
+import {
+  allowedItemKinds,
+  cleanNewCategoryInput,
+  defaultKindOf,
+  isRoleHidden,
+  kindsOfCategory,
+  shopIdOf,
+  unsupportedItemKeys,
+} from '../lib/itemCatalog';
 import { columnKey as catalogColumnKey } from '../lib/itemCatalog';
 import { cleanItemInput } from '../lib/itemCatalog';
 import { camelCase as serviceCamelCase } from '../services/itemTopic.service';
+
+import { COLUMN_ROLES as ROLES_ALL } from '../lib/itemColumns';
 
 let failed = 0;
 const test = (name: string, fn: () => void) => {
@@ -602,6 +626,170 @@ test('columnChangeImpact examples are cut to 80 characters', () => {
     [{ nome: 'A', t: 'x'.repeat(80) }]
   );
   assert.equal(short.typeChanges[0].examples[0].value, 'x'.repeat(80));
+});
+
+test('column editing helpers: add, move, roles, ids', () => {
+  const base = defaultNewCategoryDefs();
+  const a = addColumn(base);
+  const b = addColumn(a);
+  assert.equal(b.length, base.length + 2);
+  assert.equal(new Set(b.map((d) => d.id)).size, b.length);
+  const moved = moveColumn(b, 0, 1);
+  assert.equal(moved[1].id, b[0].id);
+  assert.deepEqual(
+    moveColumn(b, 0, 99).map((d) => d.id),
+    b.map((d) => d.id)
+  );
+  assert.ok(canAddColumn(base));
+  assert.ok(!canAddColumn(new Array(30).fill(0)));
+  const roles = freeRoles(base, ['name', 'price', 'tier']);
+  assert.ok(!roles.includes('name') && roles.includes('tier'));
+  assert.equal(addRoleColumn(base, 'name').length, base.length);
+  const labelled = b.map((d, i) =>
+    d.label ? d : { ...d, label: `Campo ${i}` }
+  );
+  const fin = finalizeIds(labelled, new Set(base.map((d) => d.id)));
+  assert.ok(fin.every((d) => COLUMN_ID_PATTERN.test(d.id)));
+  assert.equal(fin[0].id, base[0].id);
+});
+
+test('validateDefs and mapServerColumnErrors', () => {
+  const base = defaultNewCategoryDefs();
+  assert.deepEqual(validateDefs(base), {});
+  const withEmpty = addColumn(base);
+  const errs = validateDefs(withEmpty);
+  assert.ok(errs[withEmpty[withEmpty.length - 1].id]);
+  const mapped = mapServerColumnErrors('Coluna "Nome": rótulo repetido.', base);
+  assert.ok(mapped.byColumn[base[0].id] || mapped.general);
+  assert.ok(flagBlockedReason({ ...base[0], type: 'longtext' }, 'sortable'));
+  assert.equal(typeof setColumnType, 'function');
+});
+
+test('cleanNewCategoryInput whitelists and validates', () => {
+  const ok = cleanNewCategoryInput({
+    name: '  Pergaminhos ',
+    shop: 't24',
+    kind: 'misc',
+    extra: 'x',
+  }) as unknown as Record<string, unknown>;
+  assert.equal(ok.name, 'Pergaminhos');
+  assert.equal(ok.extra, undefined);
+  assert.throws(() => cleanNewCategoryInput({ name: '', shop: 't24' }));
+  assert.throws(() => cleanNewCategoryInput({ name: 'X', shop: 'nope' }));
+  assert.equal(shopIdOf({ shop: 't24', topic: 'app' } as never), 't24');
+});
+
+test('isColumnRemovable: papel salvo trava, papel novo sai, Nome nunca', () => {
+  const base = defaultNewCategoryDefs();
+  const saved = new Set(base.map((d) => d.id));
+  const name = base.find((d) => d.role === 'name') as IColumnDef;
+  const price = base.find((d) => d.role === 'price') as IColumnDef;
+  // Categoria nova: nada salvo, o Preço sai, o Nome não.
+  assert.equal(isColumnRemovable(price, new Set()), true);
+  assert.equal(isColumnRemovable(name, new Set()), false);
+  // Já salvas: o papel trava.
+  assert.equal(isColumnRemovable(price, saved), false);
+  assert.equal(isColumnRemovable(name, saved), false);
+  // Papel adicionado nesta edição sai, e o papel volta ao seletor.
+  const withTier = addRoleColumn(base, 'tier');
+  const tier = withTier[withTier.length - 1];
+  assert.equal(isColumnRemovable(tier, saved), true);
+  const without = withTier.filter((d) => d.id !== tier.id);
+  assert.ok(freeRoles(without, ROLES_ALL).includes('tier'));
+  // Sem papel: sempre (a perda de dados passa pela confirmação).
+  const custom = addColumn(base)[base.length];
+  assert.equal(isColumnRemovable(custom, saved), true);
+  assert.equal(canRemoveColumn({ role: 'price' }), false);
+  assert.equal(canRemoveColumn({ role: null }), true);
+});
+
+test('isRoleHidden: table:false esconde o papel em qualquer categoria', () => {
+  // Categoria do fórum sem columnDefs gravadas: derivadas, tudo visível.
+  const forum = {
+    columnDefs: deriveColumnDefs(['Item', 'Tier', 'Custo', 'Efeito']),
+  };
+  assert.equal(isRoleHidden(forum, 'tier'), false);
+  assert.equal(isRoleHidden(forum, 'price'), false);
+  assert.equal(isRoleHidden(forum, 'damage', 'ac'), false);
+  const hidden = {
+    columnDefs: forum.columnDefs.map((d) =>
+      d.role === 'price' || d.role === 'tier' ? { ...d, table: false } : d
+    ),
+  };
+  assert.equal(isRoleHidden(hidden, 'price'), true);
+  assert.equal(isRoleHidden(hidden, 'tier'), true);
+  assert.equal(isRoleHidden(hidden, 'effects'), false);
+  // Sem coluna do papel não há o que esconder.
+  assert.equal(isRoleHidden(hidden, 'damage', 'ac'), false);
+});
+
+test('asLink só aceita http(s): javascript:/data: recusados', () => {
+  const link: IColumnDef = {
+    ...defaultNewCategoryDefs()[0],
+    id: 'site',
+    label: 'Site',
+    role: null,
+    type: 'text',
+    asLink: true,
+    required: false,
+  };
+  const run = (value: unknown) => cleanCells([link], { site: value });
+  assert.deepEqual(run('https://a.com/x?y=1').cells, {
+    site: 'https://a.com/x?y=1',
+  });
+  assert.deepEqual(run('  HTTP://a.com ').cells, { site: 'HTTP://a.com' });
+  for (const bad of [
+    'javascript:alert(1)',
+    ' JaVaScRiPt:alert(1)',
+    'data:text/html,<b>x</b>',
+    '\u0001https://a.com',
+    'https://a.com/ b',
+    'ftp://a.com',
+    'a.com',
+    `https://a.com/${'x'.repeat(300)}`,
+  ]) {
+    const res = run(bad);
+    assert.equal(res.errors.length, 1, bad);
+    assert.match(
+      res.errors[0].message,
+      /Informe um endereço que comece com http:\/\/ ou https:\/\/|300 caracteres/
+    );
+    assert.deepEqual(res.cells, {}, bad);
+  }
+  assert.deepEqual(run('').cells, {});
+  assert.equal(run('').errors.length, 0);
+  // Texto sem asLink continua livre.
+  const plain = { ...link, asLink: undefined };
+  assert.equal(cleanCells([plain], { site: 'javascript:x' }).errors.length, 0);
+});
+
+test('só inventário: dano/CA/equipar exigem coluna com papel', () => {
+  const base = defaultNewCategoryDefs();
+  assert.deepEqual(unsupportedItemKeys(base).sort(), [
+    'armor',
+    'armorRaw',
+    'damageRaw',
+    'slots',
+    'twoHanded',
+    'weapon',
+  ]);
+  const withDamage = addRoleColumn(base, 'damage');
+  assert.deepEqual(unsupportedItemKeys(withDamage).sort(), [
+    'armor',
+    'armorRaw',
+  ]);
+  const kinds = allowedItemKinds(base);
+  assert.ok(!kinds.includes('weapon') && !kinds.includes('armor'));
+  assert.ok(!kinds.includes('gear') && kinds.includes('misc'));
+  assert.ok(allowedItemKinds(withDamage).includes('weapon'));
+  assert.ok(!allowedItemKinds(withDamage).includes('armor'));
+  const own = { isApp: true, hasStoredColumnDefs: true, columnDefs: base };
+  assert.ok(!kindsOfCategory(own).includes('weapon'));
+  assert.equal(defaultKindOf({ ...own, kind: 'weapon' }), 'misc');
+  assert.equal(defaultKindOf({ ...own, kind: 'consumable' }), 'consumable');
+  // Fórum: todos os tipos.
+  const forum = { ...own, isApp: false, hasStoredColumnDefs: false };
+  assert.ok(kindsOfCategory(forum).includes('weapon'));
 });
 
 if (failed) {

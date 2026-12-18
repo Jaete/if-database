@@ -2,8 +2,8 @@
 
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { isImageUrl } from '@/lib/imageUrl';
-import { displayOf, shopOf } from '@/lib/itemCatalog';
-import { PencilIcon } from '../../Icons';
+import { displayOfCategory, shopIdOf, shopOf } from '@/lib/itemCatalog';
+import { PencilIcon, PlusIcon } from '../../Icons';
 import ItemButton from '../../ItemButton';
 import ItemClamp from '../../ItemClamp';
 import ItemProps from '../../ItemProps';
@@ -20,6 +20,7 @@ interface IProps {
   onEditItem: (slug: string) => void;
   onDeleteItem: (slug: string) => void;
   onEditCategory: (key: string) => void;
+  onAddItem: (categoryId: string) => void;
 }
 
 /** Uma categoria: a prancha da arte, o texto do fórum e os itens dela. */
@@ -31,11 +32,12 @@ const Category = ({
   onEditItem,
   onDeleteItem,
   onEditCategory,
+  onAddItem,
 }: IProps) => {
   const handles = useCssHandles(ItemCategoryHandles);
   const { category, items, all } = group;
-  const display = displayOf(category.kind);
-  const shop = shopOf(category.topic);
+  const display = displayOfCategory(category);
+  const shop = shopOf(shopIdOf(category));
   const banner =
     category.banner && isImageUrl(category.banner) ? category.banner : null;
 
@@ -69,7 +71,9 @@ const Category = ({
             />
           ) : (
             <p className={handles.itemCatEmpty}>
-              Sem descrição no tópico do fórum.
+              {category.isApp
+                ? 'Sem descrição.'
+                : 'Sem descrição no tópico do fórum.'}
             </p>
           )}
           <ItemProps properties={category.properties} />
@@ -86,7 +90,46 @@ const Category = ({
           </ItemButton>
         )}
       </header>
-      {display === 'table' ? (
+      {all.length === 0 ? (
+        <div className={handles.itemCatNone}>
+          <span className={handles.itemCatOrn} aria-hidden="true">
+            ◆
+          </span>
+          <h3>Nenhum item ainda</h3>
+          <p>
+            {canEdit
+              ? 'Adicione o primeiro item. As colunas desta categoria:'
+              : 'Esta categoria ainda não tem itens. Volte mais tarde.'}
+          </p>
+          {canEdit && (
+            <>
+              <ul className={handles.itemCatNoneChips}>
+                {category.columnDefs.map((def) => (
+                  <li key={def.id} className={handles.itemCatNoneChip}>
+                    {def.label}
+                  </li>
+                ))}
+              </ul>
+              <div className={handles.itemCatNoneActs}>
+                <ItemButton
+                  variant="primary"
+                  icon={<PlusIcon />}
+                  onClick={() => onAddItem(category._id)}
+                >
+                  Adicionar item
+                </ItemButton>
+                <ItemButton
+                  variant="ghost"
+                  icon={<PencilIcon />}
+                  onClick={() => onEditCategory(category.key)}
+                >
+                  Colunas
+                </ItemButton>
+              </div>
+            </>
+          )}
+        </div>
+      ) : display === 'table' ? (
         <Table
           category={category}
           items={items}

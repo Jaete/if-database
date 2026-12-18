@@ -2,7 +2,12 @@
 
 import { useState } from 'react';
 import { useCssHandles } from '@/hooks/useCssHandles';
-import type { ICategoryView, IItemFilters } from '@/lib/itemCatalog';
+import {
+  SHOPS,
+  shopIdOf,
+  type ICategoryView,
+  type IItemFilters,
+} from '@/lib/itemCatalog';
 import { TIERS } from '@/lib/itemFormat';
 import { FilterIcon } from '../../Icons';
 import ItemButton from '../../ItemButton';
@@ -131,11 +136,18 @@ const Filters = ({
                 onChange={(e) => onChange({ category: e.target.value || null })}
               >
                 <option value="">Todas</option>
-                {categories.map((c) => (
-                  <option key={c._id} value={c._id}>
-                    {c.name}
-                  </option>
-                ))}
+                {SHOPS.map((s) => {
+                  const list = categories.filter((c) => shopIdOf(c) === s.id);
+                  return list.length ? (
+                    <optgroup key={s.id} label={s.name}>
+                      {list.map((c) => (
+                        <option key={c._id} value={c._id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ) : null;
+                })}
               </select>
             </ItemField>
             <ItemField label="Tier">{tierPick}</ItemField>

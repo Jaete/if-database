@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import {
   customColumnsOf,
   formatCell,
   ownExtra,
+  shopIdOf,
   shopOf,
   statOf,
   type ICategoryView,
@@ -27,6 +28,7 @@ import ItemClamp from '../../ItemClamp';
 import ItemIcon from '../../ItemIcon';
 import ItemProps from '../../ItemProps';
 import ItemTier from '../../ItemTier';
+import CellValue from '../CellValue';
 import ItemDetailHandles from './handles';
 import '@/styles/components/itemDetail.scss';
 
@@ -78,7 +80,7 @@ const Detail = ({
     return () => document.removeEventListener('keydown', onKey);
   }, [suspended, onClose]);
 
-  const shop = shopOf(category?.topic ?? item.shop);
+  const shop = shopOf(category ? shopIdOf(category) : item.shop);
   const stat = statOf(item);
   const typed = item.effects.filter((e) => e.type !== 'ref');
   const named = item.effects.filter((e) => e.type === 'ref');
@@ -93,10 +95,19 @@ const Detail = ({
   const extras = category ? customColumnsOf(category) : [];
   const weapon = item.weapon;
 
-  const details: [string, string][] = [];
+  const details: [string, ReactNode][] = [];
   for (const column of extras) {
     const value = formatCell(column.def, ownExtra(item.extra, column.key));
-    if (value !== null) details.push([column.label, value]);
+    if (value !== null) {
+      details.push([
+        column.label,
+        <CellValue
+          key={column.key}
+          def={column.def}
+          value={ownExtra(item.extra, column.key)}
+        />,
+      ]);
+    }
   }
   if (weapon?.range) details.push(['Alcance', weapon.range]);
   if (weapon?.extraRange && !extras.some((c) => c.key === 'alcanceExtra')) {
@@ -117,13 +128,20 @@ const Detail = ({
   if (item.packSize) details.push(['Por compra', `${item.packSize} unidades`]);
   details.push(['Tipo', KIND_LABELS[item.kind]]);
 
+  // Categoria do app com colunas próprias: sem coluna de preço, sem custo.
+  const noPrice =
+    !!category?.isApp &&
+    category.hasStoredColumnDefs &&
+    !category.columnDefs.some((d) => d.role === 'price');
   const statCells = [
-    <div key="price" className={handles.itemStat}>
-      <span>Custo{tag('price')}</span>
-      <b>
-        {gil(item.price)} <small>Gil</small>
-      </b>
-    </div>,
+    !noPrice && (
+      <div key="price" className={handles.itemStat}>
+        <span>Custo{tag('price')}</span>
+        <b>
+          {gil(item.price)} <small>Gil</small>
+        </b>
+      </div>
+    ),
     item.availability !== null && (
       <div key="avail" className={handles.itemStat}>
         <span>Dispon.</span>
@@ -208,14 +226,16 @@ const Detail = ({
             </div>
           )}
 
-          <div
-            className={handles.itemStats}
-            style={{
-              gridTemplateColumns: `repeat(${statCells.length}, minmax(0, 1fr))`,
-            }}
-          >
-            {statCells}
-          </div>
+          {statCells.length > 0 && (
+            <div
+              className={handles.itemStats}
+              style={{
+                gridTemplateColumns: `repeat(${statCells.length}, minmax(0, 1fr))`,
+              }}
+            >
+              {statCells}
+            </div>
+          )}
           {item.availability !== null && (
             <p className={handles.itemStatHint}>
               Dispon. é a raridade do item no mundo; é só informativa.

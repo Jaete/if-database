@@ -9,6 +9,10 @@ const ItemCategoryHandles = [
   'itemCatDesc',
   'itemCatEmpty',
   'itemCatEdit',
+  'itemCatNone',
+  'itemCatNoneChips',
+  'itemCatNoneChip',
+  'itemCatNoneActs',
 ] as const;
 
 export default ItemCategoryHandles;

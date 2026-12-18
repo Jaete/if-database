@@ -209,7 +209,7 @@ export function roleOfHeader(label: string): ColumnRole | null {
 
 // ─── Padrões por tipo ──────────────────────────────────────────────────────
 
-const flagsFor = (
+export const flagsFor = (
   type: ColumnType
 ): Pick<IColumnDef, 'table' | 'sortable' | 'filterable' | 'searchable'> => ({
   table: true,
@@ -558,6 +558,13 @@ const FALSE_WORDS = new Set(['false', 'nao', 'não', 'n']);
 
 type Coerced = { ok: true; value: CellValue } | { ok: false; message: string };
 
+const MAX_LINK = 300;
+const isSafeLink = (s: string): boolean =>
+  s.length <= MAX_LINK &&
+  /^https?:\/\/\S+$/i.test(s) &&
+  ![...s].some((ch) => ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127);
+const LINK_MESSAGE = 'Informe um endereço que comece com http:// ou https://.';
+
 /** Converte um valor não vazio para o tipo da coluna. */
 function coerceValue(def: IColumnDef, v: unknown): Coerced {
   const no = (message: string): Coerced => ({ ok: false, message });
@@ -569,6 +576,11 @@ function coerceValue(def: IColumnDef, v: unknown): Coerced {
       const max = def.type === 'text' ? MAX_TEXT : MAX_LONGTEXT;
       const s = v.trim();
       if (s.length > max) return no(`passa de ${max} caracteres.`);
+      // Link: só http(s), sem espaço nem controle (`javascript:` e `data:`
+      // virariam um href que executa).
+      if (def.asLink && !isSafeLink(s)) {
+        return no(LINK_MESSAGE);
+      }
       return { ok: true, value: s };
     }
     case 'number':

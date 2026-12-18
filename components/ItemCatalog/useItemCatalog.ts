@@ -6,6 +6,7 @@ import {
   SHOPS,
   activeFilterChips,
   matchesFilters,
+  shopIdOf,
   shopOf,
   type ICatalog,
   type ICategoryView,
@@ -29,8 +30,8 @@ interface IOptions {
   initialItem?: string;
 }
 
-const shopRank = (topic: string) =>
-  SHOPS.findIndex((shop) => shop.id === shopOf(topic).id);
+const shopRank = (category: ICategoryView) =>
+  SHOPS.findIndex((shop) => shop.id === shopOf(shopIdOf(category)).id);
 
 export const useItemCatalog = ({ initial, initialItem }: IOptions) => {
   const [catalog, setCatalog] = useState<ICatalog>(initial);
@@ -43,13 +44,19 @@ export const useItemCatalog = ({ initial, initialItem }: IOptions) => {
 
   const [detail, setDetail] = useState<string | null>(initialItem ?? null);
   // `null` no slug/chave = criação.
-  const [itemEditor, setItemEditor] = useState<{ slug: string | null } | null>(
-    null
-  );
+  const [itemEditor, setItemEditor] = useState<{
+    slug: string | null;
+    // Categoria já escolhida (o "Adicionar item" de uma categoria vazia).
+    categoryId?: string;
+  } | null>(null);
   const [effectEditor, setEffectEditor] = useState<{
     key: string | null;
   } | null>(null);
   const [categoryEditor, setCategoryEditor] = useState<string | null>(null);
+  // Construtor de categoria nova; `shop` já vem escolhido pelo atalho da loja.
+  const [newCategory, setNewCategory] = useState<{
+    shop: string | null;
+  } | null>(null);
   const [importing, setImporting] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -82,9 +89,16 @@ export const useItemCatalog = ({ initial, initialItem }: IOptions) => {
   const effectByKey = new Map(catalog.effects.map((e) => [e.key, e]));
 
   const orderedCategories = [...catalog.categories].sort(
-    (a, b) =>
-      shopRank(a.topic) - shopRank(b.topic) || a.name.localeCompare(b.name)
+    (a, b) => shopRank(a) - shopRank(b) || a.name.localeCompare(b.name)
   );
+  // Só filtros de loja e categoria deixam uma categoria vazia à vista: busca,
+  // tier, preço e efeito procuram itens.
+  const onlyPlace =
+    !filters.query.trim() &&
+    !filters.tiers.length &&
+    filters.priceMin === null &&
+    filters.priceMax === null &&
+    !filters.hasEffect;
   const groups: IGroup[] = orderedCategories
     .map((category) => {
       const all = catalog.items.filter((i) => i.categoryId === category._id);
@@ -94,21 +108,38 @@ export const useItemCatalog = ({ initial, initialItem }: IOptions) => {
         items: all.filter((i) => matchesFilters(i, filters, categoryById)),
       };
     })
-    .filter((g) => g.items.length > 0);
+    .filter(
+      (g) =>
+        g.items.length > 0 ||
+        // A categoria nova do app ainda sem item (só a staff a recebe).
+        (g.all.length === 0 &&
+          !!g.category.isApp &&
+          onlyPlace &&
+          (!filters.shop || shopIdOf(g.category) === filters.shop) &&
+          (!filters.category || filters.category === g.category._id))
+    );
   const visibleCount = groups.reduce((n, g) => n + g.items.length, 0);
 
   const shopCounts = SHOPS.map((shop) => ({
     ...shop,
-    count: catalog.items.filter(
-      (i) => (categoryById.get(i.categoryId)?.topic ?? i.shop) === shop.id
-    ).length,
+    count: catalog.items.filter((i) => {
+      const owner = categoryById.get(i.categoryId);
+      return (owner ? shopIdOf(owner) : i.shop) === shop.id;
+    }).length,
     categories: orderedCategories
-      .filter((c) => c.topic === shop.id)
-      .map((c) => ({
-        id: c._id,
-        name: c.name,
-        count: catalog.items.filter((i) => i.categoryId === c._id).length,
-      })),
+      .filter((c) => shopIdOf(c) === shop.id)
+      .map((c) => {
+        const count = catalog.items.filter(
+          (i) => i.categoryId === c._id
+        ).length;
+        return {
+          id: c._id,
+          name: c.name,
+          count,
+          // Criada no app e ainda sem item.
+          isNew: !!c.isApp && count === 0,
+        };
+      }),
   })).filter((shop) => shop.count > 0 || shop.categories.length > 0);
 
   const chips = activeFilterChips(filters, categoryById);
@@ -173,6 +204,31 @@ export const useItemCatalog = ({ initial, initialItem }: IOptions) => {
     showToast(message);
   };
 
+  /** Categoria excluída: relê o catálogo e sai do filtro que a apontava. */
+  const onCategoryDeleted = async (category: ICategoryView) => {
+    await reload();
+    setFilters((current) =>
+      current.category === category._id
+        ? { ...current, category: null }
+        : current
+    );
+    showToast(`Categoria “${category.name}” excluída.`);
+  };
+
+  /** Categoria criada: relê o catálogo e abre direto nela, na loja escolhida. */
+  const onCategoryCreated = async (created: {
+    _id: string;
+    shop: string;
+    name: string;
+  }) => {
+    await reload();
+    setTab('items');
+    setFilters({ ...EMPTY_FILTERS, shop: created.shop, category: created._id });
+    showToast(
+      `Categoria “${created.name}” criada em ${shopOf(created.shop).label}.`
+    );
+  };
+
   return {
     catalog,
     loading,
@@ -186,6 +242,7 @@ export const useItemCatalog = ({ initial, initialItem }: IOptions) => {
     chips,
     sheetCount,
     groups,
+    orderedCategories,
     visibleCount,
     shopCounts,
     categoryById,
@@ -205,6 +262,10 @@ export const useItemCatalog = ({ initial, initialItem }: IOptions) => {
     setEffectEditor,
     categoryEditor,
     setCategoryEditor,
+    newCategory,
+    setNewCategory,
+    onCategoryCreated,
+    onCategoryDeleted,
     importing,
     setImporting,
     deleting,

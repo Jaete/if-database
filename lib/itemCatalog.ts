@@ -16,8 +16,10 @@ import {
   cleanColumnDefs,
   columnDefsOf,
   columnKey,
+  defaultNewCategoryDefs,
   forbiddenKeysOf,
   type CellValue,
+  type ColumnRole,
   type IColumnDef,
 } from './itemColumns';
 import {
@@ -94,7 +96,7 @@ export interface ICategoryView {
   // Sempre preenchido: as gravadas, ou as derivadas de `columns`.
   columnDefs: IColumnDef[];
   hasStoredColumnDefs: boolean;
-  // Seção da loja escolhida pelo admin (ainda sem uso).
+  // Seção da loja escolhida pela staff (categoria criada no app).
   shop: string | null;
   notes: string[];
   // Versão (ISO) para a edição otimista: `expectedUpdatedAt` no PUT.
@@ -248,6 +250,27 @@ export const SHOPS: readonly IShop[] = [
 export const shopOf = (topic: string): IShop =>
   SHOPS.find((s) => s.id === topic) ?? SHOPS[SHOPS.length - 1];
 
+/**
+ * A loja onde a categoria aparece: a escolhida pela staff (`shop`, categoria
+ * criada no app) ou, sem ela, a do tópico de origem. O fórum nunca grava
+ * `shop`, então as categorias importadas seguem o tópico.
+ */
+export const shopIdOf = (category: {
+  topic: string;
+  shop?: string | null;
+}): string =>
+  category.shop && SHOPS.some((s) => s.id === category.shop)
+    ? category.shop
+    : category.topic;
+
+/** Tipos de item que podem ser equipados (têm slots padrão na categoria). */
+export const EQUIPPABLE_KINDS: readonly ItemKind[] = [
+  'weapon',
+  'armor',
+  'shield',
+  'gear',
+];
+
 export type CategoryDisplay = 'table' | 'cards' | 'books';
 
 /** Armas e armaduras leem melhor em tabela; o resto, em cartões. */
@@ -257,6 +280,98 @@ export function displayOf(kind: ItemKind): CategoryDisplay {
   }
   return kind === 'grimoire' ? 'books' : 'cards';
 }
+
+/**
+ * Categoria criada no app com colunas próprias vira tabela, qualquer que seja
+ * o tipo: é onde as colunas aparecem.
+ */
+export const displayOfCategory = (
+  category: Pick<ICategoryView, 'kind' | 'isApp' | 'hasStoredColumnDefs'>
+): CategoryDisplay =>
+  category.isApp && category.hasStoredColumnDefs
+    ? 'table'
+    : displayOf(category.kind);
+
+/**
+ * A staff escondeu a coluna deste papel (o olho do construtor)? Vale para
+ * qualquer categoria: sem `columnDefs` gravadas, as derivadas vêm com
+ * `table: true`, então nada some até alguém esconder. Sem coluna do papel,
+ * não há o que esconder.
+ */
+export const isRoleHidden = (
+  category: Pick<ICategoryView, 'columnDefs'>,
+  ...roles: ColumnRole[]
+): boolean => {
+  const defs = category.columnDefs.filter(
+    (d) => d.role !== null && roles.includes(d.role)
+  );
+  return defs.length > 0 && defs.every((d) => !d.table);
+};
+
+/**
+ * Categoria do app com colunas próprias é "só inventário": os campos tipados
+ * de combate só valem se uma coluna ligada ao papel os pede. Dano e CA são os
+ * únicos papéis de equipamento, então equipar (slots, duas mãos) exige um
+ * deles.
+ */
+export interface ICategorySupport {
+  damage: boolean;
+  armor: boolean;
+  equip: boolean;
+}
+
+export function categorySupport(
+  defs: readonly Pick<IColumnDef, 'role'>[]
+): ICategorySupport {
+  const has = (role: ColumnRole) => defs.some((d) => d.role === role);
+  return {
+    damage: has('damage'),
+    armor: has('ac'),
+    equip: has('damage') || has('ac'),
+  };
+}
+
+/** Chaves do corpo de um item que a categoria (do app) não comporta. */
+export function unsupportedItemKeys(
+  defs: readonly Pick<IColumnDef, 'role'>[]
+): string[] {
+  const support = categorySupport(defs);
+  return [
+    ...(support.damage ? [] : ['weapon', 'damageRaw']),
+    ...(support.armor ? [] : ['armor', 'armorRaw']),
+    ...(support.equip ? [] : ['slots', 'twoHanded']),
+  ];
+}
+
+/** Tipos de item que as colunas da categoria do app comportam. */
+export function allowedItemKinds(
+  defs: readonly Pick<IColumnDef, 'role'>[]
+): ItemKind[] {
+  const support = categorySupport(defs);
+  return KINDS.filter((kind) => {
+    if (kind === 'weapon') return support.damage;
+    if (kind === 'armor' || kind === 'shield') return support.armor;
+    if (kind === 'gear') return support.equip;
+    return true;
+  });
+}
+
+/** Tipos que o editor de item oferece: categoria do fórum, todos. */
+export const kindsOfCategory = (
+  category: Pick<ICategoryView, 'columnDefs' | 'isApp' | 'hasStoredColumnDefs'>
+): ItemKind[] =>
+  category.isApp && category.hasStoredColumnDefs
+    ? allowedItemKinds(category.columnDefs)
+    : [...KINDS];
+
+/** Tipo de um item novo: o da categoria, se as colunas o comportam. */
+export const defaultKindOf = (
+  category: Pick<
+    ICategoryView,
+    'kind' | 'columnDefs' | 'isApp' | 'hasStoredColumnDefs'
+  >
+): ItemKind =>
+  kindsOfCategory(category).includes(category.kind) ? category.kind : 'misc';
 
 /** O número principal do item: dano das armas, CA das armaduras. */
 export function statOf(
@@ -407,9 +522,8 @@ export function matchesFilters(
   categoryById: Map<string, ICategoryView>
 ): boolean {
   const category = categoryById.get(item.categoryId);
-  if (filters.shop && (category?.topic ?? item.shop) !== filters.shop) {
-    return false;
-  }
+  const shop = category ? shopIdOf(category) : item.shop;
+  if (filters.shop && shop !== filters.shop) return false;
   if (filters.category && item.categoryId !== filters.category) return false;
   if (
     filters.tiers.length &&
@@ -840,6 +954,52 @@ export function cleanCategoryInput(body: Raw): Raw {
     const result = cleanColumnDefs(body.columnDefs);
     if (!result.ok) return fail(result.errors.join(' '));
     out.columnDefs = result.defs;
+  }
+  return out;
+}
+
+const MAX_CATEGORY_NAME = 80;
+const MAX_CATEGORY_DESCRIPTION = 2000;
+
+/**
+ * O corpo de uma categoria nova do app: só estes campos entram, o resto é
+ * ignorado. Nome, loja e tipo são obrigatórios; sem `columnDefs`, nascem
+ * "Nome" e "Preço". Slots e duas mãos só valem para tipo equipável. Nada de
+ * dano, CA ou efeito aqui: isso vem de coluna ligada a papel.
+ */
+export function cleanNewCategoryInput(body: Raw): Raw {
+  const name = text(body.name);
+  if (!name) fail('Dê um nome à categoria.');
+  if (name.length > MAX_CATEGORY_NAME) {
+    fail(`O nome da categoria passa de ${MAX_CATEGORY_NAME} caracteres.`);
+  }
+  const shop = text(body.shop);
+  if (!shop) fail('Escolha em qual loja a categoria aparece.');
+  if (!SHOPS.some((s) => s.id === shop)) fail('Loja desconhecida.');
+  if (!KINDS.includes(body.kind as ItemKind)) {
+    fail('Escolha o tipo de item da categoria.');
+  }
+  const kind = body.kind as ItemKind;
+  const description = text(body.description);
+  if (description.length > MAX_CATEGORY_DESCRIPTION) {
+    fail(`A descrição passa de ${MAX_CATEGORY_DESCRIPTION} caracteres.`);
+  }
+
+  const out: Raw = { name, shop, kind, description };
+  if (body.banner !== undefined) out.banner = imageOrNull(body.banner);
+
+  const defsInput =
+    body.columnDefs === undefined || body.columnDefs === null
+      ? defaultNewCategoryDefs()
+      : body.columnDefs;
+  const result = cleanColumnDefs(defsInput);
+  if (!result.ok) return fail(result.errors.join(' '));
+  out.columnDefs = result.defs;
+
+  if (EQUIPPABLE_KINDS.includes(kind)) {
+    out.defaultSlots =
+      body.defaultSlots === undefined ? [] : slotList(body.defaultSlots);
+    out.twoHanded = kind === 'weapon' && !!body.twoHanded;
   }
   return out;
 }
