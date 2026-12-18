@@ -3,7 +3,9 @@
 import { useEffect, useRef } from 'react';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import {
-  extraColumnsOf,
+  customColumnsOf,
+  formatCell,
+  ownExtra,
   shopOf,
   statOf,
   type ICategoryView,
@@ -88,13 +90,13 @@ const Detail = ({
     ) : null;
   const warnings = canEdit ? (item.warnings ?? []) : [];
   const bonus = tierBonus(item.tier);
-  const extras = category ? extraColumnsOf(category) : [];
+  const extras = category ? customColumnsOf(category) : [];
   const weapon = item.weapon;
 
   const details: [string, string][] = [];
   for (const column of extras) {
-    if (item.extra[column.key])
-      details.push([column.label, String(item.extra[column.key])]);
+    const value = formatCell(column.def, ownExtra(item.extra, column.key));
+    if (value !== null) details.push([column.label, value]);
   }
   if (weapon?.range) details.push(['Alcance', weapon.range]);
   if (weapon?.extraRange && !extras.some((c) => c.key === 'alcanceExtra')) {

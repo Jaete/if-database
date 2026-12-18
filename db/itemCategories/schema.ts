@@ -14,6 +14,9 @@ const ItemCategorySchema = new Schema<IItemCategoryDoc>(
     defaultSlots: { type: [String], default: [] },
     twoHanded: { type: Boolean, default: false },
     columns: { type: [String], default: [] },
+    // Opcional e sem default: ausente = colunas derivadas de `columns`.
+    columnDefs: { type: Schema.Types.Mixed, default: undefined },
+    shop: { type: String },
     notes: { type: [String], default: [] },
 
     source: {

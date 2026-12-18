@@ -23,6 +23,8 @@ export const useCategoryEditor = ({
   onClose,
   onReleased,
 }: IOptions) => {
+  // Com colunas próprias gravadas, `columns` deixa de ser editável aqui.
+  const columnsLocked = category.hasStoredColumnDefs;
   const fixed = fixedColumnsOf(category);
   const [name, setName] = useState(category.name);
   const [description, setDescription] = useState(category.description);
@@ -46,7 +48,9 @@ export const useCategoryEditor = ({
   const errors: Record<string, string> = {};
   if (!name.trim()) errors.name = 'Dê um nome à categoria.';
   const labels = extras.map((e) => e.trim());
-  if (labels.some((l) => !l))
+  if (columnsLocked) {
+    // Nada a validar: as colunas não são editadas aqui.
+  } else if (labels.some((l) => !l))
     errors.columns = 'Toda coluna precisa de um rótulo.';
   else if (new Set(labels.map((l) => l.toLowerCase())).size !== labels.length) {
     errors.columns = 'Duas colunas têm o mesmo rótulo.';
@@ -69,7 +73,8 @@ export const useCategoryEditor = ({
     if (!same(slots, category.defaultSlots)) body.defaultSlots = slots;
     if (twoHanded !== category.twoHanded) body.twoHanded = twoHanded;
     const columns = [...fixed, ...labels];
-    if (!same(columns, category.columns)) body.columns = columns;
+    if (!columnsLocked && !same(columns, category.columns))
+      body.columns = columns;
     if (confirmColumns) body.confirmColumns = true;
     const res = await api<{ details?: { impact?: IColumnImpact[] } }>(
       'PUT',
@@ -103,6 +108,7 @@ export const useCategoryEditor = ({
   };
 
   return {
+    columnsLocked,
     fixed,
     name,
     setName,

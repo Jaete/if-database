@@ -39,11 +39,13 @@ export async function createItemCategory(
 
 export async function updateItemCategory(
   key: string,
-  data: Partial<IItemCategoryDoc>
+  data: Partial<IItemCategoryDoc>,
+  // Edição otimista: só grava se `updatedAt` ainda for este.
+  expectedUpdatedAt?: Date
 ) {
   return updateCurated(
     ItemCategoryModel,
-    { key },
+    expectedUpdatedAt ? { key, updatedAt: expectedUpdatedAt } : { key },
     stripProtected(data as Record<string, unknown>)
   );
 }

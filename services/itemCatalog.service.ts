@@ -11,13 +11,23 @@ import {
   shelveStoredRefs,
   cleanItemInput,
   droppedColumns,
+  cleanItemExtra,
+  ownExtra,
+  hasStoredColumnDefs,
   toCategoryView,
   toEffectView,
   toItemView,
   type ICatalog,
   type IColumnImpact,
 } from '../lib/itemCatalog';
-import type { CellValue } from '../lib/itemColumns';
+import {
+  cleanCells,
+  columnChangeImpact,
+  columnDefsOf,
+  type CellValue,
+  type IColumnChangeImpact,
+  type IColumnDef,
+} from '../lib/itemColumns';
 import { SCOPE_LABELS, prettyFormula } from '../lib/itemFormat';
 import { deleteUnreferencedImages, uploadedImageIds } from './image.service';
 import {
@@ -222,6 +232,7 @@ export async function createItemFromInput(body: Raw) {
   const category = await getItemCategoryById(String(clean.categoryId));
   if (!category) throw new ItemInputError('Categoria não encontrada.');
   applyFormulas(clean, body, null, category.description);
+  clean.extra = cleanItemExtra(category, (clean.extra as Raw) ?? {});
   if (clean.effects) {
     clean.effects = await resolveRefs(clean.effects as ItemEffect[]);
   }
@@ -254,17 +265,23 @@ export async function updateItemFromInput(slug: string, body: Raw) {
     clean.effects = shelved.restore(clean.effects as ItemEffect[]);
   }
 
-  let categoryDescription = '';
+  let category: IItemCategoryDoc | null;
   if (clean.categoryId) {
-    const category = await getItemCategoryById(String(clean.categoryId));
+    category = await getItemCategoryById(String(clean.categoryId));
     if (!category) throw new ItemInputError('Categoria não encontrada.');
-    categoryDescription = category.description;
     clean.categoryId = category._id;
     clean.categoryKey = category.key;
     clean.categoryName = category.name;
   } else {
-    const category = await getItemCategoryById(String(current.categoryId));
-    categoryDescription = category?.description ?? '';
+    category = await getItemCategoryById(String(current.categoryId));
+  }
+  const categoryDescription = category?.description ?? '';
+  if (category && clean.extra) {
+    clean.extra = cleanItemExtra(
+      category,
+      clean.extra as Raw,
+      (current.extra ?? {}) as Raw
+    );
   }
   applyFormulas(clean, body, current, categoryDescription);
   if (clean.effects) {
@@ -377,23 +394,205 @@ export async function removeEffect(
 
 // ─── Categorias ────────────────────────────────────────────────────────────
 
+export interface ICategoryUpdateOptions {
+  // Legado (`columns`): confirma a perda de valores das colunas extras.
+  confirmColumns?: boolean;
+  // `columnDefs`: confirma a perda de dados (coluna removida, tipo com perda).
+  confirm?: boolean;
+  // `updatedAt` com que a staff abriu a categoria (edição otimista).
+  expectedUpdatedAt?: unknown;
+}
+
+const plural = (n: number, one: string, many: string) =>
+  `${n} ${n === 1 ? one : many}`;
+
+/** Texto do 409 de `columnDefs`: o que se perde, coluna a coluna. */
+function impactMessage(impact: IColumnChangeImpact): string {
+  const parts: string[] = [];
+  for (const r of impact.removed.filter((r) => r.withData > 0)) {
+    parts.push(
+      `remover "${r.label}" apaga o valor de ${plural(r.withData, 'item', 'itens')}`
+    );
+  }
+  for (const t of impact.typeChanges.filter((t) => t.lost > 0)) {
+    parts.push(
+      `mudar "${t.label}" para ${t.to} perde o valor de ${plural(t.lost, 'item', 'itens')}`
+    );
+  }
+  return `${parts.join('; ')}. Envie confirm: true para aplicar.`;
+}
+
+interface IExtraRow {
+  _id: unknown;
+  extra?: Record<string, CellValue>;
+  source?: { source?: string };
+}
+
 /**
- * Edita uma categoria. Renomear ou remover uma coluna extra que tem valor em
- * algum item perde esse valor: sem `confirmColumns`, recusa dizendo quantos
- * itens perdem. Mudar os slots padrão vale só para itens novos (nenhum item
- * existente é tocado).
+ * Confere a mudança de colunas e devolve o impacto. Recusa o que nunca pode
+ * (papel mudado, coluna com papel removida) e o que perde dado sem `confirm`.
+ */
+function checkColumnDefs(
+  oldDefs: IColumnDef[],
+  newDefs: IColumnDef[],
+  rows: IExtraRow[],
+  confirm: boolean
+): IColumnChangeImpact {
+  const impact = columnChangeImpact(
+    oldDefs,
+    newDefs,
+    rows.map((r) => r.extra ?? {})
+  );
+  if (impact.roleChanges.length) {
+    throw new ItemInputError(
+      'O papel de uma coluna não muda depois de salvo: ' +
+        `${impact.roleChanges.join(', ')}.`
+    );
+  }
+  const locked = impact.removed.filter((r) => r.blocked);
+  if (locked.length) {
+    throw new ItemConflictError(
+      `Coluna com papel não pode ser removida (só ocultada): ${locked
+        .map((r) => `"${r.label}"`)
+        .join(', ')}.`,
+      'column-role-locked',
+      409,
+      { columnImpact: impact }
+    );
+  }
+  const loses =
+    impact.removed.some((r) => r.withData > 0) ||
+    impact.typeChanges.some((t) => t.lost > 0);
+  if (loses && !confirm) {
+    throw new ItemConflictError(
+      impactMessage(impact),
+      'column-defs-data',
+      409,
+      { columnImpact: impact }
+    );
+  }
+  return impact;
+}
+
+/**
+ * Aplica nos itens o que a mudança de colunas pede: tira a chave da coluna
+ * removida e converte (ou, perdida, tira) o valor das de tipo novo. Só toca
+ * `extra`; no item do fórum, `extra` fica protegido da reimportação.
+ */
+async function applyColumnDefsToItems(
+  rows: IExtraRow[],
+  impact: IColumnChangeImpact,
+  newDefs: IColumnDef[]
+) {
+  const removedIds = impact.removed.map((r) => r.id);
+  const converted = new Map(
+    impact.typeChanges.map((t) => [t.id, newDefs.find((d) => d.id === t.id)!])
+  );
+  const ops: Parameters<typeof ItemModel.bulkWrite>[0] = [];
+  for (const row of rows) {
+    const extra = row.extra ?? {};
+    const set: Record<string, CellValue> = {};
+    const unset: Record<string, ''> = {};
+    for (const id of removedIds) {
+      if (Object.hasOwn(extra, id)) unset[`extra.${id}`] = '';
+    }
+    for (const [id, def] of converted) {
+      if (!Object.hasOwn(extra, id)) continue;
+      const { cells } = cleanCells([{ ...def, required: false }], {
+        [id]: extra[id],
+      });
+      if (Object.hasOwn(cells, id)) {
+        if (cells[id] !== extra[id]) set[`extra.${id}`] = cells[id];
+      } else unset[`extra.${id}`] = '';
+    }
+    if (!Object.keys(set).length && !Object.keys(unset).length) continue;
+    ops.push({
+      updateOne: {
+        filter: { _id: row._id as never },
+        update: {
+          ...(Object.keys(set).length ? { $set: set } : {}),
+          ...(Object.keys(unset).length ? { $unset: unset } : {}),
+          ...(row.source?.source === 'forum'
+            ? { $addToSet: { curatedFields: 'extra' } }
+            : {}),
+        },
+      },
+    });
+  }
+  if (ops.length) await ItemModel.bulkWrite(ops, { ordered: false });
+}
+
+/**
+ * Edita uma categoria.
+ *
+ * `columns` (legado): renomear ou remover uma coluna extra que tem valor em
+ * algum item perde esse valor; sem `confirmColumns`, recusa dizendo quantos
+ * itens perdem.
+ *
+ * `columnDefs`: o id e o papel de uma coluna salva não mudam (só o rótulo);
+ * coluna com papel não sai; remover coluna com dado ou mudar o tipo com perda
+ * recusa (409 com o impacto) até vir `confirm`. `expectedUpdatedAt` recusa a
+ * gravação se a categoria mudou depois. Mudar os slots padrão vale só para
+ * itens novos.
  */
 export async function updateCategoryFromInput(
   key: string,
   body: Raw,
-  options: { confirmColumns?: boolean } = {}
+  options: ICategoryUpdateOptions = {}
 ) {
   const current = await getItemCategoryByKey(key);
   if (!current) return null;
   const clean = cleanCategoryInput(body);
-  let impact: IColumnImpact[] = [];
 
-  if (Array.isArray(clean.columns)) {
+  let expected: Date | undefined;
+  if (options.expectedUpdatedAt !== undefined) {
+    expected = new Date(String(options.expectedUpdatedAt));
+    if (Number.isNaN(expected.getTime())) {
+      throw new ItemInputError('expectedUpdatedAt inválido.');
+    }
+    if (expected.getTime() !== current.updatedAt?.getTime()) {
+      throw new ItemConflictError(
+        'A categoria mudou desde que você a abriu. Recarregue e tente de novo.',
+        'category-changed'
+      );
+    }
+  }
+
+  const isApp = current.source.source === 'app';
+  const stored = hasStoredColumnDefs(current as unknown as Raw);
+  let impact: IColumnImpact[] = [];
+  let defsPlan: {
+    rows: IExtraRow[];
+    impact: IColumnChangeImpact;
+    defs: IColumnDef[];
+  } | null = null;
+
+  if (Array.isArray(clean.columnDefs)) {
+    if ('columns' in clean) {
+      throw new ItemInputError('Envie `columnDefs` ou `columns`, não os dois.');
+    }
+    const defs = clean.columnDefs as IColumnDef[];
+    const rows = await ItemModel.find({ categoryId: current._id })
+      .select('extra source')
+      .lean<IExtraRow[]>();
+    defsPlan = {
+      rows,
+      defs,
+      impact: checkColumnDefs(
+        columnDefsOf(current),
+        defs,
+        rows,
+        options.confirm === true || options.confirmColumns === true
+      ),
+    };
+    // Na categoria do fórum o importador é o dono de `columns`.
+    if (isApp) clean.columns = defs.map((d) => d.label);
+  } else if (Array.isArray(clean.columns)) {
+    if (stored) {
+      throw new ItemInputError(
+        'Esta categoria tem colunas próprias: edite `columnDefs`.'
+      );
+    }
     const rows = await ItemModel.find({ categoryId: current._id })
       .select('extra')
       .lean<{ extra?: Record<string, CellValue> }[]>();
@@ -406,8 +605,9 @@ export async function updateCategoryFromInput(
     impact = dropped
       .map((d) => ({
         ...d,
-        items: rows.filter((r) => String(r.extra?.[d.key] ?? '').trim() !== '')
-          .length,
+        items: rows.filter(
+          (r) => String(ownExtra(r.extra, d.key) ?? '').trim() !== ''
+        ).length,
       }))
       .filter((d) => d.items > 0);
 
@@ -428,9 +628,20 @@ export async function updateCategoryFromInput(
   if (!Object.keys(changes).length) return current;
   const updated = await updateItemCategory(
     key,
-    changes as Partial<IItemCategoryDoc>
+    changes as Partial<IItemCategoryDoc>,
+    expected
   );
+  if (!updated) {
+    // Existia há pouco: só o `updatedAt` pode ter mudado entre a leitura e a gravação.
+    throw new ItemConflictError(
+      'A categoria mudou desde que você a abriu. Recarregue e tente de novo.',
+      'category-changed'
+    );
+  }
   // Só depois de gravar a categoria: uma falha nela não pode ter perdido dado.
+  if (defsPlan) {
+    await applyColumnDefsToItems(defsPlan.rows, defsPlan.impact, defsPlan.defs);
+  }
   for (const d of impact) {
     // O valor sai dos itens que o tinham; no do fórum, `extra` fica protegido
     // para a reimportação não o devolver.

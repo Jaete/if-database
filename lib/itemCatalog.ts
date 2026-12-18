@@ -11,7 +11,15 @@ import type {
   ItemSlot,
 } from '../db/items/item.d';
 import { isImageUrl } from './imageUrl';
-import { columnKey, forbiddenKeysOf, type CellValue } from './itemColumns';
+import {
+  cleanCells,
+  cleanColumnDefs,
+  columnDefsOf,
+  columnKey,
+  forbiddenKeysOf,
+  type CellValue,
+  type IColumnDef,
+} from './itemColumns';
 import {
   ABILITY_LABELS,
   CONDITION_LABELS,
@@ -81,8 +89,16 @@ export interface ICategoryView {
   properties: string[];
   defaultSlots: ItemSlot[];
   twoHanded: boolean;
+  // Cabeçalhos legados do fórum; o importador é o dono (categoria do fórum).
   columns: string[];
+  // Sempre preenchido: as gravadas, ou as derivadas de `columns`.
+  columnDefs: IColumnDef[];
+  hasStoredColumnDefs: boolean;
+  // Seção da loja escolhida pelo admin (ainda sem uso).
+  shop: string | null;
   notes: string[];
+  // Versão (ISO) para a edição otimista: `expectedUpdatedAt` no PUT.
+  updatedAt: string | null;
   isApp?: boolean;
   curatedFields?: string[];
 }
@@ -154,6 +170,12 @@ export function toItemView(doc: Raw, staff: boolean): IItemView {
   return view;
 }
 
+/** `columnDefs` gravado e válido (senão a categoria usa as derivadas). */
+export const hasStoredColumnDefs = (doc: Raw): boolean =>
+  Array.isArray(doc.columnDefs) &&
+  doc.columnDefs.length > 0 &&
+  cleanColumnDefs(doc.columnDefs).ok;
+
 export function toCategoryView(doc: Raw, staff: boolean): ICategoryView {
   const source = (doc.source ?? {}) as { source?: string };
   const view: ICategoryView = {
@@ -169,7 +191,13 @@ export function toCategoryView(doc: Raw, staff: boolean): ICategoryView {
     defaultSlots: (doc.defaultSlots as ItemSlot[]) ?? [],
     twoHanded: !!doc.twoHanded,
     columns: (doc.columns as string[]) ?? [],
+    columnDefs: columnDefsOf(doc),
+    hasStoredColumnDefs: hasStoredColumnDefs(doc),
+    shop: (doc.shop as string | null | undefined) ?? null,
     notes: (doc.notes as string[]) ?? [],
+    updatedAt: doc.updatedAt
+      ? new Date(doc.updatedAt as Date).toISOString()
+      : null,
   };
   if (staff) {
     view.isApp = source.source === 'app';
@@ -292,6 +320,49 @@ export function fixedColumnsOf(
 ): string[] {
   const extra = new Set(extraColumnsOf(category).map((e) => e.label));
   return category.columns.filter((c) => !extra.has(c));
+}
+
+export interface ICustomColumn {
+  key: string;
+  label: string;
+  def: IColumnDef;
+}
+
+/**
+ * As colunas sem papel (os dados vivem em `item.extra[id]`), pelas `columnDefs`
+ * da categoria. Colunas com papel usam os campos tipados do item.
+ */
+export function customColumnsOf(
+  category: Pick<ICategoryView, 'columnDefs'>
+): ICustomColumn[] {
+  return category.columnDefs
+    .filter((def) => def.role === null)
+    .map((def) => ({ key: def.id, label: def.label, def }));
+}
+
+/** Own-key read of `extra`: an inherited name never reads as a value. */
+export function ownExtra(
+  extra: Record<string, unknown> | null | undefined,
+  key: string
+): unknown {
+  return extra && Object.hasOwn(extra, key) ? extra[key] : undefined;
+}
+
+/** O valor de uma célula para exibir; `null` só para vazio (0 e não valem). */
+export function formatCell(
+  def: Pick<IColumnDef, 'type' | 'unit'> | undefined,
+  value: unknown
+): string | null {
+  if (value === undefined || value === null || value === '') return null;
+  if (typeof value === 'boolean' || def?.type === 'bool') {
+    const yes = value === true || value === 'true';
+    return yes ? 'Sim' : 'Não';
+  }
+  if (typeof value === 'number') {
+    const text = value.toLocaleString('pt-BR');
+    return def?.type === 'number' && def.unit ? `${text} ${def.unit}` : text;
+  }
+  return String(value);
 }
 
 // ─── Filtros do catálogo ───────────────────────────────────────────────────
@@ -765,7 +836,47 @@ export function cleanCategoryInput(body: Raw): Raw {
   if ('defaultSlots' in body) out.defaultSlots = slotList(body.defaultSlots);
   if ('twoHanded' in body) out.twoHanded = !!body.twoHanded;
   if ('columns' in body) out.columns = stringList(body.columns, 'Colunas');
+  if ('columnDefs' in body) {
+    const result = cleanColumnDefs(body.columnDefs);
+    if (!result.ok) return fail(result.errors.join(' '));
+    out.columnDefs = result.defs;
+  }
   return out;
+}
+
+/**
+ * Valida `extra` de um item contra as colunas sem papel da categoria. Chave
+ * sem coluna é recusada, salvo a que o item já guarda com o mesmo valor
+ * (`stored`): dado antigo (marca do importador, coluna removida) não se perde
+ * nem trava a edição de outro campo.
+ */
+export function cleanItemExtra(
+  category: { columns?: unknown; columnDefs?: unknown },
+  extra: Record<string, unknown>,
+  stored: Record<string, unknown> | null = null
+): Record<string, CellValue> {
+  const custom = columnDefsOf(category).filter((def) => def.role === null);
+  const known = new Set(custom.map((def) => def.id));
+  const kept: Record<string, CellValue> = {};
+  const unknown: string[] = [];
+  for (const [key, value] of Object.entries(extra)) {
+    if (known.has(key)) continue;
+    if (
+      stored &&
+      Object.prototype.hasOwnProperty.call(stored, key) &&
+      String(stored[key]).trim() === String(value)
+    ) {
+      kept[key] = stored[key] as CellValue;
+    } else unknown.push(key);
+  }
+  if (unknown.length) {
+    return fail(
+      `Campos extras sem coluna nesta categoria: ${unknown.join(', ')}.`
+    );
+  }
+  const { cells, errors } = cleanCells(custom, extra);
+  if (errors.length) return fail(errors.map((e) => e.message).join(' '));
+  return { ...kept, ...cells };
 }
 
 // ─── Colunas extras que perdem dados ───────────────────────────────────────

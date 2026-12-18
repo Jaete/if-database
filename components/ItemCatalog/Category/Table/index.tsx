@@ -3,7 +3,9 @@
 import type { KeyboardEvent } from 'react';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import {
-  extraColumnsOf,
+  customColumnsOf,
+  ownExtra,
+  formatCell,
   hasEffect,
   statOf,
   type ICategoryView,
@@ -43,7 +45,7 @@ const Table = ({
   onDelete,
 }: IProps) => {
   const handles = useCssHandles(ItemTableHandles);
-  const extras = extraColumnsOf(category);
+  const extras = customColumnsOf(category).filter((c) => c.def.table);
   const showAvailability = all.some((i) => i.availability !== null);
   const showEffect = all.some(hasEffect);
   const statLabel =
@@ -173,18 +175,21 @@ const Table = ({
                   </td>
                 )}
                 {extras.map((column) => {
-                  const value = item.extra[column.key];
+                  const value = formatCell(
+                    column.def,
+                    ownExtra(item.extra, column.key)
+                  );
                   return (
                     <td
                       key={column.key}
                       className={`${handles.itemCellX}${
-                        value
+                        value !== null
                           ? ''
                           : ` ${applyModifiers(handles.itemCellX, 'empty')}`
                       }`}
                       data-label={column.label}
                     >
-                      {value ? (
+                      {value !== null ? (
                         <span className={handles.itemMono}>{value}</span>
                       ) : (
                         <span className={handles.itemDash}>—</span>

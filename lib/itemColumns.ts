@@ -125,7 +125,24 @@ export const COLUMN_TYPES: readonly ColumnType[] = [
   'bool',
 ];
 
-const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+// Names inherited from Object.prototype would read back as functions from a
+// plain object, so they are never valid column ids or `extra` keys.
+const FORBIDDEN_KEYS = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+  'toString',
+  'valueOf',
+  'hasOwnProperty',
+  'isPrototypeOf',
+  'propertyIsEnumerable',
+  'toLocaleString',
+  '__defineGetter__',
+  '__defineSetter__',
+  '__lookupGetter__',
+  '__lookupSetter__',
+  ...Object.getOwnPropertyNames(Object.prototype),
+]);
 
 /** Chave que nunca pode ser id de coluna nem chave de `extra`/células. */
 export const isForbiddenKey = (key: string): boolean =>
@@ -244,7 +261,11 @@ export function generateColumnId(
   if (isForbiddenKey(base)) base = `${base}Col`;
 
   let id = base;
-  for (let n = 2; taken.has(id) || !COLUMN_ID_PATTERN.test(id); n += 1) {
+  for (
+    let n = 2;
+    taken.has(id) || isForbiddenKey(id) || !COLUMN_ID_PATTERN.test(id);
+    n += 1
+  ) {
     id = `${base}${n}`;
     if (n > 1000) return `coluna${taken.size + 1}`;
   }

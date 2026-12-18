@@ -421,6 +421,65 @@ test('columnChangeImpact: removal, type change, options, role', () => {
   assert.equal(canRemoveColumn(old[1]), true);
 });
 
+const INHERITED = [
+  'toString',
+  'valueOf',
+  'hasOwnProperty',
+  'isPrototypeOf',
+  'propertyIsEnumerable',
+  'toLocaleString',
+  '__defineGetter__',
+  '__defineSetter__',
+  '__lookupGetter__',
+  '__lookupSetter__',
+];
+const REAL_EXTRAS = [
+  'alcanceExtra',
+  'alcance',
+  'tiros',
+  'categoria',
+  'formatoTabela',
+  'tipoDeDescanso',
+];
+
+test('inherited Object.prototype names are forbidden everywhere', () => {
+  for (const k of [
+    ...INHERITED,
+    ...Object.getOwnPropertyNames(Object.prototype),
+  ]) {
+    assert.ok(isForbiddenKey(k), k);
+    if (COLUMN_ID_PATTERN.test(k)) {
+      assert.equal(cleanColumnDefs([NAME, def({ id: k })]).ok, false, k);
+    }
+    const { errors } = cleanCells([NAME], { nome: 'A', [k]: 'x' });
+    assert.deepEqual(
+      errors.map((e) => e.columnId),
+      [k],
+      k
+    );
+    assert.throws(
+      () => cleanItemInput({ extra: { [k]: 'x' } }, { partial: true }),
+      k
+    );
+  }
+  for (const label of [
+    'To String',
+    'Value Of',
+    'Has Own Property',
+    'Constructor',
+  ]) {
+    const id = generateColumnId(label);
+    assert.ok(COLUMN_ID_PATTERN.test(id), id);
+    assert.ok(!isForbiddenKey(id), id);
+    assert.equal(cleanColumnDefs([NAME, def({ id, label })]).ok, true, id);
+  }
+  assert.equal(generateColumnId('To String'), 'toStringCol');
+  for (const k of REAL_EXTRAS) {
+    assert.ok(!isForbiddenKey(k), k);
+    assert.equal(cleanColumnDefs([NAME, def({ id: k })]).ok, true, k);
+  }
+});
+
 test('generateColumnId is unique, valid and never forbidden', () => {
   assert.equal(generateColumnId('Alcance extra'), 'alcanceExtra');
   assert.equal(

@@ -8,7 +8,7 @@ import {
   draftOf,
   effectToSend,
   isUntouchedUnresolvedRef,
-  extraColumnsOf,
+  customColumnsOf,
   type EffectDraft,
   type ICatalog,
   type ICategoryView,
@@ -220,7 +220,7 @@ export const useItemEditor = ({
   const [curated, setCurated] = useState<string[]>(item?.curatedFields ?? []);
 
   const category = catalog.categories.find((c) => c._id === draft.categoryId);
-  const extraColumns = category ? extraColumnsOf(category) : [];
+  const extraColumns = category ? customColumnsOf(category) : [];
 
   const errors = validate(draft, {
     priceRequired: !item || item.price !== null,

@@ -3,6 +3,7 @@
 import { useCssHandles } from '@/hooks/useCssHandles';
 import {
   SHOPS,
+  ownExtra,
   shopOf,
   type ICatalog,
   type IItemView,
@@ -390,24 +391,69 @@ const ItemEditor = ({
                   />
                 </ItemField>
               )}
-              {extraColumns.map((column) => (
-                <ItemField
-                  key={column.key}
-                  label={column.label}
-                  htmlFor={`item-ed-x-${column.key}`}
-                  {...rel('extra')}
-                >
-                  <input
-                    id={`item-ed-x-${column.key}`}
-                    value={draft.extra[column.key] ?? ''}
-                    onChange={(e) =>
-                      patch({
-                        extra: { ...draft.extra, [column.key]: e.target.value },
-                      })
-                    }
-                  />
-                </ItemField>
-              ))}
+              {extraColumns.map((column) => {
+                const inputId = `item-ed-x-${column.key}`;
+                const value = String(ownExtra(draft.extra, column.key) ?? '');
+                const change = (next: string) =>
+                  patch({ extra: { ...draft.extra, [column.key]: next } });
+                const { type, options } = column.def;
+                return (
+                  <ItemField
+                    key={column.key}
+                    label={column.label}
+                    htmlFor={inputId}
+                    {...rel('extra')}
+                  >
+                    {type === 'select' || type === 'bool' ? (
+                      <select
+                        id={inputId}
+                        value={value}
+                        onChange={(e) => change(e.target.value)}
+                      >
+                        <option value="" />
+                        {type === 'bool' ? (
+                          <>
+                            <option value="true">Sim</option>
+                            <option value="false">Não</option>
+                          </>
+                        ) : (
+                          // Valor gravado que saiu da lista continua visível.
+                          [
+                            ...(options ?? []),
+                            ...(value && !options?.includes(value)
+                              ? [value]
+                              : []),
+                          ].map((o) => (
+                            <option key={o} value={o}>
+                              {o}
+                            </option>
+                          ))
+                        )}
+                      </select>
+                    ) : type === 'longtext' ? (
+                      <textarea
+                        id={inputId}
+                        value={value}
+                        onChange={(e) => change(e.target.value)}
+                      />
+                    ) : (
+                      <input
+                        id={inputId}
+                        value={value}
+                        inputMode={
+                          type === 'number' || type === 'gil'
+                            ? 'decimal'
+                            : undefined
+                        }
+                        placeholder={
+                          type === 'number' ? column.def.unit : undefined
+                        }
+                        onChange={(e) => change(e.target.value)}
+                      />
+                    )}
+                  </ItemField>
+                );
+              })}
             </div>
             {!hasStat &&
               !extraColumns.length &&

@@ -209,68 +209,88 @@ const CategoryEditor = ({
 
         <section className={shared.itemEdSec}>
           <h3 className={shared.itemEdSecTitle}>Colunas</h3>
-          <p className={shared.itemEdHint}>
-            As fixas são só para leitura. As extras viram campos no editor de
-            item e colunas na tabela. Renomear ou remover uma coluna que tem
-            valor apaga esse valor dos itens, e pede confirmação.
-          </p>
-          <div className={handles.itemCatEdFixed}>
-            {ed.fixed.map((label) => (
-              <span key={label} className={handles.itemCatEdFixedChip}>
-                {label}
-              </span>
-            ))}
-          </div>
-          <ItemField label="" error={err('columns')} {...rel('columns')}>
-            <div>
-              {ed.extras.map((label, i) => (
-                <div key={i} className={handles.itemCatEdCol}>
-                  <input
-                    aria-label={`Rótulo da coluna ${i + 1}`}
-                    value={label}
-                    onChange={(e) =>
-                      ed.setExtras(
-                        ed.extras.map((l, n) => (n === i ? e.target.value : l))
-                      )
-                    }
-                  />
-                  <span className={handles.itemCatEdColActs}>
-                    <ItemIconButton
-                      label="Subir coluna"
-                      disabled={i === 0}
-                      onClick={() => moveColumn(i, -1)}
-                    >
-                      <ChevronUpIcon />
-                    </ItemIconButton>
-                    <ItemIconButton
-                      label="Descer coluna"
-                      disabled={i === ed.extras.length - 1}
-                      onClick={() => moveColumn(i, 1)}
-                    >
-                      <ChevronDownIcon />
-                    </ItemIconButton>
-                    <ItemIconButton
-                      danger
-                      label="Remover coluna"
-                      onClick={() =>
-                        ed.setExtras(ed.extras.filter((_, n) => n !== i))
-                      }
-                    >
-                      <TrashIcon />
-                    </ItemIconButton>
+          {ed.columnsLocked ? (
+            <>
+              <p className={shared.itemEdHint}>
+                Esta categoria tem colunas próprias; a edição delas chega em
+                breve. Por enquanto são só para leitura.
+              </p>
+              <div className={handles.itemCatEdFixed}>
+                {category.columnDefs.map((def) => (
+                  <span key={def.id} className={handles.itemCatEdFixedChip}>
+                    {def.label}
                   </span>
+                ))}
+              </div>
+            </>
+          ) : (
+            <>
+              <p className={shared.itemEdHint}>
+                As fixas são só para leitura. As extras viram campos no editor
+                de item e colunas na tabela. Renomear ou remover uma coluna que
+                tem valor apaga esse valor dos itens, e pede confirmação.
+              </p>
+              <div className={handles.itemCatEdFixed}>
+                {ed.fixed.map((label) => (
+                  <span key={label} className={handles.itemCatEdFixedChip}>
+                    {label}
+                  </span>
+                ))}
+              </div>
+              <ItemField label="" error={err('columns')} {...rel('columns')}>
+                <div>
+                  {ed.extras.map((label, i) => (
+                    <div key={i} className={handles.itemCatEdCol}>
+                      <input
+                        aria-label={`Rótulo da coluna ${i + 1}`}
+                        value={label}
+                        onChange={(e) =>
+                          ed.setExtras(
+                            ed.extras.map((l, n) =>
+                              n === i ? e.target.value : l
+                            )
+                          )
+                        }
+                      />
+                      <span className={handles.itemCatEdColActs}>
+                        <ItemIconButton
+                          label="Subir coluna"
+                          disabled={i === 0}
+                          onClick={() => moveColumn(i, -1)}
+                        >
+                          <ChevronUpIcon />
+                        </ItemIconButton>
+                        <ItemIconButton
+                          label="Descer coluna"
+                          disabled={i === ed.extras.length - 1}
+                          onClick={() => moveColumn(i, 1)}
+                        >
+                          <ChevronDownIcon />
+                        </ItemIconButton>
+                        <ItemIconButton
+                          danger
+                          label="Remover coluna"
+                          onClick={() =>
+                            ed.setExtras(ed.extras.filter((_, n) => n !== i))
+                          }
+                        >
+                          <TrashIcon />
+                        </ItemIconButton>
+                      </span>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-          </ItemField>
-          <ItemButton
-            variant="ghost"
-            small
-            icon={<PlusIcon />}
-            onClick={() => ed.setExtras([...ed.extras, ''])}
-          >
-            Nova coluna
-          </ItemButton>
+              </ItemField>
+              <ItemButton
+                variant="ghost"
+                small
+                icon={<PlusIcon />}
+                onClick={() => ed.setExtras([...ed.extras, ''])}
+              >
+                Nova coluna
+              </ItemButton>
+            </>
+          )}
         </section>
       </div>
 
