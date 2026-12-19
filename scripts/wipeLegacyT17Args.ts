@@ -10,6 +10,10 @@ export interface IWipeArgs {
   backupDir?: string;
   expectCategories?: number;
   expectItems?: number;
+  /** Shops mode: the forum topics to wipe (`--shops t18,t20`). */
+  shops?: string[];
+  /** Shops mode: `--expect-<topic>-categories|items N` overrides. */
+  expectShops?: Record<string, { categories?: number; items?: number }>;
 }
 
 export type WipeArgsResult =
@@ -41,6 +45,52 @@ const readInt = (
   return { ok: true, value: Number(raw) };
 };
 
+const SHOP_RE = /^t\d+$/;
+
+const readShops = (
+  argv: string[]
+): { ok: true; value?: string[] } | { ok: false; message: string } => {
+  const i = argv.indexOf('--shops');
+  if (i < 0) return { ok: true };
+  const raw = argv[i + 1];
+  if (isMissingValue(raw)) {
+    return { ok: false, message: '--shops precisa da lista (ex.: t18,t20).' };
+  }
+  const list = raw!.split(',');
+  if (list.some((t) => !SHOP_RE.test(t) || t === 't17')) {
+    return {
+      ok: false,
+      message:
+        '--shops aceita só tópicos do fórum como t20 (t17 tem script próprio).',
+    };
+  }
+  if (new Set(list).size !== list.length) {
+    return { ok: false, message: '--shops tem loja repetida.' };
+  }
+  return { ok: true, value: list };
+};
+
+const readPerShop = (
+  argv: string[],
+  shops?: string[]
+):
+  | { ok: true; value?: NonNullable<IWipeArgs['expectShops']> }
+  | { ok: false; message: string } => {
+  const out: NonNullable<IWipeArgs['expectShops']> = {};
+  for (const arg of argv) {
+    const m = /^--expect-(t\d+)-(categories|items)$/.exec(arg);
+    if (!m) continue;
+    const [, topic, field] = m;
+    if (!shops?.includes(topic)) {
+      return { ok: false, message: `${arg} só vale com ${topic} em --shops.` };
+    }
+    const n = readInt(argv, arg);
+    if (!n.ok) return n;
+    out[topic] = { ...out[topic], [field]: n.value };
+  }
+  return { ok: true, value: Object.keys(out).length ? out : undefined };
+};
+
 export function parseArgs(argv: string[]): WipeArgsResult {
   const restore = readPath(argv, '--restore');
   if (restore.present && restore.value === undefined) {
@@ -63,9 +113,16 @@ export function parseArgs(argv: string[]): WipeArgsResult {
   const items = readInt(argv, '--expect-items');
   if (!items.ok) return items;
 
+  const shops = readShops(argv);
+  if (!shops.ok) return shops;
+  const perShop = readPerShop(argv, shops.value);
+  if (!perShop.ok) return perShop;
+
   return {
     ok: true,
     opts: {
+      shops: shops.value,
+      expectShops: perShop.value,
       apply: argv.includes('--apply'),
       allowNoTransaction: argv.includes('--allow-no-transaction'),
       restoreFile: restore.value,

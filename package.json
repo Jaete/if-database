@@ -31,6 +31,7 @@
     "import:races": "npx tsx ./scripts/importRaces.ts",
     "import:items": "npx tsx ./scripts/importItems.ts",
     "wipe:t17": "npx tsx ./scripts/wipeLegacyT17Items.ts",
+    "wipe:shops": "npx tsx ./scripts/wipeForumShops.ts",
     "test:item-wipe:db": "ALLOW_DB_TESTS=1 npx tsx __tests__/itemLegacyWipe.db.test.ts",
     "test:item-wipe-args": "npx tsx __tests__/wipeLegacyT17Args.test.ts",
     "prepare": "husky",

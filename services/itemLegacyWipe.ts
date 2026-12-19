@@ -14,9 +14,10 @@ import {
  * purpose: the importer never deletes (it only flags `offShop`). Everything
  * here is injected (collections, client) so tests run on `zz_test_*`.
  *
- * Scope is strictly `source.source: 'forum'` + `source.topic: 't17'`. Never
+ * Scope is strictly `source.source: 'forum'` + `source.topic: 't17'`, or, in
+ * "shops" mode, a short explicit list of forum shop topics (`--shops`). Never
  * touches players, item effects, adventures, sheet audits or other shops, and
- * never drops uploaded images (the old t17 has none).
+ * never drops uploaded images (forum catalogs have none).
  */
 
 // The driver's own BSON (same copy mongoose uses): `bson` is not a declared dep.
@@ -59,9 +60,24 @@ export interface IWipeCollections {
   client: mongo.MongoClient;
 }
 
+/** Shops that may be wiped together by default, with their exact counts. */
+export const SHOP_DEFAULT_EXPECTED: Record<string, IStoreCounts> = {
+  t18: { categories: 4, items: 32 },
+  t20: { categories: 6, items: 75 },
+  t24: { categories: 4, items: 102 },
+  t53: { categories: 1, items: 6 },
+};
+
+export const SHOPS_BACKUP_KIND = 'items-shops-wipe';
+const T17_BACKUP_KIND = 'items-t17-legacy';
+
 export interface IWipeOptions {
   expectCategories?: number;
   expectItems?: number;
+  /** Shops mode: the forum topics to wipe (never t17, never app). */
+  shops?: string[];
+  /** Shops mode: per-shop overrides of the exact count locks. */
+  expectShops?: Record<string, { categories?: number; items?: number }>;
   /** Test hook: overrides the detected transaction support. */
   supportsTransactions?: boolean;
 }
@@ -113,6 +129,9 @@ export interface IWipePlan {
   /** Uploaded (app) images referenced by the set (expected: none). */
   appImages: string[];
   expected: { categories: number; items: number };
+  /** Shops mode only: the topics in scope and their exact counts. */
+  shops: string[] | null;
+  perShop: Record<string, { expected: IStoreCounts; found: IStoreCounts }>;
   locks: string[];
   before: IStateSnapshot;
   /** Whether the cluster can run the delete in a transaction. */
@@ -275,33 +294,88 @@ export async function planWipe(
   c: IWipeCollections,
   options: IWipeOptions = {}
 ): Promise<IWipePlan> {
-  const expected = {
+  const locks: string[] = [];
+  const shops = options.shops ? [...options.shops] : null;
+  const topics = shops ?? [LEGACY_TOPIC];
+  const perShop: IWipePlan['perShop'] = {};
+  let expected = {
     categories: options.expectCategories ?? EXPECTED_CATEGORIES,
     items: options.expectItems ?? EXPECTED_ITEMS,
   };
-  const filter = { 'source.topic': LEGACY_TOPIC };
+  if (shops) {
+    if (shops.length === 0) locks.push('nenhuma loja informada');
+    if (new Set(shops).size !== shops.length) locks.push('loja repetida');
+    expected = { categories: 0, items: 0 };
+    for (const topic of shops) {
+      if (!/^t\d+$/.test(topic) || topic === LEGACY_TOPIC) {
+        locks.push(`loja ${topic} inválida (só tópicos do fórum, nunca t17)`);
+      }
+      const base = SHOP_DEFAULT_EXPECTED[topic];
+      const over = options.expectShops?.[topic];
+      const exp = {
+        categories: over?.categories ?? base?.categories,
+        items: over?.items ?? base?.items,
+      };
+      if (exp.categories === undefined || exp.items === undefined) {
+        locks.push(
+          `loja ${topic} sem contagem esperada (informe --expect-${topic}-categories e --expect-${topic}-items)`
+        );
+      }
+      perShop[topic] = {
+        expected: { categories: exp.categories ?? 0, items: exp.items ?? 0 },
+        found: { categories: 0, items: 0 },
+      };
+      expected.categories += exp.categories ?? 0;
+      expected.items += exp.items ?? 0;
+    }
+  }
+  const filter = shops
+    ? { 'source.topic': { $in: topics } }
+    : { 'source.topic': LEGACY_TOPIC };
   const categories = await c.categories.find(filter).sort({ key: 1 }).toArray();
   const items = await c.items.find(filter).sort({ slug: 1 }).toArray();
-  const locks: string[] = [];
 
-  if (categories.length !== expected.categories) {
-    locks.push(
-      `categorias t17: ${categories.length} (esperado ${expected.categories})`
-    );
+  if (shops) {
+    for (const d of categories) {
+      const t = String((d.source as Doc | undefined)?.topic);
+      if (perShop[t]) perShop[t].found.categories += 1;
+    }
+    for (const d of items) {
+      const t = String((d.source as Doc | undefined)?.topic);
+      if (perShop[t]) perShop[t].found.items += 1;
+    }
+    for (const topic of shops) {
+      const { expected: e, found: f } = perShop[topic];
+      if (f.categories !== e.categories) {
+        locks.push(
+          `categorias ${topic}: ${f.categories} (esperado ${e.categories})`
+        );
+      }
+      if (f.items !== e.items) {
+        locks.push(`itens ${topic}: ${f.items} (esperado ${e.items})`);
+      }
+    }
+  } else {
+    if (categories.length !== expected.categories) {
+      locks.push(
+        `categorias t17: ${categories.length} (esperado ${expected.categories})`
+      );
+    }
+    if (items.length !== expected.items) {
+      locks.push(`itens t17: ${items.length} (esperado ${expected.items})`);
+    }
   }
-  if (items.length !== expected.items) {
-    locks.push(`itens t17: ${items.length} (esperado ${expected.items})`);
-  }
+  const label = shops ? `lojas ${shops.join(',')}` : LEGACY_TOPIC;
 
   const catIds = new Set(categories.map(idOf));
   const catKeys = new Set(categories.map((d) => String(d.key)));
   for (const cat of categories) {
     if (cat.columnDefs !== undefined) {
       locks.push(
-        `categoria ${cat.key} tem columnDefs: o import v2 do t17 já entrou`
+        `categoria ${cat.key} tem columnDefs: o import v2 ${shops ? 'da loja' : 'do t17'} já entrou`
       );
     }
-    if (!LEGACY_CATEGORY_KEYS.includes(String(cat.key))) {
+    if (!shops && !LEGACY_CATEGORY_KEYS.includes(String(cat.key))) {
       locks.push(`categoria ${cat.key} fora da lista fixa das chaves antigas`);
     }
     if ((cat.source as Doc | undefined)?.source !== 'forum') {
@@ -312,7 +386,14 @@ export async function planWipe(
     if (!catIds.has(String(item.categoryId))) {
       locks.push(`item ${item.slug} aponta para categoria fora do conjunto`);
     }
-    if (!LEGACY_CATEGORY_KEYS.includes(String(item.categoryKey))) {
+    if (shops) {
+      // Keys are read from the database: the item must match its category.
+      if (!catKeys.has(String(item.categoryKey))) {
+        locks.push(
+          `item ${item.slug} com categoryKey ${item.categoryKey} fora das categorias do conjunto`
+        );
+      }
+    } else if (!LEGACY_CATEGORY_KEYS.includes(String(item.categoryKey))) {
       locks.push(
         `item ${item.slug} com categoryKey ${item.categoryKey} fora da lista fixa`
       );
@@ -323,12 +404,38 @@ export async function planWipe(
   }
   // Items of these categories that the topic filter missed would be orphaned.
   const itemIds = new Set(items.map(idOf));
-  const strays = await c.items
-    .find({ categoryId: { $in: categories.map((d) => d._id) } })
-    .toArray();
+  const strayFilter = shops
+    ? {
+        $or: [
+          { categoryId: { $in: categories.map((d) => d._id) } },
+          { shop: { $in: topics } },
+          { categoryKey: { $in: [...catKeys] } },
+        ],
+      }
+    : { categoryId: { $in: categories.map((d) => d._id) } };
+  const strays = await c.items.find(strayFilter).toArray();
   for (const s of strays) {
     if (!itemIds.has(idOf(s))) {
-      locks.push(`item ${s.slug} está numa categoria t17 mas não é do t17`);
+      locks.push(
+        shops
+          ? `item ${s.slug} está numa categoria/loja alvo mas não é do fórum nessa loja`
+          : `item ${s.slug} está numa categoria t17 mas não é do t17`
+      );
+    }
+  }
+  if (shops) {
+    // Category docs of the target shops that the topic filter missed.
+    const strayCats = await c.categories
+      .find({
+        $or: [{ topic: { $in: topics } }, { key: { $in: [...catKeys] } }],
+      })
+      .toArray();
+    for (const s of strayCats) {
+      if (!catIds.has(idOf(s))) {
+        locks.push(
+          `categoria ${s.key} é de uma loja alvo mas não é do fórum nessa loja`
+        );
+      }
     }
   }
 
@@ -373,7 +480,9 @@ export async function planWipe(
 
   const { refs, history } = await scanOthers(c, allIds);
   if (refs.length > 0) {
-    locks.push(`${refs.length} documento(s) de outras coleções citam o t17`);
+    locks.push(
+      `${refs.length} documento(s) de outras coleções citam o ${label}`
+    );
   }
 
   const images = new Set<string>();
@@ -397,6 +506,8 @@ export async function planWipe(
     history,
     appImages: [...images],
     expected,
+    shops,
+    perShop,
     locks,
     before: await snapshotState(c),
     supportsTransactions:
@@ -407,19 +518,32 @@ export async function planWipe(
 // ─── Backup ────────────────────────────────────────────────────────────────
 
 export interface IBackupFile {
-  kind: 'items-t17-legacy';
+  kind: typeof T17_BACKUP_KIND | typeof SHOPS_BACKUP_KIND;
+  /** Shops mode only: the topics this file may restore. */
+  topics?: string[];
   createdAt: string;
   counts: { categories: number; items: number };
   categories: Doc[];
   items: Doc[];
 }
 
-const writeBackup = (dir: string, categories: Doc[], items: Doc[]): string => {
+const writeBackup = (
+  dir: string,
+  categories: Doc[],
+  items: Doc[],
+  shops: string[] | null
+): string => {
   fs.mkdirSync(dir, { recursive: true });
   const iso = new Date().toISOString().replace(/[:.]/g, '-');
-  const file = path.join(dir, `items-t17-legacy-${iso}.json`);
+  const file = path.join(
+    dir,
+    shops
+      ? `items-shops-${shops.join('-')}-${iso}.json`
+      : `items-t17-legacy-${iso}.json`
+  );
   const body: IBackupFile = {
-    kind: 'items-t17-legacy',
+    kind: shops ? SHOPS_BACKUP_KIND : T17_BACKUP_KIND,
+    ...(shops ? { topics: shops } : {}),
     createdAt: new Date().toISOString(),
     counts: { categories: categories.length, items: items.length },
     categories,
@@ -440,9 +564,16 @@ export function readBackup(file: string): IBackupFile {
   }) as IBackupFile;
   if (
     !parsed ||
-    parsed.kind !== 'items-t17-legacy' ||
+    (parsed.kind !== T17_BACKUP_KIND && parsed.kind !== SHOPS_BACKUP_KIND) ||
     !Array.isArray(parsed.categories) ||
-    !Array.isArray(parsed.items)
+    !Array.isArray(parsed.items) ||
+    (parsed.kind === SHOPS_BACKUP_KIND &&
+      (!Array.isArray(parsed.topics) ||
+        parsed.topics.length === 0 ||
+        parsed.topics.some(
+          (t) =>
+            typeof t !== 'string' || !/^t\d+$/.test(t) || t === LEGACY_TOPIC
+        )))
   ) {
     throw new Error('Arquivo de backup inválido.');
   }
@@ -501,17 +632,18 @@ export interface IApplyOptions {
   allowNoTransaction?: boolean;
 }
 
-export const restoreCommandFor = (file: string): string =>
-  `npm run wipe:t17 -- --restore "${file}" --apply`;
+export const restoreCommandFor = (file: string, shops = false): string =>
+  `npm run ${shops ? 'wipe:shops' : 'wipe:t17'} -- --restore "${file}" --apply`;
 
-const NO_TRANSACTION_NOTE =
-  'Sem transação, a restauração parcial pode colidir com o que sobrou do t17 e o restore recusa por colisão. Nesse caso, apague só o que sobrou do t17 (documentos com source.topic "t17" em itemcategories e items) e rode o restore de novo.';
+const noTransactionNote = (label: string, topics: string[]): string =>
+  `Sem transação, a restauração parcial pode colidir com o que sobrou (${label}) e o restore recusa por colisão. Nesse caso, apague só o que sobrou (documentos com source.topic ${topics.map((t) => `"${t}"`).join(', ')} em itemcategories e items) e rode o restore de novo.`;
 
 const liveSet = async (
   c: IWipeCollections,
+  topics: string[],
   session?: mongo.ClientSession
 ): Promise<{ cats: Doc[]; items: Doc[] }> => {
-  const filter = { 'source.topic': LEGACY_TOPIC };
+  const filter = { 'source.topic': { $in: topics } };
   return {
     cats: await c.categories.find(filter, { session }).toArray(),
     items: await c.items.find(filter, { session }).toArray(),
@@ -532,8 +664,11 @@ export async function applyWipe(
     );
   }
 
+  const topics = plan.shops ?? [LEGACY_TOPIC];
+  const label = plan.shops ? `lojas ${plan.shops.join(',')}` : LEGACY_TOPIC;
+
   // (1) The live set must still be what the user saw in the dry-run.
-  const live = await liveSet(c);
+  const live = await liveSet(c, topics);
   if (
     live.cats.length !== plan.categories.length ||
     live.items.length !== plan.items.length ||
@@ -541,12 +676,17 @@ export async function applyWipe(
     fingerprint(live.items) !== fingerprint(plan.items)
   ) {
     throw new Error(
-      'O t17 mudou desde o dry-run (ids, updatedAt, conteúdo ou contagem): nada foi apagado. Rode um novo dry-run.'
+      `O ${label} mudou desde o dry-run (ids, updatedAt, conteúdo ou contagem): nada foi apagado. Rode um novo dry-run.`
     );
   }
 
   // (2) Backup from the LIVE docs, read back and compared by content.
-  const backupFile = writeBackup(options.backupDir, live.cats, live.items);
+  const backupFile = writeBackup(
+    options.backupDir,
+    live.cats,
+    live.items,
+    plan.shops
+  );
   const back = readBackup(backupFile);
   if (
     back.categories.length !== live.cats.length ||
@@ -562,7 +702,7 @@ export async function applyWipe(
   const before = await snapshotState(c);
   const itemIds = live.items.map((d) => d._id);
   const catIds = live.cats.map((d) => d._id);
-  const restoreCommand = restoreCommandFor(backupFile);
+  const restoreCommand = restoreCommandFor(backupFile, plan.shops !== null);
 
   // (3) Items first, then categories; live == backup is rechecked right
   // before the delete (inside the transaction when there is one).
@@ -572,7 +712,7 @@ export async function applyWipe(
     transaction = await inTransaction(
       c.client,
       async (session) => {
-        const now = await liveSet(c, session);
+        const now = await liveSet(c, topics, session);
         if (
           fingerprint(now.cats) !== fingerprint(back.categories) ||
           fingerprint(now.items) !== fingerprint(back.items)
@@ -587,7 +727,7 @@ export async function applyWipe(
   } catch (error) {
     if (error instanceof ChangedError) {
       throw new Error(
-        'O t17 mudou entre o backup e o delete: nada foi apagado. Rode um novo dry-run.'
+        `O ${label} mudou entre o backup e o delete: nada foi apagado. Rode um novo dry-run.`
       );
     }
     deleteError = error instanceof Error ? error.message : String(error);
@@ -599,9 +739,9 @@ export async function applyWipe(
   if (deleteError !== null) {
     failures.unshift(`o delete falhou: ${deleteError}`);
     guidance.push(
-      'O t17 pode estar parcialmente apagado. O backup está salvo.',
+      `O ${label} pode estar parcialmente apagado. O backup está salvo.`,
       `Para restaurar: ${restoreCommand}`,
-      NO_TRANSACTION_NOTE
+      noTransactionNote(label, topics)
     );
   } else if (failures.length > 0) {
     guidance.push(`Para restaurar: ${restoreCommand}`);
@@ -629,18 +769,21 @@ async function verifyAfter(
   const failures: string[] = [];
   const after = await snapshotState(c);
 
-  const t17 = after.stores[LEGACY_TOPIC] ?? { categories: 0, items: 0 };
-  if (t17.categories !== 0 || t17.items !== 0) {
-    failures.push(
-      `t17 restante: ${t17.categories}/${t17.items} (esperado 0/0)`
-    );
+  const scope = new Set(plan.shops ?? [LEGACY_TOPIC]);
+  for (const topic of scope) {
+    const left = after.stores[topic] ?? { categories: 0, items: 0 };
+    if (left.categories !== 0 || left.items !== 0) {
+      failures.push(
+        `${topic} restante: ${left.categories}/${left.items} (esperado 0/0)`
+      );
+    }
   }
   const topics = new Set([
     ...Object.keys(before.stores),
     ...Object.keys(after.stores),
   ]);
   for (const topic of topics) {
-    if (topic === LEGACY_TOPIC) continue;
+    if (scope.has(topic)) continue;
     const b = before.stores[topic] ?? { categories: 0, items: 0 };
     const a = after.stores[topic] ?? { categories: 0, items: 0 };
     if (a.categories !== b.categories || a.items !== b.items) {
@@ -706,10 +849,13 @@ export async function planRestore(
   const back = readBackup(file);
   const conflicts: string[] = [];
 
-  // Scope: only the old t17, nothing else may be reinserted.
+  // Scope: only the wiped topics, nothing else may be reinserted.
+  const shopsMode = back.kind === SHOPS_BACKUP_KIND;
+  const topics = shopsMode ? (back.topics ?? []) : [LEGACY_TOPIC];
+  const scopeLabel = shopsMode ? `forum/${topics.join(',')}` : 'forum/t17';
   const inScope = (d: Doc) =>
     (d.source as Doc | undefined)?.source === 'forum' &&
-    (d.source as Doc | undefined)?.topic === LEGACY_TOPIC;
+    topics.includes(String((d.source as Doc | undefined)?.topic));
   if (
     !back.counts ||
     Number(back.counts.categories) !== back.categories.length ||
@@ -722,9 +868,9 @@ export async function planRestore(
   for (const cat of back.categories) {
     const key = String(cat.key);
     if (!inScope(cat)) {
-      conflicts.push(`categoria ${key} fora do escopo (forum/t17)`);
+      conflicts.push(`categoria ${key} fora do escopo (${scopeLabel})`);
     }
-    if (!LEGACY_CATEGORY_KEYS.includes(key)) {
+    if (!shopsMode && !LEGACY_CATEGORY_KEYS.includes(key)) {
       conflicts.push(`categoria ${key} fora da lista fixa das chaves antigas`);
     }
     if (seenKeys.has(key)) conflicts.push(`categoria ${key} repetida`);
@@ -735,8 +881,11 @@ export async function planRestore(
   for (const item of back.items) {
     const slug = String(item.slug);
     if (!inScope(item))
-      conflicts.push(`item ${slug} fora do escopo (forum/t17)`);
-    if (!LEGACY_CATEGORY_KEYS.includes(String(item.categoryKey))) {
+      conflicts.push(`item ${slug} fora do escopo (${scopeLabel})`);
+    if (
+      !shopsMode &&
+      !LEGACY_CATEGORY_KEYS.includes(String(item.categoryKey))
+    ) {
       conflicts.push(
         `item ${slug} com categoryKey ${item.categoryKey} fora da lista fixa`
       );
@@ -841,9 +990,21 @@ const fmtStores = (s: Record<string, IStoreCounts>) =>
 
 export function formatPlan(plan: IWipePlan): string {
   const lines: string[] = [];
-  lines.push(
-    `t17 antigo: ${plan.categories.length} categorias, ${plan.items.length} itens (esperado ${plan.expected.categories}/${plan.expected.items})`
-  );
+  if (plan.shops) {
+    lines.push(
+      `Lojas ${plan.shops.join(', ')}: ${plan.categories.length} categorias, ${plan.items.length} itens (esperado ${plan.expected.categories}/${plan.expected.items})`
+    );
+    for (const topic of plan.shops) {
+      const { expected: e, found: f } = plan.perShop[topic];
+      lines.push(
+        `  ${topic}: ${f.categories} categorias/${f.items} itens (esperado ${e.categories}/${e.items})`
+      );
+    }
+  } else {
+    lines.push(
+      `t17 antigo: ${plan.categories.length} categorias, ${plan.items.length} itens (esperado ${plan.expected.categories}/${plan.expected.items})`
+    );
+  }
   lines.push('', 'Por categoria:');
   for (const k of plan.categoryCounts) lines.push(`  ${k.key}: ${k.items}`);
   lines.push('', 'Itens/categorias curados (a curadoria fica só no backup):');

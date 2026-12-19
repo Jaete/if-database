@@ -103,5 +103,45 @@ test('--apply --allow-no-transaction parseia', () => {
   assert.equal(o.allowNoTransaction, true);
 });
 
+test('--shops parseia a lista', () => {
+  assert.deepEqual(good(['--shops', 't18,t20']).shops, ['t18', 't20']);
+  assert.equal(good([]).shops, undefined);
+});
+
+test('--shops inválido é erro (vazio, t17, repetido, texto)', () => {
+  assert.match(err(['--shops']), /--shops precisa/);
+  assert.match(err(['--shops', '--apply']), /--shops precisa/);
+  assert.match(err(['--shops', 't17']), /só tópicos do fórum/);
+  assert.match(err(['--shops', 't18,app']), /só tópicos do fórum/);
+  assert.match(err(['--shops', 't18,t18']), /repetida/);
+});
+
+test('--expect-<loja>-items/categories por loja', () => {
+  const o = good([
+    '--shops',
+    't20,t24',
+    '--expect-t20-items',
+    '70',
+    '--expect-t24-categories',
+    '3',
+  ]);
+  assert.deepEqual(o.expectShops, {
+    t20: { items: 70 },
+    t24: { categories: 3 },
+  });
+});
+
+test('--expect-<loja>-* exige a loja em --shops e inteiro', () => {
+  assert.match(err(['--expect-t20-items', '1']), /só vale com t20/);
+  assert.match(
+    err(['--shops', 't18', '--expect-t20-items', '1']),
+    /só vale com t20/
+  );
+  assert.match(
+    err(['--shops', 't20', '--expect-t20-items', 'x']),
+    /precisa de um inteiro/
+  );
+});
+
 if (failed) process.exit(1);
 console.log('wipeLegacyT17Args: ok');

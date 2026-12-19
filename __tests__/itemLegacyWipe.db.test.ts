@@ -534,6 +534,225 @@ async function main() {
       );
       assert.ok((await planRestore(c, lying)).conflicts.length > 0);
     });
+
+    // ─── Shops mode (t18/t20 here; the seed's t17 must survive) ──────────────
+    const SHOPS = ['t18', 't20'];
+    const EXPECT = {
+      t18: { categories: 2, items: 6 },
+      t20: { categories: 1, items: 4 },
+    };
+    const shopPlan = (extra: Record<string, unknown> = {}) =>
+      planWipe(c, { shops: SHOPS, expectShops: EXPECT, ...extra });
+    const shopCopy = async (topic: string, withSnapshot = true) => {
+      const item = await c.items.findOne({ 'source.topic': topic });
+      await c.players.insertOne({
+        _id: new ObjectId(),
+        equipment: {
+          hand: {
+            itemId: String(item!._id),
+            ...(withSnapshot ? { snapshot: snapshotOf('Lança', 'hand') } : {}),
+            refine: 0,
+          },
+        },
+      });
+    };
+
+    await test('shops: sem contagem esperada padrão a loja trava', async () => {
+      await seed();
+      const plan = await planWipe(c, { shops: SHOPS });
+      assert.ok(plan.locks.some((l) => l.includes('categorias t18: 2')));
+      assert.ok(plan.locks.some((l) => l.includes('itens t20: 4')));
+      await assert.rejects(applyWipe(c, plan, { backupDir }), /travado/);
+    });
+
+    await test('shops: loja sem contagem conhecida e t17 são recusados', async () => {
+      const unknown = await planWipe(c, { shops: ['t99'] });
+      assert.ok(unknown.locks.some((l) => l.includes('sem contagem esperada')));
+      const t17 = await planWipe(c, { shops: ['t17'] });
+      assert.ok(t17.locks.some((l) => l.includes('inválida')));
+      const dup = await planWipe(c, { shops: ['t18', 't18'] });
+      assert.ok(dup.locks.some((l) => l.includes('repetida')));
+    });
+
+    await test('shops: dry-run não grava, lista curadas e fichas', async () => {
+      await seed();
+      await c.items.updateOne(
+        { slug: 't20:cat0-0' },
+        { $set: { curatedFields: ['weapon'] } }
+      );
+      await shopCopy('t20');
+      const before = await snapshotState(c);
+      const plan = await shopPlan();
+      assert.equal(plan.locks.length, 0, plan.locks.join('; '));
+      assert.equal(plan.categories.length, 3);
+      assert.equal(plan.items.length, 10);
+      assert.equal(plan.sheets.length, 1);
+      assert.equal(plan.sheets[0].proof.ok, true);
+      assert.deepEqual(
+        plan.curated.map((x) => x.slug),
+        ['t20:cat0-0']
+      );
+      const text = formatPlan(plan);
+      assert.match(text, /Lojas t18, t20: 3 categorias, 10 itens/);
+      assert.match(text, /t18: 2 categorias\/6 itens \(esperado 2\/6\)/);
+      assert.deepEqual(await snapshotState(c), before);
+    });
+
+    await test('shops: cópia sem retrato trava', async () => {
+      await shopCopy('t18', false);
+      const plan = await shopPlan();
+      assert.ok(plan.locks.some((l) => l.includes('sem retrato')));
+      await c.players.deleteOne({
+        'equipment.hand.snapshot': { $exists: false },
+      });
+    });
+
+    await test('shops: columnDefs e item não-fórum travam', async () => {
+      await c.categories.updateOne(
+        { key: 't20:cat0' },
+        { $set: { columnDefs: [{ key: 'x' }] } }
+      );
+      assert.ok((await shopPlan()).locks.some((l) => l.includes('columnDefs')));
+      await c.categories.updateOne(
+        { key: 't20:cat0' },
+        { $unset: { columnDefs: '' } }
+      );
+      await c.items.updateOne(
+        { slug: 't18:cat0-0' },
+        { $set: { 'source.source': 'app' } }
+      );
+      assert.ok(
+        (await shopPlan()).locks.some((l) => l.includes('não é do fórum'))
+      );
+      await c.items.updateOne(
+        { slug: 't18:cat0-0' },
+        { $set: { 'source.source': 'forum' } }
+      );
+    });
+
+    await test('shops: item de outra origem na loja alvo (shop) trava', async () => {
+      const _id = new ObjectId();
+      await c.items.insertOne({
+        _id,
+        slug: 'intruso',
+        shop: 't20',
+        categoryKey: 'app:x',
+        source: { source: 'app', topic: 'app', post: null, key: 'app:i' },
+      });
+      assert.ok((await shopPlan()).locks.some((l) => l.includes('intruso')));
+      await c.items.deleteOne({ _id });
+    });
+
+    await test('shops: referência em outra coleção trava, sheetaudits não', async () => {
+      const t20 = await c.items.findOne({ 'source.topic': 't20' });
+      await col('other').insertOne({ ref: String(t20!._id) });
+      const plan = await shopPlan();
+      assert.equal(plan.otherRefs.length, 1);
+      assert.ok(plan.locks.some((l) => l.includes('outras coleções')));
+      await col('other').deleteMany({});
+    });
+
+    let shopsBackup = '';
+    let shopsBefore: Awaited<ReturnType<typeof snapshotState>>;
+    await test('shops: apply apaga só as lojas, mantém app, efeitos, t17 e fichas', async () => {
+      await seed();
+      await shopCopy('t20');
+      await c.categories.insertOne({
+        _id: new ObjectId(),
+        key: 'app:cat',
+        source: { source: 'app', topic: 'app', post: null, key: 'app:cat' },
+      });
+      cleanDir();
+      shopsBefore = await snapshotState(c);
+      const plan = await shopPlan();
+      const result = await applyWipe(c, plan, { backupDir });
+      assert.equal(result.ok, true, result.failures.join('; '));
+      shopsBackup = result.backupFile;
+      assert.match(path.basename(shopsBackup), /^items-shops-t18-t20-/);
+      assert.match(result.restoreCommand, /^npm run wipe:shops -- --restore/);
+      for (const t of SHOPS) {
+        assert.equal(await c.items.countDocuments({ 'source.topic': t }), 0);
+        assert.equal(
+          await c.categories.countDocuments({ 'source.topic': t }),
+          0
+        );
+      }
+      assert.equal(
+        await c.items.countDocuments({ 'source.topic': 't17' }),
+        155
+      );
+      assert.equal(await c.items.countDocuments({ shop: 'app' }), 1);
+      assert.equal(await c.categories.countDocuments({ key: 'app:cat' }), 1);
+      const after = await snapshotState(c);
+      assert.equal(after.equipmentHash, shopsBefore.equipmentHash);
+      assert.equal(after.effects.idsHash, shopsBefore.effects.idsHash);
+      assert.equal(after.effects.count, 3);
+      const back = readBackup(shopsBackup);
+      assert.deepEqual(back.topics, SHOPS);
+      assert.equal(back.items.length, 10);
+      assert.equal(back.categories.length, 3);
+    });
+
+    await test('shops: restore devolve tudo igual e recusa colisão', async () => {
+      await c.items.insertOne({
+        _id: new ObjectId(),
+        slug: 't18:cat0-0',
+        source: forumSource('t18', 'novo'),
+      });
+      const clash = await planRestore(c, shopsBackup);
+      assert.ok(clash.conflicts.some((x) => x.includes('t18:cat0-0')));
+      await assert.rejects(applyRestore(c, clash), /recusada/);
+      await c.items.deleteOne({ slug: 't18:cat0-0' });
+      const dry = await planRestore(c, shopsBackup);
+      assert.deepEqual(dry.conflicts, []);
+      const done = await applyRestore(c, dry);
+      assert.deepEqual(done.failures, []);
+      assert.deepEqual(await snapshotState(c), shopsBefore);
+    });
+
+    await test('shops: restore recusa arquivo com tópico fora de --shops', async () => {
+      const bad = readBackup(shopsBackup);
+      const wipe = await shopPlan();
+      await applyWipe(c, wipe, { backupDir });
+      const forged = path.join(backupDir, 'forged-shops.json');
+      fs.writeFileSync(
+        forged,
+        EJSON.stringify(
+          {
+            ...bad,
+            items: [
+              { ...bad.items[0], source: forumSource('t17', 'x') },
+              ...bad.items.slice(1),
+            ],
+          } as never,
+          undefined,
+          2,
+          { relaxed: false }
+        )
+      );
+      const dry = await planRestore(c, forged);
+      assert.ok(dry.conflicts.some((x) => x.includes('fora do escopo')));
+      const noT17 = path.join(backupDir, 'bad-topics.json');
+      fs.writeFileSync(
+        noT17,
+        EJSON.stringify({ ...bad, topics: ['t17'] } as never, undefined, 2, {
+          relaxed: false,
+        })
+      );
+      await assert.rejects(planRestore(c, noT17), /inválido/);
+    });
+
+    await test('shops: contagem ajustada por loja (--expect) destrava só aquele número', async () => {
+      await seed();
+      await c.items.deleteOne({ slug: 't18:cat0-0' });
+      assert.ok(
+        (await shopPlan()).locks.some((l) => l.includes('itens t18: 5'))
+      );
+      const ok = await shopPlan({
+        expectShops: { ...EXPECT, t18: { categories: 2, items: 5 } },
+      });
+      assert.deepEqual(ok.locks, []);
+    });
   } finally {
     await cleanup();
     await disconnectDB();
