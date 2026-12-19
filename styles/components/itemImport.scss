@@ -1,21 +1,50 @@
 @use '../../styles/globals' as *;
 
-// Importação do fórum pelo app: passos, contagens, avisos e o diff.
+// Importação do fórum pelo app: passos, lojas, revisão (resumo, itens,
+// colunas, avisos), confirmação e conclusão.
 
 .itemImp {
   display: grid;
+  align-content: start;
+}
+
+.itemImpPad {
+  display: grid;
   gap: $spacing-4;
   padding: $spacing-4 $spacing-5 $spacing-6;
+
+  @include mobile {
+    padding: $spacing-4 $spacing-4 $spacing-5;
+  }
 }
+
+.itemImpLead {
+  margin: 0;
+  max-width: 70ch;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+}
+
+.itemImpCap {
+  margin: 0;
+  @include caption($color-text-subtle, $font-weight-semibold, 1.3, 0.12em);
+}
+
+// ─── Passos ────────────────────────────────────────────────────────────────
 
 .itemImpSteps {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: $spacing-3;
+  gap: $spacing-2 $spacing-4;
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: $spacing-3 $spacing-5;
+  border-bottom: 1px solid $color-border;
+  background: $surface;
+
+  @include mobile {
+    padding: $spacing-3 $spacing-4;
+  }
 }
 
 .itemImpStep {
@@ -34,37 +63,432 @@
     @include cinzel-xs($color-text-subtle, $font-weight-bold, 1);
   }
 
+  & + &::before {
+    content: '';
+    width: $spacing-5;
+    height: 1px;
+    margin-right: $spacing-2;
+    background: $color-border-strong;
+  }
+
+  &[data-state='done'] {
+    color: $color-text-muted;
+
+    b {
+      border-color: $color-accent-line-2;
+      background: $accent-overlay-hover;
+      color: $color-accent;
+    }
+  }
+
   &[aria-current='step'] {
     color: $color-accent;
 
     b {
       border-color: $color-accent-line;
       color: $color-accent;
+      box-shadow: 0 0 0 $spacing-1 $accent-overlay-hover;
+    }
+  }
+
+  // No celular só o passo atual tem nome; os demais viram os pontos ao lado.
+  @include mobile {
+    display: none;
+
+    &[aria-current='step'] {
+      display: inline-flex;
+
+      &::before {
+        display: none;
+      }
     }
   }
 }
 
-.itemImpReading {
-  display: grid;
-  gap: $spacing-2;
-  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+.itemImpStepsMini {
+  display: none;
 
-  p {
-    margin: 0 0 $spacing-2;
-  }
+  @include mobile {
+    display: inline-flex;
+    align-items: center;
+    gap: $spacing-1;
+    margin-left: auto;
 
-  > div {
-    display: flex;
-    justify-content: space-between;
-    gap: $spacing-3;
-    padding: $spacing-2 0;
-    border-bottom: 1px solid $color-border;
+    i {
+      width: $spacing-4;
+      height: $spacing-1;
+      border-radius: $radius-sm;
+      background: $color-border;
+
+      &[data-on] {
+        background: $color-accent-line;
+      }
+    }
   }
 }
 
+// ─── Lojas ─────────────────────────────────────────────────────────────────
+
+.itemImpShopsBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-2 $spacing-4;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.4);
+}
+
+.itemImpLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.1875rem;
+  @include main-sm($color-accent, $font-weight-regular, 1.4);
+  @include focus-ring;
+}
+
+.itemImpShops {
+  display: grid;
+  gap: $spacing-2;
+}
+
+.itemImpShop {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: $spacing-1 $spacing-4;
+  padding: $spacing-3 $spacing-4;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  background: $surface;
+  cursor: pointer;
+
+  &:hover {
+    border-color: $color-border-strong;
+  }
+
+  &:has(input:checked) {
+    border-color: $color-accent-line-2;
+    background: $accent-overlay-hover;
+  }
+
+  &:has(input:focus-visible) {
+    border-color: $color-focus;
+  }
+
+  input {
+    @include focus-ring;
+    width: $spacing-5;
+    height: $spacing-5;
+    margin: 0;
+    accent-color: $color-accent-fill;
+  }
+
+  &--off {
+    cursor: not-allowed;
+    background: $surface-raised;
+    opacity: 0.85;
+
+    &:hover {
+      border-color: $color-border;
+    }
+  }
+}
+
+.itemImpShopName {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: $spacing-1 $spacing-3;
+
+  strong {
+    @include cinzel-md($color-text, $font-weight-bold, 1.3);
+  }
+
+  code {
+    @include mono-xs($color-text-subtle, $font-weight-regular, 1.3);
+  }
+}
+
+.itemImpShopMeta {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-2 $spacing-3;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.4);
+}
+
+.itemImpShopCount {
+  text-align: right;
+  @include main-xs($color-text-subtle, $font-weight-regular, 1.2);
+
+  b {
+    display: block;
+    @include mono-xl($color-text, $font-weight-bold, 1.1);
+  }
+}
+
+.itemImpShopWhy {
+  grid-column: 2 / -1;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.4);
+}
+
+.itemImpFixed {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-3;
+  padding: $spacing-3 $spacing-4;
+  border: 1px dashed $color-border-strong;
+  border-radius: $radius-md;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.4);
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+    flex: none;
+    margin-top: 0.125rem;
+    color: $color-accent;
+  }
+
+  strong {
+    color: $color-text;
+  }
+}
+
+// ─── Selos e avisos ────────────────────────────────────────────────────────
+
+.itemImpPill {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-1;
+  padding: 0.125rem $spacing-2;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-full;
+  background: $surface-raised;
+  white-space: nowrap;
+  @include main-xs($color-text-muted, $font-weight-semibold, 1.5);
+
+  svg {
+    width: $spacing-3;
+    height: $spacing-3;
+  }
+
+  &--ok {
+    border-color: $success-border;
+    background: $success-bg;
+    color: $color-success;
+  }
+
+  &--info {
+    border-color: $info-border;
+    background: $info-bg;
+    color: $color-info;
+  }
+
+  &--err {
+    border-color: $error-border;
+    background: $error-bg;
+    color: $color-error;
+  }
+
+  &--warn {
+    border-color: $warning-border;
+    background: $warning-bg;
+    color: $color-warning;
+  }
+
+  &--acc {
+    border-color: with-alpha($color-accent-line, 0.45);
+    background: $accent-overlay-hover;
+    color: $color-accent;
+  }
+}
+
+.itemImpNote {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-3;
+  padding: $spacing-3 $spacing-4;
+  border: 1px solid $warning-border;
+  border-radius: $radius-md;
+  background: $warning-bg;
+  @include main-sm($color-text, $font-weight-regular, 1.5);
+
+  > svg {
+    width: $spacing-5;
+    height: $spacing-5;
+    flex: none;
+    margin-top: 0.125rem;
+    color: $color-warning;
+  }
+
+  h5 {
+    margin: 0 0 0.125rem;
+    @include cinzel-sm($color-warning, $font-weight-bold, 1.3, 0.04em);
+  }
+
+  p {
+    margin: 0;
+  }
+
+  ul {
+    margin: $spacing-2 0 0;
+    padding-left: $spacing-5;
+    display: grid;
+    gap: 0.125rem;
+  }
+
+  &--err {
+    border-color: $error-border;
+    background: $error-bg;
+
+    > svg,
+    h5 {
+      color: $color-error;
+    }
+  }
+
+  &--info {
+    border-color: $info-border;
+    background: $info-bg;
+
+    > svg,
+    h5 {
+      color: $color-info;
+    }
+  }
+}
+
+.itemImpNoteActs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2;
+  margin-top: $spacing-3;
+}
+
+// ─── Lendo ─────────────────────────────────────────────────────────────────
+
+.itemImpSkRow {
+  display: grid;
+  grid-template-columns: minmax(0, 12rem) minmax(0, 1fr);
+  align-items: center;
+  gap: $spacing-4;
+  padding: $spacing-3 0;
+  border-bottom: 1px solid $color-border;
+  @include main-sm($color-text, $font-weight-regular, 1.4);
+
+  @include mobile {
+    grid-template-columns: minmax(0, 1fr);
+    gap: $spacing-1;
+  }
+}
+
+.itemImpSkName small {
+  display: block;
+  @include mono-xs($color-text-subtle, $font-weight-regular, 1.3);
+}
+
+// ─── Revisar: trilho e conteúdo ────────────────────────────────────────────
+
+.itemImpRev {
+  display: grid;
+  grid-template-columns: 11.5rem minmax(0, 1fr);
+
+  @include mobile {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.itemImpRevNav {
+  display: grid;
+  align-content: start;
+  gap: 0.125rem;
+  padding: $spacing-4 $spacing-3;
+  border-right: 1px solid $color-border;
+  background: $surface;
+
+  button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: $spacing-2;
+    min-height: $spacing-10;
+    padding: $spacing-2 $spacing-3;
+    border: 0;
+    border-radius: $radius-md;
+    background: none;
+    cursor: pointer;
+    text-align: left;
+    @include main-sm($color-text-muted, $font-weight-regular, 1.3);
+    @include focus-ring;
+
+    &[aria-current='true'] {
+      background: $accent-overlay-hover;
+      color: $color-accent;
+      box-shadow: inset 0 0 0 1px $color-accent-line-2;
+    }
+  }
+
+  @include mobile {
+    display: flex;
+    overflow-x: auto;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding: $spacing-2 $spacing-4;
+    border-right: 0;
+    border-bottom: 1px solid $color-border;
+    scroll-snap-type: x mandatory;
+
+    button {
+      flex: none;
+      scroll-snap-align: start;
+    }
+  }
+}
+
+.itemImpRevCount {
+  @include mono-xs($color-text-subtle, $font-weight-bold, 1);
+}
+
+.itemImpRevNav button[aria-current='true'] .itemImpRevCount {
+  color: $color-accent;
+}
+
+.itemImpRevDot {
+  display: inline-block;
+  width: 0.375rem;
+  height: 0.375rem;
+  margin-left: $spacing-1;
+  border-radius: $radius-full;
+  background: $color-warning;
+}
+
+.itemImpRevBody {
+  min-width: 0;
+  padding: $spacing-4 $spacing-5 $spacing-6;
+
+  @include mobile {
+    padding: $spacing-4 $spacing-4 $spacing-5;
+  }
+}
+
+.itemImpSum,
+.itemImpItems,
+.itemImpCols,
+.itemImpWarns {
+  display: grid;
+  gap: $spacing-4;
+}
+
+// ─── Resumo ────────────────────────────────────────────────────────────────
+
 .itemImpTiles {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: $spacing-2;
 
   @include mobile {
@@ -74,6 +498,7 @@
 
 .itemImpTile {
   display: grid;
+  align-content: start;
   gap: 0.125rem;
   padding: $spacing-3;
   border: 1px solid $color-border;
@@ -86,6 +511,12 @@
 
   b {
     @include mono-2xl($color-text, $font-weight-bold, 1.2);
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  &[data-zero] b {
+    color: $color-text-subtle;
   }
 
   &[aria-pressed='true'] {
@@ -94,67 +525,162 @@
   }
 }
 
-.itemImpStatus {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.125rem $spacing-2;
-  border: 1px solid $color-border-strong;
-  border-radius: $radius-full;
-  background: $surface-raised;
-  white-space: nowrap;
-  @include main-xs($color-text-muted, $font-weight-semibold, 1.5);
-
-  &--created {
-    border-color: $success-border;
-    background: $success-bg;
-    color: $color-success;
-  }
-
-  &--updated {
-    border-color: $info-border;
-    background: $info-bg;
-    color: $color-info;
-  }
-
-  &--offShop {
-    border-color: $error-border;
-    background: $error-bg;
-    color: $color-error;
-  }
-
-  &--protected {
-    border-color: with-alpha($color-accent-line, 0.45);
-    background: $accent-overlay-hover;
-    color: $color-accent;
-  }
+.itemImpTileSub {
+  text-transform: none;
+  letter-spacing: 0;
+  @include main-xs($color-text-subtle, $font-weight-regular, 1.3);
 }
 
-.itemImpWarns {
-  padding: $spacing-3 $spacing-4;
-  border: 1px solid $warning-border;
+.itemImpBox {
+  overflow: hidden;
+  border: 1px solid $color-border;
   border-radius: $radius-md;
-  background: $warning-bg;
-  @include main-sm($color-text, $font-weight-regular, 1.5);
+  background: $surface;
+}
+
+.itemImpBoxHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-2 $spacing-3;
+  padding: $spacing-3 $spacing-4;
+  border-bottom: 1px solid $color-border;
+  background: $surface-raised;
+  @include main-xs($color-text-subtle, $font-weight-regular, 1.4);
 
   h4 {
-    margin: 0 0 $spacing-2;
-    @include cinzel-sm($color-warning, $font-weight-bold, 1.3, 0.06em);
-  }
-
-  p {
     margin: 0;
-  }
-
-  ul {
-    margin: 0;
-    padding-left: $spacing-5;
-    display: grid;
-    gap: $spacing-1;
-    // Com dezenas de avisos, a lista rola em vez de empurrar a prévia.
-    max-height: 12rem;
-    overflow-y: auto;
+    @include cinzel-sm($color-text, $font-weight-bold, 1.3, 0.04em);
   }
 }
+
+.itemImpImpact {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
+    gap: $spacing-1 $spacing-4;
+    padding: $spacing-2 $spacing-4;
+    border-bottom: 1px solid $color-border;
+
+    &:last-child {
+      border-bottom: 0;
+    }
+
+    @include mobile {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}
+
+.itemImpImpactName {
+  @include cinzel-sm($color-text, $font-weight-bold, 1.3);
+
+  small {
+    display: block;
+    @include main-xs($color-text-subtle, $font-weight-regular, 1.3);
+  }
+}
+
+.itemImpImpactChg {
+  display: grid;
+  gap: $spacing-1;
+  @include mono-xs($color-text, $font-weight-regular, 1.5);
+
+  > span {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $spacing-2;
+  }
+
+  del {
+    color: $color-text-muted;
+    text-decoration: line-through;
+    text-decoration-color: $color-error;
+  }
+
+  ins {
+    text-decoration: none;
+  }
+}
+
+.itemImpShopTbl {
+  width: 100%;
+  border-collapse: collapse;
+  @include main-sm($color-text, $font-weight-regular, 1.4);
+
+  th {
+    padding: $spacing-2 $spacing-4;
+    border-bottom: 1px solid $color-border;
+    background: $surface-raised;
+    text-align: left;
+    @include caption($color-text-subtle, $font-weight-semibold, 1.3, 0.12em);
+  }
+
+  td {
+    padding: $spacing-3 $spacing-4;
+    border-bottom: 1px solid $color-border;
+    vertical-align: middle;
+  }
+
+  tr:last-child td {
+    border-bottom: 0;
+  }
+
+  @include mobile {
+    thead {
+      display: none;
+    }
+
+    tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: $spacing-1 $spacing-3;
+      padding: $spacing-3 $spacing-4;
+      border-bottom: 1px solid $color-border;
+    }
+
+    tr:last-child {
+      border-bottom: 0;
+    }
+
+    td {
+      padding: 0;
+      border: 0;
+    }
+
+    td[data-l]::before {
+      content: attr(data-l) ': ';
+      @include main-xs($color-text-subtle, $font-weight-regular, 1.3);
+    }
+  }
+}
+
+.itemImpShopCell b {
+  @include cinzel-sm($color-text, $font-weight-bold, 1.3);
+}
+
+.itemImpShopId {
+  @include mono-xs($color-text-subtle, $font-weight-regular, 1.3);
+}
+
+th.itemImpNum,
+td.itemImpNum {
+  text-align: right;
+  white-space: nowrap;
+  @include mono-sm($color-text, $font-weight-regular, 1.4);
+}
+
+th.itemImpNum {
+  @include caption($color-text-subtle, $font-weight-semibold, 1.3, 0.12em);
+}
+
+// ─── Itens ─────────────────────────────────────────────────────────────────
 
 .itemImpBar {
   display: flex;
@@ -170,9 +696,6 @@
   align-items: center;
   gap: $spacing-2;
   cursor: pointer;
-  border: 0;
-  background: none;
-  padding: 0;
   text-transform: none;
   letter-spacing: 0;
   @include main-sm($color-text-muted, $font-weight-regular, 1.4);
@@ -182,19 +705,6 @@
     height: $spacing-4;
     accent-color: $color-accent-fill;
   }
-}
-
-.itemImpLink {
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
-  text-transform: none;
-  letter-spacing: 0;
-  text-decoration: underline;
-  text-underline-offset: 0.1875rem;
-  @include main-sm($color-accent, $font-weight-regular, 1.4);
-  @include focus-ring;
 }
 
 .itemImpEmpty {
@@ -210,8 +720,12 @@
   border-radius: $radius-md;
   background: $surface;
 
-  &[open] > .itemImpGroupHead svg {
-    transform: rotate(90deg);
+  &[open] > .itemImpGroupHead {
+    border-bottom: 1px solid $color-border;
+
+    svg {
+      transform: rotate(90deg);
+    }
   }
 }
 
@@ -219,7 +733,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: $spacing-3;
+  gap: $spacing-2 $spacing-3;
+  min-height: $spacing-11;
   padding: $spacing-3 $spacing-4;
   cursor: pointer;
   list-style: none;
@@ -234,7 +749,12 @@
   svg {
     width: $spacing-4;
     height: $spacing-4;
+    color: $color-text-muted;
     transition: transform 0.2s ease;
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
   }
 }
 
@@ -243,6 +763,79 @@
   min-width: 0;
   margin: 0;
   @include cinzel-sm($color-text, $font-weight-bold, 1.3, 0.04em);
+}
+
+.itemImpGroupBody {
+  display: grid;
+  gap: $spacing-3;
+  padding: $spacing-3 $spacing-4;
+}
+
+.itemImpSub {
+  margin: $spacing-1 0 0;
+  @include caption($color-text-subtle, $font-weight-semibold, 1.3, 0.12em);
+}
+
+.itemImpScroll {
+  overflow-x: auto;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  background: $surface;
+}
+
+.itemImpMatrix {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: collapse;
+  @include main-sm($color-text, $font-weight-regular, 1.4);
+
+  th {
+    padding: $spacing-2 $spacing-3;
+    border-bottom: 1px solid $color-border;
+    background: $surface-raised;
+    text-align: left;
+    white-space: nowrap;
+    @include caption($color-text-subtle, $font-weight-semibold, 1.3, 0.12em);
+  }
+
+  td {
+    max-width: 16rem;
+    padding: $spacing-2 $spacing-3;
+    border-bottom: 1px solid $color-border;
+    vertical-align: middle;
+  }
+
+  tr:last-child td {
+    border-bottom: 0;
+  }
+
+  // O nome fica fixo à esquerda: comparar valores entre itens é o objetivo.
+  .itemImpMatrixName {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    box-shadow: 1px 0 0 $color-border;
+    white-space: nowrap;
+    max-width: none;
+  }
+
+  td.itemImpMatrixName {
+    background: $surface;
+    @include cinzel-sm($color-text, $font-weight-bold, 1.3);
+  }
+
+  th.itemImpMatrixName {
+    background: $surface-raised;
+  }
+}
+
+.itemImpMatrixMono {
+  @include mono-xs($color-text, $font-weight-regular, 1.4);
+}
+
+.itemImpMore {
+  display: flex;
+  justify-content: center;
 }
 
 .itemImpTable {
@@ -289,11 +882,6 @@
 
 .itemImpName {
   @include cinzel-sm($color-text, $font-weight-bold, 1.3);
-  white-space: nowrap;
-
-  @include mobile {
-    white-space: normal;
-  }
 }
 
 .itemImpFlag {
@@ -322,7 +910,7 @@
 
 .itemImpChange {
   display: grid;
-  grid-template-columns: 7rem minmax(0, 1fr);
+  grid-template-columns: 8rem minmax(0, 1fr);
   gap: 0.125rem $spacing-3;
 
   & + & {
@@ -365,10 +953,496 @@
   white-space: nowrap;
 }
 
+// ─── Colunas ───────────────────────────────────────────────────────────────
+
+.itemImpColCard {
+  overflow: hidden;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  background: $surface;
+}
+
+.itemImpColHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-2 $spacing-3;
+  padding: $spacing-3 $spacing-4;
+  border-bottom: 1px solid $color-border;
+  background: $surface-raised;
+
+  h4 {
+    margin: 0;
+    @include cinzel-md($color-text, $font-weight-bold, 1.3, 0.04em);
+  }
+}
+
+.itemImpColSub {
+  flex: 1;
+  @include main-xs($color-text-subtle, $font-weight-regular, 1.4);
+
+  &::before {
+    content: '◆';
+    margin-right: $spacing-2;
+    color: $color-accent-line;
+  }
+
+  @include mobile {
+    flex-basis: 100%;
+    order: 3;
+  }
+}
+
+.itemImpColLead {
+  margin: 0;
+  padding: $spacing-3 $spacing-4;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+}
+
+.itemImpColsCap {
+  margin: $spacing-1 0 0;
+  @include caption($color-text-subtle, $font-weight-semibold, 1.3, 0.12em);
+}
+
+.itemImpColTbl {
+  width: 100%;
+  border-collapse: collapse;
+  @include main-sm($color-text, $font-weight-regular, 1.4);
+
+  th {
+    padding: $spacing-2 $spacing-3;
+    border-bottom: 1px solid $color-border;
+    text-align: left;
+    white-space: nowrap;
+    @include caption($color-text-subtle, $font-weight-semibold, 1.3, 0.12em);
+  }
+
+  td {
+    padding: $spacing-2 $spacing-3;
+    border-bottom: 1px solid $color-border;
+    vertical-align: top;
+  }
+
+  tr:last-child td {
+    border-bottom: 0;
+  }
+
+  @include mobile {
+    thead {
+      display: none;
+    }
+
+    tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: $spacing-1 $spacing-3;
+      padding: $spacing-3 $spacing-4;
+      border-bottom: 1px solid $color-border;
+    }
+
+    tr:last-child {
+      border-bottom: 0;
+    }
+
+    td {
+      padding: 0;
+      border: 0;
+    }
+
+    td[data-wide] {
+      grid-column: 1 / -1;
+    }
+
+    td:empty {
+      display: none;
+    }
+
+    td[data-l]::before {
+      content: attr(data-l) ': ';
+      @include main-xs($color-text-subtle, $font-weight-regular, 1.3);
+    }
+  }
+}
+
+.itemImpColLabel {
+  font-weight: $font-weight-semibold;
+}
+
+.itemImpColRole {
+  @include main-sm($color-text-muted, $font-weight-regular, 1.4);
+
+  b {
+    color: $color-accent;
+    font-weight: $font-weight-semibold;
+  }
+
+  &--own {
+    color: $color-text-subtle;
+    font-style: italic;
+  }
+}
+
+.itemImpColOpts {
+  max-width: 14rem;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+}
+
+.itemImpColFill {
+  display: grid;
+  grid-template-columns: auto minmax(3rem, 1fr);
+  align-items: center;
+  gap: $spacing-2;
+  white-space: nowrap;
+  @include mono-xs($color-text, $font-weight-regular, 1.4);
+}
+
+.itemImpBarMeter {
+  height: $spacing-1;
+  min-width: $spacing-12;
+  border-radius: $radius-sm;
+  background: $color-border;
+  overflow: hidden;
+
+  i {
+    display: block;
+    height: 100%;
+    background: $color-accent-line;
+  }
+}
+
+.itemImpColWarn {
+  @include main-xs($color-warning, $font-weight-regular, 1.4);
+}
+
+.itemImpDiff {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  border-top: 1px solid $color-border;
+  background: $color-border;
+
+  > div {
+    padding: $spacing-3 $spacing-4;
+    background: $surface;
+    @include main-xs($color-text-muted, $font-weight-regular, 1.5);
+  }
+
+  h5 {
+    margin: 0 0 $spacing-2;
+    @include caption($color-text-subtle, $font-weight-semibold, 1.3, 0.12em);
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: $spacing-2;
+  }
+
+  b {
+    color: $color-text;
+    font-weight: $font-weight-semibold;
+  }
+
+  small {
+    display: block;
+    @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+  }
+
+  @include mobile {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.itemImpColAct {
+  padding: $spacing-3 $spacing-4;
+  border-top: 1px solid $color-border;
+}
+
+.itemImpColMini {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: $spacing-2;
+
+  > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: $spacing-2;
+    padding: $spacing-2 $spacing-3;
+    border: 1px solid $color-border;
+    border-radius: $radius-md;
+    background: $surface;
+
+    b {
+      @include cinzel-sm($color-text, $font-weight-bold, 1.3);
+    }
+
+    span {
+      @include main-xs($color-text-subtle, $font-weight-regular, 1.3);
+    }
+  }
+}
+
+// ─── Avisos ────────────────────────────────────────────────────────────────
+
+.itemImpWarnList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+
+  li {
+    display: grid;
+    grid-template-columns: 12rem minmax(0, 1fr);
+    gap: 0.125rem $spacing-3;
+    padding: $spacing-2 0;
+    border-bottom: 1px solid $color-border;
+    @include main-sm($color-text-muted, $font-weight-regular, 1.4);
+
+    &:last-child {
+      border-bottom: 0;
+    }
+
+    b {
+      color: $color-text;
+      font-weight: $font-weight-semibold;
+    }
+
+    @include mobile {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}
+
+// ─── Confirmar ─────────────────────────────────────────────────────────────
+
+.itemImpConf {
+  display: grid;
+  gap: $spacing-3;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+
+  p {
+    margin: 0;
+  }
+
+  strong {
+    color: $color-text;
+  }
+}
+
+.itemImpConfBig {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-3 $spacing-6;
+
+  div {
+    display: grid;
+  }
+
+  span {
+    @include main-xs($color-text-subtle, $font-weight-regular, 1.4);
+  }
+}
+
+.itemImpConfNum {
+  @include mono-xl($color-ok, $font-weight-bold, 1.1);
+
+  &--lose {
+    color: $color-error;
+  }
+
+  &--zero {
+    color: $color-text-subtle;
+  }
+}
+
+.itemImpConfAck {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-3;
+  padding: $spacing-3;
+  border: 1px solid $color-border-control;
+  border-radius: $radius-md;
+  cursor: pointer;
+  color: $color-text;
+
+  input {
+    flex: none;
+    width: $spacing-5;
+    height: $spacing-5;
+    margin: 0.125rem 0 0;
+    accent-color: $color-accent-fill;
+  }
+}
+
+.itemImpConfActs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: $spacing-2;
+
+  @include mobile {
+    > * {
+      flex: 1;
+    }
+  }
+}
+
+// ─── Aplicando e vazio ─────────────────────────────────────────────────────
+
+.itemImpApplying {
+  display: grid;
+  justify-items: center;
+  gap: $spacing-5;
+  padding: $spacing-16 $spacing-5;
+  text-align: center;
+
+  h4 {
+    margin: 0;
+    @include cinzel-xl($color-text, $font-weight-bold, 1.3);
+  }
+}
+
+.itemImpIndet {
+  position: relative;
+  width: min(28rem, 100%);
+  height: $spacing-2;
+  overflow: hidden;
+  border-radius: $radius-md;
+  background: $color-border;
+
+  i {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 35%;
+    border-radius: $radius-md;
+    background: $color-accent-line;
+    animation: itemImpSlide 1.6s ease-in-out infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    i {
+      left: 0;
+      width: 100%;
+      opacity: 0.5;
+      animation: none;
+    }
+  }
+}
+
+@keyframes itemImpSlide {
+  0% {
+    left: -35%;
+  }
+
+  100% {
+    left: 100%;
+  }
+}
+
+.itemImpEmptyState {
+  display: grid;
+  justify-items: center;
+  gap: $spacing-3;
+  padding: $spacing-12 $spacing-5;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-lg;
+  background: $surface;
+  text-align: center;
+
+  svg {
+    width: $spacing-8;
+    height: $spacing-8;
+    color: $color-accent;
+  }
+
+  h4 {
+    margin: 0;
+    @include cinzel-xl($color-text, $font-weight-bold, 1.3);
+  }
+
+  p {
+    margin: 0;
+    max-width: 46ch;
+    @include main-md($color-text-muted, $font-weight-regular, 1.5);
+  }
+}
+
+// ─── Conclusão ─────────────────────────────────────────────────────────────
+
+.itemImpDone {
+  display: grid;
+  gap: $spacing-4;
+  padding: $spacing-4 $spacing-5 $spacing-6;
+
+  @include mobile {
+    padding: $spacing-4 $spacing-4 $spacing-5;
+  }
+}
+
+.itemImpDoneHead {
+  display: grid;
+  justify-items: start;
+  gap: $spacing-2;
+
+  h4 {
+    margin: 0;
+    @include cinzel-2xl($color-text, $font-weight-bold, 1.25, 0.04em);
+  }
+
+  p {
+    margin: 0;
+    max-width: 70ch;
+    @include main-md($color-text-muted, $font-weight-regular, 1.5);
+  }
+}
+
+.itemImpCatList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: $spacing-2;
+  margin-top: $spacing-2;
+}
+
+.itemImpCatItem {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.125rem $spacing-3;
+  padding: $spacing-3;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  background: $surface;
+
+  strong {
+    @include cinzel-sm($color-text, $font-weight-bold, 1.3);
+  }
+
+  small {
+    grid-column: 1;
+    @include main-xs($color-text-subtle, $font-weight-regular, 1.3);
+  }
+
+  .itemImpPill {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
+
+  button {
+    grid-column: 2;
+    grid-row: 2;
+  }
+}
+
+// ─── Rodapé ────────────────────────────────────────────────────────────────
+
 .itemImpFoot {
   position: sticky;
   bottom: 0;
-  z-index: 2;
+  z-index: 3;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -378,15 +1452,22 @@
   border-top: 1px solid $color-border;
   background: $surface-elevated;
 
-  > div:first-child {
-    flex: 1;
-    min-width: 0;
+  @include mobile {
+    padding: $spacing-3 $spacing-4;
+
+    > button {
+      flex: 1;
+    }
   }
+}
+
+.itemImpFootGrow {
+  flex: 1;
+  min-width: 0;
 
   @include mobile {
-    .itemImpFootNote {
-      display: none;
-    }
+    flex-basis: 100%;
+    order: -1;
   }
 }
 
@@ -397,6 +1478,7 @@
 .itemImpFootError {
   display: flex;
   align-items: flex-start;
+  flex: 1;
   gap: $spacing-2;
   @include main-sm($color-error, $font-weight-regular, 1.4);
 
@@ -405,24 +1487,5 @@
     height: $spacing-4;
     flex: none;
     margin-top: 0.1em;
-  }
-}
-
-.itemImpDone {
-  display: grid;
-  justify-items: center;
-  gap: $spacing-3;
-  padding: $spacing-12 $spacing-5;
-  text-align: center;
-
-  h3 {
-    margin: 0;
-    @include cinzel-xl($color-text, $font-weight-bold, 1.3, 0.06em);
-  }
-
-  p {
-    margin: 0;
-    max-width: 52ch;
-    @include main-md($color-text-muted, $font-weight-regular, 1.6);
   }
 }

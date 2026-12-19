@@ -28,12 +28,18 @@ export interface IGroup {
 interface IOptions {
   initial: ICatalog;
   initialItem?: string;
+  // Staff vê as lojas do fórum na régua mesmo vazias (atalho de importar).
+  canEdit?: boolean;
 }
 
 const shopRank = (category: ICategoryView) =>
   SHOPS.findIndex((shop) => shop.id === shopOf(shopIdOf(category)).id);
 
-export const useItemCatalog = ({ initial, initialItem }: IOptions) => {
+export const useItemCatalog = ({
+  initial,
+  initialItem,
+  canEdit = false,
+}: IOptions) => {
   const [catalog, setCatalog] = useState<ICatalog>(initial);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -58,6 +64,8 @@ export const useItemCatalog = ({ initial, initialItem }: IOptions) => {
     shop: string | null;
   } | null>(null);
   const [importing, setImporting] = useState(false);
+  // Loja que a importação abre marcada (o atalho de uma loja vazia).
+  const [importShop, setImportShop] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -140,7 +148,14 @@ export const useItemCatalog = ({ initial, initialItem }: IOptions) => {
           isNew: !!c.isApp && count === 0,
         };
       }),
-  })).filter((shop) => shop.count > 0 || shop.categories.length > 0);
+    // Vazias só aparecem para a staff (depois de um wipe, é pela régua que ela
+    // chega ao atalho de importar); "Do app" some vazia para todos.
+  })).filter(
+    (shop) =>
+      shop.count > 0 ||
+      shop.categories.length > 0 ||
+      (canEdit && shop.id !== 'app')
+  );
 
   const chips = activeFilterChips(filters, categoryById);
   // O contador do botão de filtros do celular: tudo menos busca e loja.
@@ -177,6 +192,34 @@ export const useItemCatalog = ({ initial, initialItem }: IOptions) => {
   });
 
   const openItem = (slug: string) => setDetail(slug);
+
+  const openImport = (shop?: string) => {
+    setImportShop(shop ?? null);
+    setImporting(true);
+  };
+  const closeImport = () => {
+    setImporting(false);
+    setImportShop(null);
+  };
+
+  /** "Abrir" na conclusão da importação: fecha o modal e vai à categoria. */
+  const openCategoryByKey = (key: string) => {
+    closeImport();
+    const found = catalog.categories.find((c) => c.key === key);
+    if (!found) return;
+    setTab('items');
+    setFilters({
+      ...EMPTY_FILTERS,
+      shop: shopIdOf(found),
+      category: found._id,
+    });
+  };
+
+  /** Fecha a importação e abre o construtor de colunas da categoria. */
+  const editCategoryByKey = (key: string) => {
+    closeImport();
+    setCategoryEditor(key);
+  };
   const detailItem = detail
     ? (catalog.items.find((i) => i.slug === detail) ?? null)
     : null;
@@ -267,7 +310,11 @@ export const useItemCatalog = ({ initial, initialItem }: IOptions) => {
     onCategoryCreated,
     onCategoryDeleted,
     importing,
-    setImporting,
+    importShop,
+    openImport,
+    closeImport,
+    openCategoryByKey,
+    editCategoryByKey,
     deleting,
     setDeleting,
     confirmDelete,

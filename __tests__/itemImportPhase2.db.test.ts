@@ -134,6 +134,42 @@ async function main() {
       );
     });
 
+    await test('item novo do formato novo traz as células por coluna; o fingerprint ignora', async () => {
+      const created = first.items.details.filter(
+        (d) => d.status === 'created' && d.categoryKey === 't17:municoes'
+      );
+      assert.ok(created.length > 0);
+      const ids = columnOf(first, 't17:municoes').columns.map((c) => c.id);
+      for (const row of created) {
+        assert.ok(row.cells, row.key);
+        assert.deepEqual(Object.keys(row.cells).sort(), [...ids].sort());
+        for (const text of Object.values(row.cells)) {
+          assert.ok(text.length > 0 && text.length <= 120, text);
+        }
+      }
+      // Uma coluna com papel (nome) vem do campo tipado.
+      const nameCol = columnOf(first, 't17:municoes').columns.find(
+        (c) => c.role === 'name'
+      );
+      assert.ok(nameCol);
+      assert.equal(created[0].cells?.[nameCol.id], created[0].name);
+      // Updated rows e itens de loja legada não carregam células.
+      assert.ok(
+        first.items.details
+          .filter((d) => d.status !== 'created' || !d.categoryKey)
+          .every((d) => !d.cells)
+      );
+      const { fingerprintOf } =
+        await import('../services/itemImportFingerprint');
+      const stripped = structuredClone(first);
+      for (const d of stripped.items.details) {
+        delete d.cells;
+        delete d.categoryKey;
+      }
+      assert.equal(fingerprintOf(first), fingerprintOf(stripped));
+      assert.equal(fingerprintOf(first), fingerprintOf(structuredClone(first)));
+    });
+
     await test('reimportar sem mudança: 0 alterações e colunas unchanged', async () => {
       const again = await run(v2);
       assert.equal(again.changed, false);

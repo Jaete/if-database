@@ -3,7 +3,7 @@
 import { useOptionalAuth } from '@/app/context/AuthContext';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { plural } from '@/lib/plural';
-import { shopIdOf, type ICatalog } from '@/lib/itemCatalog';
+import { shopIdOf, shopOf, type ICatalog } from '@/lib/itemCatalog';
 import { CloseIcon, DownloadIcon, PlusIcon } from '../Icons';
 import ConfirmModal from '../ConfirmModal';
 import ItemButton from '../ItemButton';
@@ -36,7 +36,7 @@ const ItemCatalog = ({ initial, initialItem }: IProps) => {
   const handles = useCssHandles(ItemCatalogHandles);
   const auth = useOptionalAuth();
   const canEdit = auth?.canEdit ?? false;
-  const cat = useItemCatalog({ initial, initialItem });
+  const cat = useItemCatalog({ initial, initialItem, canEdit });
   const { catalog, filters } = cat;
 
   const total = catalog.items.length;
@@ -105,7 +105,7 @@ const ItemCatalog = ({ initial, initialItem }: IProps) => {
                 <ItemButton
                   variant="primary"
                   icon={<DownloadIcon />}
-                  onClick={() => cat.setImporting(true)}
+                  onClick={() => cat.openImport()}
                 >
                   Importar do fórum
                 </ItemButton>
@@ -122,6 +122,49 @@ const ItemCatalog = ({ initial, initialItem }: IProps) => {
           {canEdit
             ? 'Nenhum item foi cadastrado. Importe as lojas do fórum para começar; a prévia mostra tudo antes de gravar.'
             : 'Os itens das lojas de Terralém ainda não foram cadastrados. Volte mais tarde.'}
+        </ItemState>
+      );
+    }
+    // Só a loja está escolhida e ela não tem item algum (depois de um wipe).
+    const emptyShop =
+      cat.groups.length === 0 &&
+      cat.chips.length === 1 &&
+      cat.chips[0].key === 'shop' &&
+      filters.shop
+        ? cat.shopCounts.find((s) => s.id === filters.shop)
+        : undefined;
+    if (emptyShop && emptyShop.count === 0) {
+      const shop = shopOf(emptyShop.id);
+      return (
+        <ItemState
+          title={canEdit ? `Nenhum item em ${shop.label}` : 'Ainda sem itens'}
+          actions={
+            canEdit && (
+              <>
+                {shop.id !== 'app' && (
+                  <ItemButton
+                    variant="primary"
+                    icon={<DownloadIcon />}
+                    onClick={() => cat.openImport(shop.id)}
+                  >
+                    Importar do fórum
+                  </ItemButton>
+                )}
+                <ItemButton
+                  icon={<PlusIcon />}
+                  onClick={() => cat.setNewCategory({ shop: shop.id })}
+                >
+                  Criar categoria
+                </ItemButton>
+              </>
+            )
+          }
+        >
+          {canEdit
+            ? shop.id !== 'app'
+              ? `Nenhuma categoria nem item. Importe do fórum (${shop.id}) para criar as categorias com as colunas da tabela, ou crie à mão.`
+              : 'Nenhuma categoria nem item. Crie uma categoria para começar.'
+            : 'Esta loja ainda não tem itens. Volte em breve.'}
         </ItemState>
       );
     }
@@ -229,7 +272,7 @@ const ItemCatalog = ({ initial, initialItem }: IProps) => {
                 <>
                   <ItemButton
                     icon={<DownloadIcon />}
-                    onClick={() => cat.setImporting(true)}
+                    onClick={() => cat.openImport()}
                   >
                     Importar do fórum
                   </ItemButton>
@@ -366,8 +409,11 @@ const ItemCatalog = ({ initial, initialItem }: IProps) => {
       )}
       {canEdit && cat.importing && (
         <ImportModal
-          onClose={() => cat.setImporting(false)}
+          initialShop={cat.importShop ?? undefined}
+          onClose={cat.closeImport}
           onApplied={cat.reload}
+          onOpenCategory={cat.openCategoryByKey}
+          onEditCategory={cat.editCategoryByKey}
         />
       )}
       {canEdit && deletingItem && (

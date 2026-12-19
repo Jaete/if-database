@@ -1,0 +1,27 @@
+const ItemImportItemsHandles = [
+  'itemImpItems',
+  'itemImpBar',
+  'itemImpCheck',
+  'itemImpLink',
+  'itemImpEmpty',
+  'itemImpGroup',
+  'itemImpGroupHead',
+  'itemImpGroupName',
+  'itemImpGroupBody',
+  'itemImpSub',
+  'itemImpScroll',
+  'itemImpMatrix',
+  'itemImpMatrixName',
+  'itemImpMatrixMono',
+  'itemImpMore',
+  'itemImpTable',
+  'itemImpName',
+  'itemImpChanges',
+  'itemImpChange',
+  'itemImpChangeKey',
+  'itemImpKeep',
+  'itemImpFlag',
+  'itemImpSr',
+] as const;
+
+export default ItemImportItemsHandles;

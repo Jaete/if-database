@@ -1,17 +1,21 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Types, type AnyBulkWriteOperation, type Model } from 'mongoose';
+import type { CellValue, IColumnDef } from '../lib/itemColumns';
 import type { IItemSource, IItemWeapon, ItemSlot } from '../db/items/item.d';
 import ItemModel from '../db/items/items';
 import ItemEffectModel from '../db/itemEffects/itemEffects';
 import ItemCategoryModel from '../db/itemCategories/itemCategories';
 import { fingerprintOf } from './itemImportFingerprint';
 import { fetchTopicHtml, parseTopicUrl } from './forumSheet.service';
-import { FIELD_LABELS, describeValue } from '../lib/itemFormat';
+import { FIELD_LABELS, damageText, describeValue } from '../lib/itemFormat';
+import { formatCell } from '../lib/itemCatalog';
+import { ROLE_TABLE } from '../lib/itemColumns';
 import {
   columnsReportOf,
   extraOf,
   hasImageRole,
+  livesInExtra,
   mergeExtra,
   planCategoryColumns,
   resolveColumnPlans,
@@ -313,6 +317,52 @@ interface IIncoming {
   // Item do formato novo: as chaves do `extra` que o fórum produz. O `extra` é
   // mesclado chave a chave (ver `mergeExtra`), não substituído.
   extraMerge?: { keys: string[]; invalid: string[] };
+  // Item do formato novo: o valor de cada coluna da categoria, em texto, para
+  // a tabela da prévia (só leitura; não é gravado).
+  preview?: { categoryKey: string; cells: Record<string, string> };
+}
+
+const MAX_PREVIEW_CELL = 120;
+
+const clip = (text: string): string =>
+  text.length > MAX_PREVIEW_CELL
+    ? `${text.slice(0, MAX_PREVIEW_CELL - 1)}…`
+    : text;
+
+// Campo do item (managed) e como ele vira texto, por papel de coluna.
+const previewRoleText = (
+  role: NonNullable<IColumnDef['role']>,
+  managed: Doc
+): string => {
+  const field = ROLE_TABLE[role].field;
+  if (role === 'damage') {
+    const weapon = managed.weapon as { damage?: IItemWeapon['damage'] } | null;
+    return damageText(weapon?.damage) || '—';
+  }
+  if (role === 'ac') return describeValue('armor', managed.armor);
+  if (role === 'effects') {
+    return managed.effectText
+      ? describeValue('effectText', managed.effectText)
+      : describeValue('effects', managed.effects);
+  }
+  if (role === 'image') return '—';
+  return describeValue(field, managed[field]);
+};
+
+/** O que o item novo terá em cada coluna da categoria (ids das colunas). */
+function previewCells(
+  plan: IPlannedColumns,
+  managed: Doc,
+  extra: Record<string, CellValue>
+): Record<string, string> {
+  const cells: Record<string, string> = {};
+  for (const def of plan.defs) {
+    const text = livesInExtra(def)
+      ? (formatCell(def, extra[def.id]) ?? '—')
+      : previewRoleText(def.role as NonNullable<IColumnDef['role']>, managed);
+    cells[def.id] = clip(text);
+  }
+  return cells;
 }
 
 export const categoryKeyOf = (topic: string, slug: string): string =>
@@ -442,7 +492,7 @@ function itemIncoming(
     .map((w) => ({ type: w.type, message: w.message }));
 
   const notes = item.notes;
-  return {
+  const incoming: IIncoming = {
     key,
     origin,
     managed: {
@@ -493,6 +543,13 @@ function itemIncoming(
       ? { extraMerge: { keys: built.keys, invalid: built.invalid } }
       : {}),
   };
+  if (built && columns) {
+    incoming.preview = {
+      categoryKey: categoryKeyOf(item.topic, item.categorySlug),
+      cells: previewCells(columns, incoming.managed, built.extra),
+    };
+  }
+  return incoming;
 }
 
 /**
@@ -591,6 +648,9 @@ export interface IImportDetail {
   /** Categoria (item), escopo (efeito) ou tópico (categoria). */
   group: string;
   changes: IImportChange[];
+  /** Item novo de categoria do formato novo: a categoria e o valor de cada coluna dela. */
+  categoryKey?: string;
+  cells?: Record<string, string>;
 }
 
 export interface IEntityReport extends ISyncCounts {
@@ -781,6 +841,12 @@ async function planSync(
         changes: Object.entries(managed)
           .map(([field, value]) => changeOf(field, null, value, false))
           .filter((c): c is IImportChange => c !== null && c.after !== '—'),
+        ...(entry.preview
+          ? {
+              categoryKey: entry.preview.categoryKey,
+              cells: entry.preview.cells,
+            }
+          : {}),
       });
       insertOps.push({
         insertOne: { document: { _id, ...entry.initial, ...managed } },
