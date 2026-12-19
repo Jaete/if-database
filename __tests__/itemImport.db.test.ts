@@ -63,7 +63,10 @@ async function main() {
   for (const model of Object.values(models)) await model.init();
 
   try {
-    const sources = await svc.loadItemSources({ offline: true });
+    const sources = await svc.loadItemSources({
+      offline: true,
+      allowPaused: true,
+    });
     const run = (src = sources, apply = true) =>
       svc.importItems(src, { apply, models });
     const find = (slug: string) => models.items.findOne({ slug }).lean<Doc>();
@@ -442,10 +445,10 @@ async function main() {
         assert.equal(r.offShop, 0, r.label);
       }
       assert.equal(again.changed, false);
-      assert.ok(again.columns.every((c) => c.action === 'kept' && !c.differs));
+      assert.ok(again.columns.every((c) => c.action === 'unchanged'));
     });
 
-    await test('categoria com colunas salvas não tem as colunas sobrescritas', async () => {
+    await test('categoria com colunas editadas (curadas) não tem as colunas sobrescritas', async () => {
       const saved = (
         await models.categories.findOne({ key: 't17:espadas' }).lean<Doc>()
       )?.columnDefs as Doc[];
@@ -454,12 +457,12 @@ async function main() {
       );
       await models.categories.updateOne(
         { key: 't17:espadas' },
-        { $set: { columnDefs: edited } }
+        { $set: { columnDefs: edited, curatedFields: ['columnDefs'] } }
       );
       const report = await run(v2);
       const entry = report.columns.find((c) => c.key === 't17:espadas');
       assert.equal(entry?.action, 'kept');
-      assert.equal(entry?.differs, true);
+      assert.deepEqual(entry?.diff.typeMismatch, []);
       assert.equal(report.categories.updated, 0);
       const after = (
         await models.categories.findOne({ key: 't17:espadas' }).lean<Doc>()

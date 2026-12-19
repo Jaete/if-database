@@ -140,7 +140,10 @@ async function main() {
     return { status: response.status, body: (await response.json()) as Doc };
   };
   const find = (slug: string) => models.items.findOne({ slug }).lean<Doc>();
-  const sources = await importer.loadItemSources({ offline: true });
+  const sources = await importer.loadItemSources({
+    offline: true,
+    allowPaused: true,
+  });
   const reimport = (src = sources) =>
     importer.importItems(src, { apply: true });
 
@@ -221,6 +224,27 @@ async function main() {
       }
       // Nada foi gravado.
       assert.deepEqual((await find('longbow'))?.curatedFields, []);
+    });
+
+    await test('GET lojas da importação: só staff, com contagem', async () => {
+      for (const who of ['anon', 'viewer'] as const) {
+        assert.equal((await call(importRoute.GET as never, who)).status, 403);
+      }
+      for (const who of ['editor', 'admin'] as const) {
+        const res = await call(importRoute.GET as never, who);
+        assert.equal(res.status, 200, who);
+        const shops = res.body.shops as Doc[];
+        assert.deepEqual(
+          shops.map((s) => s.id),
+          ['t17', 't18', 't20', 't24', 't53']
+        );
+        assert.equal(
+          shops.find((s) => s.id === 't18')?.paused !== undefined,
+          true
+        );
+        assert.equal(shops.find((s) => s.id === 't17')?.format, 'v2');
+        assert.equal(typeof shops[0].count, 'number');
+      }
     });
 
     await test('leitura é aberta e redigida por papel', async () => {

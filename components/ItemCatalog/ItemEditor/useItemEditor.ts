@@ -311,16 +311,26 @@ export const useItemEditor = ({
       setSubmitError(res.error);
       return;
     }
-    setCurated((current) =>
-      current.filter(
+    setCurated((current) => {
+      const kept = current.filter(
         (f) =>
           f !== field &&
           !(
             field === CATEGORY_FIELD &&
             (f === 'categoryKey' || f === 'categoryName')
           )
-      )
-    );
+      );
+      // A cell released from a whole-`extra` freeze leaves the others frozen.
+      if (field.startsWith('extra.') && kept.includes('extra')) {
+        return [
+          ...kept.filter((f) => f !== 'extra'),
+          ...Object.keys(item.extra ?? {})
+            .map((key) => `extra.${key}`)
+            .filter((entry) => entry !== field),
+        ];
+      }
+      return kept;
+    });
     setNotice('Campo devolvido: volta a seguir o fórum na próxima importação.');
     await onReleased();
   };
@@ -341,6 +351,9 @@ export const useItemEditor = ({
     save,
     release,
     isCurated: (field: string) =>
-      !!item && !item.isApp && curated.includes(field),
+      !!item &&
+      !item.isApp &&
+      (curated.includes(field) ||
+        (field.startsWith('extra.') && curated.includes('extra'))),
   };
 };

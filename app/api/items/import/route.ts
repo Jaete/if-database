@@ -1,96 +1,75 @@
-import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { asStaff, readBody } from '@/app/api/_item/handlers';
+import { getAuthorizedSession } from '@/services/auth.service';
+import { asStaff, denyIfNotStaff, readBody } from '@/app/api/_item/handlers';
+import { connectDB } from '@/lib/db';
+import { isSameOrigin } from '@/lib/embedRequest';
+import ItemModel from '@/db/items/items';
 import { ForumSheetError } from '@/services/forumSheet.service';
 import {
-  importItems,
+  importableShops,
   loadItemSources,
-  type IItemSources,
 } from '@/services/itemImport.service';
+import { createImportCache, runImport } from '@/services/itemImportRun';
 
-// A prévia fica guardada um instante para "Aplicar" gravar exatamente o que a
-// staff viu, sem reler o fórum (que pode ter mudado entre os dois cliques).
-// É memória do processo, uma por id, para duas pessoas da staff não se
-// invalidarem. Sem a prévia (expirou, o servidor reiniciou), aplicar recusa.
-const PREVIEW_TTL_MS = 15 * 60 * 1000;
-const MAX_PREVIEWS = 8;
-const previews = new Map<string, { at: number; sources: IItemSources }>();
+// Memória do processo: prévias e a trava de "um import por vez".
+const cache = createImportCache();
 
-function prunePreviews() {
-  const now = Date.now();
-  for (const [id, p] of previews) {
-    if (now - p.at >= PREVIEW_TTL_MS) previews.delete(id);
-  }
-  // O Map guarda a ordem de inserção: sai a mais antiga.
-  while (previews.size >= MAX_PREVIEWS) {
-    previews.delete(previews.keys().next().value as string);
+/**
+ * Lojas importáveis com a contagem atual no banco (itens do fórum que ainda
+ * estão na loja), para a tela de escolha. Só staff.
+ */
+export async function GET() {
+  try {
+    const denied = await denyIfNotStaff();
+    if (denied) return denied;
+    await connectDB();
+    const counts = await ItemModel.aggregate<{ _id: string; n: number }>([
+      {
+        $match: {
+          'source.source': 'forum',
+          offShop: { $ne: true },
+        },
+      },
+      { $group: { _id: '$source.topic', n: { $sum: 1 } } },
+    ]);
+    const byTopic = new Map(counts.map((c) => [c._id, c.n]));
+    return NextResponse.json({
+      shops: importableShops().map((shop) => ({
+        ...shop,
+        count: byTopic.get(shop.id) ?? 0,
+      })),
+    });
+  } catch (error) {
+    console.error('Item import shops error:', error);
+    return NextResponse.json({ error: 'Erro interno' }, { status: 500 });
   }
 }
-let running = false;
 
 /**
  * Importa as lojas do fórum. Sem `apply`, só calcula a prévia (dry-run);
- * com `apply: true`, grava. Só staff. Lê o fórum ao vivo: a demora e a falha
- * do fórum voltam como mensagem.
+ * com `apply: true` e o `previewId`, grava, se o plano não mudou desde a
+ * prévia. Só staff, mesma origem. Lê o fórum ao vivo.
  *
  * `import` é segmento estático e tem precedência sobre `[slug]`.
  */
 export async function POST(request: Request) {
+  if (!isSameOrigin(request)) {
+    return NextResponse.json({ error: 'Origem inválida.' }, { status: 403 });
+  }
   return asStaff(async () => {
     const body = await readBody(request);
-    const apply = body.apply === true;
-    if (running) {
-      return NextResponse.json(
-        { error: 'Já há uma importação em andamento. Aguarde terminar.' },
-        { status: 409 }
-      );
-    }
-    running = true;
-    try {
-      let sources: IItemSources;
-      if (apply) {
-        const id = typeof body.previewId === 'string' ? body.previewId : '';
-        const cached = previews.get(id);
-        if (!cached || Date.now() - cached.at >= PREVIEW_TTL_MS) {
-          previews.delete(id);
-          return NextResponse.json(
-            {
-              error: 'A prévia expirou; gere uma nova.',
-              code: 'preview-expired',
-            },
-            { status: 409 }
-          );
-        }
-        sources = cached.sources;
-      } else {
-        try {
-          sources = await loadItemSources();
-        } catch (error) {
-          const message =
-            error instanceof ForumSheetError
-              ? error.message
-              : 'Não foi possível ler as lojas do fórum.';
-          return NextResponse.json({ error: message }, { status: 502 });
-        }
-      }
-
-      const report = await importItems(sources, { apply });
-      let previewId: string | null = null;
-      if (apply) {
-        previews.delete(String(body.previewId));
-      } else {
-        prunePreviews();
-        previewId = randomUUID();
-        previews.set(previewId, { at: Date.now(), sources });
-      }
-      return NextResponse.json({
-        applied: apply,
-        previewId,
-        report,
-        warnings: sources.warnings,
-      });
-    } finally {
-      running = false;
-    }
+    // asStaff já garantiu a sessão; o nome de usuário amarra a prévia a quem a gerou.
+    const session = await getAuthorizedSession();
+    const result = await runImport({
+      body,
+      cache,
+      userId: session?.username ?? '',
+      load: (shops) => loadItemSources({ shops }),
+      loadError: (error) =>
+        error instanceof ForumSheetError
+          ? error.message
+          : 'Não foi possível ler as lojas do fórum.',
+    });
+    return NextResponse.json(result.body, { status: result.status });
   });
 }

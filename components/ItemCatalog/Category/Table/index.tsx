@@ -85,8 +85,11 @@ const Table = ({
     }
   };
 
+  // `extra.<id>` also counts as curated when the whole `extra` is frozen (legacy).
   const curated = (item: IItemView, field: string) =>
-    canEdit && item.curatedFields?.includes(field);
+    canEdit &&
+    (item.curatedFields?.includes(field) ||
+      (field.startsWith('extra.') && item.curatedFields?.includes('extra')));
   const curatedProps = (on: boolean | undefined) =>
     on
       ? {
@@ -224,7 +227,11 @@ const Table = ({
                         <CellValue
                           def={column.def}
                           value={ownExtra(item.extra, column.key)}
-                          className={handles.itemMono}
+                          className={
+                            curated(item, `extra.${column.key}`)
+                              ? `${handles.itemMono} ${handles.itemCurated}`
+                              : handles.itemMono
+                          }
                         />
                       ) : (
                         <span className={handles.itemDash}>—</span>

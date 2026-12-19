@@ -74,7 +74,10 @@ async function main() {
   for (const model of Object.values(models)) await model.init();
 
   try {
-    const sources = await importer.loadItemSources({ offline: true });
+    const sources = await importer.loadItemSources({
+      offline: true,
+      allowPaused: true,
+    });
     await importer.importItems(sources, { apply: true });
     const reimport = (src = sources) =>
       importer.importItems(src, { apply: true });

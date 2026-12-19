@@ -76,16 +76,68 @@ export async function createItem(
  * Atualiza um item. Num item vindo do fórum, os campos editados entram em
  * `curatedFields` e a reimportação deixa de sobrescrevê-los.
  */
-export async function updateItem(slug: string, data: Partial<IItemDoc>) {
+export async function updateItem(
+  slug: string,
+  data: Partial<IItemDoc>,
+  // Células de `extra` editadas (`extra.<id>`): a curadoria de `extra` é por célula.
+  curatedCells?: string[]
+) {
   return updateCurated(
     ItemModel,
     { slug },
-    stripProtected(data as Record<string, unknown>)
+    stripProtected(data as Record<string, unknown>),
+    curatedCells
   );
 }
 
 /** Devolve `field` ao fórum: a próxima importação volta a atualizá-lo. */
 export async function releaseItemField(slug: string, field: string) {
+  if (field.startsWith('extra.')) {
+    // Item com o `extra` inteiro congelado (legado): devolver uma célula troca
+    // o congelamento total pelo das outras células que ele tem. Numa única
+    // operação (pipeline), para duas devoluções simultâneas não se perderem.
+    const doc = await ItemModel.findOne({ slug, curatedFields: 'extra' })
+      .select('_id')
+      .lean();
+    if (doc) {
+      const cell = (key: string) => ({ $concat: ['extra.', key] });
+      await ItemModel.updateOne(
+        { _id: doc._id, curatedFields: 'extra' },
+        [
+          {
+            $set: {
+              curatedFields: {
+                $setUnion: [
+                  {
+                    $filter: {
+                      input: { $ifNull: ['$curatedFields', []] },
+                      cond: { $ne: ['$$this', 'extra'] },
+                    },
+                  },
+                  {
+                    $filter: {
+                      input: {
+                        $map: {
+                          input: {
+                            $objectToArray: {
+                              $ifNull: [{ $ifNull: ['$extra', {}] }, {}],
+                            },
+                          },
+                          in: cell('$$this.k'),
+                        },
+                      },
+                      cond: { $ne: ['$$this', field] },
+                    },
+                  },
+                ],
+              },
+            },
+          },
+        ],
+        { updatePipeline: true }
+      );
+    }
+  }
   return releaseToForum(ItemModel, { slug }, field);
 }
 

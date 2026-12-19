@@ -445,8 +445,8 @@ const ItemEditor = ({
                   def={column.def}
                   value={String(ownExtra(draft.extra, column.key) ?? '')}
                   error={err(`x:${column.key}`)}
-                  curated={ed.isCurated('extra')}
-                  onRelease={() => void ed.release('extra')}
+                  curated={ed.isCurated(`extra.${column.key}`)}
+                  onRelease={() => void ed.release(`extra.${column.key}`)}
                   onChange={(next) =>
                     patch({ extra: { ...draft.extra, [column.key]: next } })
                   }

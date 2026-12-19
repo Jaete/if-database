@@ -5,15 +5,19 @@ import type { IItemSource, IItemWeapon, ItemSlot } from '../db/items/item.d';
 import ItemModel from '../db/items/items';
 import ItemEffectModel from '../db/itemEffects/itemEffects';
 import ItemCategoryModel from '../db/itemCategories/itemCategories';
+import { fingerprintOf } from './itemImportFingerprint';
 import { fetchTopicHtml, parseTopicUrl } from './forumSheet.service';
 import { FIELD_LABELS, describeValue } from '../lib/itemFormat';
 import {
   columnsReportOf,
   extraOf,
   hasImageRole,
+  mergeExtra,
   planCategoryColumns,
+  resolveColumnPlans,
   type ICategoryColumnsReport,
   type IPlannedColumns,
+  type IStoredCategory,
 } from '../lib/itemImportColumns';
 import {
   assignUniqueSlugs,
@@ -46,13 +50,54 @@ import { mergeProperties } from './itemMirror';
 export const FORUM_ORIGIN = 'https://isekaifantasy.forumbrasil.net';
 const FIXTURES = path.join(process.cwd(), '__tests__', 'fixtures', 'items');
 
-export const SHOPS = [
-  { id: 't17', slug: 't17-loja-de-armas', title: 'Loja de Armas' },
-  { id: 't18', slug: 't18-loja-de-armaduras', title: 'Armaduras' },
-  { id: 't20', slug: 't20-loja-de-itens', title: 'Itens' },
-  { id: 't24', slug: 't24-lojas-diversas', title: 'Lojas Diversas' },
-  { id: 't53', slug: 't53-livraria', title: 'Livraria' },
-] as const;
+export type ShopFormat = 'v2' | 'legacy';
+
+interface IShopDef {
+  id: string;
+  slug: string;
+  title: string;
+  format: ShopFormat;
+  /** Motivo da pausa: a loja não entra na importação sem `allowPaused`. */
+  paused?: string;
+}
+
+export const SHOPS: readonly IShopDef[] = [
+  {
+    id: 't17',
+    slug: 't17-loja-de-armas',
+    title: 'Loja de Armas',
+    format: 'v2',
+  },
+  {
+    id: 't18',
+    slug: 't18-loja-de-armaduras',
+    title: 'Armaduras',
+    format: 'v2',
+    paused: 'Em obras no fórum (links provisórios)',
+  },
+  { id: 't20', slug: 't20-loja-de-itens', title: 'Itens', format: 'legacy' },
+  {
+    id: 't24',
+    slug: 't24-lojas-diversas',
+    title: 'Lojas Diversas',
+    format: 'legacy',
+  },
+  { id: 't53', slug: 't53-livraria', title: 'Livraria', format: 'legacy' },
+];
+
+/** Lojas que a importação conhece, com formato e pausa (para as telas). */
+export const importableShops = (): {
+  id: string;
+  title: string;
+  format: ShopFormat;
+  paused?: string;
+}[] =>
+  SHOPS.map(({ id, title, format, paused }) => ({
+    id,
+    title,
+    format,
+    ...(paused ? { paused } : {}),
+  }));
 export const EFFECTS_SLUG = 't280-refinamento-e-efeitos-de-equipamentos';
 
 // ─── Leitura das fontes ────────────────────────────────────────────────────
@@ -161,14 +206,20 @@ export interface IItemSources {
 /**
  * Lê o fórum ao vivo (ou as fixtures) e interpreta tudo; não toca no banco.
  *
- * - `shops`: só estas lojas (ids `t17`...). Sem ele, todas, mais os itens do
+ * - `shops`: só estas lojas (ids `t17`...). Sem ele, todas as não pausadas
+ *   (com `allowPaused`, as pausadas também), mais os itens do
  *   app; com ele, só as lojas pedidas (o resto do catálogo fica de fora do
  *   plano e, portanto, intocado).
  * - `fixturesDir`: pasta com as páginas salvas (`<slug>.html`); com ela, `offline`
  *   fica ligado. O t280 que faltar na pasta vem das fixtures padrão.
  */
 export async function loadItemSources(
-  options: { offline?: boolean; shops?: string[]; fixturesDir?: string } = {}
+  options: {
+    offline?: boolean;
+    shops?: string[];
+    fixturesDir?: string;
+    allowPaused?: boolean;
+  } = {}
 ): Promise<IItemSources> {
   const dir = options.fixturesDir;
   const offline = options.offline ?? dir !== undefined;
@@ -178,20 +229,34 @@ export async function loadItemSources(
   );
   if (unknown.length)
     throw new Error(`Loja desconhecida: ${unknown.join(', ')}.`);
-  const selected = wanted ? SHOPS.filter((s) => wanted.includes(s.id)) : SHOPS;
+  const paused = SHOPS.filter((s) => s.paused && wanted?.includes(s.id));
+  if (paused.length && !options.allowPaused) {
+    throw new Error(
+      `Loja pausada: ${paused.map((s) => `${s.id} (${s.paused})`).join(', ')}.`
+    );
+  }
+  const selected = wanted
+    ? SHOPS.filter((s) => wanted.includes(s.id))
+    : SHOPS.filter((s) => options.allowPaused || !s.paused);
   if (selected.length === 0) throw new Error('Nenhuma loja selecionada.');
   const shops: IShopResult[] = [];
   const warnings: IItemWarning[] = [];
 
-  for (const shop of selected) {
-    const html = await load(shop.slug, offline, dir);
+  // Leitura em paralelo; `Promise.all` mantém a ordem e a primeira falha.
+  const pages = await Promise.all(
+    selected.map((shop) => load(shop.slug, offline, dir))
+  );
+
+  for (const [index, shop] of selected.entries()) {
+    const html = pages[index];
     const result = parseShopTopic(html, `${FORUM_ORIGIN}/${shop.slug}`);
     // Categorias ignoradas (Caneleiras, por ora) não entram, nem os itens.
     const ignored = new Set(
       result.categories.filter((c) => c.ignored).map((c) => c.slug)
     );
     shops.push({
-      ...shop,
+      id: shop.id,
+      title: shop.title,
       categories: result.categories.filter((c) => !c.ignored),
       items: result.items.filter((i) => !ignored.has(i.categorySlug)),
     });
@@ -245,6 +310,9 @@ interface IIncoming {
   managed: Doc;
   // Só na criação (o fórum nunca define: ícone, curadoria...).
   initial: Doc;
+  // Item do formato novo: as chaves do `extra` que o fórum produz. O `extra` é
+  // mesclado chave a chave (ver `mergeExtra`), não substituído.
+  extraMerge?: { keys: string[]; invalid: string[] };
 }
 
 export const categoryKeyOf = (topic: string, slug: string): string =>
@@ -323,16 +391,16 @@ function categoryIncoming(
         category.slots ?? defaultSlots(category.kind, category.twoHanded),
       twoHanded: category.twoHanded,
       columns: category.headers,
+      // Fase 2: `columnDefs` é gerido SÓ na categoria do formato novo e já
+      // mesclado (`resolveColumnPlans`): ids salvos preservados, ou as salvas
+      // intactas se a staff as editou. Assim o plano grava quando `columnDefs`
+      // não está curado e o protege quando está. A legada não o tem.
+      ...(columns && columns.defs.length ? { columnDefs: columns.defs } : {}),
       notes: category.notes,
       source: sourceOf(origin, category.topic, null, key),
       offShop: false,
     },
-    // `columnDefs` não é gerido: o plano só o grava na categoria nova (ou sem
-    // colunas salvas) e nunca o sobrescreve (`backfill` em `planSync`).
-    initial: {
-      curatedFields: [],
-      ...(columns && columns.defs.length ? { columnDefs: columns.defs } : {}),
-    },
+    initial: { curatedFields: [] },
   };
 }
 
@@ -421,6 +489,9 @@ function itemIncoming(
       icon: hasImageRole(columns) ? (item.images?.[0] ?? null) : null,
       curatedFields: [],
     },
+    ...(built
+      ? { extraMerge: { keys: built.keys, invalid: built.invalid } }
+      : {}),
   };
 }
 
@@ -598,8 +669,6 @@ async function planSync(
     uniqueSlugs?: boolean;
     // Só o que está no escopo carregado pode virar `offShop` ou ser adotado.
     inScope?: (doc: IExisting) => boolean;
-    // Campos de `initial` que um documento existente recebe se ainda não os tem.
-    backfill?: string[];
     sheetFields?: string[];
   } = {}
 ): Promise<IPlan> {
@@ -732,22 +801,30 @@ async function planSync(
     const changes: IImportChange[] = [];
     let blocked = 0;
     for (const [field, value] of Object.entries(managed)) {
+      if (field === 'extra' && entry.extraMerge) {
+        const merged = mergeExtra(
+          doc.extra,
+          value as Record<string, unknown>,
+          entry.extraMerge,
+          curated
+        );
+        blocked += merged.blocked ? 1 : 0;
+        if (stable(doc.extra ?? {}) !== stable(merged.extra)) {
+          set.extra = merged.extra;
+          const change = changeOf('extra', doc.extra, merged.extra, false);
+          if (change) changes.push(change);
+        } else if (merged.blocked) {
+          const change = changeOf('extra', doc.extra, value, true);
+          if (change) changes.push(change);
+        }
+        continue;
+      }
       if (stable(doc[field]) === stable(value)) continue;
       const isBlocked = curated.has(field);
       if (isBlocked) blocked += 1;
       else set[field] = value;
       const change = changeOf(field, doc[field], value, isBlocked);
       if (change) changes.push(change);
-    }
-    for (const field of options.backfill ?? []) {
-      const have = doc[field];
-      const missing =
-        have === undefined ||
-        have === null ||
-        (Array.isArray(have) && have.length === 0);
-      if (missing && entry.initial[field] !== undefined) {
-        set[field] = entry.initial[field];
-      }
     }
     counts.blockedFields += blocked;
     const detail = (status: ImportStatus): IImportDetail => ({
@@ -858,6 +935,17 @@ export interface IBlockedShop {
   reason: string;
 }
 
+export interface IShopReport {
+  id: string;
+  title: string;
+  format: ShopFormat;
+  /** Itens lidos agora / itens da loja no banco (forum, fora de offShop). */
+  loaded: number;
+  had: number;
+  blocked: boolean;
+  paused?: string;
+}
+
 /** Perder mais da metade dos itens da loja de uma vez é leitura quebrada. */
 export const MAX_SHOP_LOSS = 0.5;
 
@@ -873,6 +961,8 @@ export interface IImportReport {
   sheetImpact: ISheetImpact[];
   /** Lojas que não foram aplicadas (nem o `offShop` delas). */
   blockedShops: IBlockedShop[];
+  /** Uma linha por loja carregada, para as telas. */
+  shops: IShopReport[];
   /** Células que a coluna recusou (item continua, sem o valor). */
   cellWarnings: string[];
   /** Algo gravado ou marcado: false na segunda execução sem mudança no fórum. */
@@ -883,8 +973,9 @@ export interface IImportReport {
 async function blockedShopsOf(
   sources: IItemSources,
   items: Model<Doc>
-): Promise<IBlockedShop[]> {
+): Promise<{ blocked: IBlockedShop[]; shops: IShopReport[] }> {
   const blocked: IBlockedShop[] = [];
+  const stats: IShopReport[] = [];
   for (const shop of sources.shops) {
     const loaded = sources.items.filter((i) => i.topic === shop.id).length;
     const had = await items.countDocuments({
@@ -900,8 +991,18 @@ async function blockedShopsOf(
     if (reason) {
       blocked.push({ id: shop.id, title: shop.title, loaded, had, reason });
     }
+    const def = SHOPS.find((s) => s.id === shop.id);
+    stats.push({
+      id: shop.id,
+      title: shop.title,
+      format: def?.format ?? 'legacy',
+      loaded,
+      had,
+      blocked: reason !== '',
+      ...(def?.paused ? { paused: def.paused } : {}),
+    });
   }
-  return blocked;
+  return { blocked, shops: stats };
 }
 
 /**
@@ -912,14 +1013,36 @@ async function blockedShopsOf(
  * não vira `offShop`. Loja que leu 0 itens ou perdeu mais da metade não é
  * aplicada (nem seu `offShop`): fica em `blockedShops`.
  */
+/**
+ * O plano de agora difere do que a staff aprovou: nada foi gravado. Leva o
+ * relatório do plano novo.
+ */
+export class PlanChangedError extends Error {
+  constructor(public report: IImportReport) {
+    super('plan-changed');
+  }
+}
+
 export async function importItems(
   sources: IItemSources,
-  options: { apply?: boolean; models?: IItemModels } = {}
+  options: {
+    apply?: boolean;
+    models?: IItemModels;
+    /**
+     * Só com `apply`: impressão digital do plano aprovado. O plano é refeito
+     * nesta mesma passada e, se a impressão digital diferir, lança
+     * `PlanChangedError` antes de gravar qualquer coisa.
+     */
+    expectedFingerprint?: string;
+  } = {}
 ): Promise<IImportReport> {
   const apply = options.apply ?? false;
   const models = options.models ?? defaultModels();
 
-  const blockedShops = await blockedShopsOf(sources, models.items);
+  const { blocked: blockedShops, shops: shopStats } = await blockedShopsOf(
+    sources,
+    models.items
+  );
   const blockedIds = new Set(blockedShops.map((b) => b.id));
   const topics = sources.scope ? new Set(sources.scope.topics) : null;
   const inScope = (doc: IExisting) => {
@@ -929,14 +1052,31 @@ export async function importItems(
   const categories = sources.categories.filter((c) => !blockedIds.has(c.topic));
   const sourceItems = sources.items.filter((i) => !blockedIds.has(i.topic));
 
-  const columnPlans = planCategoryColumns(categories, sourceItems);
+  // As categorias existentes, lidas ANTES de planejar: as colunas salvas, os
+  // cabeçalhos da importação anterior e a curadoria decidem o que o plano faz.
+  const stored = new Map<string, IStoredCategory>();
+  for (const doc of (await models.categories
+    .find()
+    .select('source.key columnDefs columns curatedFields')
+    .lean()) as unknown as (IExisting & IStoredCategory)[]) {
+    if (!doc.source?.key) continue;
+    stored.set(doc.source.key, {
+      columnDefs: Array.isArray(doc.columnDefs) ? doc.columnDefs : undefined,
+      columns: Array.isArray(doc.columns) ? doc.columns : [],
+      curatedFields: doc.curatedFields ?? [],
+    });
+  }
+  const columnPlans = resolveColumnPlans(
+    planCategoryColumns(categories, sourceItems),
+    stored
+  );
   const categoryPlan = await planSync(
     'Categorias',
     models.categories,
     categories.map((c) =>
       categoryIncoming(c, columnPlans.get(categoryKeyOf(c.topic, c.slug)))
     ),
-    { inScope, backfill: ['columnDefs'] }
+    { inScope }
   );
   const categoryByKey = new Map(
     categories.map((c) => [categoryKeyOf(c.topic, c.slug), c])
@@ -968,28 +1108,36 @@ export async function importItems(
     sheetFields: SHEET_FIELDS,
   });
 
-  // As colunas salvas de cada categoria existente, lidas ANTES de gravar: elas
-  // decidem o que o plano faz (e o relatório diz).
-  const stored = new Map<string, unknown>();
-  for (const doc of (await models.categories
-    .find()
-    .select('source.key columnDefs')
-    .lean()) as unknown as IExisting[]) {
-    if (
-      doc.source?.key &&
-      Array.isArray(doc.columnDefs) &&
-      doc.columnDefs.length
-    ) {
-      stored.set(doc.source.key, doc.columnDefs);
-    }
-  }
-  const createdKeys = new Set(
-    categoryPlan.report.details
-      .filter((d) => d.status === 'created')
-      .map((d) => d.key)
+  const columns = [...columnPlans.values()].map((plan) =>
+    columnsReportOf(plan)
   );
 
+  const reports = [categoryPlan.report, effectPlan.report, itemPlan.report];
+  const report: IImportReport = {
+    apply,
+    categories: categoryPlan.report,
+    effects: effectPlan.report,
+    items: itemPlan.report,
+    droppedEffects: dropped.map((e) => `${e.id} (${e.section})`),
+    columns,
+    sheetImpact: itemPlan.sheetImpact,
+    blockedShops,
+    shops: shopStats,
+    cellWarnings: itemEntries.flatMap((entry) =>
+      (entry.managed.warnings as { type: string; message: string }[])
+        .filter((w) => w.type === 'cell-invalid')
+        .map((w) => w.message)
+    ),
+    changed: reports.some((r) => r.created + r.updated + r.offShop > 0),
+  };
+
   if (apply) {
+    if (
+      options.expectedFingerprint !== undefined &&
+      fingerprintOf({ ...report, apply: false }) !== options.expectedFingerprint
+    ) {
+      throw new PlanChangedError({ ...report, apply: false });
+    }
     const writes: [Model<Doc>, IPlan][] = [
       [models.categories, categoryPlan],
       [models.effects, effectPlan],
@@ -999,36 +1147,5 @@ export async function importItems(
       if (plan.ops.length) await model.bulkWrite(plan.ops, { ordered: true });
     }
   }
-
-  const columns = [...columnPlans.values()].map((plan) => {
-    const saved = stored.get(plan.key);
-    const action = createdKeys.has(plan.key)
-      ? 'create'
-      : saved
-        ? 'kept'
-        : 'write';
-    return columnsReportOf(
-      plan,
-      action,
-      action === 'kept' && stable(saved) !== stable(plan.defs)
-    );
-  });
-
-  const reports = [categoryPlan.report, effectPlan.report, itemPlan.report];
-  return {
-    apply,
-    categories: categoryPlan.report,
-    effects: effectPlan.report,
-    items: itemPlan.report,
-    droppedEffects: dropped.map((e) => `${e.id} (${e.section})`),
-    columns,
-    sheetImpact: itemPlan.sheetImpact,
-    blockedShops,
-    cellWarnings: itemEntries.flatMap((entry) =>
-      (entry.managed.warnings as { type: string; message: string }[])
-        .filter((w) => w.type === 'cell-invalid')
-        .map((w) => w.message)
-    ),
-    changed: reports.some((r) => r.created + r.updated + r.offShop > 0),
-  };
+  return report;
 }

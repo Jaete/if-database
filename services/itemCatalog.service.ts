@@ -164,6 +164,13 @@ function onlyChanged(current: Raw, next: Raw): Raw {
   );
 }
 
+/** `extra.<id>` de cada célula que difere entre o `extra` gravado e o novo. */
+function changedCells(current: Raw, next: Raw): string[] {
+  return [...new Set([...Object.keys(current), ...Object.keys(next)])]
+    .filter((key) => !same(current[key], next[key]))
+    .map((key) => `extra.${key}`);
+}
+
 // ─── Itens ─────────────────────────────────────────────────────────────────
 
 /** Apaga as imagens enviadas que nenhum documento mais usa (após gravar). */
@@ -341,7 +348,12 @@ export async function updateItemFromInput(slug: string, rawBody: Raw) {
 
   const changes = onlyChanged(current as unknown as Raw, clean);
   if (!Object.keys(changes).length) return current;
-  const updated = await updateItem(slug, changes as Partial<IItemDoc>);
+  // `extra` is curated cell by cell: only the keys that actually changed.
+  const cells =
+    'extra' in changes
+      ? changedCells((current.extra ?? {}) as Raw, (changes.extra ?? {}) as Raw)
+      : undefined;
+  const updated = await updateItem(slug, changes as Partial<IItemDoc>, cells);
   // O ícone trocado ou removido apaga o arquivo antigo, se mais nada o usa.
   if ('icon' in changes) await dropImages([current.icon]);
   return updated;

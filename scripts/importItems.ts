@@ -34,6 +34,7 @@ import {
  *   npx tsx ./scripts/importItems.ts --only t17            # só uma loja (ao vivo)
  *   npx tsx ./scripts/importItems.ts --only t17 --from-fixture __tests__/fixtures/items/v2
  *   npx tsx ./scripts/importItems.ts --from-fixture <arquivo.html>   # uma loja só
+ *   npx tsx ./scripts/importItems.ts --only t18 --include-paused  # loja pausada
  *   npx tsx ./scripts/importItems.ts --apply               # grava
  *
  * `--only` aceita vários ids separados por vírgula (`t17,t18`). Com ele a
@@ -355,8 +356,8 @@ function sourceOptions(): { fixturesDir?: string; shops?: string[] } {
     return { fixturesDir: path.dirname(target), shops: [shop.id] };
   }
   // Pasta: sem `--only`, as lojas que têm página nela.
-  const present = SHOPS.filter((s) =>
-    fs.existsSync(path.join(target, `${s.slug}.html`))
+  const present = SHOPS.filter(
+    (s) => !s.paused && fs.existsSync(path.join(target, `${s.slug}.html`))
   ).map((s) => s.id);
   const shops = only ?? present;
   if (shops.length === 0)
@@ -453,7 +454,11 @@ async function main() {
     );
   }
 
-  const sources = await loadItemSources({ offline, ...sourceOptions() });
+  const sources = await loadItemSources({
+    offline,
+    ...sourceOptions(),
+    allowPaused: process.argv.includes('--include-paused'),
+  });
   const { shops, effects, warnings } = sources;
 
   for (const shop of shops) {
@@ -493,7 +498,10 @@ async function main() {
     console.log('\nColunas inferidas por categoria (formato novo)');
     for (const plan of plans.values()) {
       console.log(
-        formatColumnsPreview(columnsReportOf(plan, 'plan')).join('\n')
+        formatColumnsPreview(
+          columnsReportOf(plan),
+          'colunas inferidas (banco não consultado)'
+        ).join('\n')
       );
     }
     console.log('\nNada gravado (sem banco configurado).');

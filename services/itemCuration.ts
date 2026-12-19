@@ -24,12 +24,21 @@ interface ICuratable extends Document {
  * pontilhados (`weapon.damage`) viram o primeiro segmento, que é a unidade que
  * a reimportação compara; operadores (`$set`) são ignorados.
  */
-export function curatedFields(changes: Record<string, unknown>): string[] {
+export function curatedFields(
+  changes: Record<string, unknown>,
+  explicit?: readonly string[]
+): string[] {
   const fields = new Set<string>();
   for (const key of Object.keys(changes)) {
     if (key.startsWith('$')) continue;
     const top = key.split('.')[0];
     if (top && !NOT_CURATABLE.has(top)) fields.add(top);
+  }
+  if (explicit) {
+    // `extra` is curated cell by cell (`extra.<id>`): the explicit entries
+    // replace the whole-field `extra` that `changes` would otherwise give.
+    fields.delete('extra');
+    for (const field of explicit) fields.add(field);
   }
   return [...fields];
 }
@@ -37,11 +46,12 @@ export function curatedFields(changes: Record<string, unknown>): string[] {
 /** `curatedFields` depois de aplicar `changes` a um registro. */
 export function withCuration(
   doc: Pick<ICuratable, 'source' | 'curatedFields'>,
-  changes: Record<string, unknown>
+  changes: Record<string, unknown>,
+  explicit?: readonly string[]
 ): string[] {
   const current = new Set(doc.curatedFields ?? []);
   if (doc.source?.source === 'forum') {
-    for (const field of curatedFields(changes)) current.add(field);
+    for (const field of curatedFields(changes, explicit)) current.add(field);
   }
   return [...current];
 }
@@ -74,10 +84,11 @@ export function stripProtected<T extends Record<string, unknown>>(
 export async function updateCurated<T extends ICuratable>(
   model: Model<T>,
   filter: Record<string, unknown>,
-  changes: Record<string, unknown>
+  changes: Record<string, unknown>,
+  explicit?: string[]
 ): Promise<HydratedDocument<T> | null> {
   const options = { returnDocument: 'after', runValidators: true } as const;
-  const fields = curatedFields(changes);
+  const fields = curatedFields(changes, explicit);
   if (fields.length) {
     const forum = await model.findOneAndUpdate(
       { ...filter, 'source.source': 'forum' },
@@ -91,7 +102,9 @@ export async function updateCurated<T extends ICuratable>(
 
 /**
  * "Devolve ao fórum": tira `field` de `curatedFields`, e a próxima importação
- * volta a atualizá-lo. Aceita caminho pontilhado (vale o primeiro segmento).
+ * volta a atualizá-lo. Caminho pontilhado vale o primeiro segmento
+ * (`weapon.range` → `weapon`), menos `extra.<id>`, que é uma entrada própria
+ * (a célula do item).
  */
 export async function releaseToForum<T extends ICuratable>(
   model: Model<T>,
@@ -100,7 +113,11 @@ export async function releaseToForum<T extends ICuratable>(
 ): Promise<HydratedDocument<T> | null> {
   return model.findOneAndUpdate(
     filter,
-    { $pull: { curatedFields: field.split('.')[0] } },
+    {
+      $pull: {
+        curatedFields: field.startsWith('extra.') ? field : field.split('.')[0],
+      },
+    },
     { returnDocument: 'after' }
   );
 }

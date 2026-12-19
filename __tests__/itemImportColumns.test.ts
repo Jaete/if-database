@@ -7,13 +7,17 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { cleanColumnDefs } from '../lib/itemColumns';
+import { cleanColumnDefs, type IColumnDef } from '../lib/itemColumns';
+import { curatedFields } from '../services/itemCuration';
 import {
   columnsReportOf,
   extraOf,
   formatColumnsPreview,
   hasImageRole,
+  mergeColumnDefs,
+  mergeExtra,
   planCategoryColumns,
+  resolveColumnPlans,
 } from '../lib/itemImportColumns';
 import { customColumnsOf, extraColumnsOf } from '../lib/itemCatalog';
 import {
@@ -215,13 +219,23 @@ test('prévia legível: nome, itens, ação e as colunas com papel/tipo/opções
   assert.match(text, /Quantidade \[quantidade\] → papel packSize · number/);
   assert.match(text, /unidade unidades/);
   const kept = formatColumnsPreview(
-    columnsReportOf(plan('espadas'), 'kept', true)
+    columnsReportOf(plan('espadas'), 'kept', {
+      added: ['Raridade'],
+      missing: [{ id: 'x', label: 'X', forumHeader: 'Xis' }],
+      typeMismatch: [
+        { id: 'y', label: 'Y', stored: 'text', inferred: 'number' },
+      ],
+    })
   ).join('\n');
   assert.match(kept, /NÃO sobrescreve/);
-  assert.match(kept, /diferem/);
+  assert.match(kept, /"Raridade": nova no fórum, não adicionada/);
+  assert.match(kept, /"Xis" sumiu do fórum/);
+  assert.match(kept, /salva como text, o fórum indica number/);
   const select = formatColumnsPreview(
-    columnsReportOf(plan('espadas'), 'plan')
+    columnsReportOf(plan('espadas'), 'create'),
+    'colunas inferidas (banco não consultado)'
   ).join('\n');
+  assert.match(select, /banco não consultado/);
   assert.match(select, /opções: Exótica, Marcial, Simples/);
 });
 
@@ -267,6 +281,265 @@ test('catálogo: cabeçalhos do formato novo não viram coluna extra; no legado 
     columns: ['Tier', 'Nome', 'Custo', 'Alcance'],
   }).map((c) => c.key);
   assert.deepEqual(legacy, ['nome', 'alcance']);
+});
+
+// ─── Fase 2: mesclagem com as colunas salvas ───────────────────────────────
+
+const inferred = (slug: string): IColumnDef[] => plan(slug).inferred;
+const headersOf = (slug: string) => plan(slug).headers;
+const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+
+const mergeOf = (
+  slug: string,
+  stored: IColumnDef[] | undefined,
+  curated: boolean,
+  previousHeaders: string[] = headersOf(slug)
+) =>
+  mergeColumnDefs({
+    inferred: inferred(slug),
+    stored,
+    curated,
+    previousHeaders,
+    headers: headersOf(slug),
+  });
+
+test('mescla: sem colunas salvas usa as inferidas (write)', () => {
+  const r = mergeOf('espadas', undefined, false);
+  assert.equal(r.action, 'write');
+  assert.deepEqual(r.defs, inferred('espadas'));
+  assert.deepEqual(r.diff, { added: [], missing: [], typeMismatch: [] });
+});
+
+test('mescla: salvas iguais às inferidas, não curadas: unchanged', () => {
+  const r = mergeOf('espadas', clone(inferred('espadas')), false);
+  assert.equal(r.action, 'unchanged');
+  assert.deepEqual(r.defs, inferred('espadas'));
+});
+
+test('mescla: não curadas preservam os ids salvos, casando pelo cabeçalho do fórum', () => {
+  const stored = clone(inferred('espadas')).map((d) =>
+    d.id === 'categoria' ? { ...d, id: 'classeArma', label: 'Classe' } : d
+  );
+  const r = mergeOf('espadas', stored, false);
+  assert.equal(r.action, 'update');
+  const ids = r.defs.map((d) => d.id);
+  assert.ok(ids.includes('classeArma'));
+  assert.ok(!ids.includes('categoria'));
+  // O rótulo volta ao inferido (as colunas importadas seguem o fórum).
+  assert.equal(r.defs.find((d) => d.id === 'classeArma')?.label, 'Categoria');
+  assert.deepEqual(r.diff.renamedIds, [
+    { from: 'categoria', to: 'classeArma' },
+  ]);
+  assert.equal(r.idOf.get('categoria'), 'classeArma');
+});
+
+test('mescla: casa por rótulo e, para coluna com papel, pelo papel', () => {
+  const stored = clone(inferred('espadas')).map((d) => {
+    const copy = { ...d };
+    delete copy.forumHeader;
+    if (d.id === 'categoria') return { ...copy, id: 'porRotulo' };
+    if (d.role === 'damage') return { ...copy, id: 'porPapel', label: 'Dano!' };
+    return copy;
+  });
+  const r = mergeOf('espadas', stored, false);
+  const ids = r.defs.map((d) => d.id);
+  assert.ok(ids.includes('porRotulo'));
+  assert.ok(ids.includes('porPapel'));
+  assert.equal(r.defs.find((d) => d.id === 'porPapel')?.role, 'damage');
+});
+
+test('mescla: coluna nova no fórum ganha id novo e único', () => {
+  const base = clone(inferred('espadas'));
+  const dropped = base.find((d) => d.id === 'disponibilidade');
+  assert.ok(dropped);
+  // A salva não conhece "Disponibilidade" e já usa o id dela em outra coluna.
+  const stored = base
+    .filter((d) => d.id !== 'disponibilidade')
+    .map((d) => (d.id === 'categoria' ? { ...d, id: 'disponibilidade' } : d));
+  const r = mergeOf('espadas', stored, false);
+  const ids = r.defs.map((d) => d.id);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.ok(ids.includes('disponibilidade'));
+  assert.ok(ids.includes('disponibilidade2'));
+  assert.equal(
+    r.defs.find((d) => d.id === 'disponibilidade2')?.forumHeader,
+    dropped.forumHeader
+  );
+  assert.ok(cleanColumnDefs(r.defs).ok);
+});
+
+test('mescla: coluna salva que sumiu do fórum sai (e vai para o diff)', () => {
+  const stored = [
+    ...clone(inferred('espadas')),
+    {
+      ...clone(inferred('espadas'))[0],
+      id: 'antiga',
+      label: 'Antiga',
+      role: null,
+      forumHeader: 'Antiga',
+    } as IColumnDef,
+  ];
+  const r = mergeOf('espadas', stored, false);
+  assert.equal(r.action, 'update');
+  assert.ok(!r.defs.some((d) => d.id === 'antiga'));
+  assert.deepEqual(r.diff.missing, [
+    { id: 'antiga', label: 'Antiga', forumHeader: 'Antiga' },
+  ]);
+});
+
+test('mescla: curada fica intacta; added, missing e typeMismatch no diff', () => {
+  const all = clone(inferred('espadas'));
+  // A staff removeu "Disponibilidade", renomeou "Categoria", mudou um tipo e
+  // criou uma coluna no app; "Alcance" some do fórum numa importação futura.
+  const stored = all
+    .filter((d) => d.id !== 'disponibilidade')
+    .map((d) =>
+      d.id === 'categoria'
+        ? { ...d, label: 'Classe (staff)', type: 'text' as const }
+        : d
+    );
+  stored.push({
+    ...all[0],
+    id: 'minha',
+    label: 'Minha',
+    role: null,
+  } as IColumnDef);
+  delete stored[stored.length - 1].forumHeader;
+  const before = clone(stored);
+  // Importação anterior já tinha todas as colunas: "Disponibilidade" foi removida pela staff.
+  const r = mergeOf('espadas', stored, true);
+  assert.equal(r.action, 'kept');
+  assert.deepEqual(r.defs, before);
+  assert.deepEqual(r.diff.added, [], 'removida pela staff não volta nem avisa');
+  assert.deepEqual(r.diff.missing, []);
+  assert.deepEqual(r.diff.typeMismatch, [
+    {
+      id: 'categoria',
+      label: 'Classe (staff)',
+      stored: 'text',
+      inferred: 'select',
+    },
+  ]);
+  // O cabeçalho que não existia antes aparece como adicionado.
+  const withNew = mergeOf(
+    'espadas',
+    stored,
+    true,
+    headersOf('espadas').filter((h) => h !== 'Disponibilidade')
+  );
+  assert.deepEqual(withNew.diff.added, ['Disponibilidade']);
+  // Coluna salva do fórum cujo cabeçalho sumiu.
+  const gone = mergeColumnDefs({
+    inferred: inferred('espadas').filter((d) => d.id !== 'categoria'),
+    stored,
+    curated: true,
+    previousHeaders: headersOf('espadas'),
+    headers: headersOf('espadas').filter((h) => h !== 'Categoria'),
+  });
+  assert.deepEqual(
+    gone.diff.missing.map((m) => m.id),
+    ['categoria']
+  );
+});
+
+test('resolveColumnPlans: ação por categoria e byIndex sobre as colunas efetivas', () => {
+  const stored = new Map<
+    string,
+    import('../lib/itemImportColumns').IStoredCategory
+  >();
+  const saved = clone(inferred('espadas')).map((d) =>
+    d.id === 'categoria' ? { ...d, id: 'classeArma', label: 'Classe' } : d
+  );
+  stored.set('t17:espadas', {
+    columnDefs: saved,
+    columns: headersOf('espadas'),
+    curatedFields: [],
+  });
+  stored.set('t17:arcos', {
+    columnDefs: undefined,
+    columns: [],
+    curatedFields: [],
+  });
+  const resolved = resolveColumnPlans(plans, stored);
+  assert.equal(resolved.get('t17:espadas')?.action, 'update');
+  assert.equal(resolved.get('t17:arcos')?.action, 'write');
+  assert.equal(resolved.get('t17:municoes')?.action, 'create');
+  const espadas = resolved.get('t17:espadas');
+  assert.ok(espadas);
+  assert.ok(espadas.byIndex.some((d) => d?.id === 'classeArma'));
+  assert.ok(!espadas.byIndex.some((d) => d?.id === 'categoria'));
+  // O extra de um item sai com a chave preservada.
+  const sword = t17.items.find((i) => i.categorySlug === 'espadas');
+  assert.ok(sword);
+  assert.ok('classeArma' in extraOf(espadas, sword).extra);
+  // Curada: as salvas valem, e o byIndex só aponta para elas.
+  stored.set('t17:espadas', {
+    columnDefs: saved.filter((d) => d.id !== 'classeArma'),
+    columns: headersOf('espadas'),
+    curatedFields: ['columnDefs'],
+  });
+  const kept = resolveColumnPlans(plans, stored).get('t17:espadas');
+  assert.equal(kept?.action, 'kept');
+  assert.ok(!kept?.byIndex.some((d) => d?.id === 'classeArma'));
+  assert.equal(kept?.defs.length, saved.length - 1);
+});
+
+test('mesclagem do extra: célula curada mantida, chave do app preservada, inválida mantém o atual', () => {
+  const current = { a: 'velho', b: 5, c: 'x', doApp: 'meu', gone: 1 };
+  const forum = { a: 'novo', b: 9 };
+  const produced = { keys: ['a', 'b', 'c', 'd', 'inv'], invalid: ['inv'] };
+  // "c" vazia no fórum apaga; "inv" inválida mantém; "doApp"/"gone" ficam.
+  const r = mergeExtra(
+    { ...current, inv: 'atual' },
+    forum,
+    produced,
+    new Set()
+  );
+  assert.deepEqual(r.extra, {
+    a: 'novo',
+    b: 9,
+    doApp: 'meu',
+    gone: 1,
+    inv: 'atual',
+  });
+  assert.equal(r.blocked, false);
+  // `extra.a` curada: a fica; o resto segue o fórum.
+  const cell = mergeExtra(current, forum, produced, new Set(['extra.a']));
+  assert.equal(cell.extra.a, 'velho');
+  assert.equal(cell.extra.b, 9);
+  assert.equal('c' in cell.extra, false);
+  assert.equal(cell.blocked, true);
+  // `extra` legado congela tudo.
+  const frozen = mergeExtra(current, forum, produced, new Set(['extra']));
+  assert.deepEqual(frozen.extra, current);
+  assert.equal(frozen.blocked, true);
+  // Sem diferença com a curadoria: não conta como bloqueio.
+  const same = mergeExtra(
+    { a: 'novo', b: 9 },
+    forum,
+    produced,
+    new Set(['extra'])
+  );
+  assert.equal(same.blocked, false);
+  assert.equal(
+    mergeExtra(undefined, forum, produced, new Set()).extra.a,
+    'novo'
+  );
+});
+
+test('curatedFields: extra.<id> explícito substitui o extra inteiro', () => {
+  assert.deepEqual(curatedFields({ extra: {}, price: 1 }).sort(), [
+    'extra',
+    'price',
+  ]);
+  assert.deepEqual(
+    curatedFields({ extra: {}, price: 1 }, ['extra.a', 'extra.b']).sort(),
+    ['extra.a', 'extra.b', 'price']
+  );
+  assert.deepEqual(curatedFields({ extra: {} }, []), []);
+  assert.deepEqual(curatedFields({ 'weapon.range': 'x' }, undefined), [
+    'weapon',
+  ]);
 });
 
 if (failed) {
