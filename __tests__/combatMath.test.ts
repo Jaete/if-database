@@ -9,12 +9,13 @@ import {
   computeWeaponLine,
   isOffhandEmpty,
   isProficientWith,
+  resolveGrip,
   sanitizeWeaponOverrides,
   sanitizeAcAdjustments,
   sanitizeAcOverride,
   type AbilityMods,
 } from '../lib/combatMath';
-import { rangeWithRefine } from '../lib/itemFormat';
+import { rangeWithRefine, validTwoHand } from '../lib/itemFormat';
 import {
   EquipmentError,
   type IItemSnapshot,
@@ -645,6 +646,55 @@ test('versátil: uma e duas mãos; duas com a secundária ocupada avisa', () => 
   );
 });
 
+const steelLong = (over: Partial<IItemSnapshot> = {}) => {
+  const w = weapon(
+    'Espada Longa de Aço',
+    'Espadas',
+    { die: 8, abilities: ['str'], bonus: 1 },
+    { properties: ['Versátil'], ...over }
+  );
+  w.weapon!.twoHand = dmg({ die: 10, abilities: ['str'], bonus: 0 });
+  return w;
+};
+
+test('twoHand próprio: 1 mão 1d8+4, 2 mãos 1d10+3, acerto da forma ativa', () => {
+  const w = copy(steelLong());
+  const one = line(w, { str: 3 }, { grip: 'one' });
+  assert.equal(one.damage.expression, '1d8+4');
+  assert.equal(one.versatile?.twoHand.expression, '1d10+3');
+  const oneHit = one.attack.parts.find((p) => p.label === 'Bônus da arma');
+  assert.equal(oneHit?.value, 1);
+  const two = line(w, { str: 3 }, { grip: 'two' });
+  assert.equal(two.damage.expression, '1d10+3');
+  assert.equal(two.grip, 'two');
+  assert.equal(
+    two.attack.parts.find((p) => p.label === 'Bônus da arma'),
+    undefined
+  );
+  assert.equal(two.attack.total, one.attack.total - 1);
+});
+
+test('twoHand com a secundária ocupada bloqueia e volta para 1 mão', () => {
+  const r = line(
+    copy(steelLong()),
+    { str: 3 },
+    { grip: 'two', offhandEmpty: false }
+  );
+  assert.equal(r.grip, 'one');
+  assert.equal(r.damage.expression, '1d8+4');
+  assert.ok(r.warnings.some((w) => w.type === 'two-hand-blocked'));
+});
+
+test('twoHand sem a propriedade Versátil não é versátil', () => {
+  const r = line(
+    copy(steelLong({ properties: [] })),
+    { str: 3 },
+    { grip: 'two' }
+  );
+  assert.equal(r.versatile, null);
+  assert.equal(r.damage.expression, '1d8+4');
+});
+
 test('Acuidade: maior entre FOR e DES, dizendo qual entrou', () => {
   const rapier = weapon(
     'Rapier',
@@ -878,6 +928,60 @@ test('não arma devolve null', () => {
     }),
     null
   );
+});
+
+test('twoHand malformado cai no "Versátil (NdY)" sem "undefined"', () => {
+  const bads: unknown[] = [
+    undefined,
+    null,
+    {},
+    { count: 1 },
+    { die: 10, bonus: 0 },
+    { count: '1', die: 10, bonus: 0 },
+  ];
+  for (const bad of bads) {
+    const w = weapon(
+      'Espada',
+      'Espadas',
+      { die: 8, abilities: ['str'], bonus: 1 },
+      { properties: ['Versátil (1d10)'] }
+    );
+    (w.weapon as { twoHand?: unknown }).twoHand = bad;
+    const r = line(copy(w), { str: 3 }, { grip: 'two' });
+    assert.equal(r.damage.expression, '1d10+4', JSON.stringify(bad));
+    assert.ok(!r.damage.expression.includes('undefined'));
+  }
+});
+
+test('twoHand de dano fixo (die null + fixed) é calculado e validado', () => {
+  const w = weapon(
+    'Fuzil',
+    'Espadas',
+    { die: 8, abilities: ['str'], bonus: 1 },
+    { properties: ['Versátil'] }
+  );
+  w.weapon!.twoHand = dmg({
+    count: 0,
+    die: null,
+    fixed: 12,
+    abilities: ['str'],
+    bonus: 0,
+  });
+  const r = line(copy(w), { str: 3 }, { grip: 'two' });
+  assert.equal(r.grip, 'two');
+  assert.equal(r.damage.expression, '15');
+  assert.ok(validTwoHand(w.weapon!.twoHand));
+  assert.equal(validTwoHand({ count: 0, die: null, bonus: 0 }), null);
+  assert.ok(validTwoHand({ count: 1, die: 10, bonus: 0 }));
+  assert.equal(validTwoHand({}), null);
+});
+
+test('resolveGrip: automático, ocupada, 1 mão escolhida', () => {
+  assert.equal(resolveGrip('auto', true), 'two');
+  assert.equal(resolveGrip('auto', false), 'one');
+  assert.equal(resolveGrip('two', false), 'one');
+  assert.equal(resolveGrip('one', true), 'one');
+  assert.equal(resolveGrip('two', true), 'two');
 });
 
 console.log(`\n${passed} passed`);

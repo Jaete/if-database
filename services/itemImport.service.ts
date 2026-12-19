@@ -350,7 +350,7 @@ const previewRoleText = (
 };
 
 /** O que o item novo terá em cada coluna da categoria (ids das colunas). */
-function previewCells(
+export function previewCells(
   plan: IPlannedColumns,
   managed: Doc,
   extra: Record<string, CellValue>
@@ -382,7 +382,7 @@ export function defaultSlots(
 const RANGE_PROPERTY = /^(?:dist[aâ]ncia|arremesso)\b:?\s*(.+)$/i;
 const RELOAD_PROPERTY = /^recarrega?:\s*(.+)$/i;
 
-function weaponOf(
+export function weaponOf(
   item: IParsedItem,
   category: IItemCategory | undefined
 ): IItemWeapon | null {
@@ -397,6 +397,7 @@ function weaponOf(
     properties.map((p) => p.match(RELOAD_PROPERTY)?.[1]).find(Boolean) ?? null;
   return {
     damage: item.damage,
+    ...(item.twoHandDamage ? { twoHand: item.twoHandDamage } : {}),
     range,
     extraRange: item.extra.alcanceExtra ?? null,
     shots: item.extra.tiros ?? null,
@@ -467,17 +468,26 @@ function itemKeys(items: IParsedItem[]): Map<IParsedItem, string> {
   return keys;
 }
 
-function itemIncoming(
+/**
+ * Pure: the fields the source manages for one parsed item, plus the icon the
+ * item is born with. `plan` is the category's planned columns (new format).
+ * `warnings` are filtered down to the ones that belong to this item.
+ */
+export function itemFieldsOf(
   item: IParsedItem,
-  key: string,
   category: IItemCategory | undefined,
   categoryId: Types.ObjectId,
-  warnings: IItemWarning[],
-  columns?: IPlannedColumns
-): IIncoming {
+  plan: IPlannedColumns | undefined,
+  key = '',
+  warnings: IItemWarning[] = []
+): {
+  managed: Doc;
+  initial: Doc;
+  built: ReturnType<typeof extraOf> | null;
+} {
   const origin = item.source;
   // Formato novo: o `extra` vem das células pelas colunas inferidas.
-  const built = columns && columns.defs.length ? extraOf(columns, item) : null;
+  const built = plan && plan.defs.length ? extraOf(plan, item) : null;
   const bonus =
     item.damage?.bonus || item.armorClass?.bonus
       ? (item.damage?.bonus ?? item.armorClass?.bonus ?? 0)
@@ -491,54 +501,74 @@ function itemIncoming(
     )
     .map((w) => ({ type: w.type, message: w.message }));
 
-  const notes = item.notes;
+  const managed: Doc = {
+    name: item.name,
+    slug: item.slug,
+    kind: item.kind,
+    categoryId,
+    categoryKey: categoryKeyOf(item.topic, item.categorySlug),
+    categoryName: item.category,
+    shop: item.topic,
+    tier: item.tier,
+    tierRaw: item.tierRaw,
+    enhancementBonus: bonus,
+    price: item.price,
+    availability: item.availability,
+    // O que o kit traz vem na coluna "Conteúdo": é a descrição dele.
+    description:
+      item.description ?? (item.kind === 'kit' ? item.contentsText : null),
+    slots: item.slots ?? defaultSlots(item.kind, item.twoHanded),
+    twoHanded: item.twoHanded,
+    properties: built
+      ? mergeProperties(item.properties, category?.properties)
+      : (category?.properties ?? []),
+    weapon: weaponOf(item, category),
+    armor: item.armorClass,
+    target: item.target,
+    extra: built ? built.extra : item.extra,
+    packSize:
+      item.packSize ?? (item.kind === 'ammo' ? packSizeOf(category) : null),
+    effectText: item.effectText,
+    effects: item.effects,
+    notes: item.notes,
+    contents: item.contents,
+    source: sourceOf(origin, item.topic, item.post ?? null, key),
+    offShop: false,
+    flags: item.flags,
+    warnings: own,
+  };
+  // O ícone é do app: a imagem do fórum é o banner da categoria, e a do item
+  // de evento é um link do Discord que expira.
+  // Formato novo (coluna de imagem): o ícone nasce da imagem da linha, só na
+  // criação (a staff pode trocá-lo depois no app).
+  const initial: Doc = {
+    icon: hasImageRole(plan) ? (item.images?.[0] ?? null) : null,
+    curatedFields: [],
+  };
+  return { managed, initial, built };
+}
+
+function itemIncoming(
+  item: IParsedItem,
+  key: string,
+  category: IItemCategory | undefined,
+  categoryId: Types.ObjectId,
+  warnings: IItemWarning[],
+  columns?: IPlannedColumns
+): IIncoming {
+  const { managed, initial, built } = itemFieldsOf(
+    item,
+    category,
+    categoryId,
+    columns,
+    key,
+    warnings
+  );
   const incoming: IIncoming = {
     key,
-    origin,
-    managed: {
-      name: item.name,
-      slug: item.slug,
-      kind: item.kind,
-      categoryId,
-      categoryKey: categoryKeyOf(item.topic, item.categorySlug),
-      categoryName: item.category,
-      shop: item.topic,
-      tier: item.tier,
-      tierRaw: item.tierRaw,
-      enhancementBonus: bonus,
-      price: item.price,
-      availability: item.availability,
-      // O que o kit traz vem na coluna "Conteúdo": é a descrição dele.
-      description:
-        item.description ?? (item.kind === 'kit' ? item.contentsText : null),
-      slots: item.slots ?? defaultSlots(item.kind, item.twoHanded),
-      twoHanded: item.twoHanded,
-      properties: built
-        ? mergeProperties(item.properties, category?.properties)
-        : (category?.properties ?? []),
-      weapon: weaponOf(item, category),
-      armor: item.armorClass,
-      target: item.target,
-      extra: built ? built.extra : item.extra,
-      packSize:
-        item.packSize ?? (item.kind === 'ammo' ? packSizeOf(category) : null),
-      effectText: item.effectText,
-      effects: item.effects,
-      notes,
-      contents: item.contents,
-      source: sourceOf(origin, item.topic, item.post ?? null, key),
-      offShop: false,
-      flags: item.flags,
-      warnings: own,
-    },
-    // O ícone é do app: a imagem do fórum é o banner da categoria, e a do item
-    // de evento é um link do Discord que expira.
-    // Formato novo (coluna de imagem): o ícone nasce da imagem da linha, só na
-    // criação (a staff pode trocá-lo depois no app).
-    initial: {
-      icon: hasImageRole(columns) ? (item.images?.[0] ?? null) : null,
-      curatedFields: [],
-    },
+    origin: item.source,
+    managed,
+    initial,
     ...(built
       ? { extraMerge: { keys: built.keys, invalid: built.invalid } }
       : {}),

@@ -130,6 +130,22 @@ export function prettyFormula(raw: string | null | undefined): string {
   );
 }
 
+/**
+ * A 2ª forma de uma arma Versátil, só se estiver inteira: dados (count/die) ou
+ * dano fixo (die null + fixed), e bônus, todos numéricos. Snapshot malformado
+ * (`{}`, tipos errados) vira null e a conta cai no "Versátil (NdY)".
+ */
+export function validTwoHand(value: unknown): IItemDamage | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const t = value as Record<string, unknown>;
+  const num = (n: unknown): n is number =>
+    typeof n === 'number' && Number.isFinite(n);
+  if (!num(t.count) || !num(t.bonus)) return null;
+  if (num(t.die) && t.die > 0) return value as IItemDamage;
+  if (t.die === null && num(t.fixed)) return value as IItemDamage;
+  return null;
+}
+
 export const damageText = (damage: IItemDamage | null | undefined) =>
   prettyFormula(damage?.raw);
 

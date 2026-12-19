@@ -37,6 +37,7 @@ import {
   armorText,
   damageText,
   effectText,
+  validTwoHand,
 } from './itemFormat';
 
 /**
@@ -904,7 +905,15 @@ const ITEM_FIELDS: Record<string, (v: unknown) => unknown> = {
         .filter(([, value]) => value !== '')
     );
   },
-  weapon: (v) => (v === null ? null : isRecord(v) ? v : fail('Arma inválida.')),
+  weapon: (v) => {
+    if (v === null) return null;
+    if (!isRecord(v)) return fail('Arma inválida.');
+    const t = v.twoHand;
+    if (t !== undefined && t !== null && !validTwoHand(t)) {
+      return fail('Arma inválida.');
+    }
+    return v;
+  },
   armor: (v) =>
     v === null ? null : isRecord(v) ? v : fail('Armadura inválida.'),
   contents: (v) => {

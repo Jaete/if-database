@@ -198,6 +198,8 @@ export interface IParsedItem {
   price: number | null;
   availability: number | null;
   damage: IItemDamage | null;
+  // Dano em duas mãos da arma Versátil (2ª forma do texto); só o parser v2.
+  twoHandDamage?: IItemDamage;
   armorClass: IItemArmorClass | null;
   target: string | null;
   twoHanded: boolean;
@@ -1025,7 +1027,7 @@ const topicOf = (url: string): string => {
   return m ? `t${m[1]}` : 'tópico';
 };
 
-type Field =
+export type Field =
   | 'name'
   | 'tier'
   | 'price'
@@ -1043,7 +1045,7 @@ type Field =
   | { extra: string };
 
 // O campo do importador de cada papel: vem de `ROLE_TABLE` (uma lista só).
-const FIELD_OF_ROLE = Object.fromEntries(
+export const FIELD_OF_ROLE = Object.fromEntries(
   (Object.keys(ROLE_TABLE) as ColumnRole[]).map((role) => {
     const field = ROLE_TABLE[role].field;
     return [role, field === 'icon' ? 'image' : field];
@@ -1228,7 +1230,7 @@ function parseHeadersAndRows(table: string): {
 
 const TOOLTIP = /\[tooltip="([^"]+)"\]([\s\S]*?)\[\/tooltip\]/gi;
 
-function effectsFromCell(text: string): ItemEffect[] {
+export function effectsFromCell(text: string): ItemEffect[] {
   const clean = text.trim();
   if (EMPTY_CELL.test(clean)) return [];
   const refs: ItemEffect[] = [];
@@ -1368,6 +1370,238 @@ export function parseGrip(text: string): IGrip {
   return grip;
 }
 
+/** What `readItemRow` needs to turn one row of cells into an item. */
+export interface IItemRowInput {
+  fields: Field[];
+  /** Column labels, parallel to `fields` (keys for `extra` columns). */
+  headers: string[];
+  cells: string[];
+  /** Image URLs of the row, already filtered. */
+  images: string[];
+  category: IItemCategory;
+  topic: string;
+  starAbilities: ItemAbility[];
+  /** Firearms: no tier column, each row is a rank, in order. */
+  rankByRow: boolean;
+  /** 1-based position of the row among the items read so far (for ranks). */
+  position: number;
+  scope: HeaderScope;
+  /** Name of the item (already read from the name column, non-empty). */
+  name: string;
+}
+
+/**
+ * Reads ONE table row into an item, with the warnings of its cells. The row
+ * checks (empty, no name, too few columns) stay with the caller.
+ */
+export function readItemRow(input: IItemRowInput): {
+  item: IParsedItem;
+  warnings: IItemWarning[];
+} {
+  const {
+    fields: map,
+    headers,
+    cells,
+    images,
+    category,
+    topic,
+    starAbilities,
+    rankByRow,
+    position,
+    scope,
+    name,
+  } = input;
+  const warnings: IItemWarning[] = [];
+  const item: IParsedItem = {
+    name,
+    baseSlug: slugify(name),
+    slug: slugify(name),
+    kind: category.kind,
+    category: category.name,
+    categorySlug: category.slug,
+    topic,
+    source: 'forum',
+    tier: null,
+    tierRaw: null,
+    price: null,
+    availability: null,
+    damage: null,
+    armorClass: null,
+    target: null,
+    twoHanded: category.twoHanded,
+    description: null,
+    contentsText: null,
+    contents: null,
+    extra: {},
+    effectText: null,
+    effects: [],
+    notes: [],
+    imageUrl: images[0] ?? category.banner,
+    flags: [],
+    cells: cells.map((c) => c.trim()),
+    images,
+    properties: [],
+  };
+  if (category.slots) item.slots = category.slots;
+
+  // As duas formas do dano e a empunhadura se combinam depois da linha.
+  const read: {
+    damageForms: IDamageForms | null;
+    damageText: string;
+    grip: IGrip | null;
+  } = { damageForms: null, damageText: '', grip: null };
+
+  if (rankByRow) {
+    const rank = rankFromRow(position);
+    item.tier = rank.tier;
+    item.tierRaw = rank.tierRaw;
+  }
+
+  const ctx = (): Pick<IItemWarning, 'topic' | 'category' | 'item'> => ({
+    topic,
+    category: category.name,
+    item: name,
+  });
+
+  map.forEach((field, col) => {
+    const value = (cells[col] ?? '').trim();
+    if (field === 'name') return;
+    if (typeof field === 'object') {
+      if (!EMPTY_CELL.test(value)) item.extra[field.extra] = value;
+      return;
+    }
+    switch (field) {
+      case 'tier': {
+        const tier = parseTier(value);
+        if (!tier) {
+          warnings.push({
+            ...ctx(),
+            type: 'unknown-tier',
+            message: `${name}: tier "${value}" não reconhecido.`,
+          });
+        } else {
+          item.tier = tier.tier;
+          item.tierRaw = tier.tierRaw;
+        }
+        break;
+      }
+      case 'price':
+        item.price = parsePrice(value);
+        if (item.price === null && !EMPTY_CELL.test(value)) {
+          warnings.push({
+            ...ctx(),
+            type: 'unparsed-price',
+            message: `${name}: preço "${value}" não reconhecido.`,
+          });
+        }
+        break;
+      case 'availability':
+        item.availability = parseAvailability(value);
+        // Formato novo: "Convencional", "Limitada"... não são %; a palavra
+        // fica na coluna própria (`extra`), não se perde.
+        if (
+          scope === 'v2' &&
+          item.availability === null &&
+          !EMPTY_CELL.test(value)
+        ) {
+          item.extra[camelCase(headers[col])] = value;
+        }
+        break;
+      case 'image':
+        break;
+      case 'properties':
+        read.grip = parseGrip(value);
+        break;
+      case 'range':
+        if (!EMPTY_CELL.test(value)) item.range = value;
+        break;
+      case 'packSize': {
+        const size = value.match(/^\d+/);
+        if (size) item.packSize = Number(size[0]);
+        if (!EMPTY_CELL.test(value)) {
+          item.extra[camelCase(headers[col])] = value;
+        }
+        break;
+      }
+      case 'damage':
+        read.damageText = value;
+        read.damageForms = parseDamageForms(value, starAbilities);
+        item.damage = read.damageForms.primary;
+        if (item.damage === null && !EMPTY_CELL.test(value)) {
+          warnings.push({
+            ...ctx(),
+            type: 'unparsed-damage',
+            message: `${name}: dano "${value}" não reconhecido.`,
+          });
+        }
+        if (/\*/.test(value) && starAbilities.length === 0) {
+          warnings.push({
+            ...ctx(),
+            type: 'star-ability',
+            message: `${name}: "*" no dano, mas a descrição de ${category.name} não diz quais atributos.`,
+          });
+        }
+        break;
+      case 'ac':
+        item.armorClass = parseArmorClass(value);
+        if (item.armorClass === null && !EMPTY_CELL.test(value)) {
+          warnings.push({
+            ...ctx(),
+            type: 'unparsed-ac',
+            message: `${name}: CA "${value}" não reconhecida.`,
+          });
+        }
+        break;
+      case 'target':
+        if (!EMPTY_CELL.test(value)) item.target = value;
+        break;
+      case 'contents':
+        if (!EMPTY_CELL.test(value)) item.contentsText = value;
+        break;
+      case 'description':
+        if (!EMPTY_CELL.test(value)) item.description = value;
+        break;
+      case 'effect':
+        if (!EMPTY_CELL.test(value)) {
+          item.effectText = stripBBCode(value.replace(TOOLTIP, '$2'));
+          item.effects = effectsFromCell(value);
+        }
+        break;
+    }
+  });
+
+  const { damageForms, damageText, grip } = read;
+  if (grip) {
+    item.twoHanded = grip.twoHanded;
+    if (grip.slots) item.slots = grip.slots;
+    item.properties = [...grip.properties];
+  }
+  if (damageForms?.alternative && item.damage) {
+    const alt = damageForms.alternative;
+    const dice = diceOfDamage(alt);
+    if (grip?.versatile && damageForms.form === 'slash' && dice) {
+      // O formato que a ficha lê: "Versátil (1d10)".
+      item.properties = (item.properties ?? []).map((p) =>
+        norm(p) === 'versatil' ? `Versátil (${dice})` : p
+      );
+      // A ficha troca o dano conforme a empunhadura.
+      item.twoHandDamage = alt;
+    } else {
+      warnings.push({
+        ...ctx(),
+        type: 'damage-two-forms',
+        message: `${name}: dano com duas formas ("${damageText}"); gravada a primeira (${damageLabel(item.damage)}), o texto original fica no item.`,
+      });
+    }
+  }
+
+  if (topic === 't24' && category.kind === 'misc') {
+    item.kind = SERVICE_NAME.test(norm(name)) ? 'service' : 'gear';
+  }
+
+  return { item, warnings };
+}
+
 function parseTableCategory(
   topic: string,
   segment: ISegment,
@@ -1419,197 +1653,21 @@ function parseTableCategory(
       continue;
     }
 
-    const item: IParsedItem = {
-      name,
-      baseSlug: slugify(name),
-      slug: slugify(name),
-      kind: category.kind,
-      category: category.name,
-      categorySlug: category.slug,
-      topic,
-      source: 'forum',
-      tier: null,
-      tierRaw: null,
-      price: null,
-      availability: null,
-      damage: null,
-      armorClass: null,
-      target: null,
-      twoHanded: category.twoHanded,
-      description: null,
-      contentsText: null,
-      contents: null,
-      extra: {},
-      effectText: null,
-      effects: [],
-      notes: [],
-      imageUrl: rowImages[0] ?? category.banner,
-      flags: [],
-      cells: cells.map((c) => c.trim()),
+    const read = readItemRow({
+      fields: map,
+      headers,
+      cells,
       images: rowImages,
-      properties: [],
-    };
-    if (category.slots) item.slots = category.slots;
-
-    // As duas formas do dano e a empunhadura se combinam depois da linha.
-    const read: {
-      damageForms: IDamageForms | null;
-      damageText: string;
-      grip: IGrip | null;
-    } = { damageForms: null, damageText: '', grip: null };
-
-    if (rankByRow) {
-      const rank = rankFromRow(items.length + 1);
-      item.tier = rank.tier;
-      item.tierRaw = rank.tierRaw;
-    }
-
-    const ctx = (): Pick<IItemWarning, 'topic' | 'category' | 'item'> => ({
+      category,
       topic,
-      category: category.name,
-      item: name,
+      starAbilities,
+      rankByRow,
+      position: items.length + 1,
+      scope,
+      name,
     });
-
-    map.forEach((field, col) => {
-      const value = (cells[col] ?? '').trim();
-      if (field === 'name') return;
-      if (typeof field === 'object') {
-        if (!EMPTY_CELL.test(value)) item.extra[field.extra] = value;
-        return;
-      }
-      switch (field) {
-        case 'tier': {
-          const tier = parseTier(value);
-          if (!tier) {
-            warnings.push({
-              ...ctx(),
-              type: 'unknown-tier',
-              message: `${name}: tier "${value}" não reconhecido.`,
-            });
-          } else {
-            item.tier = tier.tier;
-            item.tierRaw = tier.tierRaw;
-          }
-          break;
-        }
-        case 'price':
-          item.price = parsePrice(value);
-          if (item.price === null && !EMPTY_CELL.test(value)) {
-            warnings.push({
-              ...ctx(),
-              type: 'unparsed-price',
-              message: `${name}: preço "${value}" não reconhecido.`,
-            });
-          }
-          break;
-        case 'availability':
-          item.availability = parseAvailability(value);
-          // Formato novo: "Convencional", "Limitada"... não são %; a palavra
-          // fica na coluna própria (`extra`), não se perde.
-          if (
-            scope === 'v2' &&
-            item.availability === null &&
-            !EMPTY_CELL.test(value)
-          ) {
-            item.extra[camelCase(headers[col])] = value;
-          }
-          break;
-        case 'image':
-          break;
-        case 'properties':
-          read.grip = parseGrip(value);
-          break;
-        case 'range':
-          if (!EMPTY_CELL.test(value)) item.range = value;
-          break;
-        case 'packSize': {
-          const size = value.match(/^\d+/);
-          if (size) item.packSize = Number(size[0]);
-          if (!EMPTY_CELL.test(value)) {
-            item.extra[camelCase(headers[col])] = value;
-          }
-          break;
-        }
-        case 'damage':
-          read.damageText = value;
-          read.damageForms = parseDamageForms(value, starAbilities);
-          item.damage = read.damageForms.primary;
-          if (item.damage === null && !EMPTY_CELL.test(value)) {
-            warnings.push({
-              ...ctx(),
-              type: 'unparsed-damage',
-              message: `${name}: dano "${value}" não reconhecido.`,
-            });
-          }
-          if (/\*/.test(value) && starAbilities.length === 0) {
-            warnings.push({
-              ...ctx(),
-              type: 'star-ability',
-              message: `${name}: "*" no dano, mas a descrição de ${category.name} não diz quais atributos.`,
-            });
-          }
-          break;
-        case 'ac':
-          item.armorClass = parseArmorClass(value);
-          if (item.armorClass === null && !EMPTY_CELL.test(value)) {
-            warnings.push({
-              ...ctx(),
-              type: 'unparsed-ac',
-              message: `${name}: CA "${value}" não reconhecida.`,
-            });
-          }
-          break;
-        case 'target':
-          if (!EMPTY_CELL.test(value)) item.target = value;
-          break;
-        case 'contents':
-          if (!EMPTY_CELL.test(value)) item.contentsText = value;
-          break;
-        case 'description':
-          if (!EMPTY_CELL.test(value)) item.description = value;
-          break;
-        case 'effect':
-          if (!EMPTY_CELL.test(value)) {
-            item.effectText = stripBBCode(value.replace(TOOLTIP, '$2'));
-            item.effects = effectsFromCell(value);
-          }
-          break;
-      }
-    });
-
-    const { damageForms, damageText, grip } = read;
-    if (grip) {
-      item.twoHanded = grip.twoHanded;
-      if (grip.slots) item.slots = grip.slots;
-      item.properties = [...grip.properties];
-    }
-    if (damageForms?.alternative && item.damage) {
-      const alt = damageForms.alternative;
-      const dice = diceOfDamage(alt);
-      if (grip?.versatile && damageForms.form === 'slash' && dice) {
-        // O formato que a ficha lê: "Versátil (1d10)".
-        item.properties = (item.properties ?? []).map((p) =>
-          norm(p) === 'versatil' ? `Versátil (${dice})` : p
-        );
-        if (alt.bonus !== item.damage.bonus) {
-          warnings.push({
-            ...ctx(),
-            type: 'damage-two-forms',
-            message: `${name}: dano "${damageText}" tem bônus diferente nas duas mãos; a ficha usa o bônus da primeira forma (+${item.damage.bonus}).`,
-          });
-        }
-      } else {
-        warnings.push({
-          ...ctx(),
-          type: 'damage-two-forms',
-          message: `${name}: dano com duas formas ("${damageText}"); gravada a primeira (${damageLabel(item.damage)}), o texto original fica no item.`,
-        });
-      }
-    }
-
-    if (topic === 't24' && category.kind === 'misc') {
-      item.kind = SERVICE_NAME.test(norm(name)) ? 'service' : 'gear';
-    }
+    warnings.push(...read.warnings);
+    const item = read.item;
     items.push(item);
   }
 

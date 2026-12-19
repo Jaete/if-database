@@ -7,7 +7,7 @@ import type {
 import type { IItemWeapon, ItemSlot } from '../db/items/item.d';
 import type { ICatalog, IItemView } from './itemCatalog';
 import type { CellValue } from './itemColumns';
-import { armorText, damageText, effectText } from './itemFormat';
+import { armorText, damageText, effectText, validTwoHand } from './itemFormat';
 
 /**
  * Itens na ficha do jogador: o que cada espaço de equipamento e o inventário
@@ -226,12 +226,19 @@ export function withRefine(text: string, refine: number): string {
     : `${text} + ${refine}`;
 }
 
-/** Dano da arma, com o refino da cópia. */
+/** Dano da arma, com o refino da cópia (e a forma de 2 mãos, se houver). */
 export const damageOf = (
   snapshot: Pick<IItemSnapshot, 'weapon'>,
   refine = 0
-): string =>
-  snapshot.weapon ? withRefine(damageText(snapshot.weapon.damage), refine) : '';
+): string => {
+  const weapon = snapshot.weapon;
+  if (!weapon) return '';
+  const one = withRefine(damageText(weapon.damage), refine);
+  // Versátil com forma própria de 2 mãos: mostra as duas ("1d8+1 / 1d10+0").
+  const two = validTwoHand(weapon.twoHand);
+  const twoText = two ? withRefine(damageText(two), refine) : '';
+  return twoText && twoText !== one ? `${one} / ${twoText}` : one;
+};
 
 /** CA da peça, com o refino da cópia ("+2" num escudo; "12 + DES" numa veste). */
 export const armorOf = (

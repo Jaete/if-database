@@ -67,8 +67,6 @@ const Arm = ({ slot, entry, line, numbers, editable }: IProps) => {
 
   const versatile = slot === 'hand' ? line.versatile : null;
   const twoBlocked = !numbers.offhandEmpty;
-  const dice = (l: { dice: string | null; expression: string }) =>
-    l.dice ?? l.expression;
 
   const ranged =
     !!line.range && !!line.rangeBase && line.range !== line.rangeBase;
@@ -185,7 +183,7 @@ const Arm = ({ slot, entry, line, numbers, editable }: IProps) => {
                   tabIndex={line.grip === 'one' ? 0 : -1}
                   onClick={() => numbers.setTwoHands(false)}
                 >
-                  1 mão <span>{dice(versatile.oneHand)}</span>
+                  1 mão <span>{versatile.oneHand.expression}</span>
                 </button>
                 <button
                   type="button"
@@ -199,13 +197,13 @@ const Arm = ({ slot, entry, line, numbers, editable }: IProps) => {
                     if (!twoBlocked) numbers.setTwoHands(true);
                   }}
                 >
-                  2 mãos <span>{dice(versatile.twoHand)}</span>
+                  2 mãos <span>{versatile.twoHand.expression}</span>
                 </button>
               </span>
               <span className={handles.sheetVersWhy} id={whyId}>
                 {twoBlocked
                   ? `a mão secundária está com ${numbers.offhandName ?? 'outro item'}`
-                  : 'Versátil · só muda o que você vê'}
+                  : 'Versátil · troca sem custo'}
               </span>
             </span>
           )}

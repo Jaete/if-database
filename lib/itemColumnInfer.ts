@@ -30,6 +30,7 @@ import {
   parseNumber,
   roleOfHeader,
   type ColumnRole,
+  type HeaderScope,
   type ColumnType,
   type IColumnDef,
 } from './itemColumns';
@@ -76,6 +77,11 @@ export interface IInferOptions {
   // Opções das colunas "select" de mesmo rótulo (chave: `norm(cabeçalho)`) em
   // outras tabelas do tópico: uma coluna com um valor só, contido nelas, herda.
   inheritOptions?: Record<string, string[]>;
+  // Força o formato do cabeçalho (o CSV é sempre v2, sem exigir "Imagem").
+  // Sem isso, vale `headerScopeOf`.
+  scope?: HeaderScope;
+  // Coluna do nome escolhida de fora (o CSV). Sem isso, `nameColumnIndex`.
+  nameAt?: number;
 }
 
 // ─── Casos conhecidos por tópico ───────────────────────────────────────────
@@ -465,8 +471,8 @@ export function inferColumnDefs(
   rows: IInferCell[][],
   options: IInferOptions = {}
 ): IInferResult {
-  const scope = headerScopeOf(headers);
-  const nameAt = nameColumnIndex(headers);
+  const scope = options.scope ?? headerScopeOf(headers);
+  const nameAt = options.nameAt ?? nameColumnIndex(headers);
   const used = new Set<ColumnRole>();
   const ids = new Set<string>();
   const defs: IColumnDef[] = [];

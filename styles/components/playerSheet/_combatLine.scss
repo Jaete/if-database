@@ -364,6 +364,7 @@
 .sheetVersRail {
   display: inline-grid;
   grid-auto-flow: column;
+  max-width: 100%;
   gap: calc($spacing-1 / 2);
   padding: calc($spacing-1 / 2);
   border: 1px solid $color-border-control;
@@ -380,7 +381,8 @@
   border-radius: $radius-sm;
   background: transparent;
   cursor: pointer;
-  white-space: nowrap;
+  white-space: normal;
+  text-align: left;
   @include main-xs($color-text-muted, $font-weight-semibold, 1.4);
   @include focus-ring;
 

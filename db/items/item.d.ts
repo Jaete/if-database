@@ -31,6 +31,9 @@ export interface IItemSource {
 
 export interface IItemWeapon {
   damage: IItemDamage;
+  // Dano em duas mãos da arma Versátil quando difere da 1ª forma (bônus
+  // próprio); ausente = a ficha usa "Versátil (NdY)" + o bônus da 1ª forma.
+  twoHand?: IItemDamage | null;
   // Textos do fórum ("45m a 182m", "+2m", "Após 6 disparos"), sem conversão.
   range: string | null;
   extraRange: string | null;

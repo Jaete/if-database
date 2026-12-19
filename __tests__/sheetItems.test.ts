@@ -26,6 +26,7 @@ import {
   readInventory,
   readSlot,
   ruleLine,
+  damageOf,
   sanitizeEquipment,
   setLineQty,
   withRefine,
@@ -1063,6 +1064,34 @@ test('servidor: mover entre inventário e espaço mantém o retrato e a soma', (
     { inventory: [{ itemId: id(4), snapshot: potion, qty: 1 }] },
     catalog
   );
+});
+
+test('damageOf/ruleLine mostram as duas formas de uma arma com twoHand', () => {
+  const d = (die: number, bonus: number, raw: string) => ({
+    count: 1,
+    die,
+    abilities: ['str' as const],
+    bonus,
+    raw,
+  });
+  const w = snap({
+    kind: 'weapon',
+    weapon: {
+      damage: d(8, 1, '1d8 + STR + 1'),
+      twoHand: d(10, 0, '1d10 + STR + 0'),
+      range: null,
+      extraRange: null,
+      shots: null,
+      reload: null,
+    },
+  });
+  assert.equal(damageOf(w), '1d8 + FOR + 1 / 1d10 + FOR + 0');
+  assert.equal(ruleLine(w), damageOf(w));
+  const plain = snap({
+    kind: 'weapon',
+    weapon: { ...w.weapon!, twoHand: null },
+  });
+  assert.equal(damageOf(plain), '1d8 + FOR + 1');
 });
 
 console.log(`\n${passed} passed`);

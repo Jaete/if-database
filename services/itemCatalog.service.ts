@@ -37,7 +37,7 @@ import {
   camelCase,
   slugify,
   parseArmorClass,
-  parseDamage,
+  parseDamageForms,
   starAbilitiesOf,
   type ItemEffect,
   type ItemEffectScope,
@@ -226,13 +226,19 @@ function applyFormulas(
     };
     if (!raw) clean.weapon = null;
     else if (raw !== prettyFormula(weapon.damage?.raw ?? '')) {
-      const damage = parseDamage(raw, starAbilitiesOf(categoryDescription));
+      const forms = parseDamageForms(raw, starAbilitiesOf(categoryDescription));
+      const damage = forms.primary;
       if (!damage) {
         throw new ItemInputError(
           'Dano: comece pelos dados ou por um número fixo, ex.: d12 + DES + 6.'
         );
       }
-      clean.weapon = { ...weapon, damage };
+      const rest: Record<string, unknown> = { ...weapon };
+      delete rest.twoHand;
+      clean.weapon =
+        forms.form === 'slash' && forms.alternative
+          ? { ...rest, damage, twoHand: forms.alternative }
+          : { ...rest, damage };
     }
   }
   if ('armorRaw' in body) {

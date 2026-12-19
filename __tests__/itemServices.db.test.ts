@@ -257,6 +257,31 @@ async function main() {
       });
       assert.equal(cleared?.packSize, null);
       assert.equal(cleared?.weapon?.range, null);
+      const createdV = await catalog.createItemFromInput({
+        name: 'zz versatil',
+        kind: 'weapon',
+        categoryId: String(category._id),
+        damageRaw: '1D8+1',
+        price: 10,
+      });
+
+      const slugV = String(createdV.slug);
+      const two = await catalog.updateItemFromInput(slugV, {
+        damageRaw: '1D8+1/1D10 Cortante',
+      });
+      assert.equal(two?.weapon?.damage.bonus, 1);
+      assert.equal(two?.weapon?.twoHand?.die, 10);
+      assert.equal(two?.weapon?.twoHand?.bonus, 0);
+      const one = await catalog.updateItemFromInput(slugV, {
+        damageRaw: '1D8+1',
+      });
+      assert.ok(one?.weapon && !('twoHand' in one.weapon));
+      await assert.rejects(
+        catalog.updateItemFromInput(slugV, {
+          weapon: { damage: one?.weapon?.damage, twoHand: { die: 'x' } },
+        }),
+        /Arma inválida/
+      );
     });
   } finally {
     await wipe();

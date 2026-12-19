@@ -9,7 +9,9 @@ import {
   computeWeaponLine,
   isLegacyShield,
   isOffhandEmpty,
+  resolveGrip,
   type AbilityMods,
+  type GripChoice,
   type IAcAdjustment,
   type IArmorClass,
   type IWeaponLine,
@@ -41,13 +43,19 @@ export interface IHandLine {
  * staff pôs na conta (`combat.*`), e chama as funções puras de
  * `lib/combatMath.ts`. Nada daqui é gravado: o resultado é derivado, e só os
  * ajustes, a CA fixada, a confirmação e a decisão de proficiência entram no
- * rascunho. O modo de empunhar (1 mão / 2 mãos) é só de visualização.
+ * rascunho. O modo de empunhar (1 mão / 2 mãos) é só de visualização: começa no automático
+ * (2 mãos com a secundária livre) e o jogador pode forçar 1 mão; nada é gravado.
  */
 export const useCombatNumbers = (player: IPublicPlayer) => {
   const { value, list, read, setField } = useEditing();
   const { access } = useLevelUp();
   const { slots } = useEquipmentDraft();
-  const [wantsTwoHands, setWantsTwoHands] = useState(false);
+  // A escolha vale só para a arma em que foi feita (por itemId); outra arma na
+  // mão principal volta ao automático.
+  const [gripPick, setGripPick] = useState<{
+    itemId: string;
+    choice: GripChoice;
+  } | null>(null);
 
   const mods: AbilityMods = {};
   for (const key of ATTRIBUTES) {
@@ -138,7 +146,10 @@ export const useCombatNumbers = (player: IPublicPlayer) => {
       : offhandRead.kind === 'legacy'
         ? offhandRead.name
         : null;
-  const grip: 'one' | 'two' = wantsTwoHands && offhandEmpty ? 'two' : 'one';
+  const handItemId = handRead.kind === 'copy' ? handRead.copy.itemId : null;
+  const gripChoice: GripChoice =
+    gripPick && gripPick.itemId === handItemId ? gripPick.choice : 'auto';
+  const grip = resolveGrip(gripChoice, offhandEmpty);
 
   const lineOf = (
     slot: 'hand' | 'offhand',
@@ -189,7 +200,11 @@ export const useCombatNumbers = (player: IPublicPlayer) => {
     offhandName,
     legacySlot,
     handLegacyName: handRead.kind === 'legacy' ? handRead.name : null,
-    setTwoHands: setWantsTwoHands,
+    setTwoHands: (two: boolean) => {
+      if (handItemId) {
+        setGripPick({ itemId: handItemId, choice: two ? 'two' : 'one' });
+      }
+    },
     /** A conta com ajustes e CA fixada ainda não aplicados (a prévia do editor). */
     previewAc: compute,
     /** Grava os ajustes e a CA fixada no rascunho. */

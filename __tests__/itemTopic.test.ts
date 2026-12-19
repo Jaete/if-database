@@ -691,6 +691,14 @@ describe('regressão do legado (as 5 lojas antigas)', () => {
     });
   }
 
+  test('nenhum item legado tem a chave twoHandDamage', () => {
+    for (const [, result] of expected) {
+      for (const item of result.items) {
+        assert.ok(!('twoHandDamage' in item), item.name);
+      }
+    }
+  });
+
   test('o legado não ganha avisos novos nem imagem de linha', () => {
     for (const [, result] of expected) {
       for (const type of ['table-empty', 'row-no-name', 'damage-two-forms']) {
@@ -803,9 +811,46 @@ describe('t17 novo: 15 categorias, 149 itens', () => {
     assert.ok(warned.includes('Chakram de Ferro'));
     assert.ok(warned.includes('Bumerangue'));
     assert.ok(warned.includes('Gunblade Convencional'));
-    // Espada Longa com bônus diferente nas duas mãos também avisa; a de ferro não.
+    // Versátil com bônus diferente nas duas mãos agora é tratado (twoHandDamage).
     assert.ok(!warned.includes('Espada Longa de Ferro'));
-    assert.ok(warned.includes('Espada Longa de Aço'));
+    assert.ok(!warned.includes('Espada Longa de Aço'));
+    for (const n of [
+      'Chakram de Ferro',
+      'Bumerangue',
+      'Gunblade Convencional',
+    ]) {
+      assert.equal(find(weaponsV2.items, n).twoHandDamage, undefined);
+    }
+  });
+
+  test('toda twoHandDamage gravada tem dado numérico (o parser não gera dano fixo)', () => {
+    for (const item of weaponsV2.items) {
+      if (!item.twoHandDamage) continue;
+      assert.equal(typeof item.twoHandDamage.die, 'number', item.name);
+      assert.equal(typeof item.twoHandDamage.count, 'number', item.name);
+      assert.equal(typeof item.twoHandDamage.bonus, 'number', item.name);
+    }
+  });
+
+  test('Versátil grava a 2ª forma em twoHandDamage', () => {
+    const steel = find(weaponsV2.items, 'Espada Longa de Aço');
+    assert.equal(steel.damage?.bonus, 1);
+    assert.equal(steel.twoHandDamage?.count, 1);
+    assert.equal(steel.twoHandDamage?.die, 10);
+    assert.equal(steel.twoHandDamage?.bonus, 0);
+    assert.equal(steel.twoHandDamage?.type, 'Cortante');
+    assert.equal(
+      find(weaponsV2.items, 'Espada Longa de Ferro').twoHandDamage?.bonus,
+      0
+    );
+    assert.equal(
+      find(weaponsV2.items, 'Machado de Batalha de Aço').twoHandDamage?.bonus,
+      1
+    );
+    const staff = find(weaponsV2.items, 'Bastão de Combate de Elm');
+    assert.equal(staff.twoHandDamage?.count, 2);
+    assert.equal(staff.twoHandDamage?.die, 5);
+    assert.equal(staff.twoHandDamage?.bonus, 2);
   });
 
   test('dano fixo das armas de fogo', () => {

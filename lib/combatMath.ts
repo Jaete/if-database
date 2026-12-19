@@ -1,11 +1,17 @@
 import type { ItemAbility, ItemEffect } from '../services/itemTopic.service';
 import type { IAcClassRule } from './armorClassRules';
 import { flatBonusAt } from './armorClassRules';
-import { ABILITY_LABELS, ELEMENT_LABELS, rangeWithRefine } from './itemFormat';
+import {
+  ABILITY_LABELS,
+  ELEMENT_LABELS,
+  rangeWithRefine,
+  validTwoHand,
+} from './itemFormat';
 import type { ItemSlot } from '../db/items/item.d';
 import {
   EquipmentError,
   copyTitle,
+  isVersatile,
   readSlot,
   slotLabel,
   type Equipment,
@@ -767,16 +773,25 @@ export function computeWeaponLine(
     refine
   );
 
-  const versatile = versatileDice(snapshot);
-  const twoHand = versatile
-    ? damageLine(
-        diceOf(versatile.count, versatile.die),
-        0,
-        ability,
-        base.bonus,
-        refine
-      )
+  // Dano de 2 mãos: a forma própria do fórum (`twoHand`, com bônus dela) ou,
+  // sem ela, o "Versátil (NdY)" com o bônus da 1ª forma. Sem a propriedade
+  // Versátil a arma não tem 2 mãos, mesmo que `twoHand` exista.
+  const versatileProp = isVersatile(snapshot);
+  const own = versatileProp ? validTwoHand(weapon.twoHand) : null;
+  const dice = own ? null : versatileProp ? versatileDice(snapshot) : null;
+  const twoForm = own
+    ? {
+        dice: diceOf(own.count, own.die),
+        fixed: own.die ? 0 : (own.fixed ?? 0),
+        bonus: own.bonus,
+      }
+    : dice
+      ? { dice: diceOf(dice.count, dice.die), fixed: 0, bonus: base.bonus }
+      : null;
+  const twoHand = twoForm
+    ? damageLine(twoForm.dice, twoForm.fixed, ability, twoForm.bonus, refine)
     : null;
+  const versatile = twoForm;
 
   let grip: 'one' | 'two' = 'one';
   if (versatile && options.grip === 'two') {
@@ -832,10 +847,11 @@ export function computeWeaponLine(
       source: 'proficiency',
     });
   }
-  if (base.bonus) {
+  const activeBonus = grip === 'two' && twoForm ? twoForm.bonus : base.bonus;
+  if (activeBonus) {
     attackParts.push({
       label: 'Bônus da arma',
-      value: base.bonus,
+      value: activeBonus,
       source: 'tier',
     });
   }
@@ -871,6 +887,17 @@ export function computeWeaponLine(
 }
 
 // ─── Ataque desarmado ──────────────────────────────────────────────────────
+
+export type GripChoice = 'auto' | 'one' | 'two';
+
+/**
+ * A empunhadura da mão principal: automático = 2 mãos com a secundária livre;
+ * 'one' força 1 mão; com a secundária ocupada é sempre 1 mão. Só visualização.
+ */
+export const resolveGrip = (
+  choice: GripChoice,
+  offhandEmpty: boolean
+): 'one' | 'two' => (offhandEmpty && choice !== 'one' ? 'two' : 'one');
 
 export const UNARMED_DICE = '1d4';
 

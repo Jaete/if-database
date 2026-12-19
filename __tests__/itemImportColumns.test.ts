@@ -192,7 +192,9 @@ test('extra: célula vazia não entra', () => {
 
 test('dano com duas formas: Versátil recebe o segundo dado; sem Versátil, a primeira forma + aviso', () => {
   const twoForms = t17.warnings.filter((w) => w.type === 'damage-two-forms');
-  assert.equal(twoForms.length, 15);
+  // 15 antes; as 6 Espadas Longas/Machados Versáteis agora gravam twoHandDamage
+  // e saem do aviso; sobram os 9 sem Versátil (Chakram, Bumerangue, Gunblade).
+  assert.equal(twoForms.length, 9);
   const versatile = t17.items.filter((i) =>
     i.properties?.some((p) => /^Versátil \(/.test(p))
   );
