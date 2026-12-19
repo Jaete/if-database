@@ -683,6 +683,50 @@ async function main() {
       assert.equal((await cat(forumKey))?.description, `${MARK} texto`);
       assert.equal((await cat(forumKey))?.columnDefs, undefined);
     });
+    await test('papel do formato novo: PUT recusa coluna nova, aceita a já salva', async () => {
+      const key = `t98:${MARK}`;
+      const withRange = [
+        ...baseDefs(),
+        def('alcance', 'Alcance', 'range', 'text'),
+      ];
+      await models.categories.create({
+        name: `${MARK} v2`,
+        slug: `${MARK}-v2`,
+        key,
+        topic: 't98',
+        kind: 'misc',
+        columns: withRange.map((d) => d.label),
+        columnDefs: withRange,
+        source: { source: 'forum', topic: 't98', post: 1, key },
+      });
+      // Reenviar as colunas inteiras, inalteradas (o construtor faz isso).
+      const same = await putCat(key, { columnDefs: withRange });
+      assert.equal(same.status, 200, JSON.stringify(same.body));
+      const renamed = await putCat(key, {
+        columnDefs: withRange.map((d) =>
+          d.id === 'alcance' ? { ...d, label: 'Distância' } : d
+        ),
+      });
+      assert.equal(renamed.status, 200, JSON.stringify(renamed.body));
+      // Coluna NOVA com papel do formato novo: 400; a categoria fica igual.
+      const savedBefore = (await storedDefs(appKey)).length;
+      for (const role of ['range', 'image', 'properties', 'packSize']) {
+        const type = role === 'packSize' ? 'number' : 'text';
+        const res = await putCat(appKey, {
+          columnDefs: [...baseDefs(), def('novo', 'Novo', role, type)],
+        });
+        assert.equal(res.status, 400, role);
+        assert.match(String(res.body.error), /ainda não está disponível/);
+      }
+      assert.equal((await storedDefs(appKey)).length, savedBefore);
+      // Mesmo id, mas papel diferente do salvo: não vale como "já existente".
+      const swapped = await putCat(key, {
+        columnDefs: withRange.map((d) =>
+          d.id === 'cor' ? { ...d, role: 'range' } : d
+        ),
+      });
+      assert.equal(swapped.status, 400);
+    });
   } finally {
     await dropAll();
     patchable._load = originalLoad;

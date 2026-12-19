@@ -30,6 +30,10 @@ export const COLUMN_ROLE_LABELS: Record<ColumnRole, string> = {
   target: 'Alvo',
   description: 'Descrição',
   contents: 'Conteúdo',
+  image: 'Imagem',
+  properties: 'Propriedades',
+  range: 'Alcance',
+  packSize: 'Quantidade do pacote',
 };
 
 /** Por que a coluna está ligada a um campo do sistema. */
@@ -46,6 +50,12 @@ export const COLUMN_ROLE_WHY: Record<ColumnRole, string> = {
   target: 'Ligada ao alvo do sistema.',
   description: 'Ligada à descrição do item.',
   contents: 'Ligada ao conteúdo (livros e grimórios).',
+  image: 'Ligada à imagem (ícone) do item no catálogo e no inventário.',
+  properties:
+    'Ligada às propriedades da arma (Leve, Versátil, Munição...) e à empunhadura.',
+  range: 'Ligada ao alcance da arma, na seção Arma do editor do item.',
+  packSize:
+    'Ligada à quantidade de munições do pacote (número, sem a unidade).',
 };
 
 /** Tipo que a coluna ganha ao ser ligada a um papel (o primeiro que ele aceita). */

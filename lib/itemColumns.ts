@@ -58,7 +58,11 @@ export type ColumnRole =
   | 'effects'
   | 'target'
   | 'description'
-  | 'contents';
+  | 'contents'
+  | 'image'
+  | 'properties'
+  | 'range'
+  | 'packSize';
 
 export type ColumnType =
   'text' | 'longtext' | 'number' | 'gil' | 'select' | 'bool';
@@ -114,7 +118,32 @@ export const COLUMN_ROLES: readonly ColumnRole[] = [
   'target',
   'description',
   'contents',
+  'image',
+  'properties',
+  'range',
+  'packSize',
 ];
+
+/**
+ * Papéis que só valem em tabelas do formato novo do fórum (as que têm coluna
+ * de imagem): nas tabelas legadas "Alcance" é uma coluna extra, como sempre.
+ */
+export const V2_ONLY_ROLES: readonly ColumnRole[] = [
+  'image',
+  'properties',
+  'range',
+  'packSize',
+];
+
+/**
+ * Papéis que o construtor de colunas oferece em "Ligar a um campo do sistema".
+ * Os papéis só do formato novo (`V2_ONLY_ROLES`) ainda não têm campo no
+ * editor do item nem coluna na tabela: valem para validação, inferência e
+ * importação, mas o construtor só os mostra (travados) quando já existem.
+ */
+export const BUILDER_ROLES: readonly ColumnRole[] = COLUMN_ROLES.filter(
+  (role) => !V2_ONLY_ROLES.includes(role)
+);
 
 export const COLUMN_TYPES: readonly ColumnType[] = [
   'text',
@@ -162,15 +191,23 @@ interface IRoleEntry {
 
 /**
  * Papel ↔ campo do item ↔ cabeçalhos do fórum. Une `HEADER_FIELDS` do
- * importador (conferido por teste). `name` não tem cabeçalho: no fórum é
- * sempre a primeira coluna, seja qual for o título.
+ * importador (que deriva desta tabela). `name` também vale pela primeira
+ * coluna que não é imagem quando nenhum cabeçalho o reconhece.
  */
 export const ROLE_TABLE: Record<ColumnRole, IRoleEntry> = {
-  name: { field: 'name', headers: [], types: ['text'] },
-  tier: { field: 'tier', headers: ['tier'], types: ['select', 'number'] },
+  name: {
+    field: 'name',
+    headers: ['nome', 'equipamento', 'item', 'tipo', 'kit', 'feitico'],
+    types: ['text'],
+  },
+  tier: {
+    field: 'tier',
+    headers: ['tier', 'rank'],
+    types: ['select', 'number'],
+  },
   price: {
     field: 'price',
-    headers: ['custo', 'preco', 'preco gil'],
+    headers: ['custo', 'preco', 'preco gil', 'valor'],
     types: ['gil'],
   },
   availability: {
@@ -196,15 +233,51 @@ export const ROLE_TABLE: Record<ColumnRole, IRoleEntry> = {
     headers: ['conteudo'],
     types: ['text', 'longtext'],
   },
+  image: { field: 'icon', headers: ['imagem'], types: ['text'] },
+  properties: {
+    field: 'properties',
+    headers: ['empunhadura e propriedades', 'empunhadura', 'propriedades'],
+    types: ['text', 'longtext'],
+  },
+  range: { field: 'range', headers: ['alcance'], types: ['text'] },
+  packSize: { field: 'packSize', headers: ['quantidade'], types: ['number'] },
 };
 
+export type HeaderScope = 'legacy' | 'v2';
+
+const isImageHeader = (label: string): boolean =>
+  ROLE_TABLE.image.headers.includes(norm(label));
+
+/** `v2` quando algum cabeçalho é a coluna de imagem. */
+export const headerScopeOf = (headers: readonly string[]): HeaderScope =>
+  headers.some(isImageHeader) ? 'v2' : 'legacy';
+
 /** Papel que um cabeçalho do fórum reconhece (`null` = coluna extra). */
-export function roleOfHeader(label: string): ColumnRole | null {
+export function roleOfHeader(
+  label: string,
+  scope: HeaderScope = 'legacy'
+): ColumnRole | null {
   const key = norm(label);
   for (const role of COLUMN_ROLES) {
+    if (scope === 'legacy' && V2_ONLY_ROLES.includes(role)) continue;
     if (ROLE_TABLE[role].headers.includes(key)) return role;
   }
   return null;
+}
+
+/**
+ * Índice da coluna de nome. No formato legado é sempre a primeira. No novo
+ * (com coluna de imagem) é a do primeiro cabeçalho que o reconhece ("Nome",
+ * "Equipamento", "Tipo"...), senão a primeira que não é imagem.
+ */
+export function nameColumnIndex(headers: readonly string[]): number {
+  if (headerScopeOf(headers) === 'legacy') return 0;
+  const named = headers.findIndex(
+    (h) => !isImageHeader(h) && ROLE_TABLE.name.headers.includes(norm(h))
+  );
+  if (named !== -1) return named;
+  const first = headers.findIndex((h) => !isImageHeader(h));
+  return first === -1 ? 0 : first;
 }
 
 // ─── Padrões por tipo ──────────────────────────────────────────────────────
@@ -279,6 +352,8 @@ const tierOptions = () => [...TIER_LETTERS] as string[];
 function deriveDef(
   header: string,
   index: number,
+  nameIndex: number,
+  scope: HeaderScope,
   usedRoles: Set<ColumnRole>,
   ids: Set<string>
 ): IColumnDef {
@@ -290,8 +365,11 @@ function deriveDef(
   const header60 = header.trim().slice(0, MAX_LABEL).trim();
   // Sem a chave quando não há cabeçalho: `cleanColumnDefs` exige 1 a 60.
   const origin: Partial<IColumnDef> = header60 ? { forumHeader: header60 } : {};
-  // A primeira coluna do fórum é sempre o nome, qualquer que seja o título.
-  let role: ColumnRole | null = index === 0 ? 'name' : roleOfHeader(header);
+  // O nome é a coluna que o cabeçalho diz ou, sem isso, a primeira que não é
+  // imagem (no legado, sempre a primeira), qualquer que seja o título.
+  let role: ColumnRole | null =
+    index === nameIndex ? 'name' : roleOfHeader(header, scope);
+  if (role === 'name' && index !== nameIndex) role = null;
   if (role && usedRoles.has(role)) role = null;
   if (role) usedRoles.add(role);
 
@@ -326,7 +404,17 @@ function deriveDef(
     case 'damage':
     case 'ac':
     case 'target':
+    case 'properties':
+    case 'range':
       return makeDef(id, label, role, 'text', origin);
+    case 'image':
+      return makeDef(id, label, role, 'text', {
+        sortable: false,
+        searchable: false,
+        ...origin,
+      });
+    case 'packSize':
+      return makeDef(id, label, role, 'number', origin);
     default:
       return makeDef(id, label, null, 'text', origin);
   }
@@ -336,10 +424,14 @@ function deriveDef(
 export function deriveColumnDefs(columns: readonly unknown[]): IColumnDef[] {
   const usedRoles = new Set<ColumnRole>();
   const ids = new Set<string>();
-  return columns
+  const headers = columns
     .filter((c): c is string => typeof c === 'string')
-    .slice(0, MAX_COLUMNS)
-    .map((header, i) => deriveDef(header, i, usedRoles, ids));
+    .slice(0, MAX_COLUMNS);
+  const scope = headerScopeOf(headers);
+  const nameIndex = nameColumnIndex(headers);
+  return headers.map((header, i) =>
+    deriveDef(header, i, nameIndex, scope, usedRoles, ids)
+  );
 }
 
 /**
@@ -376,10 +468,19 @@ const isRecord = (v: unknown): v is Raw =>
 export type CleanDefsResult =
   { ok: true; defs: IColumnDef[] } | { ok: false; errors: string[] };
 
-/** Saneia `columnDefs` vindo do cliente. Não lança: devolve os erros. */
+/**
+ * Saneia `columnDefs`. Não lança: devolve os erros. Com `fromClient`, coluna
+ * NOVA com papel de `V2_ONLY_ROLES` é recusada (ainda não há campo para ela no
+ * app); a que já está salva (`existing`, mesmo id e mesmo papel) pode voltar
+ * inalterada. O importador e a inferência chamam sem `fromClient`.
+ */
 export function cleanColumnDefs(
   input: unknown,
-  opts: { requireName?: boolean } = {}
+  opts: {
+    requireName?: boolean;
+    fromClient?: boolean;
+    existing?: readonly IColumnDef[];
+  } = {}
 ): CleanDefsResult {
   const requireName = opts.requireName ?? true;
   const errors: string[] = [];
@@ -423,6 +524,13 @@ export function cleanColumnDefs(
       } else bad('papel desconhecido.');
     }
     if (role) {
+      if (
+        opts.fromClient &&
+        V2_ONLY_ROLES.includes(role) &&
+        !opts.existing?.some((d) => d.id === id && d.role === role)
+      ) {
+        bad('esse campo do sistema ainda não está disponível.');
+      }
       if (roles.has(role)) bad('papel já usado por outra coluna.');
       if (
         COLUMN_TYPES.includes(type) &&

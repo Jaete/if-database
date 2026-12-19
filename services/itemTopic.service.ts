@@ -1,5 +1,25 @@
 import { extractPostBodies } from './forumSheet.service';
-import { camelCase, decode, fold, norm } from '../lib/itemColumns';
+import type { ItemSlot } from '../db/items/item';
+import {
+  ROLE_TABLE,
+  camelCase,
+  decode,
+  fold,
+  headerScopeOf,
+  nameColumnIndex,
+  norm,
+  roleOfHeader,
+  type ColumnRole,
+  type HeaderScope,
+} from '../lib/itemColumns';
+import {
+  EMPTY_CELL,
+  NUMERIC_TIERS,
+  parseAvailability,
+  parsePrice,
+  parseTier,
+  type ItemTier,
+} from '../lib/itemCellParse';
 
 /**
  * Lê os tópicos de itens do fórum: as lojas do Mercado (f8) e o tópico de
@@ -17,7 +37,7 @@ import { camelCase, decode, fold, norm } from '../lib/itemColumns';
 
 // ─── Tipos ─────────────────────────────────────────────────────────────────
 
-export type ItemTier = 'F' | 'E' | 'D' | 'C' | 'B' | 'A' | 'S';
+export type { ItemTier };
 
 export type ItemKind =
   | 'weapon'
@@ -131,7 +151,10 @@ export type ItemWarningType =
   | 'sub-entry'
   | 'refine-rule'
   | 'untitled-category'
-  | 'app-item';
+  | 'app-item'
+  | 'damage-two-forms'
+  | 'table-empty'
+  | 'row-no-name';
 
 export interface IItemWarning {
   type: ItemWarningType;
@@ -155,6 +178,9 @@ export interface IItemCategory {
   notes: string[];
   headers: string[];
   itemCount: number;
+  // Espaços que a categoria ocupa quando o padrão do tipo não serve (elmos,
+  // calças, botas); ausente = o padrão do tipo.
+  slots?: ItemSlot[];
 }
 
 export interface IParsedItem {
@@ -182,10 +208,23 @@ export interface IParsedItem {
   effectText: string | null;
   effects: ItemEffect[];
   notes: string[];
+  // A imagem da linha (formato novo) ou, sem ela, o banner da categoria.
   imageUrl: string | null;
   flags: string[];
   // Índice (a partir de 1) da mensagem do tópico de onde o item veio.
   post?: number;
+  // Só nas linhas de tabela (opcionais para não obrigar quem monta item à mão):
+  // texto cru de cada coluna, na ordem do cabeçalho.
+  cells?: string[];
+  // URLs de `<img>` da linha (as da própria linha, nunca o banner).
+  images?: string[];
+  // Empunhadura e propriedades da coluna do fórum ("Leve", "Versátil (1d10)").
+  properties?: string[];
+  // Espaços do item quando a linha os diz ("Pernas (par)").
+  slots?: ItemSlot[];
+  // Alcance (coluna "Alcance" do formato novo) e quantidade do pacote.
+  range?: string | null;
+  packSize?: number | null;
 }
 
 export interface IShopTopicResult {
@@ -229,6 +268,8 @@ export interface IEffectsTopicResult {
 
 // Moradas em lib/itemColumns (módulo puro); reexportadas para quem importa daqui.
 export { decode, fold, norm, camelCase };
+// Moradas em lib/itemCellParse; reexportadas para quem importa daqui.
+export { parseAvailability, parsePrice, parseTier };
 
 export const slugify = (text: string): string => norm(text).replace(/ /g, '-');
 
@@ -252,7 +293,15 @@ function normalizeTitle(text: string): string {
 const stripBBCode = (text: string): string =>
   text.replace(/\[\/?(?!tooltip)[a-z]{1,10}(?:=[^\]]*)?\]/gi, '');
 
-const stripTags = (html: string): string => html.replace(/<[^>]+>/g, '');
+/**
+ * Removes `<...>` runs. A `<` with no `>` after it makes the regex scan to the
+ * end of the text for every such `<` (quadratic on `<img <img <img ...`), and
+ * nothing after the last `>` can match, so only the part up to it is scanned.
+ */
+const stripTags = (html: string): string => {
+  const end = html.lastIndexOf('>') + 1;
+  return html.slice(0, end).replace(/<[^>]+>/g, '') + html.slice(end);
+};
 
 function tablesToText(html: string): string {
   return html.replace(/<table[\s\S]*?<\/table>/gi, (table) => {
@@ -269,11 +318,12 @@ function tablesToText(html: string): string {
 /** HTML → texto com quebras de linha onde havia <br> / bloco. */
 export function htmlToText(html: string): string {
   return decode(
-    tablesToText(html)
-      .replace(/<script[\s\S]*?<\/script>/gi, '')
-      .replace(/<br\s*\/?>/gi, '\n')
-      .replace(/<\/(div|p|li|tr|h\d|dd|dt|ul)>/gi, '\n')
-      .replace(/<[^>]+>/g, '')
+    stripTags(
+      tablesToText(html)
+        .replace(/<script[\s\S]*?<\/script>/gi, '')
+        .replace(/<br\s*\/?>/gi, '\n')
+        .replace(/<\/(div|p|li|tr|h\d|dd|dt|ul)>/gi, '\n')
+    )
   )
     .replace(/[ \t ]+/g, ' ')
     .replace(/ *\n */g, '\n')
@@ -292,8 +342,6 @@ const oneLine = (html: string): string =>
     .replace(/\s+/g, ' ')
     .trim();
 
-const EMPTY_CELL = /^[-–—\s]*$/;
-
 export const excerpt = (text: string, max = 90): string => {
   const flat = text.replace(/\s+/g, ' ').trim();
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
@@ -301,42 +349,7 @@ export const excerpt = (text: string, max = 90): string => {
 
 // ─── Camada de campos: preço, disponibilidade, tier, dano, CA ──────────────
 
-export function parsePrice(raw: string): number | null {
-  const text = raw.replace(/gil/gi, '').trim();
-  if (EMPTY_CELL.test(text)) return null;
-  // "." e "," são separadores de milhar ("6,600", "13.500").
-  const digits = text.replace(/[.,\s]/g, '');
-  return /^\d+$/.test(digits) ? Number(digits) : null;
-}
-
-export function parseAvailability(raw: string): number | null {
-  const m = raw.match(/(\d+)\s*%/);
-  return m ? Number(m[1]) : null;
-}
-
 const FIREARMS_CATEGORY = 'Armas de fogo antigas e modernas';
-
-const NUMERIC_TIERS: ItemTier[] = ['F', 'E', 'D', 'C', 'B', 'A', 'S', 'S'];
-
-/**
- * Letras F…S ficam como estão. Rank numérico (loja de itens) vira letra, onde
- * menor é pior: 1→F … 6→A, 7→S, 8→S. O número original vai em `tierRaw`.
- */
-export function parseTier(
-  raw: string
-): { tier: ItemTier | null; tierRaw: number | null } | null {
-  const text = raw.trim();
-  if (EMPTY_CELL.test(text)) return { tier: null, tierRaw: null };
-  if (/^[FEDCBAS]$/i.test(text)) {
-    return { tier: text.toUpperCase() as ItemTier, tierRaw: null };
-  }
-  if (/^\d+$/.test(text)) {
-    const n = Number(text);
-    const tier = NUMERIC_TIERS[n - 1];
-    return tier ? { tier, tierRaw: n } : null;
-  }
-  return null;
-}
 
 /** Rank de uma linha numerada: do 8 em diante também é S. */
 export function rankFromRow(n: number): {
@@ -383,9 +396,9 @@ export function starAbilitiesOf(description: string): ItemAbility[] {
     .filter((a): a is ItemAbility => a !== null);
 }
 
-export function parseDamage(
+function parseSingleDamage(
   raw: string,
-  starAbilities: ItemAbility[] = []
+  starAbilities: ItemAbility[]
 ): IItemDamage | null {
   let text = raw.trim();
   if (EMPTY_CELL.test(text)) return null;
@@ -451,7 +464,91 @@ export function parseDamage(
   return damage;
 }
 
-export function parseArmorClass(raw: string): IItemArmorClass | null {
+const DICE_START = /^\d*d\d+/i;
+const TRAILING_TYPE = /\s+([a-zà-ú][a-zà-ú/ ]*)$/i;
+
+/** "1D4+1 Perfurante" → "1D4+1 + Perfurante": o tipo vira o último termo. */
+const withTypeTerm = (text: string): string =>
+  text.replace(/(\d)\s+([a-zà-ú])/i, '$1 + $2');
+
+export interface IDamageForms {
+  primary: IItemDamage | null;
+  // A segunda forma: "1D8/1D10 Cortante" (duas mãos) ou "X ou Y" (Gunblade).
+  alternative: IItemDamage | null;
+  // Como as duas formas vieram escritas.
+  form: 'single' | 'slash' | 'or';
+}
+
+/**
+ * Lê o dano com até duas formas. A primeira vale como dano do item; a segunda
+ * volta à parte (o chamador decide se é a mão dupla do Versátil). Em `raw`
+ * fica sempre o texto inteiro da célula. O dano legado (uma forma só, o que
+ * `parseSingleDamage` já lia) sai idêntico.
+ */
+export function parseDamageForms(
+  raw: string,
+  starAbilities: ItemAbility[] = []
+): IDamageForms {
+  const one = (text: string): IItemDamage | null => {
+    const found =
+      parseSingleDamage(text, starAbilities) ??
+      parseSingleDamage(withTypeTerm(text), starAbilities);
+    return found ? { ...found, raw } : null;
+  };
+
+  const direct = parseSingleDamage(raw, starAbilities);
+  if (direct) return { primary: direct, alternative: null, form: 'single' };
+
+  const trimmed = raw.trim();
+  if (EMPTY_CELL.test(trimmed)) {
+    return { primary: null, alternative: null, form: 'single' };
+  }
+
+  const or = trimmed.split(/\s+ou\s+/i);
+  if (or.length === 2) {
+    const primary = one(or[0]);
+    const alternative = one(or[1]);
+    if (primary && alternative) return { primary, alternative, form: 'or' };
+    return { primary: null, alternative: null, form: 'or' };
+  }
+
+  const slash = trimmed.match(/^(.*?)\s*\/\s*(\d*d\d+.*)$/i);
+  if (slash && DICE_START.test(slash[1].trim())) {
+    const type = slash[2].match(TRAILING_TYPE)?.[1];
+    const first = type ? `${slash[1].trim()} ${type}` : slash[1].trim();
+    const primary = one(first);
+    const alternative = one(slash[2]);
+    if (primary && alternative) {
+      return { primary, alternative, form: 'slash' };
+    }
+    return { primary: null, alternative: null, form: 'slash' };
+  }
+
+  return { primary: one(trimmed), alternative: null, form: 'single' };
+}
+
+export function parseDamage(
+  raw: string,
+  starAbilities: ItemAbility[] = []
+): IItemDamage | null {
+  return parseDamageForms(raw, starAbilities).primary;
+}
+
+/** "1d4+1" ou "8": o número do dano sem o tipo, para mensagens. */
+const damageLabel = (damage: IItemDamage): string => {
+  const base = damage.die
+    ? `${damage.count}d${damage.die}`
+    : String(damage.fixed ?? 0);
+  return damage.bonus
+    ? `${base}${damage.bonus > 0 ? '+' : ''}${damage.bonus}`
+    : base;
+};
+
+/** Dado do dano ("1d10") sem o bônus: o formato que a ficha lê no Versátil. */
+export const diceOfDamage = (damage: IItemDamage): string | null =>
+  damage.die ? `${damage.count}d${damage.die}` : null;
+
+function parseBaseArmorClass(raw: string): IItemArmorClass | null {
   const text = raw.trim();
   if (EMPTY_CELL.test(text)) return null;
 
@@ -487,6 +584,24 @@ export function parseArmorClass(raw: string): IItemArmorClass | null {
     bonus,
     raw,
   };
+}
+
+/**
+ * CA com o atributo escrito como no formato novo: "11 + DES" e "13 + DES (2)"
+ * (o número entre parênteses é o teto do bônus de Destreza). O formato legado
+ * ("12 + Dex (máx. 2)") segue igual.
+ */
+export function parseArmorClass(raw: string): IItemArmorClass | null {
+  const base = parseBaseArmorClass(raw);
+  if (base) return base;
+  const text = raw.trim();
+  if (EMPTY_CELL.test(text)) return null;
+  const rewritten = text
+    .replace(/\bdes\b/gi, 'dex')
+    .replace(/\(\s*(\d+)\s*\)/, '(máx. $1)');
+  if (rewritten === text) return null;
+  const parsed = parseBaseArmorClass(rewritten);
+  return parsed ? { ...parsed, raw } : null;
 }
 
 // ─── Efeitos de consumíveis (dicionário) ───────────────────────────────────
@@ -920,32 +1035,31 @@ type Field =
   | 'target'
   | 'contents'
   | 'description'
+  | 'image'
+  | 'properties'
+  | 'range'
+  | 'packSize'
   | { extra: string };
 
-const HEADER_FIELDS: Record<string, Field> = {
-  tier: 'tier',
-  custo: 'price',
-  preco: 'price',
-  'preco gil': 'price',
-  dispon: 'availability',
-  disponibilidade: 'availability',
-  habilidade: 'effect',
-  habilidades: 'effect',
-  notas: 'effect',
-  efeito: 'effect',
-  dano: 'damage',
-  ca: 'ac',
-  alvo: 'target',
-  conteudo: 'contents',
-  descricao: 'description',
-};
+// O campo do importador de cada papel: vem de `ROLE_TABLE` (uma lista só).
+const FIELD_OF_ROLE = Object.fromEntries(
+  (Object.keys(ROLE_TABLE) as ColumnRole[]).map((role) => {
+    const field = ROLE_TABLE[role].field;
+    return [role, field === 'icon' ? 'image' : field];
+  })
+) as Record<ColumnRole, Exclude<Field, { extra: string }>>;
 
-function buildHeaderMap(headers: string[]): Field[] {
+function buildHeaderMap(headers: string[], scope: HeaderScope): Field[] {
+  const nameAt = nameColumnIndex(headers);
   return headers.map((label, index) => {
-    // A primeira coluna é sempre o nome: "Tipo", "Item", "Kit", "Descrição",
+    // O nome é a coluna que o cabeçalho diz ("Nome", "Equipamento") ou, sem
+    // isso, a primeira que não é imagem: "Tipo", "Item", "Kit", "Descrição",
     // "Qualidade do quarto"...
-    if (index === 0) return 'name';
-    return HEADER_FIELDS[norm(label)] ?? { extra: camelCase(label) };
+    if (index === nameAt) return 'name';
+    const role = roleOfHeader(label, scope);
+    return role && role !== 'name'
+      ? FIELD_OF_ROLE[role]
+      : { extra: camelCase(label) };
   });
 }
 
@@ -953,7 +1067,7 @@ function categoryKind(topic: string, name: string): ItemKind {
   const f = norm(name);
   switch (topic) {
     case 't17':
-      return 'weapon';
+      return /municao|municoes/.test(f) ? 'ammo' : 'weapon';
     case 't18':
       return /escudo/.test(f) ? 'shield' : 'armor';
     case 't20':
@@ -990,6 +1104,8 @@ const HEADING_IGNORE =
 
 const PROPERTIES_BLOCK =
   /(?:<h\d[^>]*>\s*|<strong>\s*)?Propriedades:?\s*(?:<\/strong>|<\/h\d>)?\s*(?:<br\s*\/?>\s*)*<ul>([\s\S]*?)<\/ul>/i;
+
+const SUBTITLE = /^["“”']?[^|"“”']{2,40}\|\s*Mercado["“”']?\s*$/i;
 
 /** Lê o que vem antes de uma tabela: título, texto, propriedades, banner. */
 function readSegment(pre: string, banner: string | null): ISegment {
@@ -1029,12 +1145,15 @@ function readSegment(pre: string, banner: string | null): ISegment {
   const notes: string[] = [];
   const description: string[] = [];
   for (const line of lines) {
+    // "Loja de Armas | Mercado": o subtítulo do post, não é descrição.
+    if (SUBTITLE.test(line)) continue;
     if (/^(utilizad[oa] por|x\d+ por compra)/i.test(line)) notes.push(line);
     else description.push(line);
   }
 
   return {
-    name: name ? normalizeTitle(name) : '',
+    // "01. Adagas e Facas": o número é a ordem do índice, não o nome.
+    name: name ? normalizeTitle(name.replace(/^\d+\.\s*/, '')) : '',
     description: description.join('\n'),
     properties,
     notes,
@@ -1053,7 +1172,9 @@ function readTrailer(html: string): ITrailer {
     .split('\n')
     .map((l) => l.trim())
     .filter(Boolean)
-    .filter((l) => !/^(obs|regras especiais):?$/i.test(l))
+    .filter(
+      (l) => !/^(obs|regras especiais|informa[cç][õo]es adicionais):?$/i.test(l)
+    )
     .map((l) => l.replace(/^obs:\s*/i, ''));
   const byKey = new Map<string, string>();
   for (const line of lines) {
@@ -1063,16 +1184,45 @@ function readTrailer(html: string): ITrailer {
   return { lines, byKey };
 }
 
+// `src` de um `<img>`, com aspas duplas ou simples. A busca pelo atributo
+// fica dentro da tag (até 500 caracteres) para não ser quadrática.
+const IMG_SRC = /<img\b[^>]{0,500}?\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')/i;
+
+/**
+ * Endereço de imagem aceito: só http(s); `//host/x` ganha `https:`. Qualquer
+ * outro esquema (`javascript:`, `data:`) ou caminho relativo é descartado.
+ */
+export function safeImageUrl(raw: string | null | undefined): string | null {
+  const src = (raw ?? '').trim();
+  if (/^https?:\/\/\S/i.test(src)) return src;
+  if (/^\/\/[^/\s]/.test(src)) return `https:${src}`;
+  return null;
+}
+
+const imageOf = (cell: string): string | null => {
+  const m = cell.match(IMG_SRC);
+  // Entities are decoded first so the scheme check sees the real address
+  // (`&#106;avascript:` must not slip through; `&amp;` in a query becomes `&`).
+  if (!m) return null;
+  const url = safeImageUrl(decode(m[1] ?? m[2]));
+  // A decoded quote, bracket or control character cannot be part of a URL.
+  return url && !/[\s"<>\u0000-\u001f]/.test(url) ? url : null;
+};
+
 function parseHeadersAndRows(table: string): {
   headers: string[];
   rows: string[][];
+  // Por linha e coluna, a URL do `<img>` da célula (ou `null`).
+  images: (string | null)[][];
 } {
   const trs = table.match(/<tr[\s\S]*?<\/tr>/gi) ?? [];
-  const grid = trs.map((tr) =>
-    (tr.match(/<t[dh][\s\S]*?<\/t[dh]>/gi) ?? []).map((cell) => oneLine(cell))
-  );
+  const rawGrid = trs.map((tr) => tr.match(/<t[dh][\s\S]*?<\/t[dh]>/gi) ?? []);
+  const grid = rawGrid.map((cells) => cells.map((cell) => oneLine(cell)));
   const [headers = [], ...rows] = grid;
-  return { headers, rows };
+  const images = rawGrid
+    .slice(1)
+    .map((cells) => cells.map((cell) => imageOf(cell)));
+  return { headers, rows, images };
 }
 
 const TOOLTIP = /\[tooltip="([^"]+)"\]([\s\S]*?)\[\/tooltip\]/gi;
@@ -1127,20 +1277,94 @@ function buildCategory(
     });
   }
   const twoHanded = TWO_HANDED.test(fold(segment.description));
+  const kind = categoryKind(topic, name);
+  let slots: ItemSlot[] | undefined;
+  let ignored = false;
+  // Formato novo das armaduras: cada peça ocupa o espaço do corpo que cobre.
+  if (topic === 't18' && headerScopeOf(headers) === 'v2') {
+    const f = norm(name);
+    if (/luva|manopla/.test(f)) {
+      ignored = true;
+      warnings.push({
+        type: 'ignored-category',
+        topic,
+        category: name,
+        message: `${name}: a ficha não tem espaço de luvas; a categoria fica de fora.`,
+      });
+    } else if (/\belmos?\b|cabeca/.test(f)) slots = ['head'];
+    // Botas antes de calças: "Botas e Calçados" contém "calca" no radical.
+    else if (/\bbotas?\b|calcad/.test(f)) slots = ['feet'];
+    else if (/\bcalcas?\b|\bgrevas?\b|\bpernas?\b/.test(f)) slots = ['legs'];
+  }
   return {
     name,
     slug: slugify(name),
     topic,
-    kind: categoryKind(topic, name),
+    kind,
     description: segment.description,
     properties: segment.properties,
     banner: segment.banner,
     twoHanded,
-    ignored: false,
+    ignored,
     notes: segment.notes,
     headers,
     itemCount: 0,
+    ...(slots ? { slots } : {}),
   };
+}
+
+export interface IGrip {
+  // Propriedades da arma como escritas ("Leve", "Munição", "Capacidade 6").
+  properties: string[];
+  twoHanded: boolean;
+  // Espaços que a empunhadura impõe ("Pernas (par)"); ausente = o padrão.
+  slots?: ItemSlot[];
+  // "Uma ou duas mãos": a arma é Versátil.
+  versatile: boolean;
+}
+
+/**
+ * Lê a coluna "Empunhadura e Propriedades" ("Uma ou duas mãos, Versátil",
+ * "Mãos (par), Corporal", "Duas mãos, Munição, Capacidade 6").
+ *
+ * - "Duas mãos" e "Mãos (par)" ocupam as duas mãos (`twoHanded`); o par de
+ *   mãos fica nos dois espaços de mão, como as armas de duas mãos.
+ * - "Pernas (par)" e "Pés (par)" vão para os espaços de pernas e pés.
+ * - "Uma mão" é o padrão e não vira propriedade; o resto entra como escrito.
+ */
+export function parseGrip(text: string): IGrip {
+  const grip: IGrip = { properties: [], twoHanded: false, versatile: false };
+  for (const piece of text.split(',')) {
+    const token = piece.replace(/\s+/g, ' ').trim();
+    if (EMPTY_CELL.test(token)) continue;
+    switch (norm(token)) {
+      case 'uma mao':
+        break;
+      case 'duas maos':
+        grip.twoHanded = true;
+        break;
+      case 'uma ou duas maos':
+        grip.versatile = true;
+        break;
+      case 'maos par':
+        grip.twoHanded = true;
+        grip.slots = ['hand', 'offhand'];
+        break;
+      case 'pernas par':
+        grip.slots = ['legs'];
+        break;
+      case 'pes par':
+        grip.slots = ['feet'];
+        break;
+      case 'versatil':
+        grip.versatile = true;
+        break;
+      default:
+        grip.properties.push(token);
+    }
+  }
+  if (grip.versatile) grip.properties.unshift('Versátil');
+  return grip;
 }
 
 function parseTableCategory(
@@ -1149,8 +1373,10 @@ function parseTableCategory(
   table: string,
   warnings: IItemWarning[]
 ): ICategoryDraft {
-  const { headers, rows } = parseHeadersAndRows(table);
-  const map = buildHeaderMap(headers);
+  const { headers, rows, images } = parseHeadersAndRows(table);
+  const scope = headerScopeOf(headers);
+  const map = buildHeaderMap(headers, scope);
+  const nameAt = nameColumnIndex(headers);
 
   // A tabela de armas de fogo não tem título; a coluna "Categoria" a denuncia.
   const fallback = headers.some((h) => norm(h) === 'categoria')
@@ -1167,8 +1393,20 @@ function parseTableCategory(
   const items: IParsedItem[] = [];
 
   for (const [index, cells] of rows.entries()) {
-    const name = (cells[0] ?? '').trim();
-    if (!name || cells.every((c) => !c.trim())) continue;
+    const name = (cells[nameAt] ?? '').trim();
+    const rowImages = (images[index] ?? []).filter((u): u is string => !!u);
+    if (cells.every((c) => !c.trim())) continue;
+    // Só o formato novo avisa; o legado sempre pulou a linha em silêncio.
+    if (!name && scope === 'legacy') continue;
+    if (!name) {
+      warnings.push({
+        type: 'row-no-name',
+        topic,
+        category: category.name,
+        message: `Linha ${index + 2} de ${category.name} tem dados mas não tem nome: "${excerpt(cells.join(' | '), 60)}".`,
+      });
+      continue;
+    }
     if (cells.length < headers.length) {
       warnings.push({
         type: 'row-skipped',
@@ -1204,9 +1442,20 @@ function parseTableCategory(
       effectText: null,
       effects: [],
       notes: [],
-      imageUrl: category.banner,
+      imageUrl: rowImages[0] ?? category.banner,
       flags: [],
+      cells: cells.map((c) => c.trim()),
+      images: rowImages,
+      properties: [],
     };
+    if (category.slots) item.slots = category.slots;
+
+    // As duas formas do dano e a empunhadura se combinam depois da linha.
+    const read: {
+      damageForms: IDamageForms | null;
+      damageText: string;
+      grip: IGrip | null;
+    } = { damageForms: null, damageText: '', grip: null };
 
     if (rankByRow) {
       const rank = rankFromRow(items.length + 1);
@@ -1254,9 +1503,36 @@ function parseTableCategory(
           break;
         case 'availability':
           item.availability = parseAvailability(value);
+          // Formato novo: "Convencional", "Limitada"... não são %; a palavra
+          // fica na coluna própria (`extra`), não se perde.
+          if (
+            scope === 'v2' &&
+            item.availability === null &&
+            !EMPTY_CELL.test(value)
+          ) {
+            item.extra[camelCase(headers[col])] = value;
+          }
           break;
+        case 'image':
+          break;
+        case 'properties':
+          read.grip = parseGrip(value);
+          break;
+        case 'range':
+          if (!EMPTY_CELL.test(value)) item.range = value;
+          break;
+        case 'packSize': {
+          const size = value.match(/^\d+/);
+          if (size) item.packSize = Number(size[0]);
+          if (!EMPTY_CELL.test(value)) {
+            item.extra[camelCase(headers[col])] = value;
+          }
+          break;
+        }
         case 'damage':
-          item.damage = parseDamage(value, starAbilities);
+          read.damageText = value;
+          read.damageForms = parseDamageForms(value, starAbilities);
+          item.damage = read.damageForms.primary;
           if (item.damage === null && !EMPTY_CELL.test(value)) {
             warnings.push({
               ...ctx(),
@@ -1300,10 +1576,49 @@ function parseTableCategory(
       }
     });
 
+    const { damageForms, damageText, grip } = read;
+    if (grip) {
+      item.twoHanded = grip.twoHanded;
+      if (grip.slots) item.slots = grip.slots;
+      item.properties = [...grip.properties];
+    }
+    if (damageForms?.alternative && item.damage) {
+      const alt = damageForms.alternative;
+      const dice = diceOfDamage(alt);
+      if (grip?.versatile && damageForms.form === 'slash' && dice) {
+        // O formato que a ficha lê: "Versátil (1d10)".
+        item.properties = (item.properties ?? []).map((p) =>
+          norm(p) === 'versatil' ? `Versátil (${dice})` : p
+        );
+        if (alt.bonus !== item.damage.bonus) {
+          warnings.push({
+            ...ctx(),
+            type: 'damage-two-forms',
+            message: `${name}: dano "${damageText}" tem bônus diferente nas duas mãos; a ficha usa o bônus da primeira forma (+${item.damage.bonus}).`,
+          });
+        }
+      } else {
+        warnings.push({
+          ...ctx(),
+          type: 'damage-two-forms',
+          message: `${name}: dano com duas formas ("${damageText}"); gravada a primeira (${damageLabel(item.damage)}), o texto original fica no item.`,
+        });
+      }
+    }
+
     if (topic === 't24' && category.kind === 'misc') {
       item.kind = SERVICE_NAME.test(norm(name)) ? 'service' : 'gear';
     }
     items.push(item);
+  }
+
+  if (rows.length > 0 && items.length === 0) {
+    warnings.push({
+      type: 'table-empty',
+      topic,
+      category: category.name,
+      message: `${category.name}: a tabela tem ${rows.length} linhas, mas nenhum item foi lido.`,
+    });
   }
 
   category.itemCount = items.length;

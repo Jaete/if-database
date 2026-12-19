@@ -939,7 +939,10 @@ export function cleanEffectInput(
   return out;
 }
 
-export function cleanCategoryInput(body: Raw): Raw {
+export function cleanCategoryInput(
+  body: Raw,
+  opts: { fromClient?: boolean; existingDefs?: readonly IColumnDef[] } = {}
+): Raw {
   const out: Raw = {};
   if ('name' in body)
     out.name = text(body.name) || fail('Dê um nome à categoria.');
@@ -951,7 +954,10 @@ export function cleanCategoryInput(body: Raw): Raw {
   if ('twoHanded' in body) out.twoHanded = !!body.twoHanded;
   if ('columns' in body) out.columns = stringList(body.columns, 'Colunas');
   if ('columnDefs' in body) {
-    const result = cleanColumnDefs(body.columnDefs);
+    const result = cleanColumnDefs(body.columnDefs, {
+      fromClient: opts.fromClient,
+      existing: opts.existingDefs,
+    });
     if (!result.ok) return fail(result.errors.join(' '));
     out.columnDefs = result.defs;
   }
@@ -992,7 +998,7 @@ export function cleanNewCategoryInput(body: Raw): Raw {
     body.columnDefs === undefined || body.columnDefs === null
       ? defaultNewCategoryDefs()
       : body.columnDefs;
-  const result = cleanColumnDefs(defsInput);
+  const result = cleanColumnDefs(defsInput, { fromClient: true });
   if (!result.ok) return fail(result.errors.join(' '));
   out.columnDefs = result.defs;
 

@@ -584,7 +584,10 @@ export async function updateCategoryFromInput(
 ) {
   const current = await getItemCategoryByKey(key);
   if (!current) return null;
-  const clean = cleanCategoryInput(body);
+  const clean = cleanCategoryInput(body, {
+    fromClient: true,
+    existingDefs: columnDefsOf(current),
+  });
 
   let expected: Date | undefined;
   if (options.expectedUpdatedAt !== undefined) {

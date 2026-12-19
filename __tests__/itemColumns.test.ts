@@ -4,6 +4,7 @@
  * `npm run test:item-columns`.
  */
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import {
   camelCase,
   canRemoveColumn,
@@ -38,6 +39,7 @@ import {
 import { flagBlockedReason } from '../lib/itemColumnLabels';
 import {
   allowedItemKinds,
+  customColumnsOf,
   cleanNewCategoryInput,
   defaultKindOf,
   isRoleHidden,
@@ -47,9 +49,17 @@ import {
 } from '../lib/itemCatalog';
 import { columnKey as catalogColumnKey } from '../lib/itemCatalog';
 import { cleanItemInput } from '../lib/itemCatalog';
-import { camelCase as serviceCamelCase } from '../services/itemTopic.service';
+import {
+  camelCase as serviceCamelCase,
+  parseShopTopic,
+} from '../services/itemTopic.service';
 
-import { COLUMN_ROLES as ROLES_ALL } from '../lib/itemColumns';
+import {
+  BUILDER_ROLES,
+  COLUMN_ROLES as ROLES_ALL,
+  V2_ONLY_ROLES,
+  nameColumnIndex,
+} from '../lib/itemColumns';
 
 let failed = 0;
 const test = (name: string, fn: () => void) => {
@@ -134,6 +144,18 @@ test('derives defs for the 35 real categories', () => {
   }
 });
 
+test('derivation of the 35 real categories is byte-identical to before phase 0', () => {
+  // sha1 do JSON de columnDefsOf para REAL_COLUMNS, calculado com lib/itemColumns
+  // de HEAD (e34cad1..1f650f7) antes dos papéis novos.
+  const json = JSON.stringify(
+    REAL_COLUMNS.map((columns) => columnDefsOf({ columns }))
+  );
+  assert.equal(
+    crypto.createHash('sha1').update(json).digest('hex'),
+    '5f9428b950f8480cbdd359cf51123efe63879510'
+  );
+});
+
 test('legacy derivation: fixed headers get roles, the rest are text extras', () => {
   const defs = columnDefsOf({
     columns: ['Tipo', 'Tier', 'Preço', 'Dispon.', 'Dano', 'Alcance extra'],
@@ -202,10 +224,18 @@ test('columnKey is identical to the importer camelCase for every real header', (
 
 test('ROLE_TABLE headers match the importer header recognition', () => {
   const expected: Record<string, string> = {
+    nome: 'name',
+    equipamento: 'name',
+    item: 'name',
+    tipo: 'name',
+    kit: 'name',
+    feitico: 'name',
     tier: 'tier',
+    rank: 'tier',
     custo: 'price',
     preco: 'price',
     'preco gil': 'price',
+    valor: 'price',
     dispon: 'availability',
     disponibilidade: 'availability',
     habilidade: 'effects',
@@ -218,15 +248,56 @@ test('ROLE_TABLE headers match the importer header recognition', () => {
     conteudo: 'contents',
     descricao: 'description',
   };
+  // Só valem em tabelas do formato novo (com coluna de imagem).
+  const v2: Record<string, string> = {
+    imagem: 'image',
+    'empunhadura e propriedades': 'properties',
+    empunhadura: 'properties',
+    propriedades: 'properties',
+    alcance: 'range',
+    quantidade: 'packSize',
+  };
   for (const [header, role] of Object.entries(expected)) {
     assert.equal(roleOfHeader(header), role, header);
+    assert.equal(roleOfHeader(header, 'v2'), role, header);
+  }
+  for (const [header, role] of Object.entries(v2)) {
+    assert.equal(roleOfHeader(header, 'v2'), role, header);
+    // No legado "Alcance" e afins continuam colunas extras.
+    assert.equal(roleOfHeader(header), null, header);
   }
   const all = Object.values(ROLE_TABLE).flatMap((r) => r.headers);
-  assert.equal(all.length, Object.keys(expected).length);
+  assert.equal(
+    all.length,
+    Object.keys(expected).length + Object.keys(v2).length
+  );
+  assert.equal(new Set(all).size, all.length);
   for (const h of HEADERS) {
     const known = Object.hasOwn(expected, norm(h));
     assert.equal(roleOfHeader(h) !== null, known, h);
   }
+  assert.equal(roleOfHeader('Alcance extra', 'v2'), null);
+});
+
+test('HEADER_FIELDS comes from ROLE_TABLE: the importer reads the same roles', () => {
+  const html = (headers: string[]) =>
+    `<div class="postbody"><div class="content clearfix"><div><strong>Cat</strong><br /><table><tr>${headers
+      .map((h) => `<td>${h}</td>`)
+      .join('')}</tr><tr>${headers
+      .map(() => '<td>1</td>')
+      .join('')}</tr></table></div></div></div>`;
+  const legacy = parseShopTopic(
+    html(['Tipo', 'Tier', 'Alcance', 'Custo']),
+    'https://x/t99-x'
+  );
+  assert.deepEqual(legacy.items[0].extra, { alcance: '1' });
+  const v2 = parseShopTopic(
+    html(['Imagem', 'Nome', 'Alcance', 'Valor']),
+    'https://x/t99-x'
+  );
+  assert.equal(v2.items[0].range, '1');
+  assert.equal(v2.items[0].price, 1);
+  assert.deepEqual(v2.items[0].extra, {});
 });
 
 test('forbidden keys are rejected in ids, cells and extra', () => {
@@ -790,6 +861,151 @@ test('só inventário: dano/CA/equipar exigem coluna com papel', () => {
   // Fórum: todos os tipos.
   const forum = { ...own, isApp: false, hasStoredColumnDefs: false };
   assert.ok(kindsOfCategory(forum).includes('weapon'));
+});
+
+test('o construtor não oferece os papéis do formato novo', () => {
+  for (const role of V2_ONLY_ROLES) {
+    assert.ok(ROLES_ALL.includes(role), role);
+    assert.ok(!BUILDER_ROLES.includes(role), role);
+  }
+  assert.equal(BUILDER_ROLES.length, ROLES_ALL.length - V2_ONLY_ROLES.length);
+  assert.deepEqual(
+    BUILDER_ROLES,
+    ROLES_ALL.filter((r) => !V2_ONLY_ROLES.includes(r))
+  );
+  // O seletor "Ligar a um campo do sistema" usa BUILDER_ROLES: só os antigos.
+  const offered = freeRoles(defaultNewCategoryDefs(), BUILDER_ROLES);
+  for (const role of V2_ONLY_ROLES) assert.ok(!offered.includes(role), role);
+  assert.ok(offered.includes('tier') && !offered.includes('name'));
+});
+
+test('categoria com coluna de papel novo (de um import futuro) não quebra', () => {
+  const defs = [
+    ...defaultNewCategoryDefs(),
+    {
+      id: 'alcance',
+      label: 'Alcance',
+      role: 'range' as const,
+      type: 'text' as const,
+      required: false,
+      table: true,
+      sortable: true,
+      filterable: false,
+      searchable: true,
+    },
+    {
+      id: 'imagem',
+      label: 'Imagem',
+      role: 'image' as const,
+      type: 'text' as const,
+      required: false,
+      table: true,
+      sortable: false,
+      filterable: false,
+      searchable: false,
+    },
+  ];
+  const clean = cleanColumnDefs(defs);
+  assert.ok(clean.ok);
+  const stored = columnDefsOf({ columnDefs: defs, columns: [] });
+  assert.deepEqual(
+    stored.map((d) => d.role),
+    ['name', 'price', 'range', 'image']
+  );
+  // O construtor mostra a coluna (papel travado) e não a oferece de novo.
+  assert.ok(!canRemoveColumn(stored[2]));
+  assert.ok(!freeRoles(stored, BUILDER_ROLES).includes('range'));
+  // A tabela e o detalhe só leem as colunas sem papel: a de papel novo não
+  // vira coluna própria (o dado vive nos campos tipados do item, que a fase 1
+  // preenche) e nada lança.
+  const view = {
+    isApp: true,
+    hasStoredColumnDefs: true,
+    columnDefs: stored,
+    columns: [],
+  };
+  assert.deepEqual(customColumnsOf(view), []);
+  assert.doesNotThrow(() => isRoleHidden(view, 'range', 'image'));
+  assert.doesNotThrow(() => unsupportedItemKeys(stored));
+  assert.doesNotThrow(() => allowedItemKinds(stored));
+});
+
+test('nameColumnIndex: legado é sempre a coluna 0; o formato novo procura', () => {
+  // Legado (sem coluna de imagem): a primeira, qualquer que seja o título.
+  assert.equal(nameColumnIndex(['Categoria', 'Nome', 'Custo']), 0);
+  assert.equal(nameColumnIndex(['Tipo', 'Custo']), 0);
+  assert.equal(nameColumnIndex([]), 0);
+  // Formato novo: o cabeçalho de nome, senão a primeira que não é imagem.
+  assert.equal(nameColumnIndex(['Imagem', 'Categoria', 'Equipamento']), 2);
+  assert.equal(nameColumnIndex(['Imagem', 'Categoria', 'Valor']), 1);
+  assert.equal(nameColumnIndex(['Imagem']), 0);
+});
+
+test('cleanColumnDefs fromClient: papel do formato novo só em coluna já salva', () => {
+  const range = def({
+    id: 'alcance',
+    label: 'Alcance',
+    role: 'range',
+    type: 'text',
+  });
+  const input = [NAME, range];
+  // Sem fromClient (importador, inferência, derivação): livre.
+  assert.equal(cleanColumnDefs(input).ok, true);
+  for (const role of V2_ONLY_ROLES) {
+    const type = role === 'packSize' ? 'number' : 'text';
+    const one = def({ id: 'novo', label: 'Novo', role, type });
+    assert.equal(cleanColumnDefs([NAME, one]).ok, true, role);
+    const blocked = cleanColumnDefs([NAME, one], { fromClient: true });
+    assert.equal(blocked.ok, false, role);
+    assert.match(errs(blocked), /ainda não está disponível/);
+  }
+  // Do cliente, coluna nova com papel do formato novo é recusada...
+  assert.equal(cleanColumnDefs(input, { fromClient: true }).ok, false);
+  assert.equal(
+    cleanColumnDefs(input, { fromClient: true, existing: [NAME] }).ok,
+    false
+  );
+  // ...e a já salva (mesmo id e mesmo papel) volta sem erro, até renomeada.
+  assert.equal(
+    cleanColumnDefs(input, { fromClient: true, existing: [NAME, range] }).ok,
+    true
+  );
+  assert.equal(
+    cleanColumnDefs([NAME, { ...range, label: 'Distância' }], {
+      fromClient: true,
+      existing: [NAME, range],
+    }).ok,
+    true
+  );
+  // Mesmo id com outro papel não conta como a mesma coluna.
+  assert.equal(
+    cleanColumnDefs([NAME, { ...range, role: 'properties' }], {
+      fromClient: true,
+      existing: [NAME, range],
+    }).ok,
+    false
+  );
+  // Papéis comuns seguem livres do cliente.
+  assert.equal(
+    cleanColumnDefs([NAME, def({ id: 'p', role: 'price', type: 'gil' })], {
+      fromClient: true,
+    }).ok,
+    true
+  );
+  assert.throws(
+    () =>
+      cleanNewCategoryInput({
+        name: 'X',
+        shop: 't24',
+        kind: 'misc',
+        columnDefs: input,
+      }),
+    /ainda não está disponível/
+  );
+  // O que o importador deriva continua valendo.
+  const derived = deriveColumnDefs(['Imagem', 'Nome', 'Alcance']);
+  assert.equal(derived.find((d) => d.role === 'range')?.label, 'Alcance');
+  assert.equal(cleanColumnDefs(derived).ok, true);
 });
 
 if (failed) {

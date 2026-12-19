@@ -685,6 +685,25 @@ async function main() {
       assert.equal(locked.status, 409, JSON.stringify(locked.body));
       assert.equal(locked.body.code, 'column-role-locked');
     });
+    await test('POST recusa coluna com papel do formato novo (range, image...)', async () => {
+      for (const [role, type] of [
+        ['range', 'text'],
+        ['image', 'text'],
+        ['properties', 'text'],
+        ['packSize', 'number'],
+      ]) {
+        const before = await models.categories.countDocuments();
+        const res = await create(
+          valid({
+            name: `${MARK} V2 ${role}`,
+            columnDefs: [...customDefs(), def('novo', 'Novo', role, type)],
+          })
+        );
+        assert.equal(res.status, 400, role);
+        assert.match(String(res.body.error), /ainda não está disponível/);
+        assert.equal(await models.categories.countDocuments(), before);
+      }
+    });
   } finally {
     await dropAll();
     patchable._load = originalLoad;

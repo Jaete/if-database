@@ -9,7 +9,7 @@ import {
   roleDefaultType,
 } from '@/lib/itemColumnLabels';
 import {
-  COLUMN_ROLES,
+  BUILDER_ROLES,
   COLUMN_TYPES,
   MAX_COLUMNS,
   MAX_LABEL,
@@ -81,7 +81,7 @@ const ColumnList = ({
   const refocus = useRef<{ id: string; kind: string } | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const full = !canAddColumn(defs);
-  const roles = freeRoles(defs, COLUMN_ROLES);
+  const roles = freeRoles(defs, BUILDER_ROLES);
 
   useEffect(() => {
     const target = refocus.current;

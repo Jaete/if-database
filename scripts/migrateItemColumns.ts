@@ -113,7 +113,9 @@ function analyse(category: Category, items: Item[]): IAnalysis {
   headers.forEach((header, i) => {
     if (!header.trim()) divergences.push(`Cabeçalho ${i + 1} vazio.`);
     const def = defs[i];
-    const wanted = i === 0 ? 'name' : roleOfHeader(header);
+    const found = i === 0 ? 'name' : roleOfHeader(header);
+    // A "name" header outside the name column is a plain extra column.
+    const wanted = found === 'name' && i !== 0 ? null : found;
     if (def && wanted && def.role !== wanted) {
       divergences.push(
         `"${header}": papel ${wanted} já usado, ficou sem papel.`
