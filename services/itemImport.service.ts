@@ -8,6 +8,14 @@ import ItemCategoryModel from '../db/itemCategories/itemCategories';
 import { fetchTopicHtml, parseTopicUrl } from './forumSheet.service';
 import { FIELD_LABELS, describeValue } from '../lib/itemFormat';
 import {
+  columnsReportOf,
+  extraOf,
+  hasImageRole,
+  planCategoryColumns,
+  type ICategoryColumnsReport,
+  type IPlannedColumns,
+} from '../lib/itemImportColumns';
+import {
   assignUniqueSlugs,
   decode,
   parseEffectsTopic,
@@ -20,6 +28,7 @@ import {
   type IItemWarning,
   type IParsedItem,
 } from './itemTopic.service';
+import { mergeProperties } from './itemMirror';
 
 /**
  * Importação das lojas do fórum para o banco (fase 1 dos itens).
@@ -48,9 +57,12 @@ export const EFFECTS_SLUG = 't280-refinamento-e-efeitos-de-equipamentos';
 
 // ─── Leitura das fontes ────────────────────────────────────────────────────
 
-async function load(slug: string, offline: boolean): Promise<string> {
-  if (offline)
-    return fs.readFileSync(path.join(FIXTURES, `${slug}.html`), 'utf8');
+async function load(
+  slug: string,
+  offline: boolean,
+  dir: string = FIXTURES
+): Promise<string> {
+  if (offline) return fs.readFileSync(path.join(dir, `${slug}.html`), 'utf8');
   return fetchTopicHtml(parseTopicUrl(`${FORUM_ORIGIN}/${slug}`));
 }
 
@@ -132,6 +144,11 @@ export interface IShopResult {
 }
 
 export interface IItemSources {
+  /**
+   * O que foi carregado: `importItems` só marca `offShop` (e só bloqueia
+   * lojas) dentro destes tópicos. Ausente = tudo.
+   */
+  scope?: { topics: string[] };
   shops: IShopResult[];
   effects: IEffectsTopicResult;
   events: ReturnType<typeof eventItems>;
@@ -141,16 +158,33 @@ export interface IItemSources {
   warnings: IItemWarning[];
 }
 
-/** Lê o fórum ao vivo (ou as fixtures) e interpreta tudo; não toca no banco. */
+/**
+ * Lê o fórum ao vivo (ou as fixtures) e interpreta tudo; não toca no banco.
+ *
+ * - `shops`: só estas lojas (ids `t17`...). Sem ele, todas, mais os itens do
+ *   app; com ele, só as lojas pedidas (o resto do catálogo fica de fora do
+ *   plano e, portanto, intocado).
+ * - `fixturesDir`: pasta com as páginas salvas (`<slug>.html`); com ela, `offline`
+ *   fica ligado. O t280 que faltar na pasta vem das fixtures padrão.
+ */
 export async function loadItemSources(
-  options: { offline?: boolean } = {}
+  options: { offline?: boolean; shops?: string[]; fixturesDir?: string } = {}
 ): Promise<IItemSources> {
-  const offline = options.offline ?? false;
+  const dir = options.fixturesDir;
+  const offline = options.offline ?? dir !== undefined;
+  const wanted = options.shops;
+  const unknown = (wanted ?? []).filter(
+    (id) => !SHOPS.some((s) => s.id === id)
+  );
+  if (unknown.length)
+    throw new Error(`Loja desconhecida: ${unknown.join(', ')}.`);
+  const selected = wanted ? SHOPS.filter((s) => wanted.includes(s.id)) : SHOPS;
+  if (selected.length === 0) throw new Error('Nenhuma loja selecionada.');
   const shops: IShopResult[] = [];
   const warnings: IItemWarning[] = [];
 
-  for (const shop of SHOPS) {
-    const html = await load(shop.slug, offline);
+  for (const shop of selected) {
+    const html = await load(shop.slug, offline, dir);
     const result = parseShopTopic(html, `${FORUM_ORIGIN}/${shop.slug}`);
     // Categorias ignoradas (Caneleiras, por ora) não entram, nem os itens.
     const ignored = new Set(
@@ -169,13 +203,20 @@ export async function loadItemSources(
     );
   }
 
+  const effectsHtml =
+    offline && dir && !fs.existsSync(path.join(dir, `${EFFECTS_SLUG}.html`))
+      ? await load(EFFECTS_SLUG, true)
+      : await load(EFFECTS_SLUG, offline, dir);
   const effects = parseEffectsTopic(
-    await load(EFFECTS_SLUG, offline),
+    effectsHtml,
     `${FORUM_ORIGIN}/${EFFECTS_SLUG}`
   );
   warnings.push(...effects.warnings);
 
-  const events = eventItems();
+  // Carga parcial: o item do app não entra (não faz parte das lojas pedidas).
+  const events = wanted
+    ? { items: [], categories: [], warnings: [] }
+    : eventItems();
   warnings.push(...events.warnings);
 
   const items = [...shops.flatMap((s) => s.items), ...events.items];
@@ -183,6 +224,7 @@ export async function loadItemSources(
   warnings.push(...resolveEffectRefs(items, effects.effects));
 
   return {
+    scope: { topics: selected.map((s) => s.id) },
     shops,
     effects,
     events,
@@ -229,6 +271,7 @@ function weaponOf(
   if (!item.damage) return null;
   const properties = category?.properties ?? [];
   const range =
+    item.range ??
     item.extra.alcance ??
     properties.map((p) => p.match(RANGE_PROPERTY)?.[1]).find(Boolean) ??
     null;
@@ -258,7 +301,10 @@ const sourceOf = (
   key: string
 ): IItemSource => ({ source: origin, topic, post, key });
 
-function categoryIncoming(category: IItemCategory): IIncoming {
+function categoryIncoming(
+  category: IItemCategory,
+  columns?: IPlannedColumns
+): IIncoming {
   const origin = category.topic === 'app' ? 'app' : 'forum';
   const key = categoryKeyOf(category.topic, category.slug);
   return {
@@ -273,14 +319,20 @@ function categoryIncoming(category: IItemCategory): IIncoming {
       banner: category.banner,
       description: category.description,
       properties: category.properties,
-      defaultSlots: defaultSlots(category.kind, category.twoHanded),
+      defaultSlots:
+        category.slots ?? defaultSlots(category.kind, category.twoHanded),
       twoHanded: category.twoHanded,
       columns: category.headers,
       notes: category.notes,
       source: sourceOf(origin, category.topic, null, key),
       offShop: false,
     },
-    initial: { curatedFields: [] },
+    // `columnDefs` não é gerido: o plano só o grava na categoria nova (ou sem
+    // colunas salvas) e nunca o sobrescreve (`backfill` em `planSync`).
+    initial: {
+      curatedFields: [],
+      ...(columns && columns.defs.length ? { columnDefs: columns.defs } : {}),
+    },
   };
 }
 
@@ -302,14 +354,17 @@ function itemIncoming(
   key: string,
   category: IItemCategory | undefined,
   categoryId: Types.ObjectId,
-  warnings: IItemWarning[]
+  warnings: IItemWarning[],
+  columns?: IPlannedColumns
 ): IIncoming {
   const origin = item.source;
+  // Formato novo: o `extra` vem das células pelas colunas inferidas.
+  const built = columns && columns.defs.length ? extraOf(columns, item) : null;
   const bonus =
     item.damage?.bonus || item.armorClass?.bonus
       ? (item.damage?.bonus ?? item.armorClass?.bonus ?? 0)
       : null;
-  const own = warnings
+  const own = [...warnings, ...(built?.warnings ?? [])]
     .filter(
       (w) =>
         w.item === item.name &&
@@ -338,14 +393,17 @@ function itemIncoming(
       // O que o kit traz vem na coluna "Conteúdo": é a descrição dele.
       description:
         item.description ?? (item.kind === 'kit' ? item.contentsText : null),
-      slots: defaultSlots(item.kind, item.twoHanded),
+      slots: item.slots ?? defaultSlots(item.kind, item.twoHanded),
       twoHanded: item.twoHanded,
-      properties: category?.properties ?? [],
+      properties: built
+        ? mergeProperties(item.properties, category?.properties)
+        : (category?.properties ?? []),
       weapon: weaponOf(item, category),
       armor: item.armorClass,
       target: item.target,
-      extra: item.extra,
-      packSize: item.kind === 'ammo' ? packSizeOf(category) : null,
+      extra: built ? built.extra : item.extra,
+      packSize:
+        item.packSize ?? (item.kind === 'ammo' ? packSizeOf(category) : null),
       effectText: item.effectText,
       effects: item.effects,
       notes,
@@ -357,7 +415,12 @@ function itemIncoming(
     },
     // O ícone é do app: a imagem do fórum é o banner da categoria, e a do item
     // de evento é um link do Discord que expira.
-    initial: { icon: null, curatedFields: [] },
+    // Formato novo (coluna de imagem): o ícone nasce da imagem da linha, só na
+    // criação (a staff pode trocá-lo depois no app).
+    initial: {
+      icon: hasImageRole(columns) ? (item.images?.[0] ?? null) : null,
+      curatedFields: [],
+    },
   };
 }
 
@@ -498,18 +561,50 @@ const changeOf = (
   };
 };
 
+/** Um item existente cujo que as fichas leem muda na importação. */
+export interface ISheetImpact {
+  key: string;
+  name: string;
+  group: string;
+  fields: string[];
+}
+
+// O que a ficha lê do item (`lib/sheetItems`): espaços, mãos, propriedades,
+// dano, CA, pacote, tipo e efeitos.
+const SHEET_FIELDS = [
+  'slots',
+  'twoHanded',
+  'properties',
+  'weapon',
+  'armor',
+  'packSize',
+  'kind',
+  'effects',
+];
+
 interface IPlan {
   report: IEntityReport;
   ops: AnyBulkWriteOperation<Doc>[];
   idByKey: Map<string, Types.ObjectId>;
+  sheetImpact: ISheetImpact[];
 }
 
 async function planSync(
   label: string,
   model: Model<Doc>,
   incoming: IIncoming[],
-  options: { adoptBySlug?: boolean; uniqueSlugs?: boolean } = {}
+  options: {
+    adoptBySlug?: boolean;
+    uniqueSlugs?: boolean;
+    // Só o que está no escopo carregado pode virar `offShop` ou ser adotado.
+    inScope?: (doc: IExisting) => boolean;
+    // Campos de `initial` que um documento existente recebe se ainda não os tem.
+    backfill?: string[];
+    sheetFields?: string[];
+  } = {}
 ): Promise<IPlan> {
+  const inScope = options.inScope ?? (() => true);
+  const sheetImpact: ISheetImpact[] = [];
   const existing = (await model.find().lean()) as unknown as IExisting[];
   const byKey = new Map<string, IExisting>();
   for (const doc of existing)
@@ -520,6 +615,7 @@ async function planSync(
   const vanished = new Map<string, IExisting>();
   for (const doc of existing) {
     if (doc.source?.source !== 'forum' || !doc.source.key) continue;
+    if (!inScope(doc)) continue;
     if (!incomingKeys.has(doc.source.key) && doc.slug)
       vanished.set(doc.slug, doc);
   }
@@ -643,6 +739,16 @@ async function planSync(
       const change = changeOf(field, doc[field], value, isBlocked);
       if (change) changes.push(change);
     }
+    for (const field of options.backfill ?? []) {
+      const have = doc[field];
+      const missing =
+        have === undefined ||
+        have === null ||
+        (Array.isArray(have) && have.length === 0);
+      if (missing && entry.initial[field] !== undefined) {
+        set[field] = entry.initial[field];
+      }
+    }
     counts.blockedFields += blocked;
     const detail = (status: ImportStatus): IImportDetail => ({
       status,
@@ -655,6 +761,17 @@ async function planSync(
     if (Object.keys(set).length) {
       if (adopted) counts.adopted += 1;
       counts.updated += 1;
+      const touched = Object.keys(set).filter((f) =>
+        (options.sheetFields ?? []).includes(f)
+      );
+      if (touched.length) {
+        sheetImpact.push({
+          key: entry.key,
+          name: String(doc.name ?? entry.key),
+          group: groupOf(managed),
+          fields: touched,
+        });
+      }
       if (doc.offShop === true && set.offShop === false) restored += 1;
       if ('slug' in set) {
         tempOps.push({
@@ -683,6 +800,7 @@ async function planSync(
     const key = doc.source?.key;
     if (doc.source?.source !== 'forum' || !key) continue;
     if (incomingKeys.has(key) || matched.has(key)) continue;
+    if (!inScope(doc)) continue;
     if (doc.offShop === true) continue;
     newOffShop += 1;
     details.push({
@@ -715,7 +833,7 @@ async function planSync(
     protectedList,
     details,
   };
-  return { report, ops, idByKey };
+  return { report, ops, idByKey, sheetImpact };
 }
 
 export interface IItemModels {
@@ -730,19 +848,69 @@ export const defaultModels = (): IItemModels => ({
   categories: ItemCategoryModel as unknown as Model<Doc>,
 });
 
+/** Uma loja que a importação não aplica: leu pouco demais para ser confiável. */
+export interface IBlockedShop {
+  id: string;
+  title: string;
+  /** Itens que o fórum devolveu agora / que a loja tinha no banco. */
+  loaded: number;
+  had: number;
+  reason: string;
+}
+
+/** Perder mais da metade dos itens da loja de uma vez é leitura quebrada. */
+export const MAX_SHOP_LOSS = 0.5;
+
 export interface IImportReport {
   apply: boolean;
   categories: IEntityReport;
   effects: IEntityReport;
   items: IEntityReport;
   droppedEffects: string[];
+  /** Colunas inferidas por categoria do formato novo. */
+  columns: ICategoryColumnsReport[];
+  /** Itens existentes cujo dado lido pelas fichas muda. */
+  sheetImpact: ISheetImpact[];
+  /** Lojas que não foram aplicadas (nem o `offShop` delas). */
+  blockedShops: IBlockedShop[];
+  /** Células que a coluna recusou (item continua, sem o valor). */
+  cellWarnings: string[];
   /** Algo gravado ou marcado: false na segunda execução sem mudança no fórum. */
   changed: boolean;
+}
+
+/** Lojas que leram 0 itens ou perderam mais da metade do que tinham. */
+async function blockedShopsOf(
+  sources: IItemSources,
+  items: Model<Doc>
+): Promise<IBlockedShop[]> {
+  const blocked: IBlockedShop[] = [];
+  for (const shop of sources.shops) {
+    const loaded = sources.items.filter((i) => i.topic === shop.id).length;
+    const had = await items.countDocuments({
+      'source.source': 'forum',
+      'source.topic': shop.id,
+      offShop: { $ne: true },
+    });
+    let reason = '';
+    if (loaded === 0) reason = 'a leitura não trouxe nenhum item';
+    else if (had > 0 && loaded < had * (1 - MAX_SHOP_LOSS)) {
+      reason = `a leitura perdeu mais de ${MAX_SHOP_LOSS * 100}% dos itens da loja`;
+    }
+    if (reason) {
+      blocked.push({ id: shop.id, title: shop.title, loaded, had, reason });
+    }
+  }
+  return blocked;
 }
 
 /**
  * Planeja e, com `apply`, grava categorias, efeitos e itens (nessa ordem).
  * `models` existe para o teste apontar para coleções temporárias.
+ *
+ * Só mexe no que foi carregado (`sources.scope`): item de loja que não veio
+ * não vira `offShop`. Loja que leu 0 itens ou perdeu mais da metade não é
+ * aplicada (nem seu `offShop`): fica em `blockedShops`.
  */
 export async function importItems(
   sources: IItemSources,
@@ -751,13 +919,27 @@ export async function importItems(
   const apply = options.apply ?? false;
   const models = options.models ?? defaultModels();
 
+  const blockedShops = await blockedShopsOf(sources, models.items);
+  const blockedIds = new Set(blockedShops.map((b) => b.id));
+  const topics = sources.scope ? new Set(sources.scope.topics) : null;
+  const inScope = (doc: IExisting) => {
+    const topic = doc.source?.topic ?? '';
+    return (!topics || topics.has(topic)) && !blockedIds.has(topic);
+  };
+  const categories = sources.categories.filter((c) => !blockedIds.has(c.topic));
+  const sourceItems = sources.items.filter((i) => !blockedIds.has(i.topic));
+
+  const columnPlans = planCategoryColumns(categories, sourceItems);
   const categoryPlan = await planSync(
     'Categorias',
     models.categories,
-    sources.categories.map(categoryIncoming)
+    categories.map((c) =>
+      categoryIncoming(c, columnPlans.get(categoryKeyOf(c.topic, c.slug)))
+    ),
+    { inScope, backfill: ['columnDefs'] }
   );
   const categoryByKey = new Map(
-    sources.categories.map((c) => [categoryKeyOf(c.topic, c.slug), c])
+    categories.map((c) => [categoryKeyOf(c.topic, c.slug), c])
   );
 
   const { incoming: effectEntries, dropped } = effectIncomings(
@@ -765,8 +947,8 @@ export async function importItems(
   );
   const effectPlan = await planSync('Efeitos', models.effects, effectEntries);
 
-  const keys = itemKeys(sources.items);
-  const itemEntries = sources.items.map((item) => {
+  const keys = itemKeys(sourceItems);
+  const itemEntries = sourceItems.map((item) => {
     const categoryKey = categoryKeyOf(item.topic, item.categorySlug);
     const categoryId =
       categoryPlan.idByKey.get(categoryKey) ?? new Types.ObjectId();
@@ -775,13 +957,37 @@ export async function importItems(
       keys.get(item) as string,
       categoryByKey.get(categoryKey),
       categoryId,
-      sources.warnings
+      sources.warnings,
+      columnPlans.get(categoryKey)
     );
   });
   const itemPlan = await planSync('Itens', models.items, itemEntries, {
     adoptBySlug: true,
     uniqueSlugs: true,
+    inScope,
+    sheetFields: SHEET_FIELDS,
   });
+
+  // As colunas salvas de cada categoria existente, lidas ANTES de gravar: elas
+  // decidem o que o plano faz (e o relatório diz).
+  const stored = new Map<string, unknown>();
+  for (const doc of (await models.categories
+    .find()
+    .select('source.key columnDefs')
+    .lean()) as unknown as IExisting[]) {
+    if (
+      doc.source?.key &&
+      Array.isArray(doc.columnDefs) &&
+      doc.columnDefs.length
+    ) {
+      stored.set(doc.source.key, doc.columnDefs);
+    }
+  }
+  const createdKeys = new Set(
+    categoryPlan.report.details
+      .filter((d) => d.status === 'created')
+      .map((d) => d.key)
+  );
 
   if (apply) {
     const writes: [Model<Doc>, IPlan][] = [
@@ -794,6 +1000,20 @@ export async function importItems(
     }
   }
 
+  const columns = [...columnPlans.values()].map((plan) => {
+    const saved = stored.get(plan.key);
+    const action = createdKeys.has(plan.key)
+      ? 'create'
+      : saved
+        ? 'kept'
+        : 'write';
+    return columnsReportOf(
+      plan,
+      action,
+      action === 'kept' && stable(saved) !== stable(plan.defs)
+    );
+  });
+
   const reports = [categoryPlan.report, effectPlan.report, itemPlan.report];
   return {
     apply,
@@ -801,6 +1021,14 @@ export async function importItems(
     effects: effectPlan.report,
     items: itemPlan.report,
     droppedEffects: dropped.map((e) => `${e.id} (${e.section})`),
+    columns,
+    sheetImpact: itemPlan.sheetImpact,
+    blockedShops,
+    cellWarnings: itemEntries.flatMap((entry) =>
+      (entry.managed.warnings as { type: string; message: string }[])
+        .filter((w) => w.type === 'cell-invalid')
+        .map((w) => w.message)
+    ),
     changed: reports.some((r) => r.created + r.updated + r.offShop > 0),
   };
 }

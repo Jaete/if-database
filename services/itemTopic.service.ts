@@ -154,7 +154,8 @@ export type ItemWarningType =
   | 'app-item'
   | 'damage-two-forms'
   | 'table-empty'
-  | 'row-no-name';
+  | 'row-no-name'
+  | 'cell-invalid';
 
 export interface IItemWarning {
   type: ItemWarningType;

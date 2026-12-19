@@ -7,6 +7,7 @@
  */
 import 'dotenv/config';
 import assert from 'node:assert/strict';
+import path from 'node:path';
 import mongoose, { type Model } from 'mongoose';
 import { connectDB, disconnectDB } from '../lib/db';
 
@@ -311,6 +312,243 @@ async function main() {
       assert.ok(spells.length > 0);
       assert.ok(spells.every((s) => s.circle === null));
       assert.ok(await models.items.countDocuments({ kind: 'service' }));
+    });
+
+    // ─── Formato novo (fase 1 das colunas): só o t17, a partir da fixture v2 ──
+    const v2Dir = path.join(__dirname, 'fixtures', 'items', 'v2');
+    const v2 = await svc.loadItemSources({
+      fixturesDir: v2Dir,
+      shops: ['t17'],
+    });
+    const offCount = () => models.items.countDocuments({ offShop: true });
+    const t17Off = () =>
+      models.items.countDocuments({ offShop: true, shop: 't17' });
+
+    await test('carga parcial: só a loja pedida, sem item do app, com escopo', async () => {
+      assert.deepEqual(v2.scope, { topics: ['t17'] });
+      assert.equal(v2.shops.length, 1);
+      assert.equal(v2.items.length, 149);
+      assert.equal(v2.categories.length, 15);
+      assert.equal(v2.events.items.length, 0);
+      await assert.rejects(
+        svc.loadItemSources({ fixturesDir: v2Dir, shops: ['t99'] }),
+        /Loja desconhecida/
+      );
+    });
+
+    await test('v2 t17 sobre o banco legado: só o t17 é tocado, dry-run não grava', async () => {
+      const before = {
+        items: await models.items.countDocuments(),
+        off: await offCount(),
+        t20: await models.items.countDocuments({ shop: 't20' }),
+      };
+      const dry = await run(v2, false);
+      assert.equal(dry.apply, false);
+      assert.deepEqual(dry.blockedShops, []);
+      assert.equal(dry.columns.length, 15);
+      assert.ok(dry.items.offShop > 0);
+      assert.equal(await models.items.countDocuments(), before.items);
+      assert.equal(await offCount(), before.off);
+      assert.equal(
+        await models.categories.countDocuments({ key: 't17:municoes' }),
+        0
+      );
+
+      const done = await run(v2);
+      assert.equal(done.items.offShop, dry.items.offShop);
+      // Nada fora do t17 foi marcado; o do app e as outras lojas ficam.
+      assert.equal(await offCount(), before.off + done.items.offShop);
+      assert.equal(await offCount(), await t17Off());
+      assert.equal(
+        await models.items.countDocuments({ shop: 't20' }),
+        before.t20
+      );
+      assert.equal(
+        await models.items.countDocuments({ shop: 't20', offShop: true }),
+        0
+      );
+      assert.equal((await find('dado-oogie-boogie'))?.offShop, false);
+      assert.equal(
+        await models.categories.countDocuments({
+          topic: { $ne: 't17' },
+          offShop: true,
+        }),
+        0
+      );
+    });
+
+    await test('categoria nova grava as colunas inferidas; campos tipados e extra do item', async () => {
+      const category = await models.categories
+        .findOne({ key: 't17:municoes' })
+        .lean<Doc>();
+      assert.equal(category?.name, 'Munições');
+      assert.equal(category?.slug, 'municoes');
+      const defs = category?.columnDefs as Doc[];
+      assert.deepEqual(
+        defs.map((d) => [d.label, d.role, d.type]),
+        [
+          ['Imagem', 'image', 'text'],
+          ['Nome', 'name', 'text'],
+          ['Compatibilidade', null, 'text'],
+          ['Quantidade', 'packSize', 'number'],
+          ['Peso do Pacote', null, 'number'],
+          ['Disponibilidade', null, 'select'],
+          ['Preço', 'price', 'gil'],
+        ]
+      );
+      const arrows = await find('flechas-convencionais');
+      assert.equal(arrows?.packSize, 20);
+      assert.deepEqual(arrows?.extra, {
+        compatibilidade: 'Arcos',
+        quantidade: 20,
+        pesoDoPacote: 600,
+        disponibilidade: 'Convencional',
+      });
+      assert.equal(arrows?.kind, 'ammo');
+      assert.equal(typeof arrows?.icon, 'string');
+
+      const dagger = await find('adaga-de-ferro');
+      assert.deepEqual(dagger?.properties, ['Leve', 'Acuidade', 'Arremesso']);
+      assert.equal((dagger?.weapon as Doc).range, '1m | 6/18m');
+      assert.equal(dagger?.twoHanded, false);
+      assert.deepEqual(dagger?.slots, ['hand']);
+      assert.equal(dagger?.tier, 'F');
+      assert.equal(dagger?.price, 50);
+      assert.equal((dagger?.extra as Doc).categoria, 'Simples');
+      assert.ok(String(dagger?.icon).startsWith('http'));
+
+      const twoHanded = await models.items
+        .findOne({ shop: 't17', twoHanded: true, offShop: { $ne: true } })
+        .lean<Doc>();
+      assert.deepEqual(twoHanded?.slots, ['hand', 'offhand']);
+      const legs = await models.items
+        .findOne({ shop: 't17', slots: ['legs'] })
+        .lean<Doc>();
+      const feet = await models.items
+        .findOne({ shop: 't17', slots: ['feet'] })
+        .lean<Doc>();
+      assert.ok(legs && feet);
+      const versatile = await models.items
+        .findOne({ shop: 't17', properties: /^Versátil \(/ })
+        .lean<Doc>();
+      assert.ok(versatile);
+    });
+
+    await test('segunda execução do v2 não muda nada e as colunas ficam como salvas', async () => {
+      const again = await run(v2);
+      for (const r of [again.categories, again.effects, again.items]) {
+        assert.equal(r.created, 0, r.label);
+        assert.equal(r.updated, 0, r.label);
+        assert.equal(r.offShop, 0, r.label);
+      }
+      assert.equal(again.changed, false);
+      assert.ok(again.columns.every((c) => c.action === 'kept' && !c.differs));
+    });
+
+    await test('categoria com colunas salvas não tem as colunas sobrescritas', async () => {
+      const saved = (
+        await models.categories.findOne({ key: 't17:espadas' }).lean<Doc>()
+      )?.columnDefs as Doc[];
+      const edited = saved.map((d) =>
+        d.id === 'categoria' ? { ...d, label: 'Classe (staff)' } : d
+      );
+      await models.categories.updateOne(
+        { key: 't17:espadas' },
+        { $set: { columnDefs: edited } }
+      );
+      const report = await run(v2);
+      const entry = report.columns.find((c) => c.key === 't17:espadas');
+      assert.equal(entry?.action, 'kept');
+      assert.equal(entry?.differs, true);
+      assert.equal(report.categories.updated, 0);
+      const after = (
+        await models.categories.findOne({ key: 't17:espadas' }).lean<Doc>()
+      )?.columnDefs as Doc[];
+      assert.equal(
+        after.find((d) => d.id === 'categoria')?.label,
+        'Classe (staff)'
+      );
+    });
+
+    await test('categoria existente sem colunas salvas as recebe', async () => {
+      await models.categories.updateOne(
+        { key: 't17:machados' },
+        { $unset: { columnDefs: '' } }
+      );
+      const dry = await run(v2, false);
+      assert.equal(
+        dry.columns.find((c) => c.key === 't17:machados')?.action,
+        'write'
+      );
+      assert.equal(dry.categories.updated, 1);
+      await run(v2);
+      const doc = await models.categories
+        .findOne({ key: 't17:machados' })
+        .lean<Doc>();
+      assert.equal((doc?.columnDefs as Doc[]).length, 10);
+      assert.equal((await run(v2)).changed, false);
+    });
+
+    await test('impacto nas fichas: item existente cujo espaço muda aparece no relatório', async () => {
+      await models.items.updateOne(
+        { slug: 'adaga-de-ferro' },
+        { $set: { slots: ['accessory1'] } }
+      );
+      const report = await run(v2);
+      const hit = report.sheetImpact.find((i) => i.name === 'Adaga de Ferro');
+      assert.deepEqual(hit?.fields, ['slots']);
+      assert.deepEqual((await find('adaga-de-ferro'))?.slots, ['hand']);
+    });
+
+    await test('loja que lê 0 itens é bloqueada: nada é aplicado nem vira offShop', async () => {
+      const empty = structuredClone(v2);
+      empty.items = [];
+      empty.categories = [];
+      empty.shops[0].items = [];
+      empty.shops[0].categories = [];
+      const before = {
+        off: await offCount(),
+        items: await models.items.countDocuments(),
+      };
+      const report = await run(empty);
+      assert.equal(report.blockedShops.length, 1);
+      assert.equal(report.blockedShops[0].id, 't17');
+      assert.equal(report.blockedShops[0].loaded, 0);
+      assert.ok(report.blockedShops[0].had > 100);
+      assert.equal(report.items.offShop, 0);
+      assert.equal(report.categories.offShop, 0);
+      assert.equal(await offCount(), before.off);
+      assert.equal(await models.items.countDocuments(), before.items);
+    });
+
+    await test('loja que perde mais de 50% dos itens é bloqueada; perda menor passa', async () => {
+      const cut = structuredClone(v2);
+      cut.items = cut.items.slice(0, 40);
+      const before = await offCount();
+      const blocked = await run(cut);
+      assert.equal(blocked.blockedShops.length, 1);
+      assert.equal(blocked.blockedShops[0].loaded, 40);
+      assert.match(blocked.blockedShops[0].reason, /perdeu/);
+      assert.equal(blocked.items.offShop, 0);
+      assert.equal(await offCount(), before);
+
+      const mild = structuredClone(v2);
+      mild.items = mild.items.slice(0, 140);
+      const ok = await run(mild);
+      assert.deepEqual(ok.blockedShops, []);
+      assert.equal(ok.items.offShop, 9);
+      assert.equal(await offCount(), before + 9);
+      // Volta ao normal: os 9 voltam à loja.
+      const back = await run(v2);
+      assert.equal(back.items.restored, 9);
+    });
+
+    await test('carga completa antiga continua marcando offShop por loja (escopo = todas)', async () => {
+      const full = structuredClone(sources);
+      const report = await run(full, false);
+      // O t17 legado difere do v2 gravado: o plano mexe só no que o fórum diz.
+      assert.deepEqual(report.blockedShops, []);
+      assert.ok(Array.isArray(report.columns));
     });
   } finally {
     await wipe();

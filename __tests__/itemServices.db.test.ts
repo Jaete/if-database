@@ -192,6 +192,69 @@ async function main() {
       );
       assert.deepEqual(rel?.curatedFields, []);
     });
+
+    await test('espelho: editar extra[alcance/propriedades/quantidade] atualiza os campos tipados', async () => {
+      const catalog = await import('../services/itemCatalog.service');
+      const col = (
+        id: string,
+        label: string,
+        role: string | null,
+        type = 'text'
+      ) => ({
+        id,
+        label,
+        role,
+        type,
+        required: role === 'name',
+        table: true,
+        sortable: true,
+        filterable: false,
+        searchable: true,
+      });
+      const category = await models.categories.create({
+        name: 'zz mirror',
+        slug: 'zz-mirror',
+        key: 'zz:mirror',
+        topic: 'zz',
+        kind: 'weapon',
+        properties: ['Munição'],
+        columns: [],
+        columnDefs: [
+          col('nome', 'Nome', 'name'),
+          col('dano', 'Dano', 'damage'),
+          col('alc', 'Alcance', 'range'),
+          col('prop', 'Propriedades', 'properties'),
+          col('qtd', 'Quantidade', 'packSize', 'number'),
+        ],
+        source: { source: 'app', topic: 'zz', post: null, key: 'zz:mirror' },
+      });
+      const created = await catalog.createItemFromInput({
+        name: 'zz espelho',
+        kind: 'weapon',
+        categoryId: String(category._id),
+        damageRaw: 'd8',
+        price: 10,
+        extra: { alc: '10m', prop: 'Leve', qtd: 5 },
+      });
+      assert.equal(created.packSize, 5);
+      assert.deepEqual(created.properties, ['Leve', 'Munição']);
+      const slug = String(created.slug);
+      const edited = await catalog.updateItemFromInput(slug, {
+        extra: { alc: '30m', prop: 'Pesada, Leve', qtd: 8 },
+      });
+      assert.equal(edited?.weapon?.range, '30m');
+      assert.deepEqual(edited?.properties, ['Pesada', 'Leve', 'Munição']);
+      assert.equal(edited?.packSize, 8);
+      await assert.rejects(
+        catalog.updateItemFromInput(slug, { extra: { alc: '30m', qtd: 'x' } }),
+        /Quantidade/
+      );
+      const cleared = await catalog.updateItemFromInput(slug, {
+        extra: { prop: 'Pesada' },
+      });
+      assert.equal(cleared?.packSize, null);
+      assert.equal(cleared?.weapon?.range, null);
+    });
   } finally {
     await wipe();
     for (const model of Object.values(models)) {

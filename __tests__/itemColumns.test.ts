@@ -44,6 +44,7 @@ import {
   defaultKindOf,
   isRoleHidden,
   kindsOfCategory,
+  roleCellShown,
   shopIdOf,
   unsupportedItemKeys,
 } from '../lib/itemCatalog';
@@ -915,16 +916,19 @@ test('categoria com coluna de papel novo (de um import futuro) não quebra', () 
   // O construtor mostra a coluna (papel travado) e não a oferece de novo.
   assert.ok(!canRemoveColumn(stored[2]));
   assert.ok(!freeRoles(stored, BUILDER_ROLES).includes('range'));
-  // A tabela e o detalhe só leem as colunas sem papel: a de papel novo não
-  // vira coluna própria (o dado vive nos campos tipados do item, que a fase 1
-  // preenche) e nada lança.
+  // A tabela e o detalhe leem as colunas sem papel e as de papel do formato
+  // novo (o importador espelha o valor em `extra[id]`); a imagem vai para o
+  // ícone do item, não vira coluna. Nada lança.
   const view = {
     isApp: true,
     hasStoredColumnDefs: true,
     columnDefs: stored,
     columns: [],
   };
-  assert.deepEqual(customColumnsOf(view), []);
+  assert.deepEqual(
+    customColumnsOf(view).map((c) => c.key),
+    ['alcance']
+  );
   assert.doesNotThrow(() => isRoleHidden(view, 'range', 'image'));
   assert.doesNotThrow(() => unsupportedItemKeys(stored));
   assert.doesNotThrow(() => allowedItemKinds(stored));
@@ -1006,6 +1010,36 @@ test('cleanColumnDefs fromClient: papel do formato novo só em coluna já salva'
   const derived = deriveColumnDefs(['Imagem', 'Nome', 'Alcance']);
   assert.equal(derived.find((d) => d.role === 'range')?.label, 'Alcance');
   assert.equal(cleanColumnDefs(derived).ok, true);
+});
+
+test('Detail: campo tipado some só quando a coluna com papel tem valor', () => {
+  const range = def({ id: 'alcance', label: 'Alcance', role: 'range' });
+  const packSize = def({
+    id: 'porCompra',
+    label: 'Por compra',
+    role: 'packSize',
+    type: 'number',
+  });
+  const legacy = [
+    { key: 'tiros', label: 'Tiros', def: def({ id: 'tiros', label: 'Tiros' }) },
+  ];
+  const withRange = [{ key: range.id, label: range.label, def: range }];
+  const withPack = [{ key: packSize.id, label: packSize.label, def: packSize }];
+
+  // Célula vazia: o tipado continua aparecendo.
+  assert.equal(roleCellShown(withRange, {}, 'range'), false);
+  assert.equal(roleCellShown(withRange, { alcance: '' }, 'range'), false);
+  assert.equal(roleCellShown(withPack, {}, 'packSize'), false);
+  // Célula com valor (0 também conta): a coluna mostra, o tipado some.
+  assert.equal(roleCellShown(withRange, { alcance: '9 m' }, 'range'), true);
+  assert.equal(roleCellShown(withPack, { porCompra: 10 }, 'packSize'), true);
+  assert.equal(roleCellShown(withPack, { porCompra: 0 }, 'packSize'), true);
+  // Herança de Object.prototype não conta como valor (chave de coluna herdada).
+  const inherited = [{ key: 'constructor', label: 'Alcance', def: range }];
+  assert.equal(roleCellShown(inherited, {}, 'range'), false);
+  // Categoria legada, sem papéis: inalterada (nenhum papel encontrado).
+  assert.equal(roleCellShown(legacy, { tiros: '3' }, 'range'), false);
+  assert.equal(roleCellShown(legacy, { tiros: '3' }, 'packSize'), false);
 });
 
 if (failed) {

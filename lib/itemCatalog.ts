@@ -18,6 +18,9 @@ import {
   columnKey,
   defaultNewCategoryDefs,
   forbiddenKeysOf,
+  headerScopeOf,
+  ROLE_TABLE,
+  V2_ONLY_ROLES,
   type CellValue,
   type ColumnRole,
   type IColumnDef,
@@ -417,6 +420,15 @@ const FIXED_COLUMN_KEYS = new Set([
   'formatoTabela',
 ]);
 
+// Cabeçalhos do formato novo das lojas (com coluna de imagem) que também têm
+// campo próprio: nome, rank, imagem, empunhadura/propriedades, alcance e
+// quantidade. Nas tabelas legadas "Alcance" segue sendo uma coluna extra.
+const FIXED_V2_COLUMN_KEYS = new Set(
+  (['name', 'tier', ...V2_ONLY_ROLES] as const).flatMap((role) =>
+    ROLE_TABLE[role].headers.map(columnKey)
+  )
+);
+
 /**
  * As colunas extras da categoria: as do cabeçalho do fórum que viram campo do
  * item (`extra.<chave>`) e coluna da tabela (Alcance extra, Tiros...).
@@ -424,9 +436,15 @@ const FIXED_COLUMN_KEYS = new Set([
 export function extraColumnsOf(
   category: Pick<ICategoryView, 'columns'>
 ): IExtraColumn[] {
+  const v2 = headerScopeOf(category.columns) === 'v2';
   return category.columns
     .map((label) => ({ key: columnKey(label), label }))
-    .filter((column) => column.key && !FIXED_COLUMN_KEYS.has(column.key));
+    .filter(
+      (column) =>
+        column.key &&
+        !FIXED_COLUMN_KEYS.has(column.key) &&
+        !(v2 && FIXED_V2_COLUMN_KEYS.has(column.key))
+    );
 }
 
 /** Cabeçalhos fixos: o resto de `columns` são as extras. */
@@ -443,15 +461,23 @@ export interface ICustomColumn {
   def: IColumnDef;
 }
 
+/** A coluna guarda seu valor em `extra[id]` (sem papel, ou papel espelhado). */
+export const isExtraColumn = (def: Pick<IColumnDef, 'role'>): boolean =>
+  def.role === null ||
+  (def.role !== 'image' && V2_ONLY_ROLES.includes(def.role));
+
 /**
  * As colunas sem papel (os dados vivem em `item.extra[id]`), pelas `columnDefs`
- * da categoria. Colunas com papel usam os campos tipados do item.
+ * da categoria. Colunas com papel usam os campos tipados do item, menos as dos
+ * papéis só do formato novo (propriedades, alcance, quantidade): o app não tem
+ * coluna própria para elas e o importador espelha o valor em `extra[id]`. A
+ * imagem vai para o ícone do item.
  */
 export function customColumnsOf(
   category: Pick<ICategoryView, 'columnDefs'>
 ): ICustomColumn[] {
   return category.columnDefs
-    .filter((def) => def.role === null)
+    .filter(isExtraColumn)
     .map((def) => ({ key: def.id, label: def.label, def }));
 }
 
@@ -478,6 +504,23 @@ export function formatCell(
     return def?.type === 'number' && def.unit ? `${text} ${def.unit}` : text;
   }
   return String(value);
+}
+
+/**
+ * Um campo tipado (alcance, quantidade) só some do detalhe quando uma coluna
+ * com esse papel já mostra valor para o item. Célula vazia deixa o tipado
+ * aparecer, para o valor não sumir.
+ */
+export function roleCellShown(
+  columns: Pick<ICustomColumn, 'def' | 'key'>[],
+  extra: Record<string, unknown> | null | undefined,
+  role: NonNullable<IColumnDef['role']>
+): boolean {
+  return columns.some(
+    (column) =>
+      column.def.role === role &&
+      formatCell(column.def, ownExtra(extra, column.key)) !== null
+  );
 }
 
 // ─── Filtros do catálogo ───────────────────────────────────────────────────
@@ -1021,7 +1064,7 @@ export function cleanItemExtra(
   extra: Record<string, unknown>,
   stored: Record<string, unknown> | null = null
 ): Record<string, CellValue> {
-  const custom = columnDefsOf(category).filter((def) => def.role === null);
+  const custom = columnDefsOf(category).filter(isExtraColumn);
   const known = new Set(custom.map((def) => def.id));
   const kept: Record<string, CellValue> = {};
   const unknown: string[] = [];

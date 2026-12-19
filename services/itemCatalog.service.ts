@@ -30,6 +30,7 @@ import {
   type IColumnChangeImpact,
   type IColumnDef,
 } from '../lib/itemColumns';
+import { mirrorTypedColumns } from './itemMirror';
 import { SCOPE_LABELS, prettyFormula } from '../lib/itemFormat';
 import { deleteUnreferencedImages, uploadedImageIds } from './image.service';
 import {
@@ -269,6 +270,7 @@ export async function createItemFromInput(rawBody: Raw) {
   const clean = cleanItemInput(body, { partial: false });
   applyFormulas(clean, body, null, category.description);
   clean.extra = cleanItemExtra(category, (clean.extra as Raw) ?? {});
+  mirrorTypedColumns(category as unknown as Raw, clean, null);
   if (clean.effects) {
     clean.effects = await resolveRefs(clean.effects as ItemEffect[]);
   }
@@ -326,6 +328,13 @@ export async function updateItemFromInput(slug: string, rawBody: Raw) {
     );
   }
   applyFormulas(clean, body, current, categoryDescription);
+  if (category) {
+    mirrorTypedColumns(
+      category as unknown as Raw,
+      clean,
+      current as unknown as Raw
+    );
+  }
   if (clean.effects) {
     clean.effects = await resolveRefs(clean.effects as ItemEffect[]);
   }

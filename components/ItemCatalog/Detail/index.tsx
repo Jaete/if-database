@@ -6,6 +6,7 @@ import {
   customColumnsOf,
   formatCell,
   ownExtra,
+  roleCellShown,
   shopIdOf,
   shopOf,
   statOf,
@@ -97,6 +98,8 @@ const Detail = ({
 
   const details: [string, ReactNode][] = [];
   for (const column of extras) {
+    // As tags de Propriedades mais abaixo já mostram o valor da coluna.
+    if (column.def.role === 'properties' && item.properties.length) continue;
     const value = formatCell(column.def, ownExtra(item.extra, column.key));
     if (value !== null) {
       details.push([
@@ -109,7 +112,10 @@ const Detail = ({
       ]);
     }
   }
-  if (weapon?.range) details.push(['Alcance', weapon.range]);
+  // A coluna com papel de alcance já mostra o valor acima (quando tem valor).
+  if (weapon?.range && !roleCellShown(extras, item.extra, 'range')) {
+    details.push(['Alcance', weapon.range]);
+  }
   if (weapon?.extraRange && !extras.some((c) => c.key === 'alcanceExtra')) {
     details.push(['Alcance extra', weapon.extraRange]);
   }
@@ -125,7 +131,9 @@ const Detail = ({
         (item.twoHanded ? ' · ocupa as duas mãos' : ''),
     ]);
   }
-  if (item.packSize) details.push(['Por compra', `${item.packSize} unidades`]);
+  if (item.packSize && !roleCellShown(extras, item.extra, 'packSize')) {
+    details.push(['Por compra', `${item.packSize} unidades`]);
+  }
   details.push(['Tipo', KIND_LABELS[item.kind]]);
 
   // Categoria do app com colunas próprias: sem coluna de preço, sem custo.
