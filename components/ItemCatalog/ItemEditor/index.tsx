@@ -5,7 +5,6 @@ import {
   EQUIPPABLE_KINDS,
   categorySupport,
   kindsOfCategory,
-  SHOPS,
   ownExtra,
   shopIdOf,
   shopOf,
@@ -92,7 +91,10 @@ const ItemEditor = ({
   const service = draft.kind === 'service';
   const stackable = ['consumable', 'ammo', 'thrown'].includes(draft.kind);
   const isBook = draft.kind === 'grimoire' && !!item?.contents;
-  const shop = shopOf(category ? shopIdOf(category) : 't17');
+  const shop = shopOf(
+    category ? shopIdOf(category, catalog.shops) : 't17',
+    catalog.shops
+  );
   // Categoria do app com colunas próprias: só aparece o que uma coluna ligada
   // a papel (ou o tipo de item) pede. As do fórum seguem como sempre.
   const own = !!category?.hasStoredColumnDefs;
@@ -213,9 +215,9 @@ const ItemEditor = ({
                   value={draft.categoryId}
                   onChange={(e) => ed.changeCategory(e.target.value)}
                 >
-                  {SHOPS.map((s) => {
+                  {catalog.shops.map((s) => {
                     const list = catalog.categories.filter(
-                      (c) => shopIdOf(c) === s.id
+                      (c) => shopIdOf(c, catalog.shops) === s.id
                     );
                     return list.length ? (
                       <optgroup key={s.id} label={s.name}>

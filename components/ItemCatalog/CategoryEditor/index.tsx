@@ -1,17 +1,18 @@
 'use client';
 
 import { useState } from 'react';
-import { useCssHandles } from '@/hooks/useCssHandles';
 import {
+  BUILTIN_SHOP_VIEWS,
   GLOSSARY_NAMES,
-  SHOPS,
   shopIdOf,
   shopOf,
   splitProperty,
   type ICatalog,
   type ICategoryView,
+  type IShopView,
 } from '@/lib/itemCatalog';
 import { KINDS, KIND_LABELS } from '@/lib/itemFormat';
+import { useCssHandles } from '@/hooks/useCssHandles';
 import { AlertIcon, CloseIcon, PlusIcon, TrashIcon } from '../../Icons';
 import ItemButton from '../../ItemButton';
 import ItemIconButton from '../../ItemButton/IconButton';
@@ -20,10 +21,11 @@ import ItemImageField from '../../ItemImageField';
 import ItemSlotDoll from '../../ItemSlotDoll';
 import Modal from '../../Modal';
 import CategoryConfirm from '../CategoryConfirm';
-import EditorHandles from '../ItemEditor/handles';
+import ShopManager from '../../ShopManager';
 import ColumnList from './ColumnList';
 import { useCategoryEditor } from './useCategoryEditor';
 import ItemCategoryEditorHandles from './handles';
+import EditorHandles from '../ItemEditor/handles';
 import '@/styles/components/itemEditor.scss';
 
 interface IProps {
@@ -70,6 +72,8 @@ const CategoryEditor = ({
 }: IProps) => {
   const handles = useCssHandles(ItemCategoryEditorHandles);
   const shared = useCssHandles(EditorHandles);
+  const [managingShops, setManagingShops] = useState(false);
+  const [localShops, setLocalShops] = useState<IShopView[]>(catalog.shops);
   const ed = useCategoryEditor({
     category,
     catalog,
@@ -81,6 +85,33 @@ const CategoryEditor = ({
     onDeleted,
   });
   const [propName, setPropName] = useState('');
+
+  const refreshLocalShops = async () => {
+    try {
+      const res = await fetch('/api/item-shops');
+      if (!res.ok) return;
+      const custom = (await res.json()) as Array<{
+        key: string;
+        name: string;
+        label: string;
+      }>;
+      const updated: IShopView[] = [
+        ...BUILTIN_SHOP_VIEWS,
+        ...custom.map((d): IShopView => ({
+          id: d.key,
+          name: d.name,
+          label: d.label,
+          custom: true,
+        })),
+      ];
+      setLocalShops(updated);
+      if (ed.shop && !updated.some((s) => s.id === ed.shop)) {
+        ed.setShop('');
+      }
+    } catch {
+      // Best-effort: if refetch fails, stale list remains until modal closes.
+    }
+  };
   const [propValue, setPropValue] = useState('');
   const err = (key: string) => (ed.tried ? (ed.errors[key] ?? null) : null);
   const rel = (field: string) => ({
@@ -99,10 +130,11 @@ const CategoryEditor = ({
     setPropValue('');
   };
 
+  const shops = localShops;
   const shopLabel = ed.shop
-    ? shopOf(ed.shop).label
+    ? shopOf(ed.shop, shops).label
     : category
-      ? shopOf(shopIdOf(category)).label
+      ? shopOf(shopIdOf(category, shops), shops).label
       : null;
   const sections = [
     { id: 'item-cat-geral', label: 'Geral', bad: generalBad, count: null },
@@ -117,7 +149,7 @@ const CategoryEditor = ({
   const shopHint = !ed.isNew
     ? 'Trocar a loja leva a categoria e todos os itens dela para a nova seção.'
     : initialShop
-      ? `Já veio escolhida: você abriu pelo atalho da régua em ${shopOf(initialShop).name}. Dá para trocar.`
+      ? `Já veio escolhida: você abriu pelo atalho da régua em ${shopOf(initialShop, shops).name}. Dá para trocar.`
       : 'Escolha em qual loja da régua a categoria aparece.';
 
   return (
@@ -129,9 +161,9 @@ const CategoryEditor = ({
         eyebrow={
           ed.isNew
             ? ed.name
-              ? `Nova categoria${ed.shop ? ` · ${shopOf(ed.shop).label}` : ''}`
+              ? `Nova categoria${ed.shop ? ` · ${shopOf(ed.shop, shops).label}` : ''}`
               : ed.shop
-                ? shopOf(ed.shop).label
+                ? shopOf(ed.shop, shops).label
                 : undefined
             : `Editar categoria · ${shopLabel}`
         }
@@ -207,7 +239,9 @@ const CategoryEditor = ({
                 >
                   <select
                     id="item-cat-shop"
-                    value={ed.shop || (category ? shopIdOf(category) : '')}
+                    value={
+                      ed.shop || (category ? shopIdOf(category, shops) : '')
+                    }
                     onChange={(e) => ed.setShop(e.target.value)}
                   >
                     {ed.isNew && !ed.shop && (
@@ -215,25 +249,33 @@ const CategoryEditor = ({
                         Escolha a loja…
                       </option>
                     )}
-                    {SHOPS.filter(
-                      (s) =>
-                        s.id !== 'app' ||
-                        (!ed.isNew &&
-                          !!category &&
-                          shopIdOf(category) === 'app')
-                    ).map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
+                    {shops
+                      .filter(
+                        (s) =>
+                          s.id !== 'app' ||
+                          (!ed.isNew &&
+                            !!category &&
+                            shopIdOf(category, shops) === 'app')
+                      )
+                      .map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
                     {!ed.isNew &&
                       category &&
-                      !SHOPS.some((s) => s.id === shopIdOf(category)) && (
-                        <option value={shopIdOf(category)}>
-                          {shopIdOf(category)}
+                      !shops.some(
+                        (s) => s.id === shopIdOf(category, shops)
+                      ) && (
+                        <option value={shopIdOf(category, shops)}>
+                          {shopIdOf(category, shops)}
                         </option>
                       )}
                   </select>
+                  <ItemButton small onClick={() => setManagingShops(true)}>
+                    <PlusIcon />
+                    Nova seção…
+                  </ItemButton>
                 </ItemField>
                 <ItemField
                   className={shared.itemEdSpanAll}
@@ -453,6 +495,20 @@ const CategoryEditor = ({
           </ItemButton>
         </div>
       </Modal>
+      {managingShops && (
+        <ShopManager
+          shops={shops}
+          onChanged={() => void refreshLocalShops()}
+          onCreated={(shop) => {
+            setLocalShops((prev) =>
+              prev.some((s) => s.id === shop.id) ? prev : [...prev, shop]
+            );
+            ed.setShop(shop.id);
+            setManagingShops(false);
+          }}
+          onClose={() => setManagingShops(false)}
+        />
+      )}
       {ed.dialog && (
         <CategoryConfirm
           key={`${ed.dialog.kind}`}

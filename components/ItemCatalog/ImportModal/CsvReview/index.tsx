@@ -1,7 +1,7 @@
 'use client';
 
 import { useCssHandles } from '@/hooks/useCssHandles';
-import type { ICategoryView } from '@/lib/itemCatalog';
+import type { ICategoryView, IShopView } from '@/lib/itemCatalog';
 import {
   warningGroupsOf,
   type CsvMode,
@@ -22,6 +22,7 @@ interface IProps {
   preview: ICsvResponse;
   totals: ICsvTotals;
   catalog: ICategoryView[];
+  shops: IShopView[];
   row: ISingleRow | null;
   banner: CsvBanner;
   section: CsvSection;
@@ -44,6 +45,7 @@ const CsvReview = ({
   preview,
   totals,
   catalog,
+  shops,
   row,
   banner,
   section,
@@ -63,6 +65,7 @@ const CsvReview = ({
           category={
             catalog.find((c) => c.key === report.categories[0]?.key) ?? null
           }
+          shops={shops}
           row={row}
           banner={banner}
         />
@@ -104,6 +107,7 @@ const CsvReview = ({
           <Summary
             report={report}
             totals={totals}
+            shops={shops}
             banner={banner}
             onItems={() => onSection('items')}
             onWarnings={() => onSection('warnings')}
@@ -114,11 +118,14 @@ const CsvReview = ({
           <Items
             categories={report.categories}
             catalog={catalog}
+            shops={shops}
             showUnchanged={showUnchanged}
             onShowUnchanged={onShowUnchanged}
           />
         )}
-        {section === 'columns' && <Columns categories={report.categories} />}
+        {section === 'columns' && (
+          <Columns categories={report.categories} shops={shops} />
+        )}
         {section === 'warnings' && (
           <Warnings groups={warningGroupsOf(report)} />
         )}

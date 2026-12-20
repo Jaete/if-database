@@ -3,7 +3,13 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { norm } from '@/lib/itemColumns';
-import { SHOPS, shopIdOf, shopOf, type ICategoryView } from '@/lib/itemCatalog';
+import {
+  SHOPS,
+  shopIdOf,
+  shopOf,
+  type ICategoryView,
+  type IShopView,
+} from '@/lib/itemCatalog';
 import { ChevronDownIcon } from '../../../Icons';
 import CategoryPickerHandles from './handles';
 
@@ -14,6 +20,8 @@ interface IProps {
   value: string | null;
   onChange: (key: string) => void;
   label: string;
+  // Seções completas (fixas + customizadas); ausente = só as fixas.
+  shops?: IShopView[];
   // Linha curta abaixo do seletor (ex.: "Categoria aberta no catálogo.").
   note?: string;
   // Texto do botão sem escolha.
@@ -27,9 +35,11 @@ const CategoryPicker = ({
   value,
   onChange,
   label,
+  shops: shopsProp,
   note,
   placeholder = 'Escolher categoria',
 }: IProps) => {
+  const shops = shopsProp ?? SHOPS;
   const handles = useCssHandles(CategoryPickerHandles);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -42,16 +52,18 @@ const CategoryPicker = ({
 
   const current = categories.find((c) => c.key === value) ?? null;
   const needle = norm(query);
-  const groups = SHOPS.map((shop) => ({
-    shop,
-    items: categories
-      .filter(
-        (c) =>
-          shopIdOf(c) === shop.id &&
-          (needle === '' || norm(c.name).includes(needle))
-      )
-      .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
-  })).filter((g) => g.items.length > 0);
+  const groups = shops
+    .map((shop) => ({
+      shop,
+      items: categories
+        .filter(
+          (c) =>
+            shopIdOf(c, shops) === shop.id &&
+            (needle === '' || norm(c.name).includes(needle))
+        )
+        .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
+    }))
+    .filter((g) => g.items.length > 0);
 
   useEffect(() => {
     if (!open) return;
@@ -123,7 +135,7 @@ const CategoryPicker = ({
         </b>
         {current && (
           <span className={handles.itemCsvPickMeta}>
-            {shopOf(shopIdOf(current)).label}
+            {shopOf(shopIdOf(current, shops), shops).label}
             {counts[current.key] !== undefined
               ? ` · ${counts[current.key]} ${counts[current.key] === 1 ? 'item' : 'itens'}`
               : ''}

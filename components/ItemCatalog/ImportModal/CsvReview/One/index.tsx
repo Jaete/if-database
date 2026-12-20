@@ -1,7 +1,7 @@
 'use client';
 
 import { useCssHandles } from '@/hooks/useCssHandles';
-import { shopOf, type ICategoryView } from '@/lib/itemCatalog';
+import { shopOf, type ICategoryView, type IShopView } from '@/lib/itemCatalog';
 import Notice from '../../Notice';
 import Pill from '../../Pill';
 import {
@@ -16,12 +16,13 @@ import CsvOneHandles from './handles';
 interface IProps {
   report: CsvReport;
   category: ICategoryView | null;
+  shops: IShopView[];
   row: ISingleRow | null;
   banner: CsvBanner;
 }
 
 /** Revisar de um item: uma tela só, o item como vai ficar e o que fica de fora. */
-const One = ({ report, category, row, banner }: IProps) => {
+const One = ({ report, category, shops, row, banner }: IProps) => {
   const handles = useCssHandles(CsvOneHandles);
   const cat = report.categories[0];
   const item = cat?.items[0];
@@ -65,7 +66,7 @@ const One = ({ report, category, row, banner }: IProps) => {
                   ? `Sem mudança em ${cat.name}`
                   : `Muda em ${cat.name}`}
           </h4>
-          <span>{shopOf(cat.shop).label}</span>
+          <span>{shopOf(cat.shop, shops).label}</span>
         </div>
         <div className={handles.itemImpScroll}>
           {exists ? (

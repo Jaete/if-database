@@ -1,11 +1,14 @@
 import ItemModel from '../db/items/items';
 import ItemEffectModel from '../db/itemEffects/itemEffects';
 import ItemCategoryModel from '../db/itemCategories/itemCategories';
+import ItemShopModel from '../db/itemShops/itemShops';
 import type { IItemDoc } from '../db/items/item.d';
 import type { IItemEffectDef } from '../db/itemEffects/itemEffect.d';
 import type { IItemCategoryDoc } from '../db/itemCategories/itemCategory.d';
+import type { IItemShopDoc } from '../db/itemShops/itemShop.d';
 import {
   ItemInputError,
+  BUILTIN_SHOP_VIEWS,
   cleanCategoryInput,
   cleanNewCategoryInput,
   cleanEffectInput,
@@ -21,6 +24,7 @@ import {
   toItemView,
   type ICatalog,
   type IColumnImpact,
+  type IShopView,
 } from '../lib/itemCatalog';
 import {
   cleanColumnDefs,
@@ -95,7 +99,7 @@ type Raw = Record<string, unknown>;
  * se curadoria, avisos e origem acompanham.
  */
 export async function getCatalog(staff: boolean): Promise<ICatalog> {
-  const [items, categories, effects] = await Promise.all([
+  const [items, categories, effects, customShopDocs] = await Promise.all([
     getAllItems(),
     ItemCategoryModel.find({ offShop: { $ne: true } })
       .select('-__v')
@@ -105,7 +109,18 @@ export async function getCatalog(staff: boolean): Promise<ICatalog> {
       .select('-__v')
       .sort({ scope: 1, name: 1 })
       .lean<IItemEffectDef[]>(),
+    ItemShopModel.find()
+      .select('-__v')
+      .sort({ order: 1, name: 1 })
+      .lean<IItemShopDoc[]>(),
   ]);
+  const customShops: IShopView[] = customShopDocs.map((s) => ({
+    id: s.key,
+    name: s.name,
+    label: s.label,
+    custom: true,
+  }));
+  const shops: IShopView[] = [...BUILTIN_SHOP_VIEWS, ...customShops];
 
   const usedBy = new Map<string, { slug: string; name: string }[]>();
   for (const item of items) {
@@ -129,6 +144,7 @@ export async function getCatalog(staff: boolean): Promise<ICatalog> {
       );
 
   return {
+    shops,
     items: items.map((doc) => toItemView(doc as unknown as Raw, staff)),
     categories: visible.map((doc) =>
       toCategoryView(doc as unknown as Raw, staff)
@@ -639,9 +655,20 @@ export async function updateCategoryFromInput(
 ) {
   const current = await getItemCategoryByKey(key);
   if (!current) return null;
+  const customDocs = await ItemShopModel.find().lean<IItemShopDoc[]>();
+  const allShops = [
+    ...BUILTIN_SHOP_VIEWS,
+    ...customDocs.map((s) => ({
+      id: s.key,
+      name: s.name,
+      label: s.label,
+      custom: true as const,
+    })),
+  ];
   const clean = cleanCategoryInput(body, {
     fromClient: true,
     existingDefs: columnDefsOf(current),
+    shops: allShops,
   });
 
   let expected: Date | undefined;
@@ -786,7 +813,17 @@ async function freeCategorySlug(name: string): Promise<string> {
  * reimportação do fórum não a toca.
  */
 export async function createCategoryFromInput(body: Raw) {
-  const clean = cleanNewCategoryInput(body);
+  const customDocs = await ItemShopModel.find().lean<IItemShopDoc[]>();
+  const allShops = [
+    ...BUILTIN_SHOP_VIEWS,
+    ...customDocs.map((s) => ({
+      id: s.key,
+      name: s.name,
+      label: s.label,
+      custom: true as const,
+    })),
+  ];
+  const clean = cleanNewCategoryInput(body, allShops);
   const defs = clean.columnDefs as IColumnDef[];
   const slug = await freeCategorySlug(String(clean.name));
   const created = await createItemCategory({

@@ -127,6 +127,8 @@ export interface ICatalog {
   items: IItemView[];
   categories: ICategoryView[];
   effects: IEffectView[];
+  /** Todas as seções: as fixas primeiro, depois as criadas pela staff. */
+  shops: IShopView[];
 }
 
 type Raw = Record<string, unknown>;
@@ -243,6 +245,11 @@ export interface IShop {
   label: string;
 }
 
+/** Seção enriquecida com a flag de origem (fixas vs. criadas pela staff). */
+export interface IShopView extends IShop {
+  custom: boolean;
+}
+
 export const SHOPS: readonly IShop[] = [
   { id: 't17', name: 'Armas', label: 'Loja de Armas' },
   { id: 't18', name: 'Armaduras', label: 'Loja de Armaduras' },
@@ -252,19 +259,37 @@ export const SHOPS: readonly IShop[] = [
   { id: 'app', name: 'Outros', label: 'Outros itens' },
 ];
 
-export const shopOf = (topic: string): IShop =>
-  SHOPS.find((s) => s.id === topic) ?? SHOPS[SHOPS.length - 1];
+/** Converte as seções fixas em `IShopView` (custom = false). */
+export const BUILTIN_SHOP_VIEWS: readonly IShopView[] = SHOPS.map((s) => ({
+  ...s,
+  custom: false,
+}));
+
+/** IDs das seções fixas: nunca podem ser reutilizados por seções customizadas. */
+export const BUILTIN_SHOP_IDS: ReadonlySet<string> = new Set(
+  SHOPS.map((s) => s.id)
+);
+
+/**
+ * Retorna a seção correspondente ao `topic`. Aceita a lista completa de seções
+ * (fixas + customizadas) como segundo argumento opcional; sem ela, usa só as fixas.
+ * Fallback: última seção da lista.
+ */
+export const shopOf = (topic: string, shops: readonly IShop[] = SHOPS): IShop =>
+  shops.find((s) => s.id === topic) ?? shops[shops.length - 1];
 
 /**
  * A loja onde a categoria aparece: a escolhida pela staff (`shop`, categoria
  * criada no app) ou, sem ela, a do tópico de origem. O fórum nunca grava
  * `shop`, então as categorias importadas seguem o tópico.
+ *
+ * Aceita a lista completa de seções como segundo argumento opcional (default = fixas).
  */
-export const shopIdOf = (category: {
-  topic: string;
-  shop?: string | null;
-}): string =>
-  category.shop && SHOPS.some((s) => s.id === category.shop)
+export const shopIdOf = (
+  category: { topic: string; shop?: string | null },
+  shops: readonly IShop[] = SHOPS
+): string =>
+  category.shop && shops.some((s) => s.id === category.shop)
     ? category.shop
     : category.topic;
 
@@ -559,10 +584,11 @@ export const hasTypedEffect = (item: Pick<IItemView, 'effects'>) =>
 export function matchesFilters(
   item: IItemView,
   filters: IItemFilters,
-  categoryById: Map<string, ICategoryView>
+  categoryById: Map<string, ICategoryView>,
+  shops?: readonly IShop[]
 ): boolean {
   const category = categoryById.get(item.categoryId);
-  const shop = category ? shopIdOf(category) : item.shop;
+  const shop = category ? shopIdOf(category, shops) : item.shop;
   if (filters.shop && shop !== filters.shop) return false;
   if (filters.category && item.categoryId !== filters.category) return false;
   if (
@@ -992,14 +1018,19 @@ export function cleanEffectInput(
 
 export function cleanCategoryInput(
   body: Raw,
-  opts: { fromClient?: boolean; existingDefs?: readonly IColumnDef[] } = {}
+  opts: {
+    fromClient?: boolean;
+    existingDefs?: readonly IColumnDef[];
+    shops?: readonly IShop[];
+  } = {}
 ): Raw {
+  const shops = opts.shops ?? SHOPS;
   const out: Raw = {};
   if ('name' in body)
     out.name = text(body.name) || fail('Dê um nome à categoria.');
   if ('shop' in body) {
     const shop = text(body.shop);
-    if (!SHOPS.some((s) => s.id === shop)) fail('Loja desconhecida.');
+    if (!shops.some((s) => s.id === shop)) fail('Loja desconhecida.');
     out.shop = shop;
   }
   if ('description' in body) out.description = text(body.description);
@@ -1029,7 +1060,10 @@ const MAX_CATEGORY_DESCRIPTION = 2000;
  * "Nome" e "Preço". Slots e duas mãos só valem para tipo equipável. Nada de
  * dano, CA ou efeito aqui: isso vem de coluna ligada a papel.
  */
-export function cleanNewCategoryInput(body: Raw): Raw {
+export function cleanNewCategoryInput(
+  body: Raw,
+  shops: readonly IShop[] = SHOPS
+): Raw {
   const name = text(body.name);
   if (!name) fail('Dê um nome à categoria.');
   if (name.length > MAX_CATEGORY_NAME) {
@@ -1037,7 +1071,7 @@ export function cleanNewCategoryInput(body: Raw): Raw {
   }
   const shop = text(body.shop);
   if (!shop) fail('Escolha em qual loja a categoria aparece.');
-  if (!SHOPS.some((s) => s.id === shop)) fail('Loja desconhecida.');
+  if (!shops.some((s) => s.id === shop)) fail('Loja desconhecida.');
   if (!KINDS.includes(body.kind as ItemKind)) {
     fail('Escolha o tipo de item da categoria.');
   }

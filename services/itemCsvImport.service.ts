@@ -25,7 +25,12 @@ import {
 import { inferColumnDefs, type IInferCell } from '../lib/itemColumnInfer';
 import { EMPTY_CELL } from '../lib/itemCellParse';
 import { FIELD_LABELS, describeValue } from '../lib/itemFormat';
-import { formatCell, shopIdOf } from '../lib/itemCatalog';
+import {
+  BUILTIN_SHOP_VIEWS,
+  formatCell,
+  shopIdOf,
+  type IShopView,
+} from '../lib/itemCatalog';
 import {
   columnsReportOf,
   emptyDiff,
@@ -327,14 +332,35 @@ interface ISnapItem extends Doc {
 export interface ICsvSnapshot {
   categories: Doc[];
   items: Doc[];
+  /** Full shop list (built-ins + custom). Defaults to built-ins when absent. */
+  shops?: IShopView[];
 }
 
 export async function loadCsvSnapshot(
   models: IItemModels = defaultModels()
 ): Promise<ICsvSnapshot> {
+  const customShopDocs = models.itemShops
+    ? ((await models.itemShops
+        .find()
+        .sort({ order: 1, name: 1 })
+        .lean()) as unknown as Array<{
+        key: string;
+        name: string;
+        label: string;
+      }>)
+    : [];
   return {
     categories: (await models.categories.find().lean()) as unknown as Doc[],
     items: (await models.items.find().lean()) as unknown as Doc[],
+    shops: [
+      ...BUILTIN_SHOP_VIEWS,
+      ...customShopDocs.map((d): IShopView => ({
+        id: d.key,
+        name: d.name,
+        label: d.label,
+        custom: true,
+      })),
+    ],
   };
 }
 
@@ -618,6 +644,7 @@ export function buildCsvPlan(
   snapshot: ICsvSnapshot,
   options: { apply?: boolean } = {}
 ): ICsvPlan {
+  const shops = snapshot.shops ?? BUILTIN_SHOP_VIEWS;
   if (input.csv.length > CSV_MAX_BYTES) {
     throw new CsvImportError('too-large', 'O arquivo passa de 1 MB.');
   }
@@ -1182,7 +1209,7 @@ export function buildCsvPlan(
       key: categoryKey,
       name: categoryName,
       isNew,
-      shop: isNew ? CSV_SHOP : shopIdOf(docForRead as { topic: string }),
+      shop: isNew ? CSV_SHOP : shopIdOf(docForRead as { topic: string }, shops),
       kind: docForRead.kind,
       created: 0,
       updated: 0,
@@ -1303,7 +1330,10 @@ export function buildCsvPlan(
           categoryId,
           categoryKey,
           categoryName,
-          shop: shopIdOf(docForRead as { topic: string; shop?: string | null }),
+          shop: shopIdOf(
+            docForRead as { topic: string; shop?: string | null },
+            shops
+          ),
           source: { source: 'app', topic: CSV_TOPIC, post: null, key },
           curatedFields: [],
           offShop: false,
@@ -1822,6 +1852,7 @@ export function buildCsvBatchPlan(
   const workingSnap: ICsvSnapshot = {
     categories: snapshot.categories.map((c) => ({ ...c })),
     items: snapshot.items.map((i) => ({ ...i })),
+    shops: snapshot.shops,
   };
 
   const categoryDocs: Doc[] = [];

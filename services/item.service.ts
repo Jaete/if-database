@@ -5,6 +5,7 @@ import { slugify, type ItemEffect } from './itemTopic.service';
 import { getItemEffectsByKeys } from './itemEffect.service';
 import { getItemCategoryById } from './itemCategory.service';
 import { releaseToForum, stripProtected, updateCurated } from './itemCuration';
+import { getAllShopViews } from './itemShop.service';
 
 export interface IItemFilter {
   kind?: string;
@@ -61,12 +62,13 @@ export async function createItem(
     throw new Error(`Categoria não encontrada: ${String(data.categoryId)}`);
   }
   const slug = data.slug ?? slugify(data.name);
+  const shops = await getAllShopViews();
   return ItemModel.create({
     ...stripProtected(data as unknown as Record<string, unknown>),
     categoryKey: category.key,
     categoryName: category.name,
     slug,
-    shop: shopIdOf(category),
+    shop: shopIdOf(category, shops),
     source: { source: 'app', topic: 'app', post: null, key: `app:${slug}` },
     curatedFields: [],
     offShop: false,

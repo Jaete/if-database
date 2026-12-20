@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   EMPTY_FILTERS,
-  SHOPS,
   activeFilterChips,
   matchesFilters,
   shopIdOf,
@@ -32,8 +31,10 @@ interface IOptions {
   canEdit?: boolean;
 }
 
-const shopRank = (category: ICategoryView) =>
-  SHOPS.findIndex((shop) => shop.id === shopOf(shopIdOf(category)).id);
+const shopRank = (shops: ICatalog['shops'], category: ICategoryView) =>
+  shops.findIndex(
+    (shop) => shop.id === shopOf(shopIdOf(category, shops), shops).id
+  );
 
 export const useItemCatalog = ({
   initial,
@@ -72,6 +73,7 @@ export const useItemCatalog = ({
     categoryKey: string | null;
   } | null>(null);
   const [bbcodeImport, setBbcodeImport] = useState(false);
+  const [shopManager, setShopManager] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [checked, setChecked] = useState<string[]>([]);
   const [toast, setToast] = useState<string | null>(null);
@@ -104,7 +106,9 @@ export const useItemCatalog = ({
   const effectByKey = new Map(catalog.effects.map((e) => [e.key, e]));
 
   const orderedCategories = [...catalog.categories].sort(
-    (a, b) => shopRank(a) - shopRank(b) || a.name.localeCompare(b.name)
+    (a, b) =>
+      shopRank(catalog.shops, a) - shopRank(catalog.shops, b) ||
+      a.name.localeCompare(b.name)
   );
   // Só filtros de loja e categoria deixam uma categoria vazia à vista: busca,
   // tier, preço e efeito procuram itens.
@@ -120,7 +124,9 @@ export const useItemCatalog = ({
       return {
         category,
         all,
-        items: all.filter((i) => matchesFilters(i, filters, categoryById)),
+        items: all.filter((i) =>
+          matchesFilters(i, filters, categoryById, catalog.shops)
+        ),
       };
     })
     .filter(
@@ -135,34 +141,36 @@ export const useItemCatalog = ({
     );
   const visibleCount = groups.reduce((n, g) => n + g.items.length, 0);
 
-  const shopCounts = SHOPS.map((shop) => ({
-    ...shop,
-    count: catalog.items.filter((i) => {
-      const owner = categoryById.get(i.categoryId);
-      return (owner ? shopIdOf(owner) : i.shop) === shop.id;
-    }).length,
-    categories: orderedCategories
-      .filter((c) => shopIdOf(c) === shop.id)
-      .map((c) => {
-        const count = catalog.items.filter(
-          (i) => i.categoryId === c._id
-        ).length;
-        return {
-          id: c._id,
-          name: c.name,
-          count,
-          // Criada no app e ainda sem item.
-          isNew: !!c.isApp && count === 0,
-        };
-      }),
-    // Vazias só aparecem para a staff (depois de um wipe, é pela régua que ela
-    // chega ao atalho de importar); "Do app" some vazia para todos.
-  })).filter(
-    (shop) =>
-      shop.count > 0 ||
-      shop.categories.length > 0 ||
-      (canEdit && shop.id !== 'app')
-  );
+  const shopCounts = catalog.shops
+    .map((shop) => ({
+      ...shop,
+      count: catalog.items.filter((i) => {
+        const owner = categoryById.get(i.categoryId);
+        return (owner ? shopIdOf(owner, catalog.shops) : i.shop) === shop.id;
+      }).length,
+      categories: orderedCategories
+        .filter((c) => shopIdOf(c, catalog.shops) === shop.id)
+        .map((c) => {
+          const count = catalog.items.filter(
+            (i) => i.categoryId === c._id
+          ).length;
+          return {
+            id: c._id,
+            name: c.name,
+            count,
+            isNew: !!c.isApp && count === 0,
+          };
+        }),
+      // Vazias só aparecem para a staff (depois de um wipe, é pela régua que ela
+      // chega ao atalho de importar); "Do app" some vazia para todos.
+      custom: shop.custom,
+    }))
+    .filter(
+      (shop) =>
+        shop.count > 0 ||
+        shop.categories.length > 0 ||
+        (canEdit && shop.id !== 'app' && !shop.custom)
+    );
 
   const chips = activeFilterChips(filters, categoryById);
   // O contador do botão de filtros do celular: tudo menos busca e loja.
@@ -291,7 +299,7 @@ export const useItemCatalog = ({
     setTab('items');
     setFilters({ ...EMPTY_FILTERS, shop: created.shop, category: created._id });
     showToast(
-      `Categoria “${created.name}” criada em ${shopOf(created.shop).label}.`
+      `Categoria “${created.name}” criada em ${shopOf(created.shop, catalog.shops).label}.`
     );
   };
 
@@ -342,6 +350,9 @@ export const useItemCatalog = ({
     bbcodeImport,
     openBbcodeImport,
     closeBbcodeImport,
+    shopManager,
+    openShopManager: () => setShopManager(true),
+    closeShopManager: () => setShopManager(false),
     openCategoryByKey,
     editCategoryByKey,
     deleting,

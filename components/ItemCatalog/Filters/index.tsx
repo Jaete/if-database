@@ -3,10 +3,10 @@
 import { useState } from 'react';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import {
-  SHOPS,
   shopIdOf,
   type ICategoryView,
   type IItemFilters,
+  type IShopView,
 } from '@/lib/itemCatalog';
 import { TIERS } from '@/lib/itemFormat';
 import { FilterIcon } from '../../Icons';
@@ -22,6 +22,7 @@ interface IProps {
   onClear: () => void;
   // Categorias da loja escolhida (ou todas), para a folha do celular.
   categories: ICategoryView[];
+  shops: IShopView[];
   activeCount: number;
   visibleCount: number;
 }
@@ -37,6 +38,7 @@ const Filters = ({
   onChange,
   onClear,
   categories,
+  shops,
   activeCount,
   visibleCount,
 }: IProps) => {
@@ -136,8 +138,10 @@ const Filters = ({
                 onChange={(e) => onChange({ category: e.target.value || null })}
               >
                 <option value="">Todas</option>
-                {SHOPS.map((s) => {
-                  const list = categories.filter((c) => shopIdOf(c) === s.id);
+                {shops.map((s) => {
+                  const list = categories.filter(
+                    (c) => shopIdOf(c, shops) === s.id
+                  );
                   return list.length ? (
                     <optgroup key={s.id} label={s.name}>
                       {list.map((c) => (

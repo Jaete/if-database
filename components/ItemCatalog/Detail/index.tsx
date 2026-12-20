@@ -3,6 +3,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import {
+  SHOPS,
   customColumnsOf,
   formatCell,
   ownExtra,
@@ -13,6 +14,7 @@ import {
   type ICategoryView,
   type IEffectView,
   type IItemView,
+  type IShop,
 } from '@/lib/itemCatalog';
 import {
   ABILITY_LABELS,
@@ -39,6 +41,8 @@ interface IProps {
   item: IItemView;
   category: ICategoryView | null;
   effectByKey: Map<string, IEffectView>;
+  /** Full shop list to resolve custom section labels. Defaults to built-ins. */
+  shops?: readonly IShop[];
   canEdit: boolean;
   // Uma janela está aberta por cima: o Escape é dela.
   suspended: boolean;
@@ -64,6 +68,7 @@ const Detail = ({
   item,
   category,
   effectByKey,
+  shops = SHOPS,
   canEdit,
   suspended,
   onClose,
@@ -86,7 +91,7 @@ const Detail = ({
     return () => document.removeEventListener('keydown', onKey);
   }, [suspended, onClose]);
 
-  const shop = shopOf(category ? shopIdOf(category) : item.shop);
+  const shop = shopOf(category ? shopIdOf(category, shops) : item.shop, shops);
   const stat = statOf(item);
   const typed = item.effects.filter((e) => e.type !== 'ref');
   const named = item.effects.filter((e) => e.type === 'ref');

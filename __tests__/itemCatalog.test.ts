@@ -13,6 +13,7 @@ import {
   cleanEffect,
   cleanEffectInput,
   cleanItemInput,
+  cleanNewCategoryInput,
   columnKey,
   displayOf,
   droppedColumns,
@@ -20,6 +21,8 @@ import {
   fixedColumnsOf,
   glossaryFor,
   matchesFilters,
+  shopIdOf,
+  shopOf,
   splitProperty,
   statOf,
   toCategoryView,
@@ -466,6 +469,63 @@ test('glossário das propriedades', () => {
   assert.ok(glossaryFor('Recarrega: Após 5 disparos'));
   assert.ok(glossaryFor('Duas mãos'));
   assert.equal(glossaryFor('Mágico'), null);
+});
+
+test('shopOf e shopIdOf com lista de seções customizadas', () => {
+  const custom = [
+    { id: 'shop-alimentos', name: 'Alimentos', label: 'Loja de Alimentos' },
+  ];
+  const allShops = [
+    { id: 't17', name: 'Armas', label: 'Loja de Armas' },
+    { id: 'app', name: 'Outros', label: 'Outros itens' },
+    ...custom,
+  ];
+  assert.equal(shopOf('shop-alimentos', allShops).name, 'Alimentos');
+  assert.equal(shopOf('shop-alimentos').name, 'Outros');
+  const catCustom = { topic: 'csv', shop: 'shop-alimentos' };
+  assert.equal(shopIdOf(catCustom, allShops), 'shop-alimentos');
+  assert.equal(shopIdOf(catCustom), 'csv');
+  const catBuiltin = { topic: 't17', shop: null };
+  assert.equal(shopIdOf(catBuiltin, allShops), 't17');
+  assert.equal(shopIdOf(catBuiltin), 't17');
+});
+
+test('cleanCategoryInput aceita id de seção customizada', () => {
+  const custom = [
+    { id: 't17', name: 'Armas', label: 'Loja de Armas' },
+    { id: 'shop-alimentos', name: 'Alimentos', label: 'Loja de Alimentos' },
+  ];
+  const r = cleanCategoryInput({ shop: 'shop-alimentos' }, { shops: custom });
+  assert.equal(r.shop, 'shop-alimentos');
+  rejects(
+    () => cleanCategoryInput({ shop: 'shop-alimentos' }),
+    /Loja desconhecida/
+  );
+  rejects(
+    () => cleanCategoryInput({ shop: 'shop-inexistente' }, { shops: custom }),
+    /Loja desconhecida/
+  );
+});
+
+test('cleanNewCategoryInput aceita id de seção customizada', () => {
+  const custom = [
+    { id: 't17', name: 'Armas', label: 'Loja de Armas' },
+    { id: 'shop-alimentos', name: 'Alimentos', label: 'Loja de Alimentos' },
+  ];
+  const r = cleanNewCategoryInput(
+    { name: 'Vegetais', shop: 'shop-alimentos', kind: 'misc' },
+    custom
+  );
+  assert.equal(r.shop, 'shop-alimentos');
+  rejects(
+    () =>
+      cleanNewCategoryInput({
+        name: 'Vegetais',
+        shop: 'shop-alimentos',
+        kind: 'misc',
+      }),
+    /Loja desconhecida/
+  );
 });
 
 console.log(`\n${passed} passed`);

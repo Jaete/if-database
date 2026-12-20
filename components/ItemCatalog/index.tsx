@@ -9,6 +9,7 @@ import ConfirmModal from '../ConfirmModal';
 import ItemButton from '../ItemButton';
 import ItemState from '../ItemState';
 import Skeleton, { SkeletonStatus } from '../Skeleton';
+import ShopManager from '../ShopManager';
 import BulkBar from './BulkBar';
 import Category from './Category';
 import CategoryEditor from './CategoryEditor';
@@ -64,9 +65,10 @@ const ItemCatalog = ({ initial, initialItem }: IProps) => {
     cat.importing ||
     !!cat.csvImport ||
     cat.bbcodeImport ||
+    cat.shopManager ||
     !!cat.deleting;
   const sheetCategories = cat.orderedCategories.filter(
-    (c) => !filters.shop || shopIdOf(c) === filters.shop
+    (c) => !filters.shop || shopIdOf(c, catalog.shops) === filters.shop
   );
 
   const results = () => {
@@ -140,14 +142,14 @@ const ItemCatalog = ({ initial, initialItem }: IProps) => {
         ? cat.shopCounts.find((s) => s.id === filters.shop)
         : undefined;
     if (emptyShop && emptyShop.count === 0) {
-      const shop = shopOf(emptyShop.id);
+      const shop = shopOf(emptyShop.id, catalog.shops);
       return (
         <ItemState
           title={canEdit ? `Nenhum item em ${shop.label}` : 'Ainda sem itens'}
           actions={
             canEdit && (
               <>
-                {shop.id !== 'app' && (
+                {shop.id !== 'app' && !('custom' in shop && shop.custom) && (
                   <ItemButton
                     variant="primary"
                     icon={<DownloadIcon />}
@@ -223,6 +225,7 @@ const ItemCatalog = ({ initial, initialItem }: IProps) => {
           <Category
             key={group.category._id}
             group={group}
+            shops={catalog.shops}
             canEdit={canEdit}
             selected={cat.detail}
             checked={cat.checked}
@@ -291,6 +294,7 @@ const ItemCatalog = ({ initial, initialItem }: IProps) => {
                   >
                     Nova categoria
                   </ItemButton>
+                  <ItemButton onClick={cat.openShopManager}>Seções</ItemButton>
                   <ItemButton
                     variant="primary"
                     icon={<PlusIcon />}
@@ -330,6 +334,7 @@ const ItemCatalog = ({ initial, initialItem }: IProps) => {
                 onChange={cat.patchFilters}
                 onClear={cat.clearAll}
                 categories={sheetCategories}
+                shops={catalog.shops}
                 activeCount={cat.sheetCount}
                 visibleCount={cat.visibleCount}
               />
@@ -361,6 +366,7 @@ const ItemCatalog = ({ initial, initialItem }: IProps) => {
           item={cat.detailItem}
           category={cat.categoryById.get(cat.detailItem.categoryId) ?? null}
           effectByKey={cat.effectByKey}
+          shops={catalog.shops}
           canEdit={canEdit}
           suspended={anyModal}
           onClose={cat.closeDetail}
@@ -410,7 +416,7 @@ const ItemCatalog = ({ initial, initialItem }: IProps) => {
           onShowItems={(categoryId) => {
             const owner = cat.categoryById.get(categoryId);
             cat.patchFilters({
-              shop: owner ? shopIdOf(owner) : null,
+              shop: owner ? shopIdOf(owner, catalog.shops) : null,
               category: categoryId,
             });
           }}
@@ -441,6 +447,13 @@ const ItemCatalog = ({ initial, initialItem }: IProps) => {
           onClose={cat.closeBbcodeImport}
           onApplied={cat.reload}
           onOpenCategory={cat.openCategoryByKey}
+        />
+      )}
+      {canEdit && cat.shopManager && (
+        <ShopManager
+          shops={catalog.shops}
+          onChanged={cat.reload}
+          onClose={cat.closeShopManager}
         />
       )}
       {canEdit && deletingItem && (

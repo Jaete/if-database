@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { plural } from '@/lib/plural';
-import { shopOf, type ICategoryView } from '@/lib/itemCatalog';
+import { shopOf, type ICategoryView, type IShopView } from '@/lib/itemCatalog';
 import { AlertIcon, ChevronRightIcon } from '../../../../Icons';
 import ItemButton from '../../../../ItemButton';
 import Pill, { type PillTone } from '../../Pill';
@@ -18,6 +18,7 @@ interface IProps {
   categories: CsvCategoryReport[];
   // As categorias do catálogo (para os papéis das colunas).
   catalog: ICategoryView[];
+  shops: IShopView[];
   showUnchanged: boolean;
   onShowUnchanged: (show: boolean) => void;
 }
@@ -35,11 +36,18 @@ const OPEN_AT_FIRST = 3;
 interface IGroupProps {
   category: CsvCategoryReport;
   catalog: ICategoryView[];
+  shops: IShopView[];
   showUnchanged: boolean;
   open: boolean;
 }
 
-const Group = ({ category, catalog, showUnchanged, open }: IGroupProps) => {
+const Group = ({
+  category,
+  catalog,
+  shops,
+  showUnchanged,
+  open,
+}: IGroupProps) => {
   const handles = useCssHandles(CsvItemsHandles);
   const [all, setAll] = useState(false);
   const fresh = category.items.filter((i) => i.status === 'created');
@@ -67,7 +75,7 @@ const Group = ({ category, catalog, showUnchanged, open }: IGroupProps) => {
         <h4 className={handles.itemImpGroupName}>{category.name}</h4>
         {category.isNew && <Pill tone="info">nova</Pill>}
         <span>
-          {summary} · {shopOf(category.shop).label}
+          {summary} · {shopOf(category.shop, shops).label}
         </span>
         {flagged > 0 && <Pill tone="warn">{flagged} com aviso</Pill>}
       </summary>
@@ -187,6 +195,7 @@ const Group = ({ category, catalog, showUnchanged, open }: IGroupProps) => {
 const Items = ({
   categories,
   catalog,
+  shops,
   showUnchanged,
   onShowUnchanged,
 }: IProps) => {
@@ -211,6 +220,7 @@ const Items = ({
           key={`${category.key}-${showUnchanged}`}
           category={category}
           catalog={catalog}
+          shops={shops}
           showUnchanged={showUnchanged}
           open={i < OPEN_AT_FIRST}
         />

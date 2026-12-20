@@ -1,4 +1,5 @@
 import {
+  SHOPS,
   customColumnsOf,
   formatCell,
   glossaryFor,
@@ -11,6 +12,7 @@ import {
   type ICategoryView,
   type IEffectView,
   type IItemView,
+  type IShop,
 } from './itemCatalog';
 import { isImageUrl } from './imageUrl';
 import {
@@ -67,9 +69,10 @@ const gil = (value: number | null) =>
 export function buildItemDetailModel(
   item: IItemView,
   category: ICategoryView | null,
-  effectByKey: Map<string, IEffectView>
+  effectByKey: Map<string, IEffectView>,
+  shops: readonly IShop[] = SHOPS
 ): IItemDetailModel {
-  const shop = shopOf(category ? shopIdOf(category) : item.shop);
+  const shop = shopOf(category ? shopIdOf(category, shops) : item.shop, shops);
   const stat = statOf(item);
   const typed = item.effects.filter((e) => e.type !== 'ref');
   const named = item.effects.filter((e) => e.type === 'ref');

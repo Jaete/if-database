@@ -2,7 +2,7 @@
 
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { plural } from '@/lib/plural';
-import { shopOf } from '@/lib/itemCatalog';
+import { shopOf, type IShopView } from '@/lib/itemCatalog';
 import { COLUMN_ROLE_LABELS, COLUMN_TYPE_LABELS } from '@/lib/itemColumnLabels';
 import type { ColumnType } from '@/lib/itemColumns';
 import Pill from '../../Pill';
@@ -12,10 +12,11 @@ import CsvColumnsHandles from './handles';
 
 interface IProps {
   categories: CsvCategoryReport[];
+  shops: IShopView[];
 }
 
 /** Revisar · Colunas (vários): como cada coluna da planilha cai na categoria. */
-const Columns = ({ categories }: IProps) => {
+const Columns = ({ categories, shops }: IProps) => {
   const handles = useCssHandles(CsvColumnsHandles);
   return (
     <div className={handles.itemImpCols}>
@@ -31,7 +32,7 @@ const Columns = ({ categories }: IProps) => {
             <div className={handles.itemImpColHead}>
               <h4>{cat.name}</h4>
               <span className={handles.itemImpColSub}>
-                {shopOf(cat.shop).label} ·{' '}
+                {shopOf(cat.shop, shops).label} ·{' '}
                 {plural(cat.items.length, 'item', 'itens')}
               </span>
               {cat.isNew && <Pill tone="ok">nova</Pill>}

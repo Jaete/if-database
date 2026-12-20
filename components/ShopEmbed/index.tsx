@@ -63,7 +63,7 @@ const ShopEmbed = ({
     // O fórum desenha o modal sozinho, com o detalhe já montado (sem iframe).
     postToHost(forumOrigin, {
       type: 'embed:open-item',
-      model: buildItemDetailModel(picked, category, effectByKey),
+      model: buildItemDetailModel(picked, category, effectByKey, catalog.shops),
     });
   };
 
@@ -79,8 +79,8 @@ const ShopEmbed = ({
         />
       )}
       <p className={handles.shopEmbedKicker}>
-        {shopOf(shopIdOf(category)).label} · {items.length}{' '}
-        {items.length === 1 ? 'item' : 'itens'}
+        {shopOf(shopIdOf(category, catalog.shops), catalog.shops).label} ·{' '}
+        {items.length} {items.length === 1 ? 'item' : 'itens'}
       </p>
       <h1 className={handles.shopEmbedTitle}>{category.name}</h1>
       {category.description && (
@@ -103,6 +103,7 @@ const ShopEmbed = ({
           item={item}
           category={category}
           effectByKey={effectByKey}
+          shops={catalog.shops}
           canEdit={false}
           suspended={false}
           onClose={() => setOpen(null)}

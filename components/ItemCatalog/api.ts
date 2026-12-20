@@ -59,3 +59,5 @@ export const effectUrl = (key: string) =>
   `/api/item-effects/${encodeURIComponent(key)}`;
 export const categoryUrl = (key: string) =>
   `/api/item-categories/${encodeURIComponent(key)}`;
+export const shopUrl = (key: string) =>
+  `/api/item-shops/${encodeURIComponent(key)}`;

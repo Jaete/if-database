@@ -5,7 +5,7 @@ import { useCssHandles } from '@/hooks/useCssHandles';
 import { plural } from '@/lib/plural';
 import { norm } from '@/lib/itemColumns';
 import { COLUMN_ROLE_LABELS } from '@/lib/itemColumnLabels';
-import type { ICategoryView } from '@/lib/itemCatalog';
+import type { ICategoryView, IShopView } from '@/lib/itemCatalog';
 import { SkeletonStatus } from '../../../Skeleton';
 import { ChevronRightIcon } from '../../../Icons';
 import CategoryPicker from '../CategoryPicker';
@@ -19,6 +19,7 @@ import CsvTargetHandles from './handles';
 interface IProps {
   categories: ICategoryView[];
   counts: Record<string, number>;
+  shops?: IShopView[];
   categoryKey: string | null;
   onCategory: (key: string) => void;
   // A categoria veio do atalho no catálogo.
@@ -38,6 +39,7 @@ interface IProps {
 const CsvTarget = ({
   categories,
   counts,
+  shops,
   categoryKey,
   onCategory,
   fromShortcut,
@@ -75,6 +77,7 @@ const CsvTarget = ({
       <CategoryPicker
         categories={categories}
         counts={counts}
+        shops={shops}
         value={categoryKey}
         onChange={onCategory}
         label="Categoria"

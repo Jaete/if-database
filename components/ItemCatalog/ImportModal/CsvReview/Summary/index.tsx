@@ -2,7 +2,7 @@
 
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { plural } from '@/lib/plural';
-import { shopOf } from '@/lib/itemCatalog';
+import { shopOf, type IShopView } from '@/lib/itemCatalog';
 import Notice from '../../Notice';
 import Pill from '../../Pill';
 import type { CsvReport, ICsvTotals } from '../../csvFlow';
@@ -12,6 +12,7 @@ import CsvSummaryHandles from './handles';
 interface IProps {
   report: CsvReport;
   totals: ICsvTotals;
+  shops: IShopView[];
   banner: CsvBanner;
   onItems: () => void;
   onWarnings: () => void;
@@ -23,6 +24,7 @@ interface IProps {
 const Summary = ({
   report,
   totals,
+  shops,
   banner,
   onItems,
   onWarnings,
@@ -166,7 +168,7 @@ const Summary = ({
                 </td>
                 <td>
                   {c.isNew && <Pill tone="info">nova</Pill>}{' '}
-                  {shopOf(c.shop).label}
+                  {shopOf(c.shop, shops).label}
                 </td>
                 <td className={handles.itemImpNum} data-l="Novos">
                   {c.created}

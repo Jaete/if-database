@@ -4,7 +4,13 @@ import { useId } from 'react';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { plural } from '@/lib/plural';
 import { norm } from '@/lib/itemColumns';
-import { SHOPS, shopIdOf, shopOf, type ICategoryView } from '@/lib/itemCatalog';
+import {
+  SHOPS,
+  shopIdOf,
+  shopOf,
+  type ICategoryView,
+  type IShopView,
+} from '@/lib/itemCatalog';
 import CategoryPicker from '../CategoryPicker';
 import Notice from '../Notice';
 import Pill from '../Pill';
@@ -32,6 +38,8 @@ interface IProps {
   pending: ICsvValue[];
   categories: ICategoryView[];
   counts: Record<string, number>;
+  // Seções completas (fixas + customizadas); ausente = só as fixas.
+  shops?: IShopView[];
   // Destino de todas as linhas (sem coluna de categoria).
   categoryKey: string | null;
   onCategory: (key: string) => void;
@@ -61,6 +69,7 @@ const CsvCategories = ({
   pending,
   categories,
   counts,
+  shops: shopsProp,
   categoryKey,
   onCategory,
   blankKey,
@@ -72,6 +81,7 @@ const CsvCategories = ({
 }: IProps) => {
   const handles = useCssHandles(CsvCategoriesHandles);
   const baseId = useId();
+  const shops = shopsProp ?? SHOPS;
   const byKey = new Map(categories.map((c) => [c.key, c]));
   const none = columnChoice.kind === 'none';
 
@@ -92,7 +102,7 @@ const CsvCategories = ({
 
   const where = (key: string) => {
     const c = byKey.get(key);
-    return c ? shopOf(shopIdOf(c)).label : '';
+    return c ? shopOf(shopIdOf(c, shops), shops).label : '';
   };
 
   const radio = (
@@ -259,8 +269,10 @@ const CsvCategories = ({
             onChange={(e) => onBlank(e.target.value || null)}
           >
             <option value="">Pular estas linhas</option>
-            {SHOPS.map((shop) => {
-              const list = categories.filter((c) => shopIdOf(c) === shop.id);
+            {shops.map((shop) => {
+              const list = categories.filter(
+                (c) => shopIdOf(c, shops) === shop.id
+              );
               return list.length ? (
                 <optgroup key={shop.id} label={shop.label}>
                   {list.map((c) => (

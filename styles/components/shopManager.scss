@@ -1,0 +1,96 @@
+@use '../../styles/globals' as *;
+
+.shopMgr {
+  @include flex-col-start();
+  gap: $spacing-4;
+  padding: $spacing-2 0;
+}
+
+.shopMgrHint {
+  @include main-sm($color-text-muted, $font-weight-regular);
+}
+
+.shopMgrEmpty {
+  @include main-sm($color-text-subtle, $font-weight-regular);
+  font-style: italic;
+}
+
+.shopMgrList {
+  @include flex-col-start();
+  gap: $spacing-1;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+}
+
+.shopMgrItem {
+  @include flex-row-between();
+  gap: $spacing-2;
+  padding: $spacing-2 $spacing-3;
+  border-radius: $radius-md;
+  border: 1px solid $color-border;
+  background: $surface;
+
+  @include mobile {
+    flex-wrap: wrap;
+  }
+}
+
+.shopMgrItemName {
+  @include main-md($color-text, $font-weight-medium);
+  flex: 1;
+}
+
+.shopMgrItemActions {
+  @include flex-row-center();
+  gap: $spacing-1;
+  flex-shrink: 0;
+}
+
+.shopMgrRenameForm {
+  @include flex-row-center();
+  gap: $spacing-2;
+  flex: 1;
+  flex-wrap: wrap;
+
+  span[role='alert'] {
+    @include main-xs($color-error, $font-weight-regular);
+    flex-basis: 100%;
+  }
+}
+
+.shopMgrRenameInput {
+  @include field-input;
+  @include main-md($color-text, $font-weight-regular);
+  flex: 1;
+  min-width: 0;
+  padding: $spacing-1 $spacing-2;
+  border-radius: $radius-md;
+}
+
+.shopMgrCreate {
+  border-top: 1px solid $color-border;
+  padding-top: $spacing-4;
+  width: 100%;
+}
+
+.shopMgrCreateRow {
+  @include flex-row-center();
+  gap: $spacing-3;
+  align-items: flex-end;
+  flex-wrap: wrap;
+
+  > * {
+    flex-shrink: 0;
+  }
+
+  > div {
+    flex: 1;
+    min-width: 160px;
+  }
+}
+
+.shopMgrCreateInput {
+  width: 100%;
+}

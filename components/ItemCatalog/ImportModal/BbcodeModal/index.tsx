@@ -388,6 +388,7 @@ const BbcodeModal = ({
           <CategoryPicker
             categories={catalog.categories}
             counts={counts}
+            shops={catalog.shops}
             value={imp.categoryKey}
             onChange={imp.setCategoryKey}
             label="Categoria existente"
@@ -454,6 +455,7 @@ const BbcodeModal = ({
                     <CategoryPicker
                       categories={catalog.categories}
                       counts={counts}
+                      shops={catalog.shops}
                       value={target.categoryKey}
                       onChange={(key) =>
                         imp.updateSplitTarget(idx, { categoryKey: key })
@@ -668,6 +670,7 @@ const BbcodeModal = ({
           preview={preview}
           totals={totals}
           catalog={catalog.categories}
+          shops={catalog.shops}
           row={null}
           banner={imp.banner}
           section={imp.section}

@@ -17,7 +17,7 @@ export default async function ItemsPage({
   searchParams: Promise<{ item?: string | string[] }>;
 }) {
   const { item } = await searchParams;
-  let catalog: ICatalog = { items: [], categories: [], effects: [] };
+  let catalog: ICatalog = { shops: [], items: [], categories: [], effects: [] };
   try {
     await connectDB();
     const session = await getAuthorizedSession();

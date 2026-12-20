@@ -6,6 +6,7 @@ import type { IItemSource, IItemWeapon, ItemSlot } from '../db/items/item.d';
 import ItemModel from '../db/items/items';
 import ItemEffectModel from '../db/itemEffects/itemEffects';
 import ItemCategoryModel from '../db/itemCategories/itemCategories';
+import ItemShopModel from '../db/itemShops/itemShops';
 import { fingerprintOf } from './itemImportFingerprint';
 import { fetchTopicHtml, parseTopicUrl } from './forumSheet.service';
 import { FIELD_LABELS, damageText, describeValue } from '../lib/itemFormat';
@@ -1016,12 +1017,15 @@ export interface IItemModels {
   items: Model<Doc>;
   effects: Model<Doc>;
   categories: Model<Doc>;
+  /** Optional: when present, custom shops are loaded for `loadCsvSnapshot`. */
+  itemShops?: Model<Doc>;
 }
 
 export const defaultModels = (): IItemModels => ({
   items: ItemModel as unknown as Model<Doc>,
   effects: ItemEffectModel as unknown as Model<Doc>,
   categories: ItemCategoryModel as unknown as Model<Doc>,
+  itemShops: ItemShopModel as unknown as Model<Doc>,
 });
 
 /** Uma loja que a importação não aplica: leu pouco demais para ser confiável. */

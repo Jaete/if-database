@@ -3,7 +3,13 @@
 import { useState } from 'react';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { isImageUrl } from '@/lib/imageUrl';
-import { displayOfCategory, shopIdOf, shopOf } from '@/lib/itemCatalog';
+import {
+  SHOPS,
+  displayOfCategory,
+  shopIdOf,
+  shopOf,
+  type IShop,
+} from '@/lib/itemCatalog';
 import { CopyIcon, PencilIcon, PlusIcon, UploadIcon } from '../../Icons';
 import ItemButton from '../../ItemButton';
 import ItemClamp from '../../ItemClamp';
@@ -14,6 +20,7 @@ import ItemCategoryHandles from './handles';
 
 interface IProps {
   group: IGroup;
+  shops: readonly IShop[];
   canEdit: boolean;
   selected: string | null;
   checked: string[];
@@ -30,6 +37,7 @@ interface IProps {
 /** Uma categoria: a prancha da arte, o texto do fórum e os itens dela. */
 const Category = ({
   group,
+  shops = SHOPS,
   canEdit,
   selected,
   checked,
@@ -55,7 +63,7 @@ const Category = ({
   };
   const { category, items, all } = group;
   const display = displayOfCategory(category);
-  const shop = shopOf(shopIdOf(category));
+  const shop = shopOf(shopIdOf(category, shops), shops);
   const banner =
     category.banner && isImageUrl(category.banner) ? category.banner : null;
 
