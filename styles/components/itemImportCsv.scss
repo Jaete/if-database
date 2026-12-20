@@ -1,0 +1,830 @@
+@use '../../styles/globals' as *;
+
+// Importação por planilha: o menu "Importar", os passos Arquivo e
+// Categoria(s) e o que a revisão só tem aqui. O resto (passos, selos, avisos,
+// tabelas, rodapé) vem de itemImport.scss.
+
+// ─── Menu Importar ─────────────────────────────────────────────────────────
+
+.itemCsvSource {
+  position: relative;
+  display: inline-block;
+
+  @include mobile {
+    display: contents;
+  }
+}
+
+.itemCsvMenu {
+  position: absolute;
+  top: calc(100% + $spacing-2);
+  right: 0;
+  z-index: 20;
+  display: grid;
+  gap: 0.125rem;
+  width: 19rem;
+  max-width: calc(100vw - #{$spacing-8});
+  padding: $spacing-2;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-md;
+  background: $surface-float;
+  @include elevation(3);
+
+  @include mobile {
+    right: auto;
+    left: $spacing-4;
+  }
+}
+
+.itemCsvMenuItem {
+  display: grid;
+  grid-template-columns: $spacing-5 minmax(0, 1fr);
+  align-items: center;
+  gap: 0.125rem $spacing-3;
+  padding: $spacing-2 $spacing-3;
+  border: 0;
+  border-radius: $radius-md;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+  @include focus-ring;
+  @include main-sm($color-text, $font-weight-semibold, 1.3);
+
+  svg {
+    grid-row: 1 / 3;
+    width: $spacing-5;
+    height: $spacing-5;
+    color: $color-accent;
+  }
+
+  small {
+    grid-column: 2;
+    @include main-xs($color-text-subtle, $font-weight-regular, 1.3);
+  }
+
+  &:hover,
+  &:focus-visible {
+    background: $accent-overlay-hover;
+  }
+}
+
+.itemCsvMenuSep {
+  width: 100%;
+  margin: $spacing-1 0;
+  border: 0;
+  border-top: 1px solid $color-border;
+}
+
+// ─── Campos de formulário ──────────────────────────────────────────────────
+
+.itemCsvField {
+  display: grid;
+  gap: $spacing-1;
+  @include main-xs($color-text-muted, $font-weight-semibold, 1.3);
+}
+
+.itemCsvSelect {
+  @include field-input;
+  @include focus-ring;
+  min-height: $spacing-10;
+  max-width: 100%;
+  padding: $spacing-1 $spacing-3;
+  border-radius: $radius-md;
+  @include main-sm($color-text, $font-weight-regular, 1.4);
+}
+
+// ─── Seletor de categoria ──────────────────────────────────────────────────
+
+.itemCsvPick {
+  position: relative;
+  display: grid;
+  gap: $spacing-1;
+  max-width: 30rem;
+}
+
+.itemCsvPickLabel {
+  @include main-xs($color-text-muted, $font-weight-semibold, 1.3);
+}
+
+.itemCsvPickBtn {
+  display: flex;
+  align-items: center;
+  gap: $spacing-3;
+  min-height: $spacing-11;
+  padding: $spacing-2 $spacing-3;
+  border: 1px solid $color-border-control;
+  border-radius: $radius-md;
+  background: $surface;
+  cursor: pointer;
+  text-align: left;
+  @include focus-ring;
+
+  svg {
+    flex: none;
+    width: $spacing-4;
+    height: $spacing-4;
+    color: $color-text-subtle;
+  }
+
+  &[aria-expanded='true'] {
+    border-color: $color-accent-line;
+  }
+}
+
+.itemCsvPickName {
+  flex: none;
+  @include cinzel-md($color-text, $font-weight-bold, 1.3);
+}
+
+.itemCsvPickMeta {
+  flex: 1;
+  min-width: 0;
+  @include main-sm($color-text-subtle, $font-weight-regular, 1.3);
+}
+
+.itemCsvPickNote {
+  @include main-xs($color-text-subtle, $font-weight-regular, 1.4);
+}
+
+.itemCsvPickPop {
+  position: absolute;
+  top: calc(100% + $spacing-1);
+  right: 0;
+  left: 0;
+  z-index: 10;
+  max-height: 22rem;
+  overflow: auto;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-md;
+  background: $surface-float;
+  @include elevation(3);
+}
+
+.itemCsvPickSearch {
+  position: sticky;
+  top: 0;
+  padding: $spacing-2;
+  border-bottom: 1px solid $color-border;
+  background: $surface-float;
+
+  input {
+    @include field-input;
+    @include focus-ring;
+    width: 100%;
+    min-height: $spacing-8;
+    padding: $spacing-1 $spacing-3;
+    border-radius: $radius-md;
+    @include main-sm($color-text, $font-weight-regular, 1.4);
+  }
+}
+
+.itemCsvPickList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+}
+
+.itemCsvPickGroup {
+  padding: $spacing-3 $spacing-3 $spacing-1;
+  @include caption($color-text-subtle, $font-weight-semibold, 1.3, 0.12em);
+}
+
+.itemCsvPickOpt {
+  display: flex;
+  justify-content: space-between;
+  gap: $spacing-3;
+  padding: $spacing-2 $spacing-3;
+  cursor: pointer;
+  @include main-sm($color-text, $font-weight-regular, 1.4);
+  @include focus-ring;
+
+  small {
+    @include mono-xs($color-text-subtle, $font-weight-regular, 1.4);
+  }
+
+  &:hover,
+  &:focus-visible {
+    background: $accent-overlay;
+  }
+
+  &[aria-selected='true'] {
+    background: $accent-overlay-hover;
+    color: $color-accent;
+  }
+}
+
+.itemCsvPickEmpty {
+  padding: $spacing-3;
+  @include main-sm($color-text-subtle, $font-weight-regular, 1.4);
+}
+
+// ─── Passo Arquivo ─────────────────────────────────────────────────────────
+
+.itemCsvSrcPick {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: $spacing-3;
+
+  @include mobile {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.itemCsvDrop {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: $spacing-2;
+  min-height: 13rem;
+  padding: $spacing-5;
+  border: 1px dashed $color-border-strong;
+  border-radius: $radius-lg;
+  background: $surface;
+  cursor: pointer;
+  text-align: center;
+  @include focus-ring;
+
+  svg {
+    width: $spacing-7;
+    height: $spacing-7;
+    color: $color-accent;
+  }
+
+  strong {
+    @include cinzel-md($color-text, $font-weight-bold, 1.3);
+  }
+
+  span {
+    @include main-sm($color-text-subtle, $font-weight-regular, 1.4);
+  }
+
+  &:hover,
+  &[data-over] {
+    border-color: $color-accent-line;
+    background: $accent-overlay;
+  }
+}
+
+.itemCsvPaste {
+  display: grid;
+  align-content: start;
+  gap: $spacing-1;
+
+  textarea {
+    @include field-input;
+    @include focus-ring;
+    min-height: 13rem;
+    padding: $spacing-3;
+    border-radius: $radius-lg;
+    background: $color-code;
+    resize: vertical;
+    overflow: auto;
+    white-space: pre;
+    tab-size: 14;
+    @include mono-sm($color-text, $font-weight-regular, 1.5);
+  }
+}
+
+.itemCsvPasteLabel {
+  @include main-xs($color-text-muted, $font-weight-semibold, 1.3);
+}
+
+.itemCsvFileRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-2 $spacing-4;
+  padding: $spacing-3 $spacing-4;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  background: $surface;
+
+  > svg {
+    flex: none;
+    width: $spacing-5;
+    height: $spacing-5;
+    color: $color-accent;
+  }
+
+  &[data-err] {
+    border-color: $error-border;
+    background: $error-bg;
+
+    > svg {
+      color: $color-error;
+    }
+  }
+}
+
+.itemCsvFileName {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.125rem $spacing-3;
+  min-width: 0;
+
+  strong {
+    overflow-wrap: anywhere;
+    @include cinzel-sm($color-text, $font-weight-bold, 1.3);
+  }
+
+  span {
+    @include mono-xs($color-text-subtle, $font-weight-regular, 1.4);
+  }
+}
+
+.itemCsvDetect {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: $spacing-3 $spacing-4;
+}
+
+.itemCsvPv {
+  display: grid;
+  gap: $spacing-2;
+}
+
+.itemCsvPvCap {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: $spacing-1 $spacing-3;
+  @include caption($color-text-subtle, $font-weight-semibold, 1.3, 0.12em);
+}
+
+.itemCsvPvScroll {
+  overflow-x: auto;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  background: $surface;
+  @include focus-ring;
+}
+
+.itemCsvPvTable {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: collapse;
+
+  td {
+    max-width: 14rem;
+    padding: $spacing-2 $spacing-3;
+    border-bottom: 1px solid $color-border;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    @include mono-xs($color-text, $font-weight-regular, 1.4);
+  }
+
+  tr:last-child td {
+    border-bottom: 0;
+  }
+
+  tr[data-header] td {
+    background: $accent-overlay;
+    @include main-xs($color-accent, $font-weight-semibold, 1.3);
+  }
+}
+
+td.itemCsvPvNum {
+  position: sticky;
+  left: 0;
+  width: $spacing-10;
+  background: $surface-raised;
+  box-shadow: 1px 0 0 $color-border;
+  text-align: right;
+  @include mono-xs($color-text-subtle, $font-weight-regular, 1.4);
+}
+
+.itemCsvPvEmpty {
+  color: $color-text-subtle;
+}
+
+// ─── Passo Categoria (um item): campo → coluna ─────────────────────────────
+
+.itemCsvMap {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  background: $surface;
+  overflow: hidden;
+
+  li {
+    display: grid;
+    grid-template-columns:
+      minmax(0, 15rem) $spacing-4 minmax(0, 15rem)
+      minmax(0, 1fr);
+    align-items: center;
+    gap: $spacing-1 $spacing-3;
+    padding: $spacing-2 $spacing-4;
+    border-bottom: 1px solid $color-border;
+
+    &:last-child {
+      border-bottom: 0;
+    }
+
+    @include mobile {
+      grid-template-columns: minmax(0, 1fr);
+
+      select {
+        width: 100%;
+      }
+    }
+  }
+
+  li[data-off] .itemCsvMapField b {
+    color: $color-text-muted;
+  }
+
+  li[data-off] .itemCsvMapField code {
+    text-decoration: line-through;
+  }
+}
+
+.itemCsvMapHead {
+  background: $surface-raised;
+  @include caption($color-text-subtle, $font-weight-semibold, 1.3, 0.12em);
+
+  @include mobile {
+    display: none !important;
+  }
+}
+
+.itemCsvMapField {
+  display: grid;
+  min-width: 0;
+
+  b {
+    @include main-sm($color-text, $font-weight-semibold, 1.4);
+  }
+
+  code {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    @include mono-xs($color-text-muted, $font-weight-regular, 1.4);
+  }
+}
+
+.itemCsvMapArrow {
+  width: $spacing-4;
+  height: $spacing-4;
+  color: $color-text-subtle;
+
+  @include mobile {
+    display: none;
+  }
+}
+
+.itemCsvMapRole {
+  @include main-sm($color-text-muted, $font-weight-regular, 1.4);
+
+  b {
+    color: $color-accent;
+    font-weight: $font-weight-semibold;
+  }
+}
+
+.itemCsvRoleOwn {
+  font-style: italic;
+  color: $color-text-subtle;
+}
+
+// ─── Passo Categorias (vários) ─────────────────────────────────────────────
+
+.itemCsvColPick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: $spacing-3 $spacing-4;
+}
+
+.itemCsvValsHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-2 $spacing-4;
+  @include caption($color-text-subtle, $font-weight-semibold, 1.3, 0.12em);
+}
+
+.itemCsvValsPills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2;
+}
+
+.itemCsvVals {
+  display: grid;
+  gap: $spacing-2;
+}
+
+.itemCsvVal {
+  display: grid;
+  grid-template-columns: minmax(0, 13rem) minmax(0, 1fr);
+  gap: $spacing-2 $spacing-4;
+  padding: $spacing-3 $spacing-4;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  background: $surface;
+
+  &[data-need] {
+    border-color: $error-border;
+  }
+
+  @include mobile {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.itemCsvValName {
+  display: grid;
+  align-content: start;
+  gap: $spacing-1;
+
+  strong {
+    overflow-wrap: anywhere;
+    @include cinzel-md($color-text, $font-weight-bold, 1.3);
+  }
+}
+
+.itemCsvValBlank {
+  font-style: italic;
+  font-family: inherit;
+  color: $color-text-muted;
+  font-weight: $font-weight-regular;
+}
+
+.itemCsvValMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-2;
+  @include mono-xs($color-text-subtle, $font-weight-regular, 1.4);
+}
+
+.itemCsvValRes {
+  display: grid;
+  align-content: start;
+  gap: $spacing-2;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.4);
+}
+
+.itemCsvValTo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: $spacing-1 $spacing-3;
+
+  b {
+    @include cinzel-sm($color-text, $font-weight-bold, 1.3);
+  }
+
+  span {
+    @include main-sm($color-text-subtle, $font-weight-regular, 1.3);
+  }
+}
+
+.itemCsvValWhy {
+  margin: 0;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.4);
+}
+
+.itemCsvChoices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2;
+}
+
+.itemCsvChoice {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-2;
+  min-height: $spacing-9;
+  padding: $spacing-1 $spacing-3 $spacing-1 $spacing-2;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-md;
+  background: $surface;
+  cursor: pointer;
+  @include main-sm($color-text, $font-weight-regular, 1.3);
+
+  input {
+    @include focus-ring;
+    width: $spacing-4;
+    height: $spacing-4;
+    margin: 0;
+    accent-color: $color-accent-fill;
+  }
+
+  b {
+    @include cinzel-xs($color-text, $font-weight-bold, 1.3);
+  }
+
+  small {
+    @include main-xs($color-text-subtle, $font-weight-regular, 1.3);
+  }
+
+  em {
+    font-style: normal;
+    @include caption($color-accent, $font-weight-semibold, 1.3, 0.1em);
+  }
+
+  &:has(input:checked) {
+    border-color: $color-accent-line;
+    background: $accent-overlay-hover;
+    color: $color-accent;
+  }
+
+  &:has(input:focus-visible) {
+    border-color: $color-focus;
+  }
+}
+
+.itemCsvExist {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-2 $spacing-4;
+  padding: $spacing-3 $spacing-4;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  background: $surface;
+  @include main-sm($color-text, $font-weight-regular, 1.4);
+
+  b {
+    font-weight: $font-weight-semibold;
+  }
+}
+
+.itemCsvExistCount {
+  flex: 1;
+  min-width: 12rem;
+  @include main-sm($color-text-subtle, $font-weight-regular, 1.4);
+}
+
+.itemCsvSeg {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid $color-border-control;
+  border-radius: $radius-md;
+
+  button {
+    min-height: $spacing-8;
+    padding: $spacing-1 $spacing-3;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    @include focus-ring;
+    @include main-sm($color-text-muted, $font-weight-regular, 1.3);
+
+    & + button {
+      border-left: 1px solid $color-border;
+    }
+
+    &[aria-checked='true'] {
+      background: $color-accent-fill;
+      color: $color-text-on-accent;
+      font-weight: $font-weight-semibold;
+    }
+  }
+}
+
+// ─── Revisar ───────────────────────────────────────────────────────────────
+
+.itemCsvOne {
+  display: grid;
+  gap: $spacing-4;
+}
+
+.itemCsvColTbl {
+  width: 100%;
+  border-collapse: collapse;
+  @include main-sm($color-text, $font-weight-regular, 1.4);
+
+  th {
+    padding: $spacing-2 $spacing-3;
+    border-bottom: 1px solid $color-border;
+    text-align: left;
+    @include caption($color-text-subtle, $font-weight-semibold, 1.3, 0.12em);
+  }
+
+  td {
+    padding: $spacing-2 $spacing-3;
+    border-bottom: 1px solid $color-border;
+    vertical-align: middle;
+  }
+
+  tr:last-child td {
+    border-bottom: 0;
+  }
+
+  tr[data-off] .itemCsvColSrc {
+    color: $color-text-muted;
+    text-decoration: line-through;
+  }
+
+  @include mobile {
+    thead {
+      display: none;
+    }
+
+    tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.125rem;
+      padding: $spacing-2 $spacing-4;
+      border-bottom: 1px solid $color-border;
+    }
+
+    tr:last-child {
+      border-bottom: 0;
+    }
+
+    td {
+      padding: 0;
+      border: 0;
+    }
+
+    td[data-l]:not(:empty)::before {
+      content: attr(data-l) ': ';
+      @include main-xs($color-text-subtle, $font-weight-regular, 1.3);
+    }
+  }
+}
+
+.itemCsvColSrc {
+  @include mono-sm($color-text, $font-weight-regular, 1.4);
+}
+
+.itemCsvColRole {
+  @include main-sm($color-text-muted, $font-weight-regular, 1.4);
+
+  b {
+    color: $color-accent;
+    font-weight: $font-weight-semibold;
+  }
+}
+
+.itemCsvColOff {
+  color: $color-warning;
+  @include main-xs($color-warning, $font-weight-regular, 1.4);
+}
+
+// ─── Concluída ─────────────────────────────────────────────────────────────
+
+.itemCsvDoneHead {
+  display: grid;
+  justify-items: start;
+  gap: $spacing-2;
+
+  h4 {
+    margin: 0;
+    @include cinzel-2xl($color-text, $font-weight-bold, 1.25);
+  }
+
+  p {
+    margin: 0;
+    max-width: 70ch;
+    @include main-md($color-text-muted, $font-weight-regular, 1.5);
+  }
+}
+
+.itemCsvDoneList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: $spacing-2;
+}
+
+.itemCsvDoneItem {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.125rem $spacing-3;
+  padding: $spacing-3;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  background: $surface;
+
+  strong {
+    @include cinzel-sm($color-text, $font-weight-bold, 1.3);
+  }
+
+  small {
+    grid-column: 1;
+    @include main-xs($color-text-subtle, $font-weight-regular, 1.3);
+  }
+
+  button {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+}

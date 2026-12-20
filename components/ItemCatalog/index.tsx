@@ -16,6 +16,8 @@ import EffectEditor from './EffectEditor';
 import Effects from './Effects';
 import Filters from './Filters';
 import ImportModal from './ImportModal';
+import CsvModal from './ImportModal/CsvModal';
+import Source from './ImportModal/Source';
 import ItemEditor from './ItemEditor';
 import Rail from './Rail';
 import { useItemCatalog } from './useItemCatalog';
@@ -58,6 +60,7 @@ const ItemCatalog = ({ initial, initialItem }: IProps) => {
     !!cat.categoryEditor ||
     !!cat.newCategory ||
     cat.importing ||
+    !!cat.csvImport ||
     !!cat.deleting;
   const sheetCategories = cat.orderedCategories.filter(
     (c) => !filters.shop || shopIdOf(c) === filters.shop
@@ -226,6 +229,7 @@ const ItemCatalog = ({ initial, initialItem }: IProps) => {
             onAddItem={(categoryId) =>
               cat.setItemEditor({ slug: null, categoryId })
             }
+            onImportItem={(key) => cat.openCsvImport('single', key)}
           />
         ))}
       </>
@@ -270,12 +274,11 @@ const ItemCatalog = ({ initial, initialItem }: IProps) => {
             <div className={handles.itemActions}>
               {cat.tab === 'items' ? (
                 <>
-                  <ItemButton
-                    icon={<DownloadIcon />}
-                    onClick={() => cat.openImport()}
-                  >
-                    Importar do fórum
-                  </ItemButton>
+                  <Source
+                    onForum={() => cat.openImport()}
+                    onSingle={() => cat.openCsvImport('single')}
+                    onMany={() => cat.openCsvImport('many')}
+                  />
                   <ItemButton
                     icon={<PlusIcon />}
                     onClick={() => cat.setNewCategory({ shop: null })}
@@ -414,6 +417,16 @@ const ItemCatalog = ({ initial, initialItem }: IProps) => {
           onApplied={cat.reload}
           onOpenCategory={cat.openCategoryByKey}
           onEditCategory={cat.editCategoryByKey}
+        />
+      )}
+      {canEdit && cat.csvImport && (
+        <CsvModal
+          mode={cat.csvImport.mode}
+          catalog={catalog}
+          initialCategoryKey={cat.csvImport.categoryKey}
+          onClose={cat.closeCsvImport}
+          onApplied={cat.reload}
+          onOpenCategory={cat.openCategoryByKey}
         />
       )}
       {canEdit && deletingItem && (

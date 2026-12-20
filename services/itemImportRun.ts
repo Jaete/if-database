@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import {
   SHOPS,
   PlanChangedError,
@@ -7,8 +6,23 @@ import {
   type IItemSources,
 } from './itemImport.service';
 import { fingerprintOf } from './itemImportFingerprint';
+import {
+  MAX_PREVIEWS,
+  PREVIEW_TTL_MS,
+  createImportCache,
+  findPreview,
+  storePreview,
+  withImportLock,
+  type IImportCache,
+} from './itemImportCache';
 
-export { fingerprintOf };
+export {
+  fingerprintOf,
+  MAX_PREVIEWS,
+  PREVIEW_TTL_MS,
+  createImportCache,
+  type IImportCache,
+};
 
 /**
  * Prévia e aplicação da importação, sem HTTP: a rota só traduz. A prévia fica
@@ -16,27 +30,6 @@ export { fingerprintOf };
  * fórum; antes de gravar, o plano é recalculado contra o banco de agora e, se
  * diferir do da prévia (impressão digital), nada é gravado.
  */
-
-export const PREVIEW_TTL_MS = 15 * 60 * 1000;
-export const MAX_PREVIEWS = 8;
-
-interface ICachedPreview {
-  at: number;
-  /** Quem gerou a prévia: só essa pessoa pode aplicá-la. */
-  userId: string;
-  sources: IItemSources;
-  fingerprint: string;
-}
-
-export interface IImportCache {
-  previews: Map<string, ICachedPreview>;
-  running: boolean;
-}
-
-export const createImportCache = (): IImportCache => ({
-  previews: new Map(),
-  running: false,
-});
 
 export interface IRunResult {
   status: number;
@@ -47,15 +40,6 @@ const fail = (status: number, error: string, code?: string): IRunResult => ({
   status,
   body: code ? { error, code } : { error },
 });
-
-function pruneCache(cache: IImportCache, now: number) {
-  for (const [id, p] of cache.previews) {
-    if (now - p.at >= PREVIEW_TTL_MS) cache.previews.delete(id);
-  }
-  while (cache.previews.size >= MAX_PREVIEWS) {
-    cache.previews.delete(cache.previews.keys().next().value as string);
-  }
-}
 
 /** Valida `shops` do corpo; padrão = lojas não pausadas. */
 function shopsOf(body: Record<string, unknown>): string[] | IRunResult {
@@ -104,24 +88,16 @@ export async function runImport(args: {
   const now = args.now ?? Date.now;
   const apply = body.apply === true;
 
-  if (cache.running) {
-    return fail(409, 'Já há uma importação em andamento. Aguarde terminar.');
-  }
-  cache.running = true;
-  try {
+  const result = await withImportLock(cache, async (): Promise<IRunResult> => {
     let sources: IItemSources;
     let previewFingerprint = '';
     const id = typeof body.previewId === 'string' ? body.previewId : '';
     if (apply) {
-      const cached = cache.previews.get(id);
-      if (cached && cached.userId !== userId) {
+      const cached = findPreview(cache, id, userId, 'forum', now());
+      if (!cached) {
         return fail(409, 'A prévia expirou; gere uma nova.', 'preview-expired');
       }
-      if (!cached || now() - cached.at >= PREVIEW_TTL_MS) {
-        cache.previews.delete(id);
-        return fail(409, 'A prévia expirou; gere uma nova.', 'preview-expired');
-      }
-      sources = cached.sources;
+      sources = cached.payload as IItemSources;
       previewFingerprint = cached.fingerprint;
     } else {
       const shops = shopsOf(body);
@@ -138,14 +114,16 @@ export async function runImport(args: {
 
     if (!apply) {
       const report = await importItems(sources, { apply: false, models });
-      pruneCache(cache, now());
-      const previewId = randomUUID();
-      cache.previews.set(previewId, {
-        at: now(),
-        userId,
-        sources,
-        fingerprint: fingerprintOf(report),
-      });
+      const previewId = storePreview(
+        cache,
+        {
+          userId,
+          kind: 'forum',
+          payload: sources,
+          fingerprint: fingerprintOf(report),
+        },
+        now()
+      );
       return {
         status: 200,
         body: {
@@ -178,14 +156,16 @@ export async function runImport(args: {
       };
     } catch (error) {
       if (!(error instanceof PlanChangedError)) throw error;
-      pruneCache(cache, now());
-      const previewId = randomUUID();
-      cache.previews.set(previewId, {
-        at: now(),
-        userId,
-        sources,
-        fingerprint: fingerprintOf(error.report),
-      });
+      const previewId = storePreview(
+        cache,
+        {
+          userId,
+          kind: 'forum',
+          payload: sources,
+          fingerprint: fingerprintOf(error.report),
+        },
+        now()
+      );
       return {
         status: 409,
         body: {
@@ -199,7 +179,8 @@ export async function runImport(args: {
         },
       };
     }
-  } finally {
-    cache.running = false;
-  }
+  });
+  return (
+    result ?? fail(409, 'Já há uma importação em andamento. Aguarde terminar.')
+  );
 }

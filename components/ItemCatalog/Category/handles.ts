@@ -8,7 +8,7 @@ const ItemCategoryHandles = [
   'itemCatName',
   'itemCatDesc',
   'itemCatEmpty',
-  'itemCatEdit',
+  'itemCatActs',
   'itemCatNone',
   'itemCatNoneChips',
   'itemCatNoneChip',

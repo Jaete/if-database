@@ -1,4 +1,4 @@
-const ItemImportConfirmHandles = [
+const ItemImportConfirmViewHandles = [
   'itemImpConf',
   'itemImpConfBig',
   'itemImpConfNum',
@@ -6,4 +6,4 @@ const ItemImportConfirmHandles = [
   'itemImpConfActs',
 ] as const;
 
-export default ItemImportConfirmHandles;
+export default ItemImportConfirmViewHandles;

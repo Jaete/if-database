@@ -97,3 +97,6 @@ export { default as UserNurseIcon } from './UserNurseIcon';
 export { default as FoldedMapIcon } from './FoldedMapIcon';
 export { default as ClockIcon } from './ClockIcon';
 export { default as FlagIcon } from './FlagIcon';
+export { default as ForumIcon } from './ForumIcon';
+export { default as SheetOneIcon } from './SheetOneIcon';
+export { default as SheetManyIcon } from './SheetManyIcon';

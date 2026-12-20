@@ -3,7 +3,7 @@
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { isImageUrl } from '@/lib/imageUrl';
 import { displayOfCategory, shopIdOf, shopOf } from '@/lib/itemCatalog';
-import { PencilIcon, PlusIcon } from '../../Icons';
+import { PencilIcon, PlusIcon, UploadIcon } from '../../Icons';
 import ItemButton from '../../ItemButton';
 import ItemClamp from '../../ItemClamp';
 import ItemProps from '../../ItemProps';
@@ -21,6 +21,8 @@ interface IProps {
   onDeleteItem: (slug: string) => void;
   onEditCategory: (key: string) => void;
   onAddItem: (categoryId: string) => void;
+  // Atalho: importar um item da planilha já nesta categoria.
+  onImportItem: (key: string) => void;
 }
 
 /** Uma categoria: a prancha da arte, o texto do fórum e os itens dela. */
@@ -33,6 +35,7 @@ const Category = ({
   onDeleteItem,
   onEditCategory,
   onAddItem,
+  onImportItem,
 }: IProps) => {
   const handles = useCssHandles(ItemCategoryHandles);
   const { category, items, all } = group;
@@ -79,15 +82,24 @@ const Category = ({
           <ItemProps properties={category.properties} />
         </div>
         {canEdit && (
-          <ItemButton
-            className={handles.itemCatEdit}
-            variant="ghost"
-            small
-            icon={<PencilIcon />}
-            onClick={() => onEditCategory(category.key)}
-          >
-            Categoria
-          </ItemButton>
+          <div className={handles.itemCatActs}>
+            <ItemButton
+              variant="ghost"
+              small
+              icon={<UploadIcon />}
+              onClick={() => onImportItem(category.key)}
+            >
+              Importar item da planilha
+            </ItemButton>
+            <ItemButton
+              variant="ghost"
+              small
+              icon={<PencilIcon />}
+              onClick={() => onEditCategory(category.key)}
+            >
+              Categoria
+            </ItemButton>
+          </div>
         )}
       </header>
       {all.length === 0 ? (

@@ -1,0 +1,25 @@
+const CsvItemsHandles = [
+  'itemImpItems',
+  'itemImpBar',
+  'itemImpCheck',
+  'itemImpEmpty',
+  'itemImpGroup',
+  'itemImpGroupHead',
+  'itemImpGroupName',
+  'itemImpGroupBody',
+  'itemImpSub',
+  'itemImpScroll',
+  'itemImpMatrix',
+  'itemImpMatrixName',
+  'itemImpMatrixMono',
+  'itemImpMore',
+  'itemImpTable',
+  'itemImpName',
+  'itemImpChanges',
+  'itemImpChange',
+  'itemImpChangeKey',
+  'itemImpFlag',
+  'itemImpSr',
+] as const;
+
+export default CsvItemsHandles;

@@ -66,6 +66,11 @@ export const useItemCatalog = ({
   const [importing, setImporting] = useState(false);
   // Loja que a importação abre marcada (o atalho de uma loja vazia).
   const [importShop, setImportShop] = useState<string | null>(null);
+  // Importação por planilha: o modo e, no atalho da categoria, a categoria.
+  const [csvImport, setCsvImport] = useState<{
+    mode: 'single' | 'many';
+    categoryKey: string | null;
+  } | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -202,9 +207,14 @@ export const useItemCatalog = ({
     setImportShop(null);
   };
 
+  const openCsvImport = (mode: 'single' | 'many', categoryKey?: string) =>
+    setCsvImport({ mode, categoryKey: categoryKey ?? null });
+  const closeCsvImport = () => setCsvImport(null);
+
   /** "Abrir" na conclusão da importação: fecha o modal e vai à categoria. */
   const openCategoryByKey = (key: string) => {
     closeImport();
+    closeCsvImport();
     const found = catalog.categories.find((c) => c.key === key);
     if (!found) return;
     setTab('items');
@@ -313,6 +323,9 @@ export const useItemCatalog = ({
     importShop,
     openImport,
     closeImport,
+    csvImport,
+    openCsvImport,
+    closeCsvImport,
     openCategoryByKey,
     editCategoryByKey,
     deleting,

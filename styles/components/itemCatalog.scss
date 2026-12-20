@@ -634,10 +634,16 @@
   @include main-sm($color-text-subtle, $font-weight-regular, 1.5);
 }
 
-.itemCatEdit {
+.itemCatActs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: $spacing-2;
+
   @include mobile {
     grid-column: 1 / -1;
-    justify-self: start;
+    justify-content: flex-start;
   }
 }
 

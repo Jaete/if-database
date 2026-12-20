@@ -9,10 +9,11 @@ import {
   importableShops,
   loadItemSources,
 } from '@/services/itemImport.service';
-import { createImportCache, runImport } from '@/services/itemImportRun';
+import { runImport } from '@/services/itemImportRun';
+import { sharedImportCache } from '@/services/itemImportCache';
 
 // Memória do processo: prévias e a trava de "um import por vez".
-const cache = createImportCache();
+const cache = sharedImportCache();
 
 /**
  * Lojas importáveis com a contagem atual no banco (itens do fórum que ainda
