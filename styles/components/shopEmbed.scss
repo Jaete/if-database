@@ -3,7 +3,6 @@
 body:has(.shopEmbed) {
   background-color: $surface;
   background-image: none;
-  padding-bottom: $spacing-16;
 }
 
 .shopEmbed {
@@ -68,4 +67,8 @@ body:has(.shopEmbed) {
       transform: none;
     }
   }
+}
+
+body:has(.shopEmbed) .embedThemeToggle {
+  display: none;
 }
