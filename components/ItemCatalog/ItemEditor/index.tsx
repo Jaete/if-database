@@ -95,7 +95,7 @@ const ItemEditor = ({
   const shop = shopOf(category ? shopIdOf(category) : 't17');
   // Categoria do app com colunas próprias: só aparece o que uma coluna ligada
   // a papel (ou o tipo de item) pede. As do fórum seguem como sempre.
-  const own = !!category?.isApp && !!category.hasStoredColumnDefs;
+  const own = !!category?.hasStoredColumnDefs;
   const has = (role: string) =>
     !own || !!category?.columnDefs.some((d) => d.role === role);
   const showTier = has('tier');

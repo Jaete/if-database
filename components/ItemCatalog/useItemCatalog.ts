@@ -71,7 +71,9 @@ export const useItemCatalog = ({
     mode: 'single' | 'many';
     categoryKey: string | null;
   } | null>(null);
+  const [bbcodeImport, setBbcodeImport] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [checked, setChecked] = useState<string[]>([]);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -211,10 +213,14 @@ export const useItemCatalog = ({
     setCsvImport({ mode, categoryKey: categoryKey ?? null });
   const closeCsvImport = () => setCsvImport(null);
 
+  const openBbcodeImport = () => setBbcodeImport(true);
+  const closeBbcodeImport = () => setBbcodeImport(false);
+
   /** "Abrir" na conclusão da importação: fecha o modal e vai à categoria. */
   const openCategoryByKey = (key: string) => {
     closeImport();
     closeCsvImport();
+    closeBbcodeImport();
     const found = catalog.categories.find((c) => c.key === key);
     if (!found) return;
     setTab('items');
@@ -251,6 +257,13 @@ export const useItemCatalog = ({
       `${item?.name ?? 'Item'} saiu do catálogo. As fichas que o têm mantêm a cópia.`
     );
   };
+
+  const toggleChecked = (slugs: string[], on: boolean) =>
+    setChecked((current) => {
+      const rest = current.filter((s) => !slugs.includes(s));
+      return on ? [...rest, ...slugs] : rest;
+    });
+  const clearChecked = () => setChecked([]);
 
   const onSaved = async (message: string) => {
     await reload();
@@ -326,9 +339,15 @@ export const useItemCatalog = ({
     csvImport,
     openCsvImport,
     closeCsvImport,
+    bbcodeImport,
+    openBbcodeImport,
+    closeBbcodeImport,
     openCategoryByKey,
     editCategoryByKey,
     deleting,
+    checked,
+    toggleChecked,
+    clearChecked,
     setDeleting,
     confirmDelete,
     toast,

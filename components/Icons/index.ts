@@ -100,3 +100,4 @@ export { default as FlagIcon } from './FlagIcon';
 export { default as ForumIcon } from './ForumIcon';
 export { default as SheetOneIcon } from './SheetOneIcon';
 export { default as SheetManyIcon } from './SheetManyIcon';
+export { default as BbcodeIcon } from './BbcodeIcon';

@@ -23,6 +23,7 @@ import {
   type IColumnImpact,
 } from '../lib/itemCatalog';
 import {
+  cleanColumnDefs,
   cleanCells,
   columnChangeImpact,
   columnDefsOf,
@@ -30,6 +31,7 @@ import {
   type IColumnChangeImpact,
   type IColumnDef,
 } from '../lib/itemColumns';
+import { planMove } from '../lib/itemBulk';
 import { mirrorTypedColumns } from './itemMirror';
 import { SCOPE_LABELS, prettyFormula } from '../lib/itemFormat';
 import { deleteUnreferencedImages, uploadedImageIds } from './image.service';
@@ -727,6 +729,14 @@ export async function updateCategoryFromInput(
     );
     await ItemModel.updateMany(has, { $unset: { [`extra.${d.key}`]: '' } });
   }
+  if ('shop' in changes) {
+    // Os itens do app acompanham a loja; os do fórum guardam o tópico de
+    // origem, e a categoria já decide onde aparecem.
+    await ItemModel.updateMany(
+      { categoryId: current._id, 'source.source': 'app' },
+      { $set: { shop: changes.shop } }
+    );
+  }
   if ('banner' in changes) await dropImages([current.banner]);
   return updated;
 }
@@ -791,4 +801,99 @@ export async function deleteCategoryByKey(key: string): Promise<boolean> {
   }
   await dropImages([current.banner]);
   return true;
+}
+
+// ─── Em massa ──────────────────────────────────────────────────────────────
+
+const BULK_MAX = 500;
+
+function cleanSlugs(raw: unknown): string[] {
+  if (!Array.isArray(raw) || raw.some((s) => typeof s !== 'string')) {
+    throw new ItemInputError('Selecione ao menos um item.');
+  }
+  const slugs = [...new Set(raw as string[])].filter(Boolean);
+  if (!slugs.length) throw new ItemInputError('Selecione ao menos um item.');
+  if (slugs.length > BULK_MAX) {
+    throw new ItemInputError(`No máximo ${BULK_MAX} itens por vez.`);
+  }
+  return slugs;
+}
+
+/** Exclui vários: o do app some, o do fórum sai da loja (como no individual). */
+export async function removeItems(rawSlugs: unknown) {
+  const slugs = cleanSlugs(rawSlugs);
+  let deleted = 0;
+  let hidden = 0;
+  let missing = 0;
+  for (const slug of slugs) {
+    const result = await removeItem(slug);
+    if (result === 'deleted') deleted += 1;
+    else if (result === 'hidden') hidden += 1;
+    else missing += 1;
+  }
+  return { deleted, hidden, missing };
+}
+
+/**
+ * Move vários para outra categoria. As células de `extra` seguem pelo rótulo
+ * da coluna; as colunas que o destino não tem são criadas.
+ */
+export async function moveItems(rawSlugs: unknown, rawCategoryId: unknown) {
+  const slugs = cleanSlugs(rawSlugs);
+  const target = await getItemCategoryById(String(rawCategoryId ?? ''));
+  if (!target) throw new ItemInputError('Categoria de destino não encontrada.');
+
+  const docs = (
+    await Promise.all(slugs.map((slug) => getItemBySlug(slug)))
+  ).filter((d): d is IItemDoc => !!d);
+  const moving = docs.filter(
+    (d) => String(d.categoryId) !== String(target._id)
+  );
+  if (!moving.length) return { moved: 0, newColumns: [] as string[] };
+
+  const sources = new Map<string, IItemCategoryDoc>();
+  for (const id of new Set(moving.map((d) => String(d.categoryId)))) {
+    const found = await getItemCategoryById(id);
+    if (found) sources.set(id, found);
+  }
+  const plan = planMove(
+    sources,
+    moving.map((d) => ({
+      slug: d.slug,
+      categoryId: String(d.categoryId),
+      extra: (d.extra ?? null) as Record<string, unknown> | null,
+    })),
+    target
+  );
+
+  if (plan.newColumns.length) {
+    const checked = cleanColumnDefs(plan.defs);
+    if (!checked.ok) {
+      throw new ItemInputError(
+        `Não foi possível criar as colunas no destino: ${checked.errors.join(' ')}`
+      );
+    }
+    await updateItemCategory(target.key, {
+      columnDefs: checked.defs,
+      columns: checked.defs.map((d) => d.label),
+    } as Partial<IItemCategoryDoc>);
+  }
+
+  for (const doc of moving) {
+    const extra = plan.extras.get(doc.slug) ?? {};
+    await updateItem(
+      doc.slug,
+      {
+        categoryId: target._id,
+        categoryKey: target.key,
+        categoryName: target.name,
+        extra,
+      } as Partial<IItemDoc>,
+      Object.keys(extra).map((k) => `extra.${k}`)
+    );
+  }
+  return {
+    moved: moving.length,
+    newColumns: plan.newColumns.map((c) => c.label),
+  };
 }

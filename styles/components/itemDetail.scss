@@ -363,3 +363,30 @@
   padding: $spacing-3 $spacing-5;
   border-top: 1px solid $color-border;
 }
+
+.itemDrawer--modal {
+  inset: 5%;
+  width: auto;
+  max-width: none;
+  border: 1px solid with-alpha($color-accent-line, 0.35);
+  border-radius: $radius-lg;
+  overflow: hidden;
+  animation: itemModalIn 0.2s ease;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+
+  @include mobile {
+    inset: $spacing-2;
+    width: auto;
+    border: 1px solid with-alpha($color-accent-line, 0.35);
+  }
+}
+
+@keyframes itemModalIn {
+  from {
+    transform: scale(0.97);
+    opacity: 0;
+  }
+}

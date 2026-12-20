@@ -9,6 +9,7 @@ import ConfirmModal from '../ConfirmModal';
 import ItemButton from '../ItemButton';
 import ItemState from '../ItemState';
 import Skeleton, { SkeletonStatus } from '../Skeleton';
+import BulkBar from './BulkBar';
 import Category from './Category';
 import CategoryEditor from './CategoryEditor';
 import Detail from './Detail';
@@ -16,6 +17,7 @@ import EffectEditor from './EffectEditor';
 import Effects from './Effects';
 import Filters from './Filters';
 import ImportModal from './ImportModal';
+import BbcodeModal from './ImportModal/BbcodeModal';
 import CsvModal from './ImportModal/CsvModal';
 import Source from './ImportModal/Source';
 import ItemEditor from './ItemEditor';
@@ -61,6 +63,7 @@ const ItemCatalog = ({ initial, initialItem }: IProps) => {
     !!cat.newCategory ||
     cat.importing ||
     !!cat.csvImport ||
+    cat.bbcodeImport ||
     !!cat.deleting;
   const sheetCategories = cat.orderedCategories.filter(
     (c) => !filters.shop || shopIdOf(c) === filters.shop
@@ -222,6 +225,8 @@ const ItemCatalog = ({ initial, initialItem }: IProps) => {
             group={group}
             canEdit={canEdit}
             selected={cat.detail}
+            checked={cat.checked}
+            onToggleChecked={cat.toggleChecked}
             onOpen={cat.openItem}
             onEditItem={(slug) => cat.setItemEditor({ slug })}
             onDeleteItem={cat.setDeleting}
@@ -278,6 +283,7 @@ const ItemCatalog = ({ initial, initialItem }: IProps) => {
                     onForum={() => cat.openImport()}
                     onSingle={() => cat.openCsvImport('single')}
                     onMany={() => cat.openCsvImport('many')}
+                    onBbcode={cat.openBbcodeImport}
                   />
                   <ItemButton
                     icon={<PlusIcon />}
@@ -429,6 +435,14 @@ const ItemCatalog = ({ initial, initialItem }: IProps) => {
           onOpenCategory={cat.openCategoryByKey}
         />
       )}
+      {canEdit && cat.bbcodeImport && (
+        <BbcodeModal
+          catalog={catalog}
+          onClose={cat.closeBbcodeImport}
+          onApplied={cat.reload}
+          onOpenCategory={cat.openCategoryByKey}
+        />
+      )}
       {canEdit && deletingItem && (
         <ConfirmModal
           isOpen
@@ -441,6 +455,15 @@ const ItemCatalog = ({ initial, initialItem }: IProps) => {
           confirmLabel="Excluir item"
           onConfirm={() => void cat.confirmDelete()}
           onClose={() => cat.setDeleting(null)}
+        />
+      )}
+
+      {canEdit && cat.checked.length > 0 && (
+        <BulkBar
+          catalog={catalog}
+          slugs={cat.checked}
+          onClear={cat.clearChecked}
+          onDone={cat.onSaved}
         />
       )}
 

@@ -247,7 +247,7 @@ export const useItemEditor = ({
   const category = catalog.categories.find((c) => c._id === draft.categoryId);
   const extraColumns = category ? customColumnsOf(category) : [];
 
-  const ownColumns = !!category?.isApp && !!category.hasStoredColumnDefs;
+  const ownColumns = !!category?.hasStoredColumnDefs;
   const hasPriceRole = category?.columnDefs.some((d) => d.role === 'price');
   const errors = validate(draft, {
     // Categoria do app sem coluna de preço não pede custo.

@@ -43,6 +43,8 @@ interface IProps {
   onClose: () => void;
   onEdit: (slug: string) => void;
   onDelete: (slug: string) => void;
+  // `modal`: janela centrada (embed do fórum); o padrão é a gaveta à direita.
+  variant?: 'drawer' | 'modal';
 }
 
 const gil = (value: number | null) =>
@@ -65,6 +67,7 @@ const Detail = ({
   onClose,
   onEdit,
   onDelete,
+  variant = 'drawer',
 }: IProps) => {
   const handles = useCssHandles(ItemDetailHandles);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -136,10 +139,9 @@ const Detail = ({
   }
   details.push(['Tipo', KIND_LABELS[item.kind]]);
 
-  // Categoria do app com colunas próprias: sem coluna de preço, sem custo.
+  // Categoria com colunas próprias: sem coluna de preço, sem custo.
   const noPrice =
-    !!category?.isApp &&
-    category.hasStoredColumnDefs &&
+    !!category?.hasStoredColumnDefs &&
     !category.columnDefs.some((d) => d.role === 'price');
   const statCells = [
     !noPrice && (
@@ -173,7 +175,12 @@ const Detail = ({
     <>
       <div className={handles.itemScrim} onClick={onClose} aria-hidden="true" />
       <aside
-        className={handles.itemDrawer}
+        className={
+          variant === 'modal'
+            ? `${handles.itemDrawer} ${applyModifiers(handles.itemDrawer, 'modal')}`
+            : handles.itemDrawer
+        }
+        data-inner-open={variant === 'modal' ? '' : undefined}
         role="dialog"
         aria-modal="true"
         aria-labelledby="item-detail-name"

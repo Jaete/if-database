@@ -1,5 +1,6 @@
 import ItemModel from '../db/items/items';
 import type { IItemDoc } from '../db/items/item.d';
+import { shopIdOf } from '../lib/itemCatalog';
 import { slugify, type ItemEffect } from './itemTopic.service';
 import { getItemEffectsByKeys } from './itemEffect.service';
 import { getItemCategoryById } from './itemCategory.service';
@@ -65,7 +66,7 @@ export async function createItem(
     categoryKey: category.key,
     categoryName: category.name,
     slug,
-    shop: 'app',
+    shop: shopIdOf(category),
     source: { source: 'app', topic: 'app', post: null, key: `app:${slug}` },
     curatedFields: [],
     offShop: false,

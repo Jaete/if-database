@@ -8,6 +8,7 @@ import {
   ForumIcon,
   SheetManyIcon,
   SheetOneIcon,
+  BbcodeIcon,
 } from '../../../Icons';
 import ItemButton from '../../../ItemButton';
 import SourceHandles from './handles';
@@ -16,10 +17,11 @@ interface IProps {
   onForum: () => void;
   onSingle: () => void;
   onMany: () => void;
+  onBbcode: () => void;
 }
 
-/** "Importar ▾": de onde vêm os itens (fórum, um item ou vários da planilha). */
-const Source = ({ onForum, onSingle, onMany }: IProps) => {
+/** "Importar ▾": de onde vêm os itens (fórum, planilha ou BBCode). */
+const Source = ({ onForum, onSingle, onMany, onBbcode }: IProps) => {
   const handles = useCssHandles(SourceHandles);
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLSpanElement>(null);
@@ -125,6 +127,13 @@ const Source = ({ onForum, onSingle, onMany }: IProps) => {
             'Vários itens da planilha',
             'Uma linha por item',
             onMany
+          )}
+          <hr className={handles.itemCsvMenuSep} />
+          {item(
+            <BbcodeIcon />,
+            'De BBCode',
+            'Post com tabela [table]',
+            onBbcode
           )}
         </div>
       )}

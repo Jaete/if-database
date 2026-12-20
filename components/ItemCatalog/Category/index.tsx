@@ -1,21 +1,23 @@
 'use client';
 
+import { useState } from 'react';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { isImageUrl } from '@/lib/imageUrl';
 import { displayOfCategory, shopIdOf, shopOf } from '@/lib/itemCatalog';
-import { PencilIcon, PlusIcon, UploadIcon } from '../../Icons';
+import { CopyIcon, PencilIcon, PlusIcon, UploadIcon } from '../../Icons';
 import ItemButton from '../../ItemButton';
 import ItemClamp from '../../ItemClamp';
 import ItemProps from '../../ItemProps';
 import type { IGroup } from '../useItemCatalog';
 import Cards from './Cards';
-import Table from './Table';
 import ItemCategoryHandles from './handles';
 
 interface IProps {
   group: IGroup;
   canEdit: boolean;
   selected: string | null;
+  checked: string[];
+  onToggleChecked: (slugs: string[], on: boolean) => void;
   onOpen: (slug: string) => void;
   onEditItem: (slug: string) => void;
   onDeleteItem: (slug: string) => void;
@@ -30,6 +32,8 @@ const Category = ({
   group,
   canEdit,
   selected,
+  checked,
+  onToggleChecked,
   onOpen,
   onEditItem,
   onDeleteItem,
@@ -38,6 +42,17 @@ const Category = ({
   onImportItem,
 }: IProps) => {
   const handles = useCssHandles(ItemCategoryHandles);
+  const [copied, setCopied] = useState(false);
+  // Cola no fórum: o embed da loja desta categoria.
+  const copyBbcode = async () => {
+    try {
+      await navigator.clipboard.writeText(`[loja=${group.category._id}]`);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  };
   const { category, items, all } = group;
   const display = displayOfCategory(category);
   const shop = shopOf(shopIdOf(category));
@@ -94,6 +109,14 @@ const Category = ({
             <ItemButton
               variant="ghost"
               small
+              icon={<CopyIcon />}
+              onClick={() => void copyBbcode()}
+            >
+              {copied ? 'BBCode copiado' : 'Copiar BBCode'}
+            </ItemButton>
+            <ItemButton
+              variant="ghost"
+              small
               icon={<PencilIcon />}
               onClick={() => onEditCategory(category.key)}
             >
@@ -141,17 +164,6 @@ const Category = ({
             </>
           )}
         </div>
-      ) : display === 'table' ? (
-        <Table
-          category={category}
-          items={items}
-          all={all}
-          canEdit={canEdit}
-          selected={selected}
-          onOpen={onOpen}
-          onEdit={onEditItem}
-          onDelete={onDeleteItem}
-        />
       ) : (
         <Cards
           category={category}
@@ -159,6 +171,8 @@ const Category = ({
           books={display === 'books'}
           canEdit={canEdit}
           selected={selected}
+          checked={checked}
+          onToggleChecked={onToggleChecked}
           onOpen={onOpen}
         />
       )}

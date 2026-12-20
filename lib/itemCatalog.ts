@@ -248,7 +248,7 @@ export const SHOPS: readonly IShop[] = [
   { id: 't20', name: 'Itens', label: 'Loja de Itens' },
   { id: 't24', name: 'Diversas', label: 'Lojas Diversas' },
   { id: 't53', name: 'Livraria', label: 'Livraria' },
-  { id: 'app', name: 'Do app', label: 'Itens do app' },
+  { id: 'app', name: 'Outros', label: 'Outros itens' },
 ];
 
 export const shopOf = (topic: string): IShop =>
@@ -286,15 +286,13 @@ export function displayOf(kind: ItemKind): CategoryDisplay {
 }
 
 /**
- * Categoria criada no app com colunas próprias vira tabela, qualquer que seja
+ * Categoria com colunas próprias vira tabela, qualquer que seja
  * o tipo: é onde as colunas aparecem.
  */
 export const displayOfCategory = (
-  category: Pick<ICategoryView, 'kind' | 'isApp' | 'hasStoredColumnDefs'>
+  category: Pick<ICategoryView, 'kind' | 'hasStoredColumnDefs'>
 ): CategoryDisplay =>
-  category.isApp && category.hasStoredColumnDefs
-    ? 'table'
-    : displayOf(category.kind);
+  category.hasStoredColumnDefs ? 'table' : displayOf(category.kind);
 
 /**
  * A staff escondeu a coluna deste papel (o olho do construtor)? Vale para
@@ -362,18 +360,15 @@ export function allowedItemKinds(
 
 /** Tipos que o editor de item oferece: categoria do fórum, todos. */
 export const kindsOfCategory = (
-  category: Pick<ICategoryView, 'columnDefs' | 'isApp' | 'hasStoredColumnDefs'>
+  category: Pick<ICategoryView, 'columnDefs' | 'hasStoredColumnDefs'>
 ): ItemKind[] =>
-  category.isApp && category.hasStoredColumnDefs
+  category.hasStoredColumnDefs
     ? allowedItemKinds(category.columnDefs)
     : [...KINDS];
 
 /** Tipo de um item novo: o da categoria, se as colunas o comportam. */
 export const defaultKindOf = (
-  category: Pick<
-    ICategoryView,
-    'kind' | 'columnDefs' | 'isApp' | 'hasStoredColumnDefs'
-  >
+  category: Pick<ICategoryView, 'kind' | 'columnDefs' | 'hasStoredColumnDefs'>
 ): ItemKind =>
   kindsOfCategory(category).includes(category.kind) ? category.kind : 'misc';
 
@@ -998,6 +993,11 @@ export function cleanCategoryInput(
   const out: Raw = {};
   if ('name' in body)
     out.name = text(body.name) || fail('Dê um nome à categoria.');
+  if ('shop' in body) {
+    const shop = text(body.shop);
+    if (!SHOPS.some((s) => s.id === shop)) fail('Loja desconhecida.');
+    out.shop = shop;
+  }
   if ('description' in body) out.description = text(body.description);
   if ('banner' in body) out.banner = imageOrNull(body.banner);
   if ('properties' in body)

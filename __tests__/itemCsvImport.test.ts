@@ -154,7 +154,7 @@ void (async () => {
       post: null,
       key: 'app:espada-curta',
     });
-    assert.equal(doc.shop, 'app');
+    assert.equal(doc.shop, 't17');
     assert.equal(doc.categoryKey, 't17:espadas');
     assert.equal(doc.categoryId, swords._id);
     assert.deepEqual(doc.extra, { peso: 2 });

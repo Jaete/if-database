@@ -423,6 +423,7 @@ export function requestBodyOf(
   const body: Record<string, unknown> = {
     mode: input.mode,
     existing: input.existing,
+    createMissingColumns: true,
   };
   if (input.csvBase64 !== undefined) body.csvBase64 = input.csvBase64;
   else body.csv = input.csv ?? '';
@@ -479,18 +480,28 @@ export interface ICsvTotals {
   // Itens que já existiam e foram pulados a pedido.
   skipped: number;
   newCategories: number;
+  /** Colunas novas que serão criadas em categorias já existentes. */
+  newColumns: number;
   // Linhas que ficaram de fora por falta de categoria.
   noCategoryLines: number[];
   toApply: number;
   warnings: number;
-  // Categorias tocadas: com algo a gravar ou nova.
+  // Categorias tocadas: com algo a gravar, coluna nova ou nova categoria.
   touched: CsvCategoryReport[];
 }
 
 export function totalsOf(report: CsvReport): ICsvTotals {
   const t = report.totals;
+  const hasNewCol = (c: CsvCategoryReport) =>
+    !c.isNew && c.columns.some((col) => col.status === 'new');
+  const newColumns = report.categories.reduce(
+    (n, c) =>
+      n +
+      (c.isNew ? 0 : c.columns.filter((col) => col.status === 'new').length),
+    0
+  );
   const touched = report.categories.filter(
-    (c) => c.isNew || c.created > 0 || c.updated > 0
+    (c) => c.isNew || c.created > 0 || c.updated > 0 || hasNewCol(c)
   );
   return {
     created: t.created,
@@ -498,10 +509,11 @@ export function totalsOf(report: CsvReport): ICsvTotals {
     unchanged: t.unchanged,
     skipped: t.skipped,
     newCategories: t.newCategories,
+    newColumns,
     noCategoryLines: report.skippedRows
       .filter((r) => r.reason === 'no-category')
       .map((r) => r.line),
-    toApply: t.created + t.updated + t.newCategories,
+    toApply: t.created + t.updated + t.newCategories + newColumns,
     warnings: warningGroupsOf(report).total,
     touched,
   };

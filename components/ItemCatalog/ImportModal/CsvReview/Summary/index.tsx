@@ -110,6 +110,18 @@ const Summary = ({
         </Notice>
       )}
 
+      {totals.newColumns > 0 && (
+        <Notice
+          tone="info"
+          title={`${plural(totals.newColumns, 'coluna nova será criada', 'colunas novas serão criadas')}`}
+        >
+          <p>
+            A categoria existente ainda não tem essas colunas; elas serão
+            adicionadas automaticamente ao aplicar.
+          </p>
+        </Notice>
+      )}
+
       {totals.warnings > 0 && (
         <Notice title={plural(totals.warnings, 'aviso', 'avisos')}>
           <p>

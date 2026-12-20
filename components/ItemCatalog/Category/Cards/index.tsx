@@ -2,7 +2,10 @@
 
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import {
+  customColumnsOf,
+  formatCell,
   isRoleHidden,
+  ownExtra,
   statOf,
   type ICategoryView,
   type IItemView,
@@ -20,6 +23,8 @@ interface IProps {
   books: boolean;
   canEdit: boolean;
   selected: string | null;
+  checked: string[];
+  onToggleChecked: (slugs: string[], on: boolean) => void;
   onOpen: (slug: string) => void;
 }
 
@@ -44,6 +49,12 @@ function summary(item: IItemView, category: ICategoryView): string {
     parts.push(item.effects.map(effectText).join(' · '));
   }
   if (!parts.length && description) parts.push(description);
+  if (!parts.length) {
+    const cells = customColumnsOf(category)
+      .map((col) => formatCell(col.def, ownExtra(item.extra, col.key)))
+      .filter((v): v is string => v !== null);
+    parts.push(...cells.slice(0, 3));
+  }
   if (!parts.length && item.kind === 'service') {
     parts.push('Serviço: só catálogo, não vai para o inventário');
   }
@@ -57,6 +68,8 @@ const Cards = ({
   books,
   canEdit,
   selected,
+  checked,
+  onToggleChecked,
   onOpen,
 }: IProps) => {
   const handles = useCssHandles(ItemCardsHandles);
@@ -72,7 +85,16 @@ const Cards = ({
         const showTier = !isRoleHidden(category, 'tier');
         const showPrice = !isRoleHidden(category, 'price');
         return (
-          <li key={item.slug}>
+          <li key={item.slug} className={handles.itemCardItem}>
+            {canEdit && (
+              <input
+                type="checkbox"
+                className={handles.itemCardCheck}
+                aria-label={`Selecionar ${item.name}`}
+                checked={checked.includes(item.slug)}
+                onChange={(e) => onToggleChecked([item.slug], e.target.checked)}
+              />
+            )}
             <button
               type="button"
               className={`${handles.itemCard}${

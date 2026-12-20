@@ -9,6 +9,7 @@ import {
   ownExtra,
   type ICatalog,
   type ICategoryView,
+  shopIdOf,
 } from '@/lib/itemCatalog';
 import {
   columnChangeImpact,
@@ -109,10 +110,13 @@ export const useCategoryEditor = ({
     category?.curatedFields ?? []
   );
 
-  // Categoria do app é só inventário: equipar exige coluna de dano ou CA.
+  // Equipar exige coluna de dano ou CA; a categoria do fórum sem colunas
+  // próprias segue o tipo dela.
   const equippable =
     EQUIPPABLE_KINDS.includes(kind) &&
-    (!!category && !category.isApp ? true : categorySupport(defs).equip);
+    (!!category && !category.hasStoredColumnDefs
+      ? true
+      : categorySupport(defs).equip);
 
   const withData = Object.fromEntries(
     defs.map((def) => [
@@ -259,6 +263,7 @@ export const useCategoryEditor = ({
       }
     } else {
       if (name.trim() !== category.name) body.name = name.trim();
+      if (shop && shop !== shopIdOf(category)) body.shop = shop;
       if (description.trim() !== category.description)
         body.description = description.trim();
       if (banner.trim() !== (category.banner ?? ''))

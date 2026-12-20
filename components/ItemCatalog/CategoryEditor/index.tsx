@@ -115,7 +115,7 @@ const CategoryEditor = ({
     },
   ];
   const shopHint = !ed.isNew
-    ? 'Definida na criação da categoria.'
+    ? 'Trocar a loja leva a categoria e todos os itens dela para a nova seção.'
     : initialShop
       ? `Já veio escolhida: você abriu pelo atalho da régua em ${shopOf(initialShop).name}. Dá para trocar.`
       : 'Escolha em qual loja da régua a categoria aparece.';
@@ -208,7 +208,6 @@ const CategoryEditor = ({
                   <select
                     id="item-cat-shop"
                     value={ed.shop || (category ? shopIdOf(category) : '')}
-                    disabled={!ed.isNew}
                     onChange={(e) => ed.setShop(e.target.value)}
                   >
                     {ed.isNew && !ed.shop && (
@@ -216,13 +215,17 @@ const CategoryEditor = ({
                         Escolha a loja…
                       </option>
                     )}
-                    {SHOPS.filter((s) => !ed.isNew || s.id !== 'app').map(
-                      (s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name}
-                        </option>
-                      )
-                    )}
+                    {SHOPS.filter(
+                      (s) =>
+                        s.id !== 'app' ||
+                        (!ed.isNew &&
+                          !!category &&
+                          shopIdOf(category) === 'app')
+                    ).map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
                     {!ed.isNew &&
                       category &&
                       !SHOPS.some((s) => s.id === shopIdOf(category)) && (

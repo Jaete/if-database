@@ -1,0 +1,71 @@
+@use '../../styles/globals' as *;
+
+body:has(.shopEmbed) {
+  background-color: $surface;
+  background-image: none;
+  padding-bottom: $spacing-16;
+}
+
+.shopEmbed {
+  display: grid;
+  gap: $spacing-3;
+  padding: 0;
+  background: transparent;
+}
+
+.shopEmbedBanner {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: $radius-md;
+  border: 1px solid with-alpha($color-accent-line, 0.35);
+  @include elevation(2);
+}
+
+.shopEmbedKicker {
+  margin: $spacing-2 0 0;
+  text-align: center;
+  @include caption($color-text-subtle, $font-weight-semibold, 1.3, 0.12em);
+}
+
+.shopEmbedTitle {
+  margin: 0;
+  text-align: center;
+  @include cinzel-xl($color-text, $font-weight-bold, 1.2, 0.06em);
+}
+
+.shopEmbedDesc {
+  margin: 0 0 $spacing-2;
+  white-space: pre-line;
+  @include main-md($color-text-muted, $font-weight-regular, 1.6);
+}
+
+.shopEmbed .itemCard {
+  transition:
+    transform 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    background-color 0.15s ease;
+
+  &:hover,
+  &:focus-visible {
+    transform: translateY(-3px);
+    border-color: $color-accent-line;
+    background: linear-gradient(180deg, $surface-float, $surface-raised);
+    @include elevation(3);
+  }
+
+  &:active {
+    transform: translateY(-1px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+
+    &:hover,
+    &:focus-visible,
+    &:active {
+      transform: none;
+    }
+  }
+}

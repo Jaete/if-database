@@ -1,5 +1,7 @@
 const ItemCardsHandles = [
   'itemCards',
+  'itemCardItem',
+  'itemCardCheck',
   'itemCard',
   'itemCardTop',
   'itemCardName',

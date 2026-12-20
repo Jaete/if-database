@@ -12,8 +12,10 @@ import {
   type ICsvCategory,
 } from '../lib/itemCsv';
 import {
+  MAX_COLUMNS,
   cleanColumnDefs,
   columnDefsOf,
+  generateColumnId,
   norm,
   roleOfHeader,
   type CellValue,
@@ -75,9 +77,9 @@ import {
  */
 
 export const CSV_TOPIC = 'csv';
-/** Loja da categoria nova e dos itens do CSV. */
+/** Loja da categoria nova; o item segue a loja da categoria onde entra. */
 export const CSV_SHOP = 'app';
-export const CSV_SHOP_LABEL = 'Itens do app';
+export const CSV_SHOP_LABEL = 'Outros itens';
 const MAX_CATEGORY_NAME = 80;
 const MAX_ITEM_NAME = 200;
 
@@ -126,6 +128,13 @@ export interface ICategoryResolution {
   skip?: boolean;
 }
 
+/** Metadados opcionais para uma categoria nova (usados pelo import de BBCode). */
+export interface ICategoryMeta {
+  banner?: string | null;
+  description?: string;
+  notes?: string[];
+}
+
 export interface ICsvImportInput {
   /** Texto já decodificado. */
   csv: string;
@@ -138,6 +147,16 @@ export interface ICsvImportInput {
   resolutions?: ICategoryResolution[];
   /** `single`: cabeçalho da planilha → id da coluna da categoria. */
   columnMap?: [string, string][];
+  /** `many`: ignora qualquer coluna de categoria e manda todas as linhas ao destino. */
+  noCategoryColumn?: boolean;
+  /** `many`: cria uma categoria nova com este nome para todas as linhas. */
+  newCategoryName?: string;
+  /** Metadados aplicados somente ao criar uma categoria nova. */
+  categoryMeta?: ICategoryMeta;
+  /** Avisos vindos da etapa anterior (ex.: parser de BBCode). */
+  extraWarnings?: string[];
+  /** Categoria existente: cria colunas que não existem (com aviso). */
+  createMissingColumns?: boolean;
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -238,6 +257,9 @@ export function readCsvImportBody(
       }
       return [p[0], p[1]];
     });
+  }
+  if (body.createMissingColumns === true) {
+    input.createMissingColumns = true;
   }
   return input;
 }
@@ -416,10 +438,18 @@ export interface ICsvImportReport {
   changed: boolean;
 }
 
+export interface ICsvCategoryUpdate {
+  _id: Types.ObjectId;
+  set: Doc;
+  /** Categoria do fórum: protege `columnDefs` da próxima reimportação. */
+  curate?: boolean;
+}
+
 export interface ICsvPlan {
   report: ICsvImportReport;
   fingerprint: string;
   categoryDocs: Doc[];
+  categoryUpdates?: ICsvCategoryUpdate[];
   itemOps: AnyBulkWriteOperation<Doc>[];
 }
 
@@ -593,7 +623,10 @@ export function buildCsvPlan(
   }
   const parsed = parseCsv(input.csv);
   if (parsed.error) throw parseError(parsed.error);
-  const warnings: string[] = [...parsed.warnings];
+  const warnings: string[] = [
+    ...parsed.warnings,
+    ...(input.extraWarnings ?? []),
+  ];
 
   const categories = snapshot.categories as ISnapCategory[];
   const catByKey = new Map(categories.map((c) => [c.key, c]));
@@ -650,7 +683,9 @@ export function buildCsvPlan(
     });
   } else {
     const wanted = input.categoryColumn;
-    if (typeof wanted === 'number') {
+    if (input.noCategoryColumn) {
+      catIdx = null;
+    } else if (typeof wanted === 'number') {
       if (wanted >= headers.length) {
         throw new CsvImportError(
           'bad-input',
@@ -678,7 +713,11 @@ export function buildCsvPlan(
     const fallback = input.categoryKey
       ? targetCategory(catByKey, input.categoryKey)
       : undefined;
-    if (catIdx === null && !fallback) {
+    const directNewName =
+      catIdx === null && !fallback && input.newCategoryName
+        ? collapse(input.newCategoryName)
+        : '';
+    if (catIdx === null && !fallback && !directNewName) {
       throw new CsvImportError(
         'no-category-column',
         'Não achei a coluna de categoria. Escolha qual coluna diz a categoria de cada item.',
@@ -687,85 +726,101 @@ export function buildCsvPlan(
       );
     }
 
-    // Resoluções por valor normalizado (Map: o valor digitado nunca é chave de objeto).
-    const resolved = new Map<string, ICategoryResolution>();
-    for (const r of input.resolutions ?? []) {
-      if (r.key) targetCategory(catByKey, r.key);
-      resolved.set(norm(r.value), r);
-    }
-    const decisions = new Map<string, Decision>();
-    const decide = (value: string): Decision => {
-      const id = norm(value);
-      const cached = decisions.get(id);
-      if (cached) return cached;
-      const out = decideCategory(value, resolved.get(id), matchable, catByKey);
-      decisions.set(id, out);
-      return out;
-    };
-
-    for (const row of rows) {
-      const value = catIdx === null ? '' : collapse(row.cells[catIdx] ?? '');
-      let decision: Decision;
-      if (value === '') {
-        const blank = resolved.get('');
-        if (blank?.key) {
-          decision = {
-            kind: 'existing',
-            category: targetCategory(catByKey, blank.key),
-          };
-        } else if (blank?.skip) {
-          decision = {
-            kind: 'skip',
-            reason: 'category-skipped',
-            message: 'Linha sem categoria, pulada a seu pedido.',
-          };
-        } else if (fallback) {
-          decision = { kind: 'existing', category: fallback };
-        } else {
-          decision = {
-            kind: 'skip',
-            reason: 'no-category',
-            message: 'A linha não diz a categoria.',
-          };
-        }
-      } else {
-        decision = decide(value);
+    if (directNewName) {
+      const id = `new:${norm(directNewName)}`;
+      groups.set(id, { id, newName: directNewName, rows });
+    } else if (catIdx === null && fallback) {
+      groups.set(fallback.key, {
+        id: fallback.key,
+        existing: fallback,
+        rows,
+      });
+    } else {
+      // Resoluções por valor normalizado (Map: o valor digitado nunca é chave de objeto).
+      const resolved = new Map<string, ICategoryResolution>();
+      for (const r of input.resolutions ?? []) {
+        if (r.key) targetCategory(catByKey, r.key);
+        resolved.set(norm(r.value), r);
       }
-
-      const nameOf = () =>
-        collapse(row.cells[nameIndexOf(headers, catIdx)] ?? '');
-      if (decision.kind === 'skip') {
-        skippedRows.push({
-          line: row.line,
-          name: nameOf(),
-          reason: decision.reason,
-          message: decision.message,
-        });
-      } else if (decision.kind === 'pending') {
+      const decisions = new Map<string, Decision>();
+      const decide = (value: string): Decision => {
         const id = norm(value);
-        const entry = pendingByValue.get(id);
-        if (entry) entry.rows += 1;
-        else pendingByValue.set(id, { ...decision.pending, rows: 1 });
-        skippedRows.push({
-          line: row.line,
-          name: nameOf(),
-          reason: 'category-pending',
-          message: `A categoria "${value}" precisa de uma decisão.`,
-        });
-      } else {
-        const id =
-          decision.kind === 'existing'
-            ? decision.category.key
-            : `new:${norm(decision.name)}`;
-        const group = groups.get(id) ?? {
-          id,
-          ...(decision.kind === 'existing'
-            ? { existing: decision.category }
-            : { newName: decision.name }),
-          rows: [],
-        };
-        group.rows.push(row);
-        groups.set(id, group);
+        const cached = decisions.get(id);
+        if (cached) return cached;
+        const out = decideCategory(
+          value,
+          resolved.get(id),
+          matchable,
+          catByKey
+        );
+        decisions.set(id, out);
+        return out;
+      };
+
+      for (const row of rows) {
+        const value = catIdx === null ? '' : collapse(row.cells[catIdx] ?? '');
+        let decision: Decision;
+        if (value === '') {
+          const blank = resolved.get('');
+          if (blank?.key) {
+            decision = {
+              kind: 'existing',
+              category: targetCategory(catByKey, blank.key),
+            };
+          } else if (blank?.skip) {
+            decision = {
+              kind: 'skip',
+              reason: 'category-skipped',
+              message: 'Linha sem categoria, pulada a seu pedido.',
+            };
+          } else if (fallback) {
+            decision = { kind: 'existing', category: fallback };
+          } else {
+            decision = {
+              kind: 'skip',
+              reason: 'no-category',
+              message: 'A linha não diz a categoria.',
+            };
+          }
+        } else {
+          decision = decide(value);
+        }
+
+        const nameOf = () =>
+          collapse(row.cells[nameIndexOf(headers, catIdx)] ?? '');
+        if (decision.kind === 'skip') {
+          skippedRows.push({
+            line: row.line,
+            name: nameOf(),
+            reason: decision.reason,
+            message: decision.message,
+          });
+        } else if (decision.kind === 'pending') {
+          const id = norm(value);
+          const entry = pendingByValue.get(id);
+          if (entry) entry.rows += 1;
+          else pendingByValue.set(id, { ...decision.pending, rows: 1 });
+          skippedRows.push({
+            line: row.line,
+            name: nameOf(),
+            reason: 'category-pending',
+            message: `A categoria "${value}" precisa de uma decisão.`,
+          });
+        } else {
+          const id =
+            decision.kind === 'existing'
+              ? decision.category.key
+              : `new:${norm(decision.name)}`;
+          const group = groups.get(id) ?? {
+            id,
+            ...(decision.kind === 'existing'
+              ? { existing: decision.category }
+              : { newName: decision.name }),
+            rows: [],
+          };
+          group.rows.push(row);
+          groups.set(id, group);
+        }
       }
     }
     const noCategory = skippedRows.filter((s) => s.reason === 'no-category');
@@ -802,6 +857,7 @@ export function buildCsvPlan(
   }
 
   const categoryDocs: Doc[] = [];
+  const categoryUpdates: ICsvCategoryUpdate[] = [];
   const itemOps: AnyBulkWriteOperation<Doc>[] = [];
   const categoryReports: ICsvCategoryReport[] = [];
 
@@ -838,6 +894,107 @@ export function buildCsvPlan(
         throw noNameColumn();
       }
       const byIndex = matchColumns(h, defs, input.columnMap, nameAt);
+      const createdDefs = new Map<number, IColumnDef>();
+      const createdInfo = new Map<
+        number,
+        { type?: string; filled?: number; total?: number; warnings: string[] }
+      >();
+
+      if (input.createMissingColumns) {
+        const missingCols = h.flatMap((header, i) => {
+          if (i === nameAt || byIndex[i]) return [];
+          const hasData = group.rows.some((r) => !empty(r.cells[cols[i]]));
+          return hasData ? [{ i, header, col: cols[i] }] : [];
+        });
+
+        if (missingCols.length > 0) {
+          const inferHeaders = missingCols.map((m) => m.header);
+          const inferRows: IInferCell[][] = group.rows.map((r) =>
+            missingCols.map(({ header, col }) => {
+              const text = r.cells[col] ?? '';
+              return isUrl(text) && roleOfHeader(header, 'v2') === 'image'
+                ? { text: '', img: text.trim() }
+                : { text };
+            })
+          );
+          const inferred = inferColumnDefs(inferHeaders, inferRows, {
+            scope: 'v2',
+          });
+          const takenIds = new Set(defs.map((d) => d.id));
+          const takenRoles = new Set(
+            defs.flatMap((d) => (d.role ? [d.role] : []))
+          );
+          const mergedDefs: IColumnDef[] = [...defs];
+          const categoryName = String(group.existing.name);
+
+          missingCols.forEach((m, at) => {
+            if (mergedDefs.length >= MAX_COLUMNS) {
+              warnings.push(
+                `A coluna "${m.header}" não pôde ser criada em "${categoryName}": limite de ${MAX_COLUMNS} colunas atingido.`
+              );
+              return;
+            }
+            const candidate = inferred.defs[at];
+            const rep = inferred.report[at];
+            if (!candidate) return;
+            const role =
+              candidate.role && !takenRoles.has(candidate.role)
+                ? candidate.role
+                : null;
+            if (role) takenRoles.add(role);
+            const id = generateColumnId(candidate.label, takenIds);
+            takenIds.add(id);
+            const nextDef: IColumnDef = { ...candidate, id, role };
+            mergedDefs.push(nextDef);
+            byIndex[m.i] = nextDef;
+            createdDefs.set(m.i, nextDef);
+            const msg = `A coluna "${nextDef.label}" não existe em "${categoryName}" e será criada.`;
+            warnings.push(msg);
+            createdInfo.set(m.i, {
+              type: nextDef.type,
+              filled: rep?.coverage.filled,
+              total: rep?.coverage.total,
+              warnings: [msg, ...(rep?.warnings ?? [])],
+            });
+          });
+
+          if (createdDefs.size > 0) {
+            const checked = cleanColumnDefs(mergedDefs);
+            if (checked.ok) {
+              defs = checked.defs;
+              const byId = new Map(defs.map((d) => [d.id, d]));
+              createdDefs.forEach((d, idx) => {
+                byIndex[idx] = byId.get(d.id) ?? d;
+              });
+              const labels = defs.map((d) => d.label);
+              docForRead = {
+                ...group.existing,
+                columnDefs: defs,
+                columns: labels,
+              };
+              const isForum =
+                (group.existing.source as { source?: string } | undefined)
+                  ?.source === 'forum';
+              categoryUpdates.push({
+                _id: categoryId,
+                set: { columnDefs: defs, columns: labels },
+                ...(isForum ? { curate: true } : {}),
+              });
+            } else {
+              // Se a validação falhar, desfaz as adições e mantém as colunas existentes.
+              createdDefs.forEach((_, idx) => {
+                byIndex[idx] = null;
+              });
+              createdDefs.clear();
+              createdInfo.clear();
+              warnings.push(
+                `Não foi possível criar colunas novas em "${categoryName}": ${checked.errors.join(' ')}`
+              );
+            }
+          }
+        }
+      }
+
       plan = {
         key: group.existing.key,
         topic: CSV_TOPIC,
@@ -849,11 +1006,25 @@ export function buildCsvPlan(
         report: [],
         byIndex,
         warnings: [],
-        action: 'kept',
+        action: createdDefs.size > 0 ? 'write' : 'kept',
         diff: emptyDiff(),
       };
       columnReports = h.map((header, i): ICsvColumnReport => {
         const def = byIndex[i];
+        const info = createdInfo.get(i);
+        if (def && info) {
+          return {
+            header,
+            status: 'new',
+            columnId: def.id,
+            label: def.label,
+            role: def.role,
+            ...(info.type ? { type: info.type } : {}),
+            ...(info.filled !== undefined ? { filled: info.filled } : {}),
+            ...(info.total !== undefined ? { total: info.total } : {}),
+            warnings: info.warnings,
+          };
+        }
         return {
           header,
           status: def ? 'matched' : 'unmapped',
@@ -926,15 +1097,15 @@ export function buildCsvPlan(
         key,
         topic: 'app',
         kind,
-        banner: null,
-        description: '',
+        banner: input.categoryMeta?.banner ?? null,
+        description: input.categoryMeta?.description ?? '',
         properties: [],
         defaultSlots: defaultSlots(kind, false),
         twoHanded: false,
         columns: defs.map((d) => d.label),
         columnDefs: defs,
         shop: CSV_SHOP,
-        notes: [],
+        notes: input.categoryMeta?.notes ?? [],
         source: { source: 'app', topic: 'app', post: null, key },
         curatedFields: [],
         offShop: false,
@@ -1132,7 +1303,7 @@ export function buildCsvPlan(
           categoryId,
           categoryKey,
           categoryName,
-          shop: CSV_SHOP,
+          shop: shopIdOf(docForRead as { topic: string; shop?: string | null }),
           source: { source: 'app', topic: CSV_TOPIC, post: null, key },
           curatedFields: [],
           offShop: false,
@@ -1265,12 +1436,21 @@ export function buildCsvPlan(
     totals,
     sheetImpact,
     canApply: pending.length === 0,
-    changed: totals.created + totals.updated + totals.newCategories > 0,
+    changed:
+      totals.created + totals.updated + totals.newCategories > 0 ||
+      categoryUpdates.length > 0,
   };
+  const baseHash = fingerprintOfCsv(report);
+  const fingerprint = input.categoryMeta
+    ? createHash('sha1')
+        .update(stableStringify({ baseHash, categoryMeta: input.categoryMeta }))
+        .digest('hex')
+    : baseHash;
   return {
     report,
-    fingerprint: fingerprintOfCsv(report),
+    fingerprint,
     categoryDocs,
+    categoryUpdates,
     itemOps,
   };
 }
@@ -1574,6 +1754,22 @@ export async function writeCsvPlan(
         { ordered: true, session }
       );
     }
+    if (plan.categoryUpdates?.length) {
+      await models.categories.bulkWrite(
+        plan.categoryUpdates.map((u) => ({
+          updateOne: {
+            filter: { _id: u._id },
+            update: {
+              $set: u.set,
+              ...(u.curate
+                ? { $addToSet: { curatedFields: 'columnDefs' } }
+                : {}),
+            } as UpdateQuery<Doc>,
+          },
+        })),
+        { ordered: true, session }
+      );
+    }
     if (plan.itemOps.length) {
       await models.items.bulkWrite(plan.itemOps, { ordered: true, session });
     }
@@ -1598,18 +1794,154 @@ export interface ICsvRunResult {
 const CSV_KIND = 'csv';
 
 /**
+ * Planeja um lote de entradas (ex.: várias tabelas BBCode, cada uma indo para
+ * sua própria categoria) sobre uma única foto do banco, atualizando o snapshot
+ * em memória entre elas para evitar colisões de slug/chave e mesclar colunas
+ * quando duas tabelas apontam para a mesma categoria existente.
+ */
+export function buildCsvBatchPlan(
+  inputs: readonly ICsvImportInput[],
+  snapshot: ICsvSnapshot,
+  options: { apply?: boolean } = {}
+): ICsvPlan {
+  if (inputs.length === 0) {
+    throw new CsvImportError('empty', 'Nenhuma tabela selecionada.');
+  }
+  if (inputs.length === 1) return buildCsvPlan(inputs[0], snapshot, options);
+
+  const workingSnap: ICsvSnapshot = {
+    categories: snapshot.categories.map((c) => ({ ...c })),
+    items: snapshot.items.map((i) => ({ ...i })),
+  };
+
+  const categoryDocs: Doc[] = [];
+  const categoryUpdates: ICsvCategoryUpdate[] = [];
+  const itemOps: AnyBulkWriteOperation<Doc>[] = [];
+  const categoryReports: ICsvCategoryReport[] = [];
+  const pending: ICsvPending[] = [];
+  const skippedRows: ICsvSkippedRow[] = [];
+  const warnings: string[] = [];
+  const sheetImpact: ISheetImpact[] = [];
+  const metas: Record<string, ICategoryMeta | undefined> = {};
+  let totalRows = 0;
+  let offShopMatches = 0;
+
+  for (const input of inputs) {
+    const plan = buildCsvPlan(input, workingSnap, options);
+    categoryDocs.push(...plan.categoryDocs);
+    if (plan.categoryUpdates?.length) {
+      for (const upd of plan.categoryUpdates) {
+        const existingIdx = categoryUpdates.findIndex(
+          (u) => String(u._id) === String(upd._id)
+        );
+        if (existingIdx >= 0) categoryUpdates[existingIdx] = upd;
+        else categoryUpdates.push(upd);
+      }
+      // Atualiza o snapshot em memória para a próxima tabela ver as colunas novas.
+      for (const upd of plan.categoryUpdates) {
+        const idx = workingSnap.categories.findIndex(
+          (c) => String(c._id) === String(upd._id)
+        );
+        if (idx >= 0) {
+          workingSnap.categories[idx] = {
+            ...workingSnap.categories[idx],
+            ...upd.set,
+          };
+        }
+      }
+    }
+    for (const doc of plan.categoryDocs) {
+      workingSnap.categories.push(doc as ISnapCategory);
+      if (input.categoryMeta && doc.key) {
+        metas[String(doc.key)] = input.categoryMeta;
+      }
+    }
+    // Registra itens inseridos para evitar colisão de slug/nome entre tabelas.
+    for (const op of plan.itemOps) {
+      if ('insertOne' in op && op.insertOne?.document) {
+        workingSnap.items.push(op.insertOne.document as ISnapItem);
+      }
+    }
+    itemOps.push(...plan.itemOps);
+    categoryReports.push(...plan.report.categories);
+    pending.push(...plan.report.pending);
+    skippedRows.push(...plan.report.skippedRows);
+    warnings.push(...plan.report.warnings);
+    sheetImpact.push(...plan.report.sheetImpact);
+    totalRows += plan.report.rows;
+    offShopMatches += plan.report.totals.offShopMatches;
+  }
+
+  const totals = {
+    created: sum(categoryReports, 'created'),
+    updated: sum(categoryReports, 'updated'),
+    unchanged: sum(categoryReports, 'unchanged'),
+    skipped: sum(categoryReports, 'skipped'),
+    newCategories: categoryDocs.length,
+    skippedRows: skippedRows.length,
+    offShopMatches,
+  };
+  const report: ICsvImportReport = {
+    mode: 'many',
+    existing: inputs[0].existing,
+    apply: !!options.apply,
+    delimiter: ',',
+    headers: [],
+    categoryColumn: null,
+    rows: totalRows,
+    categories: categoryReports,
+    pending,
+    skippedRows,
+    warnings: [...new Set(warnings)],
+    totals,
+    sheetImpact,
+    canApply: pending.length === 0,
+    changed:
+      totals.created + totals.updated + totals.newCategories > 0 ||
+      categoryUpdates.length > 0,
+  };
+  const baseHash = fingerprintOfCsv(report);
+  const fingerprint =
+    Object.keys(metas).length > 0
+      ? createHash('sha1')
+          .update(stableStringify({ baseHash, metas }))
+          .digest('hex')
+      : baseHash;
+
+  return {
+    report,
+    fingerprint,
+    categoryDocs,
+    categoryUpdates,
+    itemOps,
+  };
+}
+
+export async function planCsvBatch(
+  inputs: readonly ICsvImportInput[],
+  models: IItemModels = defaultModels(),
+  options: { apply?: boolean } = {}
+): Promise<ICsvPlan> {
+  return buildCsvBatchPlan(inputs, await loadCsvSnapshot(models), options);
+}
+
+/**
  * Prévia → aplicar, com a mesma trava, o mesmo cache e as mesmas respostas do
  * import do fórum (`busy`, `preview-expired`, `plan-changed`). No "aplicar" vale
  * a entrada guardada na prévia; o corpo só traz `previewId`.
  */
 export async function runCsvImport(args: {
   body: Record<string, unknown>;
+  /** Entrada já validada (usada pela rota de BBCode, sem alterar a rota CSV). */
+  input?: ICsvImportInput;
+  /** Lote de entradas já validadas (usado pelo BBCode no modo separado). */
+  batch?: ICsvImportInput[];
   cache: IImportCache;
   userId: string;
   now?: () => number;
   models?: IItemModels;
 }): Promise<ICsvRunResult> {
-  const { body, cache, userId, models } = args;
+  const { body, input: prevalidated, batch, cache, userId, models } = args;
   const now = args.now ?? Date.now;
   const apply = body.apply === true;
   const id = typeof body.previewId === 'string' ? body.previewId : '';
@@ -1624,7 +1956,7 @@ export async function runCsvImport(args: {
     cache,
     async (): Promise<ICsvRunResult> => {
       try {
-        let input: ICsvImportInput;
+        let payload: ICsvImportInput | { batch: ICsvImportInput[] };
         let approved = '';
         if (apply) {
           const cached = findPreview(cache, id, userId, CSV_KIND, now());
@@ -1635,15 +1967,21 @@ export async function runCsvImport(args: {
               'A prévia expirou; gere uma nova.'
             );
           }
-          input = cached.payload as ICsvImportInput;
+          payload = cached.payload as
+            ICsvImportInput | { batch: ICsvImportInput[] };
           approved = cached.fingerprint;
           // A prévia só sai do cache ao gravar (ou ao falhar de um jeito que
           // pode ter gravado algo); o erro de validação a deixa valendo.
+        } else if (batch && batch.length > 0) {
+          payload = { batch };
         } else {
-          input = readCsvImportBody(body);
+          payload = prevalidated ?? readCsvImportBody(body);
         }
 
-        const plan = await planCsvImport(input, models, { apply });
+        const plan =
+          'batch' in payload
+            ? await planCsvBatch(payload.batch, models, { apply })
+            : await planCsvImport(payload, models, { apply });
         if (!apply) {
           const previewId = plan.report.canApply
             ? storePreview(
@@ -1651,7 +1989,7 @@ export async function runCsvImport(args: {
                 {
                   userId,
                   kind: CSV_KIND,
-                  payload: input,
+                  payload,
                   fingerprint: plan.fingerprint,
                 },
                 now()
@@ -1672,7 +2010,7 @@ export async function runCsvImport(args: {
                 {
                   userId,
                   kind: CSV_KIND,
-                  payload: input,
+                  payload,
                   fingerprint: plan.fingerprint,
                 },
                 now()

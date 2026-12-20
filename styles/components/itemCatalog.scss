@@ -794,6 +794,20 @@
   }
 }
 
+.itemCellCheck {
+  width: $spacing-8;
+  text-align: center;
+
+  input {
+    accent-color: $color-accent-line;
+    cursor: pointer;
+  }
+
+  @include mobile {
+    display: none;
+  }
+}
+
 .itemCellTier {
   width: $spacing-12;
 
@@ -1198,4 +1212,55 @@ th .itemRowActs {
   text-underline-offset: calc(#{$spacing-1} * 0.75);
   @include main-xs($color-accent, $font-weight-regular, 1.5);
   @include focus-ring;
+}
+
+.itemCardItem {
+  position: relative;
+}
+
+.itemCardCheck {
+  position: absolute;
+  top: $spacing-2;
+  right: $spacing-2;
+  z-index: 1;
+  accent-color: $color-accent-line;
+  cursor: pointer;
+}
+
+.itemBulk {
+  position: fixed;
+  left: 50%;
+  bottom: $spacing-16;
+  translate: -50% 0;
+  z-index: 1100;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: $spacing-2 $spacing-4;
+  max-width: calc(100% - #{$spacing-8});
+  padding: $spacing-3 $spacing-4;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  background: $surface-float;
+  @include elevation(3);
+}
+
+.itemBulkCount {
+  @include main-sm($color-text, $font-weight-semibold, 1.4);
+}
+
+.itemBulkActs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-2;
+}
+
+.itemBulkSelect {
+  padding: $spacing-1 $spacing-2;
+  border: 1px solid $color-border;
+  border-radius: $radius-sm;
+  background: $surface;
+  @include main-sm($color-text, $font-weight-regular, 1.4);
 }

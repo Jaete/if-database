@@ -41,6 +41,7 @@
     "test:roles": "npx tsx __tests__/roles.test.ts",
     "test:item-columns": "npx tsx __tests__/itemColumns.test.ts",
     "test:item-csv": "npx tsx __tests__/itemCsv.test.ts",
+    "test:item-bbcode": "npx tsx __tests__/itemBbcode.test.ts",
     "test:item-csv-import": "npx tsx __tests__/itemCsvImport.test.ts",
     "test:item-csv-import:db": "ALLOW_DB_TESTS=1 npx tsx __tests__/itemCsvImport.db.test.ts && ALLOW_DB_TESTS=1 npx tsx __tests__/itemCsvImportRoute.db.test.ts",
     "test:item-infer": "npx tsx __tests__/itemInfer.test.ts",
