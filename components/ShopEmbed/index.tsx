@@ -1,9 +1,11 @@
 'use client';
 
 import { useState } from 'react';
+import { postToHost } from '@/lib/embedHost';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { useEmbedAutoHeight } from '@/hooks/useEmbedAutoHeight';
 import { isImageUrl } from '@/lib/imageUrl';
+import { buildItemDetailModel } from '@/lib/itemDetailModel';
 import {
   displayOfCategory,
   shopIdOf,
@@ -22,6 +24,8 @@ interface IProps {
   catalog: ICatalog;
   categoryId: string;
   forumOrigin: string;
+  // Abre o detalhe aqui mesmo em vez de pedir o modal do fórum.
+  local?: boolean;
 }
 
 const noop = () => {};
@@ -30,10 +34,16 @@ const noop = () => {};
  * Uma categoria da loja para o iframe do fórum: os itens em cartões e o
  * detalhe numa janela por cima, que fecha no X e deixa a loja onde estava.
  */
-const ShopEmbed = ({ catalog, categoryId, forumOrigin }: IProps) => {
+const ShopEmbed = ({
+  catalog,
+  categoryId,
+  forumOrigin,
+  local = false,
+}: IProps) => {
   const handles = useCssHandles(ShopEmbedHandles);
   const [open, setOpen] = useState<string | null>(null);
   useEmbedAutoHeight(forumOrigin);
+
   const category = catalog.categories.find((c) => c._id === categoryId);
   if (!category) return null;
   const items = catalog.items.filter((i) => i.categoryId === category._id);
@@ -41,6 +51,21 @@ const ShopEmbed = ({ catalog, categoryId, forumOrigin }: IProps) => {
   const banner =
     category.banner && isImageUrl(category.banner) ? category.banner : null;
   const effectByKey = new Map(catalog.effects.map((e) => [e.key, e]));
+
+  // No post do fórum o detalhe abre no modal do fórum, fora deste iframe.
+  const openItem = (slug: string) => {
+    if (local || window.parent === window) {
+      setOpen(slug);
+      return;
+    }
+    const picked = items.find((i) => i.slug === slug);
+    if (!picked) return;
+    // O fórum desenha o modal sozinho, com o detalhe já montado (sem iframe).
+    postToHost(forumOrigin, {
+      type: 'embed:open-item',
+      model: buildItemDetailModel(picked, category, effectByKey),
+    });
+  };
 
   return (
     <div className={handles.shopEmbed}>
@@ -70,7 +95,7 @@ const ShopEmbed = ({ catalog, categoryId, forumOrigin }: IProps) => {
         selected={open}
         checked={[]}
         onToggleChecked={noop}
-        onOpen={setOpen}
+        onOpen={openItem}
       />
       {item && (
         <Detail

@@ -44,7 +44,7 @@ interface IProps {
   onEdit: (slug: string) => void;
   onDelete: (slug: string) => void;
   // `modal`: janela centrada (embed do fórum); o padrão é a gaveta à direita.
-  variant?: 'drawer' | 'modal';
+  variant?: 'drawer' | 'modal' | 'page';
 }
 
 const gil = (value: number | null) =>
@@ -73,7 +73,7 @@ const Detail = ({
   const closeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    closeRef.current?.focus();
+    closeRef.current?.focus({ preventScroll: true });
   }, []);
   useEffect(() => {
     if (suspended) return;
@@ -173,12 +173,18 @@ const Detail = ({
 
   return (
     <>
-      <div className={handles.itemScrim} onClick={onClose} aria-hidden="true" />
+      {variant !== 'page' && (
+        <div
+          className={handles.itemScrim}
+          onClick={onClose}
+          aria-hidden="true"
+        />
+      )}
       <aside
         className={
-          variant === 'modal'
-            ? `${handles.itemDrawer} ${applyModifiers(handles.itemDrawer, 'modal')}`
-            : handles.itemDrawer
+          variant === 'drawer'
+            ? handles.itemDrawer
+            : `${handles.itemDrawer} ${applyModifiers(handles.itemDrawer, variant)}`
         }
         data-inner-open={variant === 'modal' ? '' : undefined}
         role="dialog"
