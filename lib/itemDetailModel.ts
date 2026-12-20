@@ -20,7 +20,9 @@ import {
   SCOPE_LABELS,
   SLOT_LABELS,
   effectText,
+  formDamageText,
   tierBonus,
+  validModes,
 } from './itemFormat';
 
 /**
@@ -39,7 +41,13 @@ export interface IItemDetailModel {
   pack: number | null;
   stats: { label: string; value: string; unit: string }[];
   statHint: boolean;
-  big: { label: string; value: string; hints: string[] } | null;
+  big: {
+    label: string;
+    value: string;
+    hints: string[];
+    modes?: { label: string; value: string; range: string | null }[];
+    modesNote?: string;
+  } | null;
   properties: { name: string; value: string; rule: string | null }[];
   effects: { label: string; text: string }[];
   named: { title: string; scope: string; name: string; text: string }[];
@@ -135,7 +143,28 @@ export function buildItemDetailModel(
         `Inclui o bônus do tier ${item.tier}: +${bonus}. O refino (+1 a +9) soma por cópia, na ficha.`
       );
     }
-    big = { label: stat.label, value: stat.value, hints };
+    const weaponModes = validModes(item.weapon?.modes);
+    const bigModes = weaponModes
+      ? weaponModes.map((m) => ({
+          label: m.label,
+          value: formDamageText(m.damage),
+          range: m.range ?? null,
+        }))
+      : undefined;
+    const bigModesNote = weaponModes
+      ? item.weapon?.modesKind === 'sequence'
+        ? 'Especial · ida e volta, um acerto para cada'
+        : item.properties?.some((p) => /^h[ií]brida/i.test(p))
+          ? 'Híbrida · lâmina ou tiro, sem somar'
+          : 'Especial · ricocheteia: alvo 1, alvo 2 e volta à mão'
+      : undefined;
+    big = {
+      label: stat.label,
+      value: stat.value,
+      hints,
+      modes: bigModes,
+      modesNote: bigModesNote,
+    };
   }
 
   const fallback = category?.banner ?? null;

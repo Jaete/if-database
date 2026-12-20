@@ -56,6 +56,11 @@ export const useCombatNumbers = (player: IPublicPlayer) => {
     itemId: string;
     choice: GripChoice;
   } | null>(null);
+  // Modo de ataque ativo por espaço (só de visualização, não gravado).
+  const [modePick, setModePick] = useState<{
+    hand: { itemId: string; key: string } | null;
+    offhand: { itemId: string; key: string } | null;
+  }>({ hand: null, offhand: null });
 
   const mods: AbilityMods = {};
   for (const key of ATTRIBUTES) {
@@ -157,11 +162,14 @@ export const useCombatNumbers = (player: IPublicPlayer) => {
   ): IHandLine | null => {
     const read = readSlot(slots[slot]);
     if (read.kind !== 'copy') return null;
+    const slotMod = modePick[slot];
+    const mode = slotMod?.itemId === read.copy.itemId ? slotMod.key : undefined;
     const line = computeWeaponLine(read.copy, {
       mods,
       proficiencyBonus,
       weaponProficiencies: weaponText,
       weaponOverrides,
+      mode,
       ...options,
     });
     return line ? { copy: read.copy, line } : null;
@@ -204,6 +212,15 @@ export const useCombatNumbers = (player: IPublicPlayer) => {
       if (handItemId) {
         setGripPick({ itemId: handItemId, choice: two ? 'two' : 'one' });
       }
+    },
+    /** Troca o modo de ataque ativo de um espaço (visualização apenas). */
+    setMode: (slot: 'hand' | 'offhand', key: string) => {
+      const slotRead = readSlot(slots[slot]);
+      if (slotRead.kind !== 'copy') return;
+      setModePick((prev) => ({
+        ...prev,
+        [slot]: { itemId: slotRead.copy.itemId, key },
+      }));
     },
     /** A conta com ajustes e CA fixada ainda não aplicados (a prévia do editor). */
     previewAc: compute,

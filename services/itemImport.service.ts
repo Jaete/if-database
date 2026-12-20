@@ -398,6 +398,9 @@ export function weaponOf(
   return {
     damage: item.damage,
     ...(item.twoHandDamage ? { twoHand: item.twoHandDamage } : {}),
+    ...(item.weaponModes
+      ? { modes: item.weaponModes, modesKind: item.weaponModesKind }
+      : {}),
     range,
     extraRange: item.extra.alcanceExtra ?? null,
     shots: item.extra.tiros ?? null,

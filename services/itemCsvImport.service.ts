@@ -1609,12 +1609,22 @@ function updateOf(
       shots: null,
       reload: null,
     };
-    const { twoHand: _drop, ...rest } = base as IItemWeapon;
-    void _drop;
+    const {
+      twoHand: _twoHandDrop,
+      modes: _modesDrop,
+      modesKind: _modesKindDrop,
+      ...rest
+    } = base as IItemWeapon;
+    void _twoHandDrop;
+    void _modesDrop;
+    void _modesKindDrop;
     next.weapon = {
       ...rest,
       damage: weaponNow.damage,
       ...(weaponNow.twoHand ? { twoHand: weaponNow.twoHand } : {}),
+      ...(weaponNow.modes
+        ? { modes: weaponNow.modes, modesKind: weaponNow.modesKind }
+        : {}),
     };
     if (managed.enhancementBonus !== null) {
       next.enhancementBonus = managed.enhancementBonus;

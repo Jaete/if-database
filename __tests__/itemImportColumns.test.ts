@@ -190,11 +190,10 @@ test('extra: célula vazia não entra', () => {
   assert.ok(!('categoria' in extra));
 });
 
-test('dano com duas formas: Versátil recebe o segundo dado; sem Versátil, a primeira forma + aviso', () => {
+test('dano com duas formas: Versátil recebe o segundo dado; armas com modos não geram aviso', () => {
   const twoForms = t17.warnings.filter((w) => w.type === 'damage-two-forms');
-  // 15 antes; as 6 Espadas Longas/Machados Versáteis agora gravam twoHandDamage
-  // e saem do aviso; sobram os 9 sem Versátil (Chakram, Bumerangue, Gunblade).
-  assert.equal(twoForms.length, 9);
+  // Espadas Longas/Machados Versáteis → twoHandDamage; Chakram/Bumerangue/Gunblade → weaponModes.
+  assert.equal(twoForms.length, 0);
   const versatile = t17.items.filter((i) =>
     i.properties?.some((p) => /^Versátil \(/.test(p))
   );

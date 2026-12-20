@@ -41,6 +41,8 @@ import {
   parseArmorClass,
   parseDamageForms,
   starAbilitiesOf,
+  weaponModesOf,
+  type IGrip,
   type ItemEffect,
   type ItemEffectScope,
 } from './itemTopic.service';
@@ -237,10 +239,34 @@ function applyFormulas(
       }
       const rest: Record<string, unknown> = { ...weapon };
       delete rest.twoHand;
-      clean.weapon =
-        forms.form === 'slash' && forms.alternative
-          ? { ...rest, damage, twoHand: forms.alternative }
-          : { ...rest, damage };
+      delete rest.modes;
+      delete rest.modesKind;
+      const itemName =
+        typeof body.name === 'string' ? body.name : (current?.name ?? '');
+      const itemProperties = (current?.properties ?? []) as string[];
+      const grip: IGrip = {
+        properties: itemProperties,
+        twoHanded: current?.twoHanded ?? false,
+        versatile: false,
+      };
+      const modesResult = weaponModesOf({
+        name: itemName,
+        forms,
+        grip,
+        range: (weapon.range as string | null) ?? null,
+      });
+      if (modesResult) {
+        clean.weapon = {
+          ...rest,
+          damage,
+          modes: modesResult.modes,
+          modesKind: modesResult.kind,
+        };
+      } else if (forms.form === 'slash' && forms.alternative) {
+        clean.weapon = { ...rest, damage, twoHand: forms.alternative };
+      } else {
+        clean.weapon = { ...rest, damage };
+      }
     }
   }
   if ('armorRaw' in body) {

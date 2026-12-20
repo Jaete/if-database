@@ -37,6 +37,7 @@ import {
   armorText,
   damageText,
   effectText,
+  validModes,
   validTwoHand,
 } from './itemFormat';
 
@@ -905,6 +906,9 @@ const ITEM_FIELDS: Record<string, (v: unknown) => unknown> = {
     if (!isRecord(v)) return fail('Arma inválida.');
     const t = v.twoHand;
     if (t !== undefined && t !== null && !validTwoHand(t)) {
+      return fail('Arma inválida.');
+    }
+    if (v.modes !== undefined && v.modes !== null && !validModes(v.modes)) {
       return fail('Arma inválida.');
     }
     return v;

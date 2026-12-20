@@ -4,6 +4,7 @@ import type {
   IGrimoireSpell,
   IItemArmorClass,
   IItemDamage,
+  IWeaponMode,
   ItemEffect,
   ItemKind,
   ItemTier,
@@ -34,6 +35,9 @@ export interface IItemWeapon {
   // Dano em duas mãos da arma Versátil quando difere da 1ª forma (bônus
   // próprio); ausente = a ficha usa "Versátil (NdY)" + o bônus da 1ª forma.
   twoHand?: IItemDamage | null;
+  // Modos de ataque das armas especiais (Gunblade, Chakram, Bumerangue).
+  modes?: IWeaponMode[] | null;
+  modesKind?: 'choice' | 'sequence';
   // Textos do fórum ("45m a 182m", "+2m", "Após 6 disparos"), sem conversão.
   range: string | null;
   extraRange: string | null;

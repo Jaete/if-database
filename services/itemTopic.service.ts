@@ -108,6 +108,14 @@ export interface IItemDamage {
   raw: string;
 }
 
+export interface IWeaponMode {
+  key: string;
+  label: string;
+  damage: IItemDamage;
+  range?: string | null;
+  ranged?: boolean;
+}
+
 export interface IItemArmorClass {
   // null quando a CA é só um bônus (escudo: "+2").
   base: number | null;
@@ -200,6 +208,9 @@ export interface IParsedItem {
   damage: IItemDamage | null;
   // Dano em duas mãos da arma Versátil (2ª forma do texto); só o parser v2.
   twoHandDamage?: IItemDamage;
+  // Modos de ataque das armas especiais (Gunblade, Chakram, Bumerangue).
+  weaponModes?: IWeaponMode[];
+  weaponModesKind?: 'choice' | 'sequence';
   armorClass: IItemArmorClass | null;
   target: string | null;
   twoHanded: boolean;
@@ -480,6 +491,8 @@ export interface IDamageForms {
   alternative: IItemDamage | null;
   // Como as duas formas vieram escritas.
   form: 'single' | 'slash' | 'or';
+  // Texto bruto de cada forma (para o raw individual de cada modo); null na forma simples.
+  texts: [string, string] | null;
 }
 
 /**
@@ -500,19 +513,27 @@ export function parseDamageForms(
   };
 
   const direct = parseSingleDamage(raw, starAbilities);
-  if (direct) return { primary: direct, alternative: null, form: 'single' };
+  if (direct)
+    return { primary: direct, alternative: null, form: 'single', texts: null };
 
   const trimmed = raw.trim();
   if (EMPTY_CELL.test(trimmed)) {
-    return { primary: null, alternative: null, form: 'single' };
+    return { primary: null, alternative: null, form: 'single', texts: null };
   }
 
   const or = trimmed.split(/\s+ou\s+/i);
   if (or.length === 2) {
     const primary = one(or[0]);
     const alternative = one(or[1]);
-    if (primary && alternative) return { primary, alternative, form: 'or' };
-    return { primary: null, alternative: null, form: 'or' };
+    if (primary && alternative) {
+      return {
+        primary,
+        alternative,
+        form: 'or',
+        texts: [or[0].trim(), or[1].trim()],
+      };
+    }
+    return { primary: null, alternative: null, form: 'or', texts: null };
   }
 
   const slash = trimmed.match(/^(.*?)\s*\/\s*(\d*d\d+.*)$/i);
@@ -522,12 +543,22 @@ export function parseDamageForms(
     const primary = one(first);
     const alternative = one(slash[2]);
     if (primary && alternative) {
-      return { primary, alternative, form: 'slash' };
+      return {
+        primary,
+        alternative,
+        form: 'slash',
+        texts: [first, slash[2].trim()],
+      };
     }
-    return { primary: null, alternative: null, form: 'slash' };
+    return { primary: null, alternative: null, form: 'slash', texts: null };
   }
 
-  return { primary: one(trimmed), alternative: null, form: 'single' };
+  return {
+    primary: one(trimmed),
+    alternative: null,
+    form: 'single',
+    texts: null,
+  };
 }
 
 export function parseDamage(
@@ -535,6 +566,119 @@ export function parseDamage(
   starAbilities: ItemAbility[] = []
 ): IItemDamage | null {
   return parseDamageForms(raw, starAbilities).primary;
+}
+
+/**
+ * Calcula os modos de ataque das armas especiais com dano em duas formas que
+ * não são Versátil. Retorna null para qualquer combinação não reconhecida.
+ *
+ * - Gunblade: `form === 'or'` + propriedade Híbrida → 'choice' (Lâmina / Tiro)
+ * - Chakram: `form === 'slash'` + Especial + nome `/^chakram/i` → 'choice'
+ * - Bumerangue: `form === 'slash'` + Especial + nome `/^bumerangue|^boomerang/i` → 'sequence'
+ */
+export function weaponModesOf(input: {
+  name: string;
+  forms: IDamageForms;
+  grip: IGrip;
+  range: string | null;
+}): { modes: IWeaponMode[]; kind: 'choice' | 'sequence' } | null {
+  const { name, forms, grip, range } = input;
+  if (!forms.primary || !forms.alternative || !forms.texts) return null;
+
+  const hasGripProp = (pattern: RegExp) =>
+    grip.properties.some((p) => pattern.test(norm(p)));
+
+  const hasEspecial = hasGripProp(/^especial$/);
+  const hasHibrida = hasGripProp(/^hibrida$/);
+
+  // Alcance: 2 partes com `|` → separadas por modo; 1 parte → igual para os dois.
+  const rangeParts = range ? range.split(/\s*\|\s*/) : null;
+  if (rangeParts && rangeParts.length > 2) return null;
+
+  const rangeFor = (idx: 0 | 1): string | null => {
+    if (!rangeParts) return null;
+    if (rangeParts.length === 2) return rangeParts[idx];
+    return rangeParts[0];
+  };
+
+  const primary = forms.primary;
+  const alternative = forms.alternative;
+  const texts = forms.texts;
+
+  // Gunblade: form === 'or' + propriedade Híbrida
+  if (forms.form === 'or' && hasHibrida) {
+    return {
+      kind: 'choice',
+      modes: [
+        {
+          key: 'blade',
+          label: 'Lâmina',
+          damage: { ...primary, raw: texts[0] },
+          range: rangeFor(0),
+        },
+        {
+          key: 'shot',
+          label: 'Tiro',
+          damage: { ...alternative, raw: texts[1] },
+          ranged: true,
+          range: rangeFor(1),
+        },
+      ],
+    };
+  }
+
+  // Chakram: form === 'slash' + Especial + nome /^chakram/i
+  if (forms.form === 'slash' && hasEspecial && /^chakram/i.test(name)) {
+    return {
+      kind: 'choice',
+      modes: [
+        {
+          key: 'melee',
+          label: 'Corpo a corpo',
+          damage: { ...primary, raw: texts[0] },
+          range: rangeFor(0),
+        },
+        {
+          key: 'thrown',
+          label: 'Arremesso',
+          damage: { ...alternative, raw: texts[1] },
+          ranged: true,
+          range: rangeFor(1),
+        },
+      ],
+    };
+  }
+
+  // Bumerangue: form === 'slash' + Especial + nome /^bumerangue|^boomerang/i
+  if (
+    forms.form === 'slash' &&
+    hasEspecial &&
+    /^bumerangue|^boomerang/i.test(name)
+  ) {
+    // Ambos os modos compartilham o mesmo alcance (pega o 1º, que é o único)
+    const sharedRange = rangeFor(0);
+    return {
+      kind: 'sequence',
+      modes: [
+        {
+          key: 'out',
+          label: 'Ida',
+          damage: { ...primary, raw: texts[0] },
+          range: sharedRange,
+          ranged: true,
+        },
+        {
+          key: 'back',
+          label: 'Volta',
+          damage: { ...alternative, raw: texts[1] },
+          range: sharedRange,
+          ranged: true,
+        },
+      ],
+    };
+  }
+
+  return null;
 }
 
 /** "1d4+1" ou "8": o número do dano sem o tipo, para mensagens. */
@@ -1587,11 +1731,22 @@ export function readItemRow(input: IItemRowInput): {
       // A ficha troca o dano conforme a empunhadura.
       item.twoHandDamage = alt;
     } else {
-      warnings.push({
-        ...ctx(),
-        type: 'damage-two-forms',
-        message: `${name}: dano com duas formas ("${damageText}"); gravada a primeira (${damageLabel(item.damage)}), o texto original fica no item.`,
+      const modesResult = weaponModesOf({
+        name,
+        forms: damageForms,
+        grip: grip ?? { properties: [], twoHanded: false, versatile: false },
+        range: item.range ?? null,
       });
+      if (modesResult) {
+        item.weaponModes = modesResult.modes;
+        item.weaponModesKind = modesResult.kind;
+      } else {
+        warnings.push({
+          ...ctx(),
+          type: 'damage-two-forms',
+          message: `${name}: dano com duas formas ("${damageText}"); gravada a primeira (${damageLabel(item.damage)}), o texto original fica no item.`,
+        });
+      }
     }
   }
 

@@ -75,6 +75,7 @@ const Arm = ({ slot, entry, line, numbers, editable }: IProps) => {
 
   const hasMeta =
     !!versatile ||
+    !!line.modes ||
     !!why ||
     !!line.range ||
     !!reload ||
@@ -167,6 +168,52 @@ const Arm = ({ slot, entry, line, numbers, editable }: IProps) => {
 
       {hasMeta && (
         <div className={handles.sheetArmMeta}>
+          {line.modes && slot && (
+            <span className={handles.sheetVers}>
+              <span
+                className={handles.sheetVersRail}
+                role="radiogroup"
+                aria-label={`Modo de ${entry ? copyTitle(entry.copy) : 'arma'}`}
+                onKeyDown={onRadioGroupKeyDown}
+              >
+                {line.modes.map((m) => (
+                  <button
+                    key={m.key}
+                    type="button"
+                    className={handles.sheetVersOpt}
+                    role="radio"
+                    aria-checked={line.mode === m.key}
+                    tabIndex={line.mode === m.key ? 0 : -1}
+                    onClick={() =>
+                      numbers.setMode(slot as 'hand' | 'offhand', m.key)
+                    }
+                  >
+                    {m.label} <span>{m.line.expression}</span>
+                  </button>
+                ))}
+              </span>
+              <span className={handles.sheetVersWhy} id={whyId}>
+                {line.modesKind === 'sequence'
+                  ? 'Especial · ida e volta, um acerto para cada'
+                  : snapshot?.properties.some((p) => /^h[ií]brida/i.test(p))
+                    ? 'Híbrida · lâmina ou tiro, sem somar'
+                    : 'Especial · ricocheteia: alvo 1, alvo 2 e volta à mão'}
+              </span>
+            </span>
+          )}
+          {line.modes && line.mode === 'shot' && snapshot && (
+            <>
+              {snapshot.properties
+                .filter((p) =>
+                  /^munic[aã]o|^recarg|^capaci/i.test(
+                    p.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                  )
+                )
+                .map((p, i) => (
+                  <span key={`sp${i}`}>{p}</span>
+                ))}
+            </>
+          )}
           {versatile && (
             <span className={handles.sheetVers}>
               <span

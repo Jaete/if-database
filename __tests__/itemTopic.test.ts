@@ -797,29 +797,64 @@ describe('t17 novo: 15 categorias, 149 itens', () => {
     assert.equal(bonus.damage?.bonus, 2);
   });
 
-  test('dano com duas formas sem Versátil: primeira forma + aviso', () => {
+  test('armas com modos: weaponModes gerados, sem damage-two-forms', () => {
+    // Chakram: slash + Especial → 'choice' corpo a corpo / arremesso
     const chakram = find(weaponsV2.items, 'Chakram de Ferro');
     assert.equal(chakram.damage?.die, 4);
     assert.equal(chakram.damage?.raw, '1D4/1D6 Cortante');
+    assert.ok(
+      Array.isArray(chakram.weaponModes),
+      'Chakram deve ter weaponModes'
+    );
+    assert.equal(chakram.weaponModesKind, 'choice');
+    assert.equal(chakram.weaponModes?.[0].key, 'melee');
+    assert.equal(chakram.weaponModes?.[1].key, 'thrown');
+
+    // Bumerangue: slash + Especial + nome → 'sequence' ida / volta
+    const bumerangue = find(weaponsV2.items, 'Bumerangue');
+    assert.ok(
+      Array.isArray(bumerangue.weaponModes),
+      'Bumerangue deve ter weaponModes'
+    );
+    assert.equal(bumerangue.weaponModesKind, 'sequence');
+    assert.equal(bumerangue.weaponModes?.[0].key, 'out');
+    assert.equal(bumerangue.weaponModes?.[1].key, 'back');
+
+    // Gunblade: or + Híbrida → 'choice' lâmina / tiro
     const gun = find(weaponsV2.items, 'Gunblade Convencional');
     assert.equal(gun.damage?.die, 10);
     assert.equal(gun.damage?.bonus, 2);
     assert.equal(gun.damage?.raw, '1D10+2 Cortante ou 8 Perfurante');
-    const warned = weaponsV2.warnings
-      .filter((w) => w.type === 'damage-two-forms')
-      .map((w) => w.item);
-    assert.ok(warned.includes('Chakram de Ferro'));
-    assert.ok(warned.includes('Bumerangue'));
-    assert.ok(warned.includes('Gunblade Convencional'));
-    // Versátil com bônus diferente nas duas mãos agora é tratado (twoHandDamage).
-    assert.ok(!warned.includes('Espada Longa de Ferro'));
-    assert.ok(!warned.includes('Espada Longa de Aço'));
+    assert.ok(Array.isArray(gun.weaponModes), 'Gunblade deve ter weaponModes');
+    assert.equal(gun.weaponModesKind, 'choice');
+    assert.equal(gun.weaponModes?.[0].key, 'blade');
+    assert.equal(gun.weaponModes?.[1].key, 'shot');
+    assert.equal(gun.weaponModes?.[1].ranged, true);
+
+    // Nenhuma das três deve ter aviso damage-two-forms
+    assert.equal(countOf(weaponsV2, 'damage-two-forms'), 0);
+
+    // Versátil não ganha modos
+    assert.equal(
+      find(weaponsV2.items, 'Espada Longa de Ferro').weaponModes,
+      undefined
+    );
+    assert.equal(
+      find(weaponsV2.items, 'Espada Longa de Aço').weaponModes,
+      undefined
+    );
+
+    // twoHandDamage não é gerada para armas com modos
     for (const n of [
       'Chakram de Ferro',
       'Bumerangue',
       'Gunblade Convencional',
     ]) {
       assert.equal(find(weaponsV2.items, n).twoHandDamage, undefined);
+    }
+    // Items do legado (pre-v2) não ganham weaponModes
+    for (const item of weapons.items) {
+      assert.equal(item.weaponModes, undefined, item.name);
     }
   });
 

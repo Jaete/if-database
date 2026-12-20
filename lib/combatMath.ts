@@ -5,6 +5,7 @@ import {
   ABILITY_LABELS,
   ELEMENT_LABELS,
   rangeWithRefine,
+  validModes,
   validTwoHand,
 } from './itemFormat';
 import type { ItemSlot } from '../db/items/item.d';
@@ -660,6 +661,12 @@ export interface IWeaponLine {
   rangeBase: string | null;
   grip: 'one' | 'two';
   versatile: { oneHand: IDamageLine; twoHand: IDamageLine } | null;
+  /** Modos de ataque (Gunblade, Chakram, Bumerangue); null nas armas normais. */
+  modes:
+    | { key: string; label: string; line: IDamageLine; range: string | null }[]
+    | null;
+  mode: string | null;
+  modesKind: 'choice' | 'sequence' | null;
   warnings: ICombatWarning[];
 }
 
@@ -672,15 +679,18 @@ export interface IWeaponLineOptions {
   weaponOverrides?: Readonly<Record<string, boolean>> | null;
   offhandEmpty: boolean;
   grip?: 'one' | 'two';
+  /** Chave do modo ativo (armas com modos); padrão = primeiro modo. */
+  mode?: string;
 }
 
 const labelOf = (key: ItemAbility) => ABILITY_LABELS[key] ?? key;
 
 function chooseAbility(
   snapshot: IItemSnapshot,
-  mods: AbilityMods
+  mods: AbilityMods,
+  damageOverride?: { abilities: ItemAbility[] }
 ): IWeaponLine['ability'] {
-  const damage = snapshot.weapon!.damage;
+  const damage = damageOverride ?? snapshot.weapon!.damage;
   const listed = damage.abilities;
   if (listed.length === 0) return null;
 
@@ -762,9 +772,130 @@ export function computeWeaponLine(
   const warnings: ICombatWarning[] = [];
   const base = weapon.damage;
 
-  const ability = chooseAbility(snapshot, mods);
   const diceOf = (count: number, die: number | null) =>
     die ? `${count}d${die}` : null;
+
+  const effects: ItemEffect[] = [
+    ...snapshot.effects,
+    ...snapshot.namedEffects.flatMap((n) => n.mechanics ?? []),
+  ];
+  const damageEffects = effects.filter(
+    (e): e is Extract<ItemEffect, { type: 'damage' }> => e.type === 'damage'
+  );
+  const extras = damageEffects.filter((e) => e.when !== 'crit').map(extraOf);
+  const critExtras = damageEffects
+    .filter((e) => e.when === 'crit')
+    .map(extraOf);
+
+  const override = options.weaponOverrides?.[snapshot.categoryKey];
+  const decided = typeof override === 'boolean' ? override : null;
+  const recognized = isProficientWith(
+    options.weaponProficiencies,
+    snapshot.categoryName
+  );
+  const proficient = decided ?? recognized;
+  if (decided === null && !recognized) {
+    warnings.push({
+      type: 'proficiency-unknown',
+      message: `Proficiência com ${snapshot.categoryName} não reconhecida no texto da classe; o acerto vai sem ela.`,
+    });
+  }
+
+  // ── Modos de ataque (Gunblade, Chakram, Bumerangue) ──────────────────────
+  const weaponModes = validModes(weapon.modes);
+  if (weaponModes) {
+    const activeKey = options.mode ?? weaponModes[0].key;
+    const activeMode =
+      weaponModes.find((m) => m.key === activeKey) ?? weaponModes[0];
+
+    const modeAbility = chooseAbility(snapshot, mods, activeMode.damage);
+    const activeLine = damageLine(
+      diceOf(activeMode.damage.count, activeMode.damage.die),
+      activeMode.damage.die ? 0 : (activeMode.damage.fixed ?? 0),
+      modeAbility,
+      activeMode.damage.bonus,
+      refine
+    );
+
+    const isRanged = isRangedWeapon(snapshot);
+    const computedModes = weaponModes.map((m) => {
+      const mAbility = chooseAbility(snapshot, mods, m.damage);
+      const mLine = damageLine(
+        diceOf(m.damage.count, m.damage.die),
+        m.damage.die ? 0 : (m.damage.fixed ?? 0),
+        mAbility,
+        m.damage.bonus,
+        refine
+      );
+      const mRanged = m.ranged || isRanged;
+      const mRange =
+        mRanged && m.range
+          ? rangeWithRefine(m.range, refine)
+          : (m.range ?? null);
+      return { key: m.key, label: m.label, line: mLine, range: mRange };
+    });
+
+    const activeIsRanged = activeMode.ranged || isRanged;
+    const activeRangeBase = activeMode.range ?? null;
+    const activeRange =
+      activeIsRanged && activeRangeBase
+        ? rangeWithRefine(activeRangeBase, refine)
+        : activeRangeBase;
+
+    const attackKey: ItemAbility = modeAbility?.key ?? 'dex';
+    const attackParts: IPart[] = [
+      {
+        label: labelOf(attackKey),
+        value: modOf(mods, attackKey),
+        source: 'ability',
+      },
+    ];
+    if (proficient) {
+      attackParts.push({
+        label: 'Proficiência',
+        value: options.proficiencyBonus,
+        source: 'proficiency',
+      });
+    }
+    const activeModeBonus = activeMode.damage.bonus;
+    if (activeModeBonus) {
+      attackParts.push({
+        label: 'Bônus da arma',
+        value: activeModeBonus,
+        source: 'tier',
+      });
+    }
+    if (refine > 0) {
+      attackParts.push({ label: 'Refino', value: refine, source: 'refine' });
+    }
+
+    return {
+      damage: activeLine,
+      extras,
+      critExtras,
+      critMultiplier:
+        activeMode.damage.critMultiplier ?? base.critMultiplier ?? 2,
+      attack: {
+        total: attackParts.reduce((sum, p) => sum + p.value, 0),
+        parts: attackParts,
+        proficient,
+        recognized,
+        override: decided,
+      },
+      ability: modeAbility,
+      range: activeRange ?? null,
+      rangeBase: activeRangeBase,
+      grip: 'one',
+      versatile: null,
+      modes: computedModes,
+      mode: activeMode.key,
+      modesKind: weapon.modesKind ?? null,
+      warnings,
+    };
+  }
+
+  // ── Caminho normal (sem modos) ────────────────────────────────────────────
+  const ability = chooseAbility(snapshot, mods);
   const oneHand = damageLine(
     diceOf(base.count, base.die),
     base.die ? 0 : (base.fixed ?? 0),
@@ -806,33 +937,8 @@ export function computeWeaponLine(
     }
   }
 
-  const effects: ItemEffect[] = [
-    ...snapshot.effects,
-    ...snapshot.namedEffects.flatMap((n) => n.mechanics ?? []),
-  ];
-  const damageEffects = effects.filter(
-    (e): e is Extract<ItemEffect, { type: 'damage' }> => e.type === 'damage'
-  );
-  const extras = damageEffects.filter((e) => e.when !== 'crit').map(extraOf);
-  const critExtras = damageEffects
-    .filter((e) => e.when === 'crit')
-    .map(extraOf);
-
   // Sem atributo na fórmula (fogo antigo, rifles), o acerto usa DES.
   const attackKey: ItemAbility = ability?.key ?? 'dex';
-  const override = options.weaponOverrides?.[snapshot.categoryKey];
-  const decided = typeof override === 'boolean' ? override : null;
-  const recognized = isProficientWith(
-    options.weaponProficiencies,
-    snapshot.categoryName
-  );
-  const proficient = decided ?? recognized;
-  if (decided === null && !recognized) {
-    warnings.push({
-      type: 'proficiency-unknown',
-      message: `Proficiência com ${snapshot.categoryName} não reconhecida no texto da classe; o acerto vai sem ela.`,
-    });
-  }
   const attackParts: IPart[] = [
     {
       label: labelOf(attackKey),
@@ -882,6 +988,9 @@ export function computeWeaponLine(
     rangeBase: weapon.range,
     grip,
     versatile: twoHand ? { oneHand, twoHand } : null,
+    modes: null,
+    mode: null,
+    modesKind: null,
     warnings,
   };
 }
@@ -941,6 +1050,9 @@ export function computeUnarmedLine(options: {
     rangeBase: null,
     grip: 'one',
     versatile: null,
+    modes: null,
+    mode: null,
+    modesKind: null,
     warnings: [],
   };
 }

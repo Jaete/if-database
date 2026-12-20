@@ -59,11 +59,16 @@ const SlotCalc = ({
     if (!entry) return null;
     const { line } = entry;
     const damage = damageTerms(line.damage);
-    const mode = line.versatile
-      ? line.grip === 'two'
-        ? ' · 2 mãos'
-        : ' · 1 mão'
-      : '';
+    const activeModeLabel = line.modes
+      ? (line.modes.find((m) => m.key === line.mode)?.label ?? null)
+      : null;
+    const mode = activeModeLabel
+      ? ` · ${activeModeLabel}`
+      : line.versatile
+        ? line.grip === 'two'
+          ? ' · 2 mãos'
+          : ' · 1 mão'
+        : '';
     const category = copy.snapshot.categoryName;
     return (
       <div

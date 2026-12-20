@@ -21,7 +21,9 @@ import {
   SCOPE_LABELS,
   SLOT_LABELS,
   effectText,
+  formDamageText,
   tierBonus,
+  validModes,
 } from '@/lib/itemFormat';
 import { CloseIcon, PencilIcon, TrashIcon } from '../../Icons';
 import ItemButton from '../../ItemButton';
@@ -98,6 +100,14 @@ const Detail = ({
   const bonus = tierBonus(item.tier);
   const extras = category ? customColumnsOf(category) : [];
   const weapon = item.weapon;
+  const weaponModes = validModes(weapon?.modes);
+  const weaponModesNote = weaponModes
+    ? weapon?.modesKind === 'sequence'
+      ? 'Especial · ida e volta, um acerto para cada'
+      : item.properties.some((p) => /^h[ií]brida/i.test(p))
+        ? 'Híbrida · lâmina ou tiro, sem somar'
+        : 'Especial · ricocheteia: alvo 1, alvo 2 e volta à mão'
+    : null;
 
   const details: [string, ReactNode][] = [];
   for (const column of extras) {
@@ -270,6 +280,16 @@ const Detail = ({
                 {tag(item.weapon ? 'weapon' : 'armor')}
               </span>
               <div className={handles.itemBigValue}>{stat.value}</div>
+              {weaponModes &&
+                weaponModes.map((m) => (
+                  <div key={m.key} className={handles.itemBigHint}>
+                    {m.label}: {formDamageText(m.damage)}
+                    {m.range ? ` (alcance: ${m.range})` : ''}
+                  </div>
+                ))}
+              {weaponModesNote && (
+                <div className={handles.itemBigHint}>{weaponModesNote}</div>
+              )}
               {item.weapon?.damage.abilityMode === 'highest' && (
                 <div className={handles.itemBigHint}>
                   * = o maior entre{' '}

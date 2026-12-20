@@ -7,7 +7,14 @@ import type {
 import type { IItemWeapon, ItemSlot } from '../db/items/item.d';
 import type { ICatalog, IItemView } from './itemCatalog';
 import type { CellValue } from './itemColumns';
-import { armorText, damageText, effectText, validTwoHand } from './itemFormat';
+import {
+  armorText,
+  damageText,
+  effectText,
+  formDamageText,
+  validModes,
+  validTwoHand,
+} from './itemFormat';
 
 /**
  * Itens na ficha do jogador: o que cada espaço de equipamento e o inventário
@@ -233,6 +240,13 @@ export const damageOf = (
 ): string => {
   const weapon = snapshot.weapon;
   if (!weapon) return '';
+  // Armas com modos: "Ida 1d6 · Volta 1d4".
+  const modes = validModes(weapon.modes);
+  if (modes) {
+    return modes
+      .map((m) => `${m.label} ${withRefine(formDamageText(m.damage), refine)}`)
+      .join(' · ');
+  }
   const one = withRefine(damageText(weapon.damage), refine);
   // Versátil com forma própria de 2 mãos: mostra as duas ("1d8+1 / 1d10+0").
   const two = validTwoHand(weapon.twoHand);

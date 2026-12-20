@@ -1,6 +1,7 @@
 import type {
   IItemArmorClass,
   IItemDamage,
+  IWeaponMode,
   ItemEffect,
   ItemEffectScope,
   ItemKind,
@@ -131,19 +132,48 @@ export function prettyFormula(raw: string | null | undefined): string {
 }
 
 /**
- * A 2ª forma de uma arma Versátil, só se estiver inteira: dados (count/die) ou
- * dano fixo (die null + fixed), e bônus, todos numéricos. Snapshot malformado
- * (`{}`, tipos errados) vira null e a conta cai no "Versátil (NdY)".
+ * Dano bem formado: dados (count/die) ou dano fixo (die null + fixed), e
+ * bônus, todos numéricos. Snapshot malformado vira null.
  */
-export function validTwoHand(value: unknown): IItemDamage | null {
+export function validDamage(value: unknown): IItemDamage | null {
   if (typeof value !== 'object' || value === null) return null;
   const t = value as Record<string, unknown>;
   const num = (n: unknown): n is number =>
     typeof n === 'number' && Number.isFinite(n);
   if (!num(t.count) || !num(t.bonus)) return null;
-  if (num(t.die) && t.die > 0) return value as IItemDamage;
+  if (num(t.die) && (t.die as number) > 0) return value as IItemDamage;
   if (t.die === null && num(t.fixed)) return value as IItemDamage;
   return null;
+}
+
+/**
+ * A 2ª forma de uma arma Versátil, só se estiver inteira. Alias de `validDamage`.
+ */
+export const validTwoHand = validDamage;
+
+/** "1d6+2 Contundente" a partir das partes de um IItemDamage. */
+export function formDamageText(d: IItemDamage): string {
+  const base = d.die ? `${d.count}d${d.die}` : String(d.fixed ?? 0);
+  const withBonus = d.bonus
+    ? `${base}${d.bonus > 0 ? '+' : ''}${d.bonus}`
+    : base;
+  return d.type ? `${withBonus} ${d.type}` : withBonus;
+}
+
+/**
+ * Lista de modos bem formada (≥2 entradas, cada uma com key/label string e
+ * damage válido). Snapshot malformado ou ausente vira null.
+ */
+export function validModes(value: unknown): IWeaponMode[] | null {
+  if (!Array.isArray(value) || value.length < 2) return null;
+  for (const m of value) {
+    if (typeof m !== 'object' || m === null) return null;
+    const mode = m as Record<string, unknown>;
+    if (typeof mode.key !== 'string' || !mode.key) return null;
+    if (typeof mode.label !== 'string' || !mode.label) return null;
+    if (!validDamage(mode.damage)) return null;
+  }
+  return value as IWeaponMode[];
 }
 
 export const damageText = (damage: IItemDamage | null | undefined) =>
