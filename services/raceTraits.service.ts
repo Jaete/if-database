@@ -7,6 +7,7 @@ import type {
   ICitizenRaceChoice,
   ICitizenRaceTraitRef,
 } from '../db/citizens/citizen.d';
+import { isRacialAptitudeTrait } from '../lib/raceView';
 
 /**
  * Que habilidades raciais um personagem tem, a partir da raça e da escolha.
@@ -55,6 +56,20 @@ export interface IResolvedRaceTrait extends IRaceTrait {
   chosen?: IRaceTrait;
 }
 
+/**
+ * Tira da raça a habilidade que a sub-raça substitui (`meta.replaces`):
+ * Prioridade Cósmica no lugar de Prioridade Mágica.
+ */
+const withoutReplaced = (
+  common: IRaceTrait[] | undefined,
+  subTraits: IRaceTrait[] | undefined
+) => {
+  const replaced = new Set(
+    (subTraits ?? []).map((trait) => fold(trait.meta?.replaces)).filter(Boolean)
+  );
+  return (common ?? []).filter((trait) => !replaced.has(fold(trait.name)));
+};
+
 export const isMixedRace = (race: Pick<RaceLike, 'choiceRules'>) =>
   (race.choiceRules?.length ?? 0) > 0;
 
@@ -67,22 +82,25 @@ const tag = (
   kind: IResolvedRaceTrait['kind'],
   subrace?: { slug: string; name: string }
 ): IResolvedRaceTrait[] =>
-  (traits ?? []).map((trait) => {
-    const ref: ICitizenRaceTraitRef = {
-      race: race.slug,
-      ...(subrace ? { subrace: subrace.slug } : {}),
-      name: trait.name,
-    };
-    return {
-      ...trait,
-      ref,
-      aliases: [ref],
-      origin: subrace ? `${race.name} · ${subrace.name}` : race.name,
-      alsoOrigins: [],
-      kind,
-      ...(subrace ? { subraceName: subrace.name } : {}),
-    };
-  });
+  (traits ?? [])
+    // Aptidões Raciais é só informativa: nunca vira habilidade concedida.
+    .filter((trait) => !isRacialAptitudeTrait(trait))
+    .map((trait) => {
+      const ref: ICitizenRaceTraitRef = {
+        race: race.slug,
+        ...(subrace ? { subrace: subrace.slug } : {}),
+        name: trait.name,
+      };
+      return {
+        ...trait,
+        ref,
+        aliases: [ref],
+        origin: subrace ? `${race.name} · ${subrace.name}` : race.name,
+        alsoOrigins: [],
+        kind,
+        ...(subrace ? { subraceName: subrace.name } : {}),
+      };
+    });
 
 /** As habilidades em comum — as que valem para todas as sub-raças. */
 export const commonTraitsOf = (race: RaceLike) =>
@@ -333,7 +351,11 @@ export function resolveRaceTraits(
     return withChosenOptions(
       subrace
         ? [
-            ...tag(race.traits, race, 'common'),
+            ...tag(
+              withoutReplaced(race.traits, subrace.traits),
+              race,
+              'common'
+            ),
             ...tag(subrace.traits, race, 'sub', subrace),
           ]
         : [

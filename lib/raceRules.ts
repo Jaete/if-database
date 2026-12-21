@@ -23,6 +23,11 @@ export interface IBonusSpec {
   fixed: Partial<Record<AttributeKey, number>>;
   /** Cada item é um "+N à escolha"; a dona aponta o atributo de cada um. */
   free: number[];
+  /**
+   * Raça gerenciada (raças 2.0): vale a regra nova de picks (teto +2 somando
+   * fixo + à escolha). Sem isto, vale a regra antiga das raças legadas.
+   */
+  managed?: boolean;
 }
 
 const fold = (text: string) =>
@@ -169,6 +174,7 @@ export const bonusOf = (profile?: IProfile | null): IBonusSpec =>
 export interface IRaceRulesInput extends IProfile {
   name: string;
   slug: string;
+  managed?: boolean;
   choiceRules?: { kind: string }[];
   baseOnlyTraits?: unknown[];
   subraces: (IProfile & { name: string; slug: string })[];
@@ -192,11 +198,18 @@ export function raceBonus(
   dominant?: IRaceRulesInput
 ): IBonusSpec {
   if (!race) return emptySpec();
-  if (isMixed(race)) return dominant ? bonusOf(dominant) : emptySpec();
+  if (isMixed(race)) {
+    return dominant
+      ? { ...bonusOf(dominant), ...(dominant.managed ? { managed: true } : {}) }
+      : emptySpec();
+  }
   const sub = subraceSlug
     ? race.subraces.find((s) => s.slug === subraceSlug)
     : undefined;
-  return addBonus(bonusOf(race), sub ? bonusOf(sub) : emptySpec());
+  return {
+    ...addBonus(bonusOf(race), sub ? bonusOf(sub) : emptySpec()),
+    ...(race.managed ? { managed: true } : {}),
+  };
 }
 
 const NAME_OF: Record<AttributeKey, string> = {
@@ -309,9 +322,47 @@ export function racialGrants(
   ];
 }
 
+/** O teto do bônus racial (fixo + à escolha) em um mesmo atributo. */
+export const RACIAL_ATTRIBUTE_CAP = 2;
+
 /**
- * Os "+N à escolha" precisam apontar atributos DIFERENTES. Devolve os picks
- * válidos ou uma mensagem do que falta.
+ * O total racial no atributo `key` se o bônus à escolha `index` for para ele:
+ * o fixo, mais os outros bônus à escolha já postos ali, mais este.
+ */
+export function racialTotalIfPicked(
+  spec: IBonusSpec,
+  picks: readonly string[],
+  index: number,
+  key: AttributeKey
+): number {
+  let total = (spec.fixed[key] ?? 0) + (spec.free[index] ?? 0);
+  spec.free.forEach((amount, i) => {
+    if (i !== index && picks[i] === key) total += amount;
+  });
+  return total;
+}
+
+/**
+ * Se o bônus à escolha `index` não pode ir para `key` na regra da raça: teto
+ * +2 nas gerenciadas; atributo já usado por outro "à escolha" nas legadas.
+ */
+export function racialPickBlocked(
+  spec: IBonusSpec,
+  picks: readonly string[],
+  index: number,
+  key: AttributeKey
+): boolean {
+  if (spec.managed) {
+    return racialTotalIfPicked(spec, picks, index, key) > RACIAL_ATTRIBUTE_CAP;
+  }
+  return picks.some((p, i) => i !== index && p === key);
+}
+
+/**
+ * Raças gerenciadas: os "+N à escolha" podem repetir o atributo, desde que o
+ * total racial (fixo + à escolha) em cada um não passe de +2. Raças legadas:
+ * atributos distintos, como sempre foi. Devolve os picks válidos ou uma
+ * mensagem do que falta.
  */
 export function checkRacialPicks(
   spec: IBonusSpec,
@@ -332,11 +383,28 @@ export function checkRacialPicks(
   if (picks.length > spec.free.length) {
     return { ok: false, complete: false, message: 'Bônus demais.' };
   }
-  if (new Set(picks).size !== picks.length) {
+  if (!spec.managed) {
+    // Raças legadas: os "à escolha" vão em atributos distintos; o fixo pode
+    // somar no mesmo atributo.
+    if (new Set(picks).size !== picks.length) {
+      return {
+        ok: false,
+        complete: false,
+        message: 'Os bônus à escolha vão em atributos diferentes.',
+      };
+    }
+    return { ok: true, complete: picks.length === spec.free.length };
+  }
+  const over = picks.findIndex(
+    (key, i) =>
+      racialTotalIfPicked(spec, picks, i, key as AttributeKey) >
+      RACIAL_ATTRIBUTE_CAP
+  );
+  if (over >= 0) {
     return {
       ok: false,
       complete: false,
-      message: 'Os bônus à escolha vão em atributos diferentes.',
+      message: `O bônus racial em um atributo não pode passar de +${RACIAL_ATTRIBUTE_CAP}.`,
     };
   }
   return { ok: true, complete: picks.length === spec.free.length };

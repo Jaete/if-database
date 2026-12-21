@@ -265,6 +265,8 @@ export interface ICitizenRaceTraitRef {
  */
 export interface ICitizenRaceChoice {
   subrace?: string;
+  /** Slug de uma evolução racial (`IRace.evolutions`). Ex.: 'elfo-estelar'. */
+  evolution?: string;
   /** Slugs das raças de origem. Ex.: ['elfos', 'humanos']. */
   parents?: string[];
   /** Slug da raça de origem dominante — uma de `parents`. */

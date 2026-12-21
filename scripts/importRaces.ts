@@ -2,7 +2,7 @@ import 'dotenv/config';
 import mongoose from 'mongoose';
 import { getConnectionString } from '../lib/db';
 import { fetchTopicHtml } from '../services/forumSheet.service';
-import { importRaceTopic } from '../services/race.service';
+import { ManagedRaceError, importRaceTopic } from '../services/race.service';
 
 /**
  * Importa todas as raças do fórum de uma vez.
@@ -54,6 +54,10 @@ async function main() {
       );
       for (const warning of result.warnings) console.log(`    ⚠ ${warning}`);
     } catch (error) {
+      if (error instanceof ManagedRaceError) {
+        console.log(`- ${url} — pulada: ${error.message}`);
+        continue;
+      }
       failed++;
       const message = error instanceof Error ? error.message : String(error);
       console.log(`✗ ${url} — ${message}`);

@@ -23,7 +23,9 @@ const service = createEntityService<IRace>(RaceModel);
  */
 export async function getRaceOptions() {
   const races = await RaceModel.find()
-    .select('name slug unique images abilityScoreIncrease subraces.name')
+    .select(
+      'name slug unique images abilityScoreIncrease managed subraces.name evolutions.name'
+    )
     .sort({ name: 1 })
     .lean<IRace[]>();
   return races.map((race) => ({
@@ -32,7 +34,9 @@ export async function getRaceOptions() {
     unique: race.unique,
     images: race.images ?? [],
     abilityScoreIncrease: race.abilityScoreIncrease,
+    managed: race.managed,
     subraces: (race.subraces ?? []).map((s) => ({ name: s.name })),
+    evolutions: (race.evolutions ?? []).map((e) => ({ name: e.name })),
   }));
 }
 
@@ -127,6 +131,11 @@ const CATALOG_FIELDS = [
   'traits',
   'baseOnlyTraits',
   'choiceRules',
+  'access',
+  'rarity',
+  'managed',
+  'evolutions.slug',
+  'evolutions.name',
   'subraces.name',
   'subraces.slug',
   'subraces.group',
@@ -157,6 +166,7 @@ export async function getRaceCatalog(
   return races.map(({ _id, ...race }) => ({
     ...race,
     id: String(_id),
+    evolutions: race.evolutions ?? [],
     images: race.images ?? [],
     traits: race.traits ?? [],
     subraces: race.subraces ?? [],
@@ -198,6 +208,25 @@ async function dropReplacedImages(
 }
 
 /**
+ * O corpo do PUT vira `$set` de caminhos de nível raiz (os outros campos do
+ * documento não são tocados). Um campo mandado como `null` é apagado com
+ * `$unset`: é assim que o admin limpa um campo opcional (acesso, fatos...) sem
+ * deixar valor vazio que quebraria o `enum` do schema.
+ */
+export function toRaceUpdate(data: Partial<IRace>): Partial<IRace> {
+  const $set: Record<string, unknown> = {};
+  const $unset: Record<string, ''> = {};
+  for (const [key, value] of Object.entries(data)) {
+    if (value === null) $unset[key] = '';
+    else $set[key] = value;
+  }
+  return {
+    ...(Object.keys($set).length ? { $set } : {}),
+    ...(Object.keys($unset).length ? { $unset } : {}),
+  } as Partial<IRace>;
+}
+
+/**
  * Salvar uma raça apaga as imagens enviadas que ela deixou de usar. A troca
  * grava um id novo (a URL é `immutable` no cache) e o arquivo velho sai aqui,
  * depois do save, porque cancelar a edição não pode deixar o campo apontando
@@ -207,7 +236,7 @@ export async function updateRace(slug: string, data: Partial<IRace>) {
   const before = await RaceModel.findOne({ slug })
     .select(ART_FIELDS)
     .lean<RaceArt>();
-  const result = await service.update(slug, data);
+  const result = await service.update(slug, toRaceUpdate(data));
   if (result.success) await dropReplacedImages(before, result.data);
   return result;
 }
@@ -262,6 +291,9 @@ function keepCuratedFields(
   };
 }
 
+/** A raça é cadastro dos documentos 2.0 (`managed`): o fórum não a sobrescreve. */
+export class ManagedRaceError extends ForumSheetError {}
+
 /**
  * Importa um tópico de raça do fórum.
  *
@@ -284,6 +316,12 @@ export async function importRaceTopic(
   if (traits === 0 && rules === 0 && data.subraces.length === 0) {
     throw new ForumSheetError(
       'Não encontrei habilidades raciais nesse tópico. Confira se o link é de uma raça.'
+    );
+  }
+
+  if (await RaceModel.exists({ slug: data.slug, managed: true })) {
+    throw new ManagedRaceError(
+      `${data.name} é um cadastro 2.0 (gerenciado); o fórum não pode sobrescrevê-la.`
     );
   }
 

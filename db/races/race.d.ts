@@ -21,9 +21,35 @@ export interface IRaceImage {
 }
 
 /** Uma habilidade racial — "**Super Salto:** Por possuirem pernas...". */
+export interface IRaceTraitMeta {
+  type?: string;
+  usage?: string;
+  action?: string;
+  range?: string;
+  duration?: string;
+  choice?: string;
+  condition?: string;
+  /** Nome da habilidade herdada da raça que esta substitui. */
+  replaces?: string;
+  /** 'pending' = regra ainda não fechada nos documentos 2.0. */
+  status?: 'pending';
+  /** Free-text remark; labeled "Rótulo: valor" pairs go to `extra`. */
+  note?: string;
+  /** Metadata pairs with no typed field (CD, Resistência...), in document order. */
+  extra?: { label: string; value: string }[];
+}
+
+/** Tabela de uma habilidade (ex.: elementos das linhagens dracônicas). */
+export interface IRaceTraitTable {
+  head: string[];
+  rows: string[][];
+}
+
 export interface IRaceTrait {
   name: string;
   description: string;
+  meta?: IRaceTraitMeta;
+  table?: IRaceTraitTable;
   /**
    * Opções de uma habilidade que manda escolher uma entre várias. Ex.:
    * "Chamado da Constelação" do Elfo Estelar, que termina em "escolha uma das
@@ -42,6 +68,26 @@ export interface IRaceTrait {
  * Por isso o texto fica como está, sem tentar calcular o total.
  */
 export interface IRaceProfile {
+  /** Acesso 2.0: convencional, restrito ou exclusivo. */
+  access?: 'convencional' | 'restrito' | 'exclusivo';
+  /** Raridade livre: Comum, Rara, Única, Variável conforme a sub-raça... */
+  rarity?: string;
+  /**
+   * Quem detém o acesso exclusivo ("Lycaris Vontor"). Só vale com
+   * `access: 'exclusivo'`; ausente, a leitura cai no fato "Acesso".
+   */
+  exclusiveOf?: string;
+  /** Subtítulo, ex.: "Os Anões das Grandes Forjas". */
+  epithet?: string;
+  /** Nome histórico, ex.: "Infantaria". */
+  aka?: string;
+  height?: string;
+  maturity?: string;
+  longevity?: string;
+  /** Campos únicos de uma raça (Pigmentação, Adaptação natural...). */
+  facts?: { label: string; value: string }[];
+  /** Só dado: nenhuma validação lê isto. */
+  availability?: { sex?: 'M' | 'F'; note?: string };
   /** "Origens e História" na raça, "História" na sub-raça. */
   history?: string;
   /** "Comportamento Geral". */
@@ -101,6 +147,18 @@ export interface ISubrace extends IRaceProfile {
   image?: IRaceImage;
 }
 
+/** Evolução de uma raça (ex.: Elfo Estelar). Fora do seletor da ficha. */
+export interface IEvolution extends ISubrace {
+  origin?: string;
+}
+
+/** Linhagem dracônica. */
+export interface IRaceLineage {
+  name: string;
+  element: string;
+  color: string;
+}
+
 export interface IRaceData extends IRaceProfile {
   name: string;
   slug: string;
@@ -124,6 +182,10 @@ export interface IRaceData extends IRaceProfile {
    */
   baseOnlyTraits?: IRaceTrait[];
   subraces: ISubrace[];
+  lineages?: IRaceLineage[];
+  evolutions?: IEvolution[];
+  /** true = cadastro dos documentos 2.0; reimport do fórum é proibido. */
+  managed?: boolean;
   /**
    * Regras que o tópico escreve como habilidade mas que, na ficha, são uma
    * ESCOLHA — o personagem não ganha "Herança Híbrida", ganha as duas
@@ -161,8 +223,13 @@ export type IRaceCatalogEntry = Pick<
   | 'baseOnlyTraits'
   | 'choiceRules'
   | 'subraces'
+  | 'access'
+  | 'rarity'
+  | 'managed'
 > & {
   id: string;
+  /** Evolutions as slug + name only; their content stays out of the catalog. */
+  evolutions: { slug: string; name: string }[];
   /** Quem está com a raça única. Derivado do vínculo das fichas. */
   takenBy?: { name: string; slug: string };
 };

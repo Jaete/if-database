@@ -37,7 +37,10 @@ export class ImageUploadError extends Error {
 export async function createImage(
   input: Buffer,
   uploadedBy: string,
-  { maxSide = MAX_SIDE }: { maxSide?: number } = {}
+  {
+    maxSide = MAX_SIDE,
+    quality = WEBP_QUALITY,
+  }: { maxSide?: number; quality?: number } = {}
 ) {
   if (input.length === 0) {
     throw new ImageUploadError('O arquivo está vazio.', 400);
@@ -65,7 +68,7 @@ export async function createImage(
         fit: 'inside',
         withoutEnlargement: true,
       })
-      .webp({ quality: WEBP_QUALITY })
+      .webp({ quality })
       .toBuffer({ resolveWithObject: true }));
   } catch (error) {
     if (error instanceof ImageUploadError) throw error;

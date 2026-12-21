@@ -3,7 +3,11 @@
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { sheetSounds } from '@/lib/sheetSounds';
 import { ATTRIBUTES } from '@/lib/creation';
-import type { IBonusSpec } from '@/lib/raceRules';
+import {
+  RACIAL_ATTRIBUTE_CAP,
+  racialPickBlocked,
+  type IBonusSpec,
+} from '@/lib/raceRules';
 import { ATTRIBUTE_LABELS } from '@/lib/levelUp';
 import CreationViewHandles from '../../handles';
 
@@ -17,8 +21,8 @@ interface IProps {
 
 /**
  * Bônus da raça: o fixo é mostrado, e cada "+N à escolha" aponta um atributo.
- * Os bônus à escolha vão em atributos DIFERENTES (o fixo da sub-raça pode
- * somar ao mesmo atributo).
+ * Os bônus à escolha podem repetir o atributo, desde que o total racial (fixo
+ * + à escolha) nele não passe do teto.
  */
 const RacialPicks = ({ spec, picks, raceName, disabled, onChange }: IProps) => {
   const handles = useCssHandles(CreationViewHandles);
@@ -31,7 +35,7 @@ const RacialPicks = ({ spec, picks, raceName, disabled, onChange }: IProps) => {
           </span>
           <div role="radiogroup" aria-label={`Bônus à escolha ${i + 1}`}>
             {ATTRIBUTES.map((key) => {
-              const takenByOther = picks.some((p, j) => j !== i && p === key);
+              const overCap = racialPickBlocked(spec, picks, i, key);
               return (
                 <button
                   key={key}
@@ -39,8 +43,14 @@ const RacialPicks = ({ spec, picks, raceName, disabled, onChange }: IProps) => {
                   role="radio"
                   className={handles.crPickBtn}
                   aria-checked={picks[i] === key}
-                  disabled={disabled || takenByOther}
-                  title={takenByOther ? 'Já recebe o outro bônus' : undefined}
+                  disabled={disabled || overCap}
+                  title={
+                    !overCap
+                      ? undefined
+                      : spec.managed
+                        ? `O bônus racial passaria de +${RACIAL_ATTRIBUTE_CAP}`
+                        : 'Cada bônus à escolha vai em um atributo diferente'
+                  }
                   onClick={() => {
                     const next = [...picks];
                     next[i] = key;

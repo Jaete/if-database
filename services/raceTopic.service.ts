@@ -64,7 +64,9 @@ const FIELD_ALIASES: {
   { match: (l) => l === 'idiomas', key: 'languages' },
 ];
 
-type TextField = Exclude<keyof IRaceProfile, 'traits' | 'notes'>;
+type TextField = {
+  [K in keyof IRaceProfile]-?: string extends IRaceProfile[K] ? K : never;
+}[keyof IRaceProfile];
 
 /**
  * Rótulos sem negrito que ainda assim são campo. Mestiços escreve

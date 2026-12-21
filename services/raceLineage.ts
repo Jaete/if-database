@@ -232,6 +232,11 @@ export function sanitizeRaceChoice(
     }
   }
 
+  const evolution = shortString(input.evolution, 80);
+  if (evolution && race.evolutions.some((e) => e.slug === evolution)) {
+    out.evolution = evolution;
+  }
+
   const resolved = resolveRaceTraits(race, out, bySlug);
   const options: ICitizenRaceTraitOption[] = [];
   for (const item of Array.isArray(input.traitOptions)

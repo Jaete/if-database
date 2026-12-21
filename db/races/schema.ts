@@ -2,8 +2,10 @@ import { Schema } from 'mongoose';
 import { isImageUrl } from '../../lib/imageUrl';
 import type IRace from './race.d';
 import type {
+  IEvolution,
   IRaceChoiceRule,
   IRaceImage,
+  IRaceLineage,
   IRaceTrait,
   ISubrace,
 } from './race.d';
@@ -32,10 +34,40 @@ const ImageSchema = new Schema<IRaceImage>(
   { _id: false }
 );
 
+const MetaSchema = new Schema(
+  {
+    type: String,
+    usage: String,
+    action: String,
+    range: String,
+    duration: String,
+    choice: String,
+    condition: String,
+    replaces: String,
+    status: { type: String, enum: ['pending'] },
+    note: String,
+    extra: {
+      type: [new Schema({ label: String, value: String }, { _id: false })],
+      default: undefined,
+    },
+  },
+  { _id: false }
+);
+
+const TableSchema = new Schema(
+  {
+    head: { type: [String], default: [] },
+    rows: { type: [[String]], default: [] },
+  },
+  { _id: false }
+);
+
 const TraitOptionSchema = new Schema<IRaceTrait>(
   {
     name: { type: String, required: true },
     description: { type: String, default: '' },
+    meta: { type: MetaSchema, default: undefined },
+    table: { type: TableSchema, default: undefined },
   },
   { _id: false }
 );
@@ -46,6 +78,8 @@ const TraitSchema = new Schema<IRaceTrait>(
   {
     name: { type: String, required: true },
     description: { type: String, default: '' },
+    meta: { type: MetaSchema, default: undefined },
+    table: { type: TableSchema, default: undefined },
     options: { type: [TraitOptionSchema], default: undefined },
   },
   { _id: false }
@@ -53,6 +87,25 @@ const TraitSchema = new Schema<IRaceTrait>(
 
 /** Os campos que raça e sub-raça compartilham (`IRaceProfile`). */
 const profileFields = {
+  access: { type: String, enum: ['convencional', 'restrito', 'exclusivo'] },
+  rarity: String,
+  exclusiveOf: String,
+  epithet: String,
+  aka: String,
+  height: String,
+  maturity: String,
+  longevity: String,
+  facts: {
+    type: [new Schema({ label: String, value: String }, { _id: false })],
+    default: undefined,
+  },
+  availability: {
+    type: new Schema(
+      { sex: { type: String, enum: ['M', 'F'] }, note: String },
+      { _id: false }
+    ),
+    default: undefined,
+  },
   history: String,
   behavior: String,
   physical: String,
@@ -85,6 +138,22 @@ const SubraceSchema = new Schema<ISubrace>(
   { _id: false }
 );
 
+const EvolutionSchema = new Schema<IEvolution>(
+  {
+    name: { type: String, required: true },
+    slug: { type: String, required: true },
+    image: ImageSchema,
+    origin: String,
+    ...profileFields,
+  },
+  { _id: false }
+);
+
+const LineageSchema = new Schema<IRaceLineage>(
+  { name: String, element: String, color: String },
+  { _id: false }
+);
+
 const ChoiceRuleSchema = new Schema<IRaceChoiceRule>(
   {
     kind: {
@@ -109,6 +178,9 @@ const RaceSchema = new Schema<IRace>(
     ...profileFields,
     baseOnlyTraits: { type: [TraitSchema], default: undefined },
     subraces: { type: [SubraceSchema], default: [] },
+    lineages: { type: [LineageSchema], default: undefined },
+    evolutions: { type: [EvolutionSchema], default: undefined },
+    managed: { type: Boolean, default: undefined },
     choiceRules: { type: [ChoiceRuleSchema], default: undefined },
     sourceUrl: { type: String, validate: HTTP_URL },
     importedAt: Date,
