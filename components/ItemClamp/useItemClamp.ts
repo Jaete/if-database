@@ -9,7 +9,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
  * conta quando a largura muda, e o botão só aparece se o texto passa do limite.
  */
 export function useItemClamp(text: string, lines: number) {
-  const ref = useRef<HTMLParagraphElement>(null);
+  const ref = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [overflows, setOverflows] = useState(false);
   const [fullHeight, setFullHeight] = useState(0);

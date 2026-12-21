@@ -3,6 +3,7 @@
 import type { CSSProperties } from 'react';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import { ChevronDownIcon, ChevronUpIcon } from '../Icons';
+import RichText from '../RichText';
 import { useItemClamp } from './useItemClamp';
 import ItemClampHandles from './handles';
 import '@/styles/components/itemClamp.scss';
@@ -21,15 +22,15 @@ const ItemClamp = ({ text, lines, className }: IProps) => {
   const clamped = overflows && !open;
   return (
     <div className={`${handles.itemClamp}${className ? ` ${className}` : ''}`}>
-      <p
+      <div
         ref={ref}
         className={`${handles.itemClampText}${
           clamped ? ` ${applyModifiers(handles.itemClampText, 'clamped')}` : ''
         }`}
         style={{ '--item-clamp-lines': lines, ...style } as CSSProperties}
       >
-        {text}
-      </p>
+        <RichText text={text} />
+      </div>
       {overflows && (
         <button
           type="button"

@@ -1,0 +1,35 @@
+@use '../../styles/globals' as *;
+
+.richText {
+  display: grid;
+  gap: $spacing-2;
+  min-width: 0;
+}
+
+.richTextPara {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.richTextList {
+  display: grid;
+  gap: $spacing-1;
+  margin: 0;
+  padding-left: $spacing-5;
+  list-style: disc;
+
+  &--ordered {
+    list-style: decimal;
+  }
+
+  li {
+    padding-left: $spacing-1;
+    overflow-wrap: anywhere;
+
+    // O marcador segue o acento do tema, como os ◆ do resto do catálogo.
+    &::marker {
+      color: $color-accent;
+    }
+  }
+}

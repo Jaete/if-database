@@ -8,7 +8,6 @@
   margin: 0;
   max-height: calc(1.5em * var(--item-clamp-lines, 4));
   overflow: hidden;
-  white-space: pre-line;
   transition: max-height 0.35s ease;
 
   @media (prefers-reduced-motion: reduce) {

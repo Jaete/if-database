@@ -1,5 +1,6 @@
 'use client';
 
+import { stripBbcode } from '@/lib/bbcodeText';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import {
   customColumnsOf,
@@ -39,7 +40,7 @@ function summary(item: IItemView, category: ICategoryView): string {
     }`;
   }
   const description = hidden('description') ? null : item.description;
-  if (item.kind === 'kit' && description) return description;
+  if (item.kind === 'kit' && description) return stripBbcode(description);
   const parts: string[] = [];
   const stat = statOf(item);
   if (stat?.value && !hidden('damage', 'ac')) {
@@ -48,7 +49,7 @@ function summary(item: IItemView, category: ICategoryView): string {
   if (item.effects.length && !hidden('effects')) {
     parts.push(item.effects.map(effectText).join(' · '));
   }
-  if (!parts.length && description) parts.push(description);
+  if (!parts.length && description) parts.push(stripBbcode(description));
   if (!parts.length) {
     const cells = customColumnsOf(category)
       .map((col) => formatCell(col.def, ownExtra(item.extra, col.key)))
