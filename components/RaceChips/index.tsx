@@ -1,6 +1,7 @@
 'use client';
 
 import type { IAbilityChip } from '@/lib/raceAbilityChips';
+import { ATTR_NAME } from '@/lib/raceView';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import RaceChipsHandles from './handles';
 import '@/styles/components/raceChips.scss';
@@ -26,7 +27,16 @@ const RaceChips = ({ chips, label = 'Incremento de atributo' }: IProps) => {
               : ''
           }`}
         >
-          {chip.label}
+          {chip.kind === 'fixed' && /^[A-ZÇ]{3} [+-]\d+$/.test(chip.label) ? (
+            <>
+              <abbr title={ATTR_NAME[chip.label.slice(0, 3)]}>
+                {chip.label.slice(0, 3)}
+              </abbr>
+              <b>{chip.label.slice(4)}</b>
+            </>
+          ) : (
+            chip.label
+          )}
         </span>
       ))}
     </div>

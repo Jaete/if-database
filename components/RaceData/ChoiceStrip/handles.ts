@@ -7,6 +7,7 @@ const ChoiceStripHandles = [
   'raceStripSub',
   'raceStripActs',
   'raceStripBtn',
+  'raceStripWarn',
 ] as const;
 
 export default ChoiceStripHandles;

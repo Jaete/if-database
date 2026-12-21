@@ -18,6 +18,15 @@
   object-fit: cover;
 }
 
+// Arte 2.0: a placa com o nome fica nos 10% do pé da imagem. A imagem passa
+// 16% do quadro por baixo (a placa nunca entra) e um zoom de 7% tira a moldura
+// das bordas. `!important`: o `next/image` com `fill` fixa a altura inline.
+.raceArt--plate .raceArtImg {
+  height: 116% !important;
+  transform: scale(1.07);
+  transform-origin: var(--race-fx, 50% 35%);
+}
+
 .raceMono {
   position: absolute;
   inset: 0;

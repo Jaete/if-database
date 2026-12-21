@@ -2,7 +2,13 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import type { IRaceChoiceRule, IRaceTrait, ISubrace } from '@/db/races/race.d';
+import type {
+  IEvolution,
+  IRaceChoiceRule,
+  IRaceLineage,
+  IRaceTrait,
+  ISubrace,
+} from '@/db/races/race.d';
 import type { IRaceView, TraitScope } from './types';
 
 /**
@@ -15,12 +21,15 @@ export function useRaceData(initial: IRaceView, initialSub?: string) {
   const router = useRouter();
   const [race, setRace] = useState(initial);
   const [subSlug, setSubSlug] = useState(initialSub);
+  const [evoSlug, setEvoSlug] = useState<string | undefined>();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // Avisos do último import desta sessão: o banco não os guarda.
   const [warnings, setWarnings] = useState<string[]>([]);
 
   const sub = race.subraces.find((s) => s.slug === subSlug) ?? race.subraces[0];
+  const evolutions = race.evolutions ?? [];
+  const evo = evolutions.find((e) => e.slug === evoSlug) ?? evolutions[0];
 
   // Um aviso novo cancela o timer do anterior, e sair da página cancela o
   // último: sem isso o timer atualizaria um componente desmontado.
@@ -49,9 +58,14 @@ export function useRaceData(initial: IRaceView, initialSub?: string) {
     syncUrl(slug);
   };
 
+  /**
+   * `unset` lista campos opcionais da raça a apagar: vão como `null` e a rota
+   * os remove do documento (`$unset`).
+   */
   const save = async (
     patch: Partial<IRaceView>,
-    message = 'Salvo.'
+    message = 'Salvo.',
+    unset: (keyof IRaceView)[] = []
   ): Promise<boolean> => {
     setError(null);
     let res: Response;
@@ -59,7 +73,10 @@ export function useRaceData(initial: IRaceView, initialSub?: string) {
       res = await fetch(`/api/races/${race.slug}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(patch),
+        body: JSON.stringify({
+          ...patch,
+          ...Object.fromEntries(unset.map((key) => [key, null])),
+        }),
       });
     } catch {
       setError('Sem conexão com o servidor. Tente de novo.');
@@ -70,7 +87,11 @@ export function useRaceData(initial: IRaceView, initialSub?: string) {
       setError(body.error ?? 'Não consegui salvar.');
       return false;
     }
-    setRace((prev) => ({ ...prev, ...patch }));
+    setRace((prev) => {
+      const next = { ...prev, ...patch };
+      for (const key of unset) delete next[key];
+      return next;
+    });
     flash(message);
     return true;
   };
@@ -80,7 +101,9 @@ export function useRaceData(initial: IRaceView, initialSub?: string) {
       ? race.traits
       : scope === 'base'
         ? (race.baseOnlyTraits ?? [])
-        : (sub?.traits ?? []);
+        : scope === 'evo'
+          ? (evo?.traits ?? [])
+          : (sub?.traits ?? []);
 
   /** Grava a lista de habilidades de um escopo inteira. */
   const saveTraits = (
@@ -90,6 +113,7 @@ export function useRaceData(initial: IRaceView, initialSub?: string) {
   ) => {
     if (scope === 'race') return save({ traits }, message);
     if (scope === 'base') return save({ baseOnlyTraits: traits }, message);
+    if (scope === 'evo') return saveEvo({ traits }, message);
     return saveSub({ traits }, message);
   };
 
@@ -142,6 +166,60 @@ export function useRaceData(initial: IRaceView, initialSub?: string) {
     return save({ subraces }, 'Ordem salva.');
   };
 
+  const selectEvo = (slug: string) => setEvoSlug(slug);
+
+  /** Grava campos da evolução em foco. */
+  const saveEvo = (patch: Partial<IEvolution>, message?: string) =>
+    save(
+      {
+        evolutions: evolutions.map((e) =>
+          e.slug === evo?.slug ? { ...e, ...patch } : e
+        ),
+      },
+      message
+    );
+
+  /** Troca a evolução por uma versão sem o campo (campo apagado). */
+  const replaceEvo = (next: IEvolution, message?: string) =>
+    save(
+      { evolutions: evolutions.map((e) => (e.slug === next.slug ? next : e)) },
+      message
+    );
+
+  const addEvo = async (created: IEvolution) => {
+    const ok = await save(
+      { evolutions: [...evolutions, created] },
+      'Evolução criada.'
+    );
+    if (ok) setEvoSlug(created.slug);
+    return ok;
+  };
+
+  const removeEvo = async () => {
+    if (!evo) return false;
+    const rest = evolutions.filter((e) => e.slug !== evo.slug);
+    // Sem nenhuma evolução o campo some do documento, como nas raças sem elas.
+    const ok = rest.length
+      ? await save({ evolutions: rest }, 'Evolução excluída.')
+      : await save({}, 'Evolução excluída.', ['evolutions']);
+    if (ok) setEvoSlug(undefined);
+    return ok;
+  };
+
+  const moveEvo = (step: -1 | 1) => {
+    const from = evolutions.findIndex((e) => e.slug === evo?.slug);
+    const to = from + step;
+    if (from < 0 || to < 0 || to >= evolutions.length) return;
+    const next = [...evolutions];
+    [next[from], next[to]] = [next[to], next[from]];
+    return save({ evolutions: next }, 'Ordem salva.');
+  };
+
+  const saveLineages = (lineages: IRaceLineage[], message?: string) =>
+    lineages.length
+      ? save({ lineages }, message)
+      : save({}, message, ['lineages']);
+
   const saveRules = (choiceRules: IRaceChoiceRule[], message?: string) =>
     save({ choiceRules }, message);
 
@@ -183,11 +261,13 @@ export function useRaceData(initial: IRaceView, initialSub?: string) {
   return {
     race,
     sub,
+    evo,
     error,
     setError,
     notice,
     warnings,
     selectSub,
+    selectEvo,
     save,
     saveSub,
     replaceSub,
@@ -197,6 +277,12 @@ export function useRaceData(initial: IRaceView, initialSub?: string) {
     addSub,
     removeSub,
     moveSub,
+    saveEvo,
+    replaceEvo,
+    addEvo,
+    removeEvo,
+    moveEvo,
+    saveLineages,
     reload,
     remove,
   };

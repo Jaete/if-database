@@ -73,3 +73,21 @@
     cursor: default;
   }
 }
+
+.raceStripSub small {
+  @include caption($color-info, $font-weight-semibold, 1, 1px);
+}
+
+.raceStripSub[aria-checked='true'] small {
+  color: inherit;
+}
+
+// Aviso que não bloqueia (ex.: Leprechauns só para personagens masculinos).
+.raceStripWarn {
+  margin: 0;
+  padding: $spacing-2 $spacing-3;
+  border: 1px solid $info-border;
+  border-radius: $radius-md;
+  background: $info-bg;
+  @include main-xs($color-info, $font-weight-regular, 1.5);
+}

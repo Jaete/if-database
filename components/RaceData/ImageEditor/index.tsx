@@ -7,7 +7,7 @@ import type { IRaceImage } from '@/db/races/race.d';
 import { isUploadedImageUrl } from '@/lib/imageUrl';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import { ChevronDownIcon, ChevronUpIcon, TrashIcon } from '../../Icons';
-import RaceArt from '../../RaceArt';
+import RaceArt, { PLATE_FOCUS } from '../../RaceArt';
 import RaceFieldHandles from '../../RaceField/handles';
 import RaceGhostAdd from '../../RaceGhostAdd';
 import RaceIconButton from '../../RaceIconButton';
@@ -21,6 +21,8 @@ interface IProps {
   max?: number;
   /** Nome mostrado nas prévias. */
   name: string;
+  /** Arte 2.0: sem foco gravado, o recorte usa 50% 35% e não o centro. */
+  plate?: boolean;
 }
 
 const CENTER = '50% 50%';
@@ -53,14 +55,14 @@ const parseFocus = (focus: string | undefined) => {
  * topo em paisagem e faixa estreita, e cada recorte corta um pedaço
  * diferente; as três prévias mostram o resultado ao vivo.
  */
-const ImageEditor = ({ items, onChange, max = 8, name }: IProps) => {
+const ImageEditor = ({ items, onChange, max = 8, name, plate }: IProps) => {
   const handles = useCssHandles(ImageEditorHandles);
   const fld = useCssHandles(RaceFieldHandles);
   const [selected, setSelected] = useState(0);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const sel = Math.min(selected, Math.max(items.length - 1, 0));
   const item = items[sel];
-  const focus = item?.focus || CENTER;
+  const focus = item?.focus || (plate ? PLATE_FOCUS : CENTER);
   const [fx, fy] = parseFocus(focus);
   const multi = max > 1;
 
@@ -128,7 +130,11 @@ const ImageEditor = ({ items, onChange, max = 8, name }: IProps) => {
     <figure
       className={`${handles.raceImgPreview} ${applyModifiers(handles.raceImgPreview, kind)}`}
     >
-      <RaceArt image={{ url: item?.url ?? '', focus }} label={name} />
+      <RaceArt
+        image={{ url: item?.url ?? '', focus }}
+        label={name}
+        plate={plate}
+      />
       <b className={handles.raceImgPreviewName}>{name || 'Nome'}</b>
       <figcaption className={handles.raceImgPreviewCap}>{caption}</figcaption>
     </figure>
@@ -151,7 +157,7 @@ const ImageEditor = ({ items, onChange, max = 8, name }: IProps) => {
               aria-pressed={k === sel}
               onClick={() => setSelected(k)}
             >
-              {it.url && <RaceArt image={it} label={name} />}
+              {it.url && <RaceArt image={it} label={name} plate={plate} />}
             </button>
             <label className={handles.raceImgUrl}>
               <span className={fld.raceFldLabel}>

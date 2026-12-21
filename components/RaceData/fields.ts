@@ -75,3 +75,68 @@ export const borrowHue = (index: number) =>
 /** Quantos traços de ficha a sub-raça sobrescreve. */
 export const ownTraitCount = (profile: IRaceProfile) =>
   TRAIT_FIELDS.filter(({ name }) => profile[name]).length;
+
+/** Campos curtos do quadro "Informações gerais" (a raça 2.0 os lê tipados). */
+export const INFO_TEXT_FIELDS = [
+  'rarity',
+  'exclusiveOf',
+  'epithet',
+  'aka',
+  'size',
+  'height',
+  'maturity',
+  'longevity',
+  'speed',
+] as const satisfies readonly (keyof IRaceProfile)[];
+
+/** Traços de ficha e correções da criação que o quadro não mostra tipados. */
+export const INFO_SHEET_FIELDS = EDITOR_TRAIT_FIELDS.filter(
+  ({ name }) => name !== 'size' && name !== 'speed'
+);
+
+export type InfoTextName =
+  | (typeof INFO_TEXT_FIELDS)[number]
+  | (typeof INFO_SHEET_FIELDS)[number]['name'];
+
+/** O formulário de "Informações gerais": tudo em texto, vazio = campo ausente. */
+export interface IInfoForm {
+  access: '' | NonNullable<IRaceProfile['access']>;
+  text: Record<InfoTextName, string>;
+  facts: { label: string; value: string }[];
+  sex: '' | 'M' | 'F';
+  sexNote: string;
+}
+
+/**
+ * Traduz o formulário para o perfil: o que ficou vazio vai em `unset` (campo
+ * apagado, não string vazia: um `access` vazio quebraria o enum do schema).
+ */
+export function splitInfoForm(form: IInfoForm) {
+  const set: Record<string, unknown> = {};
+  const unset: (keyof IRaceProfile)[] = [];
+  const put = (name: keyof IRaceProfile, value: unknown, present: boolean) => {
+    if (present) set[name] = value;
+    else unset.push(name);
+  };
+
+  put('access', form.access, form.access !== '');
+  for (const [name, raw] of Object.entries(form.text)) {
+    const value = raw.trim();
+    // "Exclusivo de" só vale com o acesso exclusivo.
+    const skip = name === 'exclusiveOf' && form.access !== 'exclusivo';
+    put(name as keyof IRaceProfile, value, value !== '' && !skip);
+  }
+  const facts = form.facts
+    .map((f) => ({ label: f.label.trim(), value: f.value.trim() }))
+    .filter((f) => f.label && f.value);
+  put('facts', facts, facts.length > 0);
+  put(
+    'availability',
+    {
+      sex: form.sex,
+      ...(form.sexNote.trim() ? { note: form.sexNote.trim() } : {}),
+    },
+    form.sex !== ''
+  );
+  return { set: set as Partial<IRaceProfile>, unset };
+}

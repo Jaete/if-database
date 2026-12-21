@@ -4,6 +4,7 @@ import { useCssHandles } from '@/hooks/useCssHandles';
 import { PencilIcon } from '../../Icons';
 import RaceIconButton from '../../RaceIconButton';
 import { TRAIT_FIELDS } from '../fields';
+import Info from '../Info';
 import type { IRaceView } from '../types';
 import SheetHandles from './handles';
 
@@ -17,6 +18,9 @@ interface IProps {
 const Sheet = ({ race, canEdit, onEdit }: IProps) => {
   const handles = useCssHandles(SheetHandles);
   const rows = TRAIT_FIELDS.filter(({ name }) => race[name]);
+
+  if (race.managed)
+    return <Info race={race} canEdit={canEdit} onEdit={onEdit} />;
 
   return (
     <aside className={handles.raceSheet} aria-labelledby="race-h-tracos">

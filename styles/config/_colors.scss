@@ -254,3 +254,17 @@ $school-colors: (
   'transmutacao': $school-transmutacao,
   'outra': $school-outra,
 );
+
+// Draconic lineages (races page): swatch of each lineage's reference scale
+// color. Pinned hex, the same in both themes — an ornament, never text.
+$lineage-colors: (
+  'rubra': #a3261c,
+  'azul': #1d6fa8,
+  'verde': #3d7a2e,
+  'branca': #e9e4d6,
+  'prateada': #a9adb5,
+  'negra': #1f1b22,
+  'dourada': #d2a51e,
+  'bronzeada': #8a5a2b,
+  'glacial': #a6d8e6,
+);

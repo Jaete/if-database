@@ -11,6 +11,9 @@ export interface IRaceOption {
   images: IRaceImage[];
   abilityScoreIncrease?: string;
   subraces: { name: string }[];
+  /** Cadastro 2.0: a arte traz a placa com o nome no pé. */
+  managed?: boolean;
+  evolutions?: { name: string }[];
 }
 
 export type RaceFilter = 'all' | 'with' | 'without';

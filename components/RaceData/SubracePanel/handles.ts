@@ -21,6 +21,9 @@ const SubracePanelHandles = [
   'racePanelLore',
   'racePanelFoot',
   'racePanelEmpty',
+  'racePanelEpithet',
+  'racePanelAka',
+  'racePanelTags',
 ] as const;
 
 export default SubracePanelHandles;

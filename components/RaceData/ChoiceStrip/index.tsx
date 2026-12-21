@@ -1,6 +1,7 @@
 'use client';
 
 import type { IRaceChoice } from '@/lib/catalogChoice';
+import { subraceRule } from '@/lib/raceRules';
 import { isMixedRace } from '@/services/raceTraits.service';
 import { sanitizeRaceChoice } from '@/services/raceLineage';
 import { useCssHandles } from '@/hooks/useCssHandles';
@@ -26,10 +27,16 @@ const ChoiceStrip = ({ race, choice, focusedSub, onFocusSub }: IProps) => {
   const entry = choice.catalog.find((r) => r.slug === race.slug);
   const bySlug = new Map(choice.catalog.map((r) => [r.slug, r]));
   const mixed = isMixedRace(race);
+  const required = subraceRule(race).mode === 'required';
   const taken = entry?.takenBy;
   const isCurrent = choice.current?.slug === race.slug;
   const draft = choice.draft;
   const using = draft?.slug === race.slug;
+  const warnSub = race.subraces.find(
+    (s) =>
+      s.availability?.sex &&
+      (using ? draft?.choice.subrace === s.slug : focusedSub === s.slug)
+  );
 
   if (choice.mode === 'origin') {
     const mestico = draft ? bySlug.get(draft.slug) : undefined;
@@ -121,15 +128,17 @@ const ChoiceStrip = ({ race, choice, focusedSub, onFocusSub }: IProps) => {
           role="radiogroup"
           aria-label="Sub-raça"
         >
-          <button
-            type="button"
-            role="radio"
-            aria-checked={using && !draft.choice.subrace}
-            className={handles.raceStripSub}
-            onClick={() => pickSub(undefined)}
-          >
-            Sem sub-raça
-          </button>
+          {!required && (
+            <button
+              type="button"
+              role="radio"
+              aria-checked={using && !draft.choice.subrace}
+              className={handles.raceStripSub}
+              onClick={() => pickSub(undefined)}
+            >
+              Sem sub-raça
+            </button>
+          )}
           {race.subraces.map((s) => (
             <button
               key={s.slug}
@@ -141,9 +150,22 @@ const ChoiceStrip = ({ race, choice, focusedSub, onFocusSub }: IProps) => {
               onClick={() => pickSub(s.slug)}
             >
               {s.name}
+              {s.availability?.sex && (
+                <small>
+                  {' '}
+                  só {s.availability.sex === 'M' ? 'masc.' : 'fem.'}
+                </small>
+              )}
             </button>
           ))}
         </div>
+      )}
+      {!taken && warnSub?.availability && (
+        <p className={handles.raceStripWarn} role="note">
+          {warnSub.name}: só personagens{' '}
+          {warnSub.availability.sex === 'M' ? 'masculinos' : 'femininas'} em
+          criações novas. É um aviso; a escolha não é bloqueada.
+        </p>
       )}
       {!taken && (
         <div className={handles.raceStripActs}>

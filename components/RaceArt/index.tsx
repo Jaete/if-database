@@ -21,7 +21,14 @@ interface IProps {
   hue?: number;
   /** Legenda pequena sob a inicial ("Sem arte"). */
   note?: string;
+  /**
+   * Arte 2.0 (traz a placa com o nome no pé): foco padrão 50% 35%, zoom leve
+   * e imagem estendida abaixo da caixa para a placa nunca aparecer.
+   */
+  plate?: boolean;
 }
+
+export const PLATE_FOCUS = '50% 35%';
 
 /**
  * A arte de uma raça: a imagem real preenchendo o pai, com o ponto de foco no
@@ -34,6 +41,7 @@ const RaceArt = ({
   borrowed,
   hue = 0,
   note,
+  plate,
 }: IProps) => {
   const handles = useCssHandles(RaceArtHandles);
   // Guarda a URL que falhou, e não um booleano: trocar a imagem recomeça sem efeito.
@@ -56,12 +64,19 @@ const RaceArt = ({
     );
   }
 
+  const focus = image.focus || (plate ? PLATE_FOCUS : 'center');
+
   return (
     <span
       className={`${handles.raceArt}${
         borrowed ? ` ${applyModifiers(handles.raceArt, 'borrowed')}` : ''
-      }`}
-      style={{ '--race-hue': `${hue}deg` } as CSSProperties}
+      }${plate ? ` ${applyModifiers(handles.raceArt, 'plate')}` : ''}`}
+      style={
+        {
+          '--race-hue': `${hue}deg`,
+          '--race-fx': focus,
+        } as CSSProperties
+      }
     >
       <Image
         className={handles.raceArtImg}
@@ -72,7 +87,7 @@ const RaceArt = ({
         // As URLs vêm de vários hosts (servimg, 2img, storage do Google) e são
         // cadastradas à mão: o otimizador as exigiria liberadas uma a uma.
         unoptimized
-        style={{ objectPosition: image.focus || 'center' }}
+        style={{ objectPosition: focus }}
         onError={() => setFailed(image.url)}
       />
     </span>

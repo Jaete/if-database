@@ -267,7 +267,7 @@
   display: grid;
   align-content: end;
   max-width: 100%;
-  aspect-ratio: 3 / 4;
+  aspect-ratio: 4 / 3;
   overflow: hidden;
   border: 1px solid with-alpha($color-accent-line, 0.22);
   border-radius: $radius-lg;
@@ -277,12 +277,6 @@
     box-shadow 0.3s ease,
     border-color 0.3s ease,
     transform 0.3s ease;
-
-  @include mobile {
-    aspect-ratio: 3 / 4.6;
-  }
-
-  // Texto e chips sobre arte: escuros nos dois temas.
 
   &--noart {
     border-color: $color-border-strong;
@@ -365,7 +359,7 @@
 
 .racePlateArt {
   position: absolute;
-  inset: -6%;
+  inset: -4%;
   z-index: -2;
   filter: saturate(0.92) brightness(0.92);
   transform: translate(calc(var(--px) * -10px), calc(var(--py) * -10px))

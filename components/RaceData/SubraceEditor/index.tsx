@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import type { IRaceImage, ISubrace } from '@/db/races/race.d';
+import type { IEvolution, IRaceImage } from '@/db/races/race.d';
 import { classSlug } from '@/db/l10n/classes';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import RaceField from '../../RaceField';
@@ -11,14 +11,18 @@ import ImageEditor from '../ImageEditor';
 import SubraceEditorHandles from './handles';
 
 interface IProps {
-  /** `null`: sub-raça nova. */
-  sub: ISubrace | null;
-  /** Os grupos que a raça já usa, para o campo sugerir. */
+  /** `null`: sub-raça (ou evolução) nova. */
+  sub: IEvolution | null;
+  /** Evolução racial: no lugar do grupo, a raça de origem. */
+  evolution?: boolean;
+  /** Arte 2.0 (placa no pé): o foco padrão é 50% 35%. */
+  plate?: boolean;
+  /** Os grupos que a raça já usa (ou as origens, na evolução), para sugerir. */
   groups: string[];
   /** Endereços das outras sub-raças, para o novo não colidir. */
   takenSlugs: string[];
   error: string | null;
-  onSave: (sub: ISubrace) => Promise<boolean>;
+  onSave: (sub: IEvolution) => Promise<boolean>;
   onDelete?: () => void;
   onClose: () => void;
 }
@@ -26,6 +30,8 @@ interface IProps {
 /** Nome, grupo e arte de uma sub-raça; traços e crônica ficam no painel. */
 const SubraceEditor = ({
   sub,
+  evolution,
+  plate,
   groups,
   takenSlugs,
   error,
@@ -36,7 +42,9 @@ const SubraceEditor = ({
   const handles = useCssHandles(SubraceEditorHandles);
   const fld = useCssHandles(RaceFieldHandles);
   const [name, setName] = useState(sub?.name ?? '');
-  const [group, setGroup] = useState(sub?.group ?? '');
+  const [group, setGroup] = useState(
+    (evolution ? sub?.origin : sub?.group) ?? ''
+  );
   const [images, setImages] = useState<IRaceImage[]>(
     sub?.image ? [sub.image] : []
   );
@@ -55,18 +63,19 @@ const SubraceEditor = ({
       for (let n = 2; takenSlugs.includes(slug); n++) slug = `${base}-${n}`;
     }
     const image = images.find((i) => i.url);
-    const next: ISubrace = {
+    const next: IEvolution = {
       ...sub,
       name: trimmed,
       slug,
       traits: sub?.traits ?? [],
     };
     // O PUT substitui a sub-raça inteira: um campo apagado precisa sumir.
-    if (group.trim()) next.group = group.trim();
-    else delete next.group;
+    const key = evolution ? 'origin' : 'group';
+    if (group.trim()) next[key] = group.trim();
+    else delete next[key];
     if (image) {
       next.image =
-        image.focus && image.focus !== '50% 50%'
+        image.focus && (plate || image.focus !== '50% 50%')
           ? { url: image.url, focus: image.focus }
           : { url: image.url };
     } else {
@@ -77,32 +86,57 @@ const SubraceEditor = ({
 
   return (
     <RaceModal
-      title={sub ? 'Nome, grupo e arte' : 'Nova sub-raça'}
+      title={
+        sub
+          ? evolution
+            ? 'Nome, origem e arte'
+            : 'Nome, grupo e arte'
+          : evolution
+            ? 'Nova evolução'
+            : 'Nova sub-raça'
+      }
       wide
       onClose={onClose}
-      error={error ?? (missing ? 'Dê um nome à sub-raça.' : null)}
+      error={
+        error ??
+        (missing
+          ? `Dê um nome à ${evolution ? 'evolução' : 'sub-raça'}.`
+          : null)
+      }
       onSave={save}
       onDelete={onDelete}
-      deleteLabel="Excluir sub-raça"
+      deleteLabel={evolution ? 'Excluir evolução' : 'Excluir sub-raça'}
     >
       <div className={handles.raceSubEdGrid}>
         <RaceField
           label="Nome"
           value={name}
           onChange={setName}
-          placeholder="Ex.: Yokai Lupinos"
+          placeholder={evolution ? 'Ex.: Elfo Estelar' : 'Ex.: Yokai Lupinos'}
           hint={
-            sub ? `Endereço: ?sub=${sub.slug}` : 'O endereço é gerado do nome.'
+            sub
+              ? `Endereço: ${evolution ? '' : '?sub='}${sub.slug}`
+              : 'O endereço é gerado do nome.'
           }
           autoFocus
         />
         <RaceField
-          label="Grupo"
+          label={evolution ? 'Raça de origem' : 'Grupo'}
           value={group}
           onChange={setGroup}
           list="race-group-list"
-          placeholder={groups.length ? 'Escolha ou digite' : 'Sem grupo'}
-          hint="Só quando a raça divide as sub-raças em grupos (como os Yokais). Vazio = sem grupo."
+          placeholder={
+            groups.length
+              ? 'Escolha ou digite'
+              : evolution
+                ? 'Sem origem'
+                : 'Sem grupo'
+          }
+          hint={
+            evolution
+              ? 'A raça ou sub-raça da qual esta evolução parte.'
+              : 'Só quando a raça divide as sub-raças em grupos (como os Yokais). Vazio = sem grupo.'
+          }
         />
         <datalist id="race-group-list">
           {groups.map((g) => (
@@ -120,13 +154,14 @@ const SubraceEditor = ({
           items={images}
           onChange={setImages}
           max={1}
-          name={name || 'Sub-raça'}
+          plate={plate}
+          name={name || (evolution ? 'Evolução' : 'Sub-raça')}
         />
       </fieldset>
       {!sub && (
         <p className={fld.raceFldHint}>
-          Traços, habilidades e crônica são editados no painel depois de criar.
-          Tudo começa herdando da raça.
+          Informações, habilidades e texto são editados no painel depois de
+          criar.{evolution ? '' : ' Tudo começa herdando da raça.'}
         </p>
       )}
     </RaceModal>

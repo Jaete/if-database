@@ -7,12 +7,14 @@ import AdminStripHandles from './handles';
 
 interface IProps {
   sourceUrl?: string;
+  /** Cadastro 2.0: reimportar do fórum é proibido. */
+  managed?: boolean;
   onReimport: () => void;
   onDelete: () => void;
 }
 
 /** A faixa do modo admin: de onde veio a raça, reimportar e excluir. */
-const AdminStrip = ({ sourceUrl, onReimport, onDelete }: IProps) => {
+const AdminStrip = ({ sourceUrl, managed, onReimport, onDelete }: IProps) => {
   const handles = useCssHandles(AdminStripHandles);
 
   return (
@@ -33,7 +35,7 @@ const AdminStrip = ({ sourceUrl, onReimport, onDelete }: IProps) => {
           )}
         </p>
         <div className={handles.raceAdminActs}>
-          {sourceUrl && (
+          {sourceUrl && !managed && (
             <RaceButton small icon={<SyncIcon />} onClick={onReimport}>
               Reimportar do fórum
             </RaceButton>

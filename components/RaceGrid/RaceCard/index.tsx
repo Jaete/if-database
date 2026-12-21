@@ -36,6 +36,16 @@ const RaceCard = ({ race, canEdit, basePath, onFocusRace, choice }: IProps) => {
   const iconBtn = useCssHandles(RaceIconButtonHandles);
   const cover = race.images[0];
   const count = race.subraces.length;
+  const evoCount = race.evolutions?.length ?? 0;
+  const parsed = abilityChips(race.abilityScoreIncrease);
+  // Raça 2.0: o pacote de aptidões é da sub-raça, e o texto da raça não traz chips.
+  const chips =
+    parsed.length === 0 && race.managed && count > 0
+      ? [
+          { label: '+3', kind: 'fixed' as const },
+          { label: '2 da sub-raça · 1 livre', kind: 'free' as const },
+        ]
+      : parsed;
 
   // Parallax da arte: a posição do ponteiro vira duas variáveis CSS. Com
   // movimento reduzido o SCSS anula o deslocamento.
@@ -70,6 +80,7 @@ const RaceCard = ({ race, canEdit, basePath, onFocusRace, choice }: IProps) => {
           image={cover}
           label={race.name}
           alt={cover ? `Arte de ${race.name}` : undefined}
+          plate={race.managed}
           note={canEdit ? 'Sem arte · adicione no editor' : 'Sem arte'}
         />
       </div>
@@ -122,12 +133,18 @@ const RaceCard = ({ race, canEdit, basePath, onFocusRace, choice }: IProps) => {
         <span className={handles.racePlateClasp} aria-hidden="true">
           ◆
         </span>
-        <RaceChips chips={abilityChips(race.abilityScoreIncrease)} />
+        <RaceChips chips={chips} />
         <p className={handles.racePlateSubs}>
           {count > 0 ? (
             <>
               <b>{plural(count, 'sub-raça', 'sub-raças')}:</b>{' '}
               {race.subraces.map((s) => s.name).join(', ')}
+              {evoCount > 0 && (
+                <>
+                  {' · '}
+                  <b>{plural(evoCount, 'evolução', 'evoluções')}</b>
+                </>
+              )}
             </>
           ) : (
             'Sem sub-raças'

@@ -1,0 +1,78 @@
+@use '../../styles/globals' as *;
+
+.raceTags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-1 * 1.5;
+}
+
+.raceTag,
+.raceTagSex {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-1 * 1.5;
+  padding: $spacing-1 $spacing-2;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-full;
+  background: with-alpha($surface, 0.75);
+  white-space: nowrap;
+  @include main-xs($color-text, $font-weight-semibold, 1.15);
+
+  small {
+    @include caption($color-text-muted, $font-weight-semibold, 1, 1px);
+  }
+
+  &--alert {
+    border-color: $warning-border;
+    background: color-mix(in srgb, #{$surface} 78%, #{$warning-bg});
+    color: $color-warning;
+
+    small {
+      color: $color-warning;
+    }
+  }
+}
+
+.raceTagSex {
+  border-color: $info-border;
+  background: transparent;
+  color: $color-info;
+
+  small {
+    color: inherit;
+  }
+}
+
+.raceTagMeter {
+  display: inline-grid;
+  grid-auto-flow: column;
+  align-items: end;
+  gap: 0.125rem;
+
+  i {
+    width: 0.1875rem;
+    border-radius: 1px;
+    background: $color-border-strong;
+
+    &:nth-child(1) {
+      height: 0.3125rem;
+    }
+    &:nth-child(2) {
+      height: 0.4375rem;
+    }
+    &:nth-child(3) {
+      height: 0.5625rem;
+    }
+    &:nth-child(4) {
+      height: 0.6875rem;
+    }
+    &:nth-child(5) {
+      height: 0.8125rem;
+    }
+
+    &[data-on] {
+      background: $color-accent-line;
+    }
+  }
+}

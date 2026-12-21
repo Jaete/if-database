@@ -8,6 +8,8 @@ const LineageHandles = [
   'raceRailTab',
   'raceRailThumb',
   'raceRailText',
+  'raceRailApt',
+  'raceRailSex',
   'raceLineageEmpty',
 ] as const;
 

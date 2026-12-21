@@ -1,0 +1,41 @@
+@use '../../styles/globals' as *;
+
+.raceBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-1 * 1.5;
+  padding: $spacing-1 $spacing-2;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-full;
+  white-space: nowrap;
+  @include caption($color-text-muted, $font-weight-semibold, 1.1, 1px);
+
+  &--own {
+    border-color: with-alpha($color-accent-line, 0.6);
+    background: $accent-overlay-hover;
+    color: $color-accent;
+  }
+
+  &--excl {
+    border-color: $color-accent-fill;
+    background: $color-accent-fill;
+    color: $color-text-on-accent;
+  }
+
+  &--none,
+  &--off {
+    border-style: dashed;
+  }
+
+  &--warn {
+    border-color: $warning-border;
+    background: color-mix(in srgb, #{$surface} 78%, #{$warning-bg});
+    color: $color-warning;
+  }
+
+  &--rep {
+    border-color: $info-border;
+    background: color-mix(in srgb, #{$surface} 80%, #{$info-bg});
+    color: $color-info;
+  }
+}

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useOptionalAuth } from '@/app/context/AuthContext';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import { plural } from '@/lib/plural';
+import { isSubraceTable } from '@/lib/raceView';
 import type { IRaceChoice } from '@/lib/catalogChoice';
 import { PencilIcon } from '../Icons';
 import ConfirmModal from '../ConfirmModal';
@@ -11,13 +12,17 @@ import RaceArt from '../RaceArt';
 import RaceGhostAdd from '../RaceGhostAdd';
 import RaceIconButton from '../RaceIconButton';
 import Abilities from './Abilities';
+import Board from './Board';
 import AdminStrip from './AdminStrip';
 import ChoiceRules from './ChoiceRules';
 import ChoiceStrip from './ChoiceStrip';
 import EditorHost from './EditorHost';
+import Evolutions from './Evolutions';
 import Hero from './Hero';
 import Lineage from './Lineage';
+import LineageTable from './LineageTable';
 import Lore from './Lore';
+import Prose from './Prose';
 import Sheet from './Sheet';
 import TopBar from './TopBar';
 import type { IRaceView } from './types';
@@ -69,12 +74,67 @@ const RaceData = ({
   const abilityCount = race.traits.length + (race.baseOnlyTraits?.length ?? 0);
   const current = race.images[Math.min(imageIndex, race.images.length - 1)];
 
-  const sections = [
-    { id: 'tracos', label: 'Traços' },
-    { id: 'habilidades', label: mixed ? 'Regras' : 'Habilidades' },
-    { id: 'cronica', label: 'Crônica' },
-    ...(hasSubs || canEdit ? [{ id: 'sub-racas', label: 'Sub-raças' }] : []),
-  ];
+  const managed = Boolean(race.managed);
+  const hasBoard = managed && race.subraces.some((s) => s.availability);
+  const hasLineages = managed && (race.lineages?.length ?? 0) > 0;
+  const hasEvolutions =
+    managed && ((race.evolutions?.length ?? 0) > 0 || canEdit);
+  const hasAptTable = race.traits.some(
+    (t) => t.table && isSubraceTable(t.table.head)
+  );
+
+  const sections = managed
+    ? [
+        ...(race.history
+          ? [{ id: 'apresentacao', label: 'Apresentação' }]
+          : []),
+        { id: 'habilidades', label: 'Características' },
+        ...(hasBoard ? [{ id: 'quadro', label: 'Quadro' }] : []),
+        ...(hasLineages ? [{ id: 'linhagens', label: 'Linhagens' }] : []),
+        ...(race.physical ? [{ id: 'anatomia', label: 'Anatomia' }] : []),
+        ...(race.behavior ? [{ id: 'cultura', label: 'Cultura' }] : []),
+        ...(hasSubs || canEdit
+          ? [{ id: 'sub-racas', label: 'Sub-raças' }]
+          : []),
+        ...(hasEvolutions ? [{ id: 'evolucoes', label: 'Evoluções' }] : []),
+      ]
+    : [
+        { id: 'tracos', label: 'Traços' },
+        { id: 'habilidades', label: mixed ? 'Regras' : 'Habilidades' },
+        { id: 'cronica', label: 'Crônica' },
+        ...(hasSubs || canEdit
+          ? [{ id: 'sub-racas', label: 'Sub-raças' }]
+          : []),
+      ];
+
+  const pickSub = (slug: string) => {
+    data.selectSub(slug);
+    document.getElementById('sub-racas')?.scrollIntoView({ block: 'start' });
+  };
+
+  /** Seção de texto corrido (raça 2.0): título, lápis do admin e o texto. */
+  const textSection = (
+    id: string,
+    title: string,
+    text: string | undefined,
+    first = false
+  ) =>
+    text ? (
+      <section id={id} aria-labelledby={`race-h-${id}`}>
+        <div className={handles.raceSecHead}>
+          <h2 id={`race-h-${id}`}>{title}</h2>
+          {canEdit && (
+            <RaceIconButton
+              small
+              label={`Editar ${title}`}
+              icon={<PencilIcon />}
+              onClick={actions.editLore}
+            />
+          )}
+        </div>
+        <Prose text={text} first={first} />
+      </section>
+    ) : null;
 
   return (
     <div className={handles.raceDetail}>
@@ -82,6 +142,7 @@ const RaceData = ({
       {canEdit && (
         <AdminStrip
           sourceUrl={race.sourceUrl}
+          managed={race.managed}
           onReimport={actions.reimport}
           onDelete={actions.deleteRace}
         />
@@ -110,7 +171,11 @@ const RaceData = ({
           </div>
         )}
         <div className={handles.raceBody}>
-          <Sheet race={race} canEdit={canEdit} onEdit={actions.editTraits} />
+          <Sheet
+            race={race}
+            canEdit={canEdit}
+            onEdit={managed ? actions.editInfo : actions.editTraits}
+          />
 
           <div className={handles.raceMain}>
             {canEdit && data.warnings.length > 0 && (
@@ -125,6 +190,9 @@ const RaceData = ({
                 </p>
               </div>
             )}
+
+            {managed &&
+              textSection('apresentacao', 'Apresentação', race.history, true)}
 
             <section id="habilidades" aria-labelledby="race-h-hab">
               {mixed ? (
@@ -143,12 +211,19 @@ const RaceData = ({
               ) : (
                 <>
                   <div className={handles.raceSecHead}>
-                    <h2 id="race-h-hab">Habilidades raciais</h2>
+                    <h2 id="race-h-hab">
+                      {managed
+                        ? 'Características compartilhadas'
+                        : 'Habilidades raciais'}
+                    </h2>
                     <small>
                       {plural(abilityCount, 'habilidade', 'habilidades')}
+                      {managed &&
+                        hasSubs &&
+                        ' · herdadas por todas as sub-raças'}
                     </small>
                   </div>
-                  {((race.notes?.length ?? 0) > 0 || canEdit) && (
+                  {!managed && ((race.notes?.length ?? 0) > 0 || canEdit) && (
                     <div className={handles.raceNotes}>
                       {(race.notes ?? []).map((n) => (
                         <p key={n}>{n}</p>
@@ -172,16 +247,20 @@ const RaceData = ({
                       )}
                     </div>
                   )}
-                  {hasSubs && (
+                  {hasSubs && (!managed || hasAptTable) && (
                     <div className={handles.raceTier}>
-                      Comum a todas as sub-raças · soma-se às da sub-raça
-                      escolhida
+                      {managed
+                        ? 'Aptidões Raciais é um pacote só, definido pela sub-raça'
+                        : 'Comum a todas as sub-raças · soma-se às da sub-raça escolhida'}
                     </div>
                   )}
                   <Abilities
                     traits={race.traits}
                     scope="race"
                     actions={actions}
+                    race={race}
+                    currentSub={sub?.slug}
+                    onSelectSub={pickSub}
                   />
                   {((race.baseOnlyTraits?.length ?? 0) > 0 ||
                     (canEdit && hasSubs)) && (
@@ -214,20 +293,75 @@ const RaceData = ({
               )}
             </section>
 
-            <section id="cronica" aria-labelledby="race-h-cron">
-              <div className={handles.raceSecHead}>
-                <h2 id="race-h-cron">Crônica</h2>
-                {canEdit && (
-                  <RaceIconButton
-                    small
-                    label="Editar crônica"
-                    icon={<PencilIcon />}
-                    onClick={actions.editLore}
-                  />
+            {managed ? (
+              <>
+                {hasBoard && (
+                  <section id="quadro" aria-labelledby="race-h-quadro">
+                    <div className={handles.raceSecHead}>
+                      <h2 id="race-h-quadro">Quadro das sub-raças</h2>
+                      <small>
+                        altura, longevidade, deslocamento e quem pode escolher
+                      </small>
+                    </div>
+                    <Board
+                      race={race}
+                      currentSub={sub?.slug}
+                      onSelectSub={pickSub}
+                    />
+                  </section>
                 )}
-              </div>
-              <Lore race={race} />
-            </section>
+                {hasLineages && (
+                  <section id="linhagens" aria-labelledby="race-h-linhagens">
+                    <div className={handles.raceSecHead}>
+                      <h2 id="race-h-linhagens">Linhagens dracônicas</h2>
+                      <small>
+                        {race.lineages?.length} · escolha separada da sub-raça
+                      </small>
+                      {canEdit && (
+                        <RaceIconButton
+                          small
+                          label="Editar linhagens"
+                          icon={<PencilIcon />}
+                          onClick={actions.editLineages}
+                        />
+                      )}
+                    </div>
+                    {(race.notes?.length ?? 0) > 1 && (
+                      <p className={handles.raceLineNote}>{race.notes?.[1]}</p>
+                    )}
+                    <LineageTable lineages={race.lineages ?? []} />
+                    {race.notes?.slice(2).map((n) => (
+                      <p key={n} className={handles.raceLineNote}>
+                        {n}
+                      </p>
+                    ))}
+                  </section>
+                )}
+                {textSection(
+                  'anatomia',
+                  race.slug === 'draconatos'
+                    ? 'Anatomia dracônica'
+                    : 'Características físicas',
+                  race.physical
+                )}
+                {textSection('cultura', 'Cultura e costumes', race.behavior)}
+              </>
+            ) : (
+              <section id="cronica" aria-labelledby="race-h-cron">
+                <div className={handles.raceSecHead}>
+                  <h2 id="race-h-cron">Crônica</h2>
+                  {canEdit && (
+                    <RaceIconButton
+                      small
+                      label="Editar crônica"
+                      icon={<PencilIcon />}
+                      onClick={actions.editLore}
+                    />
+                  )}
+                </div>
+                <Lore race={race} />
+              </section>
+            )}
           </div>
         </div>
       </div>
@@ -237,6 +371,15 @@ const RaceData = ({
           race={race}
           selectedSlug={sub?.slug}
           onSelect={data.selectSub}
+          actions={actions}
+        />
+      )}
+
+      {hasEvolutions && (
+        <Evolutions
+          race={race}
+          current={data.evo?.slug}
+          onSelect={data.selectEvo}
           actions={actions}
         />
       )}

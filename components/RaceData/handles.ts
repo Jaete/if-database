@@ -15,6 +15,7 @@ const RaceDataHandles = [
   'raceBaseOnlyHead',
   'racePillBase',
   'raceToast',
+  'raceLineNote',
 ] as const;
 
 export default RaceDataHandles;

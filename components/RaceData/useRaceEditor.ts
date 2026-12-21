@@ -7,6 +7,12 @@ import type { useRaceData } from './useRaceData';
 
 export type Editing =
   | { kind: 'identity' }
+  | { kind: 'info' }
+  | { kind: 'subInfo' }
+  | { kind: 'evoInfo' }
+  | { kind: 'lineages' }
+  | { kind: 'evo'; isNew: boolean }
+  | { kind: 'evoLore' }
   | { kind: 'traits' }
   | { kind: 'lore' }
   | { kind: 'notes' }
@@ -56,6 +62,16 @@ export function useRaceEditor(
   const actions: IRaceActions = {
     canEdit,
     editIdentity: () => open({ kind: 'identity' }),
+    editInfo: () => open({ kind: 'info' }),
+    editSubInfo: () => open({ kind: 'subInfo' }),
+    editEvoInfo: () => open({ kind: 'evoInfo' }),
+    editLineages: () => open({ kind: 'lineages' }),
+    addEvo: () => open({ kind: 'evo', isNew: true }),
+    editEvoIdentity: () => open({ kind: 'evo', isNew: false }),
+    editEvoLore: () => open({ kind: 'evoLore' }),
+    moveEvo: (step) => {
+      data.moveEvo(step);
+    },
     editTraits: () => open({ kind: 'traits' }),
     editLore: () => open({ kind: 'lore' }),
     editNotes: () => open({ kind: 'notes' }),

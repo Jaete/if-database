@@ -1,0 +1,287 @@
+@use '../../styles/globals' as *;
+
+// A tabela única das páginas de raça: moldura com o raio do tema, cabeçalho
+// em superfície elevada com fio forte, só separadores horizontais, hover leve
+// e a linha atual destacada. No celular empilha (sem rolagem lateral).
+
+.raceTableWrap {
+  overflow: hidden;
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+  background: with-alpha($surface, 0.9);
+}
+
+.raceTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  @include main-sm($color-text, $font-weight-regular, 1.45);
+
+  thead th {
+    padding: $spacing-2 + $spacing-1 * 0.5 $spacing-4;
+    border-bottom: 1px solid $color-border-strong;
+    background: $surface-raised;
+    text-align: left;
+    text-transform: uppercase;
+    vertical-align: bottom;
+    @include main-xs($color-text-muted, $font-weight-semibold, 1.3, 0.08em);
+  }
+
+  tbody th,
+  td,
+  tfoot th {
+    height: $spacing-12;
+    padding: $spacing-3 $spacing-4;
+    border-top: 1px solid $color-border;
+    text-align: left;
+    vertical-align: middle;
+    text-wrap: pretty;
+  }
+
+  tbody tr:first-child > * {
+    border-top: 0;
+  }
+
+  tbody th {
+    @include cinzel-sm($color-text, $font-weight-bold, 1.3, 0.03em);
+  }
+
+  .raceTableNum {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  thead th.raceTableNum:first-child {
+    text-align: left;
+  }
+
+  tbody th.raceTableNum,
+  tfoot th.raceTableNum {
+    text-align: left;
+    @include mono-sm($color-text, $font-weight-bold, 1.3);
+  }
+
+  td.raceTableNum {
+    @include mono-sm($color-accent, $font-weight-bold, 1.3, 0, right);
+  }
+
+  tfoot th,
+  tfoot td {
+    border-top: 1px solid $color-border-strong;
+    background: $surface-raised;
+  }
+
+  tfoot th {
+    text-transform: uppercase;
+    @include main-xs($color-text-muted, $font-weight-semibold, 1.3, 0.08em);
+  }
+
+  tbody tr:hover > * {
+    background-image: linear-gradient($accent-overlay, $accent-overlay);
+  }
+
+  .raceTableRow--cur > * {
+    background-color: $surface-raised;
+  }
+
+  // Comparação campo a campo: o herdado recua, o que muda ganha cor.
+  .raceTableRow--inh > * {
+    background-color: $color-sunk;
+    color: $color-text-muted;
+  }
+
+  .raceTableRow--mod th,
+  .raceTableRow--excl th {
+    color: $color-accent;
+  }
+
+  .raceTableRow--none td {
+    color: $color-text-muted;
+  }
+}
+
+.raceTableCaption {
+  padding: $spacing-3 $spacing-4;
+  border-bottom: 1px solid $color-border;
+  caption-side: top;
+  text-align: left;
+  text-wrap: pretty;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.5);
+}
+
+.raceTableCaption > div {
+  display: inline-flex;
+  vertical-align: middle;
+}
+
+// Colunas que só existem em um tamanho de tela.
+.raceTablePhone {
+  display: none;
+}
+
+@include mobile {
+  .raceTablePhone {
+    display: grid;
+  }
+
+  .raceTableDesk {
+    display: none !important;
+  }
+}
+
+.raceTableCurTag {
+  display: inline-block;
+  margin-left: $spacing-2;
+  vertical-align: 0.15em;
+  @include caption($color-accent, $font-weight-semibold, 1.2, 0.08em);
+}
+
+// A linha inteira leva à sub-raça: o link estica sobre ela e o foco aparece
+// na linha.
+.raceTableRow:has(.raceTableLink) {
+  position: relative;
+  cursor: pointer;
+}
+
+.raceTableLink {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: with-alpha($color-accent-line, 0.55);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  cursor: pointer;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  .raceTableRow:hover & {
+    color: $color-accent;
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+}
+
+.raceTableRow:has(.raceTableLink:focus-visible) {
+  outline: 2px solid $color-focus;
+  outline-offset: -2px;
+}
+
+@include mobile {
+  .raceTableWrap--stack {
+    .raceTable,
+    tbody,
+    tfoot,
+    tr,
+    tbody th,
+    td,
+    tfoot th,
+    caption {
+      display: block;
+    }
+
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+    }
+
+    tbody tr,
+    tfoot tr {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: $spacing-3 $spacing-4;
+      padding: $spacing-4 $spacing-3;
+      border-top: 1px solid $color-border;
+    }
+
+    tbody tr:first-child {
+      border-top: 0;
+    }
+
+    // Empilhado, o fundo é da linha inteira (não de cada célula).
+    tbody tr > *,
+    tbody tr:hover > * {
+      background: transparent;
+    }
+
+    tbody tr:hover {
+      background-image: linear-gradient($accent-overlay, $accent-overlay);
+    }
+
+    .raceTableRow--cur {
+      background-color: $surface-raised;
+    }
+
+    .raceTableRow--inh {
+      background-color: $color-sunk;
+    }
+
+    tbody tr > *,
+    tfoot tr > * {
+      height: auto;
+      padding: 0;
+      border-top: 0;
+    }
+
+    tbody th,
+    tfoot th,
+    td:last-child:nth-child(even),
+    .raceTableChipCell {
+      grid-column: 1 / -1;
+    }
+
+    td {
+      display: grid;
+      align-content: start;
+      justify-items: start;
+      gap: $spacing-1;
+      text-align: left;
+
+      &::before {
+        content: attr(data-label);
+        text-transform: uppercase;
+        @include main-xs($color-text-muted, $font-weight-semibold, 1.3, 0.08em);
+      }
+    }
+
+    td.raceTableNum {
+      text-align: left;
+    }
+
+    td.raceTableChipCell {
+      display: block;
+
+      &::before {
+        content: none;
+      }
+    }
+
+    // Nome + chips: cabem numa linha, sem rótulo.
+    tbody tr:has(> .raceTableChipCell:last-child) {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+
+      > * {
+        grid-column: auto;
+      }
+
+      .raceTableCurTag {
+        display: block;
+        margin: $spacing-1 0 0;
+      }
+    }
+  }
+}

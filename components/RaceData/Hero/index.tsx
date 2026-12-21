@@ -29,7 +29,9 @@ interface IProps {
 const Hero = ({ race, imageIndex, onPickImage, actions }: IProps) => {
   const { canEdit } = actions;
   const handles = useCssHandles(HeroHandles);
-  const images = race.images;
+  const managed = Boolean(race.managed);
+  // Raça 2.0: uma arte por registro, sem galeria.
+  const images = managed ? race.images.slice(0, 1) : race.images;
   const current = images[Math.min(imageIndex, Math.max(images.length - 1, 0))];
   const mixed = (race.choiceRules?.length ?? 0) > 0;
   const chips = abilityChips(race.abilityScoreIncrease);
@@ -67,7 +69,7 @@ const Hero = ({ race, imageIndex, onPickImage, actions }: IProps) => {
     <header
       className={`${handles.raceHero}${
         images.length ? '' : ` ${applyModifiers(handles.raceHero, 'noart')}`
-      }`}
+      }${managed ? ` ${applyModifiers(handles.raceHero, 'managed')}` : ''}`}
     >
       <div className={handles.raceHeroArt}>
         {/* A chave refaz o nó ao trocar de arte: o fade vem do CSS. */}
@@ -76,6 +78,7 @@ const Hero = ({ race, imageIndex, onPickImage, actions }: IProps) => {
           image={current}
           label={race.name}
           alt={current ? `Arte de ${race.name}` : undefined}
+          plate={managed}
         />
       </div>
       <div className={handles.raceHeroScrim} />
@@ -113,11 +116,17 @@ const Hero = ({ race, imageIndex, onPickImage, actions }: IProps) => {
           </span>
           <dl className={handles.raceHeroVitals}>
             <div>
-              <dt>Incremento</dt>
+              <dt>{managed ? 'Aptidões' : 'Incremento'}</dt>
               <dd>
                 {vital(
                   chips.length > 0 ? (
                     <RaceChips chips={chips} />
+                  ) : managed &&
+                    race.abilityBonusOverride?.trim() === 'NENHUM' ? (
+                    <>
+                      +3
+                      <small>2 fixos da sub-raça e 1 livre</small>
+                    </>
                   ) : mixed ? (
                     <RaceChips
                       chips={[{ label: 'Das raças de origem', kind: 'free' }]}
@@ -130,20 +139,22 @@ const Hero = ({ race, imageIndex, onPickImage, actions }: IProps) => {
                 )}
               </dd>
             </div>
-            <div>
-              <dt>{mixed ? 'Regras de escolha' : 'Habilidades'}</dt>
-              <dd>
-                {vital(
-                  // +1: a regra "Raças de origem" é fixa (vem da ficha) e não
-                  // está em `choiceRules`, mas a página a mostra primeiro.
-                  mixed ? 1 + (race.choiceRules?.length ?? 0) : abilityCount,
-                  mixed
-                    ? 'Calculado das regras de escolha da raça'
-                    : 'Calculado das habilidades da raça, comuns e só da raça base',
-                  () => goTo('habilidades')
-                )}
-              </dd>
-            </div>
+            {!managed && (
+              <div>
+                <dt>{mixed ? 'Regras de escolha' : 'Habilidades'}</dt>
+                <dd>
+                  {vital(
+                    // +1: a regra "Raças de origem" é fixa (vem da ficha) e não
+                    // está em `choiceRules`, mas a página a mostra primeiro.
+                    mixed ? 1 + (race.choiceRules?.length ?? 0) : abilityCount,
+                    mixed
+                      ? 'Calculado das regras de escolha da raça'
+                      : 'Calculado das habilidades da raça, comuns e só da raça base',
+                    () => goTo('habilidades')
+                  )}
+                </dd>
+              </div>
+            )}
             <div>
               <dt>Sub-raças</dt>
               <dd>
@@ -157,6 +168,38 @@ const Hero = ({ race, imageIndex, onPickImage, actions }: IProps) => {
                 )}
               </dd>
             </div>
+            {managed && (
+              <div>
+                {race.evolutions?.length ? (
+                  <>
+                    <dt>Evoluções</dt>
+                    <dd>
+                      {vital(
+                        race.evolutions.length,
+                        'Calculado da lista de evoluções',
+                        () => goTo('evolucoes')
+                      )}
+                    </dd>
+                  </>
+                ) : race.lineages?.length ? (
+                  <>
+                    <dt>Linhagens</dt>
+                    <dd>
+                      {vital(
+                        race.lineages.length,
+                        'Calculado da tabela de linhagens',
+                        () => goTo('linhagens')
+                      )}
+                    </dd>
+                  </>
+                ) : (
+                  <>
+                    <dt>Tamanho</dt>
+                    <dd>{race.size ?? '—'}</dd>
+                  </>
+                )}
+              </div>
+            )}
           </dl>
           {(lead || canEdit) && (
             <div className={handles.raceHeroLeadRow}>

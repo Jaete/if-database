@@ -4,16 +4,24 @@ import type { IRaceActions } from '../types';
 import type { Editing } from '../useRaceEditor';
 import type { useRaceData } from '../useRaceData';
 import IdentityEditor from '../IdentityEditor';
+import InfoEditor from '../InfoEditor';
+import LineageEditor from '../LineageEditor';
 import ReimportModal from '../ReimportModal';
 import RuleEditor from '../RuleEditor';
 import SummaryEditor from '../SummaryEditor';
 import SubraceEditor from '../SubraceEditor';
 import TextEditor from '../TextEditor';
 import TraitEditor from '../TraitEditor';
-import { EDITOR_TRAIT_FIELDS, LORE_FIELDS, paragraphs } from '../fields';
+import {
+  EDITOR_TRAIT_FIELDS,
+  LORE_FIELDS,
+  paragraphs,
+  splitInfoForm,
+  type IInfoForm,
+} from '../fields';
 import { plural } from '@/lib/plural';
 import type { IRemoval } from '../useRaceEditor';
-import type { TraitScope } from '../types';
+import type { IRaceView, TraitScope } from '../types';
 
 interface IProps {
   editing: Editing | null;
@@ -29,6 +37,7 @@ const WHERE: Record<TraitScope, (sub?: string) => string> = {
   race: () => 'comum a todas as sub-raças',
   base: () => 'só da raça base',
   sub: (sub) => `de ${sub ?? 'sub-raça'}`,
+  evo: (evo) => `de ${evo ?? 'evolução'}`,
 };
 
 /** Abre o editor certo para o que `useRaceEditor` marcou como em edição. */
@@ -40,7 +49,7 @@ const EditorHost = ({
   onAskRemoval: setRemoving,
   onImagesSaved,
 }: IProps) => {
-  const { race, sub } = data;
+  const { race, sub, evo } = data;
   const toValues = (source: object, names: readonly string[]) =>
     Object.fromEntries(
       names.map((n) => [
@@ -69,6 +78,38 @@ const EditorHost = ({
     return data.replaceSub(next as unknown as typeof sub, message);
   };
 
+  const saveEvoText = (
+    names: readonly string[],
+    values: Record<string, string>,
+    message: string
+  ) => {
+    if (!evo) return Promise.resolve(false);
+    const next = { ...evo } as Record<string, unknown>;
+    for (const n of names) {
+      if (values[n]) next[n] = values[n];
+      else delete next[n];
+    }
+    return data.replaceEvo(next as unknown as typeof evo, message);
+  };
+
+  /** "Informações gerais" da raça: o que esvaziou sai do documento (`$unset`). */
+  const saveRaceInfo = (form: IInfoForm) => {
+    const { set, unset } = splitInfoForm(form);
+    return data.save(
+      set as Partial<IRaceView>,
+      'Informações gerais salvas.',
+      unset as (keyof IRaceView)[]
+    );
+  };
+
+  /** Igual, para a sub-raça ou a evolução (o PUT troca o item inteiro). */
+  const applyInfo = <T extends object>(target: T, form: IInfoForm): T => {
+    const { set, unset } = splitInfoForm(form);
+    const next = { ...target, ...set } as Record<string, unknown>;
+    for (const key of unset) delete next[key];
+    return next as T;
+  };
+
   const traitNames = EDITOR_TRAIT_FIELDS.map((f) => f.name);
   const loreNames = LORE_FIELDS.map((f) => f.name);
 
@@ -84,6 +125,55 @@ const EditorHost = ({
             onImagesSaved();
             return data.save(patch, 'Identidade e arte salvas.');
           }}
+        />
+      );
+    case 'info':
+      return (
+        <InfoEditor
+          title={`Informações gerais · ${race.name}`}
+          profile={race}
+          error={data.error}
+          onClose={close}
+          onSave={saveRaceInfo}
+        />
+      );
+    case 'subInfo':
+      if (!sub) return null;
+      return (
+        <InfoEditor
+          title={`Informações gerais · ${sub.name}`}
+          profile={sub}
+          inheritFrom={race}
+          error={data.error}
+          onClose={close}
+          onSave={(form) =>
+            data.replaceSub(applyInfo(sub, form), 'Informações salvas.')
+          }
+        />
+      );
+    case 'evoInfo':
+      if (!evo) return null;
+      return (
+        <InfoEditor
+          title={`Informações gerais · ${evo.name}`}
+          profile={evo}
+          inheritFrom={race}
+          error={data.error}
+          onClose={close}
+          onSave={(form) =>
+            data.replaceEvo(applyInfo(evo, form), 'Informações salvas.')
+          }
+        />
+      );
+    case 'lineages':
+      return (
+        <LineageEditor
+          lineages={race.lineages ?? []}
+          error={data.error}
+          onClose={close}
+          onSave={(lineages) =>
+            data.saveLineages(lineages, 'Linhagens salvas.')
+          }
         />
       );
     case 'summary':
@@ -158,7 +248,9 @@ const EditorHost = ({
       return (
         <TraitEditor
           trait={index === null ? null : (list[index] ?? null)}
-          where={WHERE[editing.scope](sub?.name)}
+          where={WHERE[editing.scope](
+            editing.scope === 'evo' ? evo?.name : sub?.name
+          )}
           error={data.error}
           onClose={close}
           onSave={(trait) =>
@@ -218,6 +310,7 @@ const EditorHost = ({
               race.subraces.map((s) => s.group).filter((g): g is string => !!g)
             ),
           ]}
+          plate={race.managed}
           takenSlugs={race.subraces.map((s) => s.slug)}
           error={data.error}
           onClose={close}
@@ -242,6 +335,56 @@ const EditorHost = ({
         />
       );
     }
+    case 'evo': {
+      const target = editing.isNew ? null : (evo ?? null);
+      const evolutions = race.evolutions ?? [];
+      return (
+        <SubraceEditor
+          sub={target}
+          evolution
+          plate={race.managed}
+          groups={[race.name, ...race.subraces.map((s) => s.name)]}
+          takenSlugs={evolutions.map((e) => e.slug)}
+          error={data.error}
+          onClose={close}
+          onSave={(next) =>
+            target
+              ? data.replaceEvo(next, 'Evolução salva.')
+              : data.addEvo(next)
+          }
+          onDelete={
+            target
+              ? () => {
+                  close();
+                  setRemoving({
+                    title: 'Excluir evolução',
+                    message: `Excluir ${target.name} e ${plural(target.traits.length, 'habilidade', 'habilidades')} dela? Não dá para desfazer.`,
+                    confirmLabel: 'Excluir evolução',
+                    confirm: () => data.removeEvo(),
+                  });
+                }
+              : undefined
+          }
+        />
+      );
+    }
+    case 'evoLore':
+      if (!evo) return null;
+      return (
+        <TextEditor
+          title={`Texto de ${evo.name}`}
+          lead="O texto da evolução não herda: vazio só esconde o bloco."
+          fields={LORE_FIELDS.map((f) => ({
+            ...f,
+            rows: 6,
+            hint: 'Uma linha em branco separa os parágrafos.',
+          }))}
+          values={toValues(evo, loreNames)}
+          error={data.error}
+          onClose={close}
+          onSave={(values) => saveEvoText(loreNames, values, 'Texto salvo.')}
+        />
+      );
     case 'subTraits':
       if (!sub) return null;
       return (

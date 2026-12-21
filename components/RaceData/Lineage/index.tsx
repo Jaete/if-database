@@ -2,9 +2,11 @@
 
 import type { KeyboardEvent, ReactNode } from 'react';
 import { plural } from '@/lib/plural';
-import { useCssHandles } from '@/hooks/useCssHandles';
+import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
+import { overrideChips } from '@/lib/raceView';
 import RaceArt from '../../RaceArt';
 import RaceGhostAdd from '../../RaceGhostAdd';
+import RacePanel from '../RacePanel';
 import SubracePanel from '../SubracePanel';
 import { borrowHue, ownTraitCount } from '../fields';
 import type { IRaceActions, IRaceView } from '../types';
@@ -24,6 +26,7 @@ const Lineage = ({ race, selectedSlug, onSelect, actions }: IProps) => {
   const handles = useCssHandles(LineageHandles);
   const root = useCssHandles(RaceDataHandles);
   const subs = race.subraces;
+  const managed = Boolean(race.managed);
   const selected = subs.find((s) => s.slug === selectedSlug) ?? subs[0];
   const groups = [...new Set(subs.map((s) => s.group ?? ''))];
   const grouped = groups.length > 1 || Boolean(groups[0]);
@@ -56,7 +59,9 @@ const Lineage = ({ race, selectedSlug, onSelect, actions }: IProps) => {
           <h2 id="race-h-subs">Sub-raças</h2>
           <small>
             {subs.length > 0
-              ? `${plural(subs.length, 'sub-raça', 'sub-raças')} · cada uma herda os traços da raça e muda parte deles`
+              ? managed
+                ? `${plural(subs.length, 'sub-raça', 'sub-raças')} · cada uma herda as características de ${race.name} e define o próprio pacote de aptidões`
+                : `${plural(subs.length, 'sub-raça', 'sub-raças')} · cada uma herda os traços da raça e muda parte deles`
               : 'nenhuma ainda'}
           </small>
         </div>
@@ -90,31 +95,65 @@ const Lineage = ({ race, selectedSlug, onSelect, actions }: IProps) => {
                           onClick={() => onSelect(s.slug)}
                           onKeyDown={(e) => onKey(e, index)}
                         >
-                          <span className={handles.raceRailThumb}>
+                          <span
+                            className={`${handles.raceRailThumb}${
+                              managed
+                                ? ` ${applyModifiers(handles.raceRailThumb, 'wide')}`
+                                : ''
+                            }`}
+                          >
                             <RaceArt
                               image={s.image ?? race.images[0]}
                               label={s.name}
                               borrowed={!s.image && Boolean(race.images[0])}
                               hue={borrowHue(index)}
+                              plate={managed && Boolean(s.image)}
                             />
                           </span>
                           <span className={handles.raceRailText}>
                             <b>{s.name}</b>
-                            <small>
-                              {plural(
-                                s.traits.length,
-                                'habilidade',
-                                'habilidades'
-                              )}
-                              {' · '}
-                              {ownTraitCount(s) > 0
-                                ? plural(
-                                    ownTraitCount(s),
-                                    'traço próprio',
-                                    'traços próprios'
-                                  )
-                                : 'herda os traços'}
-                            </small>
+                            {managed ? (
+                              <>
+                                {overrideChips(s.abilityBonusOverride).length >
+                                  0 && (
+                                  <span className={handles.raceRailApt}>
+                                    {overrideChips(s.abilityBonusOverride)
+                                      .map((c) =>
+                                        c.code
+                                          ? `${c.value} ${c.code}`
+                                          : c.value
+                                      )
+                                      .join(' ')}
+                                  </span>
+                                )}
+                                {s.availability?.sex ? (
+                                  <span className={handles.raceRailSex}>
+                                    Só{' '}
+                                    {s.availability.sex === 'M'
+                                      ? 'masculinos'
+                                      : 'femininas'}
+                                  </span>
+                                ) : (
+                                  <small>{s.rarity ?? s.epithet}</small>
+                                )}
+                              </>
+                            ) : (
+                              <small>
+                                {plural(
+                                  s.traits.length,
+                                  'habilidade',
+                                  'habilidades'
+                                )}
+                                {' · '}
+                                {ownTraitCount(s) > 0
+                                  ? plural(
+                                      ownTraitCount(s),
+                                      'traço próprio',
+                                      'traços próprios'
+                                    )
+                                  : 'herda os traços'}
+                              </small>
+                            )}
                           </span>
                         </button>
                       )
@@ -126,12 +165,21 @@ const Lineage = ({ race, selectedSlug, onSelect, actions }: IProps) => {
                 <RaceGhostAdd label="Sub-raça" onClick={actions.addSub} />
               )}
             </div>
-            <SubracePanel
-              race={race}
-              sub={selected}
-              onSelect={onSelect}
-              actions={actions}
-            />
+            {managed ? (
+              <RacePanel
+                race={race}
+                sub={selected}
+                onSelect={onSelect}
+                actions={actions}
+              />
+            ) : (
+              <SubracePanel
+                race={race}
+                sub={selected}
+                onSelect={onSelect}
+                actions={actions}
+              />
+            )}
           </div>
         ) : (
           <div className={handles.raceLineageEmpty}>

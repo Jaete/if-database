@@ -39,7 +39,7 @@ const IdentityEditor = ({ race, error, onSave, onClose }: IProps) => {
       images: images
         .filter((image) => image.url)
         .map((image) =>
-          image.focus && image.focus !== '50% 50%'
+          image.focus && (race.managed || image.focus !== '50% 50%')
             ? { url: image.url, focus: image.focus }
             : { url: image.url }
         ),
@@ -85,7 +85,12 @@ const IdentityEditor = ({ race, error, onSave, onClose }: IProps) => {
       </label>
       <fieldset className={fld.raceFieldset}>
         <legend>Imagens · a primeira é a capa</legend>
-        <ImageEditor items={images} onChange={setImages} name={name} />
+        <ImageEditor
+          items={images}
+          onChange={setImages}
+          name={name}
+          plate={race.managed}
+        />
       </fieldset>
     </RaceModal>
   );
