@@ -581,11 +581,7 @@ describe('irregularidades das lojas', () => {
     assert.ok(weapons.warnings.some((x) => x.type === 'hands-conflict'));
   });
 
-  test('Rapieras e Caneleiras sem +N; Caneleiras ficam no catálogo', () => {
-    const missing = weapons.warnings
-      .filter((w) => w.type === 'missing-bonus')
-      .map((w) => w.category);
-    assert.deepEqual(missing.sort(), ['Caneleiras', 'Rapieras']);
+  test('Caneleiras ficam no catálogo', () => {
     const greaves = weapons.categories.find((c) => c.name === 'Caneleiras');
     assert.equal(greaves?.ignored, false);
   });
@@ -666,7 +662,7 @@ describe('regressão do legado (as 5 lojas antigas)', () => {
     [
       't17',
       fresh('t17-loja-de-armas'),
-      '1febc03fe4ba4dba72cce93a81608afabd6d5ead',
+      '3a4d0eb9321b4ec90ff538364b68add87bb0baf6',
     ],
     [
       't18',
@@ -676,7 +672,7 @@ describe('regressão do legado (as 5 lojas antigas)', () => {
     [
       't20',
       fresh('t20-loja-de-itens'),
-      '94b1316e895c7eada19e00d65a8a78821de54b56',
+      '2ce9a5b7ab2679675d61f8012f516ca2fb8ed078',
     ],
     [
       't24',
@@ -872,7 +868,7 @@ describe('t17 novo: 15 categorias, 149 itens', () => {
     assert.equal(steel.damage?.bonus, 1);
     assert.equal(steel.twoHandDamage?.count, 1);
     assert.equal(steel.twoHandDamage?.die, 10);
-    assert.equal(steel.twoHandDamage?.bonus, 0);
+    assert.equal(steel.twoHandDamage?.bonus, 1);
     assert.equal(steel.twoHandDamage?.type, 'Cortante');
     assert.equal(
       find(weaponsV2.items, 'Espada Longa de Ferro').twoHandDamage?.bonus,

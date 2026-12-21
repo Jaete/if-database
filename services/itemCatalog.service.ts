@@ -37,7 +37,7 @@ import {
 } from '../lib/itemColumns';
 import { planMove } from '../lib/itemBulk';
 import { mirrorTypedColumns } from './itemMirror';
-import { SCOPE_LABELS, prettyFormula } from '../lib/itemFormat';
+import { SCOPE_LABELS, prettyFormula, withTierBonus } from '../lib/itemFormat';
 import { deleteUnreferencedImages, uploadedImageIds } from './image.service';
 import {
   camelCase,
@@ -247,12 +247,15 @@ function applyFormulas(
     if (!raw) clean.weapon = null;
     else if (raw !== prettyFormula(weapon.damage?.raw ?? '')) {
       const forms = parseDamageForms(raw, starAbilitiesOf(categoryDescription));
-      const damage = forms.primary;
-      if (!damage) {
+      const rawDamage = forms.primary;
+      if (!rawDamage) {
         throw new ItemInputError(
           'Dano: comece pelos dados ou por um número fixo, ex.: d12 + DES + 6.'
         );
       }
+      const effectiveTier = (clean.tier ?? current?.tier) as
+        string | null | undefined;
+      const damage = withTierBonus(rawDamage, effectiveTier);
       const rest: Record<string, unknown> = { ...weapon };
       delete rest.twoHand;
       delete rest.modes;
@@ -275,11 +278,18 @@ function applyFormulas(
         clean.weapon = {
           ...rest,
           damage,
-          modes: modesResult.modes,
+          modes: modesResult.modes.map((m) => ({
+            ...m,
+            damage: withTierBonus(m.damage, effectiveTier),
+          })),
           modesKind: modesResult.kind,
         };
       } else if (forms.form === 'slash' && forms.alternative) {
-        clean.weapon = { ...rest, damage, twoHand: forms.alternative };
+        clean.weapon = {
+          ...rest,
+          damage,
+          twoHand: withTierBonus(forms.alternative, effectiveTier),
+        };
       } else {
         clean.weapon = { ...rest, damage };
       }
@@ -385,6 +395,32 @@ export async function updateItemFromInput(slug: string, rawBody: Raw) {
     );
   }
   applyFormulas(clean, body, current, categoryDescription);
+
+  // When tier changes but the formula is not in the request body, re-derive
+  // weapon bonuses from the new tier so the stored bonus stays correct.
+  if ('tier' in clean && !('damageRaw' in body)) {
+    const existingWeapon = current.weapon as
+      import('../db/items/item.d').IItemWeapon | null | undefined;
+    if (existingWeapon?.damage) {
+      const newTier = (clean.tier ?? null) as string | null;
+      const { twoHand, modes, modesKind, ...rest } = existingWeapon;
+      clean.weapon = {
+        ...rest,
+        damage: withTierBonus(existingWeapon.damage, newTier),
+        ...(twoHand ? { twoHand: withTierBonus(twoHand, newTier) } : {}),
+        ...(modes
+          ? {
+              modes: modes.map((m) => ({
+                ...m,
+                damage: withTierBonus(m.damage, newTier),
+              })),
+              modesKind,
+            }
+          : {}),
+      };
+    }
+  }
+
   if (category) {
     mirrorTypedColumns(
       category as unknown as Raw,

@@ -9,11 +9,11 @@ import type { ICatalog, IItemView } from './itemCatalog';
 import type { CellValue } from './itemColumns';
 import {
   armorText,
-  damageText,
   effectText,
   formDamageText,
   validModes,
   validTwoHand,
+  withTierBonus,
 } from './itemFormat';
 
 /**
@@ -235,7 +235,7 @@ export function withRefine(text: string, refine: number): string {
 
 /** Dano da arma, com o refino da cópia (e a forma de 2 mãos, se houver). */
 export const damageOf = (
-  snapshot: Pick<IItemSnapshot, 'weapon'>,
+  snapshot: Pick<IItemSnapshot, 'weapon' | 'tier'>,
   refine = 0
 ): string => {
   const weapon = snapshot.weapon;
@@ -244,13 +244,21 @@ export const damageOf = (
   const modes = validModes(weapon.modes);
   if (modes) {
     return modes
-      .map((m) => `${m.label} ${withRefine(formDamageText(m.damage), refine)}`)
+      .map(
+        (m) =>
+          `${m.label} ${withRefine(formDamageText(withTierBonus(m.damage, snapshot.tier)), refine)}`
+      )
       .join(' · ');
   }
-  const one = withRefine(damageText(weapon.damage), refine);
-  // Versátil com forma própria de 2 mãos: mostra as duas ("1d8+1 / 1d10+0").
+  const one = withRefine(
+    formDamageText(withTierBonus(weapon.damage, snapshot.tier)),
+    refine
+  );
+  // Versátil com forma própria de 2 mãos: mostra as duas ("1d8+1 / 1d10+1").
   const two = validTwoHand(weapon.twoHand);
-  const twoText = two ? withRefine(damageText(two), refine) : '';
+  const twoText = two
+    ? withRefine(formDamageText(withTierBonus(two, snapshot.tier)), refine)
+    : '';
   return twoText && twoText !== one ? `${one} / ${twoText}` : one;
 };
 

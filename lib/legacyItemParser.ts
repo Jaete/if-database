@@ -244,7 +244,7 @@ const UNITS = new Set([
 const FORMULA =
   /^(?:ca\s*)?\+?\s*(?:\d*d\d+|\d+)(?:\s*[+-]\s*(?:\d+|\d*d\d+|[a-z]{2,3}|modificador [a-z]{2,3}|mod\.? [a-z]{2,3}|\*))*\s*$/;
 
-const TIER_ORDER = ['F', 'E', 'D', 'C', 'B', 'A', 'S'];
+const TIER_ORDER = ['F', 'E', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS'];
 const tierFrom = (value: string): string | null => {
   const v = value.trim().toUpperCase();
   if (/^[1-7]$/.test(v)) return TIER_ORDER[Number(v) - 1];

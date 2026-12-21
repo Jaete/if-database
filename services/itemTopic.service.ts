@@ -20,6 +20,7 @@ import {
   parseTier,
   type ItemTier,
 } from '../lib/itemCellParse';
+import { withTierBonus } from '../lib/itemFormat';
 
 /**
  * Lê os tópicos de itens do fórum: as lojas do Mercado (f8) e o tópico de
@@ -144,7 +145,6 @@ export type ItemWarningType =
   | 'slug-collision'
   | 'price-anomaly'
   | 'die-anomaly'
-  | 'missing-bonus'
   | 'tier-count'
   | 'hands-conflict'
   | 'placeholder-name'
@@ -1754,6 +1754,17 @@ export function readItemRow(input: IItemRowInput): {
     item.kind = SERVICE_NAME.test(norm(name)) ? 'service' : 'gear';
   }
 
+  if (item.tier) {
+    if (item.damage) item.damage = withTierBonus(item.damage, item.tier);
+    if (item.twoHandDamage)
+      item.twoHandDamage = withTierBonus(item.twoHandDamage, item.tier);
+    if (item.weaponModes)
+      item.weaponModes = item.weaponModes.map((m) => ({
+        ...m,
+        damage: withTierBonus(m.damage, item.tier),
+      }));
+  }
+
   return { item, warnings };
 }
 
@@ -1933,19 +1944,6 @@ function checkCategory(draft: ICategoryDraft, warnings: IItemWarning[]) {
           });
         }
       }
-    }
-
-    // Dano com dado mas sem o +N por tier (Rapieras, Caneleiras).
-    const withDice = items.filter((it) => it.damage?.die);
-    if (
-      withDice.length >= 4 &&
-      withDice.every((it) => (it.damage?.bonus ?? 0) === 0)
-    ) {
-      warnings.push({
-        ...base,
-        type: 'missing-bonus',
-        message: `${category.name}: nenhum item tem o +N de dano por tier (todos iguais).`,
-      });
     }
 
     // Mão: a descrição fala em uma mão, as propriedades em duas.

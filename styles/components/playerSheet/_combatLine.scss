@@ -230,6 +230,9 @@
 // ── Uma mão ─────────────────────────────────────────────────
 .sheetArm {
   display: grid;
+  // Uma trilha que cabe na célula: sem isso a trilha implícita cresce até o
+  // conteúdo (o cabeçalho da mão tem ~211px) e estoura a coluna estreita.
+  grid-template-columns: minmax(0, 1fr);
   gap: $spacing-2;
   min-width: 0;
   padding: $spacing-3 0 $spacing-3 $spacing-5;

@@ -9,7 +9,12 @@ import ItemCategoryModel from '../db/itemCategories/itemCategories';
 import ItemShopModel from '../db/itemShops/itemShops';
 import { fingerprintOf } from './itemImportFingerprint';
 import { fetchTopicHtml, parseTopicUrl } from './forumSheet.service';
-import { FIELD_LABELS, damageText, describeValue } from '../lib/itemFormat';
+import {
+  FIELD_LABELS,
+  describeValue,
+  formDamageText,
+  withTierBonus,
+} from '../lib/itemFormat';
 import { formatCell } from '../lib/itemCatalog';
 import { ROLE_TABLE } from '../lib/itemColumns';
 import {
@@ -338,7 +343,8 @@ const previewRoleText = (
   const field = ROLE_TABLE[role].field;
   if (role === 'damage') {
     const weapon = managed.weapon as { damage?: IItemWeapon['damage'] } | null;
-    return damageText(weapon?.damage) || '—';
+    const d = weapon?.damage;
+    return (d ? formDamageText(d) : null) || '—';
   }
   if (role === 'ac') return describeValue('armor', managed.armor);
   if (role === 'effects') {
@@ -396,12 +402,20 @@ export function weaponOf(
     null;
   const reload =
     properties.map((p) => p.match(RELOAD_PROPERTY)?.[1]).find(Boolean) ?? null;
+  const damage = withTierBonus(item.damage, item.tier);
+  const twoHand = item.twoHandDamage
+    ? withTierBonus(item.twoHandDamage, item.tier)
+    : undefined;
+  const modes = item.weaponModes
+    ? item.weaponModes.map((m) => ({
+        ...m,
+        damage: withTierBonus(m.damage, item.tier),
+      }))
+    : undefined;
   return {
-    damage: item.damage,
-    ...(item.twoHandDamage ? { twoHand: item.twoHandDamage } : {}),
-    ...(item.weaponModes
-      ? { modes: item.weaponModes, modesKind: item.weaponModesKind }
-      : {}),
+    damage,
+    ...(twoHand ? { twoHand } : {}),
+    ...(modes ? { modes, modesKind: item.weaponModesKind } : {}),
     range,
     extraRange: item.extra.alcanceExtra ?? null,
     shots: item.extra.tiros ?? null,
