@@ -289,7 +289,7 @@ export const bonusOf = (
  * CA) ou o efeito curto. Vazia quando o item não tem nenhum dos dois.
  */
 export function ruleLine(
-  snapshot: Pick<IItemSnapshot, 'weapon' | 'armor' | 'effects'>,
+  snapshot: Pick<IItemSnapshot, 'tier' | 'weapon' | 'armor' | 'effects'>,
   refine = 0
 ): string {
   const damage = damageOf(snapshot, refine);

@@ -12,8 +12,9 @@
   @include cinzel-sm($color-accent, $font-weight-bold, 1);
   text-align: center;
 
-  // O topo da escala ganha preenchimento.
-  &--S {
+  &--S,
+  &--SS,
+  &--SSS {
     background: $color-accent-fill;
     border-color: $color-accent-fill;
     color: $color-text-on-accent;
