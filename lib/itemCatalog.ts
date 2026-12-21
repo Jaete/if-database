@@ -257,8 +257,30 @@ export const SHOPS: readonly IShop[] = [
   { id: 't20', name: 'Itens', label: 'Loja de Itens' },
   { id: 't24', name: 'Diversas', label: 'Lojas Diversas' },
   { id: 't53', name: 'Livraria', label: 'Livraria' },
-  { id: 'app', name: 'Outros', label: 'Outros itens' },
 ];
+
+/**
+ * Seção da staff onde mora a categoria "Itens de evento". Não é fixa: a linha
+ * é criada em `itemshops` (migração e importação completa), como qualquer seção
+ * personalizada; a constante só diz qual é a chave e o nome dela.
+ */
+export const EVENTS_SHOP = {
+  key: 'shop-eventos',
+  name: 'Eventos',
+  label: 'Eventos',
+} as const;
+
+/**
+ * A antiga seção "app" ("Outros itens") foi extinta. A chave segue reservada:
+ * nenhuma seção personalizada pode usá-la e nenhuma categoria pode ser enviada
+ * a ela (importação e editor).
+ */
+export const RESERVED_SHOP = 'app';
+
+/** As seções que podem receber uma categoria nova (todas menos a reservada). */
+export const assignableShops = <T extends { id: string }>(
+  shops: readonly T[]
+): T[] => shops.filter((s) => s.id !== RESERVED_SHOP);
 
 /** Converte as seções fixas em `IShopView` (custom = false). */
 export const BUILTIN_SHOP_VIEWS: readonly IShopView[] = SHOPS.map((s) => ({
@@ -267,32 +289,47 @@ export const BUILTIN_SHOP_VIEWS: readonly IShopView[] = SHOPS.map((s) => ({
 }));
 
 /** IDs das seções fixas: nunca podem ser reutilizados por seções customizadas. */
-export const BUILTIN_SHOP_IDS: ReadonlySet<string> = new Set(
-  SHOPS.map((s) => s.id)
-);
+export const BUILTIN_SHOP_IDS: ReadonlySet<string> = new Set([
+  ...SHOPS.map((s) => s.id),
+  RESERVED_SHOP,
+]);
+
+/** Seção devolvida quando o id não está na lista (documento órfão). */
+export const NO_SHOP_NAME = 'Sem seção';
 
 /**
  * Retorna a seção correspondente ao `topic`. Aceita a lista completa de seções
  * (fixas + customizadas) como segundo argumento opcional; sem ela, usa só as fixas.
- * Fallback: última seção da lista.
+ * Id desconhecido (inclusive o extinto 'app'): nunca lança nem empresta o rótulo
+ * de outra seção; devolve uma seção neutra "Sem seção" com o próprio id.
  */
 export const shopOf = (topic: string, shops: readonly IShop[] = SHOPS): IShop =>
-  shops.find((s) => s.id === topic) ?? shops[shops.length - 1];
+  shops.find((s) => s.id === topic) ?? {
+    id: topic,
+    name: NO_SHOP_NAME,
+    label: NO_SHOP_NAME,
+  };
 
 /**
  * A loja onde a categoria aparece: a escolhida pela staff (`shop`, categoria
  * criada no app) ou, sem ela, a do tópico de origem. O fórum nunca grava
  * `shop`, então as categorias importadas seguem o tópico.
  *
+ * Fallback para documento antigo: sem `shop` válido e com tópico 'app' (a seção
+ * "Outros" extinta, só tinha o item de evento) cai em Eventos. Qualquer outro
+ * tópico desconhecido segue como está e aparece como "Sem seção" (`shopOf`).
+ *
  * Aceita a lista completa de seções como segundo argumento opcional (default = fixas).
  */
 export const shopIdOf = (
   category: { topic: string; shop?: string | null },
   shops: readonly IShop[] = SHOPS
-): string =>
-  category.shop && shops.some((s) => s.id === category.shop)
-    ? category.shop
-    : category.topic;
+): string => {
+  if (category.shop && shops.some((s) => s.id === category.shop)) {
+    return category.shop;
+  }
+  return category.topic === RESERVED_SHOP ? EVENTS_SHOP.key : category.topic;
+};
 
 /** Tipos de item que podem ser equipados (têm slots padrão na categoria). */
 export const EQUIPPABLE_KINDS: readonly ItemKind[] = [
@@ -632,7 +669,8 @@ export function matchesFilters(
 /** Chips dos filtros ativos (o `shop` só entra sem categoria escolhida). */
 export function activeFilterChips(
   filters: IItemFilters,
-  categoryById: Map<string, ICategoryView>
+  categoryById: Map<string, ICategoryView>,
+  shops: readonly IShop[] = SHOPS
 ): { key: keyof IItemFilters; label: string }[] {
   const chips: { key: keyof IItemFilters; label: string }[] = [];
   if (filters.category) {
@@ -641,7 +679,7 @@ export function activeFilterChips(
       label: categoryById.get(filters.category)?.name ?? 'Categoria',
     });
   } else if (filters.shop) {
-    chips.push({ key: 'shop', label: shopOf(filters.shop).name });
+    chips.push({ key: 'shop', label: shopOf(filters.shop, shops).name });
   }
   if (filters.tiers.length) {
     const sorted = [...filters.tiers].sort(

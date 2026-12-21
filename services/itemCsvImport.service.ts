@@ -27,6 +27,7 @@ import { EMPTY_CELL } from '../lib/itemCellParse';
 import { FIELD_LABELS, describeValue } from '../lib/itemFormat';
 import {
   BUILTIN_SHOP_VIEWS,
+  RESERVED_SHOP,
   formatCell,
   shopIdOf,
   type IShopView,
@@ -82,9 +83,6 @@ import {
  */
 
 export const CSV_TOPIC = 'csv';
-/** Loja da categoria nova; o item segue a loja da categoria onde entra. */
-export const CSV_SHOP = 'app';
-export const CSV_SHOP_LABEL = 'Outros itens';
 const MAX_CATEGORY_NAME = 80;
 const MAX_ITEM_NAME = 200;
 
@@ -101,6 +99,7 @@ export type CsvImportReason =
   | 'ambiguous-single'
   | 'invalid-csv'
   | 'bad-input'
+  | 'shop-required'
   | 'no-category-column'
   | 'unknown-category'
   | 'category-off-shop'
@@ -131,6 +130,8 @@ export interface ICategoryResolution {
   create?: boolean;
   /** Pula as linhas com este valor. */
   skip?: boolean;
+  /** Com `create`: a seção da categoria nova (senão vale `newCategoryShop`). */
+  shop?: string;
 }
 
 /** Metadados opcionais para uma categoria nova (usados pelo import de BBCode). */
@@ -156,6 +157,8 @@ export interface ICsvImportInput {
   noCategoryColumn?: boolean;
   /** `many`: cria uma categoria nova com este nome para todas as linhas. */
   newCategoryName?: string;
+  /** Seção das categorias novas deste import (nunca `app`; obrigatória ao criar). */
+  newCategoryShop?: string;
   /** Metadados aplicados somente ao criar uma categoria nova. */
   categoryMeta?: ICategoryMeta;
   /** Avisos vindos da etapa anterior (ex.: parser de BBCode). */
@@ -216,6 +219,8 @@ export function readCsvImportBody(
   };
   const categoryKey = optionalText(body.categoryKey, 'Categoria');
   if (categoryKey) input.categoryKey = categoryKey;
+  const newShop = optionalText(body.newCategoryShop, 'Seção');
+  if (newShop) input.newCategoryShop = newShop.trim();
   const column = body.categoryColumn;
   if (typeof column === 'number' && Number.isInteger(column) && column >= 0) {
     input.categoryColumn = column;
@@ -236,6 +241,9 @@ export function readCsvImportBody(
       const out: ICategoryResolution = { value: r.value };
       if (typeof r.key === 'string' && r.key) out.key = r.key;
       if (r.create === true) out.create = true;
+      if (out.create && typeof r.shop === 'string' && r.shop.trim()) {
+        out.shop = r.shop.trim();
+      }
       if (r.skip === true) out.skip = true;
       if (!out.key && !out.create && !out.skip) {
         return bad(`Resolução de "${r.value}" sem decisão.`);
@@ -271,7 +279,7 @@ export function readCsvImportBody(
 
 // ─── Slugs ─────────────────────────────────────────────────────────────────
 
-/** Slug de categoria do app cuja chave `app:<slug>` não está em `takenKeys`. */
+/** Slug de categoria criada pela staff cuja chave `app:<slug>` não está em `takenKeys`. */
 export function freeCategorySlug(
   name: string,
   takenKeys: ReadonlySet<string>
@@ -559,6 +567,8 @@ interface IGroup {
   id: string;
   existing?: ISnapCategory;
   newName?: string;
+  /** Seção pedida para a categoria nova (validada ao criar). */
+  newShop?: string;
   rows: IRow[];
 }
 
@@ -755,7 +765,12 @@ export function buildCsvPlan(
 
     if (directNewName) {
       const id = `new:${norm(directNewName)}`;
-      groups.set(id, { id, newName: directNewName, rows });
+      groups.set(id, {
+        id,
+        newName: directNewName,
+        newShop: input.newCategoryShop,
+        rows,
+      });
     } else if (catIdx === null && fallback) {
       groups.set(fallback.key, {
         id: fallback.key,
@@ -842,7 +857,11 @@ export function buildCsvPlan(
             id,
             ...(decision.kind === 'existing'
               ? { existing: decision.category }
-              : { newName: decision.name }),
+              : {
+                  newName: decision.name,
+                  newShop:
+                    resolved.get(norm(value))?.shop ?? input.newCategoryShop,
+                }),
             rows: [],
           };
           group.rows.push(row);
@@ -1080,6 +1099,7 @@ export function buildCsvPlan(
         }
         continue;
       }
+      const shop = validNewShop(group.newShop, shops);
       const filled = (i: number) => group.rows.some((r) => !empty(r.cells[i]));
       const dropped = cols.filter((i) => i !== nameCol && !filled(i));
       cols = cols.filter((i) => !dropped.includes(i));
@@ -1131,7 +1151,7 @@ export function buildCsvPlan(
         twoHanded: false,
         columns: defs.map((d) => d.label),
         columnDefs: defs,
-        shop: CSV_SHOP,
+        shop,
         notes: input.categoryMeta?.notes ?? [],
         source: { source: 'app', topic: 'app', post: null, key },
         curatedFields: [],
@@ -1209,7 +1229,9 @@ export function buildCsvPlan(
       key: categoryKey,
       name: categoryName,
       isNew,
-      shop: isNew ? CSV_SHOP : shopIdOf(docForRead as { topic: string }, shops),
+      shop: isNew
+        ? String(docForRead.shop)
+        : shopIdOf(docForRead as { topic: string }, shops),
       kind: docForRead.kind,
       created: 0,
       updated: 0,
@@ -1524,6 +1546,20 @@ function targetCategory(
   return found;
 }
 
+/** A seção escolhida para uma categoria nova: existente e nunca a reservada. */
+function validNewShop(
+  shop: string | undefined,
+  shops: readonly IShopView[]
+): string {
+  if (!shop || shop === RESERVED_SHOP || !shops.some((s) => s.id === shop)) {
+    throw new CsvImportError(
+      'shop-required',
+      'Escolha a seção da categoria nova.'
+    );
+  }
+  return shop;
+}
+
 function decideCategory(
   value: string,
   resolution: ICategoryResolution | undefined,
@@ -1733,6 +1769,7 @@ export function fingerprintOfCsv(report: ICsvImportReport): string {
     categories: report.categories.map((c) => ({
       key: c.key,
       isNew: c.isNew,
+      shop: c.shop,
       columns: c.columns.map((x) => [x.header, x.status, x.columnId]),
       items: c.items.map((i) => ({
         status: i.status,

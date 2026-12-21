@@ -15,7 +15,7 @@ import '@/styles/components/itemImportChoice.scss';
 interface IProps {
   isOpen: boolean;
   onClose: () => void;
-  // Ausente quando a seção não vem do fórum (do app ou criada pela staff).
+  // Ausente quando a seção não vem do fórum (criada pela staff).
   onForum?: () => void;
   onSingle: () => void;
   onMany: () => void;

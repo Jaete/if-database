@@ -454,7 +454,7 @@ const Detail = ({
           {canEdit && (
             <p className={handles.itemSourceNote}>
               {item.isApp
-                ? 'Item criado no app: a importação do fórum não o toca.'
+                ? 'Item criado pela staff: a importação do fórum não o toca.'
                 : `Fonte: tópico ${item.sourceTopic ?? item.shop} do fórum`}
               {(item.curatedFields?.length ?? 0) > 0 &&
                 ` · ${item.curatedFields?.length} ${

@@ -25,6 +25,8 @@ import '@/styles/components/itemImportCsv.scss';
 interface IProps {
   mode: CsvMode;
   catalog: ICatalog;
+  // A seção aberta no catálogo: já vem marcada para as categorias novas.
+  initialShop?: string | null;
   // O atalho da categoria: já vem marcada, e dá para trocar.
   initialCategoryKey?: string | null;
   onClose: () => void;
@@ -49,6 +51,7 @@ const stepOf = (phase: CsvPhase): number => {
 const CsvModal = ({
   mode: initialMode,
   catalog,
+  initialShop = null,
   initialCategoryKey = null,
   onClose,
   onApplied,
@@ -59,6 +62,8 @@ const CsvModal = ({
   const imp = useCsvImport({
     mode: initialMode,
     categories: catalog.categories,
+    shops: catalog.shops,
+    initialShop,
     initialCategoryKey,
     onApplied,
   });
@@ -186,6 +191,9 @@ const CsvModal = ({
         choices={imp.choices}
         onChoose={imp.choose}
         pending={imp.pending}
+        needsShop={imp.needsShop}
+        newShop={imp.newShop}
+        onNewShop={imp.setNewShop}
         categories={catalog.categories}
         counts={counts}
         shops={catalog.shops}
@@ -337,7 +345,7 @@ const CsvModal = ({
                   c.created > 0 && plural(c.created, 'novo', 'novos'),
                   c.updated > 0 &&
                     plural(c.updated, 'atualizado', 'atualizados'),
-                  shopOf(c.shop).label,
+                  shopOf(c.shop, catalog.shops).label,
                 ]
                   .filter(Boolean)
                   .join(' · ')}
@@ -465,7 +473,7 @@ const CsvModal = ({
           totals.created > 0 ? (
             <>
               Cria <strong>{item?.name}</strong> em {cat?.name} (
-              {shopOf(cat?.shop ?? 'app').label}).
+              {shopOf(cat?.shop ?? '', catalog.shops).label}).
             </>
           ) : (
             <>

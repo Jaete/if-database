@@ -932,6 +932,23 @@ td.itemCsvPvNum {
   }
 }
 
+.itemBbNameRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: $spacing-3;
+
+  > :first-child {
+    flex: 2 1 14rem;
+    min-width: 0;
+  }
+
+  > :last-child {
+    flex: 1 1 12rem;
+    min-width: 0;
+  }
+}
+
 .itemBbSplitList {
   display: grid;
   gap: $spacing-3;

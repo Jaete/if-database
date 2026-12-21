@@ -14,6 +14,7 @@ import {
 import CategoryPicker from '../CategoryPicker';
 import Notice from '../Notice';
 import Pill from '../Pill';
+import ShopSelect from '../ShopSelect';
 import type {
   CsvChoice,
   CsvChoices,
@@ -36,6 +37,10 @@ interface IProps {
   choices: CsvChoices;
   onChoose: (value: string, choice: CsvChoice | undefined) => void;
   pending: ICsvValue[];
+  // Vai nascer categoria: a staff escolhe a seção (nunca a reservada).
+  needsShop: boolean;
+  newShop: string;
+  onNewShop: (shop: string) => void;
   categories: ICategoryView[];
   counts: Record<string, number>;
   // Seções completas (fixas + customizadas); ausente = só as fixas.
@@ -67,6 +72,9 @@ const CsvCategories = ({
   choices,
   onChoose,
   pending,
+  needsShop,
+  newShop,
+  onNewShop,
   categories,
   counts,
   shops: shopsProp,
@@ -255,7 +263,10 @@ const CsvCategories = ({
       res = (
         <div className={handles.itemCsvValTo}>
           <b>{v.value}</b>
-          <span>categoria nova em Itens do app</span>
+          <span>
+            categoria nova em{' '}
+            {newShop ? shopOf(newShop, shops).label : 'uma seção a escolher'}
+          </span>
         </div>
       );
     } else {
@@ -383,6 +394,14 @@ const CsvCategories = ({
               </span>
             </div>
             <div className={handles.itemCsvVals}>{values.map(row)}</div>
+            {needsShop && (
+              <ShopSelect
+                shops={shops}
+                value={newShop}
+                onChange={onNewShop}
+                label="Seção das categorias novas"
+              />
+            )}
           </>
         )
       )}

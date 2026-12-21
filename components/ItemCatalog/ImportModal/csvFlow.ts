@@ -397,6 +397,21 @@ export interface ICsvRequestInput {
   // manda todos os valores dela para o destino.
   forceAll?: readonly ICsvValue[];
   columnMap?: Record<string, string>;
+  // `many`: a seção das categorias novas (obrigatória quando houver alguma).
+  newCategoryShop?: string | null;
+}
+
+/** Alguma categoria vai nascer (valor sem par ou "criar nova" escolhido)? */
+export function needsNewShop(
+  values: readonly ICsvValue[],
+  choices: CsvChoices
+): boolean {
+  return values.some(
+    (v) =>
+      v.state.kind !== 'blank' &&
+      (choices[norm(v.value)]?.kind === 'create' ||
+        (v.state.kind === 'new' && !choices[norm(v.value)]))
+  );
 }
 
 export function resolutionsOf(
@@ -440,6 +455,7 @@ export function requestBodyOf(
       resolutions = resolutionsOf(input.values, input.choices ?? {});
     }
     if (resolutions.length) body.resolutions = resolutions;
+    if (input.newCategoryShop) body.newCategoryShop = input.newCategoryShop;
   } else if (input.columnMap && Object.keys(input.columnMap).length) {
     // Pares, nunca objeto: a rota descarta chaves com `$` ou `.`.
     body.columnMap = Object.entries(input.columnMap);

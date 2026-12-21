@@ -3,6 +3,7 @@ import {
   classifyCsvApply,
   decodeAs,
   initialChoices,
+  needsNewShop,
   problemOf,
   readSheet,
   requestBodyOf,
@@ -198,6 +199,41 @@ test('warningGroupsOf groups by kind and skips the no-category line', () => {
   assert.equal(g.rows[0].entries.length, 1);
   assert.equal(g.sheet.length, 1);
   assert.equal(g.total, 5);
+});
+
+test('newCategoryShop only goes out when asked, and needsNewShop sees new categories', () => {
+  const values = valuesOf(
+    [
+      ['Nome', 'Categoria'],
+      ['A', 'Inédita'],
+      ['B', 'Espadas'],
+    ],
+    1,
+    cats
+  );
+  assert.equal(needsNewShop(values, {}), true);
+  assert.equal(
+    needsNewShop(
+      values.filter((v) => v.value === 'Espadas'),
+      {}
+    ),
+    false
+  );
+  const body = requestBodyOf({
+    mode: 'many',
+    csv: 'x',
+    existing: 'update',
+    categoryColumn: 'Categoria',
+    values,
+    choices: {},
+    newCategoryShop: 't18',
+  });
+  assert.equal(body.newCategoryShop, 't18');
+  assert.equal(
+    'newCategoryShop' in
+      requestBodyOf({ mode: 'many', csv: 'x', existing: 'update' }),
+    false
+  );
 });
 
 if (failed) process.exit(1);

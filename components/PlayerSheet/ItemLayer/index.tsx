@@ -111,7 +111,7 @@ const ItemLayer = ({ request, onClose }: IProps) => {
       <p>
         {state.categories.length === 0
           ? slot
-            ? 'Nenhuma loja do fórum vende itens para este espaço. A staff cria o item no catálogo do app e ele aparece aqui.'
+            ? 'Nenhuma loja do fórum vende itens para este espaço. A staff cria o item no catálogo e ele aparece aqui.'
             : 'O catálogo não tem itens para o inventário.'
           : 'Nenhum item com esse filtro. Limpe a busca ou o tier.'}
       </p>

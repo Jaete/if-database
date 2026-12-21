@@ -153,7 +153,7 @@ const ItemCatalog = ({ initial, initialItem }: IProps) => {
           actions={
             canEdit && (
               <>
-                {shop.id !== 'app' && !('custom' in shop && shop.custom) && (
+                {!('custom' in shop && shop.custom) && (
                   <ItemButton
                     variant="primary"
                     icon={<DownloadIcon />}
@@ -173,9 +173,9 @@ const ItemCatalog = ({ initial, initialItem }: IProps) => {
           }
         >
           {canEdit
-            ? shop.id !== 'app'
-              ? `Nenhuma categoria nem item. Importe do fórum (${shop.id}) para criar as categorias com as colunas da tabela, ou crie à mão.`
-              : 'Nenhuma categoria nem item. Crie uma categoria para começar.'
+            ? 'custom' in shop && shop.custom
+              ? 'Nenhuma categoria nem item. Crie uma categoria para começar.'
+              : `Nenhuma categoria nem item. Importe do fórum (${shop.id}) para criar as categorias com as colunas da tabela, ou crie à mão.`
             : 'Esta loja ainda não tem itens. Volte em breve.'}
         </ItemState>
       );
@@ -449,6 +449,7 @@ const ItemCatalog = ({ initial, initialItem }: IProps) => {
         <CsvModal
           mode={cat.csvImport.mode}
           catalog={catalog}
+          initialShop={filters.shop}
           initialCategoryKey={cat.csvImport.categoryKey}
           onClose={cat.closeCsvImport}
           onApplied={cat.reload}
@@ -458,6 +459,7 @@ const ItemCatalog = ({ initial, initialItem }: IProps) => {
       {canEdit && cat.bbcodeImport && (
         <BbcodeModal
           catalog={catalog}
+          initialShop={filters.shop}
           onClose={cat.closeBbcodeImport}
           onApplied={cat.reload}
           onOpenCategory={cat.openCategoryByKey}

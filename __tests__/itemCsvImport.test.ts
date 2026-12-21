@@ -17,6 +17,7 @@ import {
 } from '../services/itemCsvImport.service';
 import { createImportCache } from '../services/itemImportCache';
 import type { IItemModels } from '../services/itemImport.service';
+import { BUILTIN_SHOP_VIEWS } from '../lib/itemCatalog';
 import { inferColumnDefs } from '../lib/itemColumnInfer';
 import { cleanColumnDefs, type IColumnDef } from '../lib/itemColumns';
 
@@ -123,7 +124,16 @@ const many = (
   snapshot: ICsvSnapshot = EMPTY,
   extra: Partial<ICsvImportInput> = {}
 ) =>
-  buildCsvPlan({ csv, mode: 'many', existing: 'update', ...extra }, snapshot);
+  buildCsvPlan(
+    {
+      csv,
+      mode: 'many',
+      existing: 'update',
+      newCategoryShop: 't17',
+      ...extra,
+    },
+    snapshot
+  );
 
 const swords = category('t17:espadas', 'Espadas');
 const spears = category('t17:lancas', 'Lanças');
@@ -291,16 +301,17 @@ void (async () => {
     assert.equal(plan.report.canApply, true);
   });
 
-  await test('many: categoria nova vai para a loja do app, sem fórum', () => {
+  await test('many: categoria nova vai para a seção escolhida, sem fórum', () => {
     const plan = many(
       'Nome;Categoria do app;Preço;Vazia\nA;Tesouros;10;\nB;Tesouros;20;\n',
-      { categories: [swords], items: [] }
+      { categories: [swords], items: [] },
+      { newCategoryShop: 't18' }
     );
     assert.equal(plan.categoryDocs.length, 1);
     const cat = plan.categoryDocs[0];
     assert.equal(cat.key, 'app:tesouros');
     assert.equal(cat.topic, 'app');
-    assert.equal(cat.shop, 'app');
+    assert.equal(cat.shop, 't18');
     assert.deepEqual(cat.source, {
       source: 'app',
       topic: 'app',
@@ -313,7 +324,7 @@ void (async () => {
     assert.deepEqual(ids, ['nome', 'preco']);
     const report = plan.report.categories[0];
     assert.equal(report.isNew, true);
-    assert.equal(report.shop, 'app');
+    assert.equal(report.shop, 't18');
     assert.equal(
       report.columns.find((c) => c.header === 'Vazia')?.status,
       'empty'
@@ -338,9 +349,83 @@ void (async () => {
     assert.equal(many(csv, snap).categoryDocs.length, 0);
     // Pedindo para criar, a chave nova é livre.
     const created = many(csv, snap, {
-      resolutions: [{ value: 'tesouros', create: true }],
+      resolutions: [{ value: 'tesouros', create: true, shop: 't17' }],
     });
     assert.equal(created.categoryDocs[0].key, 'app:tesouros-2');
+    assert.equal(created.categoryDocs[0].shop, 't17');
+  });
+
+  await test('many: categoria nova sem seção, com app ou inexistente é recusada', () => {
+    const csv = 'Nome;Categoria do app\nA;Tesouros\n';
+    for (const shop of [undefined, '', 'app', 'zz-nao-existe']) {
+      assert.throws(
+        () => many(csv, EMPTY, { newCategoryShop: shop }),
+        (e: unknown) =>
+          e instanceof CsvImportError &&
+          e.reason === 'shop-required' &&
+          e.status === 400 &&
+          e.message === 'Escolha a seção da categoria nova.'
+      );
+    }
+    // Resolução por valor sobrepõe o padrão e também é validada.
+    assert.throws(() =>
+      many(csv, EMPTY, {
+        newCategoryShop: 't17',
+        resolutions: [{ value: 'tesouros', create: true, shop: 'app' }],
+      })
+    );
+  });
+
+  await test('readCsvImportBody lê a seção das categorias novas', () => {
+    const input = readCsvImportBody({
+      csv: 'a',
+      mode: 'many',
+      existing: 'update',
+      newCategoryShop: ' t18 ',
+      resolutions: [
+        { value: 'x', create: true, shop: 't17' },
+        { value: 'y', skip: true, shop: 't20' },
+      ],
+    });
+    assert.equal(input.newCategoryShop, 't18');
+    assert.equal(input.resolutions?.[0].shop, 't17');
+    assert.equal(input.resolutions?.[1].shop, undefined);
+  });
+
+  await test('many: seção personalizada vale; categorias novas em seções diferentes por valor', () => {
+    const snap = {
+      categories: [],
+      items: [],
+      shops: [
+        ...BUILTIN_SHOP_VIEWS,
+        {
+          id: 'shop-consumiveis',
+          name: 'Consumíveis',
+          label: 'Consumíveis',
+          custom: true,
+        },
+      ],
+    };
+    const plan = many('Nome;Categoria do app\nA;Facas\nB;Poções\n', snap, {
+      newCategoryShop: 'shop-consumiveis',
+      resolutions: [{ value: 'facas', create: true, shop: 't17' }],
+    });
+    const byName = Object.fromEntries(
+      plan.categoryDocs.map((c) => [c.name, c.shop])
+    );
+    assert.deepEqual(byName, { Facas: 't17', Poções: 'shop-consumiveis' });
+    const rep = Object.fromEntries(
+      plan.report.categories.map((c) => [c.name, c.shop])
+    );
+    assert.deepEqual(rep, byName);
+    // O item herda a seção da categoria.
+    const docs = plan.itemOps.map(
+      (o) => (o as { insertOne: { document: Doc } }).insertOne.document
+    );
+    assert.deepEqual(docs.map((d) => d.shop).sort(), [
+      'shop-consumiveis',
+      't17',
+    ]);
   });
 
   await test('many: valor ambíguo trava a aplicação e vira pendência', () => {
@@ -781,7 +866,12 @@ void (async () => {
   await test('runCsvImport: prévia não grava; aplicar grava uma vez', async () => {
     const state = { categories: [swords], items: [] as Doc[] };
     const f = await flow(state, {});
-    const base = { csv: CSV, mode: 'many', existing: 'update' };
+    const base = {
+      csv: CSV,
+      mode: 'many',
+      existing: 'update',
+      newCategoryShop: 't17',
+    };
     const preview = await f.run(base);
     assert.equal(preview.status, 200);
     assert.equal(preview.body.applied, false);
@@ -813,6 +903,7 @@ void (async () => {
       csv: 'Nome;Categoria do app\nX;Arcos\n',
       mode: 'many',
       existing: 'update',
+      newCategoryShop: 't17',
     });
     assert.equal(preview.status, 200);
     assert.equal(preview.body.previewId, null);
@@ -831,6 +922,7 @@ void (async () => {
       csv: CSV,
       mode: 'many',
       existing: 'update',
+      newCategoryShop: 't17',
     });
     // Alguém criou "Adaga" no meio.
     state.items.push(item(swords, 'Adaga', { price: 1 }));
@@ -850,7 +942,12 @@ void (async () => {
 
   await test('runCsvImport: só quem gerou a prévia aplica; trava devolve busy', async () => {
     const f = await flow({ categories: [swords], items: [] }, {});
-    const preview = await f.run({ csv: CSV, mode: 'many', existing: 'update' });
+    const preview = await f.run({
+      csv: CSV,
+      mode: 'many',
+      existing: 'update',
+      newCategoryShop: 't17',
+    });
     const other = await f.run(
       { apply: true, previewId: preview.body.previewId },
       'u2'
@@ -859,7 +956,12 @@ void (async () => {
     // A prévia do dono continua valendo.
     assert.equal(f.cache.previews.size, 1);
     f.cache.running = true;
-    const busy = await f.run({ csv: CSV, mode: 'many', existing: 'update' });
+    const busy = await f.run({
+      csv: CSV,
+      mode: 'many',
+      existing: 'update',
+      newCategoryShop: 't17',
+    });
     assert.equal(busy.status, 409);
     assert.equal(busy.body.reason, 'busy');
     f.cache.running = false;
@@ -877,6 +979,7 @@ void (async () => {
       csv: 'Nome;X\n',
       mode: 'many',
       existing: 'update',
+      newCategoryShop: 't17',
     });
     assert.equal(r.status, 400);
     assert.equal(r.body.reason, 'no-category-column');
@@ -887,6 +990,7 @@ void (async () => {
       csv: 'x'.repeat(1024 * 1024 + 1),
       mode: 'many',
       existing: 'update',
+      newCategoryShop: 't17',
     });
     assert.equal(big.status, 413);
     assert.equal(big.body.reason, 'too-large');
@@ -899,6 +1003,7 @@ void (async () => {
       csv: 'Nome;Categoria do app\nX;Arcos\n',
       mode: 'many',
       existing: 'update',
+      newCategoryShop: 't17',
     });
     assert.equal(typeof preview.body.previewId, 'string');
     state.categories.push(

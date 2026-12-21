@@ -187,7 +187,7 @@ const ItemEditor = ({
             <p className={handles.itemEdHint}>
               {item && !item.isApp
                 ? 'Campos que você mudar aqui ficam protegidos: a próxima importação do fórum não sobrescreve.'
-                : 'Item do app: a importação do fórum não o toca.'}
+                : 'Item da staff: a importação do fórum não o toca.'}
             </p>
             <div className={handles.itemEdGrid2}>
               <ItemField

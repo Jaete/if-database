@@ -1,14 +1,16 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { ICategoryView } from '@/lib/itemCatalog';
+import type { ICategoryView, IShopView } from '@/lib/itemCatalog';
 import { norm } from '@/lib/itemColumns';
 import { api } from '../api';
+import { useNewShop } from './useNewShop';
 import {
   classifyCsvApply,
   decodeAs,
   guessedColumn,
   initialChoices,
+  needsNewShop,
   problemOf,
   readSheet,
   requestBodyOf,
@@ -109,6 +111,9 @@ const request = async (
 interface IArgs {
   mode: CsvMode;
   categories: ICategoryView[];
+  shops: IShopView[];
+  // A seção aberta no catálogo: já vem marcada para as categorias novas.
+  initialShop?: string | null;
   // A categoria do atalho: já vem marcada (e dá para trocar).
   initialCategoryKey: string | null;
   // Depois de gravar: relê o catálogo.
@@ -124,9 +129,12 @@ interface IArgs {
 export const useCsvImport = ({
   mode: initialMode,
   categories,
+  shops,
+  initialShop,
   initialCategoryKey,
   onApplied,
 }: IArgs) => {
+  const [newShop, setNewShop] = useNewShop(shops, initialShop);
   const [mode, setMode] = useState<CsvMode>(initialMode);
   const [phase, setPhase] = useState<CsvPhase>('file');
   const [source, setSource] = useState<ICsvSource>(NO_SOURCE);
@@ -261,6 +269,7 @@ export const useCsvImport = ({
     [values, overrides]
   );
   const pending = unresolved(values, choices);
+  const needsShop = usesColumn && needsNewShop(values, choices);
 
   const choose = (value: string, choice: CsvChoice | undefined) =>
     setOverrides((current) => ({ ...current, [norm(value)]: choice }));
@@ -282,7 +291,7 @@ export const useCsvImport = ({
       : columnUnset
         ? false
         : usesColumn
-          ? pending.length === 0
+          ? pending.length === 0 && (!needsShop || !!newShop)
           : !!categoryKey);
 
   // O que impede "Revisar" no passo da categoria, em palavras.
@@ -294,9 +303,11 @@ export const useCsvImport = ({
         ? 'Escolha a coluna da categoria, ou “Nenhuma”.'
         : usesColumn && pending.length > 0
           ? `Escolha a categoria de “${pending.map((v) => v.value).join('”, “')}” para continuar.`
-          : !usesColumn && !categoryKey
-            ? 'Escolha a categoria das linhas.'
-            : null;
+          : usesColumn && needsShop && !newShop
+            ? 'Escolha a seção das categorias novas.'
+            : !usesColumn && !categoryKey
+              ? 'Escolha a categoria das linhas.'
+              : null;
 
   const bodyFor = () =>
     requestBodyOf({
@@ -311,6 +322,7 @@ export const useCsvImport = ({
       choices,
       forceAll,
       columnMap,
+      newCategoryShop: needsShop ? newShop : null,
     });
 
   const signature = JSON.stringify([
@@ -323,6 +335,7 @@ export const useCsvImport = ({
     usesColumn,
     choices,
     columnMap,
+    needsShop ? newShop : null,
   ]);
 
   // Enquanto a pessoa escolhe a categoria, a prévia já é montada em segundo
@@ -521,6 +534,12 @@ export const useCsvImport = ({
     choices,
     choose,
     pending,
+    needsShop,
+    newShop,
+    setNewShop: (shop: string) => {
+      setNewShop(shop);
+      setProblem(null);
+    },
     columnMap,
     setColumn: (header: string, id: string) =>
       setColumnMap((current) => ({ ...current, [header]: id })),

@@ -30,12 +30,18 @@ const cleanName = (raw: unknown, fallback: string) =>
     .trim()
     .slice(0, BBCODE_MAX_TITLE);
 
+// A seção da categoria nova; o motor a valida (existente, nunca a reservada).
+const cleanShop = (raw: unknown) =>
+  typeof raw === 'string' ? raw.trim() : undefined;
+
 /**
  * Importa categorias/tabelas de itens a partir de BBCode. Reutiliza o motor,
  * o cache de prévias e a trava de "um import por vez" do importador de CSV:
  * - `tableMode: 'merge'` (padrão): junta as tabelas selecionadas em uma categoria.
  * - `tableMode: 'split'`: manda cada tabela para sua própria categoria (`targets[]`).
  * - Colunas faltantes numa categoria existente são criadas automaticamente (com aviso).
+ * - Categoria nova exige `shop` (a seção; merge: no corpo, split: em cada
+ *   `targets[]`). Sem ela, ou com `app` ou uma seção inexistente: 400.
  *
  * Corpo (aplicar): `{ apply: true, previewId }`.
  */
@@ -152,6 +158,7 @@ export async function POST(request: Request) {
             ? { categoryKey }
             : {
                 newCategoryName,
+                newCategoryShop: cleanShop(t.shop),
                 categoryMeta: {
                   banner: bbcode.banner,
                   description: batch.length === 0 ? bbcode.description : '',
@@ -224,6 +231,7 @@ export async function POST(request: Request) {
         ? { categoryKey }
         : {
             newCategoryName,
+            newCategoryShop: cleanShop(body.shop),
             categoryMeta: {
               banner: bbcode.banner,
               description: bbcode.description,

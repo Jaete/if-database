@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import type { IShopView } from '@/lib/itemCatalog';
 import {
   bbcodeTableToGrid,
   mergeBbcodeTables,
@@ -15,6 +16,7 @@ import {
   type ICsvResponse,
 } from '../csvFlow';
 import type { CsvBanner, CsvSection } from '../useCsvImport';
+import { useNewShop } from '../useNewShop';
 
 export type BbcodePhase =
   | 'input'
@@ -33,12 +35,17 @@ export interface ISplitTarget {
   categoryName: string;
   nameEdited: boolean;
   categoryKey: string | null;
+  // Seção da categoria nova; `null` segue a escolha geral.
+  shop: string | null;
 }
 
 const REQUEST_TIMEOUT_MS = 120_000;
 
 interface IArgs {
   onApplied: () => void | Promise<void>;
+  shops: IShopView[];
+  // A seção aberta no catálogo: já vem marcada para a categoria nova.
+  initialShop?: string | null;
 }
 
 const defaultSplitName = (
@@ -57,7 +64,8 @@ const defaultSplitName = (
  * - Ou separar: cada tabela vai para sua própria categoria (nova ou existente)
  * Colunas faltantes numa categoria existente são criadas automaticamente (com aviso).
  */
-export const useBbcodeImport = ({ onApplied }: IArgs) => {
+export const useBbcodeImport = ({ onApplied, shops, initialShop }: IArgs) => {
+  const [newShop, setNewShop] = useNewShop(shops, initialShop);
   const [phase, setPhase] = useState<BbcodePhase>('input');
   const [text, setText] = useState('');
   const [previewIndex, setPreviewIndex] = useState(0);
@@ -118,6 +126,7 @@ export const useBbcodeImport = ({ onApplied }: IArgs) => {
       categoryName: defaultSplitName(parsed, index),
       nameEdited: false,
       categoryKey: null,
+      shop: null,
     };
   };
 
@@ -129,6 +138,7 @@ export const useBbcodeImport = ({ onApplied }: IArgs) => {
         categoryName: defaultSplitName(parsed, index),
         nameEdited: false,
         categoryKey: null,
+        shop: null,
       };
       return { ...prev, [index]: { ...current, ...patch } };
     });
@@ -141,12 +151,14 @@ export const useBbcodeImport = ({ onApplied }: IArgs) => {
     if (!ready) return false;
     if (effectiveMode === 'existing')
       return !!categoryKey && !mergePreviewError;
-    if (effectiveMode === 'new') return !!effectiveName && !mergePreviewError;
+    if (effectiveMode === 'new') {
+      return !!effectiveName && !!newShop && !mergePreviewError;
+    }
     return selectedIndices.every((i) => {
       const t = splitTargetOf(i);
       return t.mode === 'existing'
         ? !!t.categoryKey
-        : t.categoryName.trim().length > 0;
+        : t.categoryName.trim().length > 0 && !!(t.shop ?? newShop);
     });
   })();
 
@@ -156,7 +168,11 @@ export const useBbcodeImport = ({ onApplied }: IArgs) => {
     if (effectiveMode !== 'split' && mergePreviewError)
       return mergePreviewError;
     if (effectiveMode === 'existing') return 'Escolha a categoria de destino.';
-    if (effectiveMode === 'new') return 'Dê um nome para a categoria nova.';
+    if (effectiveMode === 'new') {
+      return effectiveName
+        ? 'Escolha a seção da categoria nova.'
+        : 'Dê um nome para a categoria nova.';
+    }
     return 'Preencha o destino de todas as tabelas selecionadas.';
   })();
 
@@ -212,7 +228,11 @@ export const useBbcodeImport = ({ onApplied }: IArgs) => {
               const t = splitTargetOf(idx);
               return t.mode === 'existing'
                 ? { tableIndex: idx, categoryKey: t.categoryKey }
-                : { tableIndex: idx, categoryName: t.categoryName.trim() };
+                : {
+                    tableIndex: idx,
+                    categoryName: t.categoryName.trim(),
+                    shop: t.shop ?? newShop,
+                  };
             }),
           }
         : {
@@ -223,7 +243,7 @@ export const useBbcodeImport = ({ onApplied }: IArgs) => {
             apply: false,
             ...(effectiveMode === 'existing'
               ? { categoryKey }
-              : { categoryName: effectiveName }),
+              : { categoryName: effectiveName, shop: newShop }),
           };
 
     const res = await api<ICsvResponse>(
@@ -309,6 +329,11 @@ export const useBbcodeImport = ({ onApplied }: IArgs) => {
       setError(null);
     },
     effectiveName,
+    newShop,
+    setNewShop: (shop: string) => {
+      setNewShop(shop);
+      setError(null);
+    },
     categoryKey,
     setCategoryKey: (key: string) => {
       setCategoryKey(key);

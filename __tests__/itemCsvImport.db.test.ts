@@ -111,7 +111,12 @@ async function main() {
       `${String(forumItem.name)};${String(target.name)};12345\n` +
       `Item Novo CSV;${String(target.name)};77\n` +
       `Gema Rara;Tesouros do CSV;900\n`;
-    const body = { csv: sheet, mode: 'many', existing: 'update' };
+    const body = {
+      csv: sheet,
+      mode: 'many',
+      existing: 'update',
+      newCategoryShop: 't18',
+    };
 
     await test('prévia não grava nada', async () => {
       const res = await go(body);
@@ -139,7 +144,7 @@ async function main() {
         post: null,
         key: 'app:item-novo-csv',
       });
-      assert.equal(created.shop, 'app');
+      assert.equal(created.shop, 't17');
       assert.equal(created.offShop, false);
       assert.equal(created.price, 77);
       assert.equal(String(created.categoryId), String(target._id));
@@ -150,7 +155,7 @@ async function main() {
         .findOne({ key: 'app:tesouros-do-csv' })
         .lean()) as Doc;
       assert.ok(cat);
-      assert.equal(cat.shop, 'app');
+      assert.equal(cat.shop, 't18');
       assert.equal(cat.topic, 'app');
       assert.equal(cat.offShop, false);
       const gem = (await models.items
@@ -242,6 +247,22 @@ async function main() {
       assert.equal(d.running, false);
     });
 
+    await test('categoria nova sem seção válida é recusada sem gravar', async () => {
+      const count = (await models.categories.countDocuments({})) as number;
+      for (const shop of [undefined, 'app', 'zz-nao-existe']) {
+        const res = await go({
+          csv: 'Nome;Categoria do app\nX;Categoria Sem Secao\n',
+          mode: 'many',
+          existing: 'update',
+          ...(shop ? { newCategoryShop: shop } : {}),
+        });
+        assert.equal(res.status, 400);
+        assert.equal(res.body.reason, 'shop-required');
+        assert.equal(res.body.error, 'Escolha a seção da categoria nova.');
+      }
+      assert.equal(await models.categories.countDocuments({}), count);
+    });
+
     await test('o cache compartilhado é um só no processo', async () => {
       assert.equal(cacheLib.sharedImportCache(), cacheLib.sharedImportCache());
     });
@@ -252,6 +273,7 @@ async function main() {
           csv: 'Nome;Categoria do app\nCorrida;Nova Corrida\n',
           mode: 'many',
           existing: 'update',
+          newCategoryShop: 't17',
         },
         models
       );
@@ -282,6 +304,7 @@ async function main() {
           csv: 'Nome;Categoria do app\nAtomico;Categoria Atomica\n',
           mode: 'many',
           existing: 'update',
+          newCategoryShop: 't17',
         },
         models
       );

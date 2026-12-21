@@ -22,7 +22,9 @@ const error = (status: number, reason: string, message: string) =>
  * prévias são os mesmos do import do fórum.
  *
  * Corpo: `{ mode: 'single'|'many', csv | csvBase64, existing: 'update'|'skip',
- * categoryKey?, categoryColumn?, resolutions?, columnMap?, apply?, previewId? }`.
+ * categoryKey?, categoryColumn?, resolutions?, newCategoryShop?, columnMap?,
+ * apply?, previewId? }`. Categoria nova exige seção: `newCategoryShop` (ou
+ * `shop` na resolução com `create`); sem ela, ou `app`/inexistente: 400.
  */
 export async function POST(request: Request) {
   if (!isSameOrigin(request)) {

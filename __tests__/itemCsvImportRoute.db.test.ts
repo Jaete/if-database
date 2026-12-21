@@ -73,6 +73,7 @@ async function main() {
     'zz_test_csvroute_items'
   );
   const route = await import('../app/api/items/import/csv/route');
+  const bbRoute = await import('../app/api/items/import/bbcode/route');
   const forumRoute = await import('../app/api/items/import/route');
   const { sharedImportCache } = await import('../services/itemImportCache');
 
@@ -131,10 +132,28 @@ async function main() {
     );
     return { status: response.status, body: (await response.json()) as Doc };
   };
+  const callBb = async (body: unknown) => {
+    currentToken = as.editor;
+    const response = await bbRoute.POST(
+      new Request('http://localhost/api/items/import/bbcode', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          origin: 'http://localhost',
+        },
+        body: JSON.stringify(body),
+      })
+    );
+    return { status: response.status, body: (await response.json()) as Doc };
+  };
+  const tableOf = (name: string) =>
+    `[table][tr][td][b]Nome[/b][/td][td][b]Valor[/b][/td][/tr][tr][td]${name}[/td][td]10 Gil[/td][/tr][/table]`;
+  const BB = `[b]Pacote Z[/b]\n${tableOf('Faca Z1')}\n${tableOf('Faca Z2')}`;
   const base = {
     mode: 'many',
     existing: 'update',
     csv: 'Nome;Categoria do app;Preço\nBastão;Cajados;5\n',
+    newCategoryShop: 't18',
   };
 
   try {
@@ -194,6 +213,7 @@ async function main() {
       const res = await call('editor', {
         mode: 'many',
         existing: 'update',
+        newCategoryShop: 't18',
         csvBase64: bytes.toString('base64'),
       });
       assert.equal(res.status, 200, JSON.stringify(res.body));
@@ -221,7 +241,11 @@ async function main() {
       assert.ok(item);
       assert.equal(item.price, 5);
       assert.equal((item.source as Doc).topic, 'csv');
-      assert.equal(item.shop, 'app');
+      assert.equal(item.shop, 't18');
+      const cat = (await models.categories
+        .findOne({ key: 'app:cajados' })
+        .lean()) as Doc;
+      assert.equal(cat.shop, 't18');
       assert.equal(await models.categories.countDocuments({}), 1);
     });
 
@@ -248,6 +272,121 @@ async function main() {
       } finally {
         cache.running = false;
       }
+    });
+
+    await test('CSV: categoria nova sem seção, com app ou inexistente recebe 400', async () => {
+      const fresh = {
+        ...base,
+        csv: 'Nome;Categoria do app;Preço\nAnel;Joias Novas;5\n',
+      };
+      const { newCategoryShop: _omit, ...noShop } = fresh;
+      void _omit;
+      for (const body of [
+        noShop,
+        { ...fresh, newCategoryShop: 'app' },
+        { ...fresh, newCategoryShop: 'zz-nao-existe' },
+      ]) {
+        const res = await call('editor', body);
+        assert.equal(res.status, 400);
+        assert.equal(res.body.reason, 'shop-required');
+        assert.equal(res.body.error, 'Escolha a seção da categoria nova.');
+      }
+    });
+
+    await test('BBCode (juntar): categoria nova em t18 grava shop e a prévia mostra a seção', async () => {
+      const preview = await callBb({
+        bbcode: BB,
+        tableMode: 'merge',
+        tableIndices: [0, 1],
+        existing: 'update',
+        categoryName: 'Facas Z',
+        shop: 't18',
+        apply: false,
+      });
+      assert.equal(preview.status, 200, JSON.stringify(preview.body));
+      const report = preview.body.report as {
+        categories: { shop: string; isNew: boolean }[];
+      };
+      assert.equal(report.categories[0].shop, 't18');
+      const applied = await callBb({
+        apply: true,
+        previewId: preview.body.previewId,
+      });
+      assert.equal(applied.status, 200, JSON.stringify(applied.body));
+      const cat = (await models.categories
+        .findOne({ key: 'app:facas-z' })
+        .lean()) as Doc;
+      assert.equal(cat.shop, 't18');
+      assert.equal(cat.topic, 'app');
+      const item = (await models.items
+        .findOne({ slug: 'faca-z1' })
+        .lean()) as Doc;
+      assert.equal(item.shop, 't18');
+    });
+
+    await test('BBCode (juntar): sem seção, com app ou inexistente recebe 400', async () => {
+      const req = {
+        bbcode: BB,
+        tableMode: 'merge',
+        tableIndices: [0],
+        existing: 'update',
+        categoryName: 'Sem Secao',
+        apply: false,
+      };
+      for (const extra of [
+        {},
+        { shop: '' },
+        { shop: 'app' },
+        { shop: 'zz-nao-existe' },
+      ]) {
+        const res = await callBb({ ...req, ...extra });
+        assert.equal(res.status, 400, JSON.stringify(extra));
+        assert.equal(res.body.reason, 'shop-required');
+        assert.equal(res.body.error, 'Escolha a seção da categoria nova.');
+      }
+      assert.equal(
+        await models.categories.countDocuments({ name: 'Sem Secao' }),
+        0
+      );
+    });
+
+    await test('BBCode (separar): cada tabela nova vai para a sua seção; app recusa', async () => {
+      const split = (shops: (string | undefined)[]) =>
+        callBb({
+          bbcode: BB,
+          tableMode: 'split',
+          existing: 'update',
+          apply: false,
+          targets: shops.map((shop, i) => ({
+            tableIndex: i,
+            categoryName: `Divisão ${i + 1}`,
+            ...(shop ? { shop } : {}),
+          })),
+        });
+      for (const bad of [
+        ['t17', 'app'],
+        ['t17', undefined],
+        ['t17', 'zz'],
+      ]) {
+        const res = await split(bad);
+        assert.equal(res.status, 400, JSON.stringify(bad));
+        assert.equal(res.body.reason, 'shop-required');
+      }
+      const preview = await split(['t17', 't20']);
+      assert.equal(preview.status, 200, JSON.stringify(preview.body));
+      const applied = await callBb({
+        apply: true,
+        previewId: preview.body.previewId,
+      });
+      assert.equal(applied.status, 200, JSON.stringify(applied.body));
+      const one = (await models.categories
+        .findOne({ key: 'app:divisao-1' })
+        .lean()) as Doc;
+      const two = (await models.categories
+        .findOne({ key: 'app:divisao-2' })
+        .lean()) as Doc;
+      assert.equal(one.shop, 't17');
+      assert.equal(two.shop, 't20');
     });
   } finally {
     await wipe();

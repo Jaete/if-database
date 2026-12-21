@@ -10,6 +10,7 @@ const BbcodeModalHandles = [
   'itemBbModeRow',
   'itemBbModeCard',
   'itemBbTextInput',
+  'itemBbNameRow',
   'itemBbThumb',
   'itemCsvDoneHead',
   'itemCsvDoneList',

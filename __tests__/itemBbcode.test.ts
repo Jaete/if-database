@@ -184,6 +184,7 @@ Equipamentos para ruínas.
       existing: 'update',
       noCategoryColumn: true,
       newCategoryName: parsed.title,
+      newCategoryShop: 't17',
       categoryMeta: {
         banner: parsed.banner,
         description: parsed.description,
@@ -200,6 +201,7 @@ Equipamentos para ruínas.
   assert.equal(plan.categoryDocs.length, 1);
   const cat = plan.categoryDocs[0];
   assert.equal(cat.name, 'EQUIPAMENTOS DE EXPLORAÇÃO');
+  assert.equal(cat.shop, 't17');
   assert.equal(cat.banner, 'https://cdn.example.com/capa.png');
   assert.equal(cat.description, 'Equipamentos para ruínas.');
   assert.deepEqual(cat.notes, [

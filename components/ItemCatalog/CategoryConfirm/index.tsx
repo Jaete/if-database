@@ -290,8 +290,8 @@ const CategoryConfirm = ({
             </>
           )}
           <p>
-            Categorias do fórum não são excluídas no app: a próxima importação
-            as traria de volta.
+            Categorias do fórum não são excluídas aqui: a próxima importação as
+            traria de volta.
           </p>
           {acts(
             <ItemButton variant="primary" onClick={onCancel}>
@@ -315,7 +315,7 @@ const CategoryConfirm = ({
           }}
         >
           <p>
-            A categoria está vazia e foi criada no app. Ela sai da régua de
+            A categoria está vazia e foi criada pela staff. Ela sai da régua de
             lojas, com {plural(dialog.columns, 'coluna', 'colunas')}. Esta ação
             não pode ser desfeita.
           </p>

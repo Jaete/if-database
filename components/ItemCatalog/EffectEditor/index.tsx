@@ -159,7 +159,7 @@ const EffectEditor = ({
               <span className={shared.itemEdFootNote} role="status">
                 {ed.notice ??
                   (effect
-                    ? `Chave: ${effect.key}${effect.isApp ? ' · criado no app' : ' · tópico t280'}`
+                    ? `Chave: ${effect.key}${effect.isApp ? ' · criado pela staff' : ' · tópico t280'}`
                     : 'A chave sai do escopo e do nome.')}
               </span>
             )}

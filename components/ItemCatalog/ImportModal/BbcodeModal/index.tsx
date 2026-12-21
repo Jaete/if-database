@@ -13,6 +13,7 @@ import ConfirmView, { type IConfirmNumber } from '../ConfirmView';
 import CsvReview from '../CsvReview';
 import Notice from '../Notice';
 import Pill from '../Pill';
+import ShopSelect from '../ShopSelect';
 import ItemImportHandles from '../handles';
 import BbcodeModalHandles from './handles';
 import { useBbcodeImport, type BbcodePhase } from './useBbcodeImport';
@@ -21,6 +22,8 @@ import '@/styles/components/itemImportCsv.scss';
 
 interface IProps {
   catalog: ICatalog;
+  // A seção aberta no catálogo: já vem marcada para a categoria nova.
+  initialShop?: string | null;
   onClose: () => void;
   onApplied: () => void | Promise<void>;
   onOpenCategory: (key: string) => void;
@@ -44,13 +47,18 @@ const stepOf = (phase: BbcodePhase): number => {
  */
 const BbcodeModal = ({
   catalog,
+  initialShop = null,
   onClose,
   onApplied,
   onOpenCategory,
 }: IProps) => {
   const handles = useCssHandles(ItemImportHandles);
   const own = useCssHandles(BbcodeModalHandles);
-  const imp = useBbcodeImport({ onApplied });
+  const imp = useBbcodeImport({
+    onApplied,
+    shops: catalog.shops,
+    initialShop,
+  });
   const { phase, parsed, preview, totals } = imp;
   const rootRef = useRef<HTMLDivElement>(null);
   const pasteId = useId();
@@ -332,7 +340,7 @@ const BbcodeModal = ({
             <small>
               {multiple
                 ? `Une as ${imp.selectedIndices.length} tabelas e colunas em uma única categoria nova.`
-                : 'Em Itens do app, levando título, capa, descrição e regras do BBCode.'}
+                : 'Na seção que você escolher, levando título, capa, descrição e regras do BBCode.'}
             </small>
           </button>
           <button
@@ -370,18 +378,26 @@ const BbcodeModal = ({
         </div>
 
         {imp.targetMode === 'new' && (
-          <label className={own.itemCsvField} htmlFor={nameId}>
-            Nome da categoria
-            <input
-              id={nameId}
-              type="text"
-              maxLength={80}
-              className={own.itemBbTextInput}
-              value={imp.categoryName}
-              placeholder="Ex.: Equipamentos de Exploração"
-              onChange={(e) => imp.setCategoryName(e.target.value)}
+          <div className={own.itemBbNameRow}>
+            <label className={own.itemCsvField} htmlFor={nameId}>
+              Nome da categoria
+              <input
+                id={nameId}
+                type="text"
+                maxLength={80}
+                className={own.itemBbTextInput}
+                value={imp.categoryName}
+                placeholder="Ex.: Equipamentos de Exploração"
+                onChange={(e) => imp.setCategoryName(e.target.value)}
+              />
+            </label>
+            <ShopSelect
+              shops={catalog.shops}
+              value={imp.newShop}
+              onChange={imp.setNewShop}
+              label="Seção"
             />
-          </label>
+          </div>
         )}
 
         {imp.targetMode === 'existing' && (
@@ -437,20 +453,31 @@ const BbcodeModal = ({
                     </span>
                   </div>
                   {target.mode === 'new' ? (
-                    <input
-                      type="text"
-                      maxLength={80}
-                      className={own.itemBbTextInput}
-                      aria-label={`Nome da categoria para tabela ${idx + 1}`}
-                      value={target.categoryName}
-                      placeholder={`Nome para tabela ${idx + 1}`}
-                      onChange={(e) =>
-                        imp.updateSplitTarget(idx, {
-                          categoryName: e.target.value,
-                          nameEdited: true,
-                        })
-                      }
-                    />
+                    <div className={own.itemBbNameRow}>
+                      <input
+                        type="text"
+                        maxLength={80}
+                        className={own.itemBbTextInput}
+                        aria-label={`Nome da categoria para tabela ${idx + 1}`}
+                        value={target.categoryName}
+                        placeholder={`Nome para tabela ${idx + 1}`}
+                        onChange={(e) =>
+                          imp.updateSplitTarget(idx, {
+                            categoryName: e.target.value,
+                            nameEdited: true,
+                          })
+                        }
+                      />
+                      <ShopSelect
+                        shops={catalog.shops}
+                        value={target.shop ?? imp.newShop}
+                        onChange={(shop) =>
+                          imp.updateSplitTarget(idx, { shop })
+                        }
+                        label="Seção"
+                        ariaLabel={`Seção da categoria para tabela ${idx + 1}`}
+                      />
+                    </div>
                   ) : (
                     <CategoryPicker
                       categories={catalog.categories}
@@ -624,7 +651,7 @@ const BbcodeModal = ({
                   c.created > 0 && plural(c.created, 'novo', 'novos'),
                   c.updated > 0 &&
                     plural(c.updated, 'atualizado', 'atualizados'),
-                  shopOf(c.shop).label,
+                  shopOf(c.shop, catalog.shops).label,
                 ]
                   .filter(Boolean)
                   .join(' · ')}

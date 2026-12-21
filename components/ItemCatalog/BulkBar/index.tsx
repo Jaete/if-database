@@ -135,7 +135,7 @@ const BulkBar = ({ catalog, slugs, onClear, onDone }: IProps) => {
       <ConfirmModal
         isOpen={confirm === 'delete'}
         title={`Excluir ${plural(slugs.length, 'item', 'itens')}?`}
-        message="Os itens do app são apagados; os do fórum saem do catálogo e a importação não os traz de volta. As fichas que os têm mantêm a cópia."
+        message="Os itens criados pela staff são apagados; os do fórum saem do catálogo e a importação não os traz de volta. As fichas que os têm mantêm a cópia."
         confirmLabel="Excluir"
         onConfirm={() =>
           void run({ action: 'delete', slugs }, 'Não foi possível excluir.')
