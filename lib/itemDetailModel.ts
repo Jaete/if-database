@@ -25,6 +25,7 @@ import {
   formDamageText,
   tierBonus,
   validModes,
+  withTierBonus,
 } from './itemFormat';
 
 /**
@@ -150,7 +151,7 @@ export function buildItemDetailModel(
     const bigModes = weaponModes
       ? weaponModes.map((m) => ({
           label: m.label,
-          value: formDamageText(m.damage),
+          value: formDamageText(withTierBonus(m.damage, item.tier)),
           range: m.range ?? null,
         }))
       : undefined;

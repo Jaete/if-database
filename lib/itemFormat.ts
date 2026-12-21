@@ -14,11 +14,26 @@ import type { ItemSlot } from '../db/items/item.d';
  * mesmo texto, e para os testes cobrirem.
  */
 
-export const TIERS = ['F', 'E', 'D', 'C', 'B', 'A', 'S'] as const;
+export const TIERS = ['F', 'E', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS'] as const;
 
-/** +N que o tier já embute (S = +6). */
+/** +N que o tier já embute (S = +6, SS = +7, SSS = +8). */
 export const tierBonus = (tier: string | null | undefined): number =>
   tier ? TIERS.indexOf(tier as (typeof TIERS)[number]) : 0;
+
+/**
+ * Returns `damage` with `bonus` overridden to `tierBonus(tier)` when `tier`
+ * is set and `damage.die` is not null (dice-based weapons only). Fixed-damage
+ * weapons (`die === null`) and tierless items are returned unchanged.
+ */
+export const withTierBonus = (
+  damage: IItemDamage,
+  tier: string | null | undefined
+): IItemDamage => {
+  if (!tier || damage.die === null) return damage;
+  const bonus = tierBonus(tier);
+  if (bonus < 0) return damage;
+  return { ...damage, bonus };
+};
 
 export const KIND_LABELS: Record<ItemKind, string> = {
   weapon: 'Arma',

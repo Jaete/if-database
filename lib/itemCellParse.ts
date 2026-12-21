@@ -4,7 +4,7 @@
  * (`lib/itemColumnInfer`) leem a célula pelas mesmas regras.
  */
 
-export type ItemTier = 'F' | 'E' | 'D' | 'C' | 'B' | 'A' | 'S';
+export type ItemTier = 'F' | 'E' | 'D' | 'C' | 'B' | 'A' | 'S' | 'SS' | 'SSS';
 
 export const EMPTY_CELL = /^[-–—\s]*$/;
 
@@ -41,7 +41,7 @@ export function parseTier(
 ): { tier: ItemTier | null; tierRaw: number | null } | null {
   const text = raw.trim();
   if (EMPTY_CELL.test(text)) return { tier: null, tierRaw: null };
-  if (/^[FEDCBAS]$/i.test(text)) {
+  if (/^(?:SSS|SS|[FEDCBAS])$/i.test(text)) {
     return { tier: text.toUpperCase() as ItemTier, tierRaw: null };
   }
   if (/^\d+$/.test(text)) {

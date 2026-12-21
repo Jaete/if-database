@@ -7,6 +7,7 @@ import {
   rangeWithRefine,
   validModes,
   validTwoHand,
+  withTierBonus,
 } from './itemFormat';
 import type { ItemSlot } from '../db/items/item.d';
 import {
@@ -770,7 +771,7 @@ export function computeWeaponLine(
   if (!weapon) return null;
   const { mods } = options;
   const warnings: ICombatWarning[] = [];
-  const base = weapon.damage;
+  const base = withTierBonus(weapon.damage, snapshot.tier);
 
   const diceOf = (count: number, die: number | null) =>
     die ? `${count}d${die}` : null;
@@ -804,9 +805,13 @@ export function computeWeaponLine(
   // ── Modos de ataque (Gunblade, Chakram, Bumerangue) ──────────────────────
   const weaponModes = validModes(weapon.modes);
   if (weaponModes) {
-    const activeKey = options.mode ?? weaponModes[0].key;
+    const tieredModes = weaponModes.map((m) => ({
+      ...m,
+      damage: withTierBonus(m.damage, snapshot.tier),
+    }));
+    const activeKey = options.mode ?? tieredModes[0].key;
     const activeMode =
-      weaponModes.find((m) => m.key === activeKey) ?? weaponModes[0];
+      tieredModes.find((m) => m.key === activeKey) ?? tieredModes[0];
 
     const modeAbility = chooseAbility(snapshot, mods, activeMode.damage);
     const activeLine = damageLine(
@@ -818,7 +823,7 @@ export function computeWeaponLine(
     );
 
     const isRanged = isRangedWeapon(snapshot);
-    const computedModes = weaponModes.map((m) => {
+    const computedModes = tieredModes.map((m) => {
       const mAbility = chooseAbility(snapshot, mods, m.damage);
       const mLine = damageLine(
         diceOf(m.damage.count, m.damage.die),
@@ -908,7 +913,8 @@ export function computeWeaponLine(
   // sem ela, o "Versátil (NdY)" com o bônus da 1ª forma. Sem a propriedade
   // Versátil a arma não tem 2 mãos, mesmo que `twoHand` exista.
   const versatileProp = isVersatile(snapshot);
-  const own = versatileProp ? validTwoHand(weapon.twoHand) : null;
+  const ownRaw = versatileProp ? validTwoHand(weapon.twoHand) : null;
+  const own = ownRaw ? withTierBonus(ownRaw, snapshot.tier) : null;
   const dice = own ? null : versatileProp ? versatileDice(snapshot) : null;
   const twoForm = own
     ? {

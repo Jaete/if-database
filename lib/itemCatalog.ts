@@ -35,10 +35,11 @@ import {
   SLOTS,
   TIERS,
   armorText,
-  damageText,
   effectText,
+  formDamageText,
   validModes,
   validTwoHand,
+  withTierBonus,
 } from './itemFormat';
 
 /**
@@ -400,10 +401,13 @@ export const defaultKindOf = (
 
 /** O número principal do item: dano das armas, CA das armaduras. */
 export function statOf(
-  item: Pick<IItemView, 'weapon' | 'armor' | 'kind'>
+  item: Pick<IItemView, 'weapon' | 'armor' | 'kind' | 'tier'>
 ): { label: string; value: string } | null {
   if (item.weapon) {
-    return { label: 'Dano', value: damageText(item.weapon.damage) };
+    return {
+      label: 'Dano',
+      value: formDamageText(withTierBonus(item.weapon.damage, item.tier)),
+    };
   }
   if (item.armor) return { label: 'CA', value: armorText(item.armor) };
   return null;
