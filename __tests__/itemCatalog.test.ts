@@ -23,6 +23,11 @@ import {
   matchesFilters,
   shopIdOf,
   shopOf,
+  SHOPS,
+  BUILTIN_SHOP_IDS,
+  BUILTIN_SHOP_VIEWS,
+  EVENTS_SHOP,
+  assignableShops,
   splitProperty,
   statOf,
   toCategoryView,
@@ -477,17 +482,38 @@ test('shopOf e shopIdOf com lista de seções customizadas', () => {
   ];
   const allShops = [
     { id: 't17', name: 'Armas', label: 'Loja de Armas' },
-    { id: 'app', name: 'Outros', label: 'Outros itens' },
     ...custom,
   ];
   assert.equal(shopOf('shop-alimentos', allShops).name, 'Alimentos');
-  assert.equal(shopOf('shop-alimentos').name, 'Outros');
+  // Id fora da lista: seção neutra, nunca o rótulo de outra.
+  assert.equal(shopOf('shop-alimentos').name, 'Sem seção');
+  assert.equal(shopOf('shop-alimentos').id, 'shop-alimentos');
   const catCustom = { topic: 'csv', shop: 'shop-alimentos' };
   assert.equal(shopIdOf(catCustom, allShops), 'shop-alimentos');
   assert.equal(shopIdOf(catCustom), 'csv');
   const catBuiltin = { topic: 't17', shop: null };
   assert.equal(shopIdOf(catBuiltin, allShops), 't17');
   assert.equal(shopIdOf(catBuiltin), 't17');
+});
+
+test('seção app extinta: fora de SHOPS, reservada e sem quebrar', () => {
+  assert.ok(!SHOPS.some((s) => s.id === 'app'));
+  assert.ok(BUILTIN_SHOP_IDS.has('app'));
+  assert.ok(!BUILTIN_SHOP_VIEWS.some((s) => s.id === 'app'));
+  for (const id of ['app', 'zz-desconhecido', '']) {
+    const shop = shopOf(id);
+    assert.equal(shop.name, 'Sem seção');
+    assert.notEqual(shop.name, 'Outros');
+  }
+  // Documento antigo (tópico app, sem shop) cai em Eventos.
+  assert.equal(shopIdOf({ topic: 'app', shop: null }), EVENTS_SHOP.key);
+  assert.equal(shopIdOf({ topic: 'app', shop: 'app' }), EVENTS_SHOP.key);
+  // 'app' não é destino válido de categoria.
+  rejects(() => cleanCategoryInput({ shop: 'app' }), /Loja desconhecida/);
+  assert.deepEqual(
+    assignableShops([...SHOPS, { id: 'app' }]).map((x) => x.id),
+    SHOPS.map((x) => x.id)
+  );
 });
 
 test('cleanCategoryInput aceita id de seção customizada', () => {

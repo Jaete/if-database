@@ -15,7 +15,7 @@ import {
   formDamageText,
   withTierBonus,
 } from '../lib/itemFormat';
-import { formatCell } from '../lib/itemCatalog';
+import { EVENTS_SHOP, formatCell } from '../lib/itemCatalog';
 import { ROLE_TABLE } from '../lib/itemColumns';
 import {
   columnsReportOf,
@@ -477,7 +477,12 @@ function categoryIncoming(
       source: sourceOf(origin, category.topic, null, key),
       offShop: false,
     },
-    initial: { curatedFields: [] },
+    // A categoria do evento nasce na seção Eventos; depois disso a staff a move
+    // como quiser (por isso é `initial`, nunca regravada).
+    initial: {
+      curatedFields: [],
+      ...(origin === 'app' ? { shop: EVENTS_SHOP.key } : {}),
+    },
   };
 }
 
@@ -534,7 +539,8 @@ export function itemFieldsOf(
     categoryId,
     categoryKey: categoryKeyOf(item.topic, item.categorySlug),
     categoryName: item.category,
-    shop: item.topic,
+    // O item de evento (origem app, tópico interno 'app') mora na seção Eventos.
+    shop: origin === 'app' ? EVENTS_SHOP.key : item.topic,
     tier: item.tier,
     tierRaw: item.tierRaw,
     enhancementBonus: bonus,
@@ -1043,6 +1049,33 @@ export interface IItemModels {
   itemShops?: Model<Doc>;
 }
 
+/**
+ * Garante a seção Eventos em `itemshops` (idempotente: só cria se faltar, no
+ * fim da ordem). Devolve true se criou. Usada pela importação completa e pela
+ * migração, nunca pela prévia.
+ */
+export async function ensureEventsShop(shops: Model<Doc>): Promise<boolean> {
+  if (await shops.exists({ key: EVENTS_SHOP.key })) return false;
+  const last = (await shops
+    .findOne()
+    .sort({ order: -1 })
+    .select('order')
+    .lean()) as { order?: number } | null;
+  const result = await shops.updateOne(
+    { key: EVENTS_SHOP.key },
+    {
+      $setOnInsert: {
+        key: EVENTS_SHOP.key,
+        name: EVENTS_SHOP.name,
+        label: EVENTS_SHOP.label,
+        order: last ? (last.order ?? 0) + 1 : 0,
+      },
+    },
+    { upsert: true }
+  );
+  return result.upsertedCount > 0;
+}
+
 export const defaultModels = (): IItemModels => ({
   items: ItemModel as unknown as Model<Doc>,
   effects: ItemEffectModel as unknown as Model<Doc>,
@@ -1269,6 +1302,10 @@ export async function importItems(
       [models.effects, effectPlan],
       [models.items, itemPlan],
     ];
+    // O item de evento só entra na carga completa; a seção dele vem junto.
+    if (sources.events.items.length && models.itemShops) {
+      await ensureEventsShop(models.itemShops);
+    }
     for (const [model, plan] of writes) {
       if (plan.ops.length) await model.bulkWrite(plan.ops, { ordered: true });
     }

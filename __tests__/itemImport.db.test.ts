@@ -36,6 +36,7 @@ async function main() {
   const { default: EffectSchema } = await import('../db/itemEffects/schema');
   const { default: CategorySchema } =
     await import('../db/itemCategories/schema');
+  const { default: ShopSchema } = await import('../db/itemShops/schema');
   const svc = await import('../services/itemImport.service');
 
   const conn = mongoose.connection;
@@ -47,7 +48,9 @@ async function main() {
       CategorySchema,
       'zz_test_itemcategories'
     ),
+    itemShops: conn.model('ZzTestShop', ShopSchema, 'zz_test_itemshops'),
   } as unknown as {
+    itemShops: Model<Doc>;
     items: Model<Doc>;
     effects: Model<Doc>;
     categories: Model<Doc>;
@@ -76,6 +79,8 @@ async function main() {
       assert.equal(report.items.created, 371);
       assert.equal(await models.items.countDocuments(), 0);
       assert.equal(await models.effects.countDocuments(), 0);
+      // A prévia também não cria a seção Eventos.
+      assert.equal(await models.itemShops.countDocuments(), 0);
     });
 
     await test('primeira importação cria categorias, efeitos e itens', async () => {
@@ -92,6 +97,47 @@ async function main() {
       assert.equal(await models.items.countDocuments({ shop: 't20' }), 75);
       assert.equal(await models.items.countDocuments({ shop: 't24' }), 102);
       assert.equal(await models.items.countDocuments({ shop: 't53' }), 6);
+    });
+
+    await test('importação completa cria a seção Eventos, categoria e item nela', async () => {
+      const shops = await models.itemShops.find().lean<Doc[]>();
+      assert.equal(shops.length, 1);
+      assert.equal(shops[0].key, 'shop-eventos');
+      assert.equal(shops[0].name, 'Eventos');
+      assert.equal(shops[0].label, 'Eventos');
+      const dado = await find('dado-oogie-boogie');
+      assert.equal(dado?.shop, 'shop-eventos');
+      // O marcador de curadoria segue sendo o source 'app'.
+      assert.equal((dado?.source as Doc).topic, 'app');
+      const cat = await models.categories
+        .findOne({ slug: 'itens-de-evento' })
+        .lean<Doc>();
+      assert.equal(cat?.shop, 'shop-eventos');
+      assert.equal((cat?.source as Doc).source, 'app');
+      assert.equal(await models.items.countDocuments({ shop: 'app' }), 0);
+    });
+
+    await test('a seção Eventos é criada uma vez só (idempotente)', async () => {
+      await run();
+      await run();
+      assert.equal(await models.itemShops.countDocuments(), 1);
+      assert.equal(await svc.ensureEventsShop(models.itemShops), false);
+      assert.equal(await models.itemShops.countDocuments(), 1);
+    });
+
+    await test('carga parcial não toca no evento nem cria a seção', async () => {
+      await models.itemShops.deleteMany({});
+      const partial = await svc.loadItemSources({
+        offline: true,
+        shops: ['t17'],
+      });
+      assert.equal(partial.events.items.length, 0);
+      await run(partial);
+      assert.equal(await models.itemShops.countDocuments(), 0);
+      assert.equal((await find('dado-oogie-boogie'))?.shop, 'shop-eventos');
+      // Volta ao estado completo para os testes seguintes.
+      await run();
+      assert.equal(await models.itemShops.countDocuments(), 1);
     });
 
     await test('importar de novo sem mudança dá 0 alterações', async () => {
@@ -282,7 +328,7 @@ async function main() {
         categoryId: new mongoose.Types.ObjectId(),
         categoryKey: 'app:x',
         categoryName: 'X',
-        shop: 'app',
+        shop: 't17',
         source: {
           source: 'app',
           topic: 'app',

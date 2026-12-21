@@ -249,19 +249,11 @@ const CategoryEditor = ({
                         Escolha a loja…
                       </option>
                     )}
-                    {shops
-                      .filter(
-                        (s) =>
-                          s.id !== 'app' ||
-                          (!ed.isNew &&
-                            !!category &&
-                            shopIdOf(category, shops) === 'app')
-                      )
-                      .map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name}
-                        </option>
-                      ))}
+                    {shops.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
                     {!ed.isNew &&
                       category &&
                       !shops.some(
@@ -480,8 +472,8 @@ const CategoryEditor = ({
               <span className={shared.itemEdFootNote} role="status">
                 {ed.notice ??
                   (category
-                    ? `${category.isApp ? 'Categoria do app' : `Fonte: ${category.topic}`} · ${ed.itemCount} ${ed.itemCount === 1 ? 'item' : 'itens'} nesta categoria`
-                    : 'Categoria do app: a importação do fórum não a toca.')}
+                    ? `${category.isApp ? 'Categoria da staff' : `Fonte: ${category.topic}`} · ${ed.itemCount} ${ed.itemCount === 1 ? 'item' : 'itens'} nesta categoria`
+                    : 'Categoria da staff: a importação do fórum não a toca.')}
               </span>
             )}
           </div>

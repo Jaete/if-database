@@ -52,13 +52,16 @@ test('BUILTIN_SHOP_IDS cobre todos os ids das seções fixas', () => {
       `${shop.id} deve estar em BUILTIN_SHOP_IDS`
     );
   }
-  assert.equal(BUILTIN_SHOP_IDS.size, SHOPS.length);
+  // Mais a chave reservada da seção 'app' extinta.
+  assert.ok(BUILTIN_SHOP_IDS.has('app'));
+  assert.equal(BUILTIN_SHOP_IDS.size, SHOPS.length + 1);
 });
 
-test('shopOf fallback: retorna última seção quando id não existe', () => {
-  const last = SHOPS[SHOPS.length - 1];
-  assert.equal(shopOf('inexistente').id, last.id);
-  assert.equal(shopOf('inexistente', SHOPS).id, last.id);
+test('shopOf fallback: id desconhecido vira "Sem seção", sem lançar', () => {
+  for (const id of ['inexistente', 'app']) {
+    assert.equal(shopOf(id).name, 'Sem seção');
+    assert.equal(shopOf(id, SHOPS).id, id);
+  }
 });
 
 test('shopOf com lista customizada: resolve seção custom', () => {
@@ -69,7 +72,7 @@ test('shopOf com lista customizada: resolve seção custom', () => {
   const found = shopOf('shop-alimentos', extended);
   assert.equal(found.id, 'shop-alimentos');
   assert.equal(found.name, 'Alimentos');
-  assert.equal(shopOf('shop-alimentos').id, SHOPS[SHOPS.length - 1].id);
+  assert.equal(shopOf('shop-alimentos').name, 'Sem seção');
 });
 
 test('shopIdOf: prefere category.shop quando na lista', () => {
@@ -86,7 +89,8 @@ test('shopIdOf: prefere category.shop quando na lista', () => {
 
 test('shopIdOf: shop fixo funciona sem lista explícita', () => {
   assert.equal(shopIdOf({ topic: 'csv', shop: 't17' }), 't17');
-  assert.equal(shopIdOf({ topic: 'csv', shop: 'app' }), 'app');
+  // 'app' foi extinta: o shop dela não vale mais, cai no tópico.
+  assert.equal(shopIdOf({ topic: 'csv', shop: 'app' }), 'csv');
 });
 
 test('cleanCategoryInput: aceita id de seção customizada', () => {

@@ -136,7 +136,8 @@ export const useItemCatalog = ({
         (g.all.length === 0 &&
           !!g.category.isApp &&
           onlyPlace &&
-          (!filters.shop || shopIdOf(g.category) === filters.shop) &&
+          (!filters.shop ||
+            shopIdOf(g.category, catalog.shops) === filters.shop) &&
           (!filters.category || filters.category === g.category._id))
     );
   const visibleCount = groups.reduce((n, g) => n + g.items.length, 0);
@@ -162,17 +163,17 @@ export const useItemCatalog = ({
           };
         }),
       // Vazias só aparecem para a staff (depois de um wipe, é pela régua que ela
-      // chega ao atalho de importar); "Do app" some vazia para todos.
+      // chega ao atalho de importar); seção da staff some vazia para todos.
       custom: shop.custom,
     }))
     .filter(
       (shop) =>
         shop.count > 0 ||
         shop.categories.length > 0 ||
-        (canEdit && shop.id !== 'app' && !shop.custom)
+        (canEdit && !shop.custom)
     );
 
-  const chips = activeFilterChips(filters, categoryById);
+  const chips = activeFilterChips(filters, categoryById, catalog.shops);
   // O contador do botão de filtros do celular: tudo menos busca e loja.
   const sheetCount = chips.filter(
     (c) => c.key !== 'query' && c.key !== 'shop'
