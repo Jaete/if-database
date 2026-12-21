@@ -1,0 +1,57 @@
+@use '../../styles/globals' as *;
+
+.itemImpChoice {
+  display: grid;
+  gap: $spacing-3;
+}
+
+.itemImpChoiceLead {
+  margin: 0;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+}
+
+.itemImpChoiceOption {
+  display: grid;
+  grid-template-columns: $spacing-10 minmax(0, 1fr);
+  align-items: center;
+  gap: 0.125rem $spacing-4;
+  padding: $spacing-3 $spacing-4;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-md;
+  background: $surface-float;
+  cursor: pointer;
+  text-align: left;
+  @include focus-ring;
+  @include main-md($color-text, $font-weight-semibold, 1.3);
+
+  &:hover,
+  &:focus-visible {
+    background: $accent-overlay-hover;
+    border-color: $color-accent;
+  }
+}
+
+.itemImpChoiceIcon {
+  display: grid;
+  grid-row: 1 / 3;
+  place-items: center;
+  width: $spacing-10;
+  height: $spacing-10;
+  border-radius: $radius-md;
+  background: $accent-overlay-hover;
+  color: $color-accent;
+
+  svg {
+    width: $spacing-6;
+    height: $spacing-6;
+  }
+}
+
+.itemImpChoiceTitle {
+  grid-column: 2;
+}
+
+.itemImpChoiceHint {
+  grid-column: 2;
+  @include main-xs($color-text-subtle, $font-weight-regular, 1.3);
+}

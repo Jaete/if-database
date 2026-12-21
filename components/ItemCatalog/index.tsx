@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { useOptionalAuth } from '@/app/context/AuthContext';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { plural } from '@/lib/plural';
@@ -17,6 +18,7 @@ import Detail from './Detail';
 import EffectEditor from './EffectEditor';
 import Effects from './Effects';
 import Filters from './Filters';
+import ImportChoice from './ImportChoice';
 import ImportModal from './ImportModal';
 import BbcodeModal from './ImportModal/BbcodeModal';
 import CsvModal from './ImportModal/CsvModal';
@@ -42,6 +44,8 @@ const ItemCatalog = ({ initial, initialItem }: IProps) => {
   const auth = useOptionalAuth();
   const canEdit = auth?.canEdit ?? false;
   const cat = useItemCatalog({ initial, initialItem, canEdit });
+  // Estado vazio: as origens de importação num modal (`shop` = a seção).
+  const [choice, setChoice] = useState<{ shop?: string } | null>(null);
   const { catalog, filters } = cat;
 
   const total = catalog.items.length;
@@ -113,9 +117,9 @@ const ItemCatalog = ({ initial, initialItem }: IProps) => {
                 <ItemButton
                   variant="primary"
                   icon={<DownloadIcon />}
-                  onClick={() => cat.openImport()}
+                  onClick={() => setChoice({})}
                 >
-                  Importar do fórum
+                  Importar
                 </ItemButton>
                 <ItemButton
                   icon={<PlusIcon />}
@@ -153,9 +157,9 @@ const ItemCatalog = ({ initial, initialItem }: IProps) => {
                   <ItemButton
                     variant="primary"
                     icon={<DownloadIcon />}
-                    onClick={() => cat.openImport(shop.id)}
+                    onClick={() => setChoice({ shop: shop.id })}
                   >
-                    Importar do fórum
+                    Importar
                   </ItemButton>
                 )}
                 <ItemButton
@@ -420,6 +424,16 @@ const ItemCatalog = ({ initial, initialItem }: IProps) => {
               category: categoryId,
             });
           }}
+        />
+      )}
+      {canEdit && (
+        <ImportChoice
+          isOpen={choice !== null}
+          onClose={() => setChoice(null)}
+          onForum={() => cat.openImport(choice?.shop)}
+          onSingle={() => cat.openCsvImport('single')}
+          onMany={() => cat.openCsvImport('many')}
+          onBbcode={cat.openBbcodeImport}
         />
       )}
       {canEdit && cat.importing && (
