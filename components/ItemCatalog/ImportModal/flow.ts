@@ -17,8 +17,17 @@ export interface IShopOption {
   title: string;
   format: ShopFormat;
   paused?: string;
+  // O fim do endereço do tópico que alimenta a seção hoje ("t17-loja-de-armas").
+  slug: string;
   // Itens do fórum que a loja tem hoje no catálogo.
   count: number;
+}
+
+/** Um tópico do fórum Mercado, como o fórum lista hoje. */
+export interface IMercadoTopicOption {
+  id: string;
+  slug: string;
+  title: string;
 }
 
 export type ImportEntity = 'item' | 'effect' | 'category';

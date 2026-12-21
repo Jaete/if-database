@@ -11,6 +11,10 @@ const ItemImportShopsHandles = [
   'itemImpShopCount',
   'itemImpShopWhy',
   'itemImpFixed',
+  'itemImpTopic',
+  'itemImpTopicSelect',
+  'itemImpNewTopics',
+  'itemImpNewTopic',
 ] as const;
 
 export default ItemImportShopsHandles;

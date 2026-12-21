@@ -148,6 +148,11 @@ const ImportModal = ({
     body = (
       <Shops
         shops={imp.shops}
+        topics={imp.topics}
+        topicsError={imp.topicsError}
+        linkError={imp.linkError}
+        onRelink={imp.relink}
+        onCreate={imp.createFromTopic}
         selected={imp.selected}
         onToggle={imp.toggle}
         onAll={imp.selectAll}

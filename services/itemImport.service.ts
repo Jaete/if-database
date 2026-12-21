@@ -62,7 +62,7 @@ const FIXTURES = path.join(process.cwd(), '__tests__', 'fixtures', 'items');
 
 export type ShopFormat = 'v2' | 'legacy';
 
-interface IShopDef {
+export interface IShopDef {
   id: string;
   slug: string;
   title: string;
@@ -83,7 +83,6 @@ export const SHOPS: readonly IShopDef[] = [
     slug: 't18-loja-de-armaduras',
     title: 'Armaduras',
     format: 'v2',
-    paused: 'Em obras no fórum (links provisórios)',
   },
   { id: 't20', slug: 't20-loja-de-itens', title: 'Itens', format: 'legacy' },
   {
@@ -96,16 +95,20 @@ export const SHOPS: readonly IShopDef[] = [
 ];
 
 /** Lojas que a importação conhece, com formato e pausa (para as telas). */
-export const importableShops = (): {
+export const importableShops = (
+  defs: readonly IShopDef[] = SHOPS
+): {
   id: string;
   title: string;
   format: ShopFormat;
+  slug: string;
   paused?: string;
 }[] =>
-  SHOPS.map(({ id, title, format, paused }) => ({
+  defs.map(({ id, title, format, slug, paused }) => ({
     id,
     title,
     format,
+    slug,
     ...(paused ? { paused } : {}),
   }));
 export const EFFECTS_SLUG = 't280-refinamento-e-efeitos-de-equipamentos';
@@ -229,25 +232,26 @@ export async function loadItemSources(
     shops?: string[];
     fixturesDir?: string;
     allowPaused?: boolean;
+    /** Seções importáveis (padrão: as fixas), com o link atual de cada uma. */
+    defs?: readonly IShopDef[];
   } = {}
 ): Promise<IItemSources> {
+  const defs = options.defs ?? SHOPS;
   const dir = options.fixturesDir;
   const offline = options.offline ?? dir !== undefined;
   const wanted = options.shops;
-  const unknown = (wanted ?? []).filter(
-    (id) => !SHOPS.some((s) => s.id === id)
-  );
+  const unknown = (wanted ?? []).filter((id) => !defs.some((s) => s.id === id));
   if (unknown.length)
     throw new Error(`Loja desconhecida: ${unknown.join(', ')}.`);
-  const paused = SHOPS.filter((s) => s.paused && wanted?.includes(s.id));
+  const paused = defs.filter((s) => s.paused && wanted?.includes(s.id));
   if (paused.length && !options.allowPaused) {
     throw new Error(
       `Loja pausada: ${paused.map((s) => `${s.id} (${s.paused})`).join(', ')}.`
     );
   }
   const selected = wanted
-    ? SHOPS.filter((s) => wanted.includes(s.id))
-    : SHOPS.filter((s) => options.allowPaused || !s.paused);
+    ? defs.filter((s) => wanted.includes(s.id))
+    : defs.filter((s) => options.allowPaused || !s.paused);
   if (selected.length === 0) throw new Error('Nenhuma loja selecionada.');
   const shops: IShopResult[] = [];
   const warnings: IItemWarning[] = [];
@@ -259,7 +263,11 @@ export async function loadItemSources(
 
   for (const [index, shop] of selected.entries()) {
     const html = pages[index];
-    const result = parseShopTopic(html, `${FORUM_ORIGIN}/${shop.slug}`);
+    const result = parseShopTopic(
+      html,
+      `${FORUM_ORIGIN}/${shop.slug}`,
+      shop.id
+    );
     // Categorias ignoradas (Caneleiras, por ora) não entram, nem os itens.
     const ignored = new Set(
       result.categories.filter((c) => c.ignored).map((c) => c.slug)
@@ -1112,7 +1120,8 @@ async function blockedShopsOf(
     stats.push({
       id: shop.id,
       title: shop.title,
-      format: def?.format ?? 'legacy',
+      // Seção criada pela staff não está em SHOPS: só nasce no formato novo.
+      format: def?.format ?? 'v2',
       loaded,
       had,
       blocked: reason !== '',

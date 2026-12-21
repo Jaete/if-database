@@ -34,7 +34,7 @@ import {
  *   npx tsx ./scripts/importItems.ts --only t17            # só uma loja (ao vivo)
  *   npx tsx ./scripts/importItems.ts --only t17 --from-fixture __tests__/fixtures/items/v2
  *   npx tsx ./scripts/importItems.ts --from-fixture <arquivo.html>   # uma loja só
- *   npx tsx ./scripts/importItems.ts --only t18 --include-paused  # loja pausada
+ *   npx tsx ./scripts/importItems.ts --only t18 --include-paused  # loja pausada (hoje nenhuma)
  *   npx tsx ./scripts/importItems.ts --apply               # grava
  *
  * `--only` aceita vários ids separados por vírgula (`t17,t18`). Com ele a

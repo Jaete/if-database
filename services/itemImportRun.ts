@@ -1,6 +1,7 @@
 import {
   SHOPS,
   PlanChangedError,
+  type IShopDef,
   importItems,
   type IItemModels,
   type IItemSources,
@@ -42,9 +43,12 @@ const fail = (status: number, error: string, code?: string): IRunResult => ({
 });
 
 /** Valida `shops` do corpo; padrão = lojas não pausadas. */
-function shopsOf(body: Record<string, unknown>): string[] | IRunResult {
+function shopsOf(
+  body: Record<string, unknown>,
+  defs: readonly IShopDef[]
+): string[] | IRunResult {
   if (body.shops === undefined) {
-    return SHOPS.filter((s) => !s.paused).map((s) => s.id);
+    return defs.filter((s) => !s.paused).map((s) => s.id);
   }
   if (
     !Array.isArray(body.shops) ||
@@ -55,7 +59,7 @@ function shopsOf(body: Record<string, unknown>): string[] | IRunResult {
   }
   const ids = [...new Set(body.shops as string[])];
   for (const id of ids) {
-    const shop = SHOPS.find((s) => s.id === id);
+    const shop = defs.find((s) => s.id === id);
     if (!shop) return fail(400, `Loja desconhecida: ${id}.`);
     if (shop.paused) {
       return fail(
@@ -78,6 +82,8 @@ export async function runImport(args: {
    * sem consumi-la.
    */
   userId: string;
+  /** Seções importáveis (padrão: as fixas). */
+  defs?: readonly IShopDef[];
   now?: () => number;
   /** Só os testes: coleções temporárias. */
   models?: IItemModels;
@@ -100,7 +106,7 @@ export async function runImport(args: {
       sources = cached.payload as IItemSources;
       previewFingerprint = cached.fingerprint;
     } else {
-      const shops = shopsOf(body);
+      const shops = shopsOf(body, args.defs ?? SHOPS);
       if (!Array.isArray(shops)) return shops;
       try {
         sources = await load(shops);

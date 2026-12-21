@@ -9,6 +9,11 @@ import {
   importableShops,
   loadItemSources,
 } from '@/services/itemImport.service';
+import {
+  fetchMercadoTopics,
+  getImportShops,
+  type IMercadoTopic,
+} from '@/services/itemForumTopics.service';
 import { runImport } from '@/services/itemImportRun';
 import { sharedImportCache } from '@/services/itemImportCache';
 
@@ -34,11 +39,25 @@ export async function GET() {
       { $group: { _id: '$source.topic', n: { $sum: 1 } } },
     ]);
     const byTopic = new Map(counts.map((c) => [c._id, c.n]));
+    const defs = await getImportShops();
+    // O fórum fora do ar não impede importar: usa os links salvos.
+    let topics: IMercadoTopic[] = [];
+    let topicsError: string | null = null;
+    try {
+      topics = await fetchMercadoTopics();
+    } catch (error) {
+      topicsError =
+        error instanceof ForumSheetError
+          ? error.message
+          : 'Não foi possível ler a lista do Mercado.';
+    }
     return NextResponse.json({
-      shops: importableShops().map((shop) => ({
+      shops: importableShops(defs).map((shop) => ({
         ...shop,
         count: byTopic.get(shop.id) ?? 0,
       })),
+      topics,
+      topicsError,
     });
   } catch (error) {
     console.error('Item import shops error:', error);
@@ -61,11 +80,14 @@ export async function POST(request: Request) {
     const body = await readBody(request);
     // asStaff já garantiu a sessão; o nome de usuário amarra a prévia a quem a gerou.
     const session = await getAuthorizedSession();
+    await connectDB();
+    const defs = await getImportShops();
     const result = await runImport({
       body,
       cache,
       userId: session?.username ?? '',
-      load: (shops) => loadItemSources({ shops }),
+      defs,
+      load: (shops) => loadItemSources({ shops, defs }),
       loadError: (error) =>
         error instanceof ForumSheetError
           ? error.message

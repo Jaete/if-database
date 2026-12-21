@@ -239,7 +239,7 @@ async function main() {
           ['t17', 't18', 't20', 't24', 't53']
         );
         assert.equal(
-          shops.find((s) => s.id === 't18')?.paused !== undefined,
+          shops.find((s) => s.id === 't18')?.paused === undefined,
           true
         );
         assert.equal(shops.find((s) => s.id === 't17')?.format, 'v2');

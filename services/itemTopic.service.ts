@@ -2233,8 +2233,14 @@ export function assignUniqueSlugs(items: IParsedItem[]): IItemWarning[] {
 
 // ─── Ponto de entrada das lojas ────────────────────────────────────────────
 
-export function parseShopTopic(html: string, url: string): IShopTopicResult {
-  const topic = topicOf(url);
+export function parseShopTopic(
+  html: string,
+  url: string,
+  // O id da seção, quando o tópico do fórum mudou de número: a chave dos itens
+  // (`t17:espadas`) e as regras por loja seguem a seção, não o link atual.
+  shopId?: string
+): IShopTopicResult {
+  const topic = shopId ?? topicOf(url);
   const warnings: IItemWarning[] = [];
   const categories: IItemCategory[] = [];
   const items: IParsedItem[] = [];

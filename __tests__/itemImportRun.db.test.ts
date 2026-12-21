@@ -68,12 +68,16 @@ async function main() {
       // As fixtures v2 só têm t17 e t18: o teste lê sempre t17.
       return svc.loadItemSources({ shops: ['t17'], fixturesDir: V2 });
     };
+    // Nenhuma loja está pausada hoje; o teste pausa a t18 para exercitar a trava.
+    const defs = svc.SHOPS.map((s) =>
+      s.id === 't18' ? { ...s, paused: 'em obras' } : s
+    );
     const go = (
       cache: ReturnType<typeof run.createImportCache>,
       body: Doc,
       now?: () => number,
       userId = 'zz-user-a'
-    ) => run.runImport({ body, load, cache, models, now, userId });
+    ) => run.runImport({ body, load, cache, models, now, userId, defs });
 
     await test('loja padrão exclui a pausada (t18)', async () => {
       const cache = run.createImportCache();
@@ -97,12 +101,13 @@ async function main() {
 
     await test('loadItemSources recusa pausada, salvo allowPaused', async () => {
       await assert.rejects(
-        svc.loadItemSources({ shops: ['t18'], fixturesDir: V2 }),
+        svc.loadItemSources({ shops: ['t18'], fixturesDir: V2, defs }),
         /pausada/
       );
       const ok = await svc.loadItemSources({
         shops: ['t18'],
         fixturesDir: V2,
+        defs,
         allowPaused: true,
       });
       assert.ok(ok.items.length > 0);

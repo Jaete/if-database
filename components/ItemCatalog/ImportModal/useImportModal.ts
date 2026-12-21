@@ -14,6 +14,7 @@ import {
   selectable,
   totalsOf,
   type IImportRow,
+  type IMercadoTopicOption,
   type IShopOption,
 } from './flow';
 
@@ -92,6 +93,9 @@ export const useImportModal = (
 ) => {
   const [phase, setPhase] = useState<ImportPhase>('loading-shops');
   const [shops, setShops] = useState<IShopOption[]>([]);
+  const [topics, setTopics] = useState<IMercadoTopicOption[]>([]);
+  const [topicsError, setTopicsError] = useState<string | null>(null);
+  const [linkError, setLinkError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [failure, setFailure] = useState<IFailure | null>(null);
   // Erro que não derruba a prévia (ex.: outra importação em andamento).
@@ -108,13 +112,19 @@ export const useImportModal = (
   const loadShops = useCallback(async () => {
     setPhase('loading-shops');
     setFailure(null);
-    const res = await api<{ shops: IShopOption[] }>('GET', '/api/items/import');
+    const res = await api<{
+      shops: IShopOption[];
+      topics: IMercadoTopicOption[];
+      topicsError: string | null;
+    }>('GET', '/api/items/import');
     if (!res.ok) {
       setFailure({ kind: 'shops', message: res.error ?? '' });
       setPhase('error');
       return;
     }
     setShops(res.data.shops);
+    setTopics(res.data.topics);
+    setTopicsError(res.data.topicsError);
     setSelected(
       initialShop &&
         res.data.shops.some((s) => s.id === initialShop && !s.paused)
@@ -241,6 +251,20 @@ export const useImportModal = (
     else groups.push({ label, rows: [row] });
   }
 
+  // Aponta uma seção para o tópico de hoje (ou cria a seção do tópico novo) e
+  // relê a lista, que já vem com o link salvo.
+  const saveLink = async (
+    body: { shop: string; slug: string } | { create: string; slug: string }
+  ) => {
+    setLinkError(null);
+    const res = await api('POST', '/api/items/import/topic', body);
+    if (!res.ok) {
+      setLinkError(res.error ?? 'Não foi possível salvar o tópico.');
+      return;
+    }
+    await loadShops();
+  };
+
   const toggle = (id: string) =>
     setSelected((current) =>
       current.includes(id) ? current.filter((x) => x !== id) : [...current, id]
@@ -249,6 +273,12 @@ export const useImportModal = (
   return {
     phase,
     shops,
+    topics,
+    topicsError,
+    linkError,
+    relink: (shop: string, slug: string) => void saveLink({ shop, slug }),
+    createFromTopic: (topic: IMercadoTopicOption) =>
+      void saveLink({ create: topic.title, slug: topic.slug }),
     selected,
     toggle,
     selectAll: () => setSelected(selectable(shops).map((s) => s.id)),

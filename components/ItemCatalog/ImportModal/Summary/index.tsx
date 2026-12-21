@@ -23,8 +23,6 @@ interface IProps {
   onBackToShops: () => void;
 }
 
-const FORMAT_LABEL = { v2: 'formato novo', legacy: 'formato antigo' } as const;
-
 /** Revisar · Resumo: o que muda, por loja, e o que exige atenção. */
 const Summary = ({
   preview,
@@ -210,7 +208,6 @@ const Summary = ({
           <thead>
             <tr>
               <th scope="col">Loja</th>
-              <th scope="col">Formato</th>
               <th scope="col" className={handles.itemImpNum}>
                 Lidos / tinha
               </th>
@@ -230,11 +227,6 @@ const Summary = ({
                   <td className={handles.itemImpShopCell}>
                     <b>{shop.title}</b>{' '}
                     <span className={handles.itemImpShopId}>{shop.id}</span>
-                  </td>
-                  <td>
-                    <Pill tone={shop.format === 'v2' ? 'ok' : undefined}>
-                      {FORMAT_LABEL[shop.format]}
-                    </Pill>
                   </td>
                   <td className={handles.itemImpNum}>
                     {shop.loaded} / {shop.had}

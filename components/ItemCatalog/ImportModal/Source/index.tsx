@@ -112,7 +112,7 @@ const Source = ({ onForum, onSingle, onMany, onBbcode }: IProps) => {
           {item(
             <ForumIcon />,
             'Do fórum',
-            'Lojas t17, t18, t20, t24, t53',
+            'Lojas do Mercado, com o tópico atual',
             onForum
           )}
           <hr className={handles.itemCsvMenuSep} />
