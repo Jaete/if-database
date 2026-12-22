@@ -28,7 +28,21 @@ interface IApi {
   rowsOfEntry: (entry: unknown) => IRow[];
 }
 
-const frameWindow = {};
+const posted: { which: string; message: unknown; target: unknown }[] = [];
+const fakeWindow = (which: string) => ({
+  postMessage: (message: unknown, target: unknown) =>
+    posted.push({ which, message, target }),
+});
+const frameWindow = fakeWindow('A');
+const frames = [
+  { contentWindow: frameWindow, src: '/embed/aventura/990001' },
+  { contentWindow: fakeWindow('B'), src: '/embed/aventura/990001?x=1' },
+  { contentWindow: fakeWindow('other'), src: '/embed/aventura/990002' },
+].map((f) => ({
+  contentWindow: f.contentWindow,
+  parentNode: null,
+  getAttribute: (k: string) => (k === 'src' ? `${APP}${f.src}` : null),
+}));
 
 // ---- fake clock, timers, fetch and cards (polling tests) ----
 let clock = 1_000_000;
@@ -138,9 +152,7 @@ const doc = {
   head: { appendChild: () => undefined },
   createElement: () => ({ setAttribute: () => undefined }),
   querySelectorAll: (selector: string) =>
-    selector === 'iframe.aventura-embed'
-      ? [{ contentWindow: frameWindow, parentNode: null }]
-      : cards,
+    selector === 'iframe.aventura-embed' ? frames : cards,
   getElementById: () => null,
   addEventListener: (t: string, fn: () => void) => push(docListeners, t, fn),
   removeEventListener: (t: string, fn: () => void) => drop(docListeners, t, fn),
@@ -587,6 +599,60 @@ atest(
     assert.equal(timers.length, 0);
   }
 );
+
+atest(
+  'sse: changed forwards to the iframes of that topic, coalesced',
+  async () => {
+    const s = await startWithSse();
+    emit(s, 'ready');
+    await flush();
+    await advance(1_000);
+    posted.length = 0;
+    emit(s, 'changed');
+    await flush();
+    const expected = {
+      source: 'ifdb-forum',
+      type: 'forum:adventure-changed',
+      topicId: 990001,
+    };
+    assert.deepEqual(
+      JSON.parse(JSON.stringify(posted.map((p) => [p.which, p.target]))),
+      [
+        ['A', APP],
+        ['B', APP],
+      ],
+      'both frames of the topic, exact origin, none for the other topic'
+    );
+    assert.deepEqual(JSON.parse(JSON.stringify(posted[0].message)), expected);
+    // A burst inside 300 ms: nothing now, one trailing message per frame.
+    emit(s, 'changed');
+    emit(s, 'changed');
+    emit(s, 'changed');
+    await flush();
+    assert.equal(posted.length, 2, 'suppressed inside the window');
+    await advance(300);
+    assert.equal(posted.length, 4, 'one trailing message per frame');
+    await advance(5_000);
+    assert.equal(posted.length, 4);
+    // A reconnect (second ready) forwards too; the first ready does not.
+    emit(s, 'ready');
+    await flush();
+    assert.equal(posted.length, 6);
+  }
+);
+
+atest('sse: no card for the topic of an iframe means no message', async () => {
+  const s = await startWithSse();
+  emit(s, 'ready');
+  await flush();
+  const saved = frames.splice(0, 2);
+  posted.length = 0;
+  await advance(1_000);
+  emit(s, 'changed');
+  await flush();
+  frames.unshift(...saved);
+  assert.equal(posted.length, 0, 'only the other topic is on the page');
+});
 
 atest('sse: no cards left closes the stream', async () => {
   const s = await startWithSse();

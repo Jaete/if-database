@@ -47,3 +47,32 @@ export function notifyAdventureChanged(
 ) {
   postToHost(forumOrigin, { type: 'embed:adventure-changed', topicId });
 }
+
+export const FORUM_MSG_SOURCE = 'ifdb-forum';
+
+/**
+ * Whether a message event is the forum telling this panel that the adventure
+ * of `topicId` changed (the forum page owns the only SSE stream and forwards
+ * it). Strict on purpose: the forum's origin, the parent window itself, our
+ * protocol marker, the type and the topic. Pure, so it is testable.
+ */
+export function isForumAdventureChange(
+  event: { origin: string; source: unknown; data: unknown },
+  forumOrigin: string | undefined,
+  parent: unknown,
+  topicId: number
+): boolean {
+  if (!forumOrigin || event.origin !== forumOrigin) return false;
+  if (!parent || event.source !== parent) return false;
+  const data = event.data as {
+    source?: unknown;
+    type?: unknown;
+    topicId?: unknown;
+  } | null;
+  if (!data || typeof data !== 'object') return false;
+  return (
+    data.source === FORUM_MSG_SOURCE &&
+    data.type === 'forum:adventure-changed' &&
+    data.topicId === topicId
+  );
+}

@@ -8,7 +8,10 @@ import type {
 } from '@/services/adventure.service';
 import { addSequentially, bulkAddMessage } from '@/lib/adventureFormat';
 import { jsonBody } from '@/lib/adventureApi';
-import { notifyAdventureChanged } from '@/lib/embedHost';
+import {
+  isForumAdventureChange,
+  notifyAdventureChanged,
+} from '@/lib/embedHost';
 import { EMBED_MSG_SOURCE, useEmbedIdentity } from '@/hooks/useEmbedIdentity';
 
 type Phase = 'loading' | 'ready' | 'error';
@@ -169,6 +172,55 @@ export function useAdventurePanel({
     setCandidates(res.data.candidates);
     setCandidatesState('ready');
   }, [base]);
+
+  // Live updates pushed by the forum page (its SSE stream, forwarded as a
+  // message). Silent on purpose: no phase change, no skeleton, and the picker's
+  // unsaved marks live in the picker itself, so a read only refreshes the
+  // lists under them (a mark on a sheet that is no longer free just drops out).
+  // Never calls notifyChanged: the forum would echo it back and loop.
+  const editingRef = useRef(false);
+  const candidatesReadyRef = useRef(false);
+  useEffect(() => {
+    editingRef.current = editing;
+    candidatesReadyRef.current = candidatesState === 'ready';
+  }, [editing, candidatesState]);
+
+  const liveRunning = useRef(false);
+  const liveAgain = useRef(false);
+  const liveRead = useCallback(async () => {
+    if (liveRunning.current) {
+      liveAgain.current = true;
+      return;
+    }
+    liveRunning.current = true;
+    try {
+      do {
+        liveAgain.current = false;
+        await load();
+        if (editingRef.current && candidatesReadyRef.current) {
+          const res = await call<{ candidates: ICandidate[] }>(
+            `${base}/candidates`
+          );
+          if (res.ok && res.data) setCandidates(res.data.candidates);
+        }
+      } while (liveAgain.current);
+    } finally {
+      liveRunning.current = false;
+    }
+  }, [base, load]);
+
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (
+        isForumAdventureChange(event, forumOrigin, window.parent, topicId) &&
+        window.parent !== window
+      ) {
+        void liveRead();
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [forumOrigin, topicId, liveRead]);
 
   const start = useCallback(async () => {
     setStarting(true);
