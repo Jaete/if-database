@@ -23,7 +23,7 @@ export function corsOptions() {
   });
 }
 
-function forumOriginHeaders(
+export function forumOriginHeaders(
   origin: string | null,
   methods = 'POST, OPTIONS'
 ): Record<string, string> {

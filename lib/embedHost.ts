@@ -35,3 +35,15 @@ export function openAdventureScreen(
   }
   postToHost(forumOrigin, { type: 'embed:open-aventura', path });
 }
+
+/**
+ * Tells the forum page that the public state of this topic's adventure changed
+ * (started, group, ledger, finish), so the cards drawn in other posts read the
+ * status again without a reload.
+ */
+export function notifyAdventureChanged(
+  forumOrigin: string | undefined,
+  topicId: number
+) {
+  postToHost(forumOrigin, { type: 'embed:adventure-changed', topicId });
+}

@@ -8,6 +8,7 @@ import type {
 } from '@/services/adventure.service';
 import { addSequentially, bulkAddMessage } from '@/lib/adventureFormat';
 import { jsonBody } from '@/lib/adventureApi';
+import { notifyAdventureChanged } from '@/lib/embedHost';
 import { EMBED_MSG_SOURCE, useEmbedIdentity } from '@/hooks/useEmbedIdentity';
 
 type Phase = 'loading' | 'ready' | 'error';
@@ -83,6 +84,10 @@ export function useAdventurePanel({
 }) {
   const { state: identityState, refresh } = useEmbedIdentity({ forumOrigin });
   const base = `/api/embed/adventures/${topicId}`;
+  const notifyChanged = useCallback(
+    () => notifyAdventureChanged(forumOrigin, topicId),
+    [forumOrigin, topicId]
+  );
 
   const [phase, setPhase] = useState<Phase>(
     initialAdventure ? 'ready' : 'loading'
@@ -178,8 +183,9 @@ export function useAdventurePanel({
     }
     setAdventure(res.data.adventure);
     setCanCreate(false);
+    notifyChanged();
     void load();
-  }, [base, load]);
+  }, [base, load, notifyChanged]);
 
   const startEditing = useCallback(() => {
     setEditing(true);
@@ -222,6 +228,7 @@ export function useAdventurePanel({
       if (res.ok && res.data) {
         setAdventure(res.data.adventure);
         mark(_id, 'inThis');
+        notifyChanged();
         return;
       }
       if (res.status === 409) {
@@ -234,7 +241,7 @@ export function useAdventurePanel({
       }
       setRowErrors((errors) => ({ ...errors, [_id]: res.error }));
     },
-    [base, load, loadCandidates, mark]
+    [base, load, loadCandidates, mark, notifyChanged]
   );
 
   // Several sheets, one request each through the same route (so each keeps the
@@ -272,12 +279,13 @@ export function useAdventurePanel({
       setBulkPending(false);
       setRowErrors((errors) => ({ ...errors, ...refused }));
       setBulkNotice(bulkAddMessage(added.length, failures));
+      if (added.length > 0) notifyChanged();
       if (failures.length > 0) {
         void loadCandidates();
         void load();
       }
     },
-    [base, load, loadCandidates, mark]
+    [base, load, loadCandidates, mark, notifyChanged]
   );
 
   const askRemove = useCallback((playerId: string) => {
@@ -304,6 +312,7 @@ export function useAdventurePanel({
         setAdventure(res.data.adventure);
         mark(playerId, 'available');
         setConfirmId(null);
+        notifyChanged();
         return;
       }
       const entryIds = (res.data as { entryIds?: unknown } | null)?.entryIds;
@@ -326,7 +335,7 @@ export function useAdventurePanel({
       }
       setRemoveError(res.error);
     },
-    [base, load, loadCandidates, mark]
+    [base, load, loadCandidates, mark, notifyChanged]
   );
 
   /** Deletes an open entry; resolves to an error message, or null on success. */
@@ -342,12 +351,13 @@ export function useAdventurePanel({
             ? { ...prev, ledger: prev.ledger.filter((e) => e.id !== entry.id) }
             : prev
         );
+        notifyChanged();
         return null;
       }
       if (res.status === 409) void load();
       return res.error;
     },
-    [base, load]
+    [base, load, notifyChanged]
   );
 
   // Entries that still hold the refused character (gone ones drop out).
@@ -378,12 +388,13 @@ export function useAdventurePanel({
       return;
     }
     setAdventure(res.data.view);
+    notifyChanged();
     if (res.data.failed > 0) {
       setRetryError(
         'Parte da XP ainda não foi entregue. Tente de novo em instantes.'
       );
     }
-  }, [base, load]);
+  }, [base, load, notifyChanged]);
 
   const openSheet = useCallback(
     (id: string) => openSheetInForum(id, forumOrigin),

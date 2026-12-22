@@ -22,11 +22,85 @@ interface IRow {
   name?: boolean;
 }
 interface IApi {
+  refresh: () => void;
+  scan: () => void;
   safeScreenPath: (raw: unknown) => { path: string; label: string } | null;
   rowsOfEntry: (entry: unknown) => IRow[];
 }
 
 const frameWindow = {};
+
+// ---- fake clock, timers, fetch and cards (polling tests) ----
+let clock = 1_000_000;
+class FakeDate extends Date {
+  static now() {
+    return clock;
+  }
+}
+interface ITimer {
+  id: number;
+  at: number;
+  fn: () => void;
+}
+let timers: ITimer[] = [];
+let timerSeq = 0;
+const fetched: string[] = [];
+let fetchPlan: (() => unknown)[] = [];
+let drawCount = 0;
+const docListeners: Record<string, (() => void)[]> = {};
+const winListeners: Record<string, (() => void)[]> = {};
+const doc0 = { hidden: false, visibilityState: 'visible' };
+const cards: unknown[] = [];
+const makeCard = () => {
+  const attrs: Record<string, string> = { 'data-aventura': '990001' };
+  return {
+    getAttribute: (k: string) => attrs[k] ?? null,
+    setAttribute: (k: string, v: string) => {
+      attrs[k] = v;
+    },
+    // draw() asks this once per redraw: a cheap way to count redraws.
+    classList: {
+      contains: () => {
+        drawCount += 1;
+        return false;
+      },
+    },
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    closest: () => null,
+  };
+};
+const flush = async () => {
+  for (let i = 0; i < 8; i += 1) await Promise.resolve();
+};
+const advance = async (ms: number) => {
+  const end = clock + ms;
+  for (;;) {
+    const next = timers
+      .filter((t) => t.at <= end)
+      .sort((a, b) => a.at - b.at)[0];
+    if (!next) break;
+    timers = timers.filter((t) => t !== next);
+    clock = Math.max(clock, next.at);
+    next.fn();
+    await flush();
+  }
+  clock = end;
+};
+const push = (
+  list: Record<string, (() => void)[]>,
+  t: string,
+  fn: () => void
+) => (list[t] ??= []).push(fn);
+const drop = (
+  list: Record<string, (() => void)[]>,
+  t: string,
+  fn: () => void
+) => {
+  list[t] = (list[t] ?? []).filter((f) => f !== fn);
+};
+const fire = (list: Record<string, (() => void)[]>, t: string) =>
+  (list[t] ?? []).slice().forEach((fn) => fn());
 const opened: { path: string; label: string }[] = [];
 const listeners: Record<string, ((event: unknown) => void)[]> = {};
 const win: Record<string, unknown> = {
@@ -34,31 +108,63 @@ const win: Record<string, unknown> = {
   IFDBModal: {
     open: (p: string, label: string) => opened.push({ path: p, label }),
   },
+  Date: FakeDate,
+  fetch: (url: string) => {
+    fetched.push(url);
+    const out = (fetchPlan.shift() ?? (() => ({ exists: false })))();
+    if (out instanceof Error) return Promise.reject(out);
+    return Promise.resolve({ ok: true, json: () => Promise.resolve(out) });
+  },
   addEventListener: (type: string, fn: (event: unknown) => void) => {
     (listeners[type] ??= []).push(fn);
+    push(winListeners, type, fn as () => void);
   },
-  setTimeout: () => 0,
-  clearTimeout: () => undefined,
+  removeEventListener: (type: string, fn: () => void) =>
+    drop(winListeners, type, fn),
+  setTimeout: (fn: () => void, ms: number) => {
+    timerSeq += 1;
+    timers.push({ id: timerSeq, at: clock + ms, fn });
+    return timerSeq;
+  },
+  clearTimeout: (id: number) => {
+    timers = timers.filter((t) => t.id !== id);
+  },
   open: () => undefined,
   location: { href: '' },
 };
 const doc = {
   readyState: 'complete',
   body: null,
+  head: { appendChild: () => undefined },
+  createElement: () => ({ setAttribute: () => undefined }),
   querySelectorAll: (selector: string) =>
     selector === 'iframe.aventura-embed'
       ? [{ contentWindow: frameWindow, parentNode: null }]
-      : [],
+      : cards,
   getElementById: () => null,
-  addEventListener: () => undefined,
+  addEventListener: (t: string, fn: () => void) => push(docListeners, t, fn),
+  removeEventListener: (t: string, fn: () => void) => drop(docListeners, t, fn),
+  get hidden() {
+    return doc0.hidden;
+  },
+  get visibilityState() {
+    return doc0.visibilityState;
+  },
 };
 win.window = win;
 win.document = doc;
 vm.runInNewContext(source, win);
 const raw = win.IFDBAventuraLanc as IApi;
+const hide = (hidden: boolean) => {
+  doc0.hidden = hidden;
+  doc0.visibilityState = hidden ? 'hidden' : 'visible';
+  fire(docListeners, 'visibilitychange');
+};
 // Objects from the vm realm: round-trip so deepEqual sees plain arrays.
 const api: IApi = {
   safeScreenPath: (p) => raw.safeScreenPath(p),
+  refresh: () => raw.refresh(),
+  scan: () => raw.scan(),
   rowsOfEntry: (e) => JSON.parse(JSON.stringify(raw.rowsOfEntry(e))),
 };
 
@@ -201,8 +307,315 @@ test('rows: without `rows` it falls back to the summary', () => {
   );
 });
 
-if (failed) {
-  console.error(`${failed} failing`);
-  process.exit(1);
+// ---- embed:adventure-changed and polling (async, run in order) ----
+
+const changed = (
+  extra: Record<string, unknown> = {},
+  topicId: unknown = 990001
+) =>
+  msg('', {
+    data: { source: 'ifdb-embed', type: 'embed:adventure-changed', topicId },
+    ...extra,
+  });
+
+test('adventure-changed: ignored without cards (nothing to read)', () => {
+  // No cards on the page: refresh() has no topic, so it never fetches.
+  fetched.length = 0;
+  send(changed());
+  assert.equal(fetched.length, 0);
+});
+
+const asyncTests: [string, () => Promise<void>][] = [];
+const atest = (name: string, fn: () => Promise<void>) =>
+  asyncTests.push([name, fn]);
+
+const reset = () => {
+  fetched.length = 0;
+  fetchPlan = [];
+  drawCount = 0;
+};
+
+atest('adventure-changed: valid message reads the status again', async () => {
+  cards.length = 0;
+  cards.push(makeCard());
+  fetchPlan = [() => ({ exists: false })];
+  raw.scan();
+  await flush();
+  reset();
+  fetchPlan = [() => ({ exists: true, n: 1 })];
+  send(changed());
+  await flush();
+  assert.equal(fetched.length, 1);
+  assert.match(fetched[0], /\/adventures\/990001\/status$/);
+});
+
+atest(
+  'adventure-changed: wrong origin, frame, type or topicId ignored',
+  async () => {
+    reset();
+    send(changed({ origin: 'https://evil.test' }));
+    send(changed({ source: {} }));
+    send(
+      changed({
+        data: { source: 'other', type: 'embed:adventure-changed', topicId: 1 },
+      })
+    );
+    send(changed({}, 'abc'));
+    send(changed({}, 0));
+    send(changed({}, 1.5));
+    send(changed({}, null));
+    send(changed({}, { x: 1 }));
+    await flush();
+    assert.equal(fetched.length, 0);
+  }
+);
+
+atest('adventure-changed while a read is running reads once more', async () => {
+  reset();
+  fetchPlan = [() => ({ exists: true, n: 2 }), () => ({ exists: true, n: 3 })];
+  raw.refresh();
+  send(changed());
+  await flush();
+  assert.equal(fetched.length, 2);
+});
+
+atest(
+  'polling: every 30 s, redraws only when the payload changed',
+  async () => {
+    reset();
+    const same = () => ({ exists: true, n: 3 });
+    fetchPlan = [same, same, () => ({ exists: true, n: 4 })];
+    await advance(29_000);
+    assert.equal(fetched.length, 0);
+    await advance(1_000);
+    assert.equal(fetched.length, 1);
+    assert.equal(drawCount, 0, 'unchanged payload: no redraw');
+    await advance(30_000);
+    assert.equal(fetched.length, 2);
+    assert.equal(drawCount, 0);
+    await advance(30_000);
+    assert.equal(fetched.length, 3);
+    assert.equal(drawCount, 1, 'changed payload: one redraw');
+  }
+);
+
+atest('polling: stops while hidden, reads again on return', async () => {
+  reset();
+  hide(true);
+  await advance(5 * 60_000);
+  assert.equal(fetched.length, 0);
+  hide(false);
+  await flush();
+  assert.equal(fetched.length, 1, 'visibility return reads at once');
+  await advance(30_000);
+  assert.equal(fetched.length, 2);
+});
+
+atest('polling: stops after 30 min idle, resumes on interaction', async () => {
+  reset();
+  fire(winListeners, 'mousemove');
+  await advance(31 * 60_000);
+  const before = fetched.length;
+  assert.ok(before > 0 && before <= 31 * 2 - 1, `read ${before} times`);
+  await advance(10 * 60_000);
+  assert.equal(fetched.length, before, 'idle: no more reads');
+  fire(winListeners, 'keydown');
+  await flush();
+  assert.equal(fetched.length, before + 1, 'interaction resumes');
+  await advance(30_000);
+  assert.equal(fetched.length, before + 2);
+});
+
+atest('polling: backs off on errors and recovers', async () => {
+  reset();
+  fetchPlan = [
+    () => new Error('x'),
+    () => new Error('x'),
+    () => new Error('x'),
+  ];
+  fire(winListeners, 'scroll');
+  await advance(30_000);
+  assert.equal(fetched.length, 1);
+  await advance(30_000);
+  assert.equal(fetched.length, 1, 'second wait is longer than 30 s');
+  await advance(30_000);
+  assert.equal(fetched.length, 2);
+  await advance(120_000);
+  assert.equal(fetched.length, 3);
+  await advance(5 * 60_000);
+  assert.ok(fetched.length <= 6, 'never hammers the server');
+});
+
+atest('polling: cards gone, no timer and no listeners left', async () => {
+  reset();
+  cards.length = 0;
+  await advance(10 * 60_000);
+  assert.equal(timers.length, 0);
+  assert.equal((winListeners.mousemove ?? []).length, 0);
+  assert.equal((docListeners.visibilitychange ?? []).length, 0);
+});
+
+// ---- server-sent events ----
+interface IFakeSource {
+  close: () => void;
+  url: string;
+  readyState: number;
+  closed: boolean;
+  handlers: Record<string, (() => void)[]>;
+  onerror: (() => void) | null;
 }
-console.log('forumAventuraLancamentos: ok');
+const sources: IFakeSource[] = [];
+class FakeEventSource {
+  url: string;
+  readyState = 0;
+  closed = false;
+  handlers: Record<string, (() => void)[]> = {};
+  onerror: (() => void) | null = null;
+  constructor(url: string) {
+    this.url = url;
+    sources.push(this);
+  }
+  addEventListener(type: string, fn: () => void) {
+    (this.handlers[type] ??= []).push(fn);
+  }
+  close() {
+    this.closed = true;
+    this.readyState = 2;
+  }
+}
+const live = () => sources.filter((s) => !s.closed);
+const emit = (s: IFakeSource, type: string) => {
+  if (type === 'ready') s.readyState = 1;
+  (s.handlers[type] ?? []).slice().forEach((fn) => fn());
+};
+const dropAll = () => {
+  win.EventSource = undefined;
+  cards.length = 0;
+  // With no card left, the next event makes the script detach and close.
+  for (const s of live()) emit(s, 'changed');
+  for (const s of live()) s.close();
+  sources.length = 0;
+  timers = [];
+};
+const startWithSse = async () => {
+  reset();
+  dropAll();
+  win.EventSource = FakeEventSource;
+  cards.push(makeCard());
+  raw.scan();
+  await flush();
+  const first = live()[0];
+  fetched.length = 0;
+  fetchPlan = [];
+  return first;
+};
+
+atest(
+  'sse: opens for the topic; ready reads; connected means no polling',
+  async () => {
+    const s = await startWithSse();
+    assert.equal(s.url, `${APP}/api/embed/adventures/990001/events`);
+    emit(s, 'ready');
+    await flush();
+    assert.equal(fetched.length, 1, 'ready reads once');
+    assert.equal(timers.length, 0, 'no poll timer while connected');
+    await advance(60 * 60_000);
+    assert.equal(fetched.length, 1, 'an hour connected: no reads at all');
+    emit(s, 'changed');
+    await flush();
+    assert.equal(fetched.length, 2, 'changed reads the status');
+    assert.equal(timers.length, 0);
+  }
+);
+
+atest(
+  'sse: drop falls back to 30 s polling; reconnect reads and stops it',
+  async () => {
+    const s = await startWithSse();
+    emit(s, 'ready');
+    await flush();
+    fetched.length = 0;
+    s.onerror?.();
+    assert.equal(live().length, 1, 'browser retries by itself, not closed');
+    await advance(29_000);
+    assert.equal(fetched.length, 0);
+    await advance(1_000);
+    assert.equal(fetched.length, 1, 'polling is back at 30 s');
+    emit(s, 'ready');
+    await flush();
+    assert.equal(fetched.length, 2, 'reconnect reads at once');
+    assert.equal(timers.length, 0, 'polling cancelled');
+    await advance(10 * 60_000);
+    assert.equal(fetched.length, 2);
+  }
+);
+
+atest(
+  'sse: closed for good (HTTP error) polls, then tries a new stream',
+  async () => {
+    const s = await startWithSse();
+    s.readyState = 2;
+    s.onerror?.();
+    assert.equal(live().length, 0);
+    await advance(30_000);
+    assert.equal(fetched.length, 1);
+    assert.equal(live().length, 1, 'a later tick opens a new stream');
+    emit(live()[0], 'ready');
+    await flush();
+    assert.equal(timers.length, 0);
+  }
+);
+
+atest(
+  'sse: hidden closes it with no polling; return reopens and reads',
+  async () => {
+    const s = await startWithSse();
+    emit(s, 'ready');
+    await flush();
+    fetched.length = 0;
+    hide(true);
+    assert.equal(live().length, 0);
+    await advance(10 * 60_000);
+    assert.equal(fetched.length, 0);
+    assert.equal(timers.length, 0);
+    hide(false);
+    await flush();
+    assert.equal(fetched.length, 1, 'return reads at once');
+    assert.equal(live().length, 1, 'return reopens');
+    emit(live()[0], 'ready');
+    await flush();
+    assert.equal(timers.length, 0);
+  }
+);
+
+atest('sse: no cards left closes the stream', async () => {
+  const s = await startWithSse();
+  emit(s, 'ready');
+  await flush();
+  fetched.length = 0;
+  cards.length = 0;
+  emit(s, 'changed');
+  await flush();
+  assert.equal(s.closed, true);
+  assert.equal(fetched.length, 0);
+  assert.equal((winListeners.mousemove ?? []).length, 0);
+  dropAll();
+});
+
+const run = async () => {
+  for (const [name, fn] of asyncTests) {
+    try {
+      await fn();
+      console.log(`  ok  ${name}`);
+    } catch (e) {
+      failed += 1;
+      console.error(`FAIL  ${name}\n`, e);
+    }
+  }
+  if (failed) {
+    console.error(`${failed} failing`);
+    process.exit(1);
+  }
+  console.log('forumAventuraLancamentos: ok');
+};
+void run();
