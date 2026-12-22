@@ -756,6 +756,62 @@ async function main() {
       assert.equal(earnedLevel(1, (await fresh(id)).experience.current), 1);
     });
 
+    await test('valor livre exige motivo escrito; fontes sozinhas não', async () => {
+      const c = free.find((k) => row(k, 2))!;
+      const id = await create(c._id, 1);
+      const bare = [{ line: 'Valor livre', value: 5 }];
+      await reject(
+        () => svc.grantXp(id, { amount: 5, reason: 'x', lines: bare }, admin),
+        400,
+        'linha de valor livre sem motivo'
+      );
+      for (const reason of ['', '   ', 'a'.repeat(121)]) {
+        await reject(
+          () =>
+            svc.grantXp(
+              id,
+              { amount: 5, reason: 'x', freeValues: [{ xp: 5, reason }] },
+              admin
+            ),
+          400,
+          `motivo inválido "${reason.slice(0, 5)}"`
+        );
+      }
+      await reject(
+        () =>
+          svc.grantXp(
+            id,
+            { amount: -5, reason: 'x', freeValues: [{ xp: -5 }] },
+            admin
+          ),
+        400,
+        'correção sem motivo'
+      );
+      assert.equal((await fresh(id)).experience.current, 0);
+
+      await svc.grantXp(
+        id,
+        {
+          amount: 8,
+          reason: 'Missão + Bônus de interpretação',
+          lines: [
+            { line: 'Missão', value: 3 },
+            { line: 'Valor livre: Bônus de interpretação', value: 5 },
+          ],
+          freeValues: [{ xp: 5, reason: '  Bônus de interpretação ' }],
+        },
+        admin
+      );
+      await svc.grantXp(
+        id,
+        { amount: 3, reason: 'Missão', lines: [{ line: 'Missão', value: 3 }] },
+        admin
+      );
+      assert.equal((await fresh(id)).experience.current, 11);
+      const log = JSON.stringify(await svc.getHistory(id));
+      assert.ok(log.includes('Bônus de interpretação'), 'motivo no diário');
+    });
+
     await test('ramo arquétipo ou talento (Guerreiros, nível 5): os dois ramos selam, leem e reabrem', async () => {
       const klass = await Cls.findOne({ slug: 'guerreiros' })
         .select('_id archetypes')

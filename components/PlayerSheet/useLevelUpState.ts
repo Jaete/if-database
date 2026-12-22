@@ -192,6 +192,7 @@ export const useLevelUpState = (args: {
           reason: payload.reason,
           lines: payload.lines,
           reversalOf: payload.reversalOf,
+          freeValues: payload.freeValues,
         })
       );
       if (!data) return false;

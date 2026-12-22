@@ -303,6 +303,31 @@
   @include main-xs($color-text-muted, $font-weight-regular, 1.3);
 }
 
+.xpFreeReason {
+  display: grid;
+  gap: $spacing-1;
+}
+
+.xpFreeReasonTop {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: $spacing-2;
+
+  label {
+    @include caption($color-text-muted, $font-weight-semibold);
+  }
+
+  em {
+    font-style: normal;
+    @include mono-xs($color-text-subtle, $font-weight-regular);
+  }
+}
+
+.xpFreeField--bad {
+  border-color: $color-error;
+}
+
 .xpFreeError {
   margin: 0;
   @include main-xs($color-error, $font-weight-semibold, 1.4);

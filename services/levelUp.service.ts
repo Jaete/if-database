@@ -33,6 +33,7 @@ import { shiftSkills } from '../lib/skills';
 import { modifierOf, type AttributeKey } from '../lib/stats';
 import { archetypeFeatureOpen } from '../lib/archetypeFeatureLevel';
 import { earnedLevel, xpToNext, MAX_LEVEL } from '../lib/xp';
+import { REASON_MAX } from '../lib/adventureLedger';
 import {
   ATTRIBUTE_CAP,
   ATTRIBUTE_KEYS,
@@ -287,8 +288,32 @@ export interface IGrantInput {
   reason: string;
   lines?: IXpLine[];
   reversalOf?: string;
+  /**
+   * Free-value entries of the receipt (`xp` + written `reason`). Optional for
+   * old callers, but when present every entry needs a reason (<= 120 chars);
+   * a receipt line that is a bare free value is refused too.
+   */
+  freeValues?: unknown;
   /** Adventure that originated the grant (stable reference on the event). */
   adventureId?: Types.ObjectId;
+}
+
+const FREE_VALUE_LABEL = /^(valor livre|corre[cç][aã]o)$/i;
+
+/** A free value (positive or a correction) never goes in without its reason. */
+function assertFreeValueReasons(input: IGrantInput) {
+  const missing = new LevelUpError('Informe o motivo do valor livre.', 400);
+  if (input.freeValues !== undefined) {
+    if (!Array.isArray(input.freeValues)) throw missing;
+    for (const f of input.freeValues) {
+      const reason = isRecord(f) ? String(f.reason ?? '').trim() : '';
+      if (!reason || reason.length > REASON_MAX) throw missing;
+    }
+  }
+  for (const l of asArray<IXpLine>(input.lines)) {
+    if (isRecord(l) && FREE_VALUE_LABEL.test(String(l.line ?? '').trim()))
+      throw missing;
+  }
 }
 
 /**
@@ -301,6 +326,7 @@ export async function grantXp(
   actor: IActor
 ) {
   assertAdmin(actor);
+  assertFreeValueReasons(input);
   return applyXpGrant(playerId, input, actor);
 }
 

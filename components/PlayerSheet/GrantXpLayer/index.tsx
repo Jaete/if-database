@@ -19,6 +19,8 @@ import '@/styles/components/xpReceipt.scss';
 interface ILine {
   line: string;
   value: number;
+  /** Written reason of a free value; set only on those lines. */
+  free?: string;
 }
 
 const signed = (n: number) => `${n < 0 ? '−' : '+'}${formatXp(Math.abs(n))}`;
@@ -43,7 +45,7 @@ const GrantXpLayer = () => {
   const rootRef = useRef<HTMLDivElement>(null);
 
   const total = lines.reduce((sum, l) => sum + l.value, 0);
-  const autoReason = lines.map((l) => l.line).join(' + ');
+  const autoReason = lines.map((l) => l.free ?? l.line).join(' + ');
   const finalReason = touched ? reason : autoReason;
   const canConfirm = total !== 0 && finalReason.trim().length > 0;
 
@@ -63,8 +65,8 @@ const GrantXpLayer = () => {
     return () => document.removeEventListener('keydown', onKey);
   }, [confirming, close]);
 
-  const add = (line: string, value: number) =>
-    setLines((prev) => [...prev, { line, value }]);
+  const add = (line: string, value: number, free?: string) =>
+    setLines((prev) => [...prev, { line, value, ...(free ? { free } : {}) }]);
 
   const target = {
     id: 'player',
@@ -160,6 +162,9 @@ const GrantXpLayer = () => {
                     amount: total,
                     reason: finalReason.trim(),
                     lines: lines.map((l) => ({ line: l.line, value: l.value })),
+                    freeValues: lines.flatMap((l) =>
+                      l.free ? [{ xp: l.value, reason: l.free }] : []
+                    ),
                     reversalOf: grantPrefill?.reversalOf,
                   })
                 }
@@ -232,8 +237,8 @@ const GrantXpLayer = () => {
                 }}
               />
               <XpFreeValue
-                onAdd={(v) => {
-                  add(v < 0 ? 'Correção' : 'Valor livre', v);
+                onAdd={(v, why) => {
+                  add(`${v < 0 ? 'Correção' : 'Valor livre'}: ${why}`, v, why);
                   sheetSounds.play('coinsUi');
                 }}
               />

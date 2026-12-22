@@ -52,6 +52,7 @@ export async function POST(
         lines: Array.isArray(body?.lines) ? body.lines : [],
         reversalOf:
           typeof body?.reversalOf === 'string' ? body.reversalOf : undefined,
+        freeValues: body?.freeValues,
       },
       actor
     );

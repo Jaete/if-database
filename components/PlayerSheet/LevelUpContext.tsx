@@ -22,6 +22,8 @@ export interface IGrantPayload {
   reason: string;
   lines: { line: string; value: number }[];
   reversalOf?: string;
+  /** Free-value entries, each with its written reason. */
+  freeValues?: { xp: number; reason: string }[];
 }
 
 export interface ISealedInfo {
