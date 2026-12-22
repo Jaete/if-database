@@ -5,16 +5,17 @@ import type {
   IAdventureView,
   IFinishLine,
   IFinishSummary,
+  ILedgerEntryView,
 } from '@/services/adventure.service';
 import { useEmbedIdentity } from '@/hooks/useEmbedIdentity';
 import { postToHost } from '@/lib/embedHost';
-import {
-  buildFinishBody,
-  finishReason,
-  receiptRange,
-  targetValue,
-} from '@/lib/adventureFinish';
+import { apiCall, jsonBody } from '@/lib/adventureApi';
+import type { IApiResult } from '@/lib/adventureApi';
+import { finishReason } from '@/lib/adventureFinish';
 import type { IReceiptLine, IReceiptTarget } from '@/lib/adventureFinish';
+import { finishBodyFor, planFinish } from '@/lib/adventureFinishPlan';
+import type { IBonusDraft, IPlanArgs } from '@/lib/adventureFinishPlan';
+import type { ILedgerEntryLike } from '@/lib/adventureLedger';
 import { xpProgress } from '@/lib/xp';
 
 type Phase = 'loading' | 'ready' | 'error';
@@ -28,46 +29,60 @@ interface IReadResponse {
   isAdmin: boolean;
 }
 
-interface IApiResult<T> {
-  ok: boolean;
-  status: number;
-  data: T | null;
-  error: string;
+interface IDraft {
+  lines: IReceiptLine[];
+  bonus: Record<string, IBonusDraft>;
+  gilAll: string;
+  gilAdjust: Record<string, string>;
 }
 
-const NETWORK_ERROR = 'Sem conexão. Verifique a internet e tente de novo.';
+const EMPTY_DRAFT: IDraft = { lines: [], bonus: {}, gilAll: '', gilAdjust: {} };
+const draftKey = (topicId: number) => `ifdb-finish-draft-${topicId}`;
 
-async function call<T>(
-  url: string,
-  init?: RequestInit
-): Promise<IApiResult<T>> {
+// The draft survives a trip to "Editar" (another page of the same modal).
+function readDraft(topicId: number): IDraft {
+  if (typeof window === 'undefined') return EMPTY_DRAFT;
   try {
-    const res = await fetch(url, {
-      credentials: 'include',
-      cache: 'no-store',
-      ...init,
-    });
-    const data = (await res.json().catch(() => null)) as
-      (T & { error?: string }) | null;
+    const raw = window.sessionStorage.getItem(draftKey(topicId));
+    if (!raw) return EMPTY_DRAFT;
+    const d = JSON.parse(raw) as Partial<IDraft>;
     return {
-      ok: res.ok,
-      status: res.status,
-      data,
-      error: res.ok ? '' : (data?.error ?? 'Não foi possível concluir.'),
+      lines: Array.isArray(d.lines) ? d.lines : [],
+      bonus: d.bonus && typeof d.bonus === 'object' ? d.bonus : {},
+      gilAll: typeof d.gilAll === 'string' ? d.gilAll : '',
+      gilAdjust:
+        d.gilAdjust && typeof d.gilAdjust === 'object' ? d.gilAdjust : {},
     };
   } catch {
-    return { ok: false, status: 0, data: null, error: NETWORK_ERROR };
+    return EMPTY_DRAFT;
   }
 }
 
-const post = (body?: unknown): RequestInit => ({
-  method: 'POST',
-  ...(body === undefined
-    ? {}
-    : {
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      }),
+const writeDraft = (topicId: number, draft: IDraft | null) => {
+  try {
+    if (draft) {
+      window.sessionStorage.setItem(draftKey(topicId), JSON.stringify(draft));
+    } else window.sessionStorage.removeItem(draftKey(topicId));
+  } catch {
+    // Storage may be blocked in the embed: the draft just does not persist.
+  }
+};
+
+const sameUser = (a?: string, b?: string) =>
+  !!a && !!b && a.toLowerCase() === b.toLowerCase();
+
+/** The server refuses a finish whose ledger changed since the receipt opened. */
+const isSealError = (error: string) =>
+  error.startsWith('Os lançamentos mudaram');
+
+const asLike = (e: ILedgerEntryView): ILedgerEntryLike => ({
+  _id: e.id,
+  rev: e.rev,
+  status: e.status,
+  kind: e.kind,
+  ...(e.reason ? { reason: e.reason } : {}),
+  ...(e.forumPostId !== undefined ? { forumPostId: e.forumPostId } : {}),
+  recipients: e.recipients,
 });
 
 export function useAdventureFinish({
@@ -75,12 +90,15 @@ export function useAdventureFinish({
   forumOrigin,
   initialAdventure,
   pools,
+  post,
 }: {
   topicId: number;
   forumOrigin?: string;
   initialAdventure: IAdventureView | null;
   /** XP pool of each sheet, read on the server (the public view lacks it). */
   pools: Record<string, number>;
+  /** Forum post the finish was started from (kept on the round), or 0. */
+  post: number;
 }) {
   const { state: identityState, refresh } = useEmbedIdentity({ forumOrigin });
   const base = `/api/embed/adventures/${topicId}`;
@@ -92,11 +110,11 @@ export function useAdventureFinish({
   const [canEdit, setCanEdit] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
 
-  const [lines, setLines] = useState<IReceiptLine[]>([]);
-  // Typed per-character adjustments, by sheet id (a key means "adjusting").
-  const [adjust, setAdjust] = useState<Record<string, string>>({});
+  const [draft, setDraft] = useState<IDraft>(() => readDraft(topicId));
   const [step, setStep] = useState<FinishStep>('form');
   const [error, setError] = useState('');
+  // The ledger changed under the receipt (seal refused): nothing was sent.
+  const [sealMismatch, setSealMismatch] = useState(false);
 
   // Level info the server returned while finishing (only this session has it).
   const [granted, setGranted] = useState<Record<string, IFinishLine>>({});
@@ -123,7 +141,7 @@ export function useAdventureFinish({
 
   const load = useCallback(async () => {
     const seq = ++readSeq.current;
-    const res = await call<IReadResponse>(base);
+    const res = await apiCall<IReadResponse>(base);
     if (seq === readSeq.current) applyRead(res);
   }, [base, applyRead]);
 
@@ -132,7 +150,7 @@ export function useAdventureFinish({
   useEffect(() => {
     if (identityState === 'unknown' || identityState === 'failed') return;
     const seq = ++readSeq.current;
-    void call<IReadResponse>(base).then((res) => {
+    void apiCall<IReadResponse>(base).then((res) => {
       if (seq === readSeq.current) applyRead(res);
     });
   }, [identityState, base, applyRead]);
@@ -148,19 +166,44 @@ export function useAdventureFinish({
     [adventure, pools]
   );
 
-  const values = targets.map((t) => targetValue(lines, t, adjust[t.id]));
-  const invalid = values.some((v) => 'err' in v);
-  const groupTotal = values.reduce((sum, v) => sum + ('n' in v ? v.n : 0), 0);
-  const receivers = values.filter((v) => 'n' in v && v.n > 0).length;
+  // Entries still open: what this finish consolidates.
+  const openLedger = useMemo(
+    () => (adventure?.ledger ?? []).filter((e) => e.status === 'open'),
+    [adventure]
+  );
+  const ledgerLike = useMemo(() => openLedger.map(asLike), [openLedger]);
+
+  const planArgs: IPlanArgs = {
+    targets,
+    lines: draft.lines,
+    ledger: ledgerLike,
+    bonus: draft.bonus,
+    gilAll: draft.gilAll,
+    gilAdjust: draft.gilAdjust,
+  };
+  const plan = planFinish(planArgs);
+
   const levelUps = targets.filter((t, i) => {
-    const v = values[i];
+    const xp = plan.people[i]?.xpTotal ?? 0;
     return (
-      'n' in v &&
-      xpProgress(t.level, t.xp + v.n).earned > xpProgress(t.level, t.xp).earned
+      xpProgress(t.level, t.xp + xp).earned > xpProgress(t.level, t.xp).earned
     );
   }).length;
-  const range = receiptRange(lines, targets);
   const reason = finishReason(topicId, adventure?.topicTitle);
+
+  // The narrator never pays their own sheet: the server answers 403.
+  const ownSheets = (adventure?.participants ?? [])
+    .filter(
+      (p) =>
+        sameUser(p.player.ownerUsername, adventure?.narrator.username) ||
+        sameUser(p.player.ownerUsername, me?.username)
+    )
+    .map((p) => p.player.name);
+
+  useEffect(() => {
+    if (phase !== 'ready' || justFinished) return;
+    writeDraft(topicId, draft);
+  }, [topicId, draft, phase, justFinished]);
 
   const closeModal = useCallback(
     () => postToHost(forumOrigin, { type: 'modal:close' }),
@@ -185,21 +228,46 @@ export function useAdventureFinish({
     return () => document.removeEventListener('keydown', onKey, true);
   }, [step]);
 
-  const addLine = (line: IReceiptLine) => setLines((prev) => [...prev, line]);
+  const patch = (next: Partial<IDraft>) =>
+    setDraft((prev) => ({ ...prev, ...next }));
+  const addLine = (line: IReceiptLine) =>
+    setDraft((prev) => ({ ...prev, lines: [...prev.lines, line] }));
   const removeLine = (index: number) =>
-    setLines((prev) => prev.filter((_, at) => at !== index));
+    setDraft((prev) => ({
+      ...prev,
+      lines: prev.lines.filter((_, at) => at !== index),
+    }));
 
-  const setAdjustment = (id: string, text: string) =>
-    setAdjust((prev) => ({ ...prev, [id]: text }));
-  const clearAdjustment = (id: string) =>
-    setAdjust((prev) => {
-      const rest = { ...prev };
+  const setGilAll = (gilAll: string) => patch({ gilAll });
+  const setGilAdjust = (id: string, text: string) =>
+    setDraft((prev) => ({
+      ...prev,
+      gilAdjust: { ...prev.gilAdjust, [id]: text },
+    }));
+  const clearGilAdjust = (id: string) =>
+    setDraft((prev) => {
+      const rest = { ...prev.gilAdjust };
       delete rest[id];
-      return rest;
+      return { ...prev, gilAdjust: rest };
+    });
+
+  const setBonus = (id: string, next: Partial<IBonusDraft>) =>
+    setDraft((prev) => ({
+      ...prev,
+      bonus: {
+        ...prev.bonus,
+        [id]: { ...(prev.bonus[id] ?? { xp: '', reason: '' }), ...next },
+      },
+    }));
+  const clearBonus = (id: string) =>
+    setDraft((prev) => {
+      const rest = { ...prev.bonus };
+      delete rest[id];
+      return { ...prev, bonus: rest };
     });
 
   const review = () => {
-    if (invalid) return;
+    if (plan.invalid || ownSheets.length) return;
     setError('');
     setStep('confirm');
   };
@@ -213,16 +281,27 @@ export function useAdventureFinish({
   };
 
   const send = async () => {
-    const body = buildFinishBody(lines, targets, adjust);
+    const body = finishBodyFor(planArgs);
     if (!body) return;
     setStep('sending');
     setError('');
-    const res = await call<IFinishSummary>(`${base}/finish`, post(body));
+    const res = await apiCall<IFinishSummary>(
+      `${base}/finish`,
+      jsonBody('POST', { ...body, ...(post ? { finishPostId: post } : {}) })
+    );
     if (res.ok && res.data) {
       absorb(res.data);
+      writeDraft(topicId, null);
       setJustFinished(true);
       setCanFinish(false);
       setStep('form');
+      return;
+    }
+    if (res.status === 409 && isSealError(res.error)) {
+      // Nothing was delivered. Read the ledger again; the draft stays.
+      setSealMismatch(true);
+      setStep('form');
+      await load();
       return;
     }
     setStep('confirm');
@@ -234,10 +313,14 @@ export function useAdventureFinish({
   const retry = async () => {
     setRetrying(true);
     setRetryError('');
-    const res = await call<IFinishSummary>(`${base}/finish/retry`, post());
+    const res = await apiCall<IFinishSummary>(
+      `${base}/finish/retry`,
+      jsonBody('POST', {})
+    );
     setRetrying(false);
     if (!res.ok || !res.data) {
       setRetryError(res.error);
+      void load();
       return;
     }
     absorb(res.data);
@@ -246,21 +329,40 @@ export function useAdventureFinish({
   const reopen = async () => {
     setReopening(true);
     setReopenError('');
-    const res = await call<{ adventure: IAdventureView }>(
+    const res = await apiCall<{ adventure: IAdventureView }>(
       `${base}/reopen`,
-      post()
+      jsonBody('POST', {})
     );
     setReopening(false);
     if (!res.ok || !res.data) {
       setReopenError(res.error);
+      void load();
       return;
     }
     setJustFinished(false);
     setGranted({});
-    setLines([]);
-    setAdjust({});
+    setDraft(EMPTY_DRAFT);
     setStep('form');
+    setSealMismatch(false);
     await load();
+  };
+
+  /** Deletes an open entry; resolves to an error message, or null on success. */
+  const removeEntry = async (entry: ILedgerEntryView) => {
+    const res = await apiCall<{ deleted: boolean }>(
+      `${base}/ledger/${entry.id}`,
+      jsonBody('DELETE', { rev: entry.rev })
+    );
+    if (res.ok) {
+      setAdventure((prev) =>
+        prev
+          ? { ...prev, ledger: prev.ledger.filter((e) => e.id !== entry.id) }
+          : prev
+      );
+      return null;
+    }
+    if (res.status === 409) void load();
+    return res.error;
   };
 
   return {
@@ -277,24 +379,29 @@ export function useAdventureFinish({
     canFinish,
     isAdmin,
     targets,
-    values,
-    invalid,
-    groupTotal,
-    receivers,
+    openLedger,
+    plan,
     levelUps,
-    range,
     reason,
-    lines,
+    ownSheets,
+    lines: draft.lines,
     addLine,
     removeLine,
-    adjust,
-    setAdjustment,
-    clearAdjustment,
+    gilAll: draft.gilAll,
+    setGilAll,
+    gilAdjust: draft.gilAdjust,
+    setGilAdjust,
+    clearGilAdjust,
+    bonus: draft.bonus,
+    setBonus,
+    clearBonus,
     step,
     setStep,
     error,
     review,
     send,
+    sealMismatch,
+    dismissSeal: () => setSealMismatch(false),
     granted,
     justFinished,
     retry,
@@ -303,6 +410,7 @@ export function useAdventureFinish({
     reopen,
     reopening,
     reopenError,
+    removeEntry,
     closeModal,
   };
 }

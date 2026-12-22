@@ -1,0 +1,200 @@
+@use '../../styles/globals' as *;
+
+// The adventure ledger: one row per entry, public to read. The narrator also
+// sees edit / delete on the open ones.
+
+.adventureLedger {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid $color-border;
+}
+
+.adventureLedgerEntry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: $spacing-2 $spacing-4;
+  padding: $spacing-3 $spacing-1;
+  border-bottom: 1px solid $color-border;
+
+  &--editing {
+    padding: $spacing-3;
+    border-radius: $radius-md;
+    background: $accent-overlay-hover;
+    box-shadow: inset 0 0 0 1px with-alpha($color-accent-line, 0.55);
+  }
+}
+
+.adventureLedgerBody {
+  display: grid;
+  gap: $spacing-2;
+  min-width: 0;
+}
+
+.adventureLedgerTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-2 $spacing-3;
+}
+
+.adventureLedgerKind {
+  @include label-xs($color-text-muted, $font-weight-semibold, 1.3, 0.12em);
+  text-transform: uppercase;
+}
+
+.adventureLedgerAmt {
+  @include mono-md($color-accent, $font-weight-bold, 1.3);
+}
+
+.adventureLedgerSeal {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-1;
+  padding: 0 $spacing-2;
+  border-radius: $radius-sm;
+  text-transform: uppercase;
+  @include label-xs($color-text-muted, $font-weight-bold, 1.8, 0.1em);
+
+  &--open {
+    box-shadow: inset 0 0 0 1px $color-border-strong;
+  }
+  &--done {
+    background: $seal-read;
+    box-shadow: inset 0 0 0 1px $seal-edge;
+    color: $seal-ink;
+  }
+  &--edit {
+    box-shadow: inset 0 0 0 1px with-alpha($color-accent-line, 0.7);
+    color: $color-accent;
+  }
+}
+
+.adventureLedgerEdited {
+  font-style: italic;
+  @include main-xs($color-text-muted, $font-weight-regular);
+}
+
+.adventureLedgerLine {
+  margin: 0;
+  @include main-sm($color-text, $font-weight-regular, 1.45);
+
+  b {
+    font-weight: $font-weight-semibold;
+  }
+}
+
+.adventureLedgerWho {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-1 $spacing-3;
+  @include main-sm($color-text, $font-weight-regular);
+
+  em {
+    font-style: normal;
+    @include mono-xs($color-accent, $font-weight-bold, 1);
+  }
+}
+
+.adventureLedgerSub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: $spacing-1 $spacing-3;
+}
+
+.adventureLedgerSubName {
+  min-width: $spacing-14;
+  text-transform: uppercase;
+  @include label-xs($color-text-muted, $font-weight-semibold, 1.3, 0.1em);
+}
+
+.adventureLedgerGiven {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-1 $spacing-2;
+
+  span {
+    padding: 0 $spacing-2;
+    border-radius: $radius-sm;
+    background: $surface-raised;
+    box-shadow: inset 0 0 0 1px $color-border;
+    @include main-xs($color-text, $font-weight-regular, 1.6);
+  }
+}
+
+.adventureLedgerWhy {
+  margin: 0;
+  @include main-sm($color-text-muted, $font-weight-regular);
+
+  q {
+    color: $color-text;
+    quotes: '“' '”';
+  }
+}
+
+.adventureLedgerMeta {
+  margin: 0;
+  @include main-xs($color-text-muted, $font-weight-regular);
+}
+
+.adventureLedgerActs {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-4;
+  padding-top: $spacing-1;
+}
+
+.adventureLedgerLink {
+  padding: $spacing-1 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  @include main-xs($color-accent, $font-weight-semibold, 1.3);
+  @include focus-ring;
+
+  &:hover {
+    color: $color-accent-hover;
+  }
+  &--danger,
+  &--danger:hover {
+    color: $color-danger;
+  }
+}
+
+.adventureLedgerConfirm {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: $spacing-2;
+  padding: $spacing-3;
+  border-radius: $radius-md;
+  border: 1px solid $error-border;
+  background: $error-bg;
+
+  p {
+    margin: 0;
+    @include main-sm($color-text, $font-weight-regular, 1.45);
+  }
+}
+
+.adventureLedgerConfirmBtns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2;
+}
+
+.adventureLedgerError {
+  color: $color-error;
+  font-weight: $font-weight-semibold;
+}
+
+.adventureLedgerEmpty {
+  margin: 0;
+  padding: $spacing-3;
+  border-radius: $radius-md;
+  border: 1px dashed $color-border-strong;
+  @include main-sm($color-text-muted, $font-weight-regular);
+}

@@ -1,0 +1,28 @@
+@use '../../styles/globals' as *;
+
+// Centered message of the adventure screens (no permission, not started, error).
+
+.finishMessage {
+  flex: 1;
+  display: grid;
+  gap: $spacing-3;
+  align-content: center;
+  justify-items: center;
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: $spacing-8 $spacing-5;
+  text-align: center;
+}
+
+.finishMessageOrnament {
+  @include main-sm($color-accent-line, $font-weight-regular, 1);
+}
+
+.finishMessageTitle {
+  @include cinzel-xl($color-text, $font-weight-bold, 1.25, 0.03em);
+}
+
+.finishMessageText {
+  margin: 0;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+}

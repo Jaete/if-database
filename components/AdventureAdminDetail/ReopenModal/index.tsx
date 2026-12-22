@@ -2,8 +2,13 @@
 
 import type { IAdventureAdminView } from '@/lib/adventureAdminClient';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
-import { isStalePending } from '@/lib/adventure';
-import { XP_RETRYING_LABEL, reopenBlockedReason } from '@/lib/adventureFormat';
+import { isStalePending, isStalePendingLoot } from '@/lib/adventure';
+import {
+  XP_RETRYING_LABEL,
+  lootAmountLabel,
+  payoutState,
+  reopenBlockedReason,
+} from '@/lib/adventureFormat';
 import { AlertIcon, CheckIcon, ClockIcon, RefreshIcon } from '../../Icons';
 import Modal from '../../Modal';
 import AdventureAdminHandles from '../../AdventureAdmin/handles';
@@ -34,11 +39,21 @@ const ReopenModal = ({
   const shared = useCssHandles(AdventureAdminHandles);
   const button = (variant: 'primary' | 'secondary') =>
     `${shared.adventureAdminBtn} ${applyModifiers(shared.adventureAdminBtn, variant)}`;
-  const pending = view.participants.filter((p) => p.xpStatus === 'pending');
+  // The server refuses while any XP or loot delivery is pending or failed.
+  const pending = view.participants.filter((p) => {
+    const state = payoutState(p);
+    return state === 'pending' || state === 'failed';
+  });
 
   if (!view.canReopen) {
     const retriable =
-      pending.length > 0 && pending.every((p) => isStalePending(p));
+      pending.length > 0 &&
+      pending.every(
+        (p) =>
+          payoutState(p) === 'failed' ||
+          isStalePending(p) ||
+          isStalePendingLoot(p)
+      );
     const retrying = busyKey === 'retry';
     return (
       <Modal isOpen onClose={onClose} title="Não dá para reabrir ainda">
@@ -49,14 +64,18 @@ const ReopenModal = ({
           >
             <ClockIcon />
             <div>
-              <b>{reopenBlockedReason(retriable)}</b> Reabrir agora poderia
-              entregar a XP duas vezes.
+              <b>{reopenBlockedReason(retriable)}</b> Enquanto uma entrega não
+              estiver resolvida, a aventura continua finalizada.
             </div>
           </div>
           {pending.length > 0 && (
             <ul className={handles.detailReopenList}>
               {pending.map((p) => (
-                <li key={p.playerId}>{p.sheet?.name ?? 'Ficha removida'}</li>
+                <li key={p.playerId}>
+                  {p.sheet?.name ?? 'Ficha removida'}:{' '}
+                  {payoutState(p) === 'failed' ? 'não entregue' : 'a caminho'}
+                  {lootAmountLabel(p) && ` (${lootAmountLabel(p)})`}
+                </li>
               ))}
             </ul>
           )}
@@ -79,7 +98,7 @@ const ReopenModal = ({
                 onClick={onRetryXp}
               >
                 <RefreshIcon />
-                {retrying ? XP_RETRYING_LABEL : 'Reenviar XP'}
+                {retrying ? XP_RETRYING_LABEL : 'Reenviar entregas'}
               </button>
             )}
           </div>
@@ -100,22 +119,25 @@ const ReopenModal = ({
           <li className={handles.detailReopenItem}>
             <RefreshIcon />
             <span>
-              Volta para <b>Em andamento</b>: o grupo pode ser editado e a
-              aventura pode ser finalizada de novo.
+              Volta para <b>Em andamento</b> e abre a rodada{' '}
+              {view.rounds.length + 1}: o grupo pode ser editado e a aventura
+              finalizada de novo.
             </span>
           </li>
           <li className={handles.detailReopenItem}>
             <CheckIcon />
             <span>
-              A XP já entregue ({paid.toLocaleString('pt-BR')} XP) fica nas
-              fichas.
+              O que já foi entregue ({paid.toLocaleString('pt-BR')} XP, itens e
+              gil) fica nas fichas, e os lançamentos consolidados não são pagos
+              de novo.
             </span>
           </li>
           <li className={handles.detailReopenItem}>
             <AlertIcon />
             <span>
-              <b>Finalizar de novo paga a XP de novo:</b> uma nova finalização
-              soma XP nova, não substitui a anterior.
+              <b>A próxima finalização entrega só o que for novo:</b> os
+              lançamentos feitos na rodada {view.rounds.length + 1} e o
+              fechamento que você der nela. Não substitui a anterior.
             </span>
           </li>
           <li className={handles.detailReopenItem}>

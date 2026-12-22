@@ -20,6 +20,14 @@ export function describeAdventureLog(entry: IAdventureAdminLog): string {
       return `adicionou ${player} ao grupo`;
     case 'removeParticipant':
       return `removeu ${player} do grupo`;
+    case 'ledgerAdd':
+      return 'registrou um lançamento no diário da aventura';
+    case 'ledgerEdit':
+      return 'editou um lançamento do diário da aventura';
+    case 'ledgerDelete':
+      return 'removeu um lançamento do diário da aventura';
+    case 'finish':
+      return 'finalizou a aventura';
     case 'retryXp': {
       const lines = entry.changes ?? [];
       const failed = lines.filter(

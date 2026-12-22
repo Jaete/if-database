@@ -8,10 +8,12 @@ import {
   type IAdventureAdminView,
 } from '@/lib/adventureAdminClient';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
-import { isStalePending } from '@/lib/adventure';
+import { isStalePending, isStalePendingLoot } from '@/lib/adventure';
 import {
   XP_RETRY_LABEL,
   XP_RETRYING_LABEL,
+  lootAmountLabel,
+  lootStateLabel,
   xpStateLabel,
 } from '@/lib/adventureFormat';
 import {
@@ -24,6 +26,8 @@ import {
   PlusIcon,
   RefreshIcon,
 } from '../../Icons';
+import type { ILedgerEntryView } from '@/services/adventure.service';
+import AdventureHeldEntries from '../../AdventureHeldEntries';
 import AdventurePortrait from '../../AdventurePortrait';
 import AdventureAdminHandles from '../../AdventureAdmin/handles';
 import AdventureAdminDetailHandles from '../handles';
@@ -35,6 +39,9 @@ interface IProps {
   busy: string | null;
   pickerOpen: boolean;
   removing: string | null;
+  /** Removal refused: the open entries that hold this character. */
+  held: { playerId: string; entries: ILedgerEntryView[] } | null;
+  onDismissHeld: () => void;
   onOpenPicker: () => void;
   onAskRemove: (playerId: string | null) => void;
   onRemove: (playerId: string, name: string) => void;
@@ -53,6 +60,8 @@ const Participants = ({
   busy,
   pickerOpen,
   removing,
+  held,
+  onDismissHeld,
   onOpenPicker,
   onAskRemove,
   onRemove,
@@ -84,7 +93,11 @@ const Participants = ({
 
   // The server resends the whole group: failed ones and stale pending ones.
   const retriable = view.participants.some(
-    (p) => p.xpStatus === 'failed' || isStalePending(p)
+    (p) =>
+      p.xpStatus === 'failed' ||
+      p.lootStatus === 'failed' ||
+      isStalePending(p) ||
+      isStalePendingLoot(p)
   );
   const small = `${shared.adventureAdminBtn} ${applyModifiers(shared.adventureAdminBtn, 'secondary')} ${applyModifiers(shared.adventureAdminBtn, 'small')}`;
 
@@ -94,7 +107,7 @@ const Participants = ({
       className={small}
       disabled={!canWrite || busy !== null}
       aria-label={`${XP_RETRY_LABEL} (inclui ${name})`}
-      title="Reenvia a XP de todos os que falharam ou ficaram a caminho"
+      title="Reenvia XP, itens e gil de todos os que falharam ou ficaram a caminho"
       onClick={onRetryXp}
     >
       <RefreshIcon />
@@ -163,6 +176,48 @@ const Participants = ({
         >
           sem XP
         </b>
+      </div>
+    );
+  };
+
+  // Items and gil of the finish (the retry button above covers them too).
+  const loot = (p: IAdventureAdminParticipant, name: string) => {
+    if (!p.lootStatus) return null;
+    const amount = lootAmountLabel(p) || 'itens e gil';
+    const state = p.lootStatus;
+    return (
+      <div className={handles.detailGroupXp}>
+        <b
+          className={`${handles.detailGroupXpValue}${
+            state === 'failed'
+              ? ` ${applyModifiers(handles.detailGroupXpValue, 'muted')}`
+              : ''
+          }`}
+        >
+          {amount}
+        </b>
+        <span
+          className={`${handles.detailGroupXpState}${
+            state === 'granted'
+              ? ` ${applyModifiers(handles.detailGroupXpState, 'ok')}`
+              : state === 'failed'
+                ? ` ${applyModifiers(handles.detailGroupXpState, 'error')}`
+                : ''
+          }`}
+        >
+          {state === 'granted' ? (
+            <CheckIcon />
+          ) : state === 'failed' ? (
+            <AlertIcon />
+          ) : (
+            <ClockIcon />
+          )}
+          {lootStateLabel(state)}
+        </span>
+        {state === 'failed' && p.lootError && (
+          <span className={handles.detailGroupXpError}>{p.lootError}</span>
+        )}
+        {(state === 'failed' || isStalePendingLoot(p)) && retryButton(name)}
       </div>
     );
   };
@@ -246,6 +301,20 @@ const Participants = ({
             </div>
           );
         }
+        if (held && held.playerId === p.playerId && held.entries.length > 0) {
+          return (
+            <div key={p.playerId} className={handles.detailGroupRow}>
+              <AdventureHeldEntries
+                name={name}
+                playerId={p.playerId}
+                entries={held.entries}
+                topicId={view.forumTopicId}
+                canEdit={false}
+                onKeep={onDismissHeld}
+              />
+            </div>
+          );
+        }
         return (
           <div key={p.playerId} className={handles.detailGroupRow}>
             <AdventurePortrait name={name} image={p.sheet?.image} size="md" />
@@ -276,7 +345,10 @@ const Participants = ({
             </div>
             <div className={handles.detailGroupSide}>
               {finished ? (
-                xp(p, name)
+                <>
+                  {xp(p, name)}
+                  {loot(p, name)}
+                </>
               ) : (
                 <button
                   type="button"

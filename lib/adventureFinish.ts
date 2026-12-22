@@ -11,6 +11,15 @@ import { creatureXp, formatXp } from './xp';
  */
 export const GROUP_XP_MAX = 1_000_000;
 
+/**
+ * Most gil one character can receive in a single delivery. The server's
+ * `GIL_GRANT_MAX` (lib/adventureLedger.ts) is this same value; a test keeps
+ * them equal.
+ */
+export const GROUP_GIL_MAX = 1_000_000;
+/** Longest reason of a bonus (same as `REASON_MAX` of the ledger). */
+export const BONUS_REASON_MAX = 120;
+
 export interface IReceiptLine {
   line: string;
   /** Value for a non-creature line. */
@@ -94,7 +103,21 @@ function mostCommon(values: number[]): number {
 
 export interface IFinishBody {
   xpAll: number;
+  /** Named sources of `xpAll`, listed one by one in the report (sum = xpAll). */
+  xpSources?: { label: string; value: number }[];
   overrides?: Record<string, number>;
+  /** Individual free XP, reason required: `{ playerId: { xp, reason } }`. */
+  bonus?: Record<string, { xp: number; reason: string }>;
+  /** Mission gil of the whole group. */
+  gilAll?: number;
+  /** REPLACES the mission gil of that character (the ledger gil still adds). */
+  gilOverrides?: Record<string, number>;
+  /** Fingerprint of the open ledger entries the narrator reviewed. */
+  ledgerSeal?: string;
+  /** Label of the receipt line in the sheet diary. */
+  receiptLabel?: string;
+  /** Forum post of the finish card (positive integer), kept on the round. */
+  finishPostId?: number;
 }
 
 /**
@@ -123,6 +146,100 @@ export function buildFinishBody(
     if (values[i] !== xpAll) overrides[t.id] = values[i];
   });
   return Object.keys(overrides).length ? { xpAll, overrides } : { xpAll };
+}
+
+/** Most sources of the group XP the server takes (`XP_SOURCES_MAX`). */
+export const FINISH_SOURCES_MAX = 10;
+const SOURCE_LABEL_MAX = 60;
+
+/**
+ * The receipt lines as named sources of `xpAll`. A creature line is worth
+ * different amounts at different levels, so the values are those of a
+ * character who gets exactly `xpAll`; the sum is `xpAll` by construction.
+ * Undefined when there is no such character, nothing to list, or too many.
+ */
+export function receiptSources(
+  lines: IReceiptLine[],
+  targets: IReceiptTarget[],
+  adjust: Record<string, string>,
+  xpAll: number
+): { label: string; value: number }[] | undefined {
+  const ref = targets.find(
+    (t) => adjust[t.id] === undefined && receiptValue(lines, t.level) === xpAll
+  );
+  if (!ref) return undefined;
+  const parts = lines
+    .map((l) => ({
+      label: l.line.trim().slice(0, SOURCE_LABEL_MAX) || 'Fonte de XP',
+      value: lineValue(l, ref.level),
+    }))
+    .filter((p) => p.value > 0);
+  return parts.length > 0 && parts.length <= FINISH_SOURCES_MAX
+    ? parts
+    : undefined;
+}
+
+const isGil = (v: number) =>
+  Number.isInteger(v) && v >= 0 && v <= GROUP_GIL_MAX;
+
+/**
+ * The complete request body: the receipt (`buildFinishBody`) plus the free
+ * bonus, the mission gil and the seal of the ledger the narrator reviewed.
+ * Bonus entries with no XP are dropped; one with XP and no reason makes the
+ * whole body null (so does any invalid value), and so does a missing seal.
+ */
+export function buildFullFinishBody(args: {
+  lines: IReceiptLine[];
+  targets: IReceiptTarget[];
+  adjust: Record<string, string>;
+  bonus?: Record<string, { xp: number; reason: string }>;
+  gilAll?: number;
+  gilOverrides?: Record<string, number>;
+  ledgerSeal: string;
+  receiptLabel?: string;
+}): IFinishBody | null {
+  const base = buildFinishBody(args.lines, args.targets, args.adjust);
+  if (!base || typeof args.ledgerSeal !== 'string') return null;
+  const body: IFinishBody = { ...base };
+  const sources = receiptSources(
+    args.lines,
+    args.targets,
+    args.adjust,
+    base.xpAll
+  );
+  if (sources) body.xpSources = sources;
+
+  const bonus: Record<string, { xp: number; reason: string }> = {};
+  for (const [id, b] of Object.entries(args.bonus ?? {})) {
+    if (!b.xp) continue;
+    const reason = b.reason.trim();
+    if (
+      !Number.isInteger(b.xp) ||
+      b.xp < 1 ||
+      b.xp > GROUP_XP_MAX ||
+      !reason ||
+      reason.length > BONUS_REASON_MAX
+    ) {
+      return null;
+    }
+    bonus[id] = { xp: b.xp, reason };
+  }
+  if (Object.keys(bonus).length) body.bonus = bonus;
+
+  const gilAll = args.gilAll ?? 0;
+  if (!isGil(gilAll)) return null;
+  if (gilAll > 0) body.gilAll = gilAll;
+  const gilOverrides = args.gilOverrides ?? {};
+  for (const v of Object.values(gilOverrides)) if (!isGil(v)) return null;
+  if (Object.keys(gilOverrides).length) body.gilOverrides = { ...gilOverrides };
+
+  body.ledgerSeal = args.ledgerSeal;
+  const label = args.receiptLabel?.trim();
+  if (label) {
+    if (label.length > BONUS_REASON_MAX) return null;
+    body.receiptLabel = label;
+  }
+  return body;
 }
 
 /**

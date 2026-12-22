@@ -17,6 +17,7 @@ export type AuditVia =
   | 'edit-level'
   | 'pending-pick'
   | 'xp'
+  | 'adventure-loot'
   | 'legacy-items-convert';
 
 export interface IAuditActor {

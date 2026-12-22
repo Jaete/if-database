@@ -2,16 +2,16 @@
 
 import type { IAdventureView } from '@/services/adventure.service';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
-import { isStalePending } from '@/lib/adventure';
+import { isStalePending, isStalePendingLoot } from '@/lib/adventure';
 import {
   XP_RETRYING_LABEL,
   XP_RETRY_LABEL,
   characterCount,
+  payoutState,
   forumProfileUrl,
   formatAdventureDate,
   topicLabel,
   xpPlayerNotice,
-  xpStateLabel,
 } from '@/lib/adventureFormat';
 import { useEmbedAutoHeight } from '@/hooks/useEmbedAutoHeight';
 import { useAdventurePanel } from './useAdventurePanel';
@@ -161,16 +161,21 @@ const AdventurePanel = ({ topicId, forumOrigin, initialAdventure }: IProps) => {
   const editing = panel.editing && panel.canEdit && !finished;
   const count = adventure.participants.length;
   const profile = forumProfileUrl(forumOrigin, adventure.narrator.forumUserId);
-  const failed = adventure.participants.filter((p) => p.xpStatus === 'failed');
+  // XP, items and gil all count: a delivery is failed/pending while any part is.
+  const failed = adventure.participants.filter(
+    (p) => payoutState(p) === 'failed'
+  );
   const pending = adventure.participants.filter(
-    (p) => p.xpStatus === 'pending'
+    (p) => payoutState(p) === 'pending'
   );
   // The server resends failed ones and stale pending ones (not a run in flight).
-  const stalePending = pending.filter((p) => isStalePending(p));
+  const stalePending = pending.filter(
+    (p) => isStalePending(p) || isStalePendingLoot(p)
+  );
   const retriable = failed.length + stalePending.length > 0;
   const showXpNotice = finished && failed.length + pending.length > 0;
   const since = stalePending
-    .map((p) => p.xpPendingSince)
+    .flatMap((p) => [p.xpPendingSince, p.lootPendingSince])
     .filter((s): s is string => !!s)
     .sort()[0];
   const date = formatAdventureDate(
@@ -259,6 +264,11 @@ const AdventurePanel = ({ topicId, forumOrigin, initialAdventure }: IProps) => {
           onCancelRemove={panel.cancelRemove}
           onRemove={(id) => void panel.remove(id)}
           onReloadCandidates={() => void panel.loadCandidates()}
+          held={panel.held}
+          topicId={topicId}
+          forumOrigin={forumOrigin}
+          onDeleteEntry={panel.removeEntry}
+          onDismissHeld={panel.dismissHeld}
         />
       ) : (
         <div className={handles.adventureBody}>
@@ -287,6 +297,7 @@ const AdventurePanel = ({ topicId, forumOrigin, initialAdventure }: IProps) => {
             <ParticipantList
               participants={adventure.participants}
               finished={finished}
+              ledger={adventure.ledger}
               onOpenSheet={panel.openSheet}
             />
           )}
@@ -304,8 +315,8 @@ const AdventurePanel = ({ topicId, forumOrigin, initialAdventure }: IProps) => {
                   <>
                     <b>
                       {failed.length > 0
-                        ? xpStateLabel('failed')
-                        : xpStateLabel('pending')}
+                        ? 'Entrega não concluída (XP, itens ou gil)'
+                        : 'Entrega a caminho (XP, itens ou gil)'}
                       {failed.length === 0 && since
                         ? ` desde ${formatAdventureDate(since).slice(0, 5)}`
                         : ''}
@@ -320,7 +331,7 @@ const AdventurePanel = ({ topicId, forumOrigin, initialAdventure }: IProps) => {
                 ) : stalePending.length > 0 ? (
                   xpPlayerNotice('pending', since)
                 ) : (
-                  xpStateLabel('pending')
+                  'Entrega a caminho'
                 )}
               </p>
               {panel.canEdit && retriable && (

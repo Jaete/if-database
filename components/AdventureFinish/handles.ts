@@ -1,34 +1,12 @@
+// What is the finish screen's own; the frame it sits in (bar, page, cards, side
+// receipt) is AdventureFrame's.
 const AdventureFinishHandles = [
-  'adventureFinish',
-  'adventureFinishBar',
-  'adventureFinishBarFor',
-  'adventureFinishBarEsc',
-  'adventureFinishBody',
-  'adventureFinishMain',
   'adventureFinishLead',
   'adventureFinishWho',
-  'adventureFinishReceipt',
-  'adventureFinishReceiptIn',
-  'adventureFinishTotal',
   'adventureFinishReasonBox',
-  'adventureFinishSummary',
-  'adventureFinishFoot',
-  'adventureFinishFootBtns',
-  'adventureFinishFootHint',
-  'adventureFinishPage',
-  'adventureFinishCard',
-  'adventureFinishCardTitle',
   'adventureFinishDetails',
-  'adventureFinishActions',
-  'adventureFinishHero',
   'adventureFinishBanner',
-  'adventureFinishSeal',
-  'adventureFinishMeta',
-  'adventureFinishNote',
-  'adventureFinishError',
-  'adventureFinishSkeleton',
-  'adventureFinishStatus',
-  'adventureFinishSpin',
+  'adventureFinishGil',
 ] as const;
 
 export default AdventureFinishHandles;

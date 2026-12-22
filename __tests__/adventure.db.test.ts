@@ -61,6 +61,8 @@ async function main() {
   const { default: Player } = await import('../db/players/players');
   const { default: Event } = await import('../db/playerProgress/playerEvents');
   const { default: SheetAudit } = await import('../db/sheetAudit/sheetAudits');
+  const { default: AdventureLog } =
+    await import('../db/adventureLogs/adventureLogs');
   const svc = await import('../services/adventure.service');
   const levelUp = await import('../services/levelUp.service');
 
@@ -71,6 +73,7 @@ async function main() {
       .select('_id')
       .lean();
     await Event.deleteMany({ adventureId: { $in: advs.map((a) => a._id) } });
+    await AdventureLog.deleteMany({ forumTopicId: { $gte: TOPIC_MIN } });
     await Adventure.deleteMany({ forumTopicId: { $gte: TOPIC_MIN } });
     const ps = await Player.find({ slug: /^zz-adv-test-/ })
       .select('_id')
@@ -246,9 +249,18 @@ async function main() {
       await svc.addParticipant(T(20), a, narA);
       await svc.addParticipant(T(20), b, narA);
       const results = await Promise.allSettled([
-        svc.finishAdventure(T(20), narA, { xpAll: 300, overrides: { [b]: 0 } }),
-        svc.finishAdventure(T(20), narA, { xpAll: 300, overrides: { [b]: 0 } }),
+        svc.finishAdventure(T(20), narA, {
+          ledgerSeal: '',
+          xpAll: 300,
+          overrides: { [b]: 0 },
+        }),
+        svc.finishAdventure(T(20), narA, {
+          ledgerSeal: '',
+          xpAll: 300,
+          overrides: { [b]: 0 },
+        }),
         svc.finishAdventure(T(20), admin, {
+          ledgerSeal: '',
           xpAll: 300,
           overrides: { [b]: 0 },
         }),
@@ -263,7 +275,7 @@ async function main() {
       // Any of the parallel finishers may win the race.
       assert.ok([narA.username, admin.username].includes(ev.byUsername));
       await reject(
-        () => svc.finishAdventure(T(20), narA, { xpAll: 300 }),
+        () => svc.finishAdventure(T(20), narA, { ledgerSeal: '', xpAll: 300 }),
         409,
         'again'
       );
@@ -276,7 +288,7 @@ async function main() {
     await test('finish validation', async () => {
       await svc.createAdventure(T(21), narA);
       await reject(
-        () => svc.finishAdventure(T(21), narA, { xpAll: 10 }),
+        () => svc.finishAdventure(T(21), narA, { ledgerSeal: '', xpAll: 10 }),
         409,
         'empty'
       );
@@ -284,13 +296,15 @@ async function main() {
       await svc.addParticipant(T(21), p, narA);
       for (const bad of [-1, 1.5, NaN, Infinity, 2_000_000])
         await reject(
-          () => svc.finishAdventure(T(21), narA, { xpAll: bad }),
+          () =>
+            svc.finishAdventure(T(21), narA, { ledgerSeal: '', xpAll: bad }),
           400,
           String(bad)
         );
       await reject(
         () =>
           svc.finishAdventure(T(21), narA, {
+            ledgerSeal: '',
             xpAll: 1,
             overrides: { [p]: -5 },
           }),
@@ -300,6 +314,7 @@ async function main() {
       await reject(
         () =>
           svc.finishAdventure(T(21), narA, {
+            ledgerSeal: '',
             xpAll: 1,
             overrides: { ['b'.repeat(24)]: 5 },
           }),
@@ -307,7 +322,7 @@ async function main() {
         'stranger override'
       );
       await reject(
-        () => svc.finishAdventure(T(21), narB, { xpAll: 1 }),
+        () => svc.finishAdventure(T(21), narB, { ledgerSeal: '', xpAll: 1 }),
         403,
         'other narrator'
       );
@@ -352,7 +367,10 @@ async function main() {
       await svc.addParticipant(T(30), gone, narA);
       const goneDoc = await Player.findById(gone).lean();
       await Player.deleteOne({ _id: gone });
-      const summary = await svc.finishAdventure(T(30), narA, { xpAll: 50 });
+      const summary = await svc.finishAdventure(T(30), narA, {
+        ledgerSeal: '',
+        xpAll: 50,
+      });
       assert.equal(summary.failed, 1);
       assert.equal(await xpOf(ok), 50);
       const raw = await Adventure.findOne({ forumTopicId: T(30) }).lean();
@@ -362,15 +380,19 @@ async function main() {
         'failed'
       );
       assert.equal(
-        (await svc.retryFailedXp(T(30), narA)).failed,
+        (await svc.retryFailedPayouts(T(30), narA)).failed,
         1,
         'still gone'
       );
-      await reject(() => svc.retryFailedXp(T(30), narB), 403, 'other narrator');
+      await reject(
+        () => svc.retryFailedPayouts(T(30), narB),
+        403,
+        'other narrator'
+      );
       await Player.create(goneDoc!);
       const results = await Promise.all([
-        svc.retryFailedXp(T(30), narA),
-        svc.retryFailedXp(T(30), narA),
+        svc.retryFailedPayouts(T(30), narA),
+        svc.retryFailedPayouts(T(30), narA),
       ]);
       assert.equal(
         results.reduce((s, r) => s + r.lines.length, 0),
@@ -379,7 +401,7 @@ async function main() {
       assert.equal(await xpOf(gone), 50);
       assert.equal((await xpEvents(gone)).length, 1);
       assert.equal(await xpOf(ok), 50, 'retry does not touch granted ones');
-      assert.equal((await svc.retryFailedXp(T(30), narA)).lines.length, 0);
+      assert.equal((await svc.retryFailedPayouts(T(30), narA)).lines.length, 0);
     });
 
     await test('narrator gets no xp outside the finish nor through grantXp', async () => {
@@ -407,6 +429,7 @@ async function main() {
       await reject(
         () =>
           svc.finishAdventure(T(40), narA, {
+            ledgerSeal: '',
             xpAll: 1,
             overrides: { [p]: 999 },
           }),
@@ -495,7 +518,10 @@ async function main() {
       };
       let summary;
       try {
-        summary = await svc.finishAdventure(T(50), narA, { xpAll: 70 });
+        summary = await svc.finishAdventure(T(50), narA, {
+          ledgerSeal: '',
+          xpAll: 70,
+        });
       } finally {
         (Adventure as unknown as { updateOne: unknown }).updateOne = orig;
       }
@@ -505,7 +531,7 @@ async function main() {
       assert.equal((await partOf(T(50))).xpStatus, 'pending');
       assert.equal(await xpOf(p), 70);
       // Fresh pending: retry leaves it alone (the grant may still be running).
-      assert.equal((await svc.retryFailedXp(T(50), narA)).lines.length, 0);
+      assert.equal((await svc.retryFailedPayouts(T(50), narA)).lines.length, 0);
       // Stale pending with the event present: becomes granted, no new xp.
       await Adventure.updateOne(
         { forumTopicId: T(50) },
@@ -521,12 +547,12 @@ async function main() {
         { playerId: p },
         { $set: { at: new Date(Date.now() - 5 * 60000) } }
       );
-      const r = await svc.retryFailedXp(T(50), narA);
+      const r = await svc.retryFailedPayouts(T(50), narA);
       assert.equal(r.lines[0].status, 'granted');
       assert.equal(await xpOf(p), 70, 'no double xp');
       assert.equal((await xpEvents(p)).length, 1);
       assert.equal((await partOf(T(50))).xpStatus, 'granted');
-      assert.equal((await svc.retryFailedXp(T(50), narA)).lines.length, 0);
+      assert.equal((await svc.retryFailedPayouts(T(50), narA)).lines.length, 0);
     });
 
     await test('withEvent: a failure after the write keeps the event and the xp', async () => {
@@ -538,14 +564,17 @@ async function main() {
         Promise.reject(new Error('after boom'));
       let summary;
       try {
-        summary = await svc.finishAdventure(T(51), narA, { xpAll: 20 });
+        summary = await svc.finishAdventure(T(51), narA, {
+          ledgerSeal: '',
+          xpAll: 20,
+        });
       } finally {
         (Event as unknown as { updateOne: unknown }).updateOne = orig;
       }
       assert.equal(summary.lines[0].status, 'granted');
       assert.equal(await xpOf(p), 20);
       assert.equal((await xpEvents(p)).length, 1, 'event kept');
-      assert.equal((await svc.retryFailedXp(T(51), narA)).lines.length, 0);
+      assert.equal((await svc.retryFailedPayouts(T(51), narA)).lines.length, 0);
       assert.equal(await xpOf(p), 20);
     });
 
@@ -577,8 +606,8 @@ async function main() {
       const p = await sheet();
       await staleFinished(T(52), p, 40);
       const [r1, r2] = await Promise.all([
-        svc.retryFailedXp(T(52), narA),
-        svc.retryFailedXp(T(52), narA),
+        svc.retryFailedPayouts(T(52), narA),
+        svc.retryFailedPayouts(T(52), narA),
       ]);
       assert.equal(r1.lines.length + r2.lines.length, 1);
       assert.equal(await xpOf(p), 40);
@@ -589,7 +618,7 @@ async function main() {
         String((ev as { adventureId?: unknown }).adventureId),
         String((await Adventure.findOne({ forumTopicId: T(52) }).lean())!._id)
       );
-      assert.equal((await svc.retryFailedXp(T(52), narA)).lines.length, 0);
+      assert.equal((await svc.retryFailedPayouts(T(52), narA)).lines.length, 0);
       assert.equal(await xpOf(p), 40);
     });
 
@@ -608,7 +637,7 @@ async function main() {
         (e: { status?: number; message: string }) =>
           e.status === 409 && e.message.includes('reenviar')
       );
-      await svc.retryFailedXp(T(54), narA);
+      await svc.retryFailedPayouts(T(54), narA);
       assert.equal((await svc.reopenAdventure(T(54), admin)).status, 'active');
     });
 

@@ -1,8 +1,16 @@
 'use client';
 
-import type { IAdventureParticipantView } from '@/services/adventure.service';
+import type {
+  IAdventureParticipantView,
+  ILedgerEntryView,
+} from '@/services/adventure.service';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
-import { xpAmountLabel } from '@/lib/adventureFormat';
+import {
+  lootStateLabel,
+  owedLabel,
+  payoutState,
+  xpAmountLabel,
+} from '@/lib/adventureFormat';
 import { AlertIcon, CheckIcon, ClockIcon } from '../../Icons';
 import AdventurePortrait from '../../AdventurePortrait';
 import ParticipantListHandles from './handles';
@@ -10,11 +18,22 @@ import ParticipantListHandles from './handles';
 interface IProps {
   participants: IAdventureParticipantView[];
   finished: boolean;
+  /** Entries of the ledger: open ones show as "a receber". */
+  ledger: ILedgerEntryView[];
   /** Returns true when the forum opened the sheet (the link must not navigate). */
   onOpenSheet: (playerId: string) => boolean;
 }
 
 function xpLine(p: IAdventureParticipantView) {
+  const loot = payoutState({ lootStatus: p.lootStatus });
+  // XP delivered, items and gil not: say it in words, never "entregue".
+  if (p.xpStatus === 'granted' && (loot === 'failed' || loot === 'pending')) {
+    return {
+      text: `${p.xpAwarded ? `+${p.xpAwarded.toLocaleString('pt-BR')} XP entregue · ` : ''}${lootStateLabel(loot).toLowerCase()}`,
+      tone: loot === 'failed' ? ('error' as const) : ('warn' as const),
+      icon: loot === 'failed' ? <AlertIcon /> : <ClockIcon />,
+    };
+  }
   if (p.xpStatus === 'failed') {
     return {
       text: xpAmountLabel(p.xpAwarded ?? 0, 'failed'),
@@ -39,7 +58,12 @@ function xpLine(p: IAdventureParticipantView) {
 }
 
 /** The group, as one horizontal card per character. */
-const ParticipantList = ({ participants, finished, onOpenSheet }: IProps) => {
+const ParticipantList = ({
+  participants,
+  finished,
+  ledger,
+  onOpenSheet,
+}: IProps) => {
   const handles = useCssHandles(ParticipantListHandles);
   return (
     <>
@@ -54,6 +78,7 @@ const ParticipantList = ({ participants, finished, onOpenSheet }: IProps) => {
       <ul className={handles.adventureParty} role="list">
         {participants.map((p) => {
           const xp = finished ? xpLine(p) : null;
+          const owed = finished ? '' : owedLabel(ledger, p.player._id);
           return (
             <li key={p.player._id}>
               <a
@@ -84,6 +109,11 @@ const ParticipantList = ({ participants, finished, onOpenSheet }: IProps) => {
                       </>
                     )}
                   </span>
+                  {owed && (
+                    <span className={handles.adventureCardXp}>
+                      <ClockIcon />a receber: {owed}
+                    </span>
+                  )}
                   {xp && (
                     <span
                       className={`${handles.adventureCardXp}${

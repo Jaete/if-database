@@ -2,14 +2,13 @@
 
 import type { AdventureStatus as AdventureStatusValue } from '@/db/adventures/adventure';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
-import { xpStateLabel } from '@/lib/adventureFormat';
 import { AlertIcon, CheckIcon, ClockIcon, UsersIcon } from '../Icons';
 import AdventureStatusHandles from './handles';
 import '@/styles/components/adventureStatus.scss';
 
 interface IProps {
   status: AdventureStatusValue;
-  /** Participants whose XP is still being delivered / could not be delivered. */
+  /** Participants whose payout (XP, items or gil) is still being delivered / could not be delivered. */
   xpPending?: number;
   xpFailed?: number;
   /** Active and nobody in the group yet: flagged so it does not look like the others. */
@@ -42,7 +41,7 @@ const AdventureStatus = ({
       {xpPending > 0 && (
         <span className={handles.adventureStatusFlag}>
           <ClockIcon aria-hidden="true" />
-          {xpPending} {xpStateLabel('pending')}
+          {xpPending} {xpPending === 1 ? 'entrega' : 'entregas'} a caminho
         </span>
       )}
       {xpFailed > 0 && (
@@ -50,7 +49,8 @@ const AdventureStatus = ({
           className={`${handles.adventureStatusFlag} ${applyModifiers(handles.adventureStatusFlag, 'error')}`}
         >
           <AlertIcon aria-hidden="true" />
-          {xpFailed} {xpStateLabel('failed')}
+          {xpFailed} {xpFailed === 1 ? 'entrega' : 'entregas'} não concluída
+          {xpFailed === 1 ? '' : 's'}
         </span>
       )}
       {noGroup && (

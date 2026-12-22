@@ -115,6 +115,14 @@ export const isStalePending = (
   (!part.xpPendingSince ||
     now - new Date(part.xpPendingSince).getTime() > STALE_PENDING_MS);
 
+export const isStalePendingLoot = (
+  part: { lootStatus?: string; lootPendingSince?: Date | string },
+  now = Date.now()
+) =>
+  part.lootStatus === 'pending' &&
+  (!part.lootPendingSince ||
+    now - new Date(part.lootPendingSince).getTime() > STALE_PENDING_MS);
+
 /**
  * Topic id from a number, a numeric string or a URL of the SAME origin as
  * `forumBase` (path `/t<id>[p<n>][-slug]`; query and hash are ignored).
@@ -148,14 +156,22 @@ export function sanitizeAdventureTitle(raw: unknown): string | null {
 
 /** Why an adventure cannot be deleted now (pt-BR), or null when it can. */
 export function deleteBlocker(adv: {
-  participants: { xpStatus?: string; xpPendingSince?: Date }[];
+  participants: {
+    xpStatus?: string;
+    xpPendingSince?: Date;
+    lootStatus?: string;
+    lootPendingSince?: Date;
+  }[];
 }): string | null {
-  const pending = adv.participants.filter((p) => p.xpStatus === 'pending');
-  if (pending.length === 0) return null;
   const now = Date.now();
-  if (pending.every((p) => isStalePending(p, now)))
-    return 'Há XP a caminho de uma concessão interrompida. Use "Reenviar XP do grupo" antes de excluir a aventura.';
-  return 'A concessão de XP desta aventura está em andamento. Aguarde terminar para excluir.';
+  const pending = adv.participants.flatMap((p) => [
+    ...(p.xpStatus === 'pending' ? [isStalePending(p, now)] : []),
+    ...(p.lootStatus === 'pending' ? [isStalePendingLoot(p, now)] : []),
+  ]);
+  if (pending.length === 0) return null;
+  if (pending.every(Boolean))
+    return 'Há entregas (XP, itens ou gil) de uma concessão interrompida. Use "Reenviar entregas do grupo" antes de excluir a aventura.';
+  return 'A entrega desta aventura (XP, itens e gil) está em andamento. Aguarde terminar para excluir.';
 }
 
 export type AdventureListStatus = 'active' | 'finished' | 'all';
@@ -202,13 +218,15 @@ const SORT_FIELDS: Record<
   title: 'topicTitle',
 };
 
-/** What needs a human first: undelivered XP, XP on its way, running, the rest. */
+/** What needs a human first: undelivered payouts, payouts on their way, running, the rest. */
 export function adventureAttentionRank(adv: {
   status: string;
-  participants: { xpStatus?: string }[];
+  participants: { xpStatus?: string; lootStatus?: string }[];
 }): 0 | 1 | 2 | 3 {
   const has = (state: string) =>
-    adv.participants.some((p) => p.xpStatus === state);
+    adv.participants.some(
+      (p) => p.xpStatus === state || p.lootStatus === state
+    );
   if (has('failed')) return 0;
   if (has('pending')) return 1;
   return adv.status === 'active' ? 2 : 3;
@@ -219,13 +237,13 @@ export function compareByAttention(
   a: {
     _id?: unknown;
     status: string;
-    participants: { xpStatus?: string }[];
+    participants: { xpStatus?: string; lootStatus?: string }[];
     createdAt: Date | string;
   },
   b: {
     _id?: unknown;
     status: string;
-    participants: { xpStatus?: string }[];
+    participants: { xpStatus?: string; lootStatus?: string }[];
     createdAt: Date | string;
   }
 ): number {
@@ -263,9 +281,19 @@ export function buildAdventureListQuery(
   if (narrator !== null) and.push({ narratorForumUserId: narrator });
 
   if (safe.xp === 'failed' || safe.xp === 'pending')
-    and.push({ 'participants.xpStatus': safe.xp });
+    and.push({
+      $or: [
+        { 'participants.xpStatus': safe.xp },
+        { 'participants.lootStatus': safe.xp },
+      ],
+    });
   else if (safe.xp === 'any')
-    and.push({ 'participants.xpStatus': { $in: ['failed', 'pending'] } });
+    and.push({
+      $or: [
+        { 'participants.xpStatus': { $in: ['failed', 'pending'] } },
+        { 'participants.lootStatus': { $in: ['failed', 'pending'] } },
+      ],
+    });
   else if (safe.xp === 'none') and.push({ participants: { $size: 0 } });
 
   if (typeof safe.q === 'string' && safe.q.trim()) {

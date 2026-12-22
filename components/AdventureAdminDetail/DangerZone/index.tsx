@@ -3,8 +3,12 @@
 import { useId } from 'react';
 import type { IAdventureAdminView } from '@/lib/adventureAdminClient';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
-import { isStalePending } from '@/lib/adventure';
-import { XP_RETRYING_LABEL, reopenBlockedReason } from '@/lib/adventureFormat';
+import { isStalePending, isStalePendingLoot } from '@/lib/adventure';
+import {
+  XP_RETRYING_LABEL,
+  payoutState,
+  reopenBlockedReason,
+} from '@/lib/adventureFormat';
 import { ClockIcon, RefreshIcon, TrashIcon } from '../../Icons';
 import AdventureAdminHandles from '../../AdventureAdmin/handles';
 import AdventureAdminDetailHandles from '../handles';
@@ -38,9 +42,19 @@ const DangerZone = ({
   const finished = view.status === 'finished';
   // The server refuses to reopen while any participant is 'pending'.
   const blocked = !view.canReopen;
-  const pending = view.participants.filter((p) => p.xpStatus === 'pending');
+  // XP and loot: any delivery failed, or pending and stale, can be resent.
+  const open = view.participants.filter((p) => {
+    const state = payoutState(p);
+    return state === 'pending' || state === 'failed';
+  });
   const retriable =
-    pending.length > 0 && pending.every((p) => isStalePending(p));
+    open.length > 0 &&
+    open.every(
+      (p) =>
+        payoutState(p) === 'failed' ||
+        isStalePending(p) ||
+        isStalePendingLoot(p)
+    );
   const reasonId = `${baseId}-reopen-reason`;
 
   return (
@@ -55,8 +69,9 @@ const DangerZone = ({
         <div className={handles.detailDangerRow}>
           <b>Reabrir aventura</b>
           <p className={handles.detailDangerText}>
-            Volta para Em andamento e libera o grupo para edição. A XP já
-            entregue fica nas fichas.
+            Volta o grupo para “em andamento” e abre a próxima rodada. O que já
+            foi entregue (XP, itens e gil) fica nas fichas e os lançamentos
+            consolidados não são pagos de novo.
           </p>
           {blocked && (
             <p id={reasonId} className={handles.detailDangerReason}>
@@ -84,7 +99,7 @@ const DangerZone = ({
                 onClick={onRetryXp}
               >
                 <RefreshIcon />
-                {busyKey === 'retry' ? XP_RETRYING_LABEL : 'Reenviar XP'}
+                {busyKey === 'retry' ? XP_RETRYING_LABEL : 'Reenviar entregas'}
               </button>
             )}
           </div>

@@ -1,0 +1,704 @@
+@use '../../styles/globals' as *;
+
+// "Dar XP" and "Dar item": the frame (bar, main column, side receipt) is the
+// shared one (adventureFrame.scss); this file adds what is new: the
+// recipient list, the mode switch, the item matrix and the small fields.
+
+// Below this container width the item matrix becomes one block per person.
+$grant-blocks-max: 43.75rem; // 700px
+
+// ── Shared bits ──────────────────────────────────────────
+
+.adventureGrantLink {
+  padding: $spacing-1 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  @include main-xs($color-accent, $font-weight-semibold, 1.3);
+  @include focus-ring;
+
+  &:hover:not(:disabled) {
+    color: $color-accent-hover;
+  }
+  &--danger,
+  &--danger:hover:not(:disabled) {
+    color: $color-danger;
+  }
+}
+
+.adventureGrantBanner {
+  display: flex;
+  gap: $spacing-3;
+  align-items: flex-start;
+  padding: $spacing-3 $spacing-4;
+  border-radius: $radius-md;
+  border: 1px solid $error-border;
+  background: $error-bg;
+  @include main-sm($color-text, $font-weight-regular, 1.45);
+
+  > svg {
+    flex: none;
+    width: $spacing-5;
+    height: $spacing-5;
+    color: $color-error;
+  }
+  b {
+    color: $color-error;
+  }
+
+  &--warn {
+    border-color: $warning-border;
+    background: $warning-bg;
+
+    > svg,
+    b {
+      color: $color-warning;
+    }
+  }
+  &--info {
+    border-color: with-alpha($color-accent-line, 0.55);
+    background: $accent-overlay-hover;
+
+    > svg,
+    b {
+      color: $color-accent;
+    }
+  }
+}
+
+.adventureGrantBannerActs {
+  margin-top: $spacing-2;
+}
+
+.adventureGrantFootBtns {
+  flex-wrap: wrap;
+
+  // Labels such as "Cancelar edição" do not fit the 1:2 split of the finish.
+  .luBtn,
+  .luBtn--primary {
+    flex: 1 1 auto;
+  }
+}
+
+.adventureGrantReadOnly {
+  width: min(46rem, calc(100% - #{$spacing-8}));
+}
+
+// ── Recipients ───────────────────────────────────────────
+
+.adventureGrantHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: $spacing-1 $spacing-3;
+
+  small {
+    margin-left: 0;
+  }
+}
+
+.adventureGrantHeadActs {
+  display: flex;
+  gap: $spacing-4;
+  margin-left: auto;
+  align-self: center;
+}
+
+.adventureGrantRoster {
+  display: grid;
+  border-top: 1px solid $color-border;
+}
+
+.adventureGrantRow {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) 15rem;
+  align-items: center;
+  gap: $spacing-2 $spacing-4;
+  padding: $spacing-3 $spacing-1;
+  border-bottom: 1px solid $color-border;
+
+  &--off {
+    .adventureGrantPersonName {
+      color: $color-text-muted;
+    }
+  }
+}
+
+.adventureGrantCheck {
+  appearance: none;
+  margin: 0;
+  width: $spacing-5;
+  height: $spacing-5;
+  display: grid;
+  place-items: center;
+  border-radius: $radius-sm;
+  border: 1px solid $color-border-control;
+  background: $color-input-bg;
+  cursor: pointer;
+  @include focus-ring;
+
+  &:checked {
+    background: $color-accent-fill;
+    border-color: $color-accent-fill;
+  }
+  &:checked::after {
+    content: '';
+    width: $spacing-2;
+    height: $spacing-1;
+    margin-top: -$spacing-1;
+    border-left: 2px solid $color-text-on-accent;
+    border-bottom: 2px solid $color-text-on-accent;
+    transform: rotate(-45deg);
+  }
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.adventureGrantPerson {
+  display: grid;
+  gap: $spacing-1;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.adventureGrantPersonName {
+  @include main-md($color-text, $font-weight-medium, 1.3);
+}
+
+.adventureGrantPersonSub {
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+
+  b {
+    color: $color-text;
+    font-weight: $font-weight-semibold;
+  }
+}
+
+.adventureGrantRowValue {
+  display: grid;
+  gap: $spacing-1;
+  justify-items: end;
+  text-align: right;
+  min-width: 0;
+}
+
+.adventureGrantGain {
+  white-space: nowrap;
+  @include mono-md($color-accent, $font-weight-bold, 1.3);
+
+  &--zero {
+    color: $color-text-subtle;
+    font-weight: $font-weight-regular;
+  }
+}
+
+.adventureGrantGainNote {
+  @include mono-xs($color-text-muted, $font-weight-regular, 1.35);
+}
+
+.adventureGrantChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2;
+}
+
+.adventureGrantChip {
+  display: flex;
+  align-items: center;
+  gap: $spacing-2;
+  padding: $spacing-2 $spacing-3 $spacing-2 $spacing-2;
+  border-radius: $radius-md;
+  border: 1px solid $color-border-strong;
+  background: $surface;
+  cursor: pointer;
+
+  .adventureGrantPerson {
+    gap: 0;
+  }
+  .adventureGrantPersonName {
+    @include main-sm($color-text, $font-weight-semibold, 1.3);
+  }
+
+  &--off {
+    .adventureGrantPersonName {
+      color: $color-text-muted;
+    }
+  }
+}
+
+// ── The mode switch ──────────────────────────────────────
+
+.adventureGrantSeg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: $spacing-1;
+  padding: $spacing-1;
+  border-radius: $radius-lg;
+  border: 1px solid $color-border-control;
+  background: $surface;
+}
+
+.adventureGrantSegBtn {
+  display: grid;
+  gap: $spacing-1;
+  padding: $spacing-3 $spacing-4;
+  border-radius: $radius-md;
+  border: 1px solid transparent;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  @include focus-ring;
+
+  b {
+    @include cinzel-sm($color-text-muted, $font-weight-semibold, 1.25, 0.03em);
+  }
+  span {
+    @include main-xs($color-text-muted, $font-weight-regular);
+  }
+
+  &[aria-pressed='true'] {
+    background: $surface-raised;
+    border-color: with-alpha($color-accent-line, 0.6);
+    @include elevation(1);
+
+    b {
+      color: $color-accent;
+    }
+  }
+}
+
+// ── The receipt: reason field, XP list ───────────────────
+
+.adventureGrantField {
+  display: grid;
+  gap: $spacing-1;
+}
+
+.adventureGrantFieldTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: $spacing-2;
+
+  label {
+    @include label-xs($color-text-muted, $font-weight-semibold, 1.3, 0.1em);
+    text-transform: uppercase;
+  }
+  em {
+    font-style: normal;
+    @include mono-xs($color-text-muted, $font-weight-regular, 1);
+  }
+}
+
+.adventureGrantTextarea {
+  width: 100%;
+  min-height: $spacing-16;
+  padding: $spacing-2 $spacing-3;
+  border-radius: $radius-sm;
+  resize: none;
+  @include field-input;
+  @include main-sm($color-text, $font-weight-regular, 1.4);
+
+  &--bad {
+    border-color: $color-error;
+    box-shadow: 0 0 0 1px $color-error;
+  }
+}
+
+.adventureGrantFieldNote {
+  margin: 0;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+}
+
+.adventureGrantKv {
+  display: grid;
+  gap: $spacing-1;
+  margin: 0;
+
+  div {
+    display: flex;
+    justify-content: space-between;
+    gap: $spacing-3;
+  }
+  dt {
+    @include main-sm($color-text-muted, $font-weight-regular);
+  }
+  dd {
+    margin: 0;
+    @include mono-sm($color-text, $font-weight-bold, 1.5);
+  }
+}
+
+// ── Item finder ──────────────────────────────────────────
+
+.adventureGrantFinder {
+  position: relative;
+  display: grid;
+  gap: $spacing-2;
+}
+
+.adventureGrantFinderRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2;
+  align-items: center;
+}
+
+.adventureGrantSelect {
+  padding: $spacing-2 $spacing-8 $spacing-2 $spacing-3;
+  border-radius: $radius-sm;
+  @include field-input;
+  @include main-sm($color-text, $font-weight-regular);
+}
+
+.adventureGrantTiers {
+  display: inline-flex;
+  gap: $spacing-1;
+}
+
+.adventureGrantTierBtn {
+  min-width: $spacing-8;
+  height: $spacing-8;
+  padding: 0 $spacing-2;
+  border-radius: $radius-sm;
+  border: 1px solid $color-border-strong;
+  background: transparent;
+  cursor: pointer;
+  @include cinzel-xs($color-text-muted, $font-weight-bold, 1);
+  text-align: center;
+  @include focus-ring;
+
+  &[aria-pressed='true'] {
+    border-color: $color-accent-line;
+    background: $accent-overlay-hover;
+    color: $color-accent;
+  }
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
+.adventureGrantPop {
+  position: absolute;
+  top: $spacing-11;
+  left: 0;
+  right: 0;
+  z-index: 4;
+  display: grid;
+  border-radius: $radius-md;
+  border: 1px solid $color-border-strong;
+  background: $surface-float;
+  overflow: hidden;
+  @include elevation(4);
+}
+
+.adventureGrantPopRow {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: $spacing-3;
+  padding: $spacing-2 $spacing-3;
+  border-bottom: 1px solid $color-border;
+
+  &--hi {
+    background: $accent-overlay-hover;
+  }
+}
+
+.adventureGrantPopName {
+  display: grid;
+  min-width: 0;
+
+  b {
+    @include main-sm($color-text, $font-weight-semibold, 1.4);
+  }
+  span {
+    @include main-xs($color-text-muted, $font-weight-regular);
+  }
+}
+
+.adventureGrantPopFoot {
+  padding: $spacing-2 $spacing-3;
+  background: $surface;
+  @include main-xs($color-text-muted, $font-weight-regular);
+}
+
+.adventureGrantMono {
+  white-space: nowrap;
+  @include mono-xs($color-text-muted, $font-weight-regular, 1.3);
+}
+
+// ── Item matrix (desktop) ────────────────────────────────
+
+.adventureGrantMtx {
+  width: 100%;
+  border-collapse: collapse;
+
+  th,
+  td {
+    padding: $spacing-2 $spacing-2;
+    border-bottom: 1px solid $color-border;
+    vertical-align: middle;
+    font-weight: $font-weight-regular;
+  }
+  thead th {
+    text-align: center;
+    border-bottom-color: $color-border-strong;
+  }
+  thead th:first-child,
+  tbody th,
+  tfoot th {
+    text-align: left;
+  }
+  td {
+    text-align: center;
+  }
+  tfoot th,
+  tfoot td {
+    border-bottom: 0;
+    background: $surface;
+  }
+}
+
+.adventureGrantMtxWho {
+  display: grid;
+  justify-items: center;
+  gap: $spacing-1;
+  @include main-sm($color-text, $font-weight-semibold, 1.3);
+
+  small {
+    @include main-xs($color-text-muted, $font-weight-regular, 1.3);
+  }
+}
+
+.adventureGrantMtxItem {
+  display: flex;
+  align-items: center;
+  gap: $spacing-3;
+  min-width: 0;
+
+  > span:last-child {
+    display: grid;
+    min-width: 0;
+  }
+  b {
+    @include main-sm($color-text, $font-weight-semibold, 1.4);
+  }
+  span span {
+    @include main-xs($color-text-muted, $font-weight-regular);
+  }
+}
+
+.adventureGrantMtxActs {
+  display: grid;
+  justify-items: end;
+  gap: $spacing-1;
+  text-align: right;
+}
+
+.adventureGrantMtxGil th,
+.adventureGrantMtxGil td {
+  border-top: 1px solid $color-border-strong;
+}
+
+.adventureGrantMtx .adventureFrameNumInput {
+  width: 7.5rem;
+}
+
+// Quantity stepper of a cell.
+.adventureGrantQty {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid $color-border-control;
+  border-radius: $radius-sm;
+  overflow: hidden;
+  background: $color-input-bg;
+
+  button {
+    width: $spacing-7;
+    height: $spacing-8;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    @include mono-md($color-text, $font-weight-semibold, 1);
+    display: grid;
+    place-items: center;
+    text-align: center;
+    @include focus-ring;
+
+    &:hover:not(:disabled) {
+      background: $accent-overlay-hover;
+      color: $color-accent;
+    }
+    &:disabled {
+      color: $color-text-subtle;
+      cursor: not-allowed;
+    }
+  }
+  output {
+    min-width: $spacing-10;
+    border-inline: 1px solid $color-border-strong;
+    @include mono-sm($color-text, $font-weight-bold, 2rem);
+    text-align: center;
+  }
+
+  &--zero output {
+    color: $color-text-subtle;
+    font-weight: $font-weight-regular;
+  }
+}
+
+// ── Item blocks (narrow) ─────────────────────────────────
+
+.adventureGrantBlocks {
+  display: none;
+  gap: $spacing-3;
+}
+
+.adventureGrantBlock {
+  display: grid;
+  gap: $spacing-3;
+  padding: $spacing-3;
+  border-radius: $radius-lg;
+  border: 1px solid $color-border;
+  background: $surface;
+}
+
+.adventureGrantBlockHead {
+  display: flex;
+  align-items: center;
+  gap: $spacing-3;
+
+  div {
+    display: grid;
+    min-width: 0;
+  }
+  b {
+    @include main-md($color-text, $font-weight-semibold, 1.3);
+  }
+  span {
+    @include main-xs($color-text-muted, $font-weight-regular);
+  }
+}
+
+.adventureGrantBlockLine {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: $spacing-2 $spacing-3;
+}
+
+.adventureGrantBlockActs {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: $spacing-4;
+}
+
+.adventureGrantGilLabel {
+  @include main-sm($color-text, $font-weight-semibold);
+}
+
+// ── Side list of this entry (items) ──────────────────────
+
+.adventureGrantPkList {
+  display: grid;
+  gap: $spacing-3;
+}
+
+.adventureGrantPkLi {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: $spacing-3;
+
+  div {
+    display: grid;
+    min-width: 0;
+  }
+  b {
+    @include main-sm($color-text, $font-weight-semibold, 1.4);
+  }
+  div span {
+    @include main-xs($color-text-muted, $font-weight-regular);
+  }
+}
+
+// ── Folded list of the other entries ─────────────────────
+
+.adventureGrantMore {
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  background: $surface;
+
+  summary {
+    display: flex;
+    align-items: center;
+    gap: $spacing-3;
+    padding: $spacing-3;
+    cursor: pointer;
+    list-style: none;
+    @include main-sm($color-text, $font-weight-semibold, 1.3);
+    @include focus-ring;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+    &::before {
+      content: '';
+      width: $spacing-2;
+      height: $spacing-2;
+      border-right: 2px solid $color-accent;
+      border-bottom: 2px solid $color-accent;
+      transform: rotate(-45deg);
+      transition: transform 0.2s ease;
+    }
+  }
+  &[open] summary::before {
+    transform: rotate(45deg);
+  }
+  > ul {
+    margin: 0 $spacing-3 $spacing-2;
+  }
+}
+
+.adventureGrantMoreCount {
+  margin-left: auto;
+  @include main-xs($color-text-muted, $font-weight-regular, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .adventureGrantMore summary::before {
+    transition: none;
+  }
+}
+
+// ── Narrow ───────────────────────────────────────────────
+
+@container adventureFrame (max-width: #{$grant-blocks-max}) {
+  .adventureGrantTable {
+    display: none;
+  }
+  .adventureGrantBlocks {
+    display: grid;
+  }
+  .adventureGrantRow {
+    grid-template-columns: auto auto minmax(0, 1fr);
+  }
+  .adventureGrantRowValue {
+    grid-column: 1 / -1;
+    justify-items: start;
+    text-align: left;
+  }
+  .adventureGrantSeg {
+    grid-template-columns: 1fr;
+  }
+  .adventureGrantReadOnly {
+    width: calc(100% - #{$spacing-6});
+  }
+}

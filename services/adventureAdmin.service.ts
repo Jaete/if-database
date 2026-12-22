@@ -4,6 +4,7 @@ import Adventure from '../db/adventures/adventures';
 import PlayerModel from '../db/players/players';
 import User from '../db/users/users';
 import type {
+  AdventureLootStatus,
   AdventureStatus,
   AdventureXpStatus,
   IAdventure,
@@ -22,6 +23,7 @@ import {
   sanitizeAdventureTitle,
   type IAdventureListInput,
 } from '../lib/adventure';
+import { payoutState } from '../lib/adventureFormat';
 import { ROLES, canManageAdventures, canNarrate } from '../lib/roles';
 import { getAuthorizedSession } from './auth.service';
 import {
@@ -37,15 +39,20 @@ import {
   ensureIndexes,
   findDoc,
   isDuplicateKey,
+  lineStatus,
   listCandidates,
   readTopicTitle,
   reopenAdventure,
   removeParticipant,
   requireAdventure,
-  retryFailedXp,
+  retryFailedPayouts,
+  toLedgerView,
   toPublic,
+  toRoundsView,
   type IAdventureActor,
+  type IAdventureRoundView,
   type ICandidate,
+  type ILedgerEntryView,
   type IFinishSummary,
   type IPublicSheet,
   type ISheetDoc,
@@ -123,6 +130,10 @@ export interface IAdventureAdminParticipant {
   xpStatus?: AdventureXpStatus;
   xpError?: string;
   xpPendingSince?: string;
+  lootStatus?: AdventureLootStatus;
+  lootError?: string;
+  gilAwarded?: number;
+  itemsAwarded?: { itemId: string; name: string; qty: number }[];
 }
 
 /** A log entry, with the sheet's name resolved when it concerns a participant. */
@@ -154,8 +165,14 @@ export interface IAdventureAdminView {
   deleteBlocker: string | null;
   /** Finished, with no XP in flight: the admin may reopen it. */
   canReopen: boolean;
+  /** Any payout (XP or items/gil) still in flight. */
   hasPendingXp: boolean;
+  /** Any payout (XP or items/gil) that failed and needs a retry. */
   hasFailedXp: boolean;
+  /** Ledger entries made during the adventure (read only here). */
+  ledger: ILedgerEntryView[];
+  /** Every finish, with origins and errors (oldest first). */
+  rounds: IAdventureRoundView[];
   /** Audit trail, newest first (last ADVENTURE_LOG_LIMIT entries). */
   logs: IAdventureAdminLog[];
 }
@@ -280,7 +297,7 @@ export async function fetchPage(
       .lean<IAdventure[]>();
   }
   const ranked = await Adventure.find(query.filter)
-    .select('status createdAt participants.xpStatus')
+    .select('status createdAt participants.xpStatus participants.lootStatus')
     .sort({ createdAt: -1, _id: -1 })
     .limit(cap)
     .lean<IAdventure[]>();
@@ -331,8 +348,18 @@ export async function listAdventures(
       fetchPage(query),
       Adventure.countDocuments({ status: 'active' }),
       Adventure.countDocuments({ status: 'finished' }),
-      Adventure.countDocuments({ 'participants.xpStatus': 'pending' }),
-      Adventure.countDocuments({ 'participants.xpStatus': 'failed' }),
+      Adventure.countDocuments({
+        $or: [
+          { 'participants.xpStatus': 'pending' },
+          { 'participants.lootStatus': 'pending' },
+        ],
+      }),
+      Adventure.countDocuments({
+        $or: [
+          { 'participants.xpStatus': 'failed' },
+          { 'participants.lootStatus': 'failed' },
+        ],
+      }),
     ]);
 
   // One sheet query for the whole page (first three of each adventure).
@@ -350,8 +377,10 @@ export async function listAdventures(
     : new Map<string, ISheetDoc>();
 
   const items = docs.map((a): IAdventureSummary => {
+    // A participant's state covers both payouts (XP and items/gil): the worst
+    // one wins, so a failed loot shows even when the XP went through.
     const count = (s: AdventureXpStatus) =>
-      a.participants.filter((p) => p.xpStatus === s).length;
+      a.participants.filter((p) => payoutState(p) === s).length;
     const portraits = a.participants.slice(0, 3).flatMap((p) => {
       const sheet = sheets.get(String(p.playerId));
       if (!sheet) return [];
@@ -450,6 +479,18 @@ async function toAdminView(adv: IAdventure): Promise<IAdventureAdminView> {
       ...(p.xpStatus ? { xpStatus: p.xpStatus } : {}),
       ...(p.xpError ? { xpError: p.xpError } : {}),
       ...(p.xpPendingSince ? { xpPendingSince: iso(p.xpPendingSince) } : {}),
+      ...(p.lootStatus ? { lootStatus: p.lootStatus } : {}),
+      ...(p.lootError ? { lootError: p.lootError } : {}),
+      ...(p.gilAwarded !== undefined ? { gilAwarded: p.gilAwarded } : {}),
+      ...(p.itemsAwarded?.length
+        ? {
+            itemsAwarded: p.itemsAwarded.map((i) => ({
+              itemId: String(i.itemId),
+              name: i.name,
+              qty: i.qty,
+            })),
+          }
+        : {}),
     };
   });
 
@@ -458,7 +499,20 @@ async function toAdminView(adv: IAdventure): Promise<IAdventureAdminView> {
     adv.finishedByForumUserId !== undefined
       ? byId.get(adv.finishedByForumUserId)?.username
       : undefined;
-  const hasPendingXp = adv.participants.some((p) => p.xpStatus === 'pending');
+  const hasPendingXp = adv.participants.some(
+    (p) => p.xpStatus === 'pending' || p.lootStatus === 'pending'
+  );
+  const hasFailedXp = adv.participants.some(
+    (p) => p.xpStatus === 'failed' || p.lootStatus === 'failed'
+  );
+  // Reopening also waits for items/gil that are in flight or failed.
+  const payoutBlocks = adv.participants.some(
+    (p) =>
+      p.xpStatus === 'pending' ||
+      p.xpStatus === 'failed' ||
+      p.lootStatus === 'pending' ||
+      p.lootStatus === 'failed'
+  );
   const logs = await resolveLogs(adv.forumTopicId, sheets);
   return {
     forumTopicId: adv.forumTopicId,
@@ -484,9 +538,11 @@ async function toAdminView(adv: IAdventure): Promise<IAdventureAdminView> {
       : {}),
     participants,
     deleteBlocker: deleteBlocker(adv),
-    canReopen: adv.status === 'finished' && !hasPendingXp,
+    canReopen: adv.status === 'finished' && !payoutBlocks,
     hasPendingXp,
-    hasFailedXp: adv.participants.some((p) => p.xpStatus === 'failed'),
+    hasFailedXp,
+    ledger: toLedgerView(adv.ledger, sheets),
+    rounds: toRoundsView(adv.rounds),
     logs,
   };
 }
@@ -814,6 +870,7 @@ export async function deleteAdventureAdmin(
   const deleted = await Adventure.findOneAndDelete({
     _id: adv._id,
     'participants.xpStatus': { $ne: 'pending' },
+    'participants.lootStatus': { $ne: 'pending' },
     // Without a typed confirmation the match must still be empty and active.
     ...(nothingToLose ? { status: 'active', participants: { $size: 0 } } : {}),
   }).lean<IAdventure>();
@@ -899,14 +956,21 @@ export async function retryXpAdmin(
 ): Promise<IRetryXpAdminResult> {
   requireWriter(actor);
   await connectDB();
-  const summary = await retryFailedXp(topicId, actor);
+  const summary = await retryFailedPayouts(topicId, actor);
   const adv = await requireAdventure(topicId);
   // Parallel resends: only the one that paid has lines; the rest log nothing.
   if (summary.lines.length > 0) {
     await log('retryXp', adv, actor, {
       changes: summary.lines.map((l) => ({
         field: `xp:${l.playerId}`,
-        after: { status: l.status, xp: l.xp },
+        after: {
+          status: lineStatus(l),
+          xp: l.xp,
+          ...(l.gil ? { gil: l.gil } : {}),
+          ...(l.items
+            ? { items: l.items.map((i) => ({ name: i.name, qty: i.qty })) }
+            : {}),
+        },
       })),
     });
   }
@@ -918,7 +982,7 @@ export async function retryXpAdmin(
 
 /**
  * Resend of the undelivered XP from the [aventura] embed. Same payment code
- * as the admin's (`retryFailedXp`, which also checks that the caller is the
+ * as the admin's (`retryFailedPayouts`, which also checks that the caller is the
  * adventure's narrator or an admin, and keeps it idempotent); this only adds
  * the audit entry, marked as coming through the embed.
  */
@@ -927,14 +991,21 @@ export async function retryXpEmbed(
   actor: IAdventureActor | null
 ): Promise<IFinishSummary> {
   await connectDB();
-  const summary = await retryFailedXp(topicId, actor);
+  const summary = await retryFailedPayouts(topicId, actor);
   const adv = await requireAdventure(topicId);
   if (summary.lines.length > 0) {
     await log('retryXp', adv, actor as IAdventureActor, {
       via: 'embed',
       changes: summary.lines.map((l) => ({
         field: `xp:${l.playerId}`,
-        after: { status: l.status, xp: l.xp },
+        after: {
+          status: lineStatus(l),
+          xp: l.xp,
+          ...(l.gil ? { gil: l.gil } : {}),
+          ...(l.items
+            ? { items: l.items.map((i) => ({ name: i.name, qty: i.qty })) }
+            : {}),
+        },
       })),
     });
   }

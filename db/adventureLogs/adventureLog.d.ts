@@ -8,7 +8,11 @@ export type AdventureLogAction =
   | 'reopen'
   | 'addParticipant'
   | 'removeParticipant'
-  | 'retryXp';
+  | 'retryXp'
+  | 'ledgerAdd'
+  | 'ledgerEdit'
+  | 'ledgerDelete'
+  | 'finish';
 
 /** Por onde a ação entrou: o app ou o quadro [aventura] no fórum. */
 export type AdventureLogVia = 'app' | 'embed';

@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import FinishMessageHandles from './handles';
+import '@/styles/components/finishMessage.scss';
 
 interface IProps {
   title: string;
@@ -10,16 +11,16 @@ interface IProps {
   children?: ReactNode;
 }
 
-/** Centered message of the finish screen: no permission, not started, error. */
+/** Centered message of the adventure screens: no permission, not started, error. */
 const FinishMessage = ({ title, text, children }: IProps) => {
   const handles = useCssHandles(FinishMessageHandles);
   return (
-    <div className={handles.adventureFinishMsg}>
-      <span className={handles.adventureFinishMsgOrnament} aria-hidden="true">
+    <div className={handles.finishMessage}>
+      <span className={handles.finishMessageOrnament} aria-hidden="true">
         ◆
       </span>
-      <h2 className={handles.adventureFinishMsgTitle}>{title}</h2>
-      <p className={handles.adventureFinishMsgText}>{text}</p>
+      <h2 className={handles.finishMessageTitle}>{title}</h2>
+      <p className={handles.finishMessageText}>{text}</p>
       {children}
     </div>
   );

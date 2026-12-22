@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { forumCorsOptions, forumCorsResponse } from '@/lib/cors';
-import { getAdventureView, parseTopicId } from '@/services/adventure.service';
+import { getAdventureStatus, parseTopicId } from '@/services/adventure.service';
 
 // Public, cookie-less status for the forum's [finalizar-aventura] button.
 // CORS is restricted to FORUM_ORIGIN (same helper as app/api/auth/forum/*).
@@ -29,18 +29,10 @@ export async function GET(
   }
   try {
     await connectDB();
-    const adv = await getAdventureView(topicId);
-    if (!adv) return forumCorsResponse({ exists: false }, origin, 200, METHODS);
-    return forumCorsResponse(
-      {
-        exists: true,
-        status: adv.status,
-        ...(adv.finishedAt ? { finishedAt: adv.finishedAt } : {}),
-      },
-      origin,
-      200,
-      METHODS
-    );
+    const status = await getAdventureStatus(topicId);
+    if (!status)
+      return forumCorsResponse({ exists: false }, origin, 200, METHODS);
+    return forumCorsResponse(status, origin, 200, METHODS);
   } catch (error) {
     console.error('Adventure status error:', error);
     return forumCorsResponse({ error: 'Erro interno' }, origin, 500, METHODS);

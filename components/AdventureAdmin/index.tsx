@@ -252,11 +252,11 @@ const AdventureAdmin = ({
                   type="button"
                   className={handles.adventureAdminFlag}
                   aria-pressed={filters.xp === 'pending'}
-                  title="Mostrar só as aventuras com XP a caminho"
+                  title="Mostrar só as aventuras com entrega a caminho"
                   onClick={() => admin.toggleXp('pending')}
                 >
                   <ClockIcon />
-                  {counts.xpPending} com XP a caminho
+                  {counts.xpPending} com entrega a caminho
                 </button>
               </>
             )}
@@ -269,11 +269,11 @@ const AdventureAdmin = ({
                   type="button"
                   className={`${handles.adventureAdminFlag} ${applyModifiers(handles.adventureAdminFlag, 'error')}`}
                   aria-pressed={filters.xp === 'failed'}
-                  title="Mostrar só as aventuras com XP não entregue"
+                  title="Mostrar só as aventuras com entrega não concluída"
                   onClick={() => admin.toggleXp('failed')}
                 >
                   <AlertIcon />
-                  {counts.xpFailed} com XP não entregue
+                  {counts.xpFailed} com entrega não concluída
                 </button>
               </>
             )}

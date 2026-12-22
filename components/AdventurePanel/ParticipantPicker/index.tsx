@@ -4,10 +4,12 @@ import { useMemo, useState } from 'react';
 import type {
   IAdventureParticipantView,
   ICandidate,
+  ILedgerEntryView,
 } from '@/services/adventure.service';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import { MAX_BULK_ADD, topicLabel } from '@/lib/adventureFormat';
 import AdventurePortrait from '../../AdventurePortrait';
+import AdventureHeldEntries from '../../AdventureHeldEntries';
 import ItemSearch from '../../ItemSearch';
 import { AlertIcon, CheckIcon, CloseIcon, PlusIcon } from '../../Icons';
 import ParticipantPickerHandles from './handles';
@@ -32,6 +34,12 @@ interface IProps {
   onCancelRemove: () => void;
   onRemove: (playerId: string) => void;
   onReloadCandidates: () => void;
+  /** Removal refused: the open entries that hold this character. */
+  held: { playerId: string; entries: ILedgerEntryView[] } | null;
+  topicId: number;
+  forumOrigin?: string;
+  onDeleteEntry: (entry: ILedgerEntryView) => Promise<string | null>;
+  onDismissHeld: () => void;
 }
 
 const matches = (c: ICandidate, q: string) =>
@@ -61,6 +69,11 @@ const ParticipantPicker = ({
   onCancelRemove,
   onRemove,
   onReloadCandidates,
+  held,
+  topicId,
+  forumOrigin,
+  onDeleteEntry,
+  onDismissHeld,
 }: IProps) => {
   const handles = useCssHandles(ParticipantPickerHandles);
   const btn = (...mods: string[]) =>
@@ -95,6 +108,23 @@ const ParticipantPicker = ({
     );
 
   const confirming = participants.find((p) => p.player._id === confirmId);
+
+  const heldBox = (p: IAdventureParticipantView) =>
+    held && (
+      <AdventureHeldEntries
+        name={p.player.name}
+        playerId={p.player._id}
+        entries={held.entries}
+        topicId={topicId}
+        forumOrigin={forumOrigin}
+        canEdit
+        onDelete={onDeleteEntry}
+        onKeep={onDismissHeld}
+      />
+    );
+  const heldPerson = held
+    ? participants.find((p) => p.player._id === held.playerId)
+    : undefined;
 
   const confirmBox = (p: IAdventureParticipantView, asRow: boolean) => {
     const busy = removingId === p.player._id;
@@ -259,6 +289,10 @@ const ParticipantPicker = ({
                   >
                     {confirmBox(p, true)}
                   </li>
+                ) : heldPerson && p.player._id === heldPerson.player._id ? (
+                  <li key={p.player._id} className={handles.adventureRosterRow}>
+                    {heldBox(p)}
+                  </li>
                 ) : (
                   <li key={p.player._id} className={handles.adventureRosterRow}>
                     <AdventurePortrait
@@ -314,6 +348,13 @@ const ParticipantPicker = ({
                 </li>
               ))}
             </ul>
+            {heldPerson && !confirming && (
+              <div
+                className={`${handles.adventureRosterRow} ${handles.adventureChipConfirm}`}
+              >
+                {heldBox(heldPerson)}
+              </div>
+            )}
             {confirming && (
               <div
                 className={`${handles.adventureRosterRow} ${applyModifiers(handles.adventureRosterRow, 'confirm')} ${handles.adventureChipConfirm}`}

@@ -5,7 +5,7 @@ import {
   type IAdventureAdminView,
 } from '@/lib/adventureAdminClient';
 import { useCssHandles } from '@/hooks/useCssHandles';
-import { xpStateLabel } from '@/lib/adventureFormat';
+import { payoutState } from '@/lib/adventureFormat';
 import { ClockIcon } from '../../Icons';
 import AdventureAdminDetailHandles from '../handles';
 import { describeAdventureLog } from './describe';
@@ -21,7 +21,7 @@ const ActivityLog = ({ view }: IProps) => {
   const page = useCssHandles(AdventureAdminDetailHandles);
   const finished = view.status === 'finished';
   const pending = view.participants.filter(
-    (p) => p.xpStatus === 'pending'
+    (p) => payoutState(p) === 'pending'
   ).length;
 
   return (
@@ -45,7 +45,7 @@ const ActivityLog = ({ view }: IProps) => {
                 <span className={handles.detailLogFlag}>
                   <ClockIcon />
                   {pending} {pending === 1 ? 'participante' : 'participantes'}{' '}
-                  com {xpStateLabel('pending')}
+                  com entrega a caminho
                 </span>
               </>
             )}

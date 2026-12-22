@@ -1,8 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { IAdventureView, ICandidate } from '@/services/adventure.service';
+import type {
+  IAdventureView,
+  ICandidate,
+  ILedgerEntryView,
+} from '@/services/adventure.service';
 import { addSequentially, bulkAddMessage } from '@/lib/adventureFormat';
+import { jsonBody } from '@/lib/adventureApi';
 import { EMBED_MSG_SOURCE, useEmbedIdentity } from '@/hooks/useEmbedIdentity';
 
 type Phase = 'loading' | 'ready' | 'error';
@@ -109,6 +114,11 @@ export function useAdventurePanel({
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [removeError, setRemoveError] = useState('');
+  // The server refused a removal because open entries hold the character.
+  const [heldRaw, setHeldRaw] = useState<{
+    playerId: string;
+    entryIds: string[];
+  } | null>(null);
   const [retrying, setRetrying] = useState(false);
   const [retryError, setRetryError] = useState('');
 
@@ -273,6 +283,7 @@ export function useAdventurePanel({
   const askRemove = useCallback((playerId: string) => {
     setConfirmId(playerId);
     setRemoveError('');
+    setHeldRaw(null);
   }, []);
 
   const cancelRemove = useCallback(() => {
@@ -295,6 +306,18 @@ export function useAdventurePanel({
         setConfirmId(null);
         return;
       }
+      const entryIds = (res.data as { entryIds?: unknown } | null)?.entryIds;
+      if (
+        res.status === 409 &&
+        Array.isArray(entryIds) &&
+        entryIds.every((id) => typeof id === 'string')
+      ) {
+        // Refused: show which open entries hold her, with the way out.
+        setConfirmId(null);
+        setHeldRaw({ playerId, entryIds: entryIds as string[] });
+        void load();
+        return;
+      }
       if (res.status === 409) {
         setConfirmId(null);
         void load();
@@ -305,6 +328,39 @@ export function useAdventurePanel({
     },
     [base, load, loadCandidates, mark]
   );
+
+  /** Deletes an open entry; resolves to an error message, or null on success. */
+  const removeEntry = useCallback(
+    async (entry: ILedgerEntryView) => {
+      const res = await call<{ deleted: boolean }>(
+        `${base}/ledger/${entry.id}`,
+        jsonBody('DELETE', { rev: entry.rev })
+      );
+      if (res.ok) {
+        setAdventure((prev) =>
+          prev
+            ? { ...prev, ledger: prev.ledger.filter((e) => e.id !== entry.id) }
+            : prev
+        );
+        return null;
+      }
+      if (res.status === 409) void load();
+      return res.error;
+    },
+    [base, load]
+  );
+
+  // Entries that still hold the refused character (gone ones drop out).
+  const held = heldRaw
+    ? {
+        playerId: heldRaw.playerId,
+        entries: (adventure?.ledger ?? []).filter(
+          (e) =>
+            e.status === 'open' &&
+            e.recipients.some((r) => r.playerId === heldRaw.playerId)
+        ),
+      }
+    : null;
 
   // Resends the group's undelivered XP (narrator of this adventure or admin;
   // the server decides). The answer carries the fresh adventure.
@@ -367,6 +423,9 @@ export function useAdventurePanel({
     askRemove,
     cancelRemove,
     remove,
+    held: held && held.entries.length > 0 ? held : null,
+    dismissHeld: () => setHeldRaw(null),
+    removeEntry,
     retrying,
     retryError,
     retryXp,

@@ -91,6 +91,11 @@ export const useAdventureAdminDetail = ({
   const [modal, setModal] = useState<'reopen' | 'delete' | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
+  // Removal refused: open ledger entries hold the character.
+  const [heldRaw, setHeldRaw] = useState<{
+    playerId: string;
+    entryIds: string[];
+  } | null>(null);
   // Bumped after every attempt, so the open picker asks the server again.
   const [candidatesVersion, setCandidatesVersion] = useState(0);
 
@@ -279,10 +284,23 @@ export const useAdventureAdminDetail = ({
   };
 
   const remove = async (playerId: string, name: string) => {
+    setHeldRaw(null);
     const ok = await run(
       'remove:' + playerId,
       () => removeAdventureParticipant(topicId, playerId),
-      { success: `${name} saiu do grupo.` }
+      {
+        success: `${name} saiu do grupo.`,
+        onError: (error) => {
+          const ids =
+            error instanceof AdventureApiError
+              ? (error.data as { entryIds?: unknown }).entryIds
+              : undefined;
+          if (Array.isArray(ids) && ids.every((i) => typeof i === 'string')) {
+            setRemoving(null);
+            setHeldRaw({ playerId, entryIds: ids as string[] });
+          } else setNotice({ tone: 'error', text: messageOf(error) });
+        },
+      }
     );
     if (ok) setRemoving(null);
   };
@@ -371,6 +389,17 @@ export const useAdventureAdminDetail = ({
       closePicker: () => setPickerOpen(false),
       candidatesVersion,
       removing,
+      held: heldRaw
+        ? {
+            playerId: heldRaw.playerId,
+            entries: (view?.ledger ?? []).filter(
+              (e) =>
+                e.status === 'open' &&
+                e.recipients.some((r) => r.playerId === heldRaw.playerId)
+            ),
+          }
+        : null,
+      dismissHeld: () => setHeldRaw(null),
       askRemove: setRemoving,
       addMany,
       remove,

@@ -1,0 +1,37 @@
+@use '../../styles/globals' as *;
+
+// "Cannot leave the group": the open entries that hold a character.
+
+.adventureHeld {
+  display: grid;
+  gap: $spacing-3;
+  padding: $spacing-4;
+  border-radius: $radius-md;
+  border: 1px solid $error-border;
+  background: $error-bg;
+}
+
+.adventureHeldTitle {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-2;
+  margin: 0;
+  @include main-md($color-error, $font-weight-bold, 1.35);
+
+  svg {
+    flex: none;
+    width: $spacing-5;
+    height: $spacing-5;
+  }
+}
+
+.adventureHeldText {
+  margin: 0;
+  @include main-sm($color-text, $font-weight-regular, 1.45);
+}
+
+.adventureHeldActs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2;
+}

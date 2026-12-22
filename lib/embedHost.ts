@@ -18,3 +18,20 @@ export function postToHost(
     window.parent.postMessage({ source: 'ifdb-embed', ...message }, origin);
   }
 }
+
+/**
+ * Asks the forum to open one of the adventure screens (`/embed/aventura/...`)
+ * in its modal: they never open inside the post's iframe, where the session
+ * cookie does not exist for a screen of their own. With no parent frame (the
+ * embed opened directly) it navigates the current window instead.
+ */
+export function openAdventureScreen(
+  forumOrigin: string | undefined,
+  path: string
+) {
+  if (window.parent === window) {
+    window.location.assign(path);
+    return;
+  }
+  postToHost(forumOrigin, { type: 'embed:open-aventura', path });
+}

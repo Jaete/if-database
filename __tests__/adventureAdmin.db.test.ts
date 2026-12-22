@@ -215,6 +215,7 @@ async function main() {
       xpStatus?: 'granted' | 'failed' | 'pending';
       xpAwarded?: number;
       xpPendingSince?: Date;
+      lootStatus?: 'granted' | 'failed' | 'pending';
     }
     /** Writes an adventure straight to the database (controlled dates/xp). */
     const direct = async (o: {
@@ -859,11 +860,21 @@ async function main() {
       );
       assert.equal(
         wide.counts.xpPending,
-        await Adventure.countDocuments({ 'participants.xpStatus': 'pending' })
+        await Adventure.countDocuments({
+          $or: [
+            { 'participants.xpStatus': 'pending' },
+            { 'participants.lootStatus': 'pending' },
+          ],
+        })
       );
       assert.equal(
         wide.counts.xpFailed,
-        await Adventure.countDocuments({ 'participants.xpStatus': 'failed' })
+        await Adventure.countDocuments({
+          $or: [
+            { 'participants.xpStatus': 'failed' },
+            { 'participants.lootStatus': 'failed' },
+          ],
+        })
       );
       assert.ok(wide.counts.xpPending >= 1 && wide.counts.xpFailed >= 1);
       assert.ok(wide.total >= 5);
@@ -1209,6 +1220,7 @@ async function main() {
       await svc.addParticipantAdmin(T(43), a, admin);
       await svc.addParticipantAdmin(T(43), b, admin);
       const summary = await base.finishAdventure(T(43), admin, {
+        ledgerSeal: '',
         xpAll: 120,
         overrides: { [b]: 45 },
       });
@@ -1440,7 +1452,7 @@ async function main() {
         for (const p of pids) await svc.addParticipantAdmin(topic, p, admin);
 
         const [fin, del] = await Promise.allSettled([
-          base.finishAdventure(topic, admin, { xpAll: 10 }),
+          base.finishAdventure(topic, admin, { ledgerSeal: '', xpAll: 10 }),
           new Promise((r) => setTimeout(r, delay)).then(() =>
             svc.deleteAdventureAdmin(topic, topic, admin)
           ),
@@ -1620,7 +1632,7 @@ async function main() {
       await mkAdv(T(71), IDS.n1, 'Fim');
       const p = await sheet();
       await svc.addParticipantAdmin(T(71), p, admin);
-      await base.finishAdventure(T(71), admin, { xpAll: 1 });
+      await base.finishAdventure(T(71), admin, { ledgerSeal: '', xpAll: 1 });
       await reject(
         async () => svc.addParticipantAdmin(T(71), await sheet(), admin),
         409,
@@ -1687,7 +1699,7 @@ async function main() {
       const p = await sheet();
       await svc.addParticipantAdmin(T(73), p, admin);
       await reject(() => svc.reopenAdventureAdmin(T(73), admin), 409, 'active');
-      await base.finishAdventure(T(73), admin, { xpAll: 15 });
+      await base.finishAdventure(T(73), admin, { ledgerSeal: '', xpAll: 15 });
       assert.equal(await xpOf(p), 15);
 
       // A sheet that went on to another active adventure.
@@ -1744,7 +1756,7 @@ async function main() {
     await test('finished view: finishedBy and canReopen', async () => {
       await mkAdv(T(75), IDS.n1, 'Quem');
       await svc.addParticipantAdmin(T(75), await sheet(), admin);
-      await base.finishAdventure(T(75), admin, { xpAll: 1 });
+      await base.finishAdventure(T(75), admin, { ledgerSeal: '', xpAll: 1 });
       const view = await svc.getAdventureAdmin(T(75), admin);
       assert.equal(view.finishedBy?.forumUserId, IDS.admin);
       assert.equal(view.finishedBy?.username, 'zz-advadm-admin');
@@ -1761,7 +1773,10 @@ async function main() {
       await svc.addParticipantAdmin(T(76), gone, admin);
       const goneDoc = await Player.findById(gone).lean();
       await Player.deleteOne({ _id: gone });
-      const summary = await base.finishAdventure(T(76), admin, { xpAll: 50 });
+      const summary = await base.finishAdventure(T(76), admin, {
+        ledgerSeal: '',
+        xpAll: 50,
+      });
       assert.equal(summary.failed, 1);
       assert.equal(
         (await svc.getAdventureAdmin(T(76), admin)).hasFailedXp,
@@ -1809,7 +1824,12 @@ async function main() {
       const goneDoc = await Player.findById(gone).lean();
       await Player.deleteOne({ _id: gone });
       assert.equal(
-        (await base.finishAdventure(T(77), admin, { xpAll: 40 })).failed,
+        (
+          await base.finishAdventure(T(77), admin, {
+            ledgerSeal: '',
+            xpAll: 40,
+          })
+        ).failed,
         1
       );
       await Player.create(goneDoc!);
@@ -1872,7 +1892,7 @@ async function main() {
       await mkAdv(T(310), IDS.n1, 'Sem pendencias');
       const p = await sheet();
       await svc.addParticipantAdmin(T(310), p, admin);
-      await base.finishAdventure(T(310), admin, { xpAll: 5 });
+      await base.finishAdventure(T(310), admin, { ledgerSeal: '', xpAll: 5 });
       const before = (await logsOf(T(310), 'retryXp')).length;
       const adminRes = await svc.retryXpAdmin(T(310), admin);
       assert.equal(adminRes.summary.lines.length, 0);
@@ -1957,16 +1977,31 @@ async function main() {
       await mk(T(112), 'finished', 'pending', 3);
       await mk(T(113), 'finished', 'failed', 2);
       await mk(T(114), 'active', undefined, 6);
+      // XP delivered but the items failed: it must rank (and count) as failed.
+      await direct({
+        topic: T(115),
+        status: 'finished',
+        createdAt: new Date('2026-03-01T12:00:00Z'),
+        participants: [
+          {
+            playerId: p,
+            xpStatus: 'granted',
+            xpAwarded: 5,
+            lootStatus: 'failed',
+          },
+        ],
+      });
       const mine = (items: { forumTopicId: number }[]) =>
         items
           .map((i) => i.forumTopicId)
-          .filter((t) => t >= T(110) && t <= T(114));
+          .filter((t) => t >= T(110) && t <= T(115));
       const ranked = await svc.listAdventures(
         { sort: 'attention', limit: 100 },
         admin
       );
       assert.deepEqual(mine(ranked.items), [
         T(113),
+        T(115),
         T(112),
         T(114),
         T(111),
@@ -1976,12 +2011,14 @@ async function main() {
         { xp: 'any', sort: 'attention', limit: 100 },
         admin
       );
-      assert.deepEqual(mine(any.items), [T(113), T(112)]);
+      assert.deepEqual(mine(any.items), [T(113), T(115), T(112)]);
+      const lootRow = any.items.find((i) => i.forumTopicId === T(115));
+      assert.deepEqual(lootRow?.xp, { granted: 0, failed: 1, pending: 0 });
       const failedOnly = await svc.listAdventures(
         { xp: 'failed', limit: 100 },
         admin
       );
-      assert.deepEqual(mine(failedOnly.items), [T(113)]);
+      assert.deepEqual(mine(failedOnly.items), [T(113), T(115)]);
       // Paging follows the same order (page of 1 over the ranked list).
       const total = ranked.total;
       const last = await svc.listAdventures(
@@ -2003,14 +2040,15 @@ async function main() {
       await svc.addParticipantAdmin(topic, p, admin);
       await svc.addParticipantAdmin(topic, q, admin);
       await svc.removeParticipantAdmin(topic, q, admin);
-      await base.finishAdventure(topic, admin, { xpAll: 7 });
+      await base.finishAdventure(topic, admin, { ledgerSeal: '', xpAll: 7 });
       await svc.retryXpAdmin(topic, admin);
       await svc.reopenAdventureAdmin(topic, admin);
       await svc.deleteAdventureAdmin(topic, topic, admin);
 
       const logs = await listAdventureLogs(topic);
       const count = (a: string) => logs.filter((l) => l.action === a).length;
-      assert.equal(logs.length, 7);
+      assert.equal(logs.length, 8);
+      assert.equal(count('finish'), 1);
       assert.equal(count('create'), 1);
       assert.equal(count('update'), 1);
       assert.equal(count('addParticipant'), 2);
@@ -2021,7 +2059,7 @@ async function main() {
       assert.ok(
         logs.every(
           (l) =>
-            l.via === 'app' &&
+            l.via === (l.action === 'finish' ? 'embed' : 'app') &&
             l.byUsername === admin.username &&
             l.byForumUserId === admin.forumUserId
         )

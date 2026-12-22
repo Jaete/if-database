@@ -15,6 +15,7 @@ const KIND_LABEL: Record<string, string> = {
   submit: 'envio',
   approve: 'aprovação',
   return: 'devolução',
+  loot: 'itens',
 };
 
 const when = (iso: string) =>
@@ -80,7 +81,9 @@ const XpLog = () => {
               }`}
             >
               {amount === undefined
-                ? '—'
+                ? e.gil
+                  ? `+${e.gil} gil`
+                  : '—'
                 : `${amount < 0 ? '−' : '+'}${formatXp(Math.abs(amount))}`}
             </span>
             <span className={handles.sheetXpLogWhy}>{e.reason}</span>

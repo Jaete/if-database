@@ -27,6 +27,7 @@ const VIA: Record<string, string> = {
   'edit-level': 'edição de nível selado',
   'pending-pick': 'escolha pendente',
   xp: 'experiência',
+  'adventure-loot': 'saque da aventura',
   'legacy-items-convert': 'conversão de itens das fichas antigas',
 };
 

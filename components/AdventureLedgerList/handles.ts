@@ -1,0 +1,25 @@
+const AdventureLedgerListHandles = [
+  'adventureLedger',
+  'adventureLedgerEntry',
+  'adventureLedgerBody',
+  'adventureLedgerTop',
+  'adventureLedgerKind',
+  'adventureLedgerAmt',
+  'adventureLedgerSeal',
+  'adventureLedgerLine',
+  'adventureLedgerWho',
+  'adventureLedgerSub',
+  'adventureLedgerSubName',
+  'adventureLedgerGiven',
+  'adventureLedgerWhy',
+  'adventureLedgerMeta',
+  'adventureLedgerEdited',
+  'adventureLedgerActs',
+  'adventureLedgerLink',
+  'adventureLedgerConfirm',
+  'adventureLedgerConfirmBtns',
+  'adventureLedgerEmpty',
+  'adventureLedgerError',
+] as const;
+
+export default AdventureLedgerListHandles;

@@ -7,8 +7,9 @@ import {
   forumTopicUrl,
   formatAdventureDate,
   topicLabel,
+  lootStateLabel,
+  payoutState,
   xpAmountLabel,
-  xpStateLabel,
 } from '@/lib/adventureFormat';
 import AdventurePortrait from '../AdventurePortrait';
 import AdventureProfileListHandles from './handles';
@@ -53,10 +54,12 @@ const AdventureProfileList = ({ adventures, forumOrigin }: IProps) => {
     const gained = a.myCharacters.reduce((n, c) => n + (c.xpAwarded ?? 0), 0);
     // XP not delivered yet is said in words, never left out: the amount
     // stays the same, only its state changes.
-    const undelivered = a.myCharacters.filter(
-      (c) => c.xpStatus === 'pending' || c.xpStatus === 'failed'
-    );
-    const worst = undelivered.some((c) => c.xpStatus === 'failed')
+    // Items and gil count too: a sheet is undelivered while any part is.
+    const undelivered = a.myCharacters.filter((c) => {
+      const state = payoutState(c);
+      return state === 'pending' || state === 'failed';
+    });
+    const worst = undelivered.some((c) => payoutState(c) === 'failed')
       ? 'failed'
       : 'pending';
     const planned = undelivered.reduce((n, c) => n + (c.xpPlanned ?? 0), 0);
@@ -70,7 +73,7 @@ const AdventureProfileList = ({ adventures, forumOrigin }: IProps) => {
       finished &&
         !a.asNarrator &&
         undelivered.length > 0 &&
-        (planned > 0 ? xpAmountLabel(planned, worst) : xpStateLabel(worst)),
+        (planned > 0 ? xpAmountLabel(planned, worst) : lootStateLabel(worst)),
     ].filter(Boolean);
     return (
       <li key={a.forumTopicId} className={handles.adventureProfileRow}>

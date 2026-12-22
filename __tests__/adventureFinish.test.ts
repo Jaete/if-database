@@ -3,15 +3,23 @@ import { parseOverrides, validXp } from '../lib/adventure';
 import {
   GROUP_XP_MAX,
   buildFinishBody,
+  buildFullFinishBody,
+  GROUP_GIL_MAX,
   finishReason,
   parseXpInput,
   receiptRange,
+  receiptSources,
   receiptValue,
   rangeText,
   targetValue,
   type IReceiptLine,
   type IReceiptTarget,
 } from '../lib/adventureFinish';
+import {
+  GIL_GRANT_MAX,
+  parseBonus,
+  parseGilOverrides,
+} from '../lib/adventureLedger';
 import { XP_GRANT_MAX } from '../services/levelUp.service';
 
 let passed = 0;
@@ -100,6 +108,132 @@ test('body is accepted by the server-side validators', () => {
 test('reason mirrors the server text', () => {
   assert.equal(finishReason(10, 'A Torre'), 'Aventura: A Torre');
   assert.equal(finishReason(10, null), 'Aventura: tópico #10');
+});
+
+test('the client gil cap equals the server cap', () => {
+  assert.equal(GROUP_GIL_MAX, GIL_GRANT_MAX);
+});
+
+test('full body: receipt, bonus, gil and seal, accepted by the parsers', () => {
+  const body = buildFullFinishBody({
+    lines: [mission],
+    targets: party,
+    adjust: {},
+    bonus: {
+      [id(1)]: { xp: 50, reason: '  Boa interpretação ' },
+      [id(2)]: { xp: 0, reason: '' },
+    },
+    gilAll: 200,
+    gilOverrides: { [id(3)]: 0 },
+    ledgerSeal: 'abc:1',
+    receiptLabel: ' Missão ',
+  });
+  assert.deepEqual(body, {
+    xpAll: 1000,
+    xpSources: [{ label: 'Missão rank B', value: 1000 }],
+    bonus: { [id(1)]: { xp: 50, reason: 'Boa interpretação' } },
+    gilAll: 200,
+    gilOverrides: { [id(3)]: 0 },
+    ledgerSeal: 'abc:1',
+    receiptLabel: 'Missão',
+  });
+  assert.ok(parseBonus(body!.bonus).ok);
+  assert.ok(parseGilOverrides(body!.gilOverrides).ok);
+  // Without the new fields it is the old body plus the seal.
+  assert.deepEqual(
+    buildFullFinishBody({
+      lines: [mission],
+      targets: party,
+      adjust: {},
+      ledgerSeal: '',
+    }),
+    {
+      xpAll: 1000,
+      xpSources: [{ label: 'Missão rank B', value: 1000 }],
+      ledgerSeal: '',
+    }
+  );
+});
+
+test('full body: null for a bonus without reason or a bad gil', () => {
+  const base = { lines: [mission], targets: party, adjust: {}, ledgerSeal: '' };
+  assert.equal(
+    buildFullFinishBody({
+      ...base,
+      bonus: { [id(1)]: { xp: 5, reason: ' ' } },
+    }),
+    null
+  );
+  assert.equal(buildFullFinishBody({ ...base, gilAll: -1 }), null);
+  assert.equal(buildFullFinishBody({ ...base, gilAll: 1.5 }), null);
+  assert.equal(
+    buildFullFinishBody({
+      ...base,
+      gilOverrides: { [id(1)]: GROUP_GIL_MAX + 1 },
+    }),
+    null
+  );
+  assert.equal(
+    buildFullFinishBody({
+      ...base,
+      bonus: { [id(1)]: { xp: 5, reason: 'x'.repeat(121) } },
+    }),
+    null
+  );
+});
+
+test('sources: each receipt line travels as a named source summing to xpAll', () => {
+  const lines = [mission, creatures];
+  // Kael and Sera are level 5 (1000 + 600), Tib is level 7 (1000 + 400).
+  const body = buildFullFinishBody({
+    lines,
+    targets: party,
+    adjust: {},
+    ledgerSeal: '',
+  });
+  assert.equal(body?.xpAll, 1600);
+  assert.deepEqual(body?.xpSources, [
+    { label: 'Missão rank B', value: 1000 },
+    { label: '2 criaturas nv 7', value: 600 },
+  ]);
+  assert.equal(
+    body!.xpSources!.reduce((n, s) => n + s.value, 0),
+    body!.xpAll
+  );
+  // No lines: no sources (the body stays as before).
+  assert.equal(
+    buildFullFinishBody({
+      lines: [],
+      targets: party,
+      adjust: {},
+      ledgerSeal: '',
+    })?.xpSources,
+    undefined
+  );
+  // Everybody adjusted: nobody to price the lines against.
+  assert.equal(
+    receiptSources(
+      lines,
+      party,
+      { [id(1)]: '5', [id(2)]: '5', [id(3)]: '5' },
+      5
+    ),
+    undefined
+  );
+  // More than 10 lines fall back to the single receipt.
+  const many = Array.from({ length: 11 }, (_, i) => ({
+    line: `L${i}`,
+    value: 10,
+  }));
+  assert.equal(receiptSources(many, party, {}, 110), undefined);
+  // Long labels are cut to the server limit.
+  const long = receiptSources(
+    [{ line: 'x'.repeat(90), value: 5 }],
+    party,
+    {},
+    5
+  );
+  assert.equal(long?.[0].label.length, 60);
 });
 
 console.log(`${passed} passed`);

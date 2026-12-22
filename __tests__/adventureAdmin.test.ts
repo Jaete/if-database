@@ -70,6 +70,25 @@ test('sanitizeAdventureTitle', () => {
   assert.equal(sanitizeAdventureTitle('[Aventura] A Torre'), 'A Torre');
 });
 
+const PAYOUT_FAILED = {
+  $or: [
+    { 'participants.xpStatus': 'failed' },
+    { 'participants.lootStatus': 'failed' },
+  ],
+};
+const PAYOUT_PENDING = {
+  $or: [
+    { 'participants.xpStatus': 'pending' },
+    { 'participants.lootStatus': 'pending' },
+  ],
+};
+const PAYOUT_ANY = {
+  $or: [
+    { 'participants.xpStatus': { $in: ['failed', 'pending'] } },
+    { 'participants.lootStatus': { $in: ['failed', 'pending'] } },
+  ],
+};
+
 test('deleteBlocker', () => {
   const old = new Date(Date.now() - STALE_PENDING_MS - 60_000);
   const fresh = new Date();
@@ -91,7 +110,7 @@ test('deleteBlocker', () => {
     deleteBlocker({
       participants: [{ xpStatus: 'pending', xpPendingSince: old }],
     }) ?? '',
-    /Reenviar XP/
+    /Reenviar entregas/
   );
   assert.match(
     deleteBlocker({
@@ -102,6 +121,46 @@ test('deleteBlocker', () => {
     }) ?? '',
     /em andamento/
   );
+});
+
+test('deleteBlocker and attention rank also read the loot status', () => {
+  const old = new Date(Date.now() - STALE_PENDING_MS - 60_000);
+  assert.equal(
+    deleteBlocker({
+      participants: [{ xpStatus: 'granted', lootStatus: 'failed' }],
+    }),
+    null
+  );
+  assert.match(
+    deleteBlocker({
+      participants: [
+        {
+          xpStatus: 'granted',
+          lootStatus: 'pending',
+          lootPendingSince: new Date(),
+        },
+      ],
+    }) ?? '',
+    /em andamento/
+  );
+  assert.match(
+    deleteBlocker({
+      participants: [
+        { xpStatus: 'granted', lootStatus: 'pending', lootPendingSince: old },
+      ],
+    }) ?? '',
+    /Reenviar entregas/
+  );
+  const adv = (status: string, loot: string) => ({
+    status,
+    participants: [{ xpStatus: 'granted', lootStatus: loot }],
+  });
+  assert.equal(adventureAttentionRank(adv('finished', 'failed')), 0);
+  assert.equal(adventureAttentionRank(adv('finished', 'pending')), 1);
+  assert.equal(adventureAttentionRank(adv('finished', 'granted')), 3);
+  assert.deepEqual(buildAdventureListQuery({ xp: 'failed' }).filter, {
+    $and: [PAYOUT_FAILED],
+  });
 });
 
 test('buildAdventureListQuery defaults', () => {
@@ -149,16 +208,16 @@ test('buildAdventureListQuery status, narrator, xp', () => {
   });
   assert.deepEqual(f({ narrator: { $gt: 0 } }), {});
   assert.deepEqual(f({ xp: 'failed' }), {
-    $and: [{ 'participants.xpStatus': 'failed' }],
+    $and: [PAYOUT_FAILED],
   });
   assert.deepEqual(f({ xp: 'pending' }), {
-    $and: [{ 'participants.xpStatus': 'pending' }],
+    $and: [PAYOUT_PENDING],
   });
   assert.deepEqual(f({ xp: 'none' }), {
     $and: [{ participants: { $size: 0 } }],
   });
   assert.deepEqual(f({ status: 'active', xp: 'failed' }), {
-    $and: [{ status: 'active' }, { 'participants.xpStatus': 'failed' }],
+    $and: [{ status: 'active' }, PAYOUT_FAILED],
   });
 });
 
@@ -200,16 +259,16 @@ test('buildAdventureListQuery never throws on junk', () => {
 test('buildAdventureListQuery xp filter, including any', () => {
   const f = (input: object) => buildAdventureListQuery(input).filter;
   assert.deepEqual(f({ xp: 'any' }), {
-    $and: [{ 'participants.xpStatus': { $in: ['failed', 'pending'] } }],
+    $and: [PAYOUT_ANY],
   });
   assert.deepEqual(f({ xp: 'pending' }), {
-    $and: [{ 'participants.xpStatus': 'pending' }],
+    $and: [PAYOUT_PENDING],
   });
   for (const xp of ['granted', '$ne', '', 5, {}, ['failed']])
     assert.deepEqual(f({ xp }), {}, String(xp));
   // Combined with the situation filter.
   assert.deepEqual(f({ status: 'finished', xp: 'failed' }), {
-    $and: [{ status: 'finished' }, { 'participants.xpStatus': 'failed' }],
+    $and: [{ status: 'finished' }, PAYOUT_FAILED],
   });
 });
 
@@ -280,11 +339,11 @@ test('xp glossary: one vocabulary for the three states', () => {
   assert.equal(xpAmountLabel(0, 'granted'), 'sem XP');
   assert.equal(
     xpPlayerNotice('pending', '2026-03-02T15:00:00.000Z'),
-    'XP a caminho desde 02/03 — a staff já foi avisada'
+    'Entrega a caminho desde 02/03 — a staff já foi avisada'
   );
   assert.equal(
     xpPlayerNotice('failed'),
-    'XP não entregue — a staff já foi avisada'
+    'Entrega não concluída — a staff já foi avisada'
   );
   assert.ok(reopenBlockedReason(true).includes('reenvie antes de reabrir'));
   assert.ok(reopenBlockedReason(false).includes('Aguarde'));

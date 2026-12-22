@@ -15,7 +15,8 @@ export type PlayerEventKind =
   | 'create'
   | 'submit'
   | 'approve'
-  | 'return';
+  | 'return'
+  | 'loot';
 
 /**
  * O histórico da ficha: só inclusão. Uma correção é um lançamento novo
@@ -28,6 +29,10 @@ export interface IPlayerEvent {
   amount?: number;
   reason: string;
   lines?: IXpLine[];
+  /** Items delivered by an adventure loot event (kind 'loot'). */
+  items?: { itemId: Types.ObjectId; name: string; qty: number }[];
+  /** Gil delivered by an adventure loot event (kind 'loot'). */
+  gil?: number;
   /** Concessão que este lançamento estorna. */
   reversalOf?: Types.ObjectId;
   /** Nível a que o lançamento se refere (selo, reabertura, edição). */

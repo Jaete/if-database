@@ -1,0 +1,8 @@
+// Measures shared by the adventure frame and the screens built on it.
+@use '../globals' as *;
+
+// Below this container width the receipt stacks under the main column and the
+// footer sticks.
+$frame-stack-max: 56.1875rem; // 899px
+$frame-receipt-width: 20rem;
+$frame-bar-clear: $spacing-14; // room for the forum's X

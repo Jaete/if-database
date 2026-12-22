@@ -1,0 +1,28 @@
+const ItemEntryFormHandles = [
+  'adventureGrantFinder',
+  'adventureGrantFinderRow',
+  'adventureGrantSelect',
+  'adventureGrantTiers',
+  'adventureGrantTierBtn',
+  'adventureGrantPop',
+  'adventureGrantPopRow',
+  'adventureGrantPopName',
+  'adventureGrantPopFoot',
+  'adventureGrantMono',
+  'adventureGrantTable',
+  'adventureGrantMtx',
+  'adventureGrantMtxWho',
+  'adventureGrantMtxItem',
+  'adventureGrantMtxActs',
+  'adventureGrantMtxGil',
+  'adventureGrantBlocks',
+  'adventureGrantBlock',
+  'adventureGrantBlockHead',
+  'adventureGrantBlockLine',
+  'adventureGrantBlockActs',
+  'adventureGrantPkList',
+  'adventureGrantPkLi',
+  'adventureGrantGilLabel',
+] as const;
+
+export default ItemEntryFormHandles;

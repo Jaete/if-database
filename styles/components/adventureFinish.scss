@@ -1,93 +1,9 @@
 @use '../../styles/globals' as *;
+@use './adventureFrameBase' as *;
 
-// The adventure finish screen: a full page inside the forum's modal. The
-// forum's own close button sits at the top right, so the bar leaves that
-// corner free. The sources, receipt lines, free value and XP bar come from
-// xpReceipt.scss (shared with the sheet's "Conceder XP").
-
-// Below this width the receipt stacks under the group and the footer sticks.
-$finish-stack-max: 56.1875rem; // 899px
-$finish-receipt-width: 20rem;
-$finish-bar-clear: $spacing-14; // room for the forum's X
-
-.adventureFinish {
-  container: adventureFinish / inline-size;
-  height: 100vh;
-  height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  position: relative;
-  background: $color-bg;
-  color: $color-text;
-}
-
-.adventureFinishBar {
-  display: flex;
-  align-items: center;
-  gap: $spacing-3;
-  min-height: $spacing-14;
-  padding: $spacing-2 $finish-bar-clear $spacing-2 $spacing-5;
-  background: $surface-elevated;
-  border-bottom: 1px solid with-alpha($color-accent-line, 0.4);
-  @include elevation(1);
-}
-
-.adventureFinishBarFor {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-
-  b {
-    @include cinzel-sm($color-text, $font-weight-semibold, 1.3, 0.04em);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  span {
-    @include main-xs($color-text-muted, $font-weight-regular);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-}
-
-.adventureFinishBarEsc {
-  white-space: nowrap;
-  @include main-xs($color-text-muted, $font-weight-regular);
-}
-
-.adventureFinishBody {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) $finish-receipt-width;
-}
-
-.adventureFinishMain {
-  display: grid;
-  gap: $spacing-6;
-  align-content: start;
-  min-width: 0;
-  padding: $spacing-5 $spacing-6 $spacing-8;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: $color-border-strong transparent;
-
-  section {
-    display: grid;
-    gap: $spacing-4;
-    align-content: start;
-  }
-  h2 {
-    @include cinzel-2xl($color-accent, $font-weight-bold, 1.2, 0.03em);
-  }
-  h2 small {
-    display: inline;
-    margin-left: $spacing-2;
-    @include main-sm($color-text-muted, $font-weight-regular, 1.3);
-    letter-spacing: 0;
-  }
-}
+// The finish screen: what is its own on top of the shared frame
+// (adventureFrame.scss): who receives, the by-character ledger view, the
+// receipt's key/value list and the result table.
 
 .adventureFinishLead {
   max-width: 62ch;
@@ -160,33 +76,164 @@ $finish-bar-clear: $spacing-14; // room for the forum's X
   }
 }
 
-// The typed value, with a fixed "XP" suffix inside the field.
-.adventureFinishNum {
-  position: relative;
-  display: inline-block;
+// Lines under a character's name: items, gil, bonus.
+.adventureFinishSubLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-1 $spacing-3;
+}
 
-  &::after {
-    content: 'XP';
-    position: absolute;
-    top: 50%;
-    right: $spacing-3;
-    translate: 0 -50%;
-    pointer-events: none;
-    @include mono-xs($color-text-muted, $font-weight-semibold, 1);
+.adventureFinishCap {
+  min-width: $spacing-10;
+  @include label-xs($color-text-muted, $font-weight-semibold);
+}
+
+.adventureFinishGiven {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-1 $spacing-3;
+  @include main-xs($color-text, $font-weight-regular, 1.4);
+
+  b {
+    @include mono-xs($color-accent, $font-weight-bold, 1.4);
   }
 }
 
-.adventureFinishNumInput {
-  width: 7.5rem;
-  padding: $spacing-1 $spacing-8 $spacing-1 $spacing-3;
-  border-radius: $radius-sm;
-  text-align: right;
-  @include field-input;
-  @include mono-sm($color-text, $font-weight-bold, 1.6);
+.adventureFinishMono {
+  @include mono-sm($color-text, $font-weight-bold, 1.4);
+}
 
-  .adventureFinishNum--bad & {
+.adventureFinishBonus {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-2 $spacing-3;
+}
+
+.adventureFinishBonusReason {
+  flex: 1;
+  min-width: 12rem;
+  padding: $spacing-1 $spacing-3;
+  border-radius: $radius-sm;
+  @include field-input;
+  @include main-sm($color-text, $font-weight-regular, 1.6);
+
+  &--bad {
     border-color: $color-error;
     box-shadow: 0 0 0 1px $color-error;
+  }
+}
+
+.adventureFinishGil {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-2 $spacing-4;
+}
+
+.adventureFinishXpSum {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 $spacing-3;
+  margin: 0;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+
+  > div {
+    display: flex;
+    gap: $spacing-1;
+  }
+
+  dd {
+    margin: 0;
+    @include mono-xs($color-text, $font-weight-semibold, 1.4);
+  }
+}
+
+// ── Ledger: by character, and the view switch ────────────
+
+.adventureFinishSeg {
+  display: inline-grid;
+  grid-template-columns: auto auto;
+  justify-self: start;
+  gap: $spacing-1;
+  padding: $spacing-1;
+  border-radius: $radius-md;
+  border: 1px solid $color-border-control;
+  background: $color-input-bg;
+}
+
+.adventureFinishSegBtn {
+  padding: $spacing-1 $spacing-3;
+  border: 0;
+  border-radius: $radius-sm;
+  background: none;
+  cursor: pointer;
+  @include main-xs($color-text-muted, $font-weight-semibold, 1.3);
+  @include focus-ring;
+
+  &[aria-pressed='true'] {
+    background: $color-accent-fill;
+    color: $color-text-on-accent;
+  }
+  &:hover:not([aria-pressed='true']) {
+    color: $color-text;
+  }
+}
+
+.adventureFinishByWho {
+  display: grid;
+}
+
+.adventureFinishByWhoRow {
+  display: grid;
+  grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr);
+  gap: $spacing-1 $spacing-4;
+  padding: $spacing-3 0;
+  border-bottom: 1px solid $color-border;
+
+  &:last-child {
+    border-bottom: 0;
+  }
+  &--empty {
+    opacity: 0.7;
+  }
+}
+
+.adventureFinishByWhoName {
+  @include main-md($color-text, $font-weight-medium, 1.3);
+}
+
+.adventureFinishByWhoLines {
+  display: grid;
+  gap: $spacing-1;
+}
+
+.adventureFinishByWhoLine {
+  @include main-sm($color-text-muted, $font-weight-regular, 1.4);
+
+  q {
+    margin-left: $spacing-2;
+    quotes: none;
+  }
+}
+
+.adventureFinishByWhoLead {
+  @include mono-sm($color-accent, $font-weight-bold, 1.4);
+}
+
+// Receipt: the small key/value list.
+.adventureFinishKv {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: $spacing-1 $spacing-3;
+  margin: 0;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.4);
+
+  dd {
+    margin: 0;
+    text-align: right;
+    @include mono-sm($color-text, $font-weight-bold, 1.4);
   }
 }
 
@@ -198,9 +245,10 @@ $finish-bar-clear: $spacing-14; // room for the forum's X
 
 .adventureFinishPreviewTop {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: $spacing-2;
+  gap: 0 $spacing-2;
 }
 
 .adventureFinishGain {
@@ -241,67 +289,6 @@ $finish-bar-clear: $spacing-14; // room for the forum's X
   }
 }
 
-// ── The receipt ──────────────────────────────────────────
-
-.adventureFinishReceipt {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  border-left: 1px solid $color-border-strong;
-  background: $surface;
-}
-
-.adventureFinishReceiptIn {
-  flex: 1;
-  display: grid;
-  gap: $spacing-3;
-  align-content: start;
-  padding: $spacing-4;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: $color-border-strong transparent;
-
-  h3 {
-    display: flex;
-    align-items: center;
-    gap: $spacing-3;
-    text-transform: uppercase;
-    @include cinzel-xs($color-text, $font-weight-semibold, 1.3, 0.12em);
-
-    &::after {
-      content: '';
-      flex: 1;
-      height: 1px;
-      background: $color-border-strong;
-    }
-  }
-}
-
-.adventureFinishTotal {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: $spacing-2;
-
-  > span {
-    @include label-xs($color-text-muted, $font-weight-semibold);
-  }
-  > div {
-    text-align: right;
-  }
-  b {
-    display: block;
-    white-space: nowrap;
-    @include mono-2xl($color-accent, $font-weight-bold, 1);
-    text-align: right;
-  }
-  small {
-    display: block;
-    margin-top: $spacing-1;
-    @include main-xs($color-text-muted, $font-weight-regular);
-  }
-}
-
 .adventureFinishReasonBox {
   display: grid;
   gap: $spacing-1;
@@ -320,82 +307,6 @@ $finish-bar-clear: $spacing-14; // room for the forum's X
   }
 }
 
-.adventureFinishSummary {
-  display: grid;
-  gap: $spacing-1;
-  padding: $spacing-3;
-  border-radius: $radius-md;
-  border: 1px solid $color-border-strong;
-  background: $surface-raised;
-  @include main-sm($color-text-muted, $font-weight-regular, 1.4);
-
-  b {
-    color: $color-text;
-    @include mono-sm($color-text, $font-weight-bold);
-  }
-  &--up {
-    color: $color-accent;
-    font-weight: $font-weight-semibold;
-  }
-}
-
-.adventureFinishFoot {
-  display: grid;
-  gap: $spacing-2;
-  padding: $spacing-3 $spacing-4 $spacing-4;
-  border-top: 1px solid $color-border-strong;
-  background: $surface-float;
-}
-
-.adventureFinishFootBtns {
-  display: flex;
-  gap: $spacing-2;
-
-  .luBtn {
-    flex: 1;
-  }
-  .luBtn--primary {
-    flex: 2;
-  }
-}
-
-.adventureFinishFootHint {
-  text-align: center;
-  @include main-xs($color-text-muted, $font-weight-regular);
-
-  &--error {
-    color: $color-error;
-  }
-}
-
-// ── Cards: confirmation, result, messages ────────────────
-
-.adventureFinishPage {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  overflow-y: auto;
-}
-
-.adventureFinishCard {
-  display: grid;
-  gap: $spacing-4;
-  align-content: start;
-  width: min(36rem, calc(100% - #{$spacing-8}));
-  height: fit-content;
-  margin: $spacing-7 auto;
-  padding: $spacing-5;
-  border-radius: $radius-lg;
-  border: 1px solid $color-border-strong;
-  background: $surface-elevated;
-  outline: none;
-  @include elevation(4);
-}
-
-.adventureFinishCardTitle {
-  @include cinzel-xl($color-accent, $font-weight-bold, 1.25, 0.03em);
-}
-
 .adventureFinishDetails {
   @include main-sm($color-text, $font-weight-regular);
 }
@@ -411,32 +322,6 @@ dl.adventureFinishDetails {
   }
   dd {
     margin: 0;
-  }
-}
-
-.adventureFinishActions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: $spacing-2;
-}
-
-.adventureFinishHero {
-  display: grid;
-  gap: $spacing-1;
-  justify-items: center;
-  text-align: center;
-
-  > span {
-    @include main-sm($color-accent-line, $font-weight-regular, 1);
-    letter-spacing: 0.6em;
-  }
-  h2 {
-    @include cinzel-xl($color-text, $font-weight-bold, 1.25, 0.03em);
-  }
-  p {
-    margin: 0;
-    @include main-sm($color-text-muted, $font-weight-regular);
   }
 }
 
@@ -461,198 +346,104 @@ dl.adventureFinishDetails {
   }
 }
 
-.adventureFinishMeta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: $spacing-2 $spacing-3;
-}
+.adventureFinishBanner--warn {
+  border-color: $warning-border;
+  background: $warning-bg;
 
-.adventureFinishSeal {
-  display: inline-flex;
-  align-items: center;
-  gap: $spacing-1;
-  padding: 0 $spacing-2 0 $spacing-1;
-  border-radius: $radius-sm;
-  background: $seal-read;
-  box-shadow: inset 0 0 0 1px $seal-edge;
-  @include label-xs($seal-ink, $font-weight-bold, 1.6);
-
-  svg {
-    width: $spacing-3;
-    height: $spacing-3;
+  svg,
+  b {
+    color: $color-warning;
   }
 }
 
-.adventureFinishNote {
-  margin: 0;
-  @include main-xs($color-text-muted, $font-weight-regular, 1.45);
-}
+// Result and confirmation table: one row per character.
+$outcome-cols: auto minmax(0, 1fr) 7.5rem minmax(0, 13rem);
 
-.adventureFinishError {
-  margin: 0;
-  @include main-sm($color-error, $font-weight-semibold);
-}
-
-// Result and confirmation rows.
 .adventureFinishOutcome {
-  display: flex;
-  align-items: center;
-  gap: $spacing-3;
-  padding: $spacing-2 0;
+  display: grid;
+  grid-template-columns: $outcome-cols;
+  gap: $spacing-1 $spacing-3;
+  align-items: start;
+  padding: $spacing-3 0;
   border-bottom: 1px solid $color-border;
 
   &:last-child {
     border-bottom: 0;
   }
+  &--gil {
+    grid-template-columns: $outcome-cols $spacing-16;
+  }
+}
+
+.adventureFinishOutcomeHead {
+  padding: 0 0 $spacing-2;
+  border-bottom: 1px solid $color-border-strong;
+
+  > span {
+    @include label-xs($color-text-muted, $font-weight-semibold);
+  }
 }
 
 .adventureFinishOutcomeText {
-  flex: 1;
-  min-width: 0;
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 .adventureFinishOutcomeName {
-  @include main-sm($color-text, $font-weight-regular, 1.4);
+  @include main-sm($color-text, $font-weight-medium, 1.4);
 }
 
 .adventureFinishOutcomeSub {
   @include main-xs($color-text-muted, $font-weight-regular, 1.4);
 }
 
-.adventureFinishOutcomeAmount {
-  text-align: right;
-  @include mono-sm($color-accent, $font-weight-bold, 1.4);
-  text-align: right;
+.adventureFinishOutcomeCell {
+  display: grid;
+  gap: $spacing-1;
+  justify-items: start;
+  min-width: 0;
+}
 
-  small {
-    display: block;
-    @include main-xs($color-accent, $font-weight-semibold, 1.3);
-    text-align: right;
+.adventureFinishOutcomeLine {
+  overflow-wrap: anywhere;
+  @include main-xs($color-text, $font-weight-regular, 1.4);
+
+  &--ok {
+    @include mono-sm($color-ok, $font-weight-bold, 1.4);
+  }
+  &--bad {
+    @include main-xs($color-error, $font-weight-semibold, 1.4);
+  }
+  &--note {
+    color: $color-text-muted;
   }
   &--zero {
     color: $color-text-subtle;
   }
 }
 
-.adventureFinishOutcome--fail .adventureFinishOutcomeAmount {
-  @include main-xs($color-error, $font-weight-semibold, 1.4);
-  text-align: right;
+// ── Narrow ───────────────────────────────────────────────
 
-  small {
-    color: $color-text-muted;
-    font-weight: $font-weight-regular;
-  }
-}
-
-// ── Messages and loading ─────────────────────────────────
-
-.adventureFinishMsg {
-  flex: 1;
-  display: grid;
-  gap: $spacing-3;
-  align-content: center;
-  justify-items: center;
-  max-width: 34rem;
-  margin: 0 auto;
-  padding: $spacing-8 $spacing-5;
-  text-align: center;
-}
-
-.adventureFinishMsgOrnament {
-  @include main-sm($color-accent-line, $font-weight-regular, 1);
-}
-
-.adventureFinishMsgTitle {
-  @include cinzel-xl($color-text, $font-weight-bold, 1.25, 0.03em);
-}
-
-.adventureFinishMsgText {
-  margin: 0;
-  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
-}
-
-@keyframes adventureFinishPulse {
-  from {
-    opacity: 0.45;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-.adventureFinishSkeleton {
-  height: $spacing-5;
-  border-radius: $radius-sm;
-  background: $color-border;
-  animation: adventureFinishPulse 1.4s ease-in-out infinite alternate;
-}
-
-.adventureFinishStatus {
-  display: flex;
-  align-items: center;
-  gap: $spacing-2;
-  margin: 0;
-  @include main-sm($color-text-muted, $font-weight-regular);
-}
-
-.adventureFinishSpin {
-  animation: spin 0.9s linear infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .adventureFinishSpin,
-  .adventureFinishSkeleton {
-    animation: none;
-  }
-}
-
-// ── Narrow: one column, footer fixed at the bottom ───────
-
-@container adventureFinish (max-width: #{$finish-stack-max}) {
-  .adventureFinishBar {
-    padding: $spacing-2 $finish-bar-clear $spacing-2 $spacing-4;
-  }
-  .adventureFinishBarEsc {
-    display: none;
-  }
-  .adventureFinishBody {
-    display: flex;
-    flex-direction: column;
-    overflow-y: auto;
-  }
-  .adventureFinishMain {
-    overflow: visible;
-    padding: $spacing-4 $spacing-4 $spacing-5;
-  }
-  .adventureFinishReceipt {
-    border-left: 0;
-    border-top: 1px solid $color-border-strong;
-  }
-  .adventureFinishReceiptIn {
-    overflow: visible;
-  }
-  .adventureFinishFoot {
-    position: sticky;
-    bottom: 0;
-    z-index: 3;
-    @include elevation(3);
-  }
+@container adventureFrame (max-width: #{$frame-stack-max}) {
   .adventureFinishRow {
     grid-template-columns: auto minmax(0, 1fr);
   }
   .adventureFinishPreview {
     grid-column: 1 / -1;
   }
-  .adventureFinishMain h2 small {
-    display: block;
-    margin: $spacing-1 0 0;
+  .adventureFinishOutcome,
+  .adventureFinishOutcome--gil {
+    grid-template-columns: auto minmax(0, 1fr);
+
+    > :nth-child(n + 3) {
+      grid-column: 2;
+    }
   }
-  .adventureFinishCard {
-    width: calc(100% - #{$spacing-6});
-    margin: $spacing-3 auto;
-    padding: $spacing-4;
+  .adventureFinishOutcomeHead {
+    display: none;
+  }
+  .adventureFinishByWhoRow {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

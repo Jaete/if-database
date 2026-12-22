@@ -213,6 +213,9 @@ export interface IEventView {
   amount?: number;
   reason: string;
   lines?: IXpLine[];
+  /** Adventure loot (kind 'loot'). */
+  gil?: number;
+  items?: { itemId: string; name: string; qty: number }[];
   level?: number;
   earnedAfter?: number;
   byUsername: string;
@@ -253,6 +256,20 @@ export async function getHistory(
     amount: e.amount,
     reason: e.reason,
     lines: e.lines,
+    ...(e.kind === 'loot'
+      ? {
+          ...(e.gil !== undefined ? { gil: e.gil } : {}),
+          ...(e.items?.length
+            ? {
+                items: e.items.map((i) => ({
+                  itemId: String(i.itemId),
+                  name: i.name,
+                  qty: i.qty,
+                })),
+              }
+            : {}),
+        }
+      : {}),
     level: e.level,
     earnedAfter: e.earnedAfter,
     byUsername: e.byUsername,
@@ -296,7 +313,12 @@ export async function grantXp(
  */
 export async function grantAdventureXp(
   playerId: string,
-  input: { amount: number; reason: string; adventureId?: Types.ObjectId },
+  input: {
+    amount: number;
+    reason: string;
+    lines?: IXpLine[];
+    adventureId?: Types.ObjectId;
+  },
   narrator: { username: string; forumUserId: number; role?: string }
 ) {
   if (!(Number(input.amount) > 0)) {
@@ -307,6 +329,7 @@ export async function grantAdventureXp(
     {
       amount: input.amount,
       reason: input.reason,
+      ...(input.lines ? { lines: input.lines } : {}),
       ...(input.adventureId ? { adventureId: input.adventureId } : {}),
     },
     {

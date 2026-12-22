@@ -5,6 +5,7 @@ import {
   formatAdventureDate,
   type IAdventureAdminView,
 } from '@/lib/adventureAdminClient';
+import { payoutState } from '@/lib/adventureFormat';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import { ExternalLinkIcon } from '../../Icons';
 import AdventureStatus from '../../AdventureStatus';
@@ -22,11 +23,12 @@ const plural = (n: number) => `${n} ${n === 1 ? 'personagem' : 'personagens'}`;
 const DetailHeader = ({ view }: IProps) => {
   const handles = useCssHandles(DetailHeaderHandles);
   const shared = useCssHandles(AdventureAdminHandles);
+  // XP, items and gil: a participant counts while any delivery is open.
   const pending = view.participants.filter(
-    (p) => p.xpStatus === 'pending'
+    (p) => payoutState(p) === 'pending'
   ).length;
   const failed = view.participants.filter(
-    (p) => p.xpStatus === 'failed'
+    (p) => payoutState(p) === 'failed'
   ).length;
 
   return (
