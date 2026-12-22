@@ -26,7 +26,10 @@ function cameFromForum(request: NextRequest): boolean {
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
   const path = safeReturnPath(searchParams.get('path'));
-  const fail = (reason: string) => redirectTo(`/?sso_error=${reason}`);
+  // The alerts page explains a failed confirmation itself; `path` is already
+  // sanitized, and nothing else of it is carried over.
+  const back = path.split(/[?#]/)[0] === '/avisos' ? '/avisos' : '/';
+  const fail = (reason: string) => redirectTo(`${back}?sso_error=${reason}`);
 
   try {
     if (!cameFromForum(request)) return fail('origem_invalida');

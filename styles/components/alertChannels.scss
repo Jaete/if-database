@@ -1,0 +1,272 @@
+@use '../../styles/globals' as *;
+
+// Discord and Obsidian cards of /avisos.
+
+.avChannel {
+  padding: $spacing-5;
+
+  & + & {
+    border-top: 1px solid $color-border;
+  }
+
+  > .inlineNotice {
+    margin-top: $spacing-4;
+  }
+
+  code {
+    padding: 0 $spacing-1;
+    background: $color-code;
+    border: 1px solid $color-border;
+    border-radius: $radius-sm;
+    @include mono-sm($color-text, $font-weight-regular);
+    overflow-wrap: anywhere;
+  }
+
+  @include mobile {
+    padding: $spacing-4;
+  }
+}
+
+.avChannelTop {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: $spacing-3 $spacing-5;
+  align-items: start;
+
+  @include mobile {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.avChannelName {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2 $spacing-3;
+  align-items: center;
+}
+
+.avChannelTitle {
+  @include cinzel-lg($color-text, $font-weight-bold, 1.3);
+  margin: 0;
+  @include focus-ring();
+}
+
+.avSeal {
+  display: inline-flex;
+  gap: $spacing-1;
+  align-items: center;
+  padding: 0 $spacing-2;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-sm;
+  @include main-xs($color-text-muted, $font-weight-semibold);
+  white-space: nowrap;
+
+  svg {
+    width: $spacing-3;
+    height: $spacing-3;
+  }
+
+  &--ok {
+    color: $color-ok;
+    background: $success-bg;
+    border-color: $success-border;
+  }
+
+  &--warn {
+    color: $color-warning;
+    background: $warning-bg;
+    border-color: $warning-border;
+  }
+
+  &--err {
+    color: $color-error;
+    background: $error-bg;
+    border-color: $error-border;
+  }
+}
+
+.avChannelInfo {
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+  max-width: 60ch;
+  margin: $spacing-1 0 0;
+  overflow-wrap: anywhere;
+
+  b {
+    color: $color-text;
+    font-weight: $font-weight-semibold;
+  }
+}
+
+.avLink {
+  color: $color-accent;
+  font-weight: $font-weight-semibold;
+  text-underline-offset: 3px;
+  @include focus-ring();
+}
+
+.avChannelActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2;
+  justify-content: flex-end;
+
+  @include mobile {
+    justify-content: stretch;
+
+    .avBtn {
+      flex: 1 1 auto;
+    }
+
+    .avBtn--wide {
+      flex-basis: 100%;
+    }
+  }
+}
+
+.avNote {
+  display: flex;
+  gap: $spacing-3;
+  align-items: flex-start;
+  margin-top: $spacing-4;
+  padding: $spacing-3 $spacing-4;
+  background: $surface-raised;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-md;
+
+  > svg {
+    flex: none;
+    width: $spacing-5;
+    height: $spacing-5;
+    color: $color-accent;
+  }
+
+  p {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    @include main-sm($color-text, $font-weight-regular, 1.5);
+  }
+}
+
+.avSteps {
+  display: grid;
+  gap: $spacing-5;
+  margin: $spacing-5 0 0;
+  padding: $spacing-5 0 0;
+  border-top: 1px solid $color-border;
+  list-style: none;
+  counter-reset: av-step;
+
+  > li {
+    display: grid;
+    grid-template-columns: $spacing-7 minmax(0, 1fr);
+    gap: 0 $spacing-3;
+    counter-increment: av-step;
+
+    &::before {
+      content: counter(av-step);
+      @include flex-center();
+      width: $spacing-7;
+      height: $spacing-7;
+      border: 1px solid $color-accent-line;
+      border-radius: $radius-full;
+      @include mono-sm($color-accent, $font-weight-bold, 1);
+    }
+  }
+
+  b {
+    display: block;
+    @include main-sm($color-text, $font-weight-semibold, 2);
+  }
+
+  p {
+    max-width: 62ch;
+    margin: 0 0 $spacing-1;
+    @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+  }
+
+  .avBtn {
+    margin: $spacing-2 $spacing-2 0 0;
+  }
+}
+
+.avCode {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-3 $spacing-5;
+  align-items: center;
+  margin-top: $spacing-3;
+  padding: $spacing-4;
+  background: $color-code;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-md;
+
+  .avBtn {
+    margin: 0;
+  }
+}
+
+.avCodeValue {
+  // Wraps at the hyphens: the code is wider than a narrow screen.
+  max-width: 100%;
+  @include mono-2xl($color-accent, $font-weight-bold, 1.2, 0.08em);
+  user-select: all;
+
+  @include mobile {
+    @include mono-xl($color-accent, $font-weight-bold, 1.3, 0.04em);
+  }
+}
+
+.avCode--expired .avCodeValue {
+  color: $color-text-subtle;
+  text-decoration: line-through;
+}
+
+.avCodeHint {
+  flex-basis: 100%;
+  @include main-sm($color-text-muted, $font-weight-regular);
+
+  b {
+    display: inline;
+    @include mono-sm($color-text, $font-weight-bold);
+  }
+}
+
+.avDevices {
+  margin: $spacing-4 0 0;
+  padding: 0;
+  border-top: 1px solid $color-border;
+  list-style: none;
+
+  li {
+    display: flex;
+    gap: $spacing-3;
+    align-items: center;
+    padding: $spacing-2 0;
+    border-bottom: 1px solid $color-border;
+  }
+}
+
+.avDeviceText {
+  flex: 1;
+  min-width: 0;
+
+  b {
+    display: block;
+    @include main-sm($color-text, $font-weight-semibold);
+    overflow-wrap: anywhere;
+  }
+
+  small {
+    @include main-xs($color-text-muted, $font-weight-regular);
+  }
+}
+
+.avDeviceFoot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2 $spacing-4;
+  align-items: center;
+  margin-top: $spacing-3;
+  @include main-sm($color-text-muted, $font-weight-regular);
+}

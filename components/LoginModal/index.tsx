@@ -1,6 +1,6 @@
 'use client';
 
-import { useCssHandles } from '@/hooks/useCssHandles';
+import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import { useLoginModal } from './useLoginModal';
 import AlertModal from '../AlertModal';
 import ConfirmModal from '../ConfirmModal';
@@ -10,6 +10,7 @@ import '@/styles/components/loginModal.scss';
 const LoginModal = () => {
   const handles = useCssHandles(LoginModalHandles);
   const {
+    fromAlerts,
     isLoading,
     mode,
     username,
@@ -39,11 +40,43 @@ const LoginModal = () => {
     );
   }
 
+  // Coming from the alerts page, the forum login is the one that works there.
+  const primary = fromAlerts
+    ? ` ${applyModifiers(handles.forumBtn, 'primary')}`
+    : '';
+  const forumButton = (
+    <button
+      className={`${handles.forumBtn}${primary}`}
+      type="button"
+      onClick={handleForumLogin}
+      disabled={submitting}
+    >
+      ENTRAR COM O FÓRUM
+    </button>
+  );
+  const divider = (
+    <div className={handles.divider}>
+      <span className={handles.dividerText}>ou</span>
+    </div>
+  );
+  const submitClass = `${handles.submitBtn}${
+    fromAlerts ? ` ${applyModifiers(handles.submitBtn, 'secondary')}` : ''
+  }`;
+
   return (
     <>
       <div className={handles.loginOverlay}>
         <div className={handles.card}>
           <h1 className={handles.title}>BESTIÁRIO DE TERRALÉM</h1>
+          {fromAlerts && (
+            <>
+              <p className={handles.why}>
+                Entre para escolher onde receber os avisos de aventura.
+              </p>
+              {forumButton}
+              {divider}
+            </>
+          )}
           {mode === 'login' ? (
             <form className={handles.form} onSubmit={handleLogin}>
               <div className={handles.inputGroup}>
@@ -57,7 +90,7 @@ const LoginModal = () => {
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="Digite seu usuário"
-                  autoFocus
+                  autoFocus={!fromAlerts}
                   disabled={submitting}
                 />
               </div>
@@ -77,7 +110,7 @@ const LoginModal = () => {
               </div>
               {error && <p className={handles.errorMsg}>{error}</p>}
               <button
-                className={handles.submitBtn}
+                className={submitClass}
                 type="submit"
                 disabled={submitting || !username || !password}
               >
@@ -97,7 +130,7 @@ const LoginModal = () => {
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="Mínimo de 3 caracteres"
-                  autoFocus
+                  autoFocus={!fromAlerts}
                   disabled={submitting}
                 />
               </div>
@@ -117,7 +150,7 @@ const LoginModal = () => {
               </div>
               {error && <p className={handles.errorMsg}>{error}</p>}
               <button
-                className={handles.submitBtn}
+                className={submitClass}
                 type="submit"
                 disabled={submitting || !username || !password}
               >
@@ -125,17 +158,12 @@ const LoginModal = () => {
               </button>
             </form>
           )}
-          <div className={handles.divider}>
-            <span className={handles.dividerText}>ou</span>
-          </div>
-          <button
-            className={handles.forumBtn}
-            type="button"
-            onClick={handleForumLogin}
-            disabled={submitting}
-          >
-            ENTRAR COM O FÓRUM
-          </button>
+          {!fromAlerts && (
+            <>
+              {divider}
+              {forumButton}
+            </>
+          )}
           <p className={handles.toggleText}>
             {mode === 'login' ? (
               <>

@@ -11,6 +11,15 @@ export type AdventureChangeKind = 'posts' | 'data';
 
 export type AdventureListener = (kind: AdventureChangeKind) => void;
 
+/**
+ * `topicId` null: "anything may have changed" (the stream (re)opened, or a
+ * change of unknown topic).
+ */
+export type AdventureAllListener = (
+  topicId: number | null,
+  kind: AdventureChangeKind
+) => void;
+
 export interface IChangeHandle {
   close(): void;
 }
@@ -52,6 +61,11 @@ export interface IAdventureEvents {
     topicIds: number[],
     listener: AdventureListener
   ): (() => void) | null;
+  /**
+   * Notified of every topic (debounced) and with `null` each time the stream
+   * (re)opens. Counts in the total limit.
+   */
+  subscribeAll(listener: AdventureAllListener): (() => void) | null;
   stats(): { total: number; topics: number; streamOpen: boolean };
   shutdown(): void;
 }
@@ -88,6 +102,8 @@ export function createAdventureEvents(
   const debounce = new Map<number, IPending>();
   const userEntries = new Map<number, Set<IUserEntry>>();
   const userDebounce = new Map<IUserEntry, IPending>();
+  const allListeners = new Set<AdventureAllListener>();
+  const allDebounce = new Map<number, IPending>();
   let total = 0;
   let handle: IChangeHandle | null = null;
   let opening = false;
@@ -121,6 +137,22 @@ export function createAdventureEvents(
     if (pending) call(entry.listener, pending.kind);
   };
 
+  const callAll = (topicId: number | null, kind: AdventureChangeKind) => {
+    for (const listener of [...allListeners]) {
+      try {
+        listener(topicId, kind);
+      } catch {
+        // A broken listener must not stop the others.
+      }
+    }
+  };
+
+  const fireAll = (topicId: number) => {
+    const pending = allDebounce.get(topicId);
+    allDebounce.delete(topicId);
+    if (pending) callAll(topicId, pending.kind);
+  };
+
   // Trailing debounce; a burst reports 'data' if any event in it was 'data'.
   const schedule = <K>(
     map: Map<K, IPending>,
@@ -140,6 +172,7 @@ export function createAdventureEvents(
 
   const notify = (topicId: number, kind: AdventureChangeKind) => {
     if (listeners.has(topicId)) schedule(debounce, topicId, kind, fire);
+    if (allListeners.size) schedule(allDebounce, topicId, kind, fireAll);
     for (const set of userEntries.values()) {
       for (const entry of set) {
         if (entry.topics.has(topicId))
@@ -149,7 +182,15 @@ export function createAdventureEvents(
   };
 
   const notifyAll = () => {
-    for (const topicId of listeners.keys()) notify(topicId, 'data');
+    for (const topicId of listeners.keys()) {
+      schedule(debounce, topicId, 'data', fire);
+      for (const set of userEntries.values()) {
+        for (const entry of set) {
+          if (entry.topics.has(topicId))
+            schedule(userDebounce, entry, 'data', fireUser);
+        }
+      }
+    }
     for (const set of userEntries.values()) {
       for (const entry of set) schedule(userDebounce, entry, 'data', fireUser);
     }
@@ -189,8 +230,10 @@ export function createAdventureEvents(
       .open({
         onChange: (topicId, kind) => {
           if (mine !== generation) return;
-          if (topicId === null) notifyAll();
-          else notify(topicId, kind);
+          if (topicId === null) {
+            notifyAll();
+            callAll(null, 'data');
+          } else notify(topicId, kind);
         },
         onEnd: (error) => {
           if (mine !== generation) return;
@@ -221,6 +264,7 @@ export function createAdventureEvents(
           needsResync = false;
           notifyAll();
         }
+        callAll(null, 'data');
       })
       .catch((error: unknown) => {
         opening = false;
@@ -296,6 +340,20 @@ export function createAdventureEvents(
       ensureOpen();
       return () => unsubscribeUser(userId, entry);
     },
+    subscribeAll(listener) {
+      if (total >= maxTotal || allListeners.has(listener)) return null;
+      allListeners.add(listener);
+      total += 1;
+      if (closeTimer) clearTimeout(closeTimer);
+      closeTimer = null;
+      if (handle) listener(null, 'data');
+      else ensureOpen();
+      return () => {
+        if (!allListeners.delete(listener)) return;
+        total -= 1;
+        maybeScheduleClose();
+      };
+    },
     stats() {
       return { total, topics: listeners.size, streamOpen: handle !== null };
     },
@@ -305,8 +363,11 @@ export function createAdventureEvents(
       closeTimer = reconnectTimer = null;
       for (const p of debounce.values()) clearTimeout(p.timer);
       for (const p of userDebounce.values()) clearTimeout(p.timer);
+      for (const p of allDebounce.values()) clearTimeout(p.timer);
       debounce.clear();
       userDebounce.clear();
+      allDebounce.clear();
+      allListeners.clear();
       listeners.clear();
       userEntries.clear();
       total = 0;

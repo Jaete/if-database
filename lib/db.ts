@@ -36,6 +36,11 @@ export async function connectDB() {
       .connect(getConnectionString())
       .then((mongoose) => {
         return mongoose;
+      })
+      .catch((error: unknown) => {
+        // A rejected promise must not be served to the next callers.
+        cached.promise = null;
+        throw error;
       });
   }
 

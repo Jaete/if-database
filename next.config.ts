@@ -4,6 +4,10 @@ import path from 'path';
 const nextConfig: NextConfig = {
   /* config options here */
   reactCompiler: true,
+  // Files read at runtime by the Obsidian plugin download.
+  outputFileTracingIncludes: {
+    '/api/alerts/obsidian/plugin': ['./obsidian-plugin/release/*'],
+  },
   // The portal editor moved under /cms; old bookmarks still land on it.
   async redirects() {
     return [

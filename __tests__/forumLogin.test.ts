@@ -209,6 +209,24 @@ async function main() {
     assert.equal(cookieOf(out, auth.COOKIE_NAME), undefined);
   });
 
+  await test('falha com destino /avisos volta para /avisos', async () => {
+    for (const [path, location] of [
+      ['/avisos?confirmada=1', '/avisos?sso_error=prova_falhou'],
+      ['/avisos-outro', '/?sso_error=prova_falhou'],
+      ['//evil.invalid/avisos', '/?sso_error=prova_falhou'],
+    ]) {
+      const res = await init.POST(
+        post('/api/auth/forum/verify-init', { forumUserId: 7 })
+      );
+      const { ticket } = await res.json();
+      profiles.set(7, { username: 'Vitima', field: 'outra coisa' });
+      const url = `/api/auth/forum/verify-callback?ticket=${ticket}&path=${encodeURIComponent(path)}`;
+      const out = await verifyCb.GET(fromForum(url));
+      assert.equal(out.headers.get('location'), location);
+      assert.equal(cookieOf(out, auth.COOKIE_NAME), undefined);
+    }
+  });
+
   await test('o mesmo nonce não abre uma segunda sessão', async () => {
     const { url, ticket } = await prove(7, 'Dono');
     const replay = await verifyCb.GET(fromForum(url));

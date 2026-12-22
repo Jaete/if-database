@@ -1,0 +1,48 @@
+@use '../../styles/globals' as *;
+
+// Per-adventure silencing list of /avisos.
+
+.avAdventures {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    gap: $spacing-4;
+    align-items: center;
+    padding: $spacing-3 $spacing-4;
+  }
+
+  li + li {
+    border-top: 1px solid $color-border;
+  }
+}
+
+.avAdventureText {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  a {
+    @include main-sm($color-text, $font-weight-semibold);
+    text-decoration-color: with-alpha($color-accent-line, 0.6);
+    text-underline-offset: 3px;
+    @include focus-ring();
+
+    &:hover {
+      color: $color-accent;
+    }
+  }
+
+  small {
+    display: block;
+    @include main-xs($color-text-muted, $font-weight-regular);
+  }
+}
+
+.avAdventureEmpty {
+  margin: 0;
+  padding: $spacing-5 $spacing-4;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+}

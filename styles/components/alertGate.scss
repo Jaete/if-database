@@ -1,0 +1,72 @@
+@use '../../styles/globals' as *;
+
+// Whole-page states of /avisos (over PageState) and the loading rows.
+
+.avGate {
+  .pageState {
+    max-width: 34rem;
+
+    p {
+      max-width: 50ch;
+      margin: 0 auto;
+      @include main-sm($color-text-muted, $font-weight-regular, 1.5, 0, center);
+    }
+  }
+
+  .pageStateActions {
+    width: 100%;
+  }
+}
+
+.avGateSteps {
+  display: grid;
+  gap: $spacing-3;
+  width: 100%;
+  margin: $spacing-1 0 $spacing-3;
+  padding: $spacing-4 0 0;
+  border-top: 1px solid $color-border;
+  list-style: none;
+  counter-reset: av-gate;
+  text-align: left;
+
+  li {
+    display: grid;
+    grid-template-columns: $spacing-7 minmax(0, 1fr);
+    gap: $spacing-3;
+    align-items: center;
+    counter-increment: av-gate;
+    @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+
+    &::before {
+      content: counter(av-gate);
+      @include flex-center();
+      width: $spacing-7;
+      height: $spacing-7;
+      border: 1px solid $color-accent-line;
+      border-radius: $radius-full;
+      @include mono-sm($color-accent, $font-weight-bold, 1);
+    }
+  }
+}
+
+.avSpinner {
+  width: $spacing-7;
+  height: $spacing-7;
+  border: 3px solid $color-border;
+  border-top-color: $color-accent;
+  border-radius: $radius-full;
+  animation: spin 0.8s linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation-duration: 3s;
+  }
+}
+
+.avSkeletonRow {
+  padding: $spacing-5;
+  overflow-wrap: anywhere;
+
+  & + & {
+    border-top: 1px solid $color-border;
+  }
+}

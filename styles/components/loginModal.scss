@@ -30,6 +30,12 @@
     text-align: center;
   }
 
+  .why {
+    @include main-sm($color-text-muted, $font-weight-regular);
+    margin: (-$spacing-4) 0 $spacing-5;
+    text-align: center;
+  }
+
   .form {
     width: 100%;
     @include flex-col-start();
@@ -162,5 +168,18 @@
     &:hover {
       color: $color-accent-hover;
     }
+  }
+
+  // Alerts variant: the forum button is the primary one.
+  .submitBtn.submitBtn--secondary {
+    @include btn-secondary;
+    @include main-xs($color-text, $font-weight-bold);
+    text-align: center;
+  }
+
+  .forumBtn.forumBtn--primary {
+    @include btn-primary;
+    @include main-xs($color-text-on-accent, $font-weight-bold);
+    text-align: center;
   }
 }

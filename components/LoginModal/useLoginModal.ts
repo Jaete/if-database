@@ -1,9 +1,10 @@
 'use client';
 
 import { useState, useEffect, type FormEvent } from 'react';
+import { usePathname } from 'next/navigation';
 import { useAuth } from '@/app/context/AuthContext';
 
-const SSO_ERRORS: Record<string, string> = {
+export const SSO_ERRORS: Record<string, string> = {
   nao_logado: 'Você não está logado no fórum. Entre no fórum e tente de novo.',
   ticket_invalido: 'O vínculo com o fórum expirou. Tente novamente.',
   conta_local: 'Esta conta usa senha própria. Entre com usuário e senha.',
@@ -21,6 +22,7 @@ function readSsoError(): string {
 
 export const useLoginModal = () => {
   const { login, loginWithForum, isLoading, forumLink } = useAuth();
+  const fromAlerts = usePathname() === '/avisos';
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -108,6 +110,7 @@ export const useLoginModal = () => {
   };
 
   return {
+    fromAlerts,
     isLoading,
     mode,
     username,

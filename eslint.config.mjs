@@ -13,6 +13,8 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     ".forum-frontend/**",
+    // Separate package with its own tsconfig.
+    "obsidian-plugin/**",
   ]),
 ]);
 

@@ -2,6 +2,7 @@ const LoginModalHandles = [
   'loginOverlay',
   'card',
   'title',
+  'why',
   'form',
   'inputGroup',
   'inputLabel',
