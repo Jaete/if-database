@@ -50,6 +50,8 @@ const forum = (
     const m = /^\/t376(?:p(\d+))?(?:-(.*))?$/.exec(u.pathname);
     if (!m) return new Response('nope', { status: 404 });
     const start = Number(m[1] ?? 0);
+    // Production answers 404 to the bare /t{id}; only a dash form redirects.
+    if (m[2] === undefined) return new Response('nope', { status: 404 });
     if (m[2] !== SLUG) {
       return new Response(null, {
         status: 301,
@@ -104,11 +106,26 @@ const read = (
     for (let i = 1; i < r.posts.length; i += 1) {
       assert.ok(r.posts[i].id > r.posts[i - 1].id);
     }
-    // 1: / (301) 2: /-slug 3: tail (301'd on its own request, then slug known)
-    assert.equal(f.paths[0], '/t376');
+    // 1: /t376- (301) 2: /-slug 3: tail (301'd on its own request, then slug known)
+    assert.equal(f.paths[0], '/t376-');
     assert.equal(f.paths[1], `/t376-${SLUG}`);
     assert.ok(f.paths[2].startsWith('/t376p'));
     assert.ok(f.paths[2].endsWith(`-${SLUG}`));
+  });
+
+  await test('stale stored slug: 301 to the real one, not gone', async () => {
+    const f = forum(names(60, [58]));
+    const r = await read(f, {
+      hint: { postCount: 55, pageSize: 25, slug: 'slug-velho' },
+    });
+    assert.ok(r.ok);
+    if (!r.ok) return;
+    assert.equal(r.slug, SLUG);
+    assert.deepEqual(f.paths.slice(0, 2), [
+      '/t376p40-slug-velho',
+      `/t376p40-${SLUG}`,
+    ]);
+    assert.ok(f.paths.length <= 6);
   });
 
   await test('request hardening: manual redirect, no credentials, UA', async () => {
@@ -130,7 +147,7 @@ const read = (
     const f = forum(names(7, [3]));
     const r = await read(f);
     assert.ok(r.ok && r.postCount === 7 && r.posts.length === 7);
-    assert.deepEqual(f.paths, ['/t376', `/t376-${SLUG}`]);
+    assert.deepEqual(f.paths, ['/t376-', `/t376-${SLUG}`]);
   });
 
   await test('with hint: starts near the end, one request', async () => {
@@ -323,7 +340,7 @@ const read = (
   await test('a hostile slug in the hint is ignored', async () => {
     const f = forum(names(5, [1]));
     await read(f, { hint: { postCount: 3, slug: '../../evil?x=1' } });
-    assert.ok(f.paths.every((p) => /^\/t376(p\d+)?(-[a-z0-9-]+)?$/.test(p)));
+    assert.ok(f.paths.every((p) => /^\/t376(p\d+)?(-[a-z0-9-]*)$/.test(p)));
   });
 
   await test('reduced real fixtures round trip through the reader', async () => {

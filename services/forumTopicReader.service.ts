@@ -8,7 +8,9 @@ import { MAX_BYTES, readLimited } from '../lib/serverSnapshotStore';
  *
  * The forum paginates by post offset: `/t376p50-slug` returns the 51st post
  * on (25 per page), any offset works, past the end it answers 200 with no
- * posts. A missing/wrong slug answers 301 to the right one. Ad rows (id 0)
+ * posts. A missing/wrong slug answers 301 to the right one, but the bare
+ * `/t{id}` answers 404 in production: without a known slug the reader asks
+ * for `/t{id}-` (empty placeholder slug) and follows that redirect. Ad rows (id 0)
  * are dropped by the parser and do not count as posts.
  */
 
@@ -101,7 +103,7 @@ export async function readTopicTail(args: {
       return m ? m[1] : undefined;
     };
     const pathFor = (start: number) =>
-      `${topicPath}${start > 0 ? `p${start}` : ''}${slug ? `-${slug}` : ''}`;
+      `${topicPath}${start > 0 ? `p${start}` : ''}-${slug ?? ''}`;
 
     // One HTTP call; follows at most one same-topic redirect.
     async function request(path: string): Promise<string> {
