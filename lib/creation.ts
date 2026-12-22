@@ -4,7 +4,7 @@
 // Sem banco, sem React.
 
 import { modifierOf, spellSaveDC, type AttributeKey } from './stats';
-import { sourcesIssue, type ISkillSource } from './skills';
+import { sourceKey, sourcesIssue, type ISkillSource } from './skills';
 import {
   normalizeFeaturePick,
   type IPlanFeaturePick,
@@ -17,6 +17,7 @@ import {
   effectiveSubrace,
   raceBonus,
   resolveBonus,
+  sexIssue,
   subraceIssue,
   type IRaceRulesInput,
 } from './raceRules';
@@ -359,10 +360,21 @@ export interface ICreationInput {
   race?: IRaceRulesInput;
   raceChoice?: {
     subrace?: string;
+    /** Linhagem da raça (draconatos). */
+    lineage?: string;
+    /** Evolução da staff: dispensa a sub-raça obrigatória. */
+    evolution?: string;
     parents?: string[];
     dominantParent?: string;
     hybridTraits?: unknown[];
   };
+  /** Sexo do personagem; só a disponibilidade por sexo (aviso) o lê. */
+  sex?: string;
+  /**
+   * Habilidades raciais que mandam escolher uma opção NA CRIAÇÃO e ainda não
+   * têm escolha (mensagens de `raceChoiceIssues` no passo 'opcoes').
+   */
+  pendingTraitOptions?: string[];
   /** O Mestiço pede origens, sangue forte e herança. */
   mixedNeeds?: { parents: number; hybrid: number };
   /** A raça dominante do Mestiço (Sangue Forte): dela vem o bônus de atributo. */
@@ -522,10 +534,25 @@ export function creationIssues(input: ICreationInput): IIssue[] {
         need('raca', 'Falta escolher a herança híbrida.');
       }
     } else {
-      const issue = subraceIssue(race, input.raceChoice?.subrace);
+      // Quem tem evolução (concedida pela staff) não precisa de sub-raça.
+      const issue = input.raceChoice?.evolution
+        ? null
+        : subraceIssue(race, input.raceChoice?.subrace);
       if (issue) need('raca', issue);
+      if (
+        (race.lineages?.length ?? 0) > 0 &&
+        !race.lineages?.some((l) => l.slug === input.raceChoice?.lineage)
+      ) {
+        need('raca', 'Falta escolher a linhagem dracônica.');
+      }
+    }
+    for (const message of input.pendingTraitOptions ?? []) {
+      need('raca', message);
     }
     const sub = effectiveSubrace(race, input.raceChoice?.subrace);
+    // Regra geral, não proibição: o narrador libera exceções (aviso apenas).
+    const sex = sexIssue(race, sub, input.sex);
+    if (sex) soft('raca', sex);
     const picks = checkRacialPicks(
       raceBonus(race, sub, input.dominantRace),
       input.racialPicks
@@ -621,6 +648,20 @@ export function creationIssues(input: ICreationInput): IIssue[] {
     }
     if (g.talents.length < t.talents) {
       need('nivel1', 'Falta escolher o talento racial.');
+    }
+    // O que passa do total (a raça trocou e a escolha ficou) não vale: a
+    // derivação a ignora, mas a dona precisa saber.
+    if (g.talents.length > t.talents) {
+      soft('nivel1', 'Talento racial que esta raça não concede.');
+    }
+    if (g.skills.length > t.skills) {
+      soft('pericias', 'Perícia racial que esta raça não concede.');
+    }
+    if (g.languages.filter((l) => l.trim()).length > t.languages) {
+      soft('pericias', 'Idioma racial que esta raça não concede.');
+    }
+    if (g.versatile.length > t.versatile) {
+      soft('pericias', 'Escolha versátil que esta raça não concede.');
     }
   }
 
@@ -718,22 +759,35 @@ const MAX_FREE_TEXT = 60;
  * (`complete` diz se cobre tudo). Talentos, que dependem do catálogo, o
  * servidor confere à parte.
  */
+/** O nome canônico da perícia (sem acento nem caixa na entrada). */
+const canonSkill = (name: string) =>
+  SKILL_NAMES.find((n) => fold(n) === fold(name)) ?? name;
+
 /**
  * As fontes de proficiência de cada perícia: as escolhas da classe e CADA
  * concessão da raça como fonte própria ("Versatilidade Adaptativa" e "Variedade
- * Genética" são fontes diferentes). A mesma perícia por duas fontes vira
- * especialização; repetir dentro da MESMA fonte é erro.
+ * Genética" são fontes diferentes). Repetir dentro da MESMA fonte é erro.
+ *
+ * Raça legada: a mesma perícia por duas fontes vira especialização.
+ * Raça 2.0 (`managed`): a proficiência repetida conta UMA vez (a primeira
+ * fonte), sem especialização nem troca. Só uma característica que a concede
+ * expressamente (`fixedSkill` com `expertise`) acrescenta a segunda aplicação:
+ * 'always' dá Especialização (Afinidade Mística); 'duplicate' dá se a perícia
+ * já vem de outra fonte independente (Sabedoria da Natureza).
  */
 export function skillSources(
   classSkills: readonly string[],
   entries: readonly IGrantEntry[],
-  picks: Pick<ICreationGrantPicks, 'skills' | 'versatile'>
+  picks: Pick<ICreationGrantPicks, 'skills' | 'versatile'>,
+  options: { managed?: boolean } = {}
 ): Map<string, ISkillSource[]> {
   const map = new Map<string, ISkillSource[]>();
   const add = (name: string, source: ISkillSource) =>
     map.set(name, [...(map.get(name) ?? []), source]);
   for (const name of classSkills) add(name, { source: 'class' });
 
+  const expertise: [string, ISkillSource][] = [];
+  const duplicate: [string, string, ISkillSource][] = [];
   let skillAt = 0;
   let versatileAt = 0;
   entries.forEach((entry, i) => {
@@ -742,7 +796,15 @@ export function skillSources(
       grant: `${kind}:${i}`,
       label: entry.label ?? 'raça',
     });
-    if (entry.kind === 'skills') {
+    if (entry.kind === 'fixedSkill' && entry.skill) {
+      const name = canonSkill(entry.skill);
+      const own = source('fixed');
+      add(name, own);
+      const extra: ISkillSource = { ...own, grant: `fixed:${i}:expertise` };
+      if (entry.expertise === 'always') expertise.push([name, extra]);
+      else if (entry.expertise === 'duplicate')
+        duplicate.push([name, sourceKey(own), extra]);
+    } else if (entry.kind === 'skills') {
       for (const name of picks.skills.slice(skillAt, skillAt + entry.n)) {
         add(name, source('skills'));
       }
@@ -759,6 +821,37 @@ export function skillSources(
       versatileAt += entry.n;
     }
   });
+
+  if (!options.managed) {
+    for (const [name, extra] of expertise) add(name, extra);
+    for (const [name, own, extra] of duplicate) {
+      if ((map.get(name) ?? []).some((x) => sourceKey(x) !== own)) {
+        add(name, extra);
+      }
+    }
+    return map;
+  }
+
+  // Raça 2.0: fontes diferentes colapsam na primeira (a repetição dentro da
+  // MESMA fonte fica para o `sourcesIssue` recusar).
+  const independent = new Map(
+    [...map].map(([name, sources]) => [
+      name,
+      new Set(sources.map(sourceKey)).size,
+    ])
+  );
+  for (const [name, sources] of map) {
+    const first = sourceKey(sources[0]);
+    map.set(
+      name,
+      sources.filter((x) => sourceKey(x) === first)
+    );
+  }
+  for (const [name, extra] of expertise) add(name, extra);
+  for (const [name, , extra] of duplicate) {
+    // Só com OUTRA fonte além da própria característica.
+    if ((independent.get(name) ?? 0) > 1) add(name, extra);
+  }
   return map;
 }
 
@@ -782,9 +875,15 @@ export function checkGrantPicks(
   picks: ICreationGrantPicks,
   classSkills: readonly string[],
   lockedLanguages: readonly string[] = [],
-  entries?: readonly IGrantEntry[]
-): { ok: boolean; complete: boolean; message?: string } {
-  const bad = (message: string) => ({ ok: false, complete: false, message });
+  entries?: readonly IGrantEntry[],
+  options: { managed?: boolean } = {}
+): { ok: boolean; complete: boolean; message?: string; warnings: string[] } {
+  const bad = (message: string) => ({
+    ok: false,
+    complete: false,
+    message,
+    warnings: [],
+  });
   if (picks.skills.length > totals.skills)
     return bad('Perícias raciais demais.');
   if (picks.talents.length > totals.talents)
@@ -806,22 +905,84 @@ export function checkGrantPicks(
       return bad(`"${v.value}" não é uma das perícias.`);
     }
   }
-  const sourceIssue = skillSourcesIssue(
-    skillSources(
-      classSkills,
-      entries ??
-        (
-          [
-            ['skills', totals.skills],
-            ['versatile', totals.versatile],
-          ] as const
-        )
-          .filter(([, n]) => n > 0)
-          .map(([kind, n]) => ({ kind, n })),
-      picks
+  const list: readonly IGrantEntry[] =
+    entries ??
+    (
+      [
+        ['skills', totals.skills],
+        ['versatile', totals.versatile],
+      ] as const
     )
+      .filter(([, n]) => n > 0)
+      .map(([kind, n]) => ({ kind, n }));
+
+  // Listas fechadas ("só Atletismo, Sobrevivência ou Intimidação").
+  let skillAt = 0;
+  let versatileAt = 0;
+  for (const entry of list) {
+    const only = (entry.only ?? []).map(fold);
+    if (entry.kind === 'skills') {
+      const mine = picks.skills.slice(skillAt, skillAt + entry.n);
+      skillAt += entry.n;
+      const out = mine.find(
+        (name) => only.length && !only.includes(fold(name))
+      );
+      if (out) {
+        return bad(
+          `"${out}" não está na lista de ${entry.label ?? 'perícias da raça'} (${(entry.only ?? []).join(', ')}).`
+        );
+      }
+    } else if (entry.kind === 'versatile') {
+      const mine = picks.versatile.slice(versatileAt, versatileAt + entry.n);
+      versatileAt += entry.n;
+      if (only.length === 0) continue;
+      const kinds: Record<string, string> = {
+        skill: '',
+        tool: 'ferramenta',
+        instrument: 'instrumento',
+        language: 'idioma',
+      };
+      for (const v of mine) {
+        const ok =
+          v.kind === 'skill'
+            ? !v.value || only.includes(fold(v.value))
+            : only.includes(kinds[v.kind]);
+        if (!ok) {
+          return bad(
+            `Esta escolha de ${entry.label ?? 'a raça'} aceita só: ${(entry.only ?? []).join(', ')}.`
+          );
+        }
+      }
+    }
+  }
+
+  const sourceIssue = skillSourcesIssue(
+    skillSources(classSkills, list, picks, options)
   );
   if (sourceIssue) return bad(sourceIssue);
+
+  // Raça 2.0: escolher perícia que já se tem não é erro (a repetição conta
+  // uma vez, sem especialização), mas desperdiça a escolha.
+  const warnings: string[] = [];
+  if (options.managed) {
+    const owned = new Set(classSkills.map(fold));
+    for (const entry of list) {
+      if (entry.kind === 'fixedSkill' && entry.skill)
+        owned.add(fold(entry.skill));
+    }
+    for (const name of [
+      ...picks.skills,
+      ...picks.versatile.filter((v) => v.kind === 'skill').map((v) => v.value),
+    ]) {
+      if (!name) continue;
+      if (owned.has(fold(name))) {
+        warnings.push(
+          `Você já tem proficiência em ${name}: prefira uma perícia que ainda não possua.`
+        );
+      }
+      owned.add(fold(name));
+    }
+  }
   const langs = new Set(lockedLanguages.map(fold));
   const allLangs = [
     ...picks.languages,
@@ -837,6 +998,7 @@ export function checkGrantPicks(
   }
   return {
     ok: true,
+    warnings,
     complete:
       picks.skills.length === totals.skills &&
       picks.talents.length === totals.talents &&

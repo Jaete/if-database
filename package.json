@@ -53,6 +53,7 @@
     "test:levelup": "npx tsx __tests__/levelUp.test.ts",
     "test:pendingpicks": "npx tsx __tests__/pendingPicks.test.ts",
     "test:creation": "npx tsx __tests__/creation.test.ts",
+    "test:races": "npx tsx __tests__/raceChoice.test.ts",
     "test:catalogs": "npx tsx __tests__/catalogPicks.test.ts && npx tsx __tests__/catalogRequirement.test.ts && npx tsx __tests__/inlineCatalog.test.ts && npx tsx __tests__/espadachimLists.test.ts && npx tsx __tests__/mongeLists.test.ts",
     "test:skills": "npx tsx __tests__/skills.test.ts",
     "test:audit": "npx tsx __tests__/sheetAudit.test.ts",

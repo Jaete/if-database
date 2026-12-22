@@ -9,7 +9,10 @@ import type {
   ICitizenRaceTraitRef,
 } from '../db/citizens/citizen.d';
 import { describeBonus, parseBonusOverride } from '../lib/raceRules';
+import { isCreationChoiceTrait } from '../lib/raceView';
+import type { AttributeKey } from '../lib/stats';
 import {
+  evolutionOf,
   hybridPoolOfParents,
   isMixedRace,
   raceChoiceIssues,
@@ -49,12 +52,106 @@ const originTagOf = (trait: IResolvedRaceTrait) =>
       ? 'herança híbrida'
       : trait.kind === 'sub'
         ? (trait.subraceName ?? 'sub-raça')
-        : trait.kind === 'base'
-          ? 'raça base'
-          : 'raça';
+        : trait.kind === 'evo'
+          ? (trait.subraceName ?? 'evolução')
+          : trait.kind === 'base'
+            ? 'raça base'
+            : 'raça';
+
+const fold = (text: string | undefined) =>
+  (text ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+
+/** O que os números da habilidade precisam saber do personagem. */
+export interface IAbilityContext {
+  level: number;
+  proficiencyBonus: number;
+  /** Modificador de cada atributo (o total já com a raça). */
+  modifiers: Partial<Record<AttributeKey, number>>;
+  lineage?: Pick<IPlayerLineage, 'draconic'>;
+}
+
+const ATTR_BY_NAME: [RegExp, AttributeKey][] = [
+  [/^for/, 'str'],
+  [/^des/, 'dex'],
+  [/^con/, 'con'],
+  [/^int/, 'int'],
+  [/^sab/, 'wis'],
+  [/^car/, 'cha'],
+];
+
+/** "1 a 4", "5 a 10", "17+", "20" → o nível cabe na faixa? */
+function levelInRange(cell: string, level: number): boolean {
+  const nums = (cell.match(/\d+/g) ?? []).map(Number);
+  if (nums.length === 0) return false;
+  if (nums.length === 1) {
+    return /\+|ou mais/i.test(cell) ? level >= nums[0] : level === nums[0];
+  }
+  return level >= nums[0] && level <= nums[1];
+}
+
+const SAVE_DC =
+  /8\s*\+\s*modificador\s+de\s+([A-Za-zÀ-ú]+)[^+]*\+\s*b[oô]nus\s+de\s+profici[eê]ncia/i;
+
+/**
+ * Os números da habilidade para ESTE personagem, derivados do texto dela e
+ * nunca por nome: tabela por nível (linha do nível atual), tabela por bônus de
+ * proficiência (linha do bônus atual), CD "8 + modificador de X + bônus de
+ * proficiência" e o elemento da linhagem dracônica.
+ */
+export function abilityFacts(
+  trait: IResolvedRaceTrait,
+  ctx: IAbilityContext
+): { label: string; value: string }[] {
+  const facts: { label: string; value: string }[] = [];
+  const level = Math.max(1, Math.round(ctx.level) || 1);
+
+  const tables = [trait.table, trait.chosen?.table].filter(
+    (t): t is NonNullable<typeof t> => !!t
+  );
+  for (const table of tables) {
+    const head = fold(table.head[0]);
+    const byLevel = /^nivel/.test(head);
+    const byProficiency = /^bonus de proficiencia/.test(head);
+    if (!byLevel && !byProficiency) continue;
+    const row = table.rows.find((r) =>
+      byLevel
+        ? levelInRange(r[0] ?? '', level)
+        : Number((r[0] ?? '').replace(/[^\d-]/g, '')) === ctx.proficiencyBonus
+    );
+    if (!row) continue;
+    table.head.slice(1).forEach((label, i) => {
+      if (row[i + 1]) facts.push({ label, value: row[i + 1] });
+    });
+  }
+
+  const dcText = [
+    ...(trait.meta?.extra ?? []).map((e) => e.value),
+    trait.description,
+  ].find((text) => SAVE_DC.test(text));
+  const dc = dcText ? SAVE_DC.exec(dcText) : null;
+  if (dc) {
+    const key = ATTR_BY_NAME.find(([re]) => re.test(fold(dc[1])))?.[1];
+    if (key) {
+      facts.push({
+        label: 'CD',
+        value: String(8 + (ctx.modifiers[key] ?? 0) + ctx.proficiencyBonus),
+      });
+    }
+  }
+
+  const draconic = ctx.lineage?.draconic;
+  if (draconic && /linhagem draconica/.test(fold(trait.description))) {
+    facts.push({ label: 'Elemento', value: draconic.element });
+  }
+  return facts;
+}
 
 /** A habilidade racial como entrada da lista de habilidades da ficha. */
-export function raceAbility(trait: IResolvedRaceTrait): ICitizenAbility {
+export function raceAbility(
+  trait: IResolvedRaceTrait,
+  ctx?: IAbilityContext
+): ICitizenAbility {
+  const facts = ctx ? abilityFacts(trait, ctx) : [];
   const text = [trait.description];
   if (trait.options?.length) {
     text.push(
@@ -71,6 +168,7 @@ export function raceAbility(trait: IResolvedRaceTrait): ICitizenAbility {
     ...(trait.via ? { via: trait.via } : {}),
     originTag: originTagOf(trait),
     ...(trait.chosen ? { option: trait.chosen.name } : {}),
+    ...(facts.length ? { facts } : {}),
   };
 }
 
@@ -100,6 +198,30 @@ export function buildLineage(
     ? bySlug.get(choice.dominantParent ?? '')
     : undefined;
   const hybrid = race.choiceRules?.find((r) => r.kind === 'hybridHeritage');
+  const evolution = mixed ? undefined : evolutionOf(race, choice);
+  const draconic = mixed
+    ? undefined
+    : race.lineages?.find((l) => l.slug === choice.lineage);
+  const familyLine = shortString(choice.familyLine, 80);
+
+  // A evolução com aptidões próprias SUBSTITUI o pacote da raça quando uma
+  // das habilidades dela diz `meta.replaces: Aptidões Raciais` (Elfo Estelar);
+  // sem isso soma ao pacote (Alto Elfo: "+2 adicionais").
+  const baseIncrease = (
+    mixed
+      ? [dominantRace ? bonusText(dominantRace) : undefined]
+      : [bonusText(race), subrace ? bonusText(subrace) : undefined]
+  ).filter((text): text is string => !!text?.trim());
+  const evolutionText = evolution ? bonusText(evolution) : undefined;
+  const replacesAptitudes = evolution?.traits.some(
+    (t) =>
+      fold(t.meta?.replaces).replace(/[^a-z]+/g, ' ') === 'aptidoes raciais'
+  );
+  const abilityScoreIncrease = evolutionText?.trim()
+    ? replacesAptitudes
+      ? [evolutionText]
+      : [...baseIncrease, evolutionText]
+    : baseIncrease;
 
   // Sub-raça que preenche um campo vence o da raça; vazio herda.
   const pick = (field: 'speed' | 'size' | 'languages') =>
@@ -137,10 +259,27 @@ export function buildLineage(
     hasSubraces: race.subraces.length > 0,
     // O Mestiço mostra o bônus BASE da raça dominante (Sangue Forte). A
     // correção da staff vale no lugar do texto (mesma regra da criação).
-    abilityScoreIncrease: (mixed
-      ? [dominantRace ? bonusText(dominantRace) : undefined]
-      : [bonusText(race), subrace ? bonusText(subrace) : undefined]
-    ).filter((text): text is string => !!text?.trim()),
+    abilityScoreIncrease,
+    ...(draconic
+      ? {
+          draconic: {
+            slug: draconic.slug,
+            name: draconic.name,
+            element: draconic.element,
+            color: draconic.color,
+          },
+        }
+      : {}),
+    ...(evolution
+      ? {
+          evolution: {
+            slug: evolution.slug,
+            name: evolution.name,
+            ...(evolution.access ? { access: evolution.access } : {}),
+          },
+        }
+      : {}),
+    ...(familyLine ? { familyLine } : {}),
     speed: pick('speed'),
     size: pick('size'),
     languages: pick('languages'),
@@ -170,6 +309,19 @@ const refOf = (value: unknown): ICitizenRaceTraitRef | undefined => {
   return { race, ...(subrace ? { subrace } : {}), name };
 };
 
+export interface ISanitizeOptions {
+  /**
+   * A escolha já gravada NESTA mesma raça (quem chama só a passa quando a raça
+   * não mudou). Dela vem a evolução quando quem grava não pode mexer nela.
+   */
+  stored?: ICitizenRaceChoice | null;
+  /**
+   * Só a staff define a evolução (as evoluções são concedidas pelo narrador).
+   * Sem isto, o que chegou em `evolution` é ignorado e vale a gravada.
+   */
+  canSetEvolution?: boolean;
+}
+
 /**
  * Reduz o que chegou a uma escolha que a raça admite.
  *
@@ -181,7 +333,8 @@ const refOf = (value: unknown): ICitizenRaceTraitRef | undefined => {
 export function sanitizeRaceChoice(
   race: IRaceCatalogEntry,
   raw: unknown,
-  bySlug: Map<string, IRaceCatalogEntry>
+  bySlug: Map<string, IRaceCatalogEntry>,
+  opts: ISanitizeOptions = {}
 ): ICitizenRaceChoice {
   const input = isRecord(raw) ? raw : {};
   const out: ICitizenRaceChoice = {};
@@ -190,6 +343,10 @@ export function sanitizeRaceChoice(
     const subrace = shortString(input.subrace, 80);
     if (subrace && race.subraces.some((s) => s.slug === subrace)) {
       out.subrace = subrace;
+    }
+    const lineage = shortString(input.lineage, 80);
+    if (lineage && race.lineages?.some((l) => l.slug === lineage)) {
+      out.lineage = lineage;
     }
   } else {
     const parents = [
@@ -232,10 +389,26 @@ export function sanitizeRaceChoice(
     }
   }
 
-  const evolution = shortString(input.evolution, 80);
-  if (evolution && race.evolutions.some((e) => e.slug === evolution)) {
-    out.evolution = evolution;
+  // Linhagem familiar: texto livre de uma linha, sem efeito mecânico.
+  if (typeof input.familyLine === 'string') {
+    const familyLine = input.familyLine
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 80);
+    if (familyLine) out.familyLine = familyLine;
   }
+
+  // Evolução: só a staff a define; para os outros vale a que já está gravada.
+  const known = (slug: unknown) =>
+    typeof slug === 'string' && race.evolutions.some((e) => e.slug === slug)
+      ? slug
+      : undefined;
+  const kept = known(opts.stored?.evolution);
+  const evolution =
+    opts.canSetEvolution && 'evolution' in input
+      ? known(input.evolution)
+      : kept;
+  if (evolution && !isMixedRace(race)) out.evolution = evolution;
 
   const resolved = resolveRaceTraits(race, out, bySlug);
   const options: ICitizenRaceTraitOption[] = [];
@@ -247,6 +420,9 @@ export function sanitizeRaceChoice(
     const option = shortString(item.option, 200);
     const trait = ref && resolved.find((t) => traitMatchesRef(t, ref));
     if (!trait || !option) continue;
+    // Só a escolha de CRIAÇÃO fica gravada; a de uso (Chamado da Constelação)
+    // é feita a cada uso e não pertence à ficha.
+    if (!isCreationChoiceTrait(trait)) continue;
     if (!trait.options?.some((o) => o.name === option)) continue;
     if (options.some((o) => traitMatchesRef(trait, o.ref))) continue;
     options.push({ ref: trait.ref, option });

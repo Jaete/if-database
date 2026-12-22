@@ -10,6 +10,7 @@ export const PLAYER_PUBLIC_FIELDS = [
   'name',
   'race',
   'gender',
+  'sex',
   'class',
   // O vínculo com o códice: é dele que saem as características que a classe
   // concede no nível da ficha (ver services/classFeatures.service.ts).

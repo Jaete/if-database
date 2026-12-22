@@ -32,6 +32,7 @@ const PlayerSchema = new Schema<IPlayer>(
     name: { type: String, required: requiredWhenApproved },
     race: { type: String, required: requiredWhenApproved },
     gender: { type: String, required: requiredWhenApproved },
+    sex: { type: String, enum: ['M', 'F'] },
     class: { type: String, required: requiredWhenApproved },
     age: { type: String },
     height: { type: String },

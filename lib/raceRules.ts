@@ -177,7 +177,15 @@ export interface IRaceRulesInput extends IProfile {
   managed?: boolean;
   choiceRules?: { kind: string }[];
   baseOnlyTraits?: unknown[];
-  subraces: (IProfile & { name: string; slug: string })[];
+  /** Linhagens dracônicas: a raça que as tem exige a escolha de uma. */
+  lineages?: { slug: string; name?: string }[];
+  availability?: { sex?: 'M' | 'F'; note?: string };
+  evolutions?: { slug: string; name?: string; access?: string }[];
+  subraces: (IProfile & {
+    name: string;
+    slug: string;
+    availability?: { sex?: 'M' | 'F'; note?: string };
+  })[];
 }
 
 export const isMixed = (race: Pick<IRaceRulesInput, 'choiceRules'>) =>
@@ -241,13 +249,30 @@ export function describeBonus(spec: IBonusSpec): string[] {
 
 // ── "Concede na criação" ─────────────────────────────────
 
-export type GrantKind = 'skills' | 'talents' | 'languages' | 'versatile';
+export type GrantKind =
+  'skills' | 'talents' | 'languages' | 'versatile' | 'fixedSkill';
 
 export interface IGrantEntry {
   kind: GrantKind;
   n: number;
   /** A habilidade racial de onde vem ("Variedade Genética"). */
   label?: string;
+  /**
+   * Lista fechada da escolha: `pericias:1(Atletismo|Sobrevivência)` só aceita
+   * essas perícias; em `versatil` entram também os tipos `ferramenta`,
+   * `instrumento` e `idioma`. Ausente = qualquer uma.
+   */
+  only?: string[];
+  /** `fixedSkill`: a perícia que a característica concede, sem escolha. */
+  skill?: string;
+  /**
+   * `fixedSkill`: Especialização EXPRESSA da característica.
+   *   - 'always': a característica dá Especialização (Afinidade Mística);
+   *   - 'duplicate': dá Especialização se a perícia já vier de outra fonte
+   *     independente (Sabedoria da Natureza).
+   * Sem isto, a proficiência repetida conta uma vez só (raças 2.0).
+   */
+  expertise?: 'always' | 'duplicate';
 }
 
 export interface IGrantTotals {
@@ -281,13 +306,48 @@ const GRANT_WORDS: Record<string, GrantKind> = {
 export function parseCreationGrants(text?: string | null): IGrantEntry[] {
   const out: IGrantEntry[] = [];
   for (const part of (text ?? '').split(',')) {
-    const m = /^\s*([A-Za-zÀ-ú]+)\s*:\s*(\d{1,2})\s*(?:=\s*(.+?))?\s*$/.exec(
-      part
-    );
+    // `fixa:Sobrevivência=Nome` (perícia fixa; `+expertise` ou `+duplicada`).
+    const fixed =
+      /^\s*fixa\s*:\s*([^=+]+?)\s*(?:\+\s*(expertise|duplicada))?\s*(?:=\s*(.+?))?\s*$/i.exec(
+        part
+      );
+    if (fixed) {
+      out.push({
+        kind: 'fixedSkill',
+        n: 1,
+        skill: fixed[1].trim(),
+        ...(fixed[2]
+          ? {
+              expertise:
+                fold(fixed[2]) === 'expertise'
+                  ? ('always' as const)
+                  : ('duplicate' as const),
+            }
+          : {}),
+        ...(fixed[3] ? { label: fixed[3] } : {}),
+      });
+      continue;
+    }
+    const m =
+      /^\s*([A-Za-zÀ-ú]+)\s*:\s*(\d{1,2})\s*(?:\(([^)]*)\))?\s*(?:=\s*(.+?))?\s*$/.exec(
+        part
+      );
     if (!m) continue;
     const kind = GRANT_WORDS[fold(m[1])];
     const n = Number(m[2]);
-    if (kind && n > 0) out.push({ kind, n, ...(m[3] ? { label: m[3] } : {}) });
+    if (!kind || n <= 0) continue;
+    const only = (m[3] ?? '')
+      .split('|')
+      .map((x) => x.trim())
+      .filter(Boolean);
+    out.push({
+      kind,
+      n,
+      ...(only.length > 0 && (kind === 'skills' || kind === 'versatile')
+        ? { only }
+        : {}),
+      ...(m[4] ? { label: m[4] } : {}),
+    });
   }
   return out;
 }
@@ -299,7 +359,8 @@ export const sumGrants = (entries: IGrantEntry[]): IGrantTotals => {
     languages: 0,
     versatile: 0,
   };
-  for (const e of entries) totals[e.kind] += e.n;
+  // A perícia fixa não é escolha: não entra em nenhum total.
+  for (const e of entries) if (e.kind !== 'fixedSkill') totals[e.kind] += e.n;
   return totals;
 };
 
@@ -615,3 +676,32 @@ export const raceSpeed = (
   race: (IRaceRulesInput & { speed?: string }) | undefined,
   subraceSlug?: string
 ): ISpeedSpec => parseSpeed(effectiveSpeedText(race, subraceSlug));
+
+// ── Disponibilidade por sexo ─────────────────────────────
+
+/**
+ * Aviso (nunca bloqueio) quando o sexo do personagem não é o que a sub-raça
+ * (ou a raça) reserva por regra geral: Leprechauns só masculinos, Lunélis só
+ * femininas. O narrador libera exceções com boa história, então isto só vira
+ * pendência RECOMENDADA. `null` = nada a avisar (inclusive sem sexo informado).
+ */
+export function sexIssue(
+  race: IRaceRulesInput | undefined,
+  subraceSlug: string | undefined,
+  sex: 'M' | 'F' | string | undefined
+): string | null {
+  if (!race || (sex !== 'M' && sex !== 'F')) return null;
+  const sub = subraceSlug
+    ? race.subraces.find((s) => s.slug === subraceSlug)
+    : undefined;
+  const rule = sub?.availability?.sex
+    ? sub
+    : race.availability?.sex
+      ? race
+      : null;
+  const wanted = rule?.availability?.sex;
+  if (!rule || !wanted || wanted === sex) return null;
+  return `${rule.name} é, por regra geral, disponível só para personagens ${
+    wanted === 'M' ? 'masculinos' : 'femininas'
+  }. O narrador decide se há exceção.`;
+}

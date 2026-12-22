@@ -42,8 +42,25 @@ const LineageEditor = ({ lineages, error, onSave, onClose }: IProps) => {
   };
 
   const save = () => {
+    // O slug é o que as fichas gravam: renomear a linhagem não o muda, e a
+    // linhagem nova ganha um slug do nome que não colide com os existentes.
+    const taken = new Set(items.map((l) => l.slug).filter(Boolean));
+    const slugFor = (name: string) => {
+      const base =
+        name
+          .normalize('NFD')
+          .replace(/[̀-ͯ]/g, '')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '') || 'linhagem';
+      let slug = base;
+      for (let n = 2; taken.has(slug); n += 1) slug = `${base}-${n}`;
+      taken.add(slug);
+      return slug;
+    };
     const kept = items
       .map((l) => ({
+        slug: l.slug || slugFor(l.name),
         name: l.name.trim(),
         element: l.element.trim(),
         color: l.color.trim(),
@@ -121,7 +138,10 @@ const LineageEditor = ({ lineages, error, onSave, onClose }: IProps) => {
         <RaceGhostAdd
           label="Linhagem"
           onClick={() =>
-            setItems((prev) => [...prev, { name: '', element: '', color: '' }])
+            setItems((prev) => [
+              ...prev,
+              { slug: '', name: '', element: '', color: '' },
+            ])
           }
         />
       </div>

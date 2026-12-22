@@ -28,6 +28,7 @@ export const FIELD_LABELS: Record<string, string> = {
   slug: 'Endereço',
   race: 'Raça',
   gender: 'Gênero',
+  sex: 'Sexo',
   class: 'Classe',
   classId: 'Classe',
   raceId: 'Raça',

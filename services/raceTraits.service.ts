@@ -1,13 +1,16 @@
 import type {
+  IEvolution,
   IRaceChoiceRule,
   IRaceData,
+  IRaceLineage,
   IRaceTrait,
+  ISubrace,
 } from '../db/races/race.d';
 import type {
   ICitizenRaceChoice,
   ICitizenRaceTraitRef,
 } from '../db/citizens/citizen.d';
-import { isRacialAptitudeTrait } from '../lib/raceView';
+import { isCreationChoiceTrait, isRacialAptitudeTrait } from '../lib/raceView';
 
 /**
  * Que habilidades raciais um personagem tem, a partir da raça e da escolha.
@@ -21,8 +24,14 @@ import { isRacialAptitudeTrait } from '../lib/raceView';
  *   - Raça mista (Mestiço): a raça não concede habilidade própria. Ganha as
  *     em comum da raça dominante (Sangue Forte) e as escolhidas entre as das
  *     raças de origem (Herança Híbrida).
- *   - Habilidade com `options[]` ("Chamado da Constelação"): a ficha guarda a
- *     opção escolhida em `traitOptions`; sem ela a escolha está incompleta.
+ *   - Evolução (`choice.evolution`, ex.: Elfo Estelar): as habilidades em
+ *     comum da raça, menos as que a evolução substitui (`meta.replaces`), mais
+ *     as da evolução. As exclusivas da sub-raça anterior NÃO somam sozinhas: a
+ *     staff acrescenta à mão o que o narrador decidir preservar.
+ *   - Habilidade com `options[]`: a ficha guarda a opção escolhida em
+ *     `traitOptions`. Só é pendência de criação quando a habilidade diz
+ *     "Criação do personagem" em `meta.choice` (Sopro Ancestral); uma escolha
+ *     por uso ("Chamado da Constelação") nunca trava a ficha.
  *   - Na Herança Híbrida, a mesma habilidade em lugares diferentes ("Voar" na
  *     raça base e nos Pixies das Fadas) com a MESMA descrição é uma entrada só
  *     no conjunto: escolher conta uma vez. Descrição diferente ("Sentidos
@@ -33,8 +42,21 @@ import { isRacialAptitudeTrait } from '../lib/raceView';
 
 type RaceLike = Pick<
   IRaceData,
-  'name' | 'slug' | 'traits' | 'baseOnlyTraits' | 'subraces' | 'choiceRules'
->;
+  'name' | 'slug' | 'traits' | 'baseOnlyTraits' | 'choiceRules'
+> & {
+  subraces: Pick<ISubrace, 'name' | 'slug' | 'traits'>[];
+  evolutions?: (Pick<IEvolution, 'name' | 'slug' | 'traits'> &
+    Partial<
+      Pick<
+        IEvolution,
+        | 'access'
+        | 'exclusiveOf'
+        | 'abilityScoreIncrease'
+        | 'abilityBonusOverride'
+      >
+    >)[];
+  lineages?: IRaceLineage[];
+};
 
 /** Uma habilidade concedida, com a origem para a ficha mostrar de onde veio. */
 export interface IResolvedRaceTrait extends IRaceTrait {
@@ -46,9 +68,9 @@ export interface IResolvedRaceTrait extends IRaceTrait {
   origin: string;
   /** Os outros lugares onde ela aparece com o mesmo texto. */
   alsoOrigins: string[];
-  /** Onde mora na raça: em comum, só da raça base ou de uma sub-raça. */
-  kind: 'common' | 'base' | 'sub';
-  /** Nome da sub-raça, quando `kind` é `sub`. */
+  /** Onde mora na raça: em comum, só da raça base, de uma sub-raça ou de uma evolução. */
+  kind: 'common' | 'base' | 'sub' | 'evo';
+  /** Nome da sub-raça (`sub`) ou da evolução (`evo`). */
   subraceName?: string;
   /** Por qual regra veio, numa raça mista. */
   via?: IRaceChoiceRule['kind'];
@@ -101,6 +123,27 @@ const tag = (
         ...(subrace ? { subraceName: subrace.name } : {}),
       };
     });
+
+/** As habilidades da evolução: a origem é "Elfos · Elfo Estelar". */
+const tagEvolution = (
+  race: RaceLike,
+  evolution: { slug: string; name: string; traits: IRaceTrait[] }
+): IResolvedRaceTrait[] =>
+  tag(evolution.traits, race, 'evo', evolution).map((trait) => ({
+    ...trait,
+    // A referência da habilidade de evolução não colide com a de uma sub-raça.
+    ref: { ...trait.ref, subrace: `evolucao:${evolution.slug}` },
+    aliases: [{ ...trait.ref, subrace: `evolucao:${evolution.slug}` }],
+  }));
+
+/** A evolução da escolha, quando a raça a tem. */
+export const evolutionOf = (
+  race: RaceLike,
+  choice: ICitizenRaceChoice | undefined
+) =>
+  choice?.evolution
+    ? race.evolutions?.find((e) => e.slug === choice.evolution)
+    : undefined;
 
 /** As habilidades em comum — as que valem para todas as sub-raças. */
 export const commonTraitsOf = (race: RaceLike) =>
@@ -217,7 +260,7 @@ export function raceLabelOf(
 
 /** Em que passo do seletor cada pendência se resolve. */
 export type RaceChoiceStep =
-  'raca' | 'subraca' | 'origens' | 'sangue' | 'heranca' | 'opcoes';
+  'raca' | 'subraca' | 'origens' | 'sangue' | 'heranca' | 'linhagem' | 'opcoes';
 
 export interface IRaceChoiceIssue {
   step: RaceChoiceStep;
@@ -243,6 +286,13 @@ export function raceChoiceIssues(
       !race.subraces.some((subrace) => subrace.slug === choice.subrace)
     ) {
       add('subraca', `"${choice.subrace}" não é sub-raça de ${race.name}.`);
+    }
+    if ((race.lineages?.length ?? 0) > 0) {
+      if (!choice?.lineage) {
+        add('linhagem', `Escolha a linhagem de ${race.name}.`);
+      } else if (!race.lineages?.some((l) => l.slug === choice.lineage)) {
+        add('linhagem', `"${choice.lineage}" não é linhagem de ${race.name}.`);
+      }
     }
   } else {
     const parents = choice?.parents ?? [];
@@ -299,9 +349,10 @@ export function raceChoiceIssues(
     }
   }
 
-  // Habilidade que manda escolher uma opção: a ficha precisa dizer qual.
+  // Habilidade que manda escolher uma opção NA CRIAÇÃO: a ficha precisa dizer
+  // qual. Escolha por uso (Chamado da Constelação) não é pendência.
   for (const trait of resolveRaceTraits(race, choice, racesBySlug)) {
-    if (!trait.options?.length) continue;
+    if (!isCreationChoiceTrait(trait)) continue;
     if (!trait.chosen) {
       add('opcoes', `Escolha uma opção de "${trait.name}".`);
     }
@@ -347,6 +398,21 @@ export function resolveRaceTraits(
   racesBySlug: Map<string, RaceLike>
 ): IResolvedRaceTrait[] {
   if (!isMixedRace(race)) {
+    const evolution = evolutionOf(race, choice);
+    if (evolution) {
+      // Evolução: as em comum (sem as substituídas) e as da própria evolução.
+      return withChosenOptions(
+        [
+          ...tag(
+            withoutReplaced(race.traits, evolution.traits),
+            race,
+            'common'
+          ),
+          ...tagEvolution(race, evolution),
+        ],
+        choice
+      );
+    }
     const subrace = race.subraces.find((s) => s.slug === choice?.subrace);
     return withChosenOptions(
       subrace

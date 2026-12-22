@@ -197,6 +197,11 @@ export interface ICitizenAbility {
   originTag?: string;
   /** A opção escolhida numa habilidade com `options[]`. */
   option?: string;
+  /**
+   * Números da habilidade já resolvidos para o personagem (dano do nível
+   * atual, CD, elemento da linhagem). Derivado na leitura, nunca gravado.
+   */
+  facts?: { label: string; value: string }[];
 }
 
 /**
@@ -265,6 +270,13 @@ export interface ICitizenRaceTraitRef {
  */
 export interface ICitizenRaceChoice {
   subrace?: string;
+  /** Slug de uma linhagem da raça (`IRace.lineages`). Ex.: 'rubra'. */
+  lineage?: string;
+  /**
+   * "Linhagem familiar": particularidade hereditária livre dentro da raça
+   * (Golden Retriever, Bisão...). Sem efeito mecânico; até 80 caracteres.
+   */
+  familyLine?: string;
   /** Slug de uma evolução racial (`IRace.evolutions`). Ex.: 'elfo-estelar'. */
   evolution?: string;
   /** Slugs das raças de origem. Ex.: ['elfos', 'humanos']. */
@@ -299,6 +311,12 @@ export interface IPlayerLineage {
   mixed: boolean;
   /** Sub-raça escolhida, quando há. */
   subrace?: { slug: string; name: string };
+  /** Linhagem dracônica escolhida (raças com `lineages`). */
+  draconic?: { slug: string; name: string; element: string; color: string };
+  /** Evolução racial da ficha (Elfo Estelar). */
+  evolution?: { slug: string; name: string; access?: string };
+  /** A linhagem familiar livre, como o jogador escreveu. */
+  familyLine?: string;
   /** A raça tem sub-raças a escolher (ou não) — para o botão "Escolher sub-raça". */
   hasSubraces: boolean;
   /** Frases de incremento de atributo, raça primeiro e sub-raça depois. */
@@ -319,7 +337,14 @@ export interface IPlayerLineage {
   /** O que falta na escolha, em pt-BR. Vazio = completa. */
   issues: string[];
   /** Passo do seletor onde cada pendência se resolve. */
-  issueStep?: 'raca' | 'subraca' | 'origens' | 'sangue' | 'heranca' | 'opcoes';
+  issueStep?:
+    | 'raca'
+    | 'subraca'
+    | 'origens'
+    | 'sangue'
+    | 'heranca'
+    | 'linhagem'
+    | 'opcoes';
   /** Herança Híbrida: quantas escolheu e quantas cabem. */
   hybridPicked?: number;
   hybridCount?: number;
@@ -397,6 +422,11 @@ export default interface ICitizen extends ICreature {
   // ── Identidade ──
   race: string;
   gender: string;
+  /**
+   * Sexo do personagem ('M' ou 'F'), separado do texto livre `gender`. Só a
+   * disponibilidade de sub-raça por sexo (Fadas) lê isto, como aviso.
+   */
+  sex?: 'M' | 'F';
   class: string;
   age?: string;
   height?: string; // altura em metros, ex: "1.75m"

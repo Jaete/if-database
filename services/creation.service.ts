@@ -9,6 +9,7 @@ import CreationRollModel from '../db/playerProgress/creationRolls';
 import type ICharacterClass from '../db/classes/class.d';
 import type { IClassLevel } from '../db/classes/class.d';
 import type { IRaceCatalogEntry } from '../db/races/race.d';
+import type { ICitizenRaceChoice } from '../db/citizens/citizen.d';
 import type { ICreationState, IReviewEntry } from '../db/players/player.d';
 import type { PlayerEventKind } from '../db/playerProgress/playerProgress';
 import { stripUnsafeKeys } from '../lib/sanitize';
@@ -82,6 +83,7 @@ import {
   talentNameKeys,
 } from '../lib/talentLock';
 import { getRaceCatalog } from './race.service';
+import { raceChoiceIssues } from './raceTraits.service';
 import { getPlayerById, updatePlayerById } from './player.service';
 import { normalizeSkills, normalizeSpellDC, normalizeStats } from './sheetEdit';
 import { pickWritablePlayerFields } from '../db/players/publicFields';
@@ -515,14 +517,38 @@ function grantsOf(ctx: ICreationContext, sheet: ISheet) {
       )
     : undefined;
   const entries = racialGrants(ctx.race ?? undefined, sub);
-  const picks: ICreationGrantPicks = {
+  const totals = sumGrants(entries);
+  const raw: ICreationGrantPicks = {
     ...emptyGrantPicks(),
     ...(sheet.creation?.grants ?? {}),
   };
-  return { entries, totals: sumGrants(entries), picks, sub };
+  // O que passa do total atual (a raça trocou e a escolha ficou gravada) não
+  // vale: some da derivação. `raw` guarda o gravado para o aviso da dona.
+  const picks: ICreationGrantPicks = {
+    skills: raw.skills.slice(0, totals.skills),
+    talents: raw.talents.slice(0, totals.talents),
+    languages: raw.languages.slice(0, totals.languages),
+    versatile: raw.versatile.slice(0, totals.versatile),
+  };
+  return { entries, totals, picks, raw, sub };
 }
 
 const classSkillsOf = (sheet: ISheet) => sheet.creation?.classSkills ?? [];
+
+/** Habilidades raciais com escolha de criação ainda sem resposta (mensagens). */
+function pendingTraitOptionsOf(ctx: ICreationContext, sheet: ISheet): string[] {
+  if (!ctx.race) return [];
+  const bySlug = new Map(
+    [ctx.race, ...ctx.parents].map((race) => [race.slug, race])
+  );
+  return raceChoiceIssues(
+    ctx.race,
+    sheet.raceChoice as ICitizenRaceChoice | undefined,
+    bySlug
+  )
+    .filter((issue) => issue.step === 'opcoes')
+    .map((issue) => issue.message);
+}
 
 /** O que falta, no servidor, com as MESMAS regras que a tela usa. */
 export async function evaluateSheet(sheet: ISheet, ctx?: ICreationContext) {
@@ -537,7 +563,9 @@ export async function evaluateSheet(sheet: ISheet, ctx?: ICreationContext) {
     raceChoice: sheet.raceChoice,
     dominantRace: dominantOf(context.race, sheet.raceChoice, context.parents),
     grantTotals: g.totals,
-    grants: g.picks,
+    grants: g.raw,
+    sex: typeof sheet.sex === 'string' ? sheet.sex : undefined,
+    pendingTraitOptions: pendingTraitOptionsOf(context, sheet),
     mixedNeeds: {
       parents: 2,
       hybrid: rule.find((r) => r.kind === 'hybridHeritage')?.count ?? 2,
@@ -576,11 +604,23 @@ export async function evaluateSheet(sheet: ISheet, ctx?: ICreationContext) {
   const issues = creationIssues(input);
   // Fontes de proficiência: sem repetir na mesma lista e no máximo duas
   // aplicações por perícia (o servidor já recusa ao salvar; aqui é o envio).
+  const managed = !!context.race?.managed;
   const skillIssue = skillSourcesIssue(
-    skillSources(classSkillsOf(sheet), g.entries, g.picks)
+    skillSources(classSkillsOf(sheet), g.entries, g.picks, { managed })
   );
   if (skillIssue) {
     issues.push({ step: 'pericias', kind: 'required', message: skillIssue });
+  }
+  // Raça 2.0: escolher perícia que já se tem é aviso, não recusa.
+  for (const message of checkGrantPicks(
+    g.totals,
+    g.picks,
+    classSkillsOf(sheet),
+    [],
+    g.entries,
+    { managed }
+  ).warnings) {
+    issues.push({ step: 'pericias', kind: 'recommended', message });
   }
   if (
     context.race &&
@@ -696,7 +736,9 @@ async function recompute(id: string) {
     // As perícias da ficha: as da classe mais as concedidas pela raça (a
     // perícia versátil entra aqui também), sem repetir.
     const g = grantsOf(ctx, sheet);
-    const sourceMap = skillSources(classSkillsOf(sheet), g.entries, g.picks);
+    const sourceMap = skillSources(classSkillsOf(sheet), g.entries, g.picks, {
+      managed: !!ctx.race?.managed,
+    });
     // O ajuste do narrador vem por último, sem restrição de fonte: leva a
     // perícia direto ao nível dele (o teto é 2). Ele pode inclusive tirar a
     // fonte da classe ou da raça.
@@ -1056,6 +1098,13 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
     else unset[key] = '';
   }
 
+  // Sexo ('M' ou 'F'): só alimenta o aviso de disponibilidade por sexo.
+  if ('sex' in fields) {
+    if (fields.sex === 'M' || fields.sex === 'F') update.sex = fields.sex;
+    else if (fields.sex === '' || fields.sex === null) unset.sex = '';
+    else throw new CreationError('Sexo inválido: use M ou F.');
+  }
+
   if (isRecord(fields.equipment)) {
     // Caminho ponto a ponto, e não o objeto inteiro: uma gravação concorrente
     // (a rolagem do gil) não pode ser desfeita por um instantâneo velho. O gil
@@ -1102,7 +1151,9 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
 
   if (Object.keys(link).length > 0) {
     try {
-      await prepareSheetLinksWrite(stored, link);
+      await prepareSheetLinksWrite(stored, link, {
+        isStaff: actor.isStaff,
+      });
     } catch (error) {
       if (error instanceof PlayerSheetError) {
         throw new CreationError(
@@ -1396,10 +1447,15 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
     // (a raça), vira especialização, até duas aplicações.
     const { race: raceNow, sub: subNow } = await raceInfo();
     const issue = skillSourcesIssue(
-      skillSources(canonical, racialGrants(raceNow, subNow), {
-        ...emptyGrantPicks(),
-        ...(creation.grants ?? {}),
-      })
+      skillSources(
+        canonical,
+        racialGrants(raceNow, subNow),
+        {
+          ...emptyGrantPicks(),
+          ...(creation.grants ?? {}),
+        },
+        { managed: !!raceNow?.managed }
+      )
     );
     if (issue) throw new CreationError(issue);
     creation.classSkills = canonical;
@@ -1440,7 +1496,8 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
       next,
       creation.classSkills ?? [],
       locked,
-      racialGrants(race, sub)
+      racialGrants(race, sub),
+      { managed: !!race?.managed }
     );
     if (!check.ok) {
       throw new CreationError(check.message ?? 'Escolha racial inválida.');
@@ -1784,6 +1841,7 @@ const FIELD_LABELS: Record<string, string> = {
   name: 'Nome',
   race: 'Raça',
   gender: 'Gênero',
+  sex: 'Sexo',
   class: 'Classe',
   classId: 'Classe',
   raceId: 'Raça',

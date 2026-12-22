@@ -13,9 +13,18 @@ import { Types } from 'mongoose';
 import CharacterClassModel from '../db/classes/classes';
 import TalentModel from '../db/talents/talents';
 import type { IRaceCatalogEntry } from '../db/races/race.d';
-import { getRaceCatalog, uniqueRaceConflict } from './race.service';
+import {
+  exclusiveEvolutionConflict,
+  getRaceCatalog,
+  uniqueRaceConflict,
+} from './race.service';
 import { uniqueClassConflict } from './class.service';
-import { buildLineage, raceAbility, sanitizeRaceChoice } from './raceLineage';
+import {
+  buildLineage,
+  raceAbility,
+  sanitizeRaceChoice,
+  type IAbilityContext,
+} from './raceLineage';
 import { raceLabelOf, resolveRaceTraits } from './raceTraits.service';
 import {
   GENERAL_TALENT_FIELDS,
@@ -118,6 +127,35 @@ async function loadRaceBookFor(
   };
 }
 
+const MODIFIER_KEYS = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const;
+
+/** Nível, proficiência e modificadores da ficha, para os números da habilidade. */
+function abilityContextOf(
+  player: {
+    level?: unknown;
+    proficiencyBonus?: unknown;
+    playerStats?: unknown;
+  },
+  lineage: IPlayerLineage
+): IAbilityContext | undefined {
+  const level = Number(player.level);
+  const proficiencyBonus = Number(player.proficiencyBonus);
+  if (!Number.isFinite(level) || level < 1) return undefined;
+  const stats = isRecord(player.playerStats) ? player.playerStats : {};
+  const modifiers: IAbilityContext['modifiers'] = {};
+  for (const key of MODIFIER_KEYS) {
+    const detail = stats[key];
+    const mod = isRecord(detail) ? Number(detail.modifier) : NaN;
+    if (Number.isFinite(mod)) modifiers[key] = mod;
+  }
+  return {
+    level,
+    proficiencyBonus: Number.isFinite(proficiencyBonus) ? proficiencyBonus : 2,
+    modifiers,
+    lineage,
+  };
+}
+
 /**
  * As habilidades raciais e a placa de linhagem de uma ficha ligada a uma raça.
  * Sem `raceId` (ou com raça que sumiu do códice), a ficha segue como texto.
@@ -125,6 +163,9 @@ async function loadRaceBookFor(
 export async function resolveRaceLink(player: {
   raceId?: unknown;
   raceChoice?: unknown;
+  level?: unknown;
+  proficiencyBonus?: unknown;
+  playerStats?: unknown;
 }): Promise<{
   abilities: ICitizenAbility[];
   lineage?: IPlayerLineage;
@@ -142,9 +183,11 @@ export async function resolveRaceLink(player: {
     ? (player.raceChoice as ICitizenRaceChoice)
     : {};
   const traits = resolveRaceTraits(race, choice, book.bySlug);
+  const lineage = buildLineage(race, choice, book.bySlug, traits);
+  const context = abilityContextOf(player, lineage);
   return {
-    abilities: traits.map(raceAbility),
-    lineage: buildLineage(race, choice, book.bySlug, traits),
+    abilities: traits.map((trait) => raceAbility(trait, context)),
+    lineage,
     book,
   };
 }
@@ -728,7 +771,25 @@ export async function prepareSheetLinksWrite(
           : sameRace
             ? stored?.raceChoice
             : undefined;
-      const choice = sanitizeRaceChoice(race, rawChoice, book.bySlug);
+      // A evolução é da staff: o dono da ficha só mantém a que já está gravada
+      // (e só na mesma raça — trocar de raça a limpa).
+      const choice = sanitizeRaceChoice(race, rawChoice, book.bySlug, {
+        stored:
+          sameRace && isRecord(stored?.raceChoice)
+            ? (stored.raceChoice as ICitizenRaceChoice)
+            : undefined,
+        canSetEvolution: options.isStaff === true,
+      });
+      // Evolução exclusiva vale como a raça única, inclusive para a staff.
+      const evoConflict = await exclusiveEvolutionConflict(
+        id,
+        choice.evolution,
+        {
+          id: stored?._id ? String(stored._id) : undefined,
+          slug: stored?.slug,
+        }
+      );
+      if (evoConflict) throw new UniqueConflictError(evoConflict);
 
       update.raceId = id;
       update.raceChoice = choice;
@@ -894,7 +955,7 @@ interface IPrevLinks {
 export async function guardUniqueAfterWrite(
   id: string,
   prev: IPrevLinks | null,
-  next: { classId?: unknown; raceId?: unknown },
+  next: { classId?: unknown; raceId?: unknown; raceChoice?: unknown },
   // Escritas que mudaram mais que os vínculos (a aprovação com ajustes)
   // desfazem também o estado e a entrada de revisão.
   extra?: { set?: Record<string, unknown>; pull?: Record<string, unknown> }
@@ -936,6 +997,47 @@ export async function guardUniqueAfterWrite(
   }
 
   const raceId = next.raceId ? String(next.raceId) : '';
+  // Evolução exclusiva: depois da escrita, mais de uma ficha com ela desfaz a
+  // troca (a conferência de antes não é atômica), como na raça única.
+  const evolution =
+    isRecord(next.raceChoice) && typeof next.raceChoice.evolution === 'string'
+      ? next.raceChoice.evolution
+      : '';
+  const prevEvolution =
+    isRecord(prev?.raceChoice) &&
+    typeof (prev?.raceChoice as Record<string, unknown>).evolution === 'string'
+      ? String((prev?.raceChoice as Record<string, unknown>).evolution)
+      : '';
+  if (
+    raceId &&
+    evolution &&
+    (evolution !== prevEvolution || raceId !== String(prev?.raceId ?? ''))
+  ) {
+    const { default: RaceModel } = await import('../db/races/races');
+    const race = await RaceModel.findById(raceId)
+      .select('evolutions.slug evolutions.name evolutions.access')
+      .lean<{
+        evolutions?: { slug: string; name: string; access?: string }[];
+      }>();
+    const evo = race?.evolutions?.find((e) => e.slug === evolution);
+    if (
+      evo?.access === 'exclusivo' &&
+      (await PlayerModel.countDocuments({
+        raceId,
+        'raceChoice.evolution': evolution,
+      })) > 1
+    ) {
+      await revert({
+        raceId: prev?.raceId ?? null,
+        raceChoice: prev?.raceChoice ?? null,
+        race: prev?.race,
+      });
+      throw new UniqueConflictError(
+        `${evo.name} é uma evolução exclusiva e foi tomada por outra ficha ao mesmo tempo. A troca foi desfeita.`
+      );
+    }
+  }
+
   if (raceId && raceId !== String(prev?.raceId ?? '')) {
     const { default: RaceModel } = await import('../db/races/races');
     const race = await RaceModel.findById(raceId)

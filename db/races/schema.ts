@@ -106,6 +106,7 @@ const profileFields = {
     ),
     default: undefined,
   },
+  familyLineExamples: { type: [String], default: undefined },
   history: String,
   behavior: String,
   physical: String,
@@ -150,7 +151,7 @@ const EvolutionSchema = new Schema<IEvolution>(
 );
 
 const LineageSchema = new Schema<IRaceLineage>(
-  { name: String, element: String, color: String },
+  { slug: String, name: String, element: String, color: String },
   { _id: false }
 );
 

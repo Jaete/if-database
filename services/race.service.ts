@@ -116,6 +116,48 @@ export async function uniqueRaceConflict(
   return `${race.name ?? 'Esta raça'} é uma raça única e já pertence a ${current.name || 'outro personagem'}.`;
 }
 
+/**
+ * A ficha pode ficar com esta evolução? Evolução de acesso exclusivo (Elfo
+ * Estelar) é como a raça única: com uma ficha dona, a segunda é recusada —
+ * inclusive quando é a staff quem grava. Devolve o motivo quando não pode.
+ */
+export async function exclusiveEvolutionConflict(
+  raceId: unknown,
+  evolutionSlug: unknown,
+  holder?: { slug?: string; id?: string }
+): Promise<string | null> {
+  if (typeof raceId !== 'string' || !/^[0-9a-f]{24}$/i.test(raceId))
+    return null;
+  if (typeof evolutionSlug !== 'string' || !evolutionSlug) return null;
+
+  const race = await RaceModel.findById(raceId)
+    .select('evolutions.slug evolutions.name evolutions.access')
+    .lean<{
+      evolutions?: { slug: string; name: string; access?: string }[];
+    }>();
+  const evolution = race?.evolutions?.find((e) => e.slug === evolutionSlug);
+  if (evolution?.access !== 'exclusivo') return null;
+
+  const { default: PlayerModel } = await import('../db/players/players');
+  const owners = await PlayerModel.find({
+    raceId,
+    'raceChoice.evolution': evolutionSlug,
+  })
+    .select('_id name slug status')
+    .lean<{ _id: unknown; name?: string; slug?: string; status?: string }[]>();
+  const other = owners.find(
+    (doc) =>
+      !(
+        (holder?.slug && doc.slug === holder.slug) ||
+        (holder?.id && String(doc._id) === holder.id)
+      )
+  );
+  if (!other) return null;
+  return `${evolution.name} é uma evolução exclusiva e já pertence a ${
+    unsent(other.status) ? 'outro personagem' : other.name || 'outro personagem'
+  }.`;
+}
+
 const CATALOG_FIELDS = [
   'name',
   'slug',
@@ -134,8 +176,15 @@ const CATALOG_FIELDS = [
   'access',
   'rarity',
   'managed',
+  'lineages',
+  'familyLineExamples',
   'evolutions.slug',
   'evolutions.name',
+  'evolutions.access',
+  'evolutions.exclusiveOf',
+  'evolutions.abilityScoreIncrease',
+  'evolutions.abilityBonusOverride',
+  'evolutions.traits',
   'subraces.name',
   'subraces.slug',
   'subraces.group',
@@ -148,6 +197,8 @@ const CATALOG_FIELDS = [
   'subraces.languages',
   'subraces.traits',
   'subraces.image',
+  'subraces.availability',
+  'subraces.familyLineExamples',
 ].join(' ');
 
 export async function getRaceCatalog(

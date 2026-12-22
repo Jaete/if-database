@@ -86,8 +86,16 @@ export interface IRaceProfile {
   longevity?: string;
   /** Campos únicos de uma raça (Pigmentação, Adaptação natural...). */
   facts?: { label: string; value: string }[];
-  /** Só dado: nenhuma validação lê isto. */
+  /**
+   * Disponibilidade por sexo na criação. Regra geral, não proibição: a ficha
+   * mostra um aviso recomendado e o narrador libera exceções com boa história.
+   */
   availability?: { sex?: 'M' | 'F'; note?: string };
+  /**
+   * Sugestões de "Linhagem familiar" (Golden Retriever, Bisão, Cerejeira...).
+   * Só inspiram o jogador: o campo da ficha é texto livre.
+   */
+  familyLineExamples?: string[];
   /** "Origens e História" na raça, "História" na sub-raça. */
   history?: string;
   /** "Comportamento Geral". */
@@ -154,6 +162,8 @@ export interface IEvolution extends ISubrace {
 
 /** Linhagem dracônica. */
 export interface IRaceLineage {
+  /** Identificador estável (o que a ficha grava); renomear não o muda. */
+  slug: string;
   name: string;
   element: string;
   color: string;
@@ -201,6 +211,37 @@ export interface IRaceData extends IRaceProfile {
   warnings: string[];
 }
 
+/** A sub-raça como a ficha a usa: o perfil sem os textos longos. */
+export type ISubraceCatalogEntry = Pick<
+  ISubrace,
+  | 'name'
+  | 'slug'
+  | 'group'
+  | 'image'
+  | 'abilityScoreIncrease'
+  | 'abilityBonusOverride'
+  | 'creationGrants'
+  | 'languagesOverride'
+  | 'speed'
+  | 'size'
+  | 'languages'
+  | 'traits'
+  | 'availability'
+  | 'familyLineExamples'
+>;
+
+/** A evolução no catálogo da ficha. */
+export type IEvolutionCatalogEntry = Pick<
+  IEvolution,
+  | 'name'
+  | 'slug'
+  | 'access'
+  | 'exclusiveOf'
+  | 'abilityScoreIncrease'
+  | 'abilityBonusOverride'
+  | 'traits'
+>;
+
 /**
  * A raça como a ficha a usa: o que as habilidades, a placa de linhagem e o
  * seletor precisam, sem os textos longos (história, comportamento, aparência)
@@ -222,14 +263,20 @@ export type IRaceCatalogEntry = Pick<
   | 'traits'
   | 'baseOnlyTraits'
   | 'choiceRules'
-  | 'subraces'
   | 'access'
   | 'rarity'
   | 'managed'
+  | 'lineages'
+  | 'familyLineExamples'
 > & {
   id: string;
-  /** Evolutions as slug + name only; their content stays out of the catalog. */
-  evolutions: { slug: string; name: string }[];
+  subraces: ISubraceCatalogEntry[];
+  /**
+   * As evoluções com o que a ficha precisa para resolver habilidades e
+   * aptidões. Nada de texto longo nem condição de evolução: o que a página
+   * pública da raça já mostra, e só.
+   */
+  evolutions: IEvolutionCatalogEntry[];
   /** Quem está com a raça única. Derivado do vínculo das fichas. */
   takenBy?: { name: string; slug: string };
 };

@@ -140,15 +140,34 @@ export function descBlocks(text: string): DescBlock[] {
   return out;
 }
 
+const foldWords = (text: string) =>
+  fold(text)
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+
 /**
- * 'Aptidões Raciais' é o pacote informativo de bônus de atributo da raça 2.0,
- * gravado como uma habilidade (por nome). Não é habilidade de personagem: fica
- * fora da Herança Híbrida, do Sangue Forte e da lista da ficha.
+ * 'Aptidões Raciais' (e as evolutivas 'Aptidões Sublimes' e 'Aptidões
+ * Estelares') é o pacote informativo de bônus de atributo da raça 2.0, gravado
+ * como uma habilidade (por nome). Não é habilidade de personagem: fica fora da
+ * Herança Híbrida, do Sangue Forte e da lista da ficha.
  */
 export const isRacialAptitudeTrait = (trait: { name?: string }) =>
-  fold(trait.name ?? '')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim() === 'aptidoes raciais';
+  ['aptidoes raciais', 'aptidoes sublimes', 'aptidoes estelares'].includes(
+    foldWords(trait.name ?? '')
+  );
+
+/**
+ * A habilidade manda escolher UMA opção na criação do personagem (Sopro
+ * Ancestral, Herança Deformada). Exige opções E o rótulo "Criação do
+ * personagem" em `meta.choice`: uma escolha por uso (Chamado da Constelação,
+ * sem `meta.choice`) não é pendência de criação.
+ */
+export const isCreationChoiceTrait = (trait: {
+  options?: unknown[];
+  meta?: { choice?: string };
+}) =>
+  (trait.options?.length ?? 0) > 0 &&
+  foldWords(trait.meta?.choice ?? '').includes('criacao');
 
 /** Raça cuja tabela de aptidões lista as sub-raças. */
 export const isSubraceTable = (head: string[]) =>

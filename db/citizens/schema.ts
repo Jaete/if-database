@@ -8,6 +8,7 @@ const CitizenSchema = new Schema<ICitizen>(
     name: { type: String, required: true },
     race: { type: String, required: true },
     gender: { type: String, required: true },
+    sex: { type: String, enum: ['M', 'F'] },
     class: { type: String, required: true },
     age: { type: String },
     height: { type: String },

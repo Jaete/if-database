@@ -770,4 +770,109 @@ test('level 1 picks: required to submit, from the same options', () => {
   );
 });
 
+// ── Raças 2.0: o que falta e os avisos ──
+test('issues: lineage, creation options, sex (recommended) and surplus grants', () => {
+  const dragons = {
+    name: 'Draconatos',
+    slug: 'draconatos',
+    managed: true,
+    lineages: [{ slug: 'rubra' }, { slug: 'azul' }],
+    subraces: [{ name: 'Thirirl', slug: 'infantaria' }],
+  } as unknown as IRaceRulesInput;
+  const input = {
+    name: 'Ana',
+    race: dragons,
+    raceChoice: { subrace: 'infantaria' },
+    base: {},
+    racialPicks: [],
+    featureChoices: [],
+    skills: [],
+    cantrips: 0,
+    prepared: 0,
+    soft: {},
+  };
+  const raca = (extra: object) =>
+    creationIssues({ ...input, ...extra }).filter((i) => i.step === 'raca');
+  assert.ok(
+    raca({}).some((i) => i.kind === 'required' && /linhagem/.test(i.message))
+  );
+  assert.ok(
+    !raca({ raceChoice: { subrace: 'infantaria', lineage: 'azul' } }).some(
+      (i) => /linhagem/.test(i.message)
+    )
+  );
+  const pending = raca({
+    raceChoice: { subrace: 'infantaria', lineage: 'azul' },
+    pendingTraitOptions: ['Escolha uma opção de "Sopro Ancestral".'],
+  });
+  assert.ok(
+    pending.some((i) => i.kind === 'required' && /Sopro/.test(i.message))
+  );
+
+  // Sexo: aviso recomendado, nunca obrigatório.
+  const fairies = {
+    name: 'Fadas',
+    slug: 'fadas',
+    managed: true,
+    subraces: [
+      { name: 'Leprechauns', slug: 'leprechauns', availability: { sex: 'M' } },
+    ],
+  } as unknown as IRaceRulesInput;
+  const sex = creationIssues({
+    ...input,
+    race: fairies,
+    raceChoice: { subrace: 'leprechauns' },
+    sex: 'F',
+  }).filter((i) => /masculinos/.test(i.message));
+  assert.equal(sex.length, 1);
+  assert.equal(sex[0].kind, 'recommended');
+  assert.equal(
+    creationIssues({
+      ...input,
+      race: fairies,
+      raceChoice: { subrace: 'leprechauns' },
+      sex: 'M',
+    }).filter((i) => /masculinos/.test(i.message)).length,
+    0
+  );
+
+  // Concessão que sobra: a raça não concede mais o talento.
+  const surplus = creationIssues({
+    ...input,
+    grantTotals: { skills: 0, talents: 0, languages: 0, versatile: 0 },
+    grants: {
+      skills: [],
+      talents: ['iniciado-das-fadas'],
+      languages: [],
+      versatile: [],
+    },
+  });
+  assert.ok(
+    surplus.some(
+      (i) =>
+        i.kind === 'recommended' &&
+        i.message === 'Talento racial que esta raça não concede.'
+    )
+  );
+
+  // Evolução (staff) dispensa a sub-raça obrigatória.
+  const elf = {
+    name: 'Orcs',
+    slug: 'orcs',
+    subraces: [{ name: 'Gorvash', slug: 'gorvash' }],
+  } as unknown as IRaceRulesInput;
+  assert.ok(
+    creationIssues({ ...input, race: elf, raceChoice: {} }).some(
+      (i) => i.step === 'raca' && /exige uma sub-raça/.test(i.message)
+    )
+  );
+  assert.ok(
+    !creationIssues({
+      ...input,
+      race: elf,
+      raceChoice: { evolution: 'x' },
+    }).some((i) => /exige uma sub-raça/.test(i.message))
+  );
+});
+
 console.log(`\n${passed} ok`);
