@@ -3,6 +3,7 @@ import {
   verifyVerifyTicket,
   readForumProfile,
   resolveVerifiedForumUser,
+  consumeVerifyNonce,
   signEmbedToken,
 } from '@/services/forumAuth.service';
 import {
@@ -97,6 +98,9 @@ export async function POST(request: NextRequest) {
     // user_id forjado apontando para um admin não passa daqui.
     if (profile.fieldValue !== claim.nonce) {
       return NextResponse.json({ error: 'prova_falhou' }, { status: 403 });
+    }
+    if (!consumeVerifyNonce(claim.nonce)) {
+      return NextResponse.json({ error: 'ticket_invalido' }, { status: 400 });
     }
 
     const result = await resolveVerifiedForumUser(

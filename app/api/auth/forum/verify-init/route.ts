@@ -1,6 +1,11 @@
 import { NextRequest } from 'next/server';
 import { forumCorsResponse, forumCorsOptions } from '@/lib/cors';
+import { createFixedWindowLimiter } from '@/lib/fixedWindowLimiter';
+import { clientIp } from '@/lib/clientIp';
 import { generateNonce, signVerifyTicket } from '@/services/forumAuth.service';
+
+// One call per login attempt (or per embed load without a stored cookie).
+const perIp = createFixedWindowLimiter(30, 10 * 60_000);
 
 export async function OPTIONS(request: NextRequest) {
   return forumCorsOptions(request.headers.get('origin'));
@@ -8,6 +13,10 @@ export async function OPTIONS(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   const origin = request.headers.get('origin');
+  if (!perIp.hit(clientIp(request))) {
+    return forumCorsResponse({ error: 'muitas_tentativas' }, origin, 429);
+  }
+
   try {
     const { forumUserId } = await request.json();
     const id = Number(forumUserId);

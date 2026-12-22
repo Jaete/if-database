@@ -7,6 +7,8 @@ const SSO_ERRORS: Record<string, string> = {
   nao_logado: 'Você não está logado no fórum. Entre no fórum e tente de novo.',
   ticket_invalido: 'O vínculo com o fórum expirou. Tente novamente.',
   conta_local: 'Esta conta usa senha própria. Entre com usuário e senha.',
+  origem_invalida:
+    'Não foi possível confirmar que você veio do fórum. Desative o bloqueio de referência (Referer) do navegador e tente de novo.',
   erro_interno: 'Não foi possível entrar pelo fórum. Tente novamente.',
 };
 

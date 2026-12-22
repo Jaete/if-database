@@ -58,7 +58,12 @@ export async function POST(request: NextRequest) {
     });
 
     // Auto-login after registration
-    const token = signToken({ username, role: 'viewer', provider: 'local' });
+    const token = signToken({
+      username,
+      role: 'viewer',
+      provider: 'local',
+      via: 'password',
+    });
     await setSessionCookie(token);
 
     return NextResponse.json({

@@ -3,8 +3,8 @@ import { cookies } from 'next/headers';
 import { connectDB } from '@/lib/db';
 import User from '@/db/users/users';
 import Time from '@/lib/time';
+import { jwtSecret } from '@/lib/jwtSecret';
 
-const TOKEN_SECRET = process.env.JWT_SECRET || 'fallback-dev-secret';
 export const COOKIE_NAME = 'session';
 const TOKEN_EXPIRY = Time.days(3);
 
@@ -31,6 +31,13 @@ export interface TokenPayload {
   username: string;
   role: string;
   provider: string;
+  /**
+   * How the session was opened. Absent on tokens issued before this field,
+   * which stay valid only for `provider: 'local'` (see getAuthorizedSession).
+   */
+  via?: 'password' | 'proof';
+  /** Forum account whose ownership was proven; only set with `via: 'proof'`. */
+  provenForumUserId?: number;
   iat: number;
   exp: number;
 }
@@ -49,7 +56,7 @@ export function signToken(payload: Omit<TokenPayload, 'iat' | 'exp'>): string {
 
   const header = base64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
   const body = base64url(JSON.stringify({ ...payload, iat, exp }));
-  const signature = createHmac('sha256', TOKEN_SECRET)
+  const signature = createHmac('sha256', jwtSecret())
     .update(`${header}.${body}`)
     .digest('base64url');
 
@@ -57,12 +64,14 @@ export function signToken(payload: Omit<TokenPayload, 'iat' | 'exp'>): string {
 }
 
 export function verifyToken(token: string): TokenPayload | null {
+  // Outside the try: a missing secret is a server error, not a bad token.
+  const secret = jwtSecret();
   try {
     const parts = token.split('.');
     if (parts.length !== 3) return null;
 
     const [header, body, signature] = parts;
-    const expectedSig = createHmac('sha256', TOKEN_SECRET)
+    const expectedSig = createHmac('sha256', secret)
       .update(`${header}.${body}`)
       .digest('base64url');
 
@@ -121,20 +130,35 @@ export async function getAuthorizedSession(): Promise<{
   provider: string;
   avatarUrl?: string;
   forumUserId?: number;
+  via?: 'password' | 'proof';
+  provenForumUserId?: number;
 } | null> {
   const session = await getSessionFromCookie();
   if (!session) return null;
+  // Old forum tokens could be opened with a forged ticket: all are refused.
+  if (!session.via && session.provider !== 'local') return null;
 
   await connectDB();
   const user = await User.findOne({ username: session.username })
-    .select('role provider avatarUrl forumUserId')
+    .select('role provider avatarUrl forumUserId password')
     .lean<{
       role: string;
       provider?: string;
       avatarUrl?: string;
       forumUserId?: number;
+      password?: string;
     } | null>();
   if (!user) return null;
+  // No password left means the forum owner took the name over: whoever had
+  // registered it keeps no session, only proof of the forum account counts.
+  if (session.via !== 'proof' && !user.password) return null;
+  // The name may have moved to another account since the token was signed.
+  if (
+    session.via === 'proof' &&
+    session.provenForumUserId !== user.forumUserId
+  ) {
+    return null;
+  }
 
   // The avatar rides along with the role rather than the token: it changes on
   // the forum whenever the user wants, and a JWT would keep serving the old one
@@ -145,7 +169,25 @@ export async function getAuthorizedSession(): Promise<{
     provider: user.provider ?? 'local',
     avatarUrl: user.avatarUrl,
     forumUserId: user.forumUserId,
+    via: session.via,
+    provenForumUserId: session.provenForumUserId,
   };
+}
+
+/**
+ * Forum account id that the caller PROVED to own, read from the signed session
+ * cookie only (no database, no lookup by name); null without such proof.
+ * Meant for routes that act on a forum id (`/api/alerts/*`). Throws when
+ * JWT_SECRET is unset, instead of trusting the development fallback secret.
+ */
+export async function getProvenForumUser(): Promise<number | null> {
+  if (!process.env.JWT_SECRET) {
+    throw new Error('JWT_SECRET não definido');
+  }
+  const session = await getSessionFromCookie();
+  if (session?.via !== 'proof') return null;
+  const id = session.provenForumUserId;
+  return typeof id === 'number' && Number.isInteger(id) && id > 0 ? id : null;
 }
 
 // ===== AUTH SERVICE =====
@@ -184,6 +226,7 @@ export async function authenticateUser(
       username: user.username,
       role: user.role,
       provider,
+      via: 'password',
     });
     return {
       success: true,

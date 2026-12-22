@@ -37,6 +37,8 @@ export async function GET() {
       username: session.username,
       role: session.role,
       provider: session.provider,
+      via: session.via,
+      provenForumUserId: session.provenForumUserId,
     });
     await setSessionCookie(token);
 

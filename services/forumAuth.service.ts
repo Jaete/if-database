@@ -2,18 +2,20 @@ import { createHmac, timingSafeEqual, randomBytes } from 'crypto';
 import { connectDB } from '@/lib/db';
 import User from '@/db/users/users';
 import Time from '@/lib/time';
+import { jwtSecret } from '@/lib/jwtSecret';
+import { decodeHtmlEntities } from '@/lib/htmlEntities';
 import {
   isLocalAccount,
   recognizedGroupIds,
   syncNarratorRoleWith,
   type SyncAccount,
 } from '@/lib/forumGroups';
+import { isSyncableRole } from '@/lib/roles';
 
-const TICKET_SECRET = process.env.JWT_SECRET || 'fallback-dev-secret';
 const TICKET_EXPIRY = Time.minutes(1);
 const TICKET_PURPOSE = 'forum-sso';
 
-const FORUM_BASE =
+export const FORUM_BASE =
   process.env.FORUM_ORIGIN || 'https://isekaifantasy.forumbrasil.net';
 const VERIFY_EXPIRY = Time.minutes(2);
 const VERIFY_PURPOSE = 'forum-verify';
@@ -32,7 +34,7 @@ interface TicketPayload extends ForumIdentity {
 // ===== TICKET =====
 
 function sign(body: string): string {
-  return createHmac('sha256', TICKET_SECRET).update(body).digest('base64url');
+  return createHmac('sha256', jwtSecret()).update(body).digest('base64url');
 }
 
 export function signForumTicket(identity: ForumIdentity): string {
@@ -122,6 +124,80 @@ export function verifyVerifyTicket(
     if (payload.exp < Math.floor(Date.now() / 1000)) return null;
 
     return { userId: payload.userId, nonce: payload.nonce };
+  } catch {
+    return null;
+  }
+}
+
+// Each nonce opens one session: a leaked callback URL cannot be replayed within
+// its two minutes. In memory (single instance), shared across route bundles.
+const usedNonces: Map<string, number> = ((
+  globalThis as { forumUsedNonces?: Map<string, number> }
+).forumUsedNonces ??= new Map());
+
+/** False when the nonce was already used. Call only after the proof passed. */
+export function consumeVerifyNonce(nonce: string): boolean {
+  const now = Date.now();
+  for (const [key, expiresAt] of usedNonces) {
+    if (expiresAt < now) usedNonces.delete(key);
+  }
+  if (usedNonces.has(nonce)) return false;
+  usedNonces.set(nonce, now + (VERIFY_EXPIRY + 1) * 1000);
+  return true;
+}
+
+// ===== PROVA LEMBRADA NO NAVEGADOR =====
+//
+// Cookie first-party de longa duração que diz "este navegador já provou ser dono
+// da conta X". Sozinho não abre sessão: só permite que o ticket de SSO (que é
+// identidade apenas afirmada) dispense um novo nonce para a MESMA conta.
+
+export const PROOF_COOKIE = 'forum_proof';
+const PROOF_PURPOSE = 'forum-proof';
+const PROOF_EXPIRY = Time.days(90);
+
+export function proofCookieOptions() {
+  return {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax' as const,
+    maxAge: PROOF_EXPIRY,
+    path: '/api/auth',
+  };
+}
+
+export function signProofToken(forumUserId: number): string {
+  const body = Buffer.from(
+    JSON.stringify({
+      forumUserId,
+      purpose: PROOF_PURPOSE,
+      exp: Math.floor(Date.now() / 1000) + PROOF_EXPIRY,
+    })
+  ).toString('base64url');
+  return `${body}.${sign(body)}`;
+}
+
+/** The proven forum id, or null. */
+export function verifyProofToken(token: string): number | null {
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 2) return null;
+
+    const [body, signature] = parts;
+    const sigBuf = Buffer.from(signature, 'base64url');
+    const expectedBuf = Buffer.from(sign(body), 'base64url');
+
+    if (sigBuf.length !== expectedBuf.length) return null;
+    if (!timingSafeEqual(sigBuf, expectedBuf)) return null;
+
+    const payload = JSON.parse(
+      Buffer.from(body, 'base64url').toString('utf-8')
+    );
+
+    if (payload.purpose !== PROOF_PURPOSE) return null;
+    if (payload.exp < Math.floor(Date.now() / 1000)) return null;
+
+    return payload.forumUserId;
   } catch {
     return null;
   }
@@ -238,7 +314,7 @@ export async function readForumProfile(userId: number): Promise<{
     const titleMatch = html.match(
       /<title>\s*Perfil\s*-\s*([^<]+?)\s*<\/title>/i
     );
-    const username = titleMatch ? titleMatch[1].trim() : '';
+    const username = titleMatch ? decodeHtmlEntities(titleMatch[1]).trim() : '';
     if (!username) return null;
 
     const fieldMatch = html.match(
@@ -296,11 +372,13 @@ function syncNarratorRole(
 
 type ResolveResult =
   | { success: true; user: { username: string; role: string } }
-  | { success: false; error: 'conta_local' | 'erro_interno' };
+  | { success: false; error: 'conta_local' | 'nome_em_uso' | 'erro_interno' };
 
 /**
- * The forum payload is unverifiable (it originates from browser JS), so a forum
- * identity may never take over an account that can authenticate on its own.
+ * Passive registration (collect). No session comes out of it. The caller must
+ * pass the name read from the public profile, never the one the client sent, and
+ * it may never take over an account that can authenticate on its own, nor one
+ * already linked to another forum id.
  */
 export async function resolveForumUser(
   identity: ForumIdentity,
@@ -346,6 +424,10 @@ export async function resolveForumUser(
       if (isLocalAccount(byName)) {
         return { success: false, error: 'conta_local' };
       }
+      // Linked to another forum id (the lookup by id above found nothing).
+      if (byName.forumUserId != null) {
+        return { success: false, error: 'nome_em_uso' };
+      }
 
       byName.forumUserId = identity.forumUserId;
       byName.provider = 'forum';
@@ -380,6 +462,21 @@ export async function resolveForumUser(
     console.error('Forum SSO resolve error:', error);
     return { success: false, error: 'erro_interno' };
   }
+}
+
+/**
+ * Distinct name for a proven forum account whose own name is reserved. Once the
+ * name is free again, the next login renames the account back.
+ */
+async function freeUsername(
+  username: string,
+  forumUserId: number
+): Promise<string> {
+  let candidate = `${username} (${forumUserId})`;
+  for (let n = 2; await User.findOne({ username: candidate }); n += 1) {
+    candidate = `${username} (${forumUserId}-${n})`;
+  }
+  return candidate;
 }
 
 // Identidade PROVADA (via nonce no perfil). Diferente de resolveForumUser, não
@@ -418,7 +515,16 @@ export async function resolveVerifiedForumUser(
     }
 
     const byName = await User.findOne({ username });
-    if (byName) {
+    // A name is not proof of an account that belongs to another forum id, nor
+    // of a staff account with its own password: those are left alone.
+    const reserved =
+      !!byName &&
+      (byName.forumUserId != null ||
+        (!!byName.password && !isSyncableRole(byName.role)));
+    if (byName && !reserved) {
+      // Registration is open, so whoever typed the password of a plain account
+      // never proved this forum name: the proven owner takes it over.
+      if (byName.password) byName.password = undefined;
       byName.forumUserId = forumUserId;
       byName.provider = 'forum';
       if (avatarUrl) byName.avatarUrl = avatarUrl;
@@ -433,7 +539,7 @@ export async function resolveVerifiedForumUser(
     }
 
     const created = await User.create({
-      username,
+      username: byName ? await freeUsername(username, forumUserId) : username,
       forumUserId,
       provider: 'forum',
       role: 'viewer',
@@ -450,4 +556,20 @@ export async function resolveVerifiedForumUser(
     console.error('Forum verified resolve error:', error);
     return { success: false, error: 'erro_interno' };
   }
+}
+
+/**
+ * Account of a forum id that this browser had already proven (proof cookie), for
+ * the SSO link flow. Never creates, links or renames. Null when there is none.
+ */
+export async function resolveProvenForumUser(
+  forumUserId: number
+): Promise<{ username: string; role: string } | null> {
+  await connectDB();
+  const linked = await User.findOne({ forumUserId });
+  if (!linked) return null;
+  return {
+    username: linked.username,
+    role: await syncNarratorRole(linked, 'verified'),
+  };
 }
