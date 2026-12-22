@@ -147,6 +147,8 @@ export interface IAdventurePostWatch {
   slug?: string;
   roundPostId: number | null;
   postedUserIds: number[];
+  /** Latest post of each player in the round, newest first (max 20). */
+  posters?: { userId: number; name: string; postId: number }[];
   readAt: Date;
   problem?: 'login' | 'gone';
 }

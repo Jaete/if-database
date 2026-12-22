@@ -54,6 +54,16 @@ export const AdventureSchema = new Schema<IAdventure>(
           slug: String,
           roundPostId: { type: Number, default: null },
           postedUserIds: [Number],
+          posters: [
+            new Schema(
+              {
+                userId: { type: Number, required: true },
+                name: { type: String, default: '' },
+                postId: { type: Number, required: true },
+              },
+              { _id: false }
+            ),
+          ],
           readAt: { type: Date, required: true },
           problem: { type: String, enum: ['login', 'gone'] },
         },

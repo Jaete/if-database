@@ -4,6 +4,7 @@ import PlayerModel from '../db/players/players';
 import UserModel from '../db/users/users';
 import type { IAdventurePostWatch } from '../db/adventures/adventure';
 import {
+  computePosters,
   computeRound,
   expectedPlayers,
   normalizeName,
@@ -123,6 +124,18 @@ export async function hasActiveAdventure(topicId: number): Promise<boolean> {
 const sameList = (a: number[], b: number[]) =>
   a.length === b.length && a.every((v, i) => v === b[i]);
 
+const samePosters = (
+  a: NonNullable<IAdventurePostWatch['posters']>,
+  b: NonNullable<IAdventurePostWatch['posters']>
+) =>
+  a.length === b.length &&
+  a.every(
+    (v, i) =>
+      v.userId === b[i].userId &&
+      v.postId === b[i].postId &&
+      v.name === b[i].name
+  );
+
 const sameWatch = (a: IAdventurePostWatch, b: IAdventurePostWatch) =>
   a.lastPostId === b.lastPostId &&
   a.postCount === b.postCount &&
@@ -130,7 +143,8 @@ const sameWatch = (a: IAdventurePostWatch, b: IAdventurePostWatch) =>
   (a.slug ?? null) === (b.slug ?? null) &&
   a.roundPostId === b.roundPostId &&
   (a.problem ?? null) === (b.problem ?? null) &&
-  sameList(a.postedUserIds, b.postedUserIds);
+  sameList(a.postedUserIds, b.postedUserIds) &&
+  samePosters(a.posters ?? [], b.posters ?? []);
 
 async function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -229,6 +243,7 @@ export async function refreshPostWatch(
       ...(prev?.slug ? { slug: prev.slug } : {}),
       roundPostId: prev?.roundPostId ?? null,
       postedUserIds: prev?.postedUserIds ?? [],
+      posters: prev?.posters ?? [],
       readAt: now(),
       problem: read.problem,
     };
@@ -241,6 +256,11 @@ export async function refreshPostWatch(
       posts: resolved,
       narratorUserId: ctx.narratorForumUserId,
     });
+    const authorOf = new Map(read.posts.map((p) => [p.id, p.author]));
+    const withNames = resolved.map((r) => ({
+      ...r,
+      author: authorOf.get(r.id) ?? '',
+    }));
     const firstId = read.posts.length ? read.posts[0].id : null;
     if (
       roundPostId === null &&
@@ -257,6 +277,16 @@ export async function refreshPostWatch(
       roundPostId = prev.roundPostId;
       postedUserIds = [...posted].sort((a, b) => a - b);
     }
+    const carried =
+      roundPostId !== null && roundPostId === prev?.roundPostId
+        ? prev.posters
+        : undefined;
+    const posters = computePosters({
+      posts: withNames,
+      narratorUserId: ctx.narratorForumUserId,
+      roundPostId,
+      previous: carried,
+    });
     next = {
       lastPostId: read.posts.reduce((m, p) => Math.max(m, p.id), 0),
       postCount: read.postCount,
@@ -264,6 +294,7 @@ export async function refreshPostWatch(
       ...(read.slug ? { slug: read.slug } : {}),
       roundPostId,
       postedUserIds,
+      posters,
       readAt: now(),
     };
   }

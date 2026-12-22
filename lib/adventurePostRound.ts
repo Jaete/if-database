@@ -91,7 +91,59 @@ export function expectedPlayers(input: {
   return [...ids].sort((a, b) => a - b);
 }
 
-export type PostAlertKind = 'lastPlayer' | 'allPosted';
+export interface IPoster {
+  userId: number;
+  name: string;
+  postId: number;
+}
+
+const MAX_POSTERS = 20;
+const MAX_NAME = 60;
+
+/** Name as read from the post: no control chars, collapsed, capped. */
+export const cleanActorName = (name: unknown): string => {
+  if (typeof name !== 'string') return '';
+  let out = '';
+  for (const ch of name) {
+    const c = ch.codePointAt(0)!;
+    const control = c < 32 || (c >= 127 && c <= 159);
+    out += control || ch === '<' || ch === '>' ? ' ' : ch;
+  }
+  return out.replace(/\s+/g, ' ').trim().slice(0, MAX_NAME);
+};
+
+/**
+ * Latest post of each player in the current round (newest first, max 20).
+ * `previous` carries over posters of a round whose narrator post is outside
+ * the read window.
+ */
+export function computePosters(input: {
+  posts: { id: number; userId: number | null; author: string }[];
+  narratorUserId: number;
+  roundPostId: number | null;
+  previous?: IPoster[];
+}): IPoster[] {
+  const { posts, narratorUserId, roundPostId } = input;
+  if (roundPostId === null) return [];
+  const byUser = new Map<number, IPoster>();
+  const put = (p: IPoster) => {
+    const known = byUser.get(p.userId);
+    if (!known || p.postId > known.postId) byUser.set(p.userId, p);
+  };
+  for (const p of input.previous ?? []) {
+    if (p.postId > roundPostId) put(p);
+  }
+  for (const p of posts) {
+    if (p.userId == null || p.userId === narratorUserId) continue;
+    if (p.id <= roundPostId) continue;
+    put({ userId: p.userId, name: cleanActorName(p.author), postId: p.id });
+  }
+  return [...byUser.values()]
+    .sort((a, b) => b.postId - a.postId)
+    .slice(0, MAX_POSTERS);
+}
+
+export type PostAlertKind = 'lastPlayer' | 'allPosted' | 'playerPosted';
 
 export interface IPostAlert {
   kind: PostAlertKind;
@@ -99,6 +151,9 @@ export interface IPostAlert {
   forUserId: number;
   /** Stable: one alert per round and person. */
   key: string;
+  /** `playerPosted` only: who posted and which post. */
+  actorName?: string;
+  postId?: number;
 }
 
 export function deriveAlerts(input: {
@@ -109,6 +164,7 @@ export function deriveAlerts(input: {
   expected: number[];
   narratorUserId: number;
   topicId: number;
+  posters?: IPoster[];
 }): IPostAlert[] {
   const { status, problem, roundPostId, postedUserIds, expected } = input;
   if (status !== 'active' || problem || roundPostId === null) return [];
@@ -117,24 +173,43 @@ export function deriveAlerts(input: {
   const posted = new Set(postedUserIds);
   const missing = [...new Set(expected)].filter((id) => !posted.has(id));
   const base = `t${input.topicId}-r${roundPostId}`;
+  const out: IPostAlert[] = [];
 
   if (missing.length === 1) {
-    return [
-      {
-        kind: 'lastPlayer',
-        forUserId: missing[0],
-        key: `${base}-last-${missing[0]}`,
-      },
-    ];
+    out.push({
+      kind: 'lastPlayer',
+      forUserId: missing[0],
+      key: `${base}-last-${missing[0]}`,
+    });
+  } else if (missing.length === 0) {
+    out.push({
+      kind: 'allPosted',
+      forUserId: input.narratorUserId,
+      key: `${base}-all`,
+    });
   }
-  if (missing.length === 0) {
-    return [
-      {
-        kind: 'allPosted',
-        forUserId: input.narratorUserId,
-        key: `${base}-all`,
-      },
-    ];
+
+  // Everyone but the author hears about each player's latest post.
+  const recipients = [...new Set([...expected, input.narratorUserId])];
+  const players = new Set(expected);
+  const seen = new Set<number>();
+  const posters = [...(input.posters ?? [])].sort(
+    (a, b) => b.postId - a.postId
+  );
+  for (const poster of posters) {
+    if (!players.has(poster.userId) || seen.has(poster.userId)) continue;
+    if (poster.postId <= roundPostId) continue;
+    seen.add(poster.userId);
+    for (const forUserId of recipients) {
+      if (forUserId === poster.userId) continue;
+      out.push({
+        kind: 'playerPosted',
+        forUserId,
+        key: `${base}-p${poster.postId}`,
+        actorName: poster.name,
+        postId: poster.postId,
+      });
+    }
   }
-  return [];
+  return out;
 }

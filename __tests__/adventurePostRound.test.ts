@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import {
+  cleanActorName,
+  computePosters,
   computeRound,
   deriveAlerts,
   expectedPlayers,
@@ -174,5 +176,114 @@ assert.deepEqual(res.resolved, [
   { id: 6, userId: 10 },
 ]);
 assert.deepEqual(res.unknown, ['DUP', 'Ghost']);
+
+// ── playerPosted ──
+const pa = (userId: number, name: string, postId: number) => ({
+  userId,
+  name,
+  postId,
+});
+const posted = (
+  posters: ReturnType<typeof pa>[],
+  extra: Partial<Parameters<typeof deriveAlerts>[0]> = {}
+) =>
+  deriveAlerts({
+    status: 'active',
+    roundPostId: 5,
+    postedUserIds: posters.map((p) => p.userId),
+    expected: [A, B, C],
+    narratorUserId: N,
+    topicId,
+    posters,
+    ...extra,
+  }).filter((a) => a.kind === 'playerPosted');
+
+// others and the narrator hear it; the author does not
+const one = posted([pa(A, 'Maelis', 6)]);
+assert.deepEqual(
+  one.map((a) => a.forUserId).sort((x, y) => x - y),
+  [N, B, C]
+);
+assert.ok(one.every((a) => a.actorName === 'Maelis' && a.postId === 6));
+assert.ok(one.every((a) => a.key === 't290-r5-p6'));
+assert.ok(!one.some((a) => a.forUserId === A));
+
+// one per author: only the latest post counts, a new post is a new key
+const dup = posted([pa(A, 'Maelis', 9), pa(A, 'Maelis', 6), pa(B, 'Bo', 7)]);
+assert.deepEqual(
+  dup.filter((a) => a.forUserId === C).map((a) => a.key),
+  ['t290-r5-p9', 't290-r5-p7']
+);
+// coexists with lastPlayer (B is the only one missing, and also hears A)
+const both = alerts(
+  [...seq, { id: 6, userId: A }, { id: 7, userId: C }],
+  [A, B, C],
+  { posters: [pa(C, 'Cy', 7), pa(A, 'Ana', 6)] }
+);
+assert.deepEqual(
+  both.filter((a) => a.forUserId === B).map((a) => a.kind),
+  ['lastPlayer', 'playerPosted', 'playerPosted']
+);
+// not a player (e.g. a stale id), no round, problem, nobody expected: none
+assert.deepEqual(posted([pa(99, 'Fulano', 6)]), []);
+assert.deepEqual(posted([pa(A, 'Ana', 6)], { roundPostId: null }), []);
+assert.deepEqual(posted([pa(A, 'Ana', 6)], { problem: 'gone' }), []);
+assert.deepEqual(posted([pa(A, 'Ana', 6)], { expected: [] }), []);
+assert.deepEqual(posted([pa(A, 'Ana', 4)]), [], 'older than the round');
+// narrator never counts as a poster; no posters: no alerts
+assert.deepEqual(posted([pa(N, 'Narr', 6)]), []);
+assert.deepEqual(posted([]), []);
+// missing name is carried as empty (the script falls back)
+assert.equal(posted([pa(A, '', 6)])[0].actorName, '');
+
+// computePosters
+const cp = (
+  posts: { id: number; userId: number | null; author: string }[],
+  roundPostId: number | null,
+  previous?: ReturnType<typeof pa>[]
+) => computePosters({ posts, narratorUserId: N, roundPostId, previous });
+assert.deepEqual(
+  cp(
+    [
+      { id: 4, userId: A, author: 'Old' },
+      { id: 6, userId: A, author: 'Ana' },
+      { id: 7, userId: B, author: 'Bo' },
+      { id: 8, userId: N, author: 'Narr' },
+      { id: 9, userId: null, author: 'Ghost' },
+    ],
+    5
+  ),
+  [pa(B, 'Bo', 7), pa(A, 'Ana', 6)]
+);
+assert.deepEqual(cp([{ id: 6, userId: A, author: 'Ana' }], null), []);
+assert.deepEqual(
+  cp([{ id: 12, userId: A, author: 'Ana' }], 5, [
+    pa(A, 'Ana', 6),
+    pa(B, 'Bo', 7),
+  ]),
+  [pa(A, 'Ana', 12), pa(B, 'Bo', 7)]
+);
+assert.deepEqual(
+  cp([], 8, [pa(A, 'Ana', 6)]),
+  [],
+  'carried posts predate round'
+);
+assert.equal(
+  cp(
+    Array.from({ length: 30 }, (_, i) => ({
+      id: 10 + i,
+      userId: 100 + i,
+      author: `p${i}`,
+    })),
+    5
+  ).length,
+  20
+);
+assert.equal(
+  cleanActorName('  Ana\n\u0007<img onerror=x>  Lee '),
+  'Ana img onerror=x Lee'
+);
+assert.equal(cleanActorName('x'.repeat(100)).length, 60);
+assert.equal(cleanActorName(undefined), '');
 
 console.log('adventurePostRound: ok');

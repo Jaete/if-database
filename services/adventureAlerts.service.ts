@@ -3,6 +3,7 @@ import Adventure from '../db/adventures/adventures';
 import PlayerModel from '../db/players/players';
 import type { IAdventurePostWatch } from '../db/adventures/adventure';
 import {
+  cleanActorName,
   deriveAlerts,
   expectedPlayers,
   type PostAlertKind,
@@ -15,6 +16,8 @@ export interface IPublicAlert {
   kind: PostAlertKind;
   topicId: number;
   topicTitle: string;
+  /** `playerPosted` only: forum name of the author (text, ≤ 60 chars). */
+  actorName?: string;
   /**
    * Forum-relative link to the last post: `/t{topicId}-{slug}#{lastPostId}`.
    * The slug is the topic's (lowercase a-z0-9-) when known, else empty, so
@@ -112,6 +115,7 @@ export async function getAlertStateForUser(
       expected,
       narratorUserId: adv.narratorForumUserId,
       topicId: adv.forumTopicId,
+      posters: watch.posters ?? [],
     });
     for (const alert of derived) {
       if (alert.forUserId !== forumUserId) continue;
@@ -120,7 +124,16 @@ export async function getAlertStateForUser(
         kind: alert.kind,
         topicId: adv.forumTopicId,
         topicTitle: adv.topicTitle || `Tópico ${adv.forumTopicId}`,
-        path: buildAlertPath(adv.forumTopicId, watch.slug, watch.lastPostId),
+        path: buildAlertPath(
+          adv.forumTopicId,
+          watch.slug,
+          alert.kind === 'playerPosted' && alert.postId
+            ? alert.postId
+            : watch.lastPostId
+        ),
+        ...(alert.kind === 'playerPosted'
+          ? { actorName: cleanActorName(alert.actorName) }
+          : {}),
       });
     }
   }

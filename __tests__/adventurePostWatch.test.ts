@@ -141,6 +141,73 @@ async function main() {
     assert.equal(h.saved[0].roundPostId, 10);
     assert.deepEqual(h.saved[0].postedUserIds, [P1, P2]);
   });
+  await test('posters: latest post per player, narrator restarts them', async () => {
+    const h = harness([
+      ok([
+        [10, 'Narr'],
+        [11, 'Um'],
+        [12, 'Dois'],
+        [13, 'um'],
+        [14, 'Estranho'],
+      ]),
+      ok([
+        [10, 'Narr'],
+        [11, 'Um'],
+        [12, 'Dois'],
+        [13, 'um'],
+        [14, 'Estranho'],
+        [15, 'Dois'],
+      ]),
+      ok([
+        [10, 'Narr'],
+        [11, 'Um'],
+        [12, 'Dois'],
+        [13, 'um'],
+        [14, 'Estranho'],
+        [15, 'Dois'],
+        [16, 'Narr'],
+      ]),
+    ]);
+    await refreshPostWatch(5, h.deps);
+    assert.deepEqual(h.saved[0].posters, [
+      { userId: P1, name: 'um', postId: 13 },
+      { userId: P2, name: 'Dois', postId: 12 },
+    ]);
+    // a new post of the same author replaces the old one and is written
+    assert.equal(await refreshPostWatch(5, h.deps), 'updated');
+    assert.deepEqual(h.saved[1].posters, [
+      { userId: P2, name: 'Dois', postId: 15 },
+      { userId: P1, name: 'um', postId: 13 },
+    ]);
+    await refreshPostWatch(5, h.deps);
+    assert.deepEqual(h.saved[2].posters, []);
+  });
+  await test('posters: window without narrator keeps the previous ones', async () => {
+    const prev: IAdventurePostWatch = {
+      lastPostId: 12,
+      postCount: 12,
+      pageSize: 25,
+      roundPostId: 10,
+      postedUserIds: [P1],
+      posters: [{ userId: P1, name: 'Um', postId: 11 }],
+      readAt: new Date(0),
+    };
+    const h = harness(
+      [ok([[20, 'Dois']], { foundNarrator: false, postCount: 30 })],
+      ctxOf(prev)
+    );
+    await refreshPostWatch(5, h.deps);
+    assert.deepEqual(h.saved[0].posters, [
+      { userId: P2, name: 'Dois', postId: 20 },
+      { userId: P1, name: 'Um', postId: 11 },
+    ]);
+  });
+  await test('posters: no narrator post known means no posters', async () => {
+    const h = harness([ok([[11, 'Um']], { foundNarrator: false })]);
+    await refreshPostWatch(5, h.deps);
+    assert.equal(h.saved[0].roundPostId, null);
+    assert.deepEqual(h.saved[0].posters, []);
+  });
   await test('transient failure keeps state and writes nothing', async () => {
     const h = harness([{ ok: false, problem: 'transient' }]);
     assert.equal(await refreshPostWatch(5, h.deps), 'transient');

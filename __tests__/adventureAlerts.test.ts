@@ -217,6 +217,129 @@ async function dbTests() {
       assert.ok(!st.topicIds.includes(T(2)), 'finished is not live');
     });
 
+    // ── playerPosted ──
+    await Adventure.deleteMany({ forumTopicId: { $gte: TOPIC_MIN } });
+    const posters = (list: [number, string, number][]) =>
+      list.map(([userId, name, postId]) => ({ userId, name, postId }));
+    await mkAdv(6, {
+      postWatch: watch({
+        postedUserIds: [U2],
+        posters: posters([[U2, 'Maelis', 750]]),
+      }),
+    });
+    await test('playerPosted: others and narrator, never the author', async () => {
+      const u1 = await getAlertsForUser(U1);
+      const posted = u1.filter((a) => a.kind === 'playerPosted');
+      assert.deepEqual(posted, [
+        {
+          id: `t${T(6)}-r700-p750`,
+          kind: 'playerPosted',
+          topicId: T(6),
+          topicTitle: 'zz-adv-test-al 6',
+          path: `/t${T(6)}-a-vila#750`,
+          actorName: 'Maelis',
+        },
+      ]);
+      assert.match(posted[0].path, PATH_RE);
+      assert.ok(
+        u1.some((a) => a.kind === 'lastPlayer'),
+        'coexists'
+      );
+      const nar = await getAlertsForUser(NAR);
+      assert.equal(nar.filter((a) => a.kind === 'playerPosted').length, 1);
+      assert.deepEqual(await getAlertsForUser(U2), [], 'author hears nothing');
+      assert.deepEqual(await getAlertsForUser(OTHER), []);
+    });
+
+    await Adventure.updateOne(
+      { forumTopicId: T(6) },
+      {
+        $set: {
+          'postWatch.postedUserIds': [U1, U2],
+          'postWatch.posters': posters([
+            [U2, 'Maelis', 760],
+            [U1, '<b>Lia\u0007</b>', 755],
+          ]),
+        },
+      },
+      { timestamps: false }
+    );
+    await test('playerPosted: one per author, name cleaned, order by post', async () => {
+      const nar = (await getAlertsForUser(NAR)).filter(
+        (a) => a.kind === 'playerPosted'
+      );
+      assert.deepEqual(
+        nar.map((a) => [a.id, a.actorName]),
+        [
+          [`t${T(6)}-r700-p760`, 'Maelis'],
+          [`t${T(6)}-r700-p755`, 'b Lia /b'],
+        ]
+      );
+      assert.ok(nar.every((a) => !/[<>\u0000-\u001f]/.test(a.actorName ?? '')));
+      const u2 = await getAlertsForUser(U2);
+      assert.deepEqual(
+        u2.filter((a) => a.kind === 'playerPosted').map((a) => a.id),
+        [`t${T(6)}-r700-p755`],
+        'U2 hears U1 only'
+      );
+    });
+
+    await test('playerPosted: missing name arrives empty', async () => {
+      await Adventure.updateOne(
+        { forumTopicId: T(6) },
+        { $set: { 'postWatch.posters': posters([[U2, '', 770]]) } },
+        { timestamps: false }
+      );
+      const a = (await getAlertsForUser(NAR)).filter(
+        (x) => x.kind === 'playerPosted'
+      );
+      assert.equal(a[0].actorName, '');
+    });
+
+    await test('playerPosted: narrator post (no posters) and null round: none', async () => {
+      await Adventure.updateOne(
+        { forumTopicId: T(6) },
+        { $set: { 'postWatch.posters': [], 'postWatch.roundPostId': 800 } },
+        { timestamps: false }
+      );
+      assert.ok(
+        !(await getAlertsForUser(U1)).some((a) => a.kind === 'playerPosted')
+      );
+      await Adventure.updateOne(
+        { forumTopicId: T(6) },
+        {
+          $set: {
+            'postWatch.roundPostId': null,
+            'postWatch.posters': posters([[U2, 'Maelis', 750]]),
+          },
+        },
+        { timestamps: false }
+      );
+      assert.deepEqual(await getAlertsForUser(U1), []);
+      assert.deepEqual(await getAlertsForUser(NAR), []);
+    });
+
+    await test('posters never leak through toView / toPublicStatus', async () => {
+      const { toView, toPublicStatus } =
+        await import('../services/adventure.service');
+      const adv = await Adventure.findOne({ forumTopicId: T(6) }).lean();
+      assert.ok(adv);
+      const view = JSON.stringify(
+        await toView(adv as unknown as Parameters<typeof toView>[0], true)
+      );
+      const pub = JSON.stringify(
+        toPublicStatus(
+          adv as unknown as Parameters<typeof toPublicStatus>[0],
+          []
+        )
+      );
+      for (const out of [view, pub]) {
+        assert.ok(!out.includes('Maelis'));
+        assert.ok(!out.includes('posters'));
+        assert.ok(!out.includes('postWatch'));
+      }
+    });
+
     await test('route: shape, no-store, 429 after the window', async () => {
       const { GET } = await alertsRoute();
       await Adventure.deleteMany({ forumTopicId: { $gte: TOPIC_MIN } });
