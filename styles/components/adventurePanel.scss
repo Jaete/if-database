@@ -546,6 +546,13 @@ body:has(.adventurePanel) .embedThemeToggle {
   }
 }
 
+.adventureModes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2;
+  margin-bottom: $spacing-3;
+}
+
 .adventureRosterList {
   margin: 0;
   padding: 0;

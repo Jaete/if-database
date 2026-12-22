@@ -6,6 +6,7 @@ import type {
   ICandidate,
   ILedgerEntryView,
 } from '@/services/adventure.service';
+import type { IPlayerSearchResult } from '@/services/adventureWatchers.service';
 import { addSequentially, bulkAddMessage } from '@/lib/adventureFormat';
 import { jsonBody } from '@/lib/adventureApi';
 import {
@@ -412,6 +413,35 @@ export function useAdventurePanel({
     [base, load, notifyChanged]
   );
 
+  const searchPlayers = useCallback(
+    async (q: string, signal: AbortSignal) => {
+      const res = await call<{ players: IPlayerSearchResult[] }>(
+        `${base}/watchers?${new URLSearchParams({ q })}`,
+        { signal }
+      );
+      if (!res.ok || !res.data) throw new Error(res.error);
+      return res.data.players;
+    },
+    [base]
+  );
+
+  const writeWatcher = useCallback(
+    async (method: 'POST' | 'DELETE', forumUserId: number) => {
+      const res = await call<{ adventure: IAdventureView }>(
+        `${base}/watchers`,
+        jsonBody(method, { forumUserId })
+      );
+      if (res.ok && res.data) {
+        setAdventure(res.data.adventure);
+        notifyChanged();
+        return null;
+      }
+      if (res.status === 409) void load();
+      return res.error;
+    },
+    [base, load, notifyChanged]
+  );
+
   // Entries that still hold the refused character (gone ones drop out).
   const held = heldRaw
     ? {
@@ -493,5 +523,8 @@ export function useAdventurePanel({
     retryError,
     retryXp,
     openSheet,
+    searchPlayers,
+    addWatcher: (id: number) => writeWatcher('POST', id),
+    removeWatcher: (id: number) => writeWatcher('DELETE', id),
   };
 }

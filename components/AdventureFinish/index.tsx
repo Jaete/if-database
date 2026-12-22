@@ -19,6 +19,7 @@ import { AlertIcon, ArrowLeftIcon, CheckIcon, LoadingIcon } from '../Icons';
 import AdventureFrame from '../AdventureFrame';
 import AdventureFrameHandles from '../AdventureFrame/handles';
 import FinishMessage from '../FinishMessage';
+import AdventureWatcherNote from '../AdventureWatcherNote';
 import LevelUpButton from '../LevelUpButton';
 import XpSources from '../XpSources';
 import LedgerReview from './LedgerReview';
@@ -401,6 +402,7 @@ const AdventureFinish = ({
         title="O grupo está vazio"
         text="Adicione ao menos um personagem pelo quadro da aventura, no primeiro post do tópico, antes de finalizar."
       >
+        <AdventureWatcherNote watchers={adventure.watchers} />
         <div className={frame.adventureFrameActions}>{closeButton()}</div>
       </FinishMessage>
     );
@@ -684,6 +686,7 @@ const AdventureFinish = ({
                 bônus
               </small>
             </h2>
+            <AdventureWatcherNote watchers={adventure.watchers} />
             <div className={handles.adventureFinishWho}>
               {f.targets.map((t, i) => {
                 const p = adventure.participants[i];

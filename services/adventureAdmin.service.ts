@@ -36,6 +36,8 @@ import {
   FORUM_BASE,
   SHEET_SELECT,
   addParticipant,
+  toWatcherViews,
+  type IAdventureWatcherView,
   ensureIndexes,
   findDoc,
   isDuplicateKey,
@@ -58,6 +60,12 @@ import {
   type IPublicSheet,
   type ISheetDoc,
 } from './adventure.service';
+import {
+  addWatcher,
+  removeWatcher,
+  searchPlayers,
+  type IPlayerSearchResult,
+} from './adventureWatchers.service';
 
 // ── Types ────────────────────────────────────────────────
 
@@ -162,6 +170,8 @@ export interface IAdventureAdminView {
   };
   finishedBy?: { forumUserId: number; username?: string };
   participants: IAdventureAdminParticipant[];
+  /** Players without a sheet: post alerts only. */
+  watchers: IAdventureWatcherView[];
   /** Reason the adventure cannot be deleted right now, or null. */
   deleteBlocker: string | null;
   /** Finished, with no XP in flight: the admin may reopen it. */
@@ -538,6 +548,7 @@ async function toAdminView(adv: IAdventure): Promise<IAdventureAdminView> {
         }
       : {}),
     participants,
+    watchers: await toWatcherViews(adv.watchers),
     deleteBlocker: deleteBlocker(adv),
     canReopen: adv.status === 'finished' && !payoutBlocks,
     hasPendingXp,
@@ -812,6 +823,15 @@ export async function updateAdventureAdmin(
     input.narratorForumUserId !== adv.narratorForumUserId
   ) {
     const narrator = await requireNarrator(input.narratorForumUserId);
+    const watching = adv.watchers?.find(
+      (w) => w.forumUserId === narrator.forumUserId
+    );
+    if (watching) {
+      throw new AdventureError(
+        `${watching.username} está como jogador sem ficha; remova antes.`,
+        409
+      );
+    }
     if (adv.participants.length) {
       const clash = await PlayerModel.findOne({
         _id: { $in: adv.participants.map((p) => p.playerId) },
@@ -945,6 +965,49 @@ export async function removeParticipantAdmin(
   await log('removeParticipant', adv, actor, { playerId });
   return toAdminView(adv);
 }
+
+export async function searchPlayersAdmin(
+  topicId: number,
+  actor: IAdventureActor | null,
+  query: string
+): Promise<IPlayerSearchResult[]> {
+  requireWriter(actor);
+  await connectDB();
+  return searchPlayers(topicId, actor, query);
+}
+
+async function changeWatcher(
+  action: typeof addWatcher,
+  logged: 'addWatcher' | 'removeWatcher',
+  topicId: number,
+  forumUserId: number,
+  actor: IAdventureActor | null
+): Promise<IAdventureAdminView> {
+  requireWriter(actor);
+  await connectDB();
+  const before = (await findDoc(topicId))?.watchers;
+  await action(topicId, forumUserId, actor);
+  const adv = await requireAdventure(topicId);
+  const name = [...(adv.watchers ?? []), ...(before ?? [])].find(
+    (w) => w.forumUserId === forumUserId
+  )?.username;
+  await log(logged, adv, actor, {
+    changes: [{ field: 'watcher', after: name ?? `#${forumUserId}` }],
+  });
+  return toAdminView(adv);
+}
+
+export const addWatcherAdmin = (
+  topicId: number,
+  forumUserId: number,
+  actor: IAdventureActor | null
+) => changeWatcher(addWatcher, 'addWatcher', topicId, forumUserId, actor);
+
+export const removeWatcherAdmin = (
+  topicId: number,
+  forumUserId: number,
+  actor: IAdventureActor | null
+) => changeWatcher(removeWatcher, 'removeWatcher', topicId, forumUserId, actor);
 
 export async function reopenAdventureAdmin(
   topicId: number,

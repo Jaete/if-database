@@ -1,0 +1,60 @@
+@use '../../styles/globals' as *;
+
+.adventureWatcherNotice {
+  margin: 0 0 $spacing-2;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.45);
+}
+
+.adventureWatcherStatus {
+  margin: $spacing-2 0 0;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+}
+
+.adventureWatcherFailure {
+  margin: $spacing-2 0 0;
+  @include main-xs($color-error, $font-weight-regular, 1.4);
+}
+
+.adventureWatcherResults {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.adventureWatcherResult {
+  display: flex;
+  align-items: center;
+  gap: $spacing-3;
+  padding: $spacing-2 0;
+  border-bottom: 1px solid $color-border;
+}
+
+.adventureWatcherResultName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  @include cinzel-sm($color-text, $font-weight-bold, 1.3);
+}
+
+.adventureWatcherAdd {
+  @include flex-center();
+  flex: none;
+  gap: $spacing-2;
+  min-height: $spacing-8;
+  padding: $spacing-1 $spacing-3;
+  border-radius: $radius-md;
+  cursor: pointer;
+  @include main-xs($color-text, $font-weight-semibold, 1.2);
+  @include btn-secondary;
+
+  @include mobile {
+    min-height: $spacing-11;
+  }
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+}

@@ -6,6 +6,9 @@ import { useAuth } from '@/app/context/AuthContext';
 import {
   AdventureApiError,
   addAdventureParticipant,
+  addAdventureWatcher,
+  removeAdventureWatcher,
+  searchAdventurePlayers,
   deleteAdventure,
   fetchAdventure,
   fetchNarrators,
@@ -305,6 +308,18 @@ export const useAdventureAdminDetail = ({
     if (ok) setRemoving(null);
   };
 
+  const writeWatcher = async (
+    action: () => Promise<IAdventureAdminView>
+  ): Promise<string | null> => {
+    let failure = 'Aguarde a operação em andamento.';
+    const ok = await run('watcher', action, {
+      onError: (error) => {
+        failure = messageOf(error);
+      },
+    });
+    return ok ? null : failure;
+  };
+
   const retryXp = () =>
     run('retry', () => retryAdventureXp(topicId), {
       success: 'Pedido de reenvio concluído. Confira a situação de cada XP.',
@@ -404,6 +419,12 @@ export const useAdventureAdminDetail = ({
       addMany,
       remove,
       retryXp,
+      searchPlayers: (query: string, signal: AbortSignal) =>
+        searchAdventurePlayers(topicId, query, signal),
+      addWatcher: (id: number) =>
+        writeWatcher(() => addAdventureWatcher(topicId, id)),
+      removeWatcher: (id: number) =>
+        writeWatcher(() => removeAdventureWatcher(topicId, id)),
     },
     modal,
     openReopen: () => setModal('reopen'),

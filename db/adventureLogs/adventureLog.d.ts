@@ -8,6 +8,8 @@ export type AdventureLogAction =
   | 'reopen'
   | 'addParticipant'
   | 'removeParticipant'
+  | 'addWatcher'
+  | 'removeWatcher'
   | 'retryXp'
   | 'ledgerAdd'
   | 'ledgerEdit'

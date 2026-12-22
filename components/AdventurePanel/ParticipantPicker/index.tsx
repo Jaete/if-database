@@ -3,13 +3,17 @@
 import { useMemo, useState } from 'react';
 import type {
   IAdventureParticipantView,
+  IAdventureWatcherView,
   ICandidate,
   ILedgerEntryView,
 } from '@/services/adventure.service';
+import type { IPlayerSearchResult } from '@/services/adventureWatchers.service';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import { MAX_BULK_ADD, topicLabel } from '@/lib/adventureFormat';
 import AdventurePortrait from '../../AdventurePortrait';
 import AdventureHeldEntries from '../../AdventureHeldEntries';
+import AdventureWatcherList from '../../AdventureWatcherList';
+import AdventureWatcherSearch from '../../AdventureWatcherSearch';
 import ItemSearch from '../../ItemSearch';
 import { AlertIcon, CheckIcon, CloseIcon, PlusIcon } from '../../Icons';
 import ParticipantPickerHandles from './handles';
@@ -40,6 +44,13 @@ interface IProps {
   forumOrigin?: string;
   onDeleteEntry: (entry: ILedgerEntryView) => Promise<string | null>;
   onDismissHeld: () => void;
+  watchers: IAdventureWatcherView[];
+  onSearchPlayers: (
+    query: string,
+    signal: AbortSignal
+  ) => Promise<IPlayerSearchResult[]>;
+  onAddWatcher: (forumUserId: number) => Promise<string | null>;
+  onRemoveWatcher: (forumUserId: number) => Promise<string | null>;
 }
 
 const matches = (c: ICandidate, q: string) =>
@@ -74,6 +85,10 @@ const ParticipantPicker = ({
   forumOrigin,
   onDeleteEntry,
   onDismissHeld,
+  watchers,
+  onSearchPlayers,
+  onAddWatcher,
+  onRemoveWatcher,
 }: IProps) => {
   const handles = useCssHandles(ParticipantPickerHandles);
   const btn = (...mods: string[]) =>
@@ -97,6 +112,7 @@ const ParticipantPicker = ({
   }, [candidates, query]);
 
   const [selected, setSelected] = useState<string[]>([]);
+  const [mode, setMode] = useState<'sheet' | 'player'>('sheet');
   // Only sheets still available count: the ones that just went in drop out.
   const chosen = usable.filter(
     (c) => c.state === 'available' && selected.includes(c.player._id)
@@ -364,9 +380,26 @@ const ParticipantPicker = ({
             )}
           </>
         )}
+        <AdventureWatcherList watchers={watchers} onRemove={onRemoveWatcher} />
       </section>
 
-      <section className={handles.adventurePicker} aria-label="Fichas">
+      <section
+        className={handles.adventurePicker}
+        aria-label={mode === 'sheet' ? 'Fichas' : 'Jogadores'}
+      >
+        <div className={handles.adventureModes} role="group">
+          {(['sheet', 'player'] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              className={btn(mode === m ? 'primary' : 'secondary', 'sm')}
+              aria-pressed={mode === m}
+              onClick={() => setMode(m)}
+            >
+              {m === 'sheet' ? 'Adicionar ficha' : 'Adicionar jogador'}
+            </button>
+          ))}
+        </div>
         {notice && (
           <p className={handles.adventureNotice} role="alert">
             <AlertIcon />
@@ -389,101 +422,117 @@ const ParticipantPicker = ({
             <span>{bulkNotice.text}</span>
           </p>
         )}
-        <ItemSearch
-          label="Buscar ficha"
-          placeholder="Buscar por personagem, classe ou jogador"
-          value={query}
-          onChange={onQuery}
-        />
-
-        {candidatesState === 'loading' || candidatesState === 'idle' ? (
-          <div aria-busy="true">
-            {[0, 1, 2, 3].map((i) => (
-              <div
-                key={i}
-                className={handles.adventureCandidate}
-                aria-hidden="true"
-              >
-                <span
-                  className={`${handles.adventureSkeleton} ${handles.adventureSkeletonAvatar}`}
-                />
-                <span className={handles.adventureSkeletonLines}>
-                  <span
-                    className={`${handles.adventureSkeleton} ${handles.adventureSkeletonLine}`}
-                  />
-                  <span
-                    className={`${handles.adventureSkeleton} ${applyModifiers(handles.adventureSkeletonLine, 'short')}`}
-                  />
-                </span>
-              </div>
-            ))}
-            <p className={handles.adventureCount} role="status">
-              Carregando as fichas…
-            </p>
-          </div>
-        ) : candidatesState === 'error' ? (
-          <p className={handles.adventureEmptyList} role="alert">
-            Não foi possível carregar as fichas.{' '}
-            <button
-              type="button"
-              className={handles.adventureLinkButton}
-              onClick={onReloadCandidates}
-            >
-              Tentar de novo
-            </button>
-          </p>
+        {mode === 'player' ? (
+          <AdventureWatcherSearch
+            onSearch={onSearchPlayers}
+            onAdd={onAddWatcher}
+            addedIds={watchers.map((w) => w.forumUserId)}
+          />
         ) : (
           <>
-            <p className={handles.adventureCount}>
-              <b>{candidates.length}</b> fichas aprovadas · <b>{free}</b>{' '}
-              disponíveis
-            </p>
-            <div className={handles.adventureBulkBar}>
-              <span className={handles.adventureBulkText} aria-live="polite">
-                {chosen.length === 0
-                  ? 'Marque as fichas para adicionar.'
-                  : full
-                    ? `${chosen.length} selecionadas (máximo por vez)`
-                    : `${chosen.length} ${chosen.length === 1 ? 'selecionada' : 'selecionadas'}`}
-              </span>
-              <button
-                type="button"
-                className={btn('primary', 'sm')}
-                disabled={chosen.length === 0 || bulkPending}
-                aria-busy={bulkPending}
-                onClick={() => onAddMany(chosen)}
-              >
-                {bulkPending ? (
-                  <>
-                    <span className={handles.adventureSpinner} /> Adicionando…
-                  </>
-                ) : (
-                  <>
-                    <PlusIcon aria-hidden="true" />
+            <ItemSearch
+              label="Buscar ficha"
+              placeholder="Buscar por personagem, classe ou jogador"
+              value={query}
+              onChange={onQuery}
+            />
+
+            {candidatesState === 'loading' || candidatesState === 'idle' ? (
+              <div aria-busy="true">
+                {[0, 1, 2, 3].map((i) => (
+                  <div
+                    key={i}
+                    className={handles.adventureCandidate}
+                    aria-hidden="true"
+                  >
+                    <span
+                      className={`${handles.adventureSkeleton} ${handles.adventureSkeletonAvatar}`}
+                    />
+                    <span className={handles.adventureSkeletonLines}>
+                      <span
+                        className={`${handles.adventureSkeleton} ${handles.adventureSkeletonLine}`}
+                      />
+                      <span
+                        className={`${handles.adventureSkeleton} ${applyModifiers(handles.adventureSkeletonLine, 'short')}`}
+                      />
+                    </span>
+                  </div>
+                ))}
+                <p className={handles.adventureCount} role="status">
+                  Carregando as fichas…
+                </p>
+              </div>
+            ) : candidatesState === 'error' ? (
+              <p className={handles.adventureEmptyList} role="alert">
+                Não foi possível carregar as fichas.{' '}
+                <button
+                  type="button"
+                  className={handles.adventureLinkButton}
+                  onClick={onReloadCandidates}
+                >
+                  Tentar de novo
+                </button>
+              </p>
+            ) : (
+              <>
+                <p className={handles.adventureCount}>
+                  <b>{candidates.length}</b> fichas aprovadas · <b>{free}</b>{' '}
+                  disponíveis
+                </p>
+                <div className={handles.adventureBulkBar}>
+                  <span
+                    className={handles.adventureBulkText}
+                    aria-live="polite"
+                  >
                     {chosen.length === 0
-                      ? 'Adicionar fichas'
-                      : `Adicionar ${chosen.length} ${chosen.length === 1 ? 'ficha' : 'fichas'}`}
+                      ? 'Marque as fichas para adicionar.'
+                      : full
+                        ? `${chosen.length} selecionadas (máximo por vez)`
+                        : `${chosen.length} ${chosen.length === 1 ? 'selecionada' : 'selecionadas'}`}
+                  </span>
+                  <button
+                    type="button"
+                    className={btn('primary', 'sm')}
+                    disabled={chosen.length === 0 || bulkPending}
+                    aria-busy={bulkPending}
+                    onClick={() => onAddMany(chosen)}
+                  >
+                    {bulkPending ? (
+                      <>
+                        <span className={handles.adventureSpinner} />{' '}
+                        Adicionando…
+                      </>
+                    ) : (
+                      <>
+                        <PlusIcon aria-hidden="true" />
+                        {chosen.length === 0
+                          ? 'Adicionar fichas'
+                          : `Adicionar ${chosen.length} ${chosen.length === 1 ? 'ficha' : 'fichas'}`}
+                      </>
+                    )}
+                  </button>
+                </div>
+                <ul className={handles.adventureCandidates} role="list">
+                  {usable.map(row)}
+                </ul>
+                {blocked.length > 0 && (
+                  <>
+                    <div className={handles.adventureDivider}>
+                      Indisponíveis
+                    </div>
+                    <ul className={handles.adventureCandidates} role="list">
+                      {blocked.map(row)}
+                    </ul>
                   </>
                 )}
-              </button>
-            </div>
-            <ul className={handles.adventureCandidates} role="list">
-              {usable.map(row)}
-            </ul>
-            {blocked.length > 0 && (
-              <>
-                <div className={handles.adventureDivider}>Indisponíveis</div>
-                <ul className={handles.adventureCandidates} role="list">
-                  {blocked.map(row)}
-                </ul>
+                {usable.length + blocked.length === 0 && (
+                  <p className={handles.adventureEmptyList}>
+                    {query
+                      ? `Nenhuma ficha com “${query}”.`
+                      : 'Nenhuma ficha aprovada ainda.'}
+                  </p>
+                )}
               </>
-            )}
-            {usable.length + blocked.length === 0 && (
-              <p className={handles.adventureEmptyList}>
-                {query
-                  ? `Nenhuma ficha com “${query}”.`
-                  : 'Nenhuma ficha aprovada ainda.'}
-              </p>
             )}
           </>
         )}

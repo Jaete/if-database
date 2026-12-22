@@ -20,6 +20,7 @@ const ParticipantPickerHandles = [
   'adventureChipConfirm',
   'adventureEmptyList',
   'adventurePicker',
+  'adventureModes',
   'adventureCount',
   'adventureCandidates',
   'adventureCandidate',

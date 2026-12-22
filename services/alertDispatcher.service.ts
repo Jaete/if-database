@@ -3,6 +3,10 @@
  * stream (no polling); the delivery is recorded before the send, so a repeated
  * event, a second process or a restart does not send it twice. Nothing here
  * can fail the bell: it only reads the adventures.
+ *
+ * A `send` channel gets one message per subscriber. A `broadcast` channel is
+ * shared: it gets every alert, and its subscribers only decide who is
+ * mentioned.
  */
 import { createHash, randomUUID } from 'node:crypto';
 import type { Types } from 'mongoose';
@@ -46,6 +50,12 @@ import {
   PENDING_TTL_MS,
   toPayload,
 } from './alertChannels.service';
+import {
+  FEED_MAX_AGE_MS,
+  feedHeartbeat,
+  HEARTBEAT_MS,
+  observeFeed,
+} from './alertFeed.service';
 
 export const SEND_TIMEOUT_MS = 10_000;
 export const LEASE_MS = 30_000;
@@ -59,6 +69,8 @@ const MAX_RETRY_WAIT_MS = 60 * 60 * 1000;
 export const NONCE_WINDOW_MS = 2 * 60_000;
 export const START_BACKOFF_MIN_MS = 5_000;
 export const START_BACKOFF_MAX_MS = 5 * 60_000;
+/** The DB tests share the database: their topics stay out of the real channel. */
+export const TEST_TOPIC_FLOOR = 990_000_000;
 
 type BroadcastAdapter = Extract<IAlertAdapter, { broadcast: unknown }>;
 type SingleAdapter = Extract<IAlertAdapter, { send: unknown }>;
@@ -75,6 +87,12 @@ export interface IAlertDispatcherOptions {
   backoffMs?: number[];
   /** Extra filter on channels (tests stay within their own data). */
   channelScope?: Record<string, unknown>;
+  /** Ledger of the shared channel (tests use their own). */
+  feedName?: string;
+  /** Topics the shared channel announces. */
+  feedTopic?: (topicId: number) => boolean;
+  /** Older unsent messages of the shared channel are dropped. */
+  feedMaxAgeMs?: number;
   /** Topics of the catch-up pass made when the stream (re)opens. */
   listTopicIds?: () => Promise<number[]>;
 }
@@ -190,6 +208,9 @@ export function createAlertDispatcher(
     leaseMs = LEASE_MS,
     backoffMs = BACKOFF_MS,
     channelScope = {},
+    feedName = 'discord',
+    feedMaxAgeMs = FEED_MAX_AGE_MS,
+    feedTopic = (topicId: number) => topicId < TEST_TOPIC_FLOOR,
     listTopicIds = listOpenTopicIds,
   } = options;
   const adapters = () => options.adapters ?? alertAdapters();
@@ -199,6 +220,7 @@ export function createAlertDispatcher(
   let events: IAdventureEvents | null = null;
   let unsubscribe: (() => void) | null = null;
   let stopped = false;
+  let heartbeat: ReturnType<typeof setInterval> | null = null;
   let sweeping: Promise<void> | null = null;
   let sweepAgain = false;
 
@@ -369,10 +391,10 @@ export function createAlertDispatcher(
     await settle(result, live, leaseToken, [channel]);
   };
 
-  /** One message for all the subscribers concerned by a batch. */
+  /** One message of the shared channel, mentioning who is concerned. */
   const sendBatch = async (
     adapter: BroadcastAdapter,
-    byId: Map<string, IAlertChannelTarget>,
+    channels: IAlertChannelTarget[],
     topicId: number,
     batchId: string,
     ids: Types.ObjectId[],
@@ -384,47 +406,52 @@ export function createAlertDispatcher(
       { batchId }
     );
     if (!claimed.length) return;
-    // Still true for that person: in the adventure, same round, same posts.
-    const current = new Set(derived.map((a) => `${a.forUserId}:${a.alert.id}`));
-    const channelOf = (d: Claimed) => byId.get(String(d.channelId))!;
-    const stale = claimed.filter(
-      (d) =>
-        !wants(channelOf(d), d.kind, topicId) ||
-        !channelOf(d).discord ||
-        !current.has(`${channelOf(d).forumUserId}:${d.alertKey}`)
-    );
+    // Still true: same round, same posts.
+    const current = new Set(derived.map((a) => a.alert.id));
+    const stale = claimed.filter((d) => !current.has(d.alertKey));
     const live = claimed.filter((d) => !stale.includes(d));
     await dropStale(stale, leaseToken);
     if (!live.length) return;
 
+    const keys = new Set(live.map((d) => d.alertKey));
+    const concerned = channels.filter(
+      (c) =>
+        c.discord &&
+        derived.some(
+          (a) =>
+            a.forUserId === c.forumUserId &&
+            keys.has(a.alert.id) &&
+            wants(c, a.alert.kind, topicId)
+        )
+    );
     const state = derived.find((a) => isStateKind(a.alert.kind));
     const summary = alertSummary([
       ...live.map((d) => d.payload),
       ...(state ? [toPayload(state)] : []),
     ]);
     // Notified of the state itself: only who it is about and wants it.
-    const about = state
-      ? live.find(
-          (d) =>
-            d.kind === state.alert.kind &&
-            channelOf(d).forumUserId === state.forUserId
-        )
-      : undefined;
+    const about =
+      state && keys.has(state.alert.id)
+        ? concerned.find(
+            (c) =>
+              c.forumUserId === state.forUserId &&
+              wants(c, state.alert.kind, topicId)
+          )
+        : undefined;
     const newest = [...live].sort(
       (a, b) => a.payload.postId - b.payload.postId
     )[live.length - 1].payload;
-    const channels = [...new Set(live.map(channelOf))];
     const message: IAlertBroadcast = {
       topicId,
       topicTitle: newest.topicTitle,
       path: newest.path,
       sentence: summary.sentence,
-      mentions: [...new Set(channels.map((c) => c.discord!.userId))],
+      mentions: [...new Set(concerned.map((c) => c.discord!.userId))],
       ...(state && summary.state
         ? {
             state: {
               kind: summary.state,
-              ...(about ? { userId: channelOf(about).discord!.userId } : {}),
+              ...(about ? { userId: about.discord!.userId } : {}),
               ...(state.missingName ? { name: state.missingName } : {}),
             },
           }
@@ -437,23 +464,22 @@ export function createAlertDispatcher(
     const result = await guard((signal) =>
       adapter.broadcast(message, { signal })
     );
-    await settle(result, live, leaseToken, channels);
+    await settle(result, live, leaseToken, concerned);
   };
 
   /**
-   * A retry keeps its batch (same nonce, same people); what is new goes in a
-   * batch of its own, never repeating who was already notified.
+   * A retry keeps its batch (same nonce); what is new goes in a batch of its
+   * own, never repeating what was already announced.
    */
-  const flushGroup = async (
+  const flushFeed = async (
     adapter: BroadcastAdapter,
+    feedId: Types.ObjectId,
     channels: IAlertChannelTarget[],
     topicId: number,
     derived: IAdventureAlert[]
   ) => {
-    if (!channels.length) return;
     const now = new Date();
-    const byId = new Map(channels.map((c) => [String(c._id), c]));
-    const scope = { channelId: { $in: channels.map((c) => c._id) }, topicId };
+    const scope = { channelId: feedId, topicId };
     await giveUp(scope, now);
     await AlertDelivery.updateMany(
       {
@@ -462,6 +488,15 @@ export function createAlertDispatcher(
         leaseUntil: { $lte: new Date(now.getTime() - NONCE_WINDOW_MS) },
       },
       { $set: { state: 'failed', expiresAt: done() } }
+    );
+    // After a long outage, old news must not come out in a burst.
+    await AlertDelivery.updateMany(
+      {
+        ...scope,
+        createdAt: { $lt: new Date(now.getTime() - feedMaxAgeMs) },
+        $or: eligible(now),
+      },
+      { $set: { state: 'baseline', expiresAt: done() } }
     );
     const waiting = await AlertDelivery.find({ ...scope, $or: eligible(now) })
       .select('batchId')
@@ -473,7 +508,7 @@ export function createAlertDispatcher(
       batches.set(key, [...(batches.get(key) ?? []), d._id]);
     }
     for (const [batchId, ids] of batches) {
-      await sendBatch(adapter, byId, topicId, batchId, ids, derived);
+      await sendBatch(adapter, channels, topicId, batchId, ids, derived);
     }
   };
 
@@ -527,6 +562,7 @@ export function createAlertDispatcher(
       adv
         ? [
             adv.narratorForumUserId,
+            ...(adv.watchers ?? []).map((w) => w.forumUserId),
             ...[...sheets.values()].flatMap((s) =>
               s.ownerForumUserId != null ? [s.ownerForumUserId] : []
             ),
@@ -538,7 +574,8 @@ export function createAlertDispatcher(
       state: { $in: ['pending', 'sending'] },
     });
     const users = [...new Set([...members, ...waiting])];
-    if (!users.length) return;
+    const shared = [...registry.values()].some((a) => a.broadcast);
+    if (!users.length && !shared) return;
     const channels = (await AlertChannel.find({
       $and: [
         channelScope,
@@ -570,17 +607,20 @@ export function createAlertDispatcher(
       }
     };
 
+    const feedIds: Types.ObjectId[] = [];
     await Promise.all(
       [...registry.values()].map(async (adapter) => {
         const own = channels.filter((c) => c.type === adapter.type);
         if (adapter.broadcast) {
-          const ready = await Promise.all(own.map(prepare));
-          await flushGroup(
-            adapter,
-            own.filter((_, i) => ready[i]),
-            topicId,
-            derived
-          ).catch((error: unknown) => log('group', errorCode(error)));
+          if (!feedTopic(topicId)) return;
+          try {
+            const feedId = await observeFeed(feedName, topicId, adv, derived);
+            if (!feedId) return;
+            feedIds.push(feedId);
+            await flushFeed(adapter, feedId, own, topicId, derived);
+          } catch (error) {
+            log('feed', errorCode(error));
+          }
           return;
         }
         await Promise.all(
@@ -593,10 +633,7 @@ export function createAlertDispatcher(
         );
       })
     );
-    await scheduleNext(
-      topicId,
-      channels.map((c) => c._id)
-    );
+    await scheduleNext(topicId, [...channels.map((c) => c._id), ...feedIds]);
   };
 
   function dispatchTopic(topicId: number): Promise<void> {
@@ -648,6 +685,14 @@ export function createAlertDispatcher(
       unsubscribe = events.subscribeAll((topicId) => {
         void (topicId === null ? sweep() : dispatchTopic(topicId));
       });
+      // Tells quiet days apart from the dispatcher being off.
+      heartbeat = setInterval(() => {
+        if (![...adapters().values()].some((a) => a.broadcast)) return;
+        void feedHeartbeat(feedName).catch((error: unknown) =>
+          log('heartbeat', errorCode(error))
+        );
+      }, HEARTBEAT_MS);
+      heartbeat.unref?.();
     },
     stop() {
       stopped = true;
@@ -655,6 +700,8 @@ export function createAlertDispatcher(
       unsubscribe = null;
       events?.shutdown();
       events = null;
+      if (heartbeat) clearInterval(heartbeat);
+      heartbeat = null;
       for (const timer of timers.values()) clearTimeout(timer);
       timers.clear();
     },

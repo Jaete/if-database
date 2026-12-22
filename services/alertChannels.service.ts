@@ -3,6 +3,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { Types } from 'mongoose';
 import AlertChannel from '../db/alertChannels/alertChannels';
 import AlertDelivery from '../db/alertDeliveries/alertDeliveries';
+import AlertFeed from '../db/alertFeeds/alertFeeds';
 import AlertPairing from '../db/alertPairings/alertPairings';
 import { ALERT_KINDS } from '../db/alertChannels/schema';
 import type {
@@ -55,6 +56,7 @@ export function ensureAlertIndexes(): Promise<unknown> {
     AlertChannel.createIndexes(),
     AlertDelivery.createIndexes(),
     AlertPairing.createIndexes(),
+    AlertFeed.createIndexes(),
   ]).catch((error: unknown) => {
     indexes = null;
     throw error;
@@ -114,11 +116,16 @@ export function entryKey(
   forumUserId: number,
   sheets: Map<string, IAlertSheet>
 ): string {
-  const added = adv.participants
-    .filter(
-      (p) => sheets.get(String(p.playerId))?.ownerForumUserId === forumUserId
-    )
-    .map((p) => (p.addedAt ? new Date(p.addedAt).getTime() : 0));
+  const added = [
+    ...adv.participants
+      .filter(
+        (p) => sheets.get(String(p.playerId))?.ownerForumUserId === forumUserId
+      )
+      .map((p) => p.watchingSince ?? p.addedAt),
+    ...(adv.watchers ?? [])
+      .filter((w) => w.forumUserId === forumUserId)
+      .map((w) => w.addedAt),
+  ].map((d) => (d ? new Date(d).getTime() : 0));
   return `${adv.rounds?.length ?? 0}:${added.length ? Math.min(...added) : 0}`;
 }
 

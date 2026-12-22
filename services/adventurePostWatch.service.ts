@@ -15,6 +15,7 @@ import {
   createPostWatchScheduler,
   type IPostWatchScheduler,
 } from '../lib/postWatchScheduler';
+import { watcherSheets } from './adventureAlerts.service';
 import { connectDB } from '../lib/db';
 import { readForumProfile } from './forumAuth.service';
 import {
@@ -61,7 +62,7 @@ export async function loadPostWatchContext(
     status: 'active',
   })
     .select(
-      'narratorForumUserId narratorUsername participants.playerId postWatch'
+      'narratorForumUserId narratorUsername participants.playerId watchers postWatch'
     )
     .lean();
   if (!adv) return null;
@@ -72,6 +73,7 @@ export async function loadPostWatchContext(
         .select('ownerForumUserId ownerUsername status')
         .lean<IPostWatchParticipant[]>()
     : [];
+  sheets.push(...watcherSheets(adv.watchers));
   const ids = [
     ...new Set(
       sheets

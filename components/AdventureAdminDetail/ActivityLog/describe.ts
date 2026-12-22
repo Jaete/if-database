@@ -20,6 +20,13 @@ export function describeAdventureLog(entry: IAdventureAdminLog): string {
       return `adicionou ${player} ao grupo`;
     case 'removeParticipant':
       return `removeu ${player} do grupo`;
+    case 'addWatcher':
+    case 'removeWatcher': {
+      const name = plain(entry.changes?.[0]?.after);
+      return entry.action === 'addWatcher'
+        ? `adicionou ${name} como jogador sem ficha`
+        : `removeu o jogador sem ficha ${name}`;
+    }
     case 'ledgerAdd':
       return 'registrou um lançamento no diário da aventura';
     case 'ledgerEdit':

@@ -1,0 +1,117 @@
+@use '../../styles/globals' as *;
+
+.adventureWatcherList {
+  margin-top: $spacing-3;
+}
+
+.adventureWatcherLabel {
+  margin: 0;
+  text-transform: uppercase;
+  @include label-xs($color-text-subtle, $font-weight-semibold, 1.2);
+}
+
+.adventureWatcherItems {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.adventureWatcherRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-3;
+  padding: $spacing-2 0;
+  border-bottom: 1px solid $color-border;
+
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
+.adventureWatcherText {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: $spacing-1;
+  min-width: 0;
+}
+
+.adventureWatcherName {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  @include cinzel-sm($color-text, $font-weight-bold, 1.3);
+}
+
+.adventureWatcherSeal {
+  padding: 0 $spacing-2;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-sm;
+  @include label-xs($color-text-muted, $font-weight-semibold, 1.6);
+}
+
+.adventureWatcherInfo {
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+}
+
+.adventureWatcherRemove {
+  @include flex-center();
+  flex: none;
+  width: $spacing-8;
+  height: $spacing-8;
+  padding: 0;
+  border-radius: $radius-md;
+  cursor: pointer;
+  @include btn-ghost;
+
+  @include mobile {
+    width: $spacing-11;
+    height: $spacing-11;
+  }
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+
+  &:hover:not(:disabled) {
+    color: $color-danger;
+    border-color: $error-border;
+    background: $error-bg;
+  }
+}
+
+.adventureWatcherConfirm {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: $spacing-2;
+}
+
+.adventureWatcherConfirmButton {
+  min-height: $spacing-8;
+  padding: $spacing-1 $spacing-3;
+  border-radius: $radius-md;
+  cursor: pointer;
+  @include main-xs($color-text, $font-weight-semibold, 1.2);
+
+  @include mobile {
+    min-height: $spacing-11;
+  }
+
+  &--ghost {
+    @include btn-ghost;
+  }
+
+  &--danger {
+    @include btn-danger;
+  }
+}
+
+.adventureWatcherError {
+  @include main-xs($color-error, $font-weight-regular, 1.4);
+}

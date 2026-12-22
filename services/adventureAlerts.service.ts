@@ -49,18 +49,31 @@ export const buildAlertPath = (
 
 /** Adventure fields `buildAdventureAlerts` reads. */
 export const ALERT_ADVENTURE_FIELDS =
-  'forumTopicId topicTitle narratorForumUserId narratorUsername participants.playerId participants.addedAt rounds.round postWatch';
+  'forumTopicId topicTitle narratorForumUserId narratorUsername participants.playerId participants.addedAt participants.watchingSince watchers rounds.round postWatch';
 
 export interface IAlertAdventure {
   forumTopicId: number;
   topicTitle?: string;
   narratorForumUserId: number;
   narratorUsername?: string;
-  participants: { playerId: Types.ObjectId; addedAt?: Date }[];
+  participants: {
+    playerId: Types.ObjectId;
+    addedAt?: Date;
+    watchingSince?: Date;
+  }[];
+  watchers?: { forumUserId: number; username: string; addedAt?: Date }[];
   /** One per finish: tells a reopened adventure from the one before. */
   rounds?: unknown[];
   postWatch?: IAdventurePostWatch | null;
 }
+
+/** Watchers seen as sheets: the round math only needs the owner. */
+export const watcherSheets = (watchers: IAlertAdventure['watchers']) =>
+  (watchers ?? []).map((w) => ({
+    ownerForumUserId: w.forumUserId,
+    ownerUsername: w.username,
+    status: null,
+  }));
 
 export interface IAlertSheet {
   _id: Types.ObjectId;
@@ -104,11 +117,15 @@ export function buildAdventureAlerts(
 ): IAdventureAlert[] {
   const watch = adv.postWatch;
   if (!watch) return [];
-  const expected = expectedPlayers({
-    participants: adv.participants.flatMap((p) => {
+  const people = [
+    ...adv.participants.flatMap((p) => {
       const s = sheetsById.get(String(p.playerId));
       return s ? [s] : [];
     }),
+    ...watcherSheets(adv.watchers),
+  ];
+  const expected = expectedPlayers({
+    participants: people,
     narratorUserId: adv.narratorForumUserId,
   });
   const derived = deriveAlerts({
@@ -141,7 +158,7 @@ export function buildAdventureAlerts(
       ...(alert.kind === 'lastPlayer'
         ? {
             missingName: cleanActorName(
-              [...sheetsById.values()].find(
+              [...sheetsById.values(), ...watcherSheets(adv.watchers)].find(
                 (s) => s.ownerForumUserId === alert.forUserId && s.ownerUsername
               )?.ownerUsername
             ),
@@ -161,7 +178,7 @@ export function buildAdventureAlerts(
   });
 }
 
-/** Active adventures the user plays in (approved sheet) or narrates. */
+/** Active adventures the user plays in (sheet or not) or narrates. */
 export async function findActiveAdventuresFor(
   forumUserId: number
 ): Promise<IAlertAdventure[]> {
@@ -176,6 +193,7 @@ export async function findActiveAdventuresFor(
     $or: [
       { narratorForumUserId: forumUserId },
       { 'participants.playerId': { $in: owned.map((p) => p._id) } },
+      { 'watchers.forumUserId': forumUserId },
     ],
   })
     .select(ALERT_ADVENTURE_FIELDS)

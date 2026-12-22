@@ -162,6 +162,9 @@ const AdventureAdminDetail = ({
             onAskRemove={group.askRemove}
             onRemove={group.remove}
             onRetryXp={group.retryXp}
+            onSearchPlayers={group.searchPlayers}
+            onAddWatcher={group.addWatcher}
+            onRemoveWatcher={group.removeWatcher}
           />
           {view.status === 'active' && group.pickerOpen && detail.canWrite && (
             <CandidatePicker

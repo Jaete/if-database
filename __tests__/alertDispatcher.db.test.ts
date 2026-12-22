@@ -19,6 +19,7 @@ if (process.env.ALLOW_DB_TESTS !== '1') {
 }
 
 const TOPIC = 990000900;
+const FEED = 'zz-test';
 const NAR = 987671100;
 const U1 = 987671101;
 const U2 = 987671102;
@@ -39,6 +40,8 @@ async function main() {
     await import('../db/alertDeliveries/alertDeliveries');
   const { default: Pairing } =
     await import('../db/alertPairings/alertPairings');
+  const { default: Feed } = await import('../db/alertFeeds/alertFeeds');
+  const { FEED_GAP_MS } = await import('../services/alertFeed.service');
   const channels = await import('../services/alertChannels.service');
   const { createAlertDispatcher } =
     await import('../services/alertDispatcher.service');
@@ -49,6 +52,8 @@ async function main() {
     await Channel.deleteMany({ forumUserId: { $in: USERS } });
     await Delivery.deleteMany({ forumUserId: { $in: USERS } });
     await Pairing.deleteMany({ forumUserId: { $in: USERS } });
+    await Feed.deleteMany({ name: FEED });
+    await Delivery.deleteMany({ topicId: TOPIC });
   };
 
   const sent: { user: number; message: IAlertMessage }[] = [];
@@ -83,6 +88,8 @@ async function main() {
         ['obsidian', fake],
       ]),
       channelScope: { forumUserId: { $in: USERS } },
+      feedName: FEED,
+      feedTopic: (id: number) => id === TOPIC,
       listTopicIds: async () => [TOPIC],
       backoffMs: [20, 20, 20],
       ...extra,
@@ -454,15 +461,22 @@ async function main() {
       assert.equal(sent.length, 1);
     });
 
+    /** A dispatcher that already made the first read of the topic. */
+    const primed = async (extra: object = {}) => {
+      const d = dispatcher(extra);
+      await d.dispatchTopic(TOPIC);
+      return d;
+    };
+
     await test('discord: one message, mentioning who is concerned', async () => {
       await link(U1);
       await link(U3);
       await link(NAR);
+      const d = await primed();
       await watch(100, [
         [U1, 110],
         [U2, 120],
       ]);
-      const d = dispatcher();
       await d.dispatchTopic(TOPIC);
       await d.dispatchTopic(TOPIC);
       assert.equal(posts.length, 1);
@@ -479,26 +493,83 @@ async function main() {
       assert.equal(posts[0].state?.userId, `${U3}`);
     });
 
+    await test('discord: posted with nobody connected, once', async () => {
+      const d = await primed();
+      await watch(100);
+      await d.dispatchTopic(TOPIC);
+      await watch(100, [[U1, 110]]);
+      await d.dispatchTopic(TOPIC);
+      await Promise.all([d, dispatcher()].map((x) => x.dispatchTopic(TOPIC)));
+      assert.deepEqual(
+        posts.map((p) => [p.sentence, p.mentions.length]),
+        [
+          ['o narrador Nocturne postou', 0],
+          ['Caine postou', 0],
+        ]
+      );
+    });
+
+    await test('discord: the first read announces nothing', async () => {
+      await watch(100, [[U1, 110]]);
+      const d = await primed();
+      await dispatcher().sweep();
+      assert.equal(posts.length, 0);
+      await watch(100, [
+        [U1, 110],
+        [U2, 120],
+      ]);
+      await d.dispatchTopic(TOPIC);
+      assert.equal(posts.length, 1);
+      assert.equal(posts[0].state?.kind, 'lastPlayer');
+    });
+
+    await test('discord: after a long silence, starts over', async () => {
+      const d = await primed();
+      const past = new Date(Date.now() - FEED_GAP_MS - 60_000);
+      await Feed.updateMany(
+        { name: FEED },
+        { $set: { aliveAt: past, resetAt: past, seenAt: past } }
+      );
+      await watch(100, [[U1, 110]]);
+      await d.dispatchTopic(TOPIC);
+      assert.equal(posts.length, 0);
+      await watch(200);
+      await d.dispatchTopic(TOPIC);
+      assert.equal(posts.length, 1);
+    });
+
+    await test('discord: a reopened adventure starts over', async () => {
+      const d = await primed();
+      await Adventure.collection.updateOne(
+        { forumTopicId: TOPIC },
+        { $push: { rounds: { round: 1 } } as never }
+      );
+      await watch(200);
+      await d.dispatchTopic(TOPIC);
+      assert.equal(posts.length, 0);
+    });
+
     await test('discord: missing not linked, same account twice', async () => {
       await link(U1, '555');
       await link(U2, '555');
+      const d = await primed();
       await watch(100);
-      await dispatcher().dispatchTopic(TOPIC);
+      await d.dispatchTopic(TOPIC);
       assert.deepEqual(posts[0].mentions, ['555']);
       await watch(100, [
         [U1, 110],
         [U2, 120],
       ]);
-      await dispatcher().dispatchTopic(TOPIC);
+      await d.dispatchTopic(TOPIC);
       assert.equal(posts[1].state?.userId, undefined);
       assert.ok(posts[1].state?.name?.startsWith('dono'));
     });
 
     await test('discord: who left is not mentioned on a retry', async () => {
       await link(U3);
+      const d = await primed();
       await watch(100);
       behave = async () => 'deferred';
-      const d = dispatcher();
       await d.dispatchTopic(TOPIC);
       await Adventure.updateOne(
         { forumTopicId: TOPIC },
@@ -506,25 +577,34 @@ async function main() {
       );
       behave = async () => 'sent';
       await d.dispatchTopic(TOPIC);
-      assert.equal(posts.length, 0);
+      assert.equal(posts.length, 1);
+      assert.deepEqual(posts[0].mentions, []);
     });
 
-    await test('discord: nobody concerned, nothing posted', async () => {
+    await test('discord: muted or paused only drops the mention', async () => {
       const c = await link(U3);
       await channels.updateChannelPreferences(U3, String(c._id), {
         mutedTopicIds: [TOPIC],
       });
+      const d = await primed();
       await watch(100);
-      await dispatcher().dispatchTopic(TOPIC);
-      assert.equal(posts.length, 0);
+      await d.dispatchTopic(TOPIC);
+      await channels.updateChannelPreferences(U3, String(c._id), {
+        mutedTopicIds: [],
+      });
+      await channels.pauseChannel(U3, String(c._id));
+      await watch(200);
+      await d.dispatchTopic(TOPIC);
+      assert.deepEqual(
+        posts.map((p) => p.mentions),
+        [[], []]
+      );
     });
 
-    await test('discord: a retry keeps the key; new ones apart', async () => {
+    await test('discord: a retry keeps the key', async () => {
       await link(U3);
-      await watch(100);
       const keys: string[] = [];
-      behave = async () => ({ retry: true, code: 'discord-502' });
-      const d = dispatcher({
+      const d = await primed({
         adapters: new Map([
           [
             'discord',
@@ -539,34 +619,46 @@ async function main() {
         ]),
         backoffMs: [200, 200, 200],
       });
+      behave = async () => ({ retry: true, code: 'discord-502' });
+      await watch(100);
       await d.dispatchTopic(TOPIC);
       behave = async () => 'sent';
       await wait(1500);
       assert.equal(keys.length, 2);
       assert.equal(keys[0], keys[1]);
       assert.equal(
-        await Delivery.countDocuments({ forumUserId: U3, state: 'sent' }),
+        await Delivery.countDocuments({ topicId: TOPIC, state: 'sent' }),
         1
       );
     });
 
     await test('discord: an old send of unknown outcome is dropped', async () => {
-      await link(U3);
-      await watch(100);
+      const d = await primed();
       behave = async () => 'deferred';
-      const d = dispatcher();
+      await watch(100);
       await d.dispatchTopic(TOPIC);
       await Delivery.updateMany(
-        { forumUserId: U3, state: 'pending' },
+        { topicId: TOPIC, state: 'pending' },
         { state: 'sending', leaseUntil: new Date(Date.now() - 10 * 60_000) }
       );
       behave = async () => 'sent';
       await d.dispatchTopic(TOPIC);
       assert.equal(posts.length, 0);
       assert.equal(
-        await Delivery.countDocuments({ forumUserId: U3, state: 'failed' }),
+        await Delivery.countDocuments({ topicId: TOPIC, state: 'failed' }),
         1
       );
+    });
+
+    await test('discord: news held too long is not sent', async () => {
+      const d = await primed({ feedMaxAgeMs: 200 });
+      behave = async () => 'deferred';
+      await watch(100);
+      await d.dispatchTopic(TOPIC);
+      await wait(400);
+      behave = async () => 'sent';
+      await d.dispatchTopic(TOPIC);
+      assert.equal(posts.length, 0);
     });
 
     await test('limits, device token and single-use pairing', async () => {
@@ -599,6 +691,8 @@ async function main() {
       (await Player.countDocuments({ slug: /^zz-adv-test-alert-/ })) +
       (await Channel.countDocuments({ forumUserId: { $in: USERS } })) +
       (await Delivery.countDocuments({ forumUserId: { $in: USERS } })) +
+      (await Delivery.countDocuments({ topicId: TOPIC })) +
+      (await Feed.countDocuments({ name: FEED })) +
       (await Pairing.countDocuments({ forumUserId: { $in: USERS } }));
     console.log(`  resíduo: ${left}`);
     if (left) failed += 1;

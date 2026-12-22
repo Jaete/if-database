@@ -25,6 +25,7 @@ export const AdventureSchema = new Schema<IAdventure>(
         },
         addedAt: { type: Date, required: true },
         addedByForumUserId: { type: Number, required: true },
+        watchingSince: Date,
         xpAwarded: Number,
         xpStatus: { type: String, enum: ['pending', 'granted', 'failed'] },
         xpError: String,
@@ -42,6 +43,15 @@ export const AdventureSchema = new Schema<IAdventure>(
         lootStatus: { type: String, enum: ['pending', 'granted', 'failed'] },
         lootError: String,
         lootPendingSince: Date,
+      },
+    ],
+    watchers: [
+      {
+        _id: false,
+        forumUserId: { type: Number, required: true },
+        username: { type: String, required: true },
+        addedAt: { type: Date, required: true },
+        addedByForumUserId: { type: Number, required: true },
       },
     ],
     round: Number,
@@ -207,6 +217,11 @@ AdventureSchema.index(
     },
     name: 'participants_playerId_active_unique',
   }
+);
+// Alerts of a player who is in an adventure without a sheet.
+AdventureSchema.index(
+  { 'watchers.forumUserId': 1, status: 1 },
+  { name: 'watchers_forumUserId_status' }
 );
 // Lookup of finished adventures (profile list).
 AdventureSchema.index(

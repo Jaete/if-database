@@ -9,6 +9,7 @@ import type {
   ITopicPreview,
 } from '@/services/adventureAdmin.service';
 import type { ICandidate } from '@/services/adventure.service';
+import type { IPlayerSearchResult } from '@/services/adventureWatchers.service';
 
 export type {
   IAdventureAdminLog,
@@ -207,6 +208,25 @@ export const addAdventureParticipant = (topicId: number, playerId: string) =>
 
 export const removeAdventureParticipant = (topicId: number, playerId: string) =>
   send(`${detailUrl(topicId)}/participants`, 'DELETE', { playerId });
+
+export async function searchAdventurePlayers(
+  topicId: number,
+  query: string,
+  signal?: AbortSignal
+): Promise<IPlayerSearchResult[]> {
+  const search = new URLSearchParams({ q: query });
+  const { players } = await request<{ players: IPlayerSearchResult[] }>(
+    `${detailUrl(topicId)}/watchers?${search}`,
+    { signal }
+  );
+  return players;
+}
+
+export const addAdventureWatcher = (topicId: number, forumUserId: number) =>
+  send(`${detailUrl(topicId)}/watchers`, 'POST', { forumUserId });
+
+export const removeAdventureWatcher = (topicId: number, forumUserId: number) =>
+  send(`${detailUrl(topicId)}/watchers`, 'DELETE', { forumUserId });
 
 /**
  * `confirm` is the topic number typed by the admin; omitted only for an active

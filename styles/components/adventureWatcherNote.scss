@@ -1,0 +1,6 @@
+@use '../../styles/globals' as *;
+
+.adventureWatcherNote {
+  margin: $spacing-2 0;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.45);
+}

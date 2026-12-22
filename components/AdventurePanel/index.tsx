@@ -16,6 +16,7 @@ import {
 import { useEmbedAutoHeight } from '@/hooks/useEmbedAutoHeight';
 import { useAdventurePanel } from './useAdventurePanel';
 import { CheckIcon, PlusIcon, RefreshIcon } from '../Icons';
+import AdventureWatcherList from '../AdventureWatcherList';
 import ParticipantList from './ParticipantList';
 import ParticipantPicker from './ParticipantPicker';
 import StateCard from './StateCard';
@@ -216,6 +217,8 @@ const AdventurePanel = ({ topicId, forumOrigin, initialAdventure }: IProps) => {
               <b>{adventure.narrator.username}</b>
             )}{' '}
             · {characterCount(count)}
+            {adventure.watchers.length > 0 &&
+              ` · ${adventure.watchers.length} sem ficha`}
             {date && ` · ${finished ? 'finalizada' : 'iniciada'} em ${date}`}
           </p>
         </div>
@@ -269,6 +272,10 @@ const AdventurePanel = ({ topicId, forumOrigin, initialAdventure }: IProps) => {
           forumOrigin={forumOrigin}
           onDeleteEntry={panel.removeEntry}
           onDismissHeld={panel.dismissHeld}
+          watchers={adventure.watchers}
+          onSearchPlayers={panel.searchPlayers}
+          onAddWatcher={panel.addWatcher}
+          onRemoveWatcher={panel.removeWatcher}
         />
       ) : (
         <div className={handles.adventureBody}>
@@ -301,6 +308,7 @@ const AdventurePanel = ({ topicId, forumOrigin, initialAdventure }: IProps) => {
               onOpenSheet={panel.openSheet}
             />
           )}
+          <AdventureWatcherList watchers={adventure.watchers} />
           {showXpNotice && (
             <div
               className={`${handles.adventureXpNotice}${

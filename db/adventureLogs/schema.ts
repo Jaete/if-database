@@ -19,6 +19,8 @@ export const AdventureLogSchema = new Schema<IAdventureLog>(
         'reopen',
         'addParticipant',
         'removeParticipant',
+        'addWatcher',
+        'removeWatcher',
         'retryXp',
         'ledgerAdd',
         'ledgerEdit',

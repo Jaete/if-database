@@ -15,6 +15,7 @@ import AdventureFrame from '../AdventureFrame';
 import AdventureFrameHandles from '../AdventureFrame/handles';
 import FinishMessage from '../FinishMessage';
 import AdventureLedgerList from '../AdventureLedgerList';
+import AdventureWatcherNote from '../AdventureWatcherNote';
 import LevelUpButton from '../LevelUpButton';
 import ItemEntryForm from './ItemEntryForm';
 import LedgerSections from './LedgerSections';
@@ -238,6 +239,7 @@ const AdventureGrant = ({
           title="O grupo está vazio"
           text={`Não há para quem registrar ${kind === 'xp' ? 'XP' : 'itens'}. Adicione os personagens pelo quadro da aventura, no primeiro post do tópico, e abra esta tela de novo.`}
         >
+          <AdventureWatcherNote watchers={adventure.watchers} />
           <div className={frame.adventureFrameActions}>{closeButton()}</div>
         </FinishMessage>
       ),
@@ -308,7 +310,12 @@ const AdventureGrant = ({
     onSaved: (entry: ILedgerEntryView, dropped: string[] = []) =>
       g.setSaved({ entry, edited: !!g.editing, dropped }),
     onCancel: g.editingId ? g.stopEdit : g.closeModal,
-    children: ledgerSections,
+    children: (
+      <>
+        <AdventureWatcherNote watchers={adventure.watchers} />
+        {ledgerSections}
+      </>
+    ),
   };
   const formKey = `${g.formKey}-${g.editingId ?? 'new'}`;
   const sub = `narrador ${adventure.narrator.username} · lançamento preso ao post #${post} · entra ${

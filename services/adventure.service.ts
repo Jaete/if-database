@@ -3,6 +3,7 @@ import Adventure from '../db/adventures/adventures';
 import PlayerModel from '../db/players/players';
 import PlayerEventModel from '../db/playerProgress/playerEvents';
 import ItemModel from '../db/items/items';
+import UserModel from '../db/users/users';
 import type {
   AdventureLedgerStatus,
   AdventureLootStatus,
@@ -13,6 +14,7 @@ import type {
   IAdventureLedgerEntry,
   IAdventureParticipant,
   IAdventureRound,
+  IAdventureWatcher,
   IRoundParticipant,
 } from '../db/adventures/adventure';
 import {
@@ -353,6 +355,35 @@ export function toRoundsView(
   }));
 }
 
+export interface IAdventureWatcherView {
+  forumUserId: number;
+  username: string;
+  avatarUrl?: string;
+  addedAt: string;
+}
+
+/** Watchers with the current avatar of each account. */
+export async function toWatcherViews(
+  watchers: IAdventureWatcher[] | undefined
+): Promise<IAdventureWatcherView[]> {
+  if (!watchers?.length) return [];
+  const users = await UserModel.find({
+    forumUserId: { $in: watchers.map((w) => w.forumUserId) },
+  })
+    .select('forumUserId avatarUrl')
+    .lean<{ forumUserId: number; avatarUrl?: string }[]>();
+  const avatars = new Map(users.map((u) => [u.forumUserId, u.avatarUrl]));
+  return watchers.map((w) => {
+    const avatarUrl = avatars.get(w.forumUserId);
+    return {
+      forumUserId: w.forumUserId,
+      username: w.username,
+      ...(avatarUrl ? { avatarUrl } : {}),
+      addedAt: new Date(w.addedAt).toISOString(),
+    };
+  });
+}
+
 export interface IAdventureView {
   forumTopicId: number;
   topicTitle?: string;
@@ -361,6 +392,8 @@ export interface IAdventureView {
   createdAt: string;
   finishedAt?: string;
   participants: IAdventureParticipantView[];
+  /** Players without a sheet: post alerts only, never rewarded. */
+  watchers: IAdventureWatcherView[];
   /** Public, even before the finish. */
   ledger: ILedgerEntryView[];
   /** Round number of the last finish (0 before any). */
@@ -418,6 +451,7 @@ export async function toView(
       ? { finishedAt: new Date(adv.finishedAt).toISOString() }
       : {}),
     participants,
+    watchers: await toWatcherViews(adv.watchers),
     ledger: toLedgerView(adv.ledger, sheets),
     round: adv.round ?? 0,
     ...(includeErrors ? { rounds: toRoundsView(adv.rounds) } : {}),
@@ -756,6 +790,13 @@ export async function addParticipant(
   }
   await ensureIndexes();
   const pid = new Types.ObjectId(playerId);
+  // The sheet takes the place of its owner's sheetless entry, keeping the
+  // entry date so the alert channels do not treat it as a new arrival.
+  const ownerId = sheet.ownerForumUserId;
+  const watching =
+    typeof ownerId === 'number'
+      ? adv.watchers?.find((w) => w.forumUserId === ownerId)
+      : undefined;
   try {
     const res = await Adventure.updateOne(
       {
@@ -769,8 +810,12 @@ export async function addParticipant(
             playerId: pid,
             addedAt: new Date(),
             addedByForumUserId: actor!.forumUserId,
+            ...(watching ? { watchingSince: watching.addedAt } : {}),
           },
         },
+        ...(typeof ownerId === 'number'
+          ? { $pull: { watchers: { forumUserId: ownerId } } }
+          : {}),
       }
     );
     if (res.matchedCount === 0) {
@@ -1349,7 +1394,12 @@ export async function finishAdventure(
       throw new AdventureError('Esta aventura já foi finalizada.', 409);
     }
     if (!adv.participants.length) {
-      throw new AdventureError('Adicione ao menos um personagem.', 409);
+      throw new AdventureError(
+        adv.watchers?.length
+          ? 'Adicione ao menos um personagem. Jogadores sem ficha só recebem avisos, não XP nem itens.'
+          : 'Adicione ao menos um personagem.',
+        409
+      );
     }
     const ledger = adv.ledger ?? [];
     if (ledgerSeal(ledger) !== input.ledgerSeal) {

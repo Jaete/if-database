@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   formatAdventureDate,
   formatAdventureDateTime,
@@ -27,6 +27,9 @@ import {
   RefreshIcon,
 } from '../../Icons';
 import type { ILedgerEntryView } from '@/services/adventure.service';
+import type { IPlayerSearchResult } from '@/services/adventureWatchers.service';
+import AdventureWatcherList from '../../AdventureWatcherList';
+import AdventureWatcherSearch from '../../AdventureWatcherSearch';
 import AdventureHeldEntries from '../../AdventureHeldEntries';
 import AdventurePortrait from '../../AdventurePortrait';
 import AdventureAdminHandles from '../../AdventureAdmin/handles';
@@ -46,6 +49,12 @@ interface IProps {
   onAskRemove: (playerId: string | null) => void;
   onRemove: (playerId: string, name: string) => void;
   onRetryXp: () => void;
+  onSearchPlayers: (
+    query: string,
+    signal: AbortSignal
+  ) => Promise<IPlayerSearchResult[]>;
+  onAddWatcher: (forumUserId: number) => Promise<string | null>;
+  onRemoveWatcher: (forumUserId: number) => Promise<string | null>;
 }
 
 const fmt = (n: number) => n.toLocaleString('pt-BR');
@@ -66,6 +75,9 @@ const Participants = ({
   onAskRemove,
   onRemove,
   onRetryXp,
+  onSearchPlayers,
+  onAddWatcher,
+  onRemoveWatcher,
 }: IProps) => {
   const handles = useCssHandles(ParticipantsHandles);
   const page = useCssHandles(AdventureAdminDetailHandles);
@@ -85,6 +97,7 @@ const Participants = ({
       ?.focus();
   }, [removing]);
 
+  const [addingPlayer, setAddingPlayer] = useState(false);
   const retrying = busy === 'retry';
   const total = view.participants.reduce(
     (sum, p) => sum + (p.xpStatus === 'granted' ? (p.xpAwarded ?? 0) : 0),
@@ -260,7 +273,28 @@ const Participants = ({
             Adicionar fichas
           </button>
         )}
+        {!finished && (
+          <button
+            type="button"
+            className={small}
+            disabled={!canWrite}
+            aria-expanded={addingPlayer}
+            onClick={() => setAddingPlayer((open) => !open)}
+          >
+            {addingPlayer ? <CloseIcon /> : <PlusIcon />}
+            {addingPlayer ? 'Fechar busca' : 'Adicionar jogador'}
+          </button>
+        )}
       </h2>
+
+      {!finished && canWrite && addingPlayer && (
+        <AdventureWatcherSearch
+          onSearch={onSearchPlayers}
+          onAdd={onAddWatcher}
+          addedIds={view.watchers.map((w) => w.forumUserId)}
+          disabled={busy !== null}
+        />
+      )}
 
       {view.participants.length === 0 && (
         <p className={page.adventureDetailEmpty}>
@@ -366,6 +400,12 @@ const Participants = ({
           </div>
         );
       })}
+
+      <AdventureWatcherList
+        watchers={view.watchers}
+        onRemove={finished || !canWrite ? undefined : onRemoveWatcher}
+        disabled={busy !== null}
+      />
 
       {!finished && (
         <div className={handles.detailGroupFinish}>

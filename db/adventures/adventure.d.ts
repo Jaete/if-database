@@ -44,6 +44,8 @@ export interface IAdventureParticipant {
   playerId: Types.ObjectId;
   addedAt: Date;
   addedByForumUserId: number;
+  /** When the owner was already here without a sheet (alerts entry date). */
+  watchingSince?: Date;
   xpAwarded?: number;
   xpStatus?: AdventureXpStatus;
   xpError?: string;
@@ -56,6 +58,18 @@ export interface IAdventureParticipant {
   lootStatus?: AdventureLootStatus;
   lootError?: string;
   lootPendingSince?: Date;
+}
+
+/**
+ * A forum account in the adventure without a sheet: it only gets the post
+ * alerts. Kept apart from `participants` so no reward flow can see it.
+ */
+export interface IAdventureWatcher {
+  forumUserId: number;
+  /** Forum name, read from the account by the server. */
+  username: string;
+  addedAt: Date;
+  addedByForumUserId: number;
 }
 
 export type AdventureSourceKind = 'source' | 'bonus' | 'entry';
@@ -164,6 +178,7 @@ export interface IAdventure extends Document {
   finishedAt?: Date;
   finishedByForumUserId?: number;
   participants: IAdventureParticipant[];
+  watchers?: IAdventureWatcher[];
   ledger?: IAdventureLedgerEntry[];
   /** Finish round; bumped by a reopen. */
   round?: number;
