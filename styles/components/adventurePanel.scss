@@ -12,9 +12,16 @@ body:has(.adventurePanel) {
     background-color: $color-bg;
   }
 
-  // The corner toggle stays bottom right like in every embed; this room under
-  // the content keeps it from covering the last card.
-  padding-bottom: $spacing-16;
+  // The iframe is as tall as the content, so no room is reserved under it for
+  // the corner toggle (that left an empty band). The toggle moves to the top
+  // right instead, over the panel's own padding.
+  position: relative;
+}
+
+body:has(.adventurePanel) .embedThemeToggle {
+  position: absolute;
+  top: $spacing-3;
+  bottom: auto;
 }
 
 .adventurePanel {
