@@ -16,10 +16,10 @@ export interface IPublicAlert {
   kind: PostAlertKind;
   topicId: number;
   topicTitle: string;
-  /** `playerPosted` only: forum name of the author (text, ≤ 60 chars). */
+  /** `playerPosted` and `narratorPosted`: forum name of the author (text, ≤ 60 chars). */
   actorName?: string;
   /**
-   * Forum-relative link to the last post: `/t{topicId}-{slug}#{lastPostId}`.
+   * Forum-relative link to the last post (`narratorPosted`: the narrator's): `/t{topicId}-{slug}#{lastPostId}`.
    * The slug is the topic's (lowercase a-z0-9-) when known, else empty, so
    * `/t290-#123` (the forum ignores the slug). Always matches
    * `/^\/t\d{1,9}(p\d+)?-[a-z0-9-]*#\d+$/`.
@@ -51,6 +51,7 @@ interface IAlertAdventure {
   forumTopicId: number;
   topicTitle?: string;
   narratorForumUserId: number;
+  narratorUsername?: string;
   participants: { playerId: Types.ObjectId }[];
   postWatch?: IAdventurePostWatch | null;
 }
@@ -72,7 +73,7 @@ export async function getAlertStateForUser(
     ],
   })
     .select(
-      'forumTopicId topicTitle narratorForumUserId participants.playerId postWatch'
+      'forumTopicId topicTitle narratorForumUserId narratorUsername participants.playerId postWatch'
     )
     .limit(100)
     .lean<IAlertAdventure[]>();
@@ -116,6 +117,7 @@ export async function getAlertStateForUser(
       narratorUserId: adv.narratorForumUserId,
       topicId: adv.forumTopicId,
       posters: watch.posters ?? [],
+      narratorName: adv.narratorUsername,
     });
     for (const alert of derived) {
       if (alert.forUserId !== forumUserId) continue;
@@ -127,11 +129,9 @@ export async function getAlertStateForUser(
         path: buildAlertPath(
           adv.forumTopicId,
           watch.slug,
-          alert.kind === 'playerPosted' && alert.postId
-            ? alert.postId
-            : watch.lastPostId
+          alert.postId !== undefined ? alert.postId : watch.lastPostId
         ),
-        ...(alert.kind === 'playerPosted'
+        ...(alert.actorName !== undefined
           ? { actorName: cleanActorName(alert.actorName) }
           : {}),
       });

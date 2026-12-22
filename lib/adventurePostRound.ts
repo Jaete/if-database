@@ -143,7 +143,8 @@ export function computePosters(input: {
     .slice(0, MAX_POSTERS);
 }
 
-export type PostAlertKind = 'lastPlayer' | 'allPosted' | 'playerPosted';
+export type PostAlertKind =
+  'lastPlayer' | 'allPosted' | 'playerPosted' | 'narratorPosted';
 
 export interface IPostAlert {
   kind: PostAlertKind;
@@ -151,7 +152,7 @@ export interface IPostAlert {
   forUserId: number;
   /** Stable: one alert per round and person. */
   key: string;
-  /** `playerPosted` only: who posted and which post. */
+  /** `playerPosted`: who posted and which post. `narratorPosted`: name only. */
   actorName?: string;
   postId?: number;
 }
@@ -165,6 +166,8 @@ export function deriveAlerts(input: {
   narratorUserId: number;
   topicId: number;
   posters?: IPoster[];
+  /** Narrator's forum name, for the `narratorPosted` alert. */
+  narratorName?: string;
 }): IPostAlert[] {
   const { status, problem, roundPostId, postedUserIds, expected } = input;
   if (status !== 'active' || problem || roundPostId === null) return [];
@@ -174,6 +177,18 @@ export function deriveAlerts(input: {
   const missing = [...new Set(expected)].filter((id) => !posted.has(id));
   const base = `t${input.topicId}-r${roundPostId}`;
   const out: IPostAlert[] = [];
+
+  // Every narrator post (the one opening the round) tells all the players.
+  for (const forUserId of new Set(expected)) {
+    if (forUserId === input.narratorUserId) continue;
+    out.push({
+      kind: 'narratorPosted',
+      forUserId,
+      key: `${base}-narrator`,
+      actorName: cleanActorName(input.narratorName),
+      postId: roundPostId,
+    });
+  }
 
   if (missing.length === 1) {
     out.push({

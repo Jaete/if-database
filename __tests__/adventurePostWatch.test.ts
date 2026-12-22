@@ -124,6 +124,29 @@ async function main() {
     assert.equal(h.saved[1].roundPostId, 13);
     assert.deepEqual(h.saved[1].postedUserIds, []);
   });
+  await test('every narrator post moves roundPostId (narratorPosted key)', async () => {
+    const h = harness([
+      ok([
+        [10, 'Narr'],
+        [11, 'Um'],
+      ]),
+      ok([
+        [10, 'Narr'],
+        [11, 'Um'],
+        [12, 'Narr'],
+      ]),
+      ok([
+        [10, 'Narr'],
+        [11, 'Um'],
+        [12, 'Narr'],
+        [13, 'Narr'],
+      ]),
+    ]);
+    for (const expected of [10, 12, 13]) {
+      await refreshPostWatch(5, h.deps);
+      assert.equal(h.saved[h.saved.length - 1].roundPostId, expected);
+    }
+  });
   await test('window without narrator keeps the known round', async () => {
     const prev: IAdventurePostWatch = {
       lastPostId: 12,

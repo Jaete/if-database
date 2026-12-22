@@ -131,10 +131,13 @@ async function dbTests() {
       });
     };
     const T = (n: number) => TOPIC_MIN + 800 + n;
+    // narratorPosted has its own block; the rest ignores it
+    const rest = async (id: number) =>
+      (await getAlertsForUser(id)).filter((a) => a.kind !== 'narratorPosted');
 
     await mkAdv(1);
     await test('last missing player gets lastPlayer, nobody else', async () => {
-      const mine = await getAlertsForUser(U1);
+      const mine = await rest(U1);
       assert.equal(mine.length, 1);
       assert.deepEqual(mine[0], {
         id: `t${T(1)}-r700-last-${U1}`,
@@ -144,9 +147,9 @@ async function dbTests() {
         path: `/t${T(1)}-a-vila#777`,
       });
       assert.match(mine[0].path, PATH_RE);
-      assert.deepEqual(await getAlertsForUser(U2), []);
-      assert.deepEqual(await getAlertsForUser(NAR), []);
-      assert.deepEqual(await getAlertsForUser(OTHER), [], 'pending sheet');
+      assert.deepEqual(await rest(U2), []);
+      assert.deepEqual(await rest(NAR), []);
+      assert.deepEqual(await rest(OTHER), [], 'pending sheet');
       assert.ok(!JSON.stringify(mine).includes(firstSheetId));
     });
 
@@ -167,11 +170,11 @@ async function dbTests() {
       { timestamps: false }
     );
     await test('everyone posted: the narrator gets allPosted', async () => {
-      const a = await getAlertsForUser(NAR);
+      const a = await rest(NAR);
       assert.equal(a.length, 1);
       assert.equal(a[0].kind, 'allPosted');
       assert.equal(a[0].id, `t${T(1)}-r700-all`);
-      assert.deepEqual(await getAlertsForUser(U1), []);
+      assert.deepEqual(await rest(U1), []);
     });
 
     await Adventure.updateOne(
@@ -180,7 +183,7 @@ async function dbTests() {
       { timestamps: false }
     );
     await test('no valid slug falls back to the empty slug', async () => {
-      const a = await getAlertsForUser(NAR);
+      const a = await rest(NAR);
       assert.equal(a[0].path, `/t${T(1)}-xy#777`);
     });
     await Adventure.updateOne(
@@ -189,7 +192,7 @@ async function dbTests() {
       { timestamps: false }
     );
     await test('missing slug: /t{id}-#{post}', async () => {
-      const a = await getAlertsForUser(NAR);
+      const a = await rest(NAR);
       assert.equal(a[0].path, `/t${T(1)}-#777`);
       assert.match(a[0].path, PATH_RE);
     });
@@ -200,7 +203,7 @@ async function dbTests() {
       { timestamps: false }
     );
     await test('problem: no alert, still live', async () => {
-      assert.deepEqual(await getAlertsForUser(NAR), []);
+      assert.deepEqual(await rest(NAR), []);
       assert.equal((await getAlertStateForUser(NAR)).live, true);
     });
 
@@ -211,7 +214,7 @@ async function dbTests() {
     await mkAdv(3, { postWatch: undefined });
     await mkAdv(4, { postWatch: watch({ roundPostId: null }) });
     await test('finished, unwatched, no round: no alerts', async () => {
-      assert.deepEqual(await getAlertsForUser(U1), []);
+      assert.deepEqual(await rest(U1), []);
       const st = await getAlertStateForUser(U1);
       assert.deepEqual(st.topicIds.sort(), [T(1), T(3), T(4)].sort());
       assert.ok(!st.topicIds.includes(T(2)), 'finished is not live');
@@ -228,7 +231,7 @@ async function dbTests() {
       }),
     });
     await test('playerPosted: others and narrator, never the author', async () => {
-      const u1 = await getAlertsForUser(U1);
+      const u1 = await rest(U1);
       const posted = u1.filter((a) => a.kind === 'playerPosted');
       assert.deepEqual(posted, [
         {
@@ -245,10 +248,10 @@ async function dbTests() {
         u1.some((a) => a.kind === 'lastPlayer'),
         'coexists'
       );
-      const nar = await getAlertsForUser(NAR);
+      const nar = await rest(NAR);
       assert.equal(nar.filter((a) => a.kind === 'playerPosted').length, 1);
-      assert.deepEqual(await getAlertsForUser(U2), [], 'author hears nothing');
-      assert.deepEqual(await getAlertsForUser(OTHER), []);
+      assert.deepEqual(await rest(U2), [], 'author hears nothing');
+      assert.deepEqual(await rest(OTHER), []);
     });
 
     await Adventure.updateOne(
@@ -265,9 +268,7 @@ async function dbTests() {
       { timestamps: false }
     );
     await test('playerPosted: one per author, name cleaned, order by post', async () => {
-      const nar = (await getAlertsForUser(NAR)).filter(
-        (a) => a.kind === 'playerPosted'
-      );
+      const nar = (await rest(NAR)).filter((a) => a.kind === 'playerPosted');
       assert.deepEqual(
         nar.map((a) => [a.id, a.actorName]),
         [
@@ -276,7 +277,7 @@ async function dbTests() {
         ]
       );
       assert.ok(nar.every((a) => !/[<>\u0000-\u001f]/.test(a.actorName ?? '')));
-      const u2 = await getAlertsForUser(U2);
+      const u2 = await rest(U2);
       assert.deepEqual(
         u2.filter((a) => a.kind === 'playerPosted').map((a) => a.id),
         [`t${T(6)}-r700-p755`],
@@ -290,9 +291,7 @@ async function dbTests() {
         { $set: { 'postWatch.posters': posters([[U2, '', 770]]) } },
         { timestamps: false }
       );
-      const a = (await getAlertsForUser(NAR)).filter(
-        (x) => x.kind === 'playerPosted'
-      );
+      const a = (await rest(NAR)).filter((x) => x.kind === 'playerPosted');
       assert.equal(a[0].actorName, '');
     });
 
@@ -302,9 +301,7 @@ async function dbTests() {
         { $set: { 'postWatch.posters': [], 'postWatch.roundPostId': 800 } },
         { timestamps: false }
       );
-      assert.ok(
-        !(await getAlertsForUser(U1)).some((a) => a.kind === 'playerPosted')
-      );
+      assert.ok(!(await rest(U1)).some((a) => a.kind === 'playerPosted'));
       await Adventure.updateOne(
         { forumTopicId: T(6) },
         {
@@ -315,8 +312,8 @@ async function dbTests() {
         },
         { timestamps: false }
       );
-      assert.deepEqual(await getAlertsForUser(U1), []);
-      assert.deepEqual(await getAlertsForUser(NAR), []);
+      assert.deepEqual(await rest(U1), []);
+      assert.deepEqual(await rest(NAR), []);
     });
 
     await test('posters never leak through toView / toPublicStatus', async () => {
@@ -340,6 +337,92 @@ async function dbTests() {
       }
     });
 
+    // ── narratorPosted ──
+    await Adventure.deleteMany({ forumTopicId: { $gte: TOPIC_MIN } });
+    await mkAdv(7, {
+      narratorUsername: 'Mestre Zé',
+      postWatch: watch({ postedUserIds: [U2] }),
+    });
+    const narratorAlerts = async (id: number) =>
+      (await getAlertsForUser(id)).filter((a) => a.kind === 'narratorPosted');
+    await test('narratorPosted: players hear it, the narrator does not', async () => {
+      assert.deepEqual(await narratorAlerts(U1), [
+        {
+          id: `t${T(7)}-r700-narrator`,
+          kind: 'narratorPosted',
+          topicId: T(7),
+          topicTitle: 'zz-adv-test-al 7',
+          path: `/t${T(7)}-a-vila#700`,
+          actorName: 'Mestre Zé',
+        },
+      ]);
+      assert.match((await narratorAlerts(U1))[0].path, PATH_RE);
+      assert.equal((await narratorAlerts(U2)).length, 1, 'even who posted');
+      assert.deepEqual(await narratorAlerts(NAR), []);
+      assert.deepEqual(await narratorAlerts(OTHER), [], 'pending sheet');
+      const u1 = await getAlertsForUser(U1);
+      assert.ok(
+        u1.some((a) => a.kind === 'lastPlayer'),
+        'coexists with lastPlayer'
+      );
+    });
+
+    await test('narratorPosted: a new narrator post is a new key', async () => {
+      await Adventure.updateOne(
+        { forumTopicId: T(7) },
+        {
+          $set: {
+            'postWatch.roundPostId': 900,
+            'postWatch.postedUserIds': [],
+          },
+        },
+        { timestamps: false }
+      );
+      const a = await narratorAlerts(U1);
+      assert.deepEqual(
+        a.map((x) => [x.id, x.path]),
+        [[`t${T(7)}-r900-narrator`, `/t${T(7)}-a-vila#900`]]
+      );
+    });
+
+    await test('narratorPosted: missing and malicious names', async () => {
+      await Adventure.updateOne(
+        { forumTopicId: T(7) },
+        { $set: { narratorUsername: '<img src=x onerror=alert(1)>' } },
+        { timestamps: false }
+      );
+      assert.equal(
+        (await narratorAlerts(U1))[0].actorName,
+        'img src=x onerror=alert(1)'
+      );
+      await Adventure.updateOne(
+        { forumTopicId: T(7) },
+        { $set: { narratorUsername: '' } },
+        { timestamps: false }
+      );
+      assert.equal((await narratorAlerts(U1))[0].actorName, '');
+    });
+
+    await test('narratorPosted: no round, problem, finished, no players: none', async () => {
+      const t = { forumTopicId: T(7) };
+      const set = (o: object) =>
+        Adventure.updateOne(t, { $set: o }, { timestamps: false });
+      await set({ 'postWatch.roundPostId': null });
+      assert.deepEqual(await narratorAlerts(U1), []);
+      await set({ 'postWatch.roundPostId': 900, 'postWatch.problem': 'login' });
+      assert.deepEqual(await narratorAlerts(U1), []);
+      await set({ 'postWatch.problem': null, status: 'finished' });
+      assert.deepEqual(await narratorAlerts(U1), []);
+      await set({ status: 'active' });
+      assert.equal((await narratorAlerts(U1)).length, 1);
+      // nobody expected: the only sheets left are pending
+      await Player.updateMany(
+        { slug: /^zz-adv-test-al-[ab]7-/ },
+        { $set: { status: 'submitted' } }
+      );
+      assert.deepEqual(await getAlertsForUser(U1), []);
+    });
+
     await test('route: shape, no-store, 429 after the window', async () => {
       const { GET } = await alertsRoute();
       await Adventure.deleteMany({ forumTopicId: { $gte: TOPIC_MIN } });
@@ -350,7 +433,10 @@ async function dbTests() {
       const body = await res.json();
       assert.deepEqual(Object.keys(body).sort(), ['alerts', 'live']);
       assert.equal(body.live, true);
-      assert.deepEqual(Object.keys(body.alerts[0]).sort(), [
+      const last1 = body.alerts.find(
+        (a: { kind: string }) => a.kind === 'lastPlayer'
+      );
+      assert.deepEqual(Object.keys(last1).sort(), [
         'id',
         'kind',
         'path',

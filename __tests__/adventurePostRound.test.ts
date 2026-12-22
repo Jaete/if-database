@@ -12,7 +12,7 @@ const N = 1;
 const [A, B, C] = [10, 20, 30];
 const topicId = 290;
 
-const alerts = (
+const alertsAll = (
   posts: { id: number; userId: number | null }[],
   expected: number[],
   extra: Partial<Parameters<typeof deriveAlerts>[0]> = {}
@@ -28,6 +28,10 @@ const alerts = (
     ...extra,
   });
 };
+
+// the narrator alert has its own block below; the rest ignores it
+const alerts = (...args: Parameters<typeof alertsAll>) =>
+  alertsAll(...args).filter((a) => a.kind !== 'narratorPosted');
 
 // real topic sequence
 const seq = [
@@ -235,6 +239,57 @@ assert.deepEqual(posted([pa(N, 'Narr', 6)]), []);
 assert.deepEqual(posted([]), []);
 // missing name is carried as empty (the script falls back)
 assert.equal(posted([pa(A, '', 6)])[0].actorName, '');
+
+// ── narratorPosted ──
+const nar = (extra: Partial<Parameters<typeof deriveAlerts>[0]> = {}) =>
+  deriveAlerts({
+    status: 'active',
+    roundPostId: 5,
+    postedUserIds: [],
+    expected: [A, B, C],
+    narratorUserId: N,
+    topicId,
+    narratorName: 'Mestre',
+    ...extra,
+  }).filter((a) => a.kind === 'narratorPosted');
+
+// every player hears it, the narrator does not; keyed by the round post
+const np = nar();
+assert.deepEqual(
+  np.map((a) => a.forUserId),
+  [A, B, C]
+);
+assert.ok(
+  np.every(
+    (a) =>
+      a.key === 't290-r5-narrator' && a.actorName === 'Mestre' && a.postId === 5
+  )
+);
+// a new narrator post is a new key; players who posted still hear it
+assert.equal(nar({ roundPostId: 9 })[0].key, 't290-r9-narrator');
+assert.equal(nar({ postedUserIds: [A, B, C] }).length, 3);
+// coexists with lastPlayer, no suppression
+assert.deepEqual(
+  alertsAll(two, [A, B, C]).map((a) => a.kind),
+  ['narratorPosted', 'narratorPosted', 'narratorPosted', 'lastPlayer']
+);
+// narrator listed as expected is still skipped
+assert.deepEqual(
+  nar({ expected: [N, A] }).map((a) => a.forUserId),
+  [A]
+);
+// no round, problem, inactive, nobody expected: none
+assert.deepEqual(nar({ roundPostId: null }), []);
+assert.deepEqual(nar({ problem: 'login' }), []);
+assert.deepEqual(nar({ status: 'finished' }), []);
+assert.deepEqual(nar({ expected: [] }), []);
+// missing or malicious name: empty / cleaned text
+assert.equal(nar({ narratorName: undefined })[0].actorName, '');
+assert.equal(nar({ narratorName: '' })[0].actorName, '');
+assert.equal(
+  nar({ narratorName: '<img src=x onerror=alert(1)>\u0007' })[0].actorName,
+  'img src=x onerror=alert(1)'
+);
 
 // computePosters
 const cp = (
