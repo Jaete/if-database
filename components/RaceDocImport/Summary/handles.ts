@@ -1,0 +1,26 @@
+const RaceDocSummaryHandles = [
+  'raceDocSum',
+  'raceDocSumHead',
+  'raceDocThumb',
+  'raceDocSumId',
+  'raceDocKick',
+  'raceDocCap',
+  'raceDocSlug',
+  'raceDocCounts',
+  'raceDocSumCols',
+  'raceDocSumCol',
+  'raceDocSubList',
+  'raceDocSubRow',
+  'raceDocSubName',
+  'raceDocSubCount',
+  'raceDocSubApt',
+  'raceDocLineages',
+  'raceDocSwatch',
+  'raceDocImgGrid',
+  'raceDocImgCard',
+  'raceDocImgWhere',
+  'raceDocImgHost',
+  'raceDocSumNote',
+] as const;
+
+export default RaceDocSummaryHandles;

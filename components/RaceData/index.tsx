@@ -37,6 +37,11 @@ interface IProps {
   initialSub?: string;
   /** Esconde toda a edição, mesmo para quem pode editar. */
   readOnly?: boolean;
+  /**
+   * Prévia dentro de outra página (importação de documento): só leitura, sem
+   * barra do topo nem faixa admin, e sem mexer na URL.
+   */
+  preview?: boolean;
   /** Rota da listagem: `/races` no site, `/embed/races` no iframe do fórum. */
   basePath?: string;
   /**
@@ -54,13 +59,14 @@ const RaceData = ({
   race: initial,
   initialSub,
   readOnly = false,
+  preview = false,
   basePath = '/races',
   choice,
 }: IProps) => {
   const handles = useCssHandles(RaceDataHandles);
   const auth = useOptionalAuth();
-  const canEdit = !readOnly && !choice && (auth?.canEdit ?? false);
-  const data = useRaceData(initial, initialSub);
+  const canEdit = !readOnly && !preview && !choice && (auth?.canEdit ?? false);
+  const data = useRaceData(initial, initialSub, preview);
   const { race, sub } = data;
 
   const { editing, close, removing, setRemoving, actions } = useRaceEditor(
@@ -138,9 +144,13 @@ const RaceData = ({
 
   return (
     <div className={handles.raceDetail}>
-      {!choice && <TopBar sections={sections} basePath={basePath} />}
+      {!choice && !preview && (
+        <TopBar sections={sections} basePath={basePath} />
+      )}
       {canEdit && (
         <AdminStrip
+          race={race}
+          onArtsConverted={() => void data.refresh('Artes convertidas.')}
           sourceUrl={race.sourceUrl}
           managed={race.managed}
           onReimport={actions.reimport}

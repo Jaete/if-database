@@ -1,11 +1,12 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { plural } from '@/lib/plural';
 import type { IRaceChoice } from '@/lib/catalogChoice';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { useOptionalAuth } from '@/app/context/AuthContext';
-import { DownloadIcon, PlusIcon, SearchIcon } from '../Icons';
+import { DownloadIcon, PlusIcon, SearchIcon, UploadIcon } from '../Icons';
 import RaceArt from '../RaceArt';
 import RaceButton from '../RaceButton';
 import ImportModal from './ImportModal';
@@ -46,6 +47,7 @@ const RaceGrid = ({
 }: IProps) => {
   const handles = useCssHandles(RaceGridHandles);
   const auth = useOptionalAuth();
+  const router = useRouter();
   const canEdit = !readOnly && !choice && (auth?.canEdit ?? false);
   const { query, setQuery, filter, setFilter, visible, cover, focusRace } =
     useRaceGrid(races, initialCover);
@@ -105,6 +107,13 @@ const RaceGrid = ({
                   onClick={() => setImporting(true)}
                 >
                   Importar do fórum
+                </RaceButton>
+                <RaceButton
+                  small
+                  icon={<UploadIcon />}
+                  onClick={() => router.push('/races/importar')}
+                >
+                  Importar documento
                 </RaceButton>
                 <RaceButton
                   small

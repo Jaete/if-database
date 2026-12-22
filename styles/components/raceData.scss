@@ -146,6 +146,57 @@ $bar-h: $spacing-13;
   }
 }
 
+// Artes que ainda apontam para fora do app (Imgur ou outro site).
+.raceAdminArt {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-1 $spacing-3;
+  padding: $spacing-1 $spacing-1 $spacing-1 $spacing-3;
+  border: 1px solid $warning-border;
+  border-radius: $radius-full;
+  background: $warning-bg;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+
+  b {
+    font-weight: $font-weight-semibold;
+    color: $color-warning;
+  }
+
+  &--run {
+    padding-right: $spacing-3;
+    border-color: with-alpha($color-accent-line, 0.5);
+    background: $surface-raised;
+
+    b {
+      color: $color-text;
+    }
+
+    svg {
+      width: $spacing-4;
+      height: $spacing-4;
+      color: $color-accent;
+      animation: spin 0.9s linear infinite;
+
+      @media (prefers-reduced-motion: reduce) {
+        animation: none;
+      }
+    }
+  }
+}
+
+.raceAdminArtErr {
+  max-width: 72rem;
+  margin: $spacing-2 auto 0;
+  padding: 0;
+  list-style: none;
+  @include main-xs($color-error, $font-weight-regular, 1.5);
+
+  b {
+    font-weight: $font-weight-semibold;
+  }
+}
+
 // ── Topo ────────────────────────────────────────────────────
 
 .raceHero {

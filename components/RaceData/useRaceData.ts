@@ -17,7 +17,11 @@ import type { IRaceView, TraitScope } from './types';
  * Cada edição manda só os campos tocados num PUT, e o estado local acompanha
  * quando o servidor aceita.
  */
-export function useRaceData(initial: IRaceView, initialSub?: string) {
+export function useRaceData(
+  initial: IRaceView,
+  initialSub?: string,
+  preview = false
+) {
   const router = useRouter();
   const [race, setRace] = useState(initial);
   const [subSlug, setSubSlug] = useState(initialSub);
@@ -45,6 +49,8 @@ export function useRaceData(initial: IRaceView, initialSub?: string) {
   };
 
   const syncUrl = (slug?: string) => {
+    // A preview lives inside another page: it must not touch that URL.
+    if (preview) return;
     const query = slug ? `?sub=${encodeURIComponent(slug)}` : '';
     window.history.replaceState(
       null,
@@ -241,6 +247,20 @@ export function useRaceData(initial: IRaceView, initialSub?: string) {
     return true;
   };
 
+  /** Relê a raça do servidor sem mexer no foco (arte convertida, por ex.). */
+  const refresh = async (message: string) => {
+    let res: Response;
+    try {
+      res = await fetch(`/api/races/${race.slug}`);
+    } catch {
+      return false;
+    }
+    if (!res.ok) return false;
+    setRace(await res.json());
+    flash(message);
+    return true;
+  };
+
   const remove = async () => {
     let res: Response;
     try {
@@ -284,6 +304,7 @@ export function useRaceData(initial: IRaceView, initialSub?: string) {
     moveEvo,
     saveLineages,
     reload,
+    refresh,
     remove,
   };
 }

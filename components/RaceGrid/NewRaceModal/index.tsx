@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { classSlug } from '@/db/l10n/classes';
+import { RESERVED_RACE_SLUGS } from '@/lib/raceDoc/text';
 import RaceField from '../../RaceField';
 import RaceFieldHandles from '../../RaceField/handles';
 import RaceModal from '../../RaceModal';
@@ -37,7 +38,7 @@ const NewRaceModal = ({ takenSlugs, onClose }: IProps) => {
       setError('Dê um nome à raça.');
       return false;
     }
-    const slug = freeSlug(base, takenSlugs);
+    const slug = freeSlug(base, [...takenSlugs, ...RESERVED_RACE_SLUGS]);
     let res: Response;
     try {
       res = await fetch('/api/races', {
