@@ -14,6 +14,7 @@ const AlertSettingsHandles = [
   'avPrivacy',
   'avBtn',
   'avSr',
+  'avBack',
 ] as const;
 
 export default AlertSettingsHandles;

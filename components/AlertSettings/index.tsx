@@ -10,6 +10,7 @@ import AlertSkeleton from './AlertSkeleton';
 import DiscordChannel from './DiscordChannel';
 import ObsidianChannel from './ObsidianChannel';
 import ConfirmModal from '../ConfirmModal';
+import { ForumIcon } from '../Icons';
 import InlineNotice from '../InlineNotice';
 import AlertSettingsHandles from './handles';
 import '@/styles/components/alertSettings.scss';
@@ -32,9 +33,20 @@ const AlertSettings = ({
   const settings = useAlertSettings({ discordResult, ssoError, confirmed });
   const { view, data, notes, confirm } = settings;
 
+  const forumLink = (
+    <a
+      className={`${handles.avBtn} ${handles.avBtn}--sm ${handles.avBtn}--ghost ${handles.avBack}`}
+      href={`${forumOrigin}/`}
+    >
+      <ForumIcon />
+      Voltar ao fórum
+    </a>
+  );
+
   if (view === 'unverified' || view === 'verifying' || view === 'error') {
     return (
       <div className={handles.avPage}>
+        {forumLink}
         {notes.top && (
           <InlineNotice tone={notes.top.tone}>{notes.top.text}</InlineNotice>
         )}
@@ -51,6 +63,7 @@ const AlertSettings = ({
 
   const header = (
     <header className={handles.avHead}>
+      {forumLink}
       <h1 className={handles.avTitle}>Avisos de aventura</h1>
       <p className={handles.avLead}>
         Receba também no Discord e no Obsidian os avisos que já aparecem no
