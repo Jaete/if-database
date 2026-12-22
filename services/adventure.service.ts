@@ -56,7 +56,7 @@ import {
   lootEventExists,
 } from './adventureLoot.service';
 import { getEmbedSession } from './embedAuth.service';
-import { fetchTopicHtml } from './forumSheet.service';
+import { ForumRedirectError, fetchTopicHtml } from './forumSheet.service';
 import {
   LevelUpError,
   XP_GRANT_MAX,
@@ -540,12 +540,61 @@ export function requireEditor(actor: IAdventureActor | null, adv: IAdventure) {
 
 // ── Create ───────────────────────────────────────────────
 
-export async function readTopicTitle(
-  topicId: number
-): Promise<string | undefined> {
+// Títulos de páginas do próprio fórum que não são o nome do tópico (tela de
+// login quando o tópico é fechado à staff, mensagens genéricas do phpBB).
+const NON_TOPIC_TITLES = new Set([
+  'iniciar sessão',
+  'entrar',
+  'login',
+  'informação',
+  'aviso',
+  'mensagem',
+  'erro',
+]);
+
+export function isNonTopicTitle(title: string | undefined): boolean {
+  return !!title && NON_TOPIC_TITLES.has(title.trim().toLowerCase());
+}
+
+/**
+ * Only a redirect that stays on this topic is followed: same origin as
+ * FORUM_BASE and a path starting with `/t<topicId>` (the forum's 301 to the
+ * slugged URL). Anything else (login, another site, another topic) → null.
+ */
+function ownTopicRedirect(location: string, topicId: number): string | null {
+  if (!location) return null;
+  let target: URL;
   try {
-    const html = await fetchTopicHtml(`${FORUM_BASE}/t${topicId}-`);
-    return extractTopicTitle(html) ?? undefined;
+    target = new URL(location, `${FORUM_BASE}/t${topicId}-`);
+  } catch {
+    return null;
+  }
+  if (target.origin !== new URL(FORUM_BASE).origin) return null;
+  if (!new RegExp(`^/t${topicId}(?!\\d)`).test(target.pathname)) return null;
+  return target.toString();
+}
+
+export async function readTopicTitle(
+  topicId: number,
+  fetchImpl?: typeof fetch
+): Promise<string | undefined> {
+  const options = { fetchImpl, redirect: 'manual' as const };
+  try {
+    let html: string;
+    try {
+      html = await fetchTopicHtml(`${FORUM_BASE}/t${topicId}-`, options);
+    } catch (error) {
+      // At most one hop, and only onto this same topic. A second redirect
+      // (or any redirect elsewhere) is a ForumRedirectError → undefined.
+      // A 404 still throws AdventureError (createAdventure and the preview
+      // rely on it to refuse a topic that does not exist).
+      if (!(error instanceof ForumRedirectError)) throw error;
+      const next = ownTopicRedirect(error.location, topicId);
+      if (!next) return undefined;
+      html = await fetchTopicHtml(next, options);
+    }
+    const title = extractTopicTitle(html) ?? undefined;
+    return isNonTopicTitle(title) ? undefined : title;
   } catch (error) {
     // Only an explicit 404 refuses; any other failure creates without title.
     if (error instanceof Error && /respondeu 404\b/.test(error.message)) {
@@ -1746,7 +1795,8 @@ export async function reopenAdventure(
       { _id: adv._id, status: 'finished' },
       {
         $set: { status: 'active' },
-        $unset: { finishedAt: '', finishedByForumUserId: '' },
+        // The cached post round is stale after a pause.
+        $unset: { finishedAt: '', finishedByForumUserId: '', postWatch: '' },
       }
     );
     if (res.matchedCount === 0) {

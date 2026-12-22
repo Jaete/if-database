@@ -41,9 +41,10 @@ export async function GET(
   let send = (text: string) => {
     void text;
   };
-  const unsubscribe = adventureEvents().subscribe(topicId, () =>
-    send('event: changed\ndata: {}\n\n')
-  );
+  // 'posts' (post watch cache only) is not card data: skip it.
+  const unsubscribe = adventureEvents().subscribe(topicId, (kind) => {
+    if (kind === 'data') send('event: changed\ndata: {}\n\n');
+  });
   if (!unsubscribe) {
     return new Response(JSON.stringify({ error: 'Muitas conexões.' }), {
       status: 503,

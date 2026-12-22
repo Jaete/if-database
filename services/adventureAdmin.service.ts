@@ -41,6 +41,7 @@ import {
   isDuplicateKey,
   lineStatus,
   listCandidates,
+  isNonTopicTitle,
   readTopicTitle,
   reopenAdventure,
   removeParticipant,
@@ -774,10 +775,15 @@ export async function updateAdventureAdmin(
   let newTitle: string | null | undefined;
   if (input.refreshTitle) {
     const read = await readTopicTitle(topicId);
-    if (!read) {
+    if (read) {
+      newTitle = read;
+    } else if (isNonTopicTitle(adv.topicTitle)) {
+      // The stored title is the login-page garbage from an earlier read: a
+      // failed read clears it rather than keeping it.
+      newTitle = null;
+    } else {
       throw new AdventureError('Não foi possível ler o título no fórum.', 502);
     }
-    newTitle = read;
   } else if (input.title !== undefined) {
     newTitle = sanitizeAdventureTitle(input.title);
     // A title that cleans to the current one is ignored when the narrator
@@ -822,6 +828,8 @@ export async function updateAdventureAdmin(
     }
     set.narratorForumUserId = narrator.forumUserId;
     set.narratorUsername = narrator.username;
+    // The cached round belongs to the old narrator.
+    unset.postWatch = '';
     changes.push({
       field: 'narrator',
       before: adv.narratorUsername,

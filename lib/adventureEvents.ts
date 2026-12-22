@@ -3,7 +3,13 @@
 // process, opened on demand, fans out to in-memory listeners keyed by topic.
 // Events carry no data: the client reads /status again.
 
-export type AdventureListener = () => void;
+/**
+ * 'posts': only the post watch cache (`postWatch*`) changed; 'data': anything
+ * else. The cards ignore 'posts'; the per-user alert stream hears both.
+ */
+export type AdventureChangeKind = 'posts' | 'data';
+
+export type AdventureListener = (kind: AdventureChangeKind) => void;
 
 export interface IChangeHandle {
   close(): void;
@@ -12,10 +18,10 @@ export interface IChangeHandle {
 export interface IChangeSource {
   /**
    * Starts watching. `onChange(null)` means "something changed, topic unknown"
-   * (e.g. a deletion): every subscribed topic is notified.
+   * (e.g. a deletion): every subscribed topic is notified (as 'data').
    */
   open(handlers: {
-    onChange: (topicId: number | null) => void;
+    onChange: (topicId: number | null, kind: AdventureChangeKind) => void;
     onEnd: (error?: unknown) => void;
   }): Promise<IChangeHandle>;
 }
@@ -28,6 +34,7 @@ export interface IAdventureEventsOptions {
   closeDelayMs?: number;
   maxTotal?: number;
   maxPerTopic?: number;
+  maxPerUser?: number;
   reconnectBaseMs?: number;
   reconnectMaxMs?: number;
 }
@@ -35,6 +42,16 @@ export interface IAdventureEventsOptions {
 export interface IAdventureEvents {
   /** Returns the unsubscribe function, or null when a limit is exceeded. */
   subscribe(topicId: number, listener: AdventureListener): (() => void) | null;
+  /**
+   * Per-user stream: notified when any of `topicIds` changes (or on an unknown
+   * topic). Max `maxPerUser` per user; counts in the total, not per topic.
+   * Returns the unsubscribe function, or null when a limit is exceeded.
+   */
+  subscribeUser(
+    userId: number,
+    topicIds: number[],
+    listener: AdventureListener
+  ): (() => void) | null;
   stats(): { total: number; topics: number; streamOpen: boolean };
   shutdown(): void;
 }
@@ -43,6 +60,7 @@ export const DEFAULT_DEBOUNCE_MS = 250;
 export const DEFAULT_CLOSE_DELAY_MS = 10_000;
 export const MAX_SUBSCRIBERS = 500;
 export const MAX_SUBSCRIBERS_PER_TOPIC = 20;
+export const MAX_SUBSCRIBERS_PER_USER = 4;
 
 export function createAdventureEvents(
   options: IAdventureEventsOptions
@@ -53,12 +71,23 @@ export function createAdventureEvents(
     closeDelayMs = DEFAULT_CLOSE_DELAY_MS,
     maxTotal = MAX_SUBSCRIBERS,
     maxPerTopic = MAX_SUBSCRIBERS_PER_TOPIC,
+    maxPerUser = MAX_SUBSCRIBERS_PER_USER,
     reconnectBaseMs = 1000,
     reconnectMaxMs = 60_000,
   } = options;
 
   const listeners = new Map<number, Set<AdventureListener>>();
-  const debounce = new Map<number, ReturnType<typeof setTimeout>>();
+  interface IPending {
+    timer: ReturnType<typeof setTimeout>;
+    kind: AdventureChangeKind;
+  }
+  interface IUserEntry {
+    topics: Set<number>;
+    listener: AdventureListener;
+  }
+  const debounce = new Map<number, IPending>();
+  const userEntries = new Map<number, Set<IUserEntry>>();
+  const userDebounce = new Map<IUserEntry, IPending>();
   let total = 0;
   let handle: IChangeHandle | null = null;
   let opening = false;
@@ -70,28 +99,60 @@ export function createAdventureEvents(
   let needsResync = false;
   let warned = false;
 
+  const call = (listener: AdventureListener, kind: AdventureChangeKind) => {
+    try {
+      listener(kind);
+    } catch {
+      // A broken listener must not stop the others.
+    }
+  };
+
   const fire = (topicId: number) => {
+    const pending = debounce.get(topicId);
     debounce.delete(topicId);
     const set = listeners.get(topicId);
-    if (!set) return;
-    for (const listener of [...set]) {
-      try {
-        listener();
-      } catch {
-        // A broken listener must not stop the others.
+    if (!set || !pending) return;
+    for (const listener of [...set]) call(listener, pending.kind);
+  };
+
+  const fireUser = (entry: IUserEntry) => {
+    const pending = userDebounce.get(entry);
+    userDebounce.delete(entry);
+    if (pending) call(entry.listener, pending.kind);
+  };
+
+  // Trailing debounce; a burst reports 'data' if any event in it was 'data'.
+  const schedule = <K>(
+    map: Map<K, IPending>,
+    key: K,
+    kind: AdventureChangeKind,
+    run: (key: K) => void
+  ) => {
+    const pending = map.get(key);
+    if (pending) {
+      if (kind === 'data') pending.kind = 'data';
+      return;
+    }
+    const timer = setTimeout(() => run(key), debounceMs);
+    timer.unref?.();
+    map.set(key, { timer, kind });
+  };
+
+  const notify = (topicId: number, kind: AdventureChangeKind) => {
+    if (listeners.has(topicId)) schedule(debounce, topicId, kind, fire);
+    for (const set of userEntries.values()) {
+      for (const entry of set) {
+        if (entry.topics.has(topicId))
+          schedule(userDebounce, entry, kind, fireUser);
       }
     }
   };
 
-  const notify = (topicId: number) => {
-    if (!listeners.has(topicId) || debounce.has(topicId)) return;
-    const timer = setTimeout(() => fire(topicId), debounceMs);
-    timer.unref?.();
-    debounce.set(topicId, timer);
-  };
-
   const notifyAll = () => {
-    for (const topicId of listeners.keys()) notify(topicId);
+    for (const topicId of listeners.keys()) notify(topicId, 'data');
+    for (const set of userEntries.values()) {
+      for (const entry of set) schedule(userDebounce, entry, 'data', fireUser);
+    }
   };
 
   const closeStream = () => {
@@ -126,10 +187,10 @@ export function createAdventureEvents(
     const mine = generation;
     source
       .open({
-        onChange: (topicId) => {
+        onChange: (topicId, kind) => {
           if (mine !== generation) return;
           if (topicId === null) notifyAll();
-          else notify(topicId);
+          else notify(topicId, kind);
         },
         onEnd: (error) => {
           if (mine !== generation) return;
@@ -178,10 +239,25 @@ export function createAdventureEvents(
     total -= 1;
     if (set.size === 0) {
       listeners.delete(topicId);
-      const timer = debounce.get(topicId);
-      if (timer) clearTimeout(timer);
+      const pending = debounce.get(topicId);
+      if (pending) clearTimeout(pending.timer);
       debounce.delete(topicId);
     }
+    maybeScheduleClose();
+  };
+
+  const unsubscribeUser = (userId: number, entry: IUserEntry) => {
+    const set = userEntries.get(userId);
+    if (!set || !set.delete(entry)) return;
+    total -= 1;
+    if (set.size === 0) userEntries.delete(userId);
+    const pending = userDebounce.get(entry);
+    if (pending) clearTimeout(pending.timer);
+    userDebounce.delete(entry);
+    maybeScheduleClose();
+  };
+
+  function maybeScheduleClose() {
     if (total === 0 && !closeTimer) {
       closeTimer = setTimeout(() => {
         closeTimer = null;
@@ -194,7 +270,7 @@ export function createAdventureEvents(
       }, closeDelayMs);
       closeTimer.unref?.();
     }
-  };
+  }
 
   return {
     subscribe(topicId, listener) {
@@ -208,6 +284,18 @@ export function createAdventureEvents(
       ensureOpen();
       return () => unsubscribe(topicId, listener);
     },
+    subscribeUser(userId, topicIds, listener) {
+      const set = userEntries.get(userId);
+      if (total >= maxTotal || (set?.size ?? 0) >= maxPerUser) return null;
+      const entry: IUserEntry = { topics: new Set(topicIds), listener };
+      if (set) set.add(entry);
+      else userEntries.set(userId, new Set([entry]));
+      total += 1;
+      if (closeTimer) clearTimeout(closeTimer);
+      closeTimer = null;
+      ensureOpen();
+      return () => unsubscribeUser(userId, entry);
+    },
     stats() {
       return { total, topics: listeners.size, streamOpen: handle !== null };
     },
@@ -215,9 +303,12 @@ export function createAdventureEvents(
       if (closeTimer) clearTimeout(closeTimer);
       if (reconnectTimer) clearTimeout(reconnectTimer);
       closeTimer = reconnectTimer = null;
-      for (const timer of debounce.values()) clearTimeout(timer);
+      for (const p of debounce.values()) clearTimeout(p.timer);
+      for (const p of userDebounce.values()) clearTimeout(p.timer);
       debounce.clear();
+      userDebounce.clear();
       listeners.clear();
+      userEntries.clear();
       total = 0;
       failures = 0;
       needsResync = false;
@@ -227,6 +318,33 @@ export function createAdventureEvents(
 }
 
 // ── MongoDB source ───────────────────────────────────────
+
+/**
+ * 'posts' when an update touched only `postWatch*` fields (the post watch's
+ * cache); anything else, including a missing description, is 'data'.
+ */
+export function changeKind(event: unknown): AdventureChangeKind {
+  if (!event || typeof event !== 'object') return 'data';
+  const desc = (
+    event as {
+      operationType?: string;
+      updateDescription?: {
+        updatedFields?: Record<string, unknown>;
+        removedFields?: string[];
+      };
+    }
+  ).updateDescription;
+  if ((event as { operationType?: string }).operationType !== 'update')
+    return 'data';
+  if (!desc) return 'data';
+  const keys = [
+    ...Object.keys(desc.updatedFields ?? {}),
+    ...(desc.removedFields ?? []),
+  ];
+  return keys.length > 0 && keys.every((k) => k.startsWith('postWatch'))
+    ? 'posts'
+    : 'data';
+}
 
 /** Watches the adventures collection (needs a replica set, e.g. Atlas). */
 export const mongoChangeSource: IChangeSource = {
@@ -246,6 +364,8 @@ export const mongoChangeSource: IChangeSource = {
             operationType: 1,
             documentKey: 1,
             'fullDocument.forumTopicId': 1,
+            'updateDescription.updatedFields': 1,
+            'updateDescription.removedFields': 1,
           },
         },
       ],
@@ -261,7 +381,7 @@ export const mongoChangeSource: IChangeSource = {
     stream.on('change', (event: unknown) => {
       const topic = (event as { fullDocument?: { forumTopicId?: unknown } })
         .fullDocument?.forumTopicId;
-      onChange(typeof topic === 'number' ? topic : null);
+      onChange(typeof topic === 'number' ? topic : null, changeKind(event));
     });
     stream.on('error', (error: unknown) => end(error ?? new Error('error')));
     stream.on('close', () => end());

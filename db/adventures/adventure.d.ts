@@ -136,6 +136,21 @@ export interface IAdventureRound {
   participants: IRoundParticipant[];
 }
 
+/**
+ * Cache of the topic's last read (who posted since the narrator's last post).
+ * Written only by the post watch, without touching `updatedAt`; never exposed.
+ */
+export interface IAdventurePostWatch {
+  lastPostId: number;
+  postCount: number;
+  pageSize: number;
+  slug?: string;
+  roundPostId: number | null;
+  postedUserIds: number[];
+  readAt: Date;
+  problem?: 'login' | 'gone';
+}
+
 // Name, class, level and owner of a sheet are read live, except in `rounds`,
 // which keeps the photograph of each finish.
 export interface IAdventure extends Document {
@@ -152,6 +167,7 @@ export interface IAdventure extends Document {
   round?: number;
   /** Every finish, oldest first. Append-only (audit). */
   rounds?: IAdventureRound[];
+  postWatch?: IAdventurePostWatch;
   createdAt: Date;
   updatedAt: Date;
 }

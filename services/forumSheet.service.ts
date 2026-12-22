@@ -94,15 +94,49 @@ export function parseTopicUrl(raw: string): string {
   return `${url.origin}${url.pathname}${url.search}`;
 }
 
-export async function fetchTopicHtml(url: string): Promise<string> {
+/** Redirect que o chamador pediu para tratar sozinho (`redirect: 'manual'`). */
+export class ForumRedirectError extends ForumSheetError {
+  status: number;
+  location: string;
+  constructor(status: number, location: string) {
+    super(`O fórum redirecionou (${status}).`);
+    this.name = 'ForumRedirectError';
+    this.status = status;
+    this.location = location;
+  }
+}
+
+export interface IFetchTopicOptions {
+  /** Defaults to the global `fetch`. */
+  fetchImpl?: typeof fetch;
+  /** `'manual'` makes 3xx surface as ForumRedirectError instead of being followed. */
+  redirect?: RequestRedirect;
+}
+
+export async function fetchTopicHtml(
+  url: string,
+  options: IFetchTopicOptions = {}
+): Promise<string> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  const doFetch = options.fetchImpl ?? fetch;
 
   try {
-    const res = await fetch(url, {
+    const res = await doFetch(url, {
       signal: controller.signal,
       headers: { 'User-Agent': 'if-database sheet importer' },
+      ...(options.redirect ? { redirect: options.redirect } : {}),
     });
+    if (
+      options.redirect === 'manual' &&
+      res.status >= 300 &&
+      res.status < 400
+    ) {
+      throw new ForumRedirectError(
+        res.status,
+        res.headers.get('location') ?? ''
+      );
+    }
     if (!res.ok) {
       throw new ForumSheetError(
         `O fórum respondeu ${res.status} para esse tópico.`

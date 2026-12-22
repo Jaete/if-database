@@ -5,7 +5,9 @@
  */
 import assert from 'node:assert/strict';
 import {
+  changeKind,
   createAdventureEvents,
+  type AdventureChangeKind,
   type IChangeHandle,
   type IChangeSource,
 } from '../lib/adventureEvents';
@@ -26,7 +28,7 @@ interface IFake {
   source: IChangeSource;
   opens: number;
   closes: number;
-  change: (topic: number | null) => void;
+  change: (topic: number | null, kind?: AdventureChangeKind) => void;
   end: (error?: unknown) => void;
   failNext: boolean;
 }
@@ -44,7 +46,7 @@ const fake = (): IFake => {
           throw new Error('no replica set');
         }
         f.opens += 1;
-        f.change = onChange;
+        f.change = (topic, kind = 'data') => onChange(topic, kind);
         f.end = onEnd;
         const handle: IChangeHandle = {
           close: () => {
@@ -204,6 +206,120 @@ const main = async () => {
     f.change(1);
     await wait(50);
     assert.equal(n, 1);
+    ev.shutdown();
+  });
+
+  await test('kind: a burst is posts only when every event was posts', async () => {
+    const f = fake();
+    const ev = make(f);
+    const seen: string[] = [];
+    ev.subscribe(1, (k) => seen.push(k));
+    await wait(5);
+    f.change(1, 'posts');
+    f.change(1, 'posts');
+    await wait(50);
+    f.change(1, 'posts');
+    f.change(1, 'data');
+    f.change(1, 'posts');
+    await wait(50);
+    f.change(null);
+    await wait(50);
+    assert.deepEqual(seen, ['posts', 'data', 'data']);
+    ev.shutdown();
+  });
+
+  await test('changeKind reads the update description', async () => {
+    const upd = (updatedFields: object, removedFields: string[] = []) => ({
+      operationType: 'update',
+      updateDescription: { updatedFields, removedFields },
+    });
+    assert.equal(changeKind(upd({ postWatch: {} })), 'posts');
+    assert.equal(
+      changeKind(upd({ 'postWatch.postedUserIds': [1], postWatch: {} })),
+      'posts'
+    );
+    assert.equal(changeKind(upd({}, ['postWatch'])), 'posts');
+    assert.equal(changeKind(upd({ postWatch: {}, status: 'x' })), 'data');
+    assert.equal(changeKind(upd({ updatedAt: 1, postWatch: {} })), 'data');
+    assert.equal(changeKind(upd({})), 'data');
+    assert.equal(changeKind({ operationType: 'insert' }), 'data');
+    assert.equal(changeKind({ operationType: 'update' }), 'data');
+    assert.equal(changeKind(null), 'data');
+  });
+
+  await test('subscribeUser: topics, kinds, dedupe per entry', async () => {
+    const f = fake();
+    const ev = make(f);
+    const got: string[] = [];
+    const off = ev.subscribeUser(7, [1, 2], (k) => got.push(k))!;
+    await wait(5);
+    assert.equal(f.opens, 1, 'opens the stream');
+    f.change(1, 'posts');
+    f.change(2, 'posts');
+    f.change(3, 'data');
+    await wait(50);
+    assert.deepEqual(got, ['posts'], 'one call for a burst across its topics');
+    f.change(2, 'data');
+    await wait(50);
+    f.change(null);
+    await wait(50);
+    assert.deepEqual(got, ['posts', 'data', 'data']);
+    off();
+    off();
+    assert.equal(ev.stats().total, 0);
+    ev.shutdown();
+  });
+
+  await test('subscribeUser: 4 per user, counts in total, not per topic', async () => {
+    const f = fake();
+    const ev = make(f, { maxTotal: 7, maxPerTopic: 1 });
+    const offs = [1, 2, 3, 4].map((i) => ev.subscribeUser(9, [5], () => i));
+    assert.ok(offs.every(Boolean), 'four allowed despite maxPerTopic 1');
+    assert.equal(
+      ev.subscribeUser(9, [5], () => undefined),
+      null,
+      'fifth'
+    );
+    assert.ok(
+      ev.subscribeUser(10, [5], () => undefined),
+      'other user'
+    );
+    assert.ok(
+      ev.subscribe(5, () => undefined),
+      'card still gets its slot'
+    );
+    assert.equal(ev.stats().total, 6);
+    assert.ok(
+      ev.subscribeUser(11, [], () => undefined),
+      'seventh'
+    );
+    assert.equal(
+      ev.subscribeUser(12, [], () => undefined),
+      null,
+      'total'
+    );
+    assert.equal(
+      ev.subscribe(6, () => undefined),
+      null,
+      'total for cards too'
+    );
+    offs[0]!();
+    assert.ok(
+      ev.subscribeUser(9, [5], () => undefined),
+      'slot freed'
+    );
+    ev.shutdown();
+  });
+
+  await test('user stream keeps the change stream open', async () => {
+    const f = fake();
+    const ev = make(f);
+    const off = ev.subscribeUser(1, [1], () => undefined)!;
+    await wait(80);
+    assert.equal(f.closes, 0);
+    off();
+    await wait(80);
+    assert.equal(f.closes, 1, 'closes after the last user left');
     ev.shutdown();
   });
 

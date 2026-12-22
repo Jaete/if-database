@@ -45,6 +45,21 @@ export const AdventureSchema = new Schema<IAdventure>(
       },
     ],
     round: Number,
+    postWatch: {
+      type: new Schema(
+        {
+          lastPostId: { type: Number, required: true },
+          postCount: { type: Number, required: true },
+          pageSize: { type: Number, required: true },
+          slug: String,
+          roundPostId: { type: Number, default: null },
+          postedUserIds: [Number],
+          readAt: { type: Date, required: true },
+          problem: { type: String, enum: ['login', 'gone'] },
+        },
+        { _id: false }
+      ),
+    },
     rounds: [
       {
         _id: false,
