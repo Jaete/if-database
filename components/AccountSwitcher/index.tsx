@@ -4,13 +4,12 @@ import Image from 'next/image';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { useEmbedAutoHeight } from '@/hooks/useEmbedAutoHeight';
 import { useAccountSwitcher } from './useAccountSwitcher';
-import PasswordForm from '../AccountVault/PasswordForm';
-import { buttonClass } from '../AccountVault/button';
+import PasswordForm from '../PasswordForm';
+import { buttonClass } from '../VaultButton';
 import InlineNotice from '../InlineNotice';
 import Spinner from '../Spinner';
 import { PlusIcon, SlidersIcon, SwapIcon } from '../Icons';
 import AccountSwitcherHandles from './handles';
-import '@/styles/components/accountVault.scss';
 import '@/styles/components/accountSwitcher.scss';
 
 interface IProps {
@@ -20,8 +19,17 @@ interface IProps {
 /** The forum's account menu, shown inside its `iframe.ifdb-contas`. */
 const AccountSwitcher = ({ forumOrigin }: IProps) => {
   const handles = useCssHandles(AccountSwitcherHandles);
-  const { view, busy, error, authorise, switchTo, reload } =
-    useAccountSwitcher(forumOrigin);
+  const {
+    view,
+    busy,
+    error,
+    unlocking,
+    cancelUnlock,
+    authorise,
+    switchTo,
+    disconnect,
+    reload,
+  } = useAccountSwitcher(forumOrigin);
   useEmbedAutoHeight(forumOrigin);
 
   const manage = (
@@ -62,6 +70,39 @@ const AccountSwitcher = ({ forumOrigin }: IProps) => {
         <div className={handles.swFoot}>{retry}</div>
       </>
     );
+  } else if (view.state === 'disconnected') {
+    content = (
+      <>
+        <p className={handles.swText}>
+          Menu desconectado. Para terminar, desconecte também a página Contas.
+        </p>
+        <div className={handles.swFoot}>
+          <a
+            className={buttonClass('primary')}
+            href="/contas?desconectar=1"
+            target="_top"
+          >
+            Concluir em Contas
+          </a>
+        </div>
+      </>
+    );
+  } else if (unlocking) {
+    content = (
+      <>
+        <p className={handles.swText}>
+          Para trocar para {unlocking.username} neste navegador, digite a senha
+          dessa conta. É só na primeira vez.
+        </p>
+        <PasswordForm
+          passwordLabel={`Senha da conta ${unlocking.username}`}
+          submitLabel="Desbloquear e trocar"
+          busy={busy}
+          onSubmit={({ password }) => void switchTo(unlocking, password)}
+          onCancel={cancelUnlock}
+        />
+      </>
+    );
   } else if (view.state === 'none') {
     content = (
       <>
@@ -82,7 +123,8 @@ const AccountSwitcher = ({ forumOrigin }: IProps) => {
       <>
         <p className={handles.swText}>
           Digite a senha de uma conta salva para liberar o menu neste navegador.
-          Se o navegador é novo, autorize também em Gerenciar antes de trocar.
+          Essa conta fica liberada; as outras pedem a própria senha uma vez. Se
+          o navegador é novo, autorize também em Gerenciar antes de trocar.
         </p>
         <PasswordForm
           passwordLabel="Senha de uma conta salva"
@@ -123,7 +165,13 @@ const AccountSwitcher = ({ forumOrigin }: IProps) => {
                   </span>
                   <span className={handles.swName}>{account.username}</span>
                   <span className={handles.swHint}>
-                    {current ? 'atual' : <SwapIcon />}
+                    {current ? (
+                      'atual'
+                    ) : account.locked ? (
+                      'bloqueada'
+                    ) : (
+                      <SwapIcon />
+                    )}
                   </span>
                 </button>
               </li>
@@ -143,6 +191,14 @@ const AccountSwitcher = ({ forumOrigin }: IProps) => {
             Adicionar
           </a>
           {manage}
+          <button
+            type="button"
+            className={buttonClass('ghost')}
+            onClick={() => void disconnect()}
+            disabled={busy}
+          >
+            Desconectar este navegador
+          </button>
         </div>
       </>
     );

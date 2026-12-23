@@ -10,6 +10,7 @@ export const VaultTicketSchema = new Schema<IVaultTicket>(
     tokenHash: { type: String, unique: true, sparse: true },
     forumUserId: { type: Number },
     pendingId: { type: String },
+    grantMac: { type: String },
     usedAt: { type: Date },
     deviceHash: { type: String, index: true, sparse: true },
     typedName: { type: String },

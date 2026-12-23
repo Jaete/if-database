@@ -29,6 +29,7 @@ export type TSwitcherView =
   | { state: 'loggedOut' }
   | { state: 'none' }
   | { state: 'unauthorised' }
+  | { state: 'disconnected' }
   | { state: 'ready'; current: number | null; accounts: IScreenAccount[] };
 
 /**
@@ -158,6 +159,8 @@ export const useAccountSwitcher = (forumOrigin: string) => {
   const [round, setRound] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  /** Locked account whose password is being asked. */
+  const [unlocking, setUnlocking] = useState<IScreenAccount | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -184,6 +187,7 @@ export const useAccountSwitcher = (forumOrigin: string) => {
   const reload = useCallback(() => {
     setView({ state: 'loading' });
     setError('');
+    setUnlocking(null);
     setRound((n) => n + 1);
   }, []);
 
@@ -196,8 +200,23 @@ export const useAccountSwitcher = (forumOrigin: string) => {
     else setError(vaultMessage(res.error));
   };
 
-  const switchTo = async (target: IScreenAccount) => {
+  const disconnect = async () => {
+    setBusy(true);
+    setError('');
+    const res = await vaultFetch('/api/embed/accounts', 'DELETE');
+    setBusy(false);
+    if (res.ok) setView({ state: 'disconnected' });
+    else setError(vaultMessage(res.error));
+  };
+
+  /** A locked account is asked for its password first, then switched to. */
+  const switchTo = async (target: IScreenAccount, password?: string) => {
     if (view.state !== 'ready') return;
+    if (target.locked && password === undefined) {
+      setError('');
+      setUnlocking(target);
+      return;
+    }
     setBusy(true);
     setError('');
     const res = await vaultFetch<{
@@ -205,16 +224,27 @@ export const useAccountSwitcher = (forumOrigin: string) => {
       para: { forumUserId: number; username: string };
     }>('/api/embed/accounts/switch', 'POST', {
       target: String(target.forumUserId),
+      ...(password === undefined ? {} : { password }),
     });
     if (!res.ok || !res.data) {
       setBusy(false);
       if (res.error === 'dispositivo_nao_autorizado') {
         setView({ state: 'unauthorised' });
+      } else if (res.error === 'conta_bloqueada') {
+        setUnlocking(target);
       } else {
         setError(vaultMessage(res.error));
       }
       return;
     }
+    // The host may keep the page: the account stays unlocked in the list.
+    setUnlocking(null);
+    setView({
+      ...view,
+      accounts: view.accounts.map((a) =>
+        a.forumUserId === target.forumUserId ? { ...a, locked: false } : a
+      ),
+    });
     if (window.parent === window) {
       window.location.assign(res.data.url);
       return;
@@ -232,5 +262,15 @@ export const useAccountSwitcher = (forumOrigin: string) => {
     setBusy(false);
   };
 
-  return { view, busy, error, authorise, switchTo, reload };
+  return {
+    view,
+    busy,
+    error,
+    unlocking,
+    cancelUnlock: () => setUnlocking(null),
+    authorise,
+    switchTo,
+    disconnect,
+    reload,
+  };
 };

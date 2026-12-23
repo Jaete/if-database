@@ -4,13 +4,13 @@ import Image from 'next/image';
 import { useCssHandles, applyModifiers } from '@/hooks/useCssHandles';
 import type { IScreenAccount } from '@/lib/vaultScreen';
 import { useAccountVault } from './useAccountVault';
-import PasswordForm from './PasswordForm';
+import PasswordForm from '../PasswordForm';
 import ConfirmModal from '../ConfirmModal';
 import InlineNotice from '../InlineNotice';
 import PageState from '../PageState';
 import Spinner from '../Spinner';
 import { AlertIcon, ForumIcon, LockIcon } from '../Icons';
-import { buttonClass } from './button';
+import { buttonClass } from '../VaultButton';
 import AccountVaultHandles from './handles';
 import '@/styles/components/accountVault.scss';
 
@@ -60,8 +60,22 @@ const AccountVault = ({ forumOrigin }: IProps) => {
         {account.forumUserId === current && (
           <span className={handles.cvTag}>atual</span>
         )}
+        {account.locked && (
+          <span className={handles.cvTag}>bloqueada neste navegador</span>
+        )}
       </div>
-      {vault.editing === account.forumUserId ? (
+      {vault.editing?.id === account.forumUserId &&
+      vault.editing.mode === 'unlock' ? (
+        <PasswordForm
+          passwordLabel={`Senha da conta ${account.username}`}
+          submitLabel="Desbloquear"
+          busy={busy}
+          onSubmit={({ password }) =>
+            void vault.unlock(account.forumUserId, password)
+          }
+          onCancel={() => vault.setEditing(null)}
+        />
+      ) : vault.editing?.id === account.forumUserId ? (
         <PasswordForm
           saves
           passwordLabel={`Nova senha de ${account.username}`}
@@ -74,10 +88,24 @@ const AccountVault = ({ forumOrigin }: IProps) => {
         />
       ) : (
         <div className={handles.cvActions}>
+          {account.locked && (
+            <button
+              type="button"
+              className={buttonClass('primary')}
+              onClick={() =>
+                vault.setEditing({ id: account.forumUserId, mode: 'unlock' })
+              }
+              aria-label={`Desbloquear ${account.username}`}
+            >
+              Desbloquear
+            </button>
+          )}
           <button
             type="button"
             className={buttonClass('secondary')}
-            onClick={() => vault.setEditing(account.forumUserId)}
+            onClick={() =>
+              vault.setEditing({ id: account.forumUserId, mode: 'update' })
+            }
             aria-label={`Atualizar senha de ${account.username}`}
           >
             Atualizar senha
@@ -169,14 +197,15 @@ const AccountVault = ({ forumOrigin }: IProps) => {
       pendingBox
     ) : (
       <section className={handles.cvBox}>
-        <h2 className={handles.cvHeading}>Salve a conta atual</h2>
+        <h2 className={handles.cvHeading}>Salve a conta {view.currentName}</h2>
         <p className={handles.cvLead}>
-          Digite a senha da conta que está logada no fórum. Depois você adiciona
-          as outras.
+          Confira o nome: a senha será guardada para {view.currentName}. Depois
+          você adiciona as outras.
         </p>
         <PasswordForm
           saves
-          submitLabel="Salvar senha desta conta"
+          passwordLabel={`Senha da conta ${view.currentName}`}
+          submitLabel={`Salvar senha de ${view.currentName}`}
           busy={busy}
           onSubmit={({ password }) => void vault.createGroup(password)}
         />
@@ -187,8 +216,8 @@ const AccountVault = ({ forumOrigin }: IProps) => {
       <section className={handles.cvBox}>
         <h2 className={handles.cvHeading}>Autorize este navegador</h2>
         <p className={handles.cvLead}>
-          Digite a senha de qualquer uma das suas contas salvas. Ela só serve
-          para liberar este navegador.
+          Digite a senha de qualquer uma das suas contas salvas. Ela libera este
+          navegador e a troca para essa conta; as outras pedem a própria senha.
         </p>
         <PasswordForm
           passwordLabel="Senha de uma conta salva"
@@ -197,17 +226,19 @@ const AccountVault = ({ forumOrigin }: IProps) => {
           onSubmit={({ password }) => void vault.authorise(password)}
         />
         <p className={handles.cvLead}>
-          Não lembra nenhuma? Recomece: esta conta sai do grupo e você pode
-          salvá-la de novo.
+          Não lembra nenhuma? Recomece: a conta {view.currentName} sai do grupo
+          e você pode salvá-la de novo.
         </p>
         <div className={handles.cvActions}>
           <button
             type="button"
             className={buttonClass('danger')}
-            onClick={() => vault.setConfirm({ action: 'restart' })}
+            onClick={() =>
+              vault.setConfirm({ action: 'restart', name: view.currentName })
+            }
             disabled={busy}
           >
-            Recomeçar
+            Recomeçar a conta {view.currentName}
           </button>
         </div>
       </section>
@@ -280,17 +311,23 @@ const AccountVault = ({ forumOrigin }: IProps) => {
         }
       : confirm?.action === 'restart'
         ? {
-            title: 'Recomeçar?',
-            message:
-              'Esta conta sai do grupo em que está e a senha salva dela é apagada.',
+            title: `Recomeçar a conta ${confirm.name}?`,
+            message: `${confirm.name} sai do grupo em que está e a senha salva dela é apagada.`,
             label: 'Recomeçar',
           }
-        : {
-            title: 'Apagar todas as senhas salvas?',
-            message:
-              'Todas as contas saem da lista e todos os navegadores perdem a autorização. As contas no fórum não mudam.',
-            label: 'Apagar tudo',
-          };
+        : confirm?.action === 'disconnect'
+          ? {
+              title: 'Desconectar este navegador?',
+              message:
+                'Este navegador deixa de trocar e de gerenciar contas até você digitar uma senha salva de novo. As senhas salvas continuam.',
+              label: 'Desconectar',
+            }
+          : {
+              title: 'Apagar todas as senhas salvas?',
+              message:
+                'Todas as contas saem da lista e todos os navegadores perdem a autorização. As contas no fórum não mudam.',
+              label: 'Apagar tudo',
+            };
 
   return (
     <div
@@ -304,6 +341,18 @@ const AccountVault = ({ forumOrigin }: IProps) => {
         </InlineNotice>
       )}
       {content}
+      {view.state !== 'loading' && view.state !== 'error' && (
+        <div className={handles.cvActions}>
+          <button
+            type="button"
+            className={buttonClass('ghost')}
+            onClick={() => vault.setConfirm({ action: 'disconnect' })}
+            disabled={busy}
+          >
+            Desconectar este navegador
+          </button>
+        </div>
+      )}
       <ConfirmModal
         isOpen={!!confirm}
         title={confirmText.title}

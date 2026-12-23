@@ -2,6 +2,8 @@ import {
   createCipheriv,
   createDecipheriv,
   createHash,
+  createHmac,
+  hkdfSync,
   randomBytes,
 } from 'crypto';
 
@@ -47,6 +49,24 @@ export function vaultKeys(env: Env = process.env): IVaultKey[] {
   if (!current) return [];
   const previous = parseKey(env.FORUM_VAULT_KEY_PREVIOUS);
   return previous ? [current, previous] : [current];
+}
+
+/**
+ * Keyed hashes of the device cookies, switch tokens and device records, so that
+ * write access to the database is not enough to forge one. The HMAC key is
+ * derived from the vault key, apart from its encryption use. One per configured
+ * key, current first: store the first, accept any (a rotation keeps browsers
+ * authorised). After a leak, do not keep the key as FORUM_VAULT_KEY_PREVIOUS.
+ */
+export function vaultMacs(message: string, env: Env = process.env): string[] {
+  const keys = vaultKeys(env);
+  if (!keys.length) throw new UnknownVaultKeyError();
+  return keys.map(({ key }) => {
+    const derived = hkdfSync('sha256', key, '', 'ifdb-vault-token-v1', 32);
+    return createHmac('sha256', Buffer.from(derived))
+      .update(message)
+      .digest('hex');
+  });
 }
 
 /** Binds a sealed password to the record it belongs to. */

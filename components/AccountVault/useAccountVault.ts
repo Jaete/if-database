@@ -14,8 +14,18 @@ export type TVaultState =
   | { state: 'loading' }
   | { state: 'error'; message: string }
   | { state: 'unproven' }
-  | { state: 'none'; current: number; pending: Pending }
-  | { state: 'unauthorised'; current: number; pending: Pending }
+  | {
+      state: 'none';
+      current: number;
+      currentName: string;
+      pending: Pending;
+    }
+  | {
+      state: 'unauthorised';
+      current: number;
+      currentName: string;
+      pending: Pending;
+    }
   | {
       state: 'ready';
       current: number;
@@ -26,7 +36,10 @@ export type TVaultState =
 export type TVaultConfirm =
   | { action: 'remove'; account: IScreenAccount }
   | { action: 'deleteAll' }
-  | { action: 'restart' };
+  | { action: 'restart'; name: string }
+  | { action: 'disconnect' };
+
+export type TVaultEditing = { id: number; mode: 'update' | 'unlock' } | null;
 
 export interface INote {
   tone: 'success' | 'error';
@@ -37,7 +50,7 @@ export const useAccountVault = (forumOrigin: string) => {
   const [view, setView] = useState<TVaultState>({ state: 'loading' });
   const [note, setNote] = useState<INote | null>(null);
   const [busy, setBusy] = useState(false);
-  const [editing, setEditing] = useState<number | null>(null);
+  const [editing, setEditing] = useState<TVaultEditing>(null);
   const [confirm, setConfirm] = useState<TVaultConfirm | null>(null);
 
   const load = useCallback(async () => {
@@ -53,6 +66,13 @@ export const useAccountVault = (forumOrigin: string) => {
     let alive = true;
     void vaultFetch<TVaultState>('/api/accounts').then((res) => {
       if (!alive) return;
+      // Coming from the switcher's "Desconectar este navegador": ask first.
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('desconectar')) {
+        url.searchParams.delete('desconectar');
+        window.history.replaceState(null, '', url);
+        setConfirm({ action: 'disconnect' });
+      }
       setView(
         res.ok && res.data
           ? res.data
@@ -103,6 +123,14 @@ export const useAccountVault = (forumOrigin: string) => {
       'Senha atualizada.'
     );
 
+  const unlock = (forumUserId: number, password: string) =>
+    run(
+      `/api/accounts/${forumUserId}/unlock`,
+      'POST',
+      { password },
+      'Conta desbloqueada neste navegador.'
+    );
+
   const cancelPending = () =>
     run('/api/accounts/pending', 'DELETE', undefined, 'Pedido cancelado.');
 
@@ -139,6 +167,13 @@ export const useAccountVault = (forumOrigin: string) => {
         undefined,
         'Senhas e navegadores apagados.'
       );
+    } else if (confirm.action === 'disconnect') {
+      void run(
+        '/api/accounts/device',
+        'DELETE',
+        undefined,
+        'Este navegador foi desconectado.'
+      );
     } else {
       void run(
         '/api/accounts/restart',
@@ -171,6 +206,7 @@ export const useAccountVault = (forumOrigin: string) => {
     createGroup,
     authorise,
     updatePassword,
+    unlock,
     addAccount,
     cancelPending,
     prove,

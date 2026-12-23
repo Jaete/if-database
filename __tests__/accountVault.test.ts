@@ -3,7 +3,7 @@
  * troca). Roda com `npm run test:vault`; não toca no banco.
  */
 import assert from 'node:assert/strict';
-import { randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
 import {
   forumReturnPath,
   isToken,
@@ -21,6 +21,7 @@ import {
   UnknownVaultKeyError,
   vaultAad,
   vaultKeys,
+  vaultMacs,
 } from '../lib/vaultCrypto';
 import {
   escapeHtml,
@@ -99,6 +100,24 @@ test('chave: a anterior só decifra; desconhecida dá erro', () => {
     () => openSecret(sealed, aad, { FORUM_VAULT_KEY: key() }),
     UnknownVaultKeyError
   );
+});
+
+test('hashes: HMAC com chave derivada, um por chave configurada', () => {
+  const [mac] = vaultMacs('device|x', env);
+  assert.equal(vaultMacs('device|x', env)[0], mac);
+  assert.notEqual(mac, createHash('sha256').update('device|x').digest('hex'));
+  // Not the encryption key used directly.
+  const raw = Buffer.from(env.FORUM_VAULT_KEY, 'base64');
+  assert.notEqual(
+    mac,
+    createHmac('sha256', raw).update('device|x').digest('hex')
+  );
+  const rotated = {
+    FORUM_VAULT_KEY: key(),
+    FORUM_VAULT_KEY_PREVIOUS: env.FORUM_VAULT_KEY,
+  };
+  assert.equal(vaultMacs('device|x', rotated)[1], mac);
+  assert.throws(() => vaultMacs('x', {}), UnknownVaultKeyError);
 });
 
 test('campos: só strings dentro dos limites; a senha não é aparada', () => {

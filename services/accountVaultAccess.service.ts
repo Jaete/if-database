@@ -52,6 +52,14 @@ export function clearAppDevice(response: NextResponse) {
   return response;
 }
 
+export function clearEmbedDevice(response: NextResponse) {
+  response.cookies.set(EMBED_DEVICE_COOKIE, '', {
+    ...embedDeviceCookieOptions(),
+    maxAge: 0,
+  });
+  return response;
+}
+
 export const appDevice = (request: NextRequest) =>
   findDevice(request.cookies.get(APP_DEVICE_COOKIE)?.value, 'app');
 

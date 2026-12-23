@@ -3,9 +3,10 @@
 import { useId, useState, type FormEvent } from 'react';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { PASSWORD_NOTICE } from '@/lib/vaultScreen';
-import InlineNotice from '../../InlineNotice';
-import { buttonClass } from '../button';
+import InlineNotice from '../InlineNotice';
+import { buttonClass } from '../VaultButton';
 import PasswordFormHandles from './handles';
+import '@/styles/components/passwordForm.scss';
 
 interface IProps {
   submitLabel: string;
@@ -40,18 +41,18 @@ const PasswordForm = ({
   };
 
   return (
-    <form className={handles.cvForm} onSubmit={submit}>
+    <form className={handles.pfForm} onSubmit={submit}>
       {saves && (
-        <div className={handles.cvNotice}>
+        <div className={handles.pfNotice}>
           <InlineNotice tone="info">{PASSWORD_NOTICE}</InlineNotice>
         </div>
       )}
       {withUsername && (
-        <label className={handles.cvField} htmlFor={`${id}-user`}>
+        <label className={handles.pfField} htmlFor={`${id}-user`}>
           Nome da conta no fórum
           <input
             id={`${id}-user`}
-            className={handles.cvInput}
+            className={handles.pfInput}
             value={username}
             onChange={(event) => setUsername(event.target.value)}
             maxLength={64}
@@ -61,11 +62,11 @@ const PasswordForm = ({
           />
         </label>
       )}
-      <label className={handles.cvField} htmlFor={`${id}-pass`}>
+      <label className={handles.pfField} htmlFor={`${id}-pass`}>
         {passwordLabel}
         <input
           id={`${id}-pass`}
-          className={handles.cvInput}
+          className={handles.pfInput}
           type="password"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
@@ -74,7 +75,7 @@ const PasswordForm = ({
           required
         />
       </label>
-      <div className={handles.cvFormActions}>
+      <div className={handles.pfActions}>
         <button
           type="submit"
           className={buttonClass('primary')}

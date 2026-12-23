@@ -4,6 +4,8 @@ export interface IScreenAccount {
   forumUserId: number;
   username: string;
   avatarUrl: string | null;
+  /** This browser must type its password before switching to it. */
+  locked: boolean;
 }
 
 export const PASSWORD_NOTICE =
@@ -17,6 +19,7 @@ const MESSAGES: Record<string, string> = {
   ja_no_grupo: 'Esta conta já está na sua lista.',
   limite_de_contas: 'Você chegou ao limite de 5 contas.',
   senha_incorreta: 'Senha incorreta.',
+  conta_bloqueada: 'Digite a senha desta conta para liberar a troca.',
   muitas_tentativas: 'Muitas tentativas. Espere um pouco e tente de novo.',
   sem_grupo: 'Esta conta não tem contas salvas.',
   sem_pendencia: 'O pedido expirou. Comece de novo em Contas.',

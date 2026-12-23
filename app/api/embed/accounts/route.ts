@@ -1,12 +1,18 @@
 import type { NextRequest } from 'next/server';
-import { parseForumUserId, parsePassword } from '@/lib/accountVault';
+import {
+  EMBED_DEVICE_COOKIE,
+  parseForumUserId,
+  parsePassword,
+} from '@/lib/accountVault';
 import { readFields, required, vaultJson, vaultRoute } from '@/lib/vaultHttp';
 import {
   authoriseDevice,
   groupOf,
   listGroup,
+  revokeDevice,
 } from '@/services/accountVault.service';
 import {
+  clearEmbedDevice,
   embedDevice,
   requireEmbedSession,
   setEmbedDevice,
@@ -24,7 +30,7 @@ export async function GET(request: NextRequest) {
       return vaultJson({ state: 'unauthorised' });
     }
 
-    const accounts = await listGroup(group);
+    const accounts = await listGroup(group, device.unlocked);
     // The forum may already be on another account of the group than the one
     // the embed session was opened with (right after a switch).
     const expect = parseForumUserId(request.nextUrl.searchParams.get('expect'));
@@ -47,5 +53,13 @@ export async function POST(request: NextRequest) {
     if (!group) return vaultJson({ error: 'sem_grupo' }, 404);
     const token = await authoriseDevice(group, password, 'embed');
     return setEmbedDevice(vaultJson({ ok: true }), token);
+  });
+}
+
+// Disconnects the iframe's partition; works without an embed session.
+export async function DELETE(request: NextRequest) {
+  return vaultRoute(request, async () => {
+    await revokeDevice(request.cookies.get(EMBED_DEVICE_COOKIE)?.value);
+    return clearEmbedDevice(vaultJson({ ok: true }));
   });
 }

@@ -1,5 +1,9 @@
 import type { NextRequest } from 'next/server';
-import { APP_DEVICE_COOKIE, parsePassword } from '@/lib/accountVault';
+import {
+  APP_DEVICE_COOKIE,
+  parsePassword,
+  sameForumName,
+} from '@/lib/accountVault';
 import { readFields, required, vaultJson, vaultRoute } from '@/lib/vaultHttp';
 import { getProvenForumUser } from '@/services/auth.service';
 import {
@@ -31,15 +35,22 @@ export async function GET(request: NextRequest) {
     const device = await appDevice(request);
     const name = device ? await pendingName(device) : null;
     const pending = name ? { username: name } : null;
-    if (!group) return vaultJson({ state: 'none', current, pending });
-    if (device?.groupId !== group) {
-      return vaultJson({ state: 'unauthorised', current, pending });
+    if (group && device?.groupId === group) {
+      return vaultJson({
+        state: 'ready',
+        current,
+        accounts: await listGroup(group, device.unlocked),
+        pending,
+      });
     }
+    // The screen names the account before saving or restarting. Outside the
+    // group, the typed name is only told to the account that has it.
+    const currentName = await forumNameOf(current);
     return vaultJson({
-      state: 'ready',
+      state: group ? 'unauthorised' : 'none',
       current,
-      accounts: await listGroup(group),
-      pending,
+      currentName,
+      pending: name && sameForumName(name, currentName) ? pending : null,
     });
   });
 }
@@ -59,7 +70,8 @@ export async function POST(request: NextRequest) {
     // A browser holds one group at a time.
     await revokeDevice(request.cookies.get(APP_DEVICE_COOKIE)?.value);
     const response = vaultJson({ ok: true }, 201);
-    return setAppDevice(response, await issueDevice(groupId, 'app'));
+    const token = await issueDevice(groupId, 'app', [forumUserId]);
+    return setAppDevice(response, token);
   });
 }
 

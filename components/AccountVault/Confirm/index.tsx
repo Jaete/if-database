@@ -10,7 +10,7 @@ import InlineNotice from '../../InlineNotice';
 import PageState from '../../PageState';
 import Spinner from '../../Spinner';
 import { AlertIcon, CheckIcon, LockIcon } from '../../Icons';
-import { buttonClass } from '../button';
+import { buttonClass } from '../../VaultButton';
 import ConfirmLinkHandles from './handles';
 import '@/styles/components/accountVault.scss';
 

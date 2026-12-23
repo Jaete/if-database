@@ -25,6 +25,8 @@ const MESSAGES: Record<string, string> = {
     'Muitas tentativas com esta conta. Espere 10 minutos e tente de novo.',
   dispositivo_nao_autorizado:
     'Este navegador ainda não está autorizado a trocar de conta.',
+  conta_bloqueada:
+    'A senha desta conta ainda não foi digitada neste navegador. Desbloqueie em Contas e peça a troca de novo.',
   desativado: 'A troca de contas está desativada no momento.',
   erro_interno: 'Não foi possível trocar de conta agora.',
 };
@@ -46,6 +48,9 @@ export async function GET(request: NextRequest) {
           { href: `${forumOrigin}/forum`, label: 'Voltar ao fórum' },
           ...(code === 'dispositivo_nao_autorizado'
             ? [{ href: '/contas', label: 'Autorizar este navegador' }]
+            : []),
+          ...(code === 'conta_bloqueada'
+            ? [{ href: '/contas', label: 'Desbloquear em Contas' }]
             : []),
         ],
       }),

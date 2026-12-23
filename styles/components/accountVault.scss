@@ -1,6 +1,6 @@
 @use '../../styles/globals' as *;
 
-// /contas and /contas/confirmar. The buttons are shared with the switcher embed.
+// /contas and /contas/confirmar.
 
 .cvPage {
   display: grid;
@@ -80,7 +80,7 @@
     border-top: 1px solid $color-border;
   }
 
-  .cvForm {
+  .pfForm {
     flex: 1 1 100%;
   }
 }
@@ -121,32 +121,10 @@
   @include main-xs($color-text-muted, $font-weight-semibold, 1);
 }
 
-.cvActions,
-.cvFormActions {
+.cvActions {
   display: flex;
   flex-wrap: wrap;
   gap: $spacing-2;
-}
-
-.cvForm {
-  display: grid;
-  gap: $spacing-3;
-}
-
-.cvField {
-  display: grid;
-  gap: $spacing-1;
-  max-width: 24rem;
-  @include main-sm($color-text, $font-weight-semibold, 1.4);
-}
-
-.cvInput {
-  @include field-input;
-  width: 100%;
-  min-height: $spacing-11;
-  padding: $spacing-2 $spacing-3;
-  border-radius: $radius-sm;
-  @include main-md($color-text, $font-weight-regular, 1.4);
 }
 
 .cvSkeleton {
@@ -164,54 +142,4 @@
   .inlineNotice {
     text-align: left;
   }
-}
-
-.cvBtn {
-  display: inline-flex;
-  gap: $spacing-2;
-  align-items: center;
-  justify-content: center;
-  min-height: $spacing-10;
-  padding: $spacing-2 $spacing-4;
-  border-radius: $radius-sm;
-  @include cinzel-sm($color-text, $font-weight-bold, 1.2, 0.02em);
-  text-decoration: none;
-  cursor: pointer;
-  @include focus-ring();
-
-  svg {
-    flex: none;
-    width: $spacing-4;
-    height: $spacing-4;
-  }
-
-  &:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-
-  @include mobile {
-    min-height: $spacing-11;
-  }
-}
-
-.cvBtn.cvBtn--primary {
-  @include btn-primary;
-  border-radius: $radius-sm;
-}
-
-.cvBtn.cvBtn--secondary {
-  @include btn-secondary;
-  border-radius: $radius-sm;
-}
-
-.cvBtn.cvBtn--ghost {
-  @include btn-ghost;
-  border-radius: $radius-sm;
-  color: $color-text-muted;
-}
-
-.cvBtn.cvBtn--danger {
-  @include btn-danger;
-  border-radius: $radius-sm;
 }

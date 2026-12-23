@@ -12,6 +12,8 @@ export interface IVaultTicket {
   tokenHash?: string;
   /** switch to a linked account. */
   forumUserId?: number;
+  /** switch: the password was typed in the request that minted the token. */
+  grantMac?: string;
   /** switch to a pending account (the pending record's id). */
   pendingId?: string;
   usedAt?: Date;

@@ -26,9 +26,6 @@ export const newToken = () => randomBytes(32).toString('base64url');
 export const isToken = (value: unknown): value is string =>
   typeof value === 'string' && /^[A-Za-z0-9_-]{43}$/.test(value);
 
-export const hashToken = (token: string) =>
-  createHash('sha256').update(token).digest('hex');
-
 export function samePassword(a: string, b: string): boolean {
   const digest = (v: string) => createHash('sha256').update(v).digest();
   return timingSafeEqual(digest(a), digest(b));

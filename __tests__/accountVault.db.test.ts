@@ -6,7 +6,7 @@
  */
 import 'dotenv/config';
 import assert from 'node:assert/strict';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import Module from 'node:module';
 import { NextRequest } from 'next/server';
 import mongoose, { type Model } from 'mongoose';
@@ -58,6 +58,7 @@ const names: Record<number, string> = {
   901: 'ZzTest Alfa',
   902: 'ZzTest Beta',
   903: 'ZzTest <Gama>',
+  904: 'ZzTest Delta',
 };
 globalThis.fetch = (async (url: string | URL) => {
   const id = Number(String(url).split('/u').pop());
@@ -135,6 +136,9 @@ async function main() {
   const embed = await import('../app/api/embed/accounts/route');
   const embedSwitch = await import('../app/api/embed/accounts/switch/route');
   const trocar = await import('../app/contas/trocar/route');
+  const unlockRoute =
+    await import('../app/api/accounts/[forumUserId]/unlock/route');
+  const deviceRoute = await import('../app/api/accounts/device/route');
 
   const prove = (id: number) => {
     jar.session = signToken({
@@ -168,6 +172,28 @@ async function main() {
     keepCookies(res);
     return { status: res.status, html: await res.text() };
   };
+
+  const params = (id: number) => ({
+    params: Promise.resolve({ forumUserId: String(id) }),
+  });
+  const unlock = (id: number, password: string) =>
+    call(
+      unlockRoute.POST(
+        request(`/api/accounts/${id}/unlock`, 'POST', { password }),
+        params(id)
+      )
+    );
+  const embedMint = (target: number, password?: string) =>
+    call(
+      embedSwitch.POST(
+        request('/api/embed/accounts/switch', 'POST', {
+          target: String(target),
+          ...(password === undefined ? {} : { password }),
+        })
+      )
+    );
+  const sha = (value: string) =>
+    createHash('sha256').update(value).digest('hex');
 
   try {
     await test('sem prova nada é criado', async () => {
@@ -334,6 +360,24 @@ async function main() {
       assert.equal(other.status, 409);
     });
 
+    await test('embed: conta bloqueada só abre com a própria senha', async () => {
+      const list = await call(embed.GET(request('/api/embed/accounts')));
+      const locked = (list.body.accounts as Doc[]).map((a) => a.locked);
+      assert.deepEqual(locked, [false, true]);
+      assert.equal((await embedMint(902)).body.error, 'conta_bloqueada');
+      const wrong = await embedMint(902, 'senha-alfa');
+      assert.equal(wrong.body.error, 'senha_incorreta');
+      assert.equal((await tickets.countDocuments({ kind: 'hit' })) > 0, true);
+      // Typed: the token also unlocks it on the first party device.
+      const typed = await embedMint(902, 'senha-"beta"');
+      assert.equal(typed.status, 200);
+      jar.vault_device = deviceA;
+      assert.equal((await go(String(typed.body.url))).status, 200);
+      assert.equal((await embedMint(902)).status, 200);
+      delete jar.vault_device;
+      await tickets.deleteMany({ kind: { $in: ['hit', 'switch'] } });
+    });
+
     await test('troca pelo embed: precisa do cookie de primeira parte; máximo de 3', async () => {
       const mint = async () =>
         String(
@@ -357,6 +401,175 @@ async function main() {
       assert.equal((await go(await mint())).status, 200);
       assert.equal((await go(await mint())).status, 200);
       assert.equal((await go(await mint())).status, 429);
+    });
+
+    await test('autorizado com a senha de B não troca para A', async () => {
+      const keep = jar;
+      jar = {};
+      await tickets.deleteMany({ kind: 'hit' });
+      prove(901);
+      await call(
+        authorise.POST(
+          request('/api/accounts/authorise', 'POST', {
+            password: 'senha-"beta"',
+          })
+        )
+      );
+      const list = await call(accounts.GET(request('/api/accounts')));
+      assert.deepEqual(
+        (list.body.accounts as Doc[]).map((a) => a.locked),
+        [true, false]
+      );
+      embedSession(901);
+      await call(
+        embed.POST(
+          request('/api/embed/accounts', 'POST', {
+            password: 'senha-"beta"',
+          })
+        )
+      );
+      assert.equal((await embedMint(901)).body.error, 'conta_bloqueada');
+
+      // /contas/trocar refuses too, whatever minted the token.
+      const { mintSwitch, findDevice } =
+        await import('../services/accountVault.service');
+      const app = await findDevice(jar.vault_device, 'app');
+      assert.ok(app);
+      const forced = await mintSwitch({ ...app, unlocked: [901, 902] }, 901);
+      const refused = await go(`/contas/trocar?t=${forced.token}`);
+      assert.equal(refused.status, 403);
+      assert.ok(!refused.html.includes('senha-alfa'));
+      assert.ok(!refused.html.includes('<form'));
+
+      // Editing the record does not unlock: the MAC stops matching.
+      const record = await devices
+        .findOne({ tokenHash: app.tokenHash })
+        .lean<Doc>();
+      await devices.updateOne(
+        { tokenHash: app.tokenHash },
+        { $set: { unlocked: [901, 902] } }
+      );
+      assert.equal(await findDevice(jar.vault_device, 'app'), null);
+      await devices.updateOne(
+        { tokenHash: app.tokenHash },
+        { $set: { unlocked: record!.unlocked, groupId: 'outro' } }
+      );
+      assert.equal(await findDevice(jar.vault_device, 'app'), null);
+      await devices.updateOne(
+        { tokenHash: app.tokenHash },
+        { $set: { groupId: record!.groupId } }
+      );
+
+      for (let i = 0; i < 5; i += 1) {
+        assert.equal((await unlock(901, 'errada')).status, 403);
+      }
+      assert.equal((await unlock(901, 'senha-alfa')).status, 429);
+      await tickets.deleteMany({ kind: 'hit' });
+      assert.equal((await unlock(901, 'senha-alfa')).status, 200);
+      const after = await findDevice(jar.vault_device, 'app');
+      assert.deepEqual(after?.unlocked, [901, 902]);
+      await tickets.deleteMany({ kind: { $in: ['hit', 'switch'] } });
+      jar = keep;
+    });
+
+    await test('banco sozinho não forja navegador', async () => {
+      const { findDevice } = await import('../services/accountVault.service');
+      const forged = randomBytes(32).toString('base64url');
+      const any = await devices.findOne({ channel: 'app' }).lean<Doc>();
+      await devices.create({
+        tokenHash: sha(forged),
+        mac: sha('x'),
+        groupId: any!.groupId,
+        channel: 'app',
+        expiresAt: new Date(Date.now() + 60_000),
+      });
+      assert.equal(await findDevice(forged, 'app'), null);
+      await devices.deleteOne({ tokenHash: sha(forged) });
+    });
+
+    await test('trocar a senha ou remover derruba os outros navegadores', async () => {
+      const { findDevice, issueDevice, mintSwitch } =
+        await import('../services/accountVault.service');
+      const keep = jar;
+      jar = { vault_device: deviceA };
+      prove(901);
+      const here = await findDevice(deviceA, 'app');
+      assert.ok(here);
+      const other = () => issueDevice(here.groupId, 'embed', [901, 902]);
+      const change = [
+        () =>
+          call(
+            account.PATCH(
+              request('/api/accounts/902', 'PATCH', { password: 'nova' }),
+              params(902)
+            )
+          ),
+        () =>
+          call(
+            account.DELETE(request('/api/accounts/902', 'DELETE'), params(902))
+          ),
+      ];
+      const linked = await links
+        .findOne({ forumUserId: 902 })
+        .select('+secret')
+        .lean<Doc>();
+      for (const run of change) {
+        const stranger = await other();
+        const ticket = await mintSwitch({ ...here, unlocked: [901, 902] }, 901);
+        assert.equal((await run()).status, 200);
+        assert.equal(await findDevice(stranger, 'embed'), null);
+        assert.ok(await findDevice(deviceA, 'app'));
+        assert.equal(
+          (await go(`/contas/trocar?t=${ticket.token}`)).status,
+          400
+        );
+      }
+      // Removed here: no longer unlocked, should it come back.
+      assert.deepEqual((await findDevice(deviceA, 'app'))?.unlocked, [901]);
+      await links.create(linked!);
+      jar = keep;
+    });
+
+    await test('outra conta no mesmo navegador não vê o nome pendente', async () => {
+      const keep = jar;
+      jar = { vault_device: deviceA };
+      prove(901);
+      await call(
+        pending.POST(
+          request('/api/accounts/pending', 'POST', {
+            username: names[903],
+            password: 'x',
+          })
+        )
+      );
+      prove(904);
+      const other = await call(accounts.GET(request('/api/accounts')));
+      assert.equal(other.body.pending, null);
+      assert.equal(other.body.currentName, names[904]);
+      prove(903);
+      const typed = await call(accounts.GET(request('/api/accounts')));
+      assert.deepEqual(typed.body.pending, { username: names[903] });
+      await call(pending.DELETE(request('/api/accounts/pending', 'DELETE')));
+      jar = keep;
+    });
+
+    await test('desconectar este navegador revoga só o cookie dele', async () => {
+      const { findDevice, issueDevice } =
+        await import('../services/accountVault.service');
+      const here = await findDevice(deviceA, 'app');
+      const mine = await issueDevice(here!.groupId, 'app', [901]);
+      const framed = await issueDevice(here!.groupId, 'embed', [901]);
+      const keep = jar;
+      jar = { vault_device: mine };
+      await call(deviceRoute.DELETE(request('/api/accounts/device', 'DELETE')));
+      assert.equal(jar.vault_device, undefined);
+      assert.equal(await findDevice(mine, 'app'), null);
+      jar = { vault_device_embed: framed };
+      await call(embed.DELETE(request('/api/embed/accounts', 'DELETE')));
+      assert.equal(jar.vault_device_embed, undefined);
+      assert.equal(await findDevice(framed, 'embed'), null);
+      assert.ok(await findDevice(deviceA, 'app'));
+      jar = keep;
     });
 
     await test('B em outro grupo: recusa até pedir a remoção', async () => {

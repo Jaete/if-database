@@ -1,0 +1,53 @@
+@use '../../styles/globals' as *;
+
+// Buttons of the accounts screens and of the switcher embed.
+
+.vaultBtn {
+  display: inline-flex;
+  gap: $spacing-2;
+  align-items: center;
+  justify-content: center;
+  min-height: $spacing-10;
+  padding: $spacing-2 $spacing-4;
+  border-radius: $radius-sm;
+  @include cinzel-sm($color-text, $font-weight-bold, 1.2, 0.02em);
+  text-decoration: none;
+  cursor: pointer;
+  @include focus-ring();
+
+  svg {
+    flex: none;
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  @include mobile {
+    min-height: $spacing-11;
+  }
+}
+
+.vaultBtn.vaultBtn--primary {
+  @include btn-primary;
+  border-radius: $radius-sm;
+}
+
+.vaultBtn.vaultBtn--secondary {
+  @include btn-secondary;
+  border-radius: $radius-sm;
+}
+
+.vaultBtn.vaultBtn--ghost {
+  @include btn-ghost;
+  border-radius: $radius-sm;
+  color: $color-text-muted;
+}
+
+.vaultBtn.vaultBtn--danger {
+  @include btn-danger;
+  border-radius: $radius-sm;
+}

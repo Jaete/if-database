@@ -1,9 +1,9 @@
 const PasswordFormHandles = [
-  'cvForm',
-  'cvNotice',
-  'cvField',
-  'cvInput',
-  'cvFormActions',
+  'pfForm',
+  'pfNotice',
+  'pfField',
+  'pfInput',
+  'pfActions',
 ] as const;
 
 export default PasswordFormHandles;

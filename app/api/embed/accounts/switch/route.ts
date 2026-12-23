@@ -1,7 +1,11 @@
 import type { NextRequest } from 'next/server';
-import { parseForumUserId } from '@/lib/accountVault';
+import { parseForumUserId, parsePassword } from '@/lib/accountVault';
 import { readFields, required, vaultJson, vaultRoute } from '@/lib/vaultHttp';
-import { groupOf, mintSwitch } from '@/services/accountVault.service';
+import {
+  groupOf,
+  mintSwitch,
+  unlockAccount,
+} from '@/services/accountVault.service';
 import {
   embedDevice,
   requireEmbedSession,
@@ -14,12 +18,21 @@ export async function POST(request: NextRequest) {
     if (!device || (await groupOf(session.forumUserId)) !== device.groupId) {
       return vaultJson({ error: 'dispositivo_nao_autorizado' }, 403);
     }
-    const target = required(
-      parseForumUserId((await readFields(request)).target)
-    );
+    const fields = await readFields(request);
+    const target = required(parseForumUserId(fields.target));
+    // A locked account comes with its password, typed once.
+    const typed = fields.password !== undefined;
+    const unlocked = typed
+      ? await unlockAccount(
+          device,
+          target,
+          required(parsePassword(fields.password))
+        )
+      : device;
     const { token, forumUserId, username } = await mintSwitch(
-      device.groupId,
-      target
+      unlocked,
+      target,
+      typed
     );
     return vaultJson({
       url: `/contas/trocar?t=${token}`,
