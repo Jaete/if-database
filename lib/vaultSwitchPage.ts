@@ -31,7 +31,7 @@ export function switchPageHeaders(nonce: string, forumOrigin: string) {
   };
 }
 
-function page(nonce: string, body: string): string {
+function page(nonce: string, body: string, title = 'Trocar de conta'): string {
   return `<!doctype html>
 <html lang="pt-BR">
 <head>
@@ -39,7 +39,7 @@ function page(nonce: string, body: string): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark light">
 <meta name="robots" content="noindex">
-<title>Trocar de conta</title>
+<title>${escapeHtml(title)}</title>
 <style nonce="${nonce}">body{font-family:system-ui,sans-serif;text-align:center;padding:3rem 1rem}button,a{font:inherit;min-height:44px;padding:.6rem 1.2rem;display:inline-block}</style>
 </head>
 <body>
@@ -76,6 +76,7 @@ ${hidden('login', '1')}
 /** A dead end with no form: nothing is sent to the forum from here. */
 export function switchNoticePage(input: {
   nonce: string;
+  title?: string;
   message: string;
   links: { href: string; label: string }[];
 }): string {
@@ -84,6 +85,25 @@ export function switchNoticePage(input: {
     .join(' ');
   return page(
     input.nonce,
-    `<p>${escapeHtml(input.message)}</p>\n<p>${links}</p>`
+    `<p>${escapeHtml(input.message)}</p>\n<p>${links}</p>`,
+    input.title
+  );
+}
+
+/** The only thing opening a notice link does: ask before disconnecting. */
+export function revokeConfirmPage(input: {
+  nonce: string;
+  action: string;
+  token: string;
+}): string {
+  return page(
+    input.nonce,
+    `<p>Desconectar todos os navegadores das suas contas do fórum?</p>
+<p>As senhas salvas continuam, mas cada navegador terá de ser autorizado de novo.</p>
+<form method="post" action="${escapeHtml(input.action)}">
+<input type="hidden" name="t" value="${escapeHtml(input.token)}">
+<button type="submit">Desconectar todos os navegadores</button>
+</form>`,
+    'Contas do fórum'
   );
 }

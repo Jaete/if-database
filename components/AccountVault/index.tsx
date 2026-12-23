@@ -2,9 +2,10 @@
 
 import Image from 'next/image';
 import { useCssHandles, applyModifiers } from '@/hooks/useCssHandles';
-import type { IScreenAccount } from '@/lib/vaultScreen';
+import { PASSWORD_NOTICE, type IScreenAccount } from '@/lib/vaultScreen';
 import { useAccountVault } from './useAccountVault';
 import PasswordForm from '../PasswordForm';
+import FieldsForm from '../FieldsForm';
 import ConfirmModal from '../ConfirmModal';
 import InlineNotice from '../InlineNotice';
 import PageState from '../PageState';
@@ -24,7 +25,8 @@ const MAX_ACCOUNTS = 5;
 const AccountVault = ({ forumOrigin }: IProps) => {
   const handles = useCssHandles(AccountVaultHandles);
   const vault = useAccountVault(forumOrigin);
-  const { view, note, busy, confirm } = vault;
+  const { view, note, busy, confirm, step } = vault;
+  const hasEmail = view.state === 'ready' && !!view.email;
 
   const header = (
     <header className={handles.cvHead}>
@@ -88,7 +90,7 @@ const AccountVault = ({ forumOrigin }: IProps) => {
         />
       ) : (
         <div className={handles.cvActions}>
-          {account.locked && (
+          {account.locked && hasEmail && (
             <button
               type="button"
               className={buttonClass('primary')}
@@ -100,16 +102,18 @@ const AccountVault = ({ forumOrigin }: IProps) => {
               Desbloquear
             </button>
           )}
-          <button
-            type="button"
-            className={buttonClass('secondary')}
-            onClick={() =>
-              vault.setEditing({ id: account.forumUserId, mode: 'update' })
-            }
-            aria-label={`Atualizar senha de ${account.username}`}
-          >
-            Atualizar senha
-          </button>
+          {hasEmail && (
+            <button
+              type="button"
+              className={buttonClass('secondary')}
+              onClick={() =>
+                vault.setEditing({ id: account.forumUserId, mode: 'update' })
+              }
+              aria-label={`Atualizar senha de ${account.username}`}
+            >
+              Atualizar senha
+            </button>
+          )}
           <button
             type="button"
             className={buttonClass('danger')}
@@ -148,6 +152,94 @@ const AccountVault = ({ forumOrigin }: IProps) => {
         >
           Cancelar pedido
         </button>
+      </div>
+    </section>
+  );
+
+  const emailForm = (submitLabel: string, onCancel?: () => void) => (
+    <FieldsForm
+      key="email"
+      fields={[{ name: 'email', label: 'Seu e-mail', type: 'email' }]}
+      submitLabel={submitLabel}
+      busy={busy}
+      onSubmit={({ email }) => void vault.requestEmail(email)}
+      onCancel={onCancel}
+    />
+  );
+
+  const emailSection = view.state === 'ready' && (
+    <section className={handles.cvSection} aria-labelledby="cv-h-email">
+      <h2 id="cv-h-email" className={handles.cvHeading}>
+        E-mail
+      </h2>
+      <div className={handles.cvBox}>
+        {step?.kind === 'email' ? (
+          <>
+            <p className={handles.cvLead}>
+              Enviamos um código para {step.email}
+              {step.current
+                ? ` e outro para o endereço atual, ${step.current}. Digite os dois.`
+                : '.'}
+            </p>
+            <FieldsForm
+              key="code"
+              fields={[
+                ...(step.current
+                  ? [
+                      {
+                        name: 'currentCode',
+                        label: `Código enviado a ${step.current}`,
+                        type: 'code' as const,
+                      },
+                    ]
+                  : []),
+                {
+                  name: 'code',
+                  label: `Código enviado a ${step.email}`,
+                  type: 'code' as const,
+                },
+              ]}
+              submitLabel="Confirmar e-mail"
+              busy={busy}
+              cancelLabel="Pedir outro código"
+              onSubmit={({ code, currentCode }) =>
+                void vault.confirmEmail(code, currentCode)
+              }
+              onCancel={vault.cancelStep}
+            />
+          </>
+        ) : !view.email ? (
+          <>
+            <p className={handles.cvLead}>
+              Confirme um e-mail para voltar a trocar de conta e salvar senhas.
+              Ele vale para todas as suas contas e recebe os códigos e avisos.
+            </p>
+            {emailForm('Enviar código')}
+          </>
+        ) : vault.changingEmail ? (
+          <>
+            <p className={handles.cvLead}>
+              Vai um código para {view.email} e outro para o novo endereço. Sem
+              acesso ao atual, apague todas as senhas salvas e comece de novo.
+            </p>
+            {emailForm('Enviar códigos', vault.cancelStep)}
+          </>
+        ) : (
+          <>
+            <p className={handles.cvLead}>
+              Códigos e avisos vão para {view.email}.
+            </p>
+            <div className={handles.cvActions}>
+              <button
+                type="button"
+                className={buttonClass('secondary')}
+                onClick={vault.startEmailChange}
+              >
+                Trocar e-mail
+              </button>
+            </div>
+          </>
+        )}
       </div>
     </section>
   );
@@ -198,36 +290,84 @@ const AccountVault = ({ forumOrigin }: IProps) => {
     ) : (
       <section className={handles.cvBox}>
         <h2 className={handles.cvHeading}>Salve a conta {view.currentName}</h2>
-        <p className={handles.cvLead}>
-          Confira o nome: a senha será guardada para {view.currentName}. Depois
-          você adiciona as outras.
-        </p>
-        <PasswordForm
-          saves
-          passwordLabel={`Senha da conta ${view.currentName}`}
-          submitLabel={`Salvar senha de ${view.currentName}`}
-          busy={busy}
-          onSubmit={({ password }) => void vault.createGroup(password)}
-        />
+        {step?.kind === 'signup' ? (
+          <>
+            <p className={handles.cvLead}>
+              Enviamos um código para {step.email}. Confira o nome: a senha será
+              guardada para {view.currentName}.
+            </p>
+            <FieldsForm
+              key="signup"
+              notice={PASSWORD_NOTICE}
+              fields={[
+                { name: 'code', label: 'Código do e-mail', type: 'code' },
+                {
+                  name: 'password',
+                  label: `Senha da conta ${view.currentName}`,
+                  type: 'password',
+                },
+              ]}
+              submitLabel={`Salvar senha de ${view.currentName}`}
+              busy={busy}
+              cancelLabel="Pedir outro código"
+              onSubmit={({ code, password }) =>
+                void vault.createGroup(password, code)
+              }
+              onCancel={vault.cancelStep}
+            />
+          </>
+        ) : (
+          <>
+            <p className={handles.cvLead}>
+              Antes de salvar a primeira senha, confirme um e-mail. Ele recebe
+              os códigos para autorizar navegadores e os avisos de atividade.
+              Depois você adiciona as outras contas.
+            </p>
+            {emailForm('Enviar código')}
+          </>
+        )}
       </section>
     );
   } else if (view.state === 'unauthorised') {
     content = (
       <section className={handles.cvBox}>
         <h2 className={handles.cvHeading}>Autorize este navegador</h2>
+        {step?.kind === 'authorise' ? (
+          <>
+            <p className={handles.cvLead}>
+              Enviamos um código para {step.email}. Digite para autorizar este
+              navegador.
+            </p>
+            <FieldsForm
+              key="authorise"
+              fields={[
+                { name: 'code', label: 'Código do e-mail', type: 'code' },
+              ]}
+              submitLabel="Autorizar"
+              busy={busy}
+              cancelLabel="Pedir outro código"
+              onSubmit={({ code }) => void vault.confirmAuthorise(code)}
+              onCancel={vault.cancelStep}
+            />
+          </>
+        ) : (
+          <>
+            <p className={handles.cvLead}>
+              Digite a senha de qualquer uma das suas contas salvas; depois
+              pedimos um código enviado ao seu e-mail. A troca é liberada para
+              essa conta; as outras pedem a própria senha.
+            </p>
+            <PasswordForm
+              passwordLabel="Senha de uma conta salva"
+              submitLabel="Continuar"
+              busy={busy}
+              onSubmit={({ password }) => void vault.authorise(password)}
+            />
+          </>
+        )}
         <p className={handles.cvLead}>
-          Digite a senha de qualquer uma das suas contas salvas. Ela libera este
-          navegador e a troca para essa conta; as outras pedem a própria senha.
-        </p>
-        <PasswordForm
-          passwordLabel="Senha de uma conta salva"
-          submitLabel="Autorizar"
-          busy={busy}
-          onSubmit={({ password }) => void vault.authorise(password)}
-        />
-        <p className={handles.cvLead}>
-          Não lembra nenhuma? Recomece: a conta {view.currentName} sai do grupo
-          e você pode salvá-la de novo.
+          Não lembra nenhuma ou perdeu o acesso ao e-mail? Recomece: a conta{' '}
+          {view.currentName} sai do grupo e você pode salvá-la de novo.
         </p>
         <div className={handles.cvActions}>
           <button
@@ -246,6 +386,7 @@ const AccountVault = ({ forumOrigin }: IProps) => {
   } else {
     content = (
       <>
+        {!view.email && emailSection}
         {pendingBox}
         <section className={handles.cvSection} aria-labelledby="cv-h-list">
           <h2 id="cv-h-list" className={handles.cvHeading}>
@@ -255,38 +396,41 @@ const AccountVault = ({ forumOrigin }: IProps) => {
             {view.accounts.map((a) => renderAccount(a, view.current))}
           </ul>
         </section>
-        <section
-          id="adicionar"
-          className={handles.cvSection}
-          aria-labelledby="cv-h-add"
-        >
-          <h2 id="cv-h-add" className={handles.cvHeading}>
-            Adicionar conta
-          </h2>
-          <div className={handles.cvBox}>
-            {view.accounts.length >= MAX_ACCOUNTS ? (
-              <p className={handles.cvLead}>
-                Você chegou ao limite de {MAX_ACCOUNTS} contas.
-              </p>
-            ) : (
-              <>
+        {!!view.email && emailSection}
+        {view.email && (
+          <section
+            id="adicionar"
+            className={handles.cvSection}
+            aria-labelledby="cv-h-add"
+          >
+            <h2 id="cv-h-add" className={handles.cvHeading}>
+              Adicionar conta
+            </h2>
+            <div className={handles.cvBox}>
+              {view.accounts.length >= MAX_ACCOUNTS ? (
                 <p className={handles.cvLead}>
-                  O fórum vai entrar na conta nova para confirmar que ela é sua.
-                  No fim, clique em “Vincular”.
+                  Você chegou ao limite de {MAX_ACCOUNTS} contas.
                 </p>
-                <PasswordForm
-                  saves
-                  withUsername
-                  submitLabel="Adicionar conta"
-                  busy={busy}
-                  onSubmit={({ username, password }) =>
-                    void vault.addAccount(username, password)
-                  }
-                />
-              </>
-            )}
-          </div>
-        </section>
+              ) : (
+                <>
+                  <p className={handles.cvLead}>
+                    O fórum vai entrar na conta nova para confirmar que ela é
+                    sua. No fim, clique em “Vincular”.
+                  </p>
+                  <PasswordForm
+                    saves
+                    withUsername
+                    submitLabel="Adicionar conta"
+                    busy={busy}
+                    onSubmit={({ username, password }) =>
+                      void vault.addAccount(username, password)
+                    }
+                  />
+                </>
+              )}
+            </div>
+          </section>
+        )}
         <div className={handles.cvActions}>
           <button
             type="button"

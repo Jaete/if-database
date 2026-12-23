@@ -10,6 +10,7 @@ import { postToHost } from '@/lib/embedHost';
 import {
   vaultFetch,
   vaultMessage,
+  type ICodeSent,
   type IScreenAccount,
 } from '@/lib/vaultScreen';
 
@@ -18,7 +19,7 @@ const KNOCK_MS = 400;
 const VERIFY_WAIT_MS = 15_000;
 
 interface IAnswer {
-  state: 'none' | 'unauthorised' | 'ready';
+  state: 'none' | 'email' | 'unauthorised' | 'ready';
   current: number;
   accounts: IScreenAccount[];
 }
@@ -28,6 +29,7 @@ export type TSwitcherView =
   | { state: 'error'; message: string }
   | { state: 'loggedOut' }
   | { state: 'none' }
+  | { state: 'email' }
   | { state: 'unauthorised' }
   | { state: 'disconnected' }
   | { state: 'ready'; current: number | null; accounts: IScreenAccount[] };
@@ -159,6 +161,8 @@ export const useAccountSwitcher = (forumOrigin: string) => {
   const [round, setRound] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  /** Code sent to authorise this browser. */
+  const [codeSent, setCodeSent] = useState<ICodeSent | null>(null);
   /** Locked account whose password is being asked. */
   const [unlocking, setUnlocking] = useState<IScreenAccount | null>(null);
 
@@ -188,16 +192,44 @@ export const useAccountSwitcher = (forumOrigin: string) => {
     setView({ state: 'loading' });
     setError('');
     setUnlocking(null);
+    setCodeSent(null);
     setRound((n) => n + 1);
   }, []);
 
   const authorise = async (password: string) => {
     setBusy(true);
     setError('');
-    const res = await vaultFetch('/api/embed/accounts', 'POST', { password });
+    const res = await vaultFetch<Partial<ICodeSent>>(
+      '/api/embed/accounts',
+      'POST',
+      { password }
+    );
     setBusy(false);
-    if (res.ok) reload();
-    else setError(vaultMessage(res.error));
+    if (!res.ok) setError(vaultMessage(res.error));
+    else if (res.data?.challenge) setCodeSent(res.data as ICodeSent);
+    else reload();
+  };
+
+  const confirmCode = async (code: string) => {
+    if (!codeSent) return;
+    setBusy(true);
+    setError('');
+    const res = await vaultFetch('/api/embed/accounts', 'POST', {
+      challenge: codeSent.challenge,
+      code,
+    });
+    setBusy(false);
+    if (res.ok) {
+      reload();
+      return;
+    }
+    if (res.error === 'codigo_expirado') setCodeSent(null);
+    setError(vaultMessage(res.error));
+  };
+
+  const cancelCode = () => {
+    setCodeSent(null);
+    setError('');
   };
 
   const disconnect = async () => {
@@ -230,6 +262,8 @@ export const useAccountSwitcher = (forumOrigin: string) => {
       setBusy(false);
       if (res.error === 'dispositivo_nao_autorizado') {
         setView({ state: 'unauthorised' });
+      } else if (res.error === 'email_pendente') {
+        setView({ state: 'email' });
       } else if (res.error === 'conta_bloqueada') {
         setUnlocking(target);
       } else {
@@ -237,14 +271,9 @@ export const useAccountSwitcher = (forumOrigin: string) => {
       }
       return;
     }
-    // The host may keep the page: the account stays unlocked in the list.
+    // Still locked in the list: the server unlocks only when the switch page
+    // redeems the token, which a cancelled switch never does.
     setUnlocking(null);
-    setView({
-      ...view,
-      accounts: view.accounts.map((a) =>
-        a.forumUserId === target.forumUserId ? { ...a, locked: false } : a
-      ),
-    });
     if (window.parent === window) {
       window.location.assign(res.data.url);
       return;
@@ -269,6 +298,9 @@ export const useAccountSwitcher = (forumOrigin: string) => {
     unlocking,
     cancelUnlock: () => setUnlocking(null),
     authorise,
+    codeSent,
+    confirmCode,
+    cancelCode,
     switchTo,
     disconnect,
     reload,

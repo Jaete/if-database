@@ -5,6 +5,7 @@ import { useCssHandles } from '@/hooks/useCssHandles';
 import { useEmbedAutoHeight } from '@/hooks/useEmbedAutoHeight';
 import { useAccountSwitcher } from './useAccountSwitcher';
 import PasswordForm from '../PasswordForm';
+import FieldsForm from '../FieldsForm';
 import { buttonClass } from '../VaultButton';
 import InlineNotice from '../InlineNotice';
 import Spinner from '../Spinner';
@@ -26,6 +27,9 @@ const AccountSwitcher = ({ forumOrigin }: IProps) => {
     unlocking,
     cancelUnlock,
     authorise,
+    codeSent,
+    confirmCode,
+    cancelCode,
     switchTo,
     disconnect,
     reload,
@@ -118,17 +122,49 @@ const AccountSwitcher = ({ forumOrigin }: IProps) => {
         </div>
       </>
     );
+  } else if (view.state === 'email') {
+    content = (
+      <>
+        <p className={handles.swText}>
+          Falta confirmar um e-mail para voltar a trocar de conta.
+        </p>
+        <div className={handles.swFoot}>
+          <a className={buttonClass('primary')} href="/contas" target="_top">
+            Confirmar e-mail
+          </a>
+        </div>
+      </>
+    );
+  } else if (view.state === 'unauthorised' && codeSent) {
+    content = (
+      <>
+        <p className={handles.swText}>
+          Enviamos um código para {codeSent.email}. Digite para liberar o menu
+          neste navegador.
+        </p>
+        <FieldsForm
+          fields={[{ name: 'code', label: 'Código do e-mail', type: 'code' }]}
+          submitLabel="Autorizar"
+          busy={busy}
+          cancelLabel="Pedir outro código"
+          onSubmit={({ code }) => void confirmCode(code)}
+          onCancel={cancelCode}
+        />
+        <div className={handles.swFoot}>{manage}</div>
+      </>
+    );
   } else if (view.state === 'unauthorised') {
     content = (
       <>
         <p className={handles.swText}>
-          Digite a senha de uma conta salva para liberar o menu neste navegador.
-          Essa conta fica liberada; as outras pedem a própria senha uma vez. Se
-          o navegador é novo, autorize também em Gerenciar antes de trocar.
+          Digite a senha de uma conta salva para liberar o menu neste navegador;
+          depois pedimos um código enviado ao seu e-mail. Essa conta fica
+          liberada; as outras pedem a própria senha uma vez. Se o navegador é
+          novo, autorize também em Gerenciar antes de trocar.
         </p>
         <PasswordForm
           passwordLabel="Senha de uma conta salva"
-          submitLabel="Autorizar"
+          submitLabel="Continuar"
           busy={busy}
           onSubmit={({ password }) => void authorise(password)}
         />

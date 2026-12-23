@@ -2,9 +2,10 @@ import type { NextRequest } from 'next/server';
 import { parseForumUserId, parsePassword } from '@/lib/accountVault';
 import { readFields, required, vaultJson, vaultRoute } from '@/lib/vaultHttp';
 import {
+  checkAccountPassword,
   groupOf,
   mintSwitch,
-  unlockAccount,
+  requireEmail,
 } from '@/services/accountVault.service';
 import {
   embedDevice,
@@ -20,17 +21,16 @@ export async function POST(request: NextRequest) {
     }
     const fields = await readFields(request);
     const target = required(parseForumUserId(fields.target));
-    // A locked account comes with its password, typed once.
+    // A locked account comes with its password, typed once. It is only
+    // unlocked when the token is redeemed (see mintSwitch).
     const typed = fields.password !== undefined;
-    const unlocked = typed
-      ? await unlockAccount(
-          device,
-          target,
-          required(parsePassword(fields.password))
-        )
-      : device;
+    if (typed) {
+      const password = required(parsePassword(fields.password));
+      await requireEmail(device.groupId);
+      await checkAccountPassword(device.groupId, target, password);
+    }
     const { token, forumUserId, username } = await mintSwitch(
-      unlocked,
+      device,
       target,
       typed
     );

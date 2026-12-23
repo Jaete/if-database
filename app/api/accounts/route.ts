@@ -1,6 +1,8 @@
 import type { NextRequest } from 'next/server';
 import {
   APP_DEVICE_COOKIE,
+  maskEmail,
+  parseCode,
   parsePassword,
   sameForumName,
 } from '@/lib/accountVault';
@@ -9,12 +11,19 @@ import { getProvenForumUser } from '@/services/auth.service';
 import {
   createGroup,
   deleteGroup,
+  groupEmail,
   groupOf,
   issueDevice,
   listGroup,
   pendingName,
   revokeDevice,
+  setGroupEmail,
 } from '@/services/accountVault.service';
+import {
+  consumeChallenge,
+  noticeAddress,
+  sendNotice,
+} from '@/services/accountVaultEmail.service';
 import {
   appDevice,
   clearAppDevice,
@@ -36,7 +45,9 @@ export async function GET(request: NextRequest) {
     const name = device ? await pendingName(device) : null;
     const pending = name ? { username: name } : null;
     if (group && device?.groupId === group) {
+      const email = await groupEmail(group);
       return vaultJson({
+        email: email ? maskEmail(email) : null,
         state: 'ready',
         current,
         accounts: await listGroup(group, device.unlocked),
@@ -55,22 +66,34 @@ export async function GET(request: NextRequest) {
   });
 }
 
-// First account: saves the password of the proven account.
+// First account: saves the password of the proven account, with the code sent
+// to the e-mail that becomes the group's.
 export async function POST(request: NextRequest) {
   return vaultRoute(request, async () => {
     const forumUserId = await requireProven();
-    const password = required(
-      parsePassword((await readFields(request)).password)
-    );
+    const fields = await readFields(request);
+    const password = required(parsePassword(fields.password));
     if (await groupOf(forumUserId)) {
       return vaultJson({ error: 'conta_ja_vinculada' }, 409);
     }
+    if (fields.code === undefined) {
+      return vaultJson({ error: 'email_pendente' }, 403);
+    }
+    const code = required(parseCode(fields.code));
+    // Before the code is spent: the forum may be down.
     const username = await forumNameOf(forumUserId);
+    const { email } = await consumeChallenge(
+      { purpose: 'signup', subject: `u${forumUserId}` },
+      fields.challenge,
+      code
+    );
     const groupId = await createGroup(forumUserId, username, password);
+    await setGroupEmail(groupId, email);
     // A browser holds one group at a time.
     await revokeDevice(request.cookies.get(APP_DEVICE_COOKIE)?.value);
     const response = vaultJson({ ok: true }, 201);
     const token = await issueDevice(groupId, 'app', [forumUserId]);
+    await sendNotice(groupId, 'passwordSaved', request, email);
     return setAppDevice(response, token);
   });
 }
@@ -79,7 +102,9 @@ export async function POST(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   return vaultRoute(request, async () => {
     const { device } = await requireMember(request);
+    const address = await noticeAddress(device.groupId);
     await deleteGroup(device.groupId);
+    await sendNotice(device.groupId, 'allDeleted', request, address);
     return clearAppDevice(vaultJson({ ok: true }));
   });
 }

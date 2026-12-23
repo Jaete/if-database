@@ -1,4 +1,4 @@
-import { createHash, randomBytes, timingSafeEqual } from 'crypto';
+import { createHash, randomBytes, randomInt, timingSafeEqual } from 'crypto';
 import { safeReturnPath } from './safePath';
 
 // Pure rules of the forum multi-account vault (no database, no cookies).
@@ -10,6 +10,15 @@ export const DEVICE_MAX_AGE_SECONDS = 90 * 24 * 60 * 60;
 export const AUTHORISE_LIMIT = { max: 5, windowMs: 60 * 60_000 };
 export const SUBMIT_LIMIT = { max: 3, windowMs: 10 * 60_000 };
 export const BODY_LIMIT = 4096;
+
+export const CODE_TTL_MS = 10 * 60_000;
+export const CODE_MAX_ATTEMPTS = 5;
+export const RESEND_COOLDOWN = { max: 1, windowMs: 60_000 };
+export const CODE_SUBJECT_LIMIT = { max: 8, windowMs: 60 * 60_000 };
+export const CODE_ADDRESS_LIMIT = { max: 8, windowMs: 60 * 60_000 };
+export const NOTICE_ADDRESS_LIMIT = { max: 20, windowMs: 60 * 60_000 };
+export const REVOKE_LINK_TTL_MS = 7 * 24 * 60 * 60_000;
+export const REVOKE_PATH = '/contas/desconectar';
 
 export const APP_DEVICE_COOKIE = 'vault_device';
 export const EMBED_DEVICE_COOKIE = 'vault_device_embed';
@@ -73,4 +82,59 @@ export function isTopLevelNavigation(headers: Headers): boolean {
     headers.get('purpose') ?? ''
   }`;
   return !/prefetch|prerender/i.test(purpose);
+}
+
+const EMAIL =
+  /^[^\s@<>()\[\]\\,;:"]+@[^\s@<>()\[\]\\,;:"]+\.[^\s@.<>()\[\]\\,;:"]{2,}$/;
+
+export function parseEmail(value: unknown): string | null {
+  if (typeof value !== 'string' || CONTROL_CHARS.test(value)) return null;
+  const email = value.trim();
+  if (email.length > 254 || !EMAIL.test(email)) return null;
+  const at = email.lastIndexOf('@');
+  return `${email.slice(0, at)}${email.slice(at).toLowerCase()}`;
+}
+
+/** Key of a mailbox for the limits: case and "+tag" do not make a new one. */
+export function addressKey(email: string): string {
+  const [local, domain] = email.toLowerCase().split('@');
+  return `${local.split('+')[0]}@${domain}`;
+}
+
+export function maskEmail(email: string): string {
+  const [local, domain] = email.split('@');
+  const dot = domain.lastIndexOf('.');
+  const hide = (part: string) => `${part.slice(0, part.length > 2 ? 2 : 1)}***`;
+  return `${hide(local)}@${hide(domain.slice(0, dot))}${domain.slice(dot)}`;
+}
+
+export const newCode = () => String(randomInt(0, 1_000_000)).padStart(6, '0');
+
+export const parseCode = (value: unknown): string | null =>
+  typeof value === 'string' && /^\d{6}$/.test(value.trim())
+    ? value.trim()
+    : null;
+
+/** Coarse on purpose: enough to recognise a device, no versions. */
+export function deviceLabel(userAgent: string | null): string {
+  const ua = userAgent ?? '';
+  const find = (table: [RegExp, string][]) =>
+    table.find(([pattern]) => pattern.test(ua))?.[1];
+  const browser = find([
+    [/Edg(e|A|iOS)?\//, 'Edge'],
+    [/OPR\/|Opera/, 'Opera'],
+    [/SamsungBrowser/, 'Samsung Internet'],
+    [/Firefox|FxiOS/, 'Firefox'],
+    [/Chrome|CriOS/, 'Chrome'],
+    [/Safari/, 'Safari'],
+  ]);
+  const system = find([
+    [/Android/, 'Android'],
+    [/iPhone|iPad|iPod/, 'iOS'],
+    [/Windows/, 'Windows'],
+    [/CrOS/, 'ChromeOS'],
+    [/Mac OS X|Macintosh/, 'macOS'],
+    [/Linux/, 'Linux'],
+  ]);
+  return `${browser ?? 'Navegador desconhecido'} em ${system ?? 'sistema desconhecido'}`;
 }

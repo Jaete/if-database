@@ -4,7 +4,11 @@ import { SealedSecretSchema } from '../forumAccountLinks/schema';
 
 export const VaultTicketSchema = new Schema<IVaultTicket>(
   {
-    kind: { type: String, enum: ['switch', 'pending', 'hit'], required: true },
+    kind: {
+      type: String,
+      enum: ['switch', 'pending', 'hit', 'code', 'revoke'],
+      required: true,
+    },
     expiresAt: { type: Date, required: true, expires: 0 },
     groupId: { type: String, index: true },
     tokenHash: { type: String, unique: true, sparse: true },
@@ -16,6 +20,13 @@ export const VaultTicketSchema = new Schema<IVaultTicket>(
     typedName: { type: String },
     secret: { type: SealedSecretSchema, select: false },
     rateKey: { type: String, index: true, sparse: true },
+    purpose: { type: String, enum: ['signup', 'email', 'authorise'] },
+    subject: { type: String },
+    channel: { type: String, enum: ['app', 'embed'] },
+    unlocked: { type: [Number], default: undefined },
+    codeMac: { type: String },
+    currentMac: { type: String },
+    attempts: { type: Number },
   },
   { timestamps: true }
 );

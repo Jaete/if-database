@@ -2,6 +2,10 @@ import type { NextRequest } from 'next/server';
 import { vaultJson, vaultRoute } from '@/lib/vaultHttp';
 import { groupOf, removeAccount } from '@/services/accountVault.service';
 import {
+  noticeAddress,
+  sendNotice,
+} from '@/services/accountVaultEmail.service';
+import {
   appDevice,
   clearAppDevice,
   requireProven,
@@ -15,7 +19,9 @@ export async function POST(request: NextRequest) {
     const group = await groupOf(forumUserId);
     if (!group) return vaultJson({ ok: true });
     const device = await appDevice(request);
+    const address = await noticeAddress(group);
     await removeAccount(group, forumUserId);
+    await sendNotice(group, 'accountRemoved', request, address);
     const response = vaultJson({ ok: true });
     return device?.groupId === group ? clearAppDevice(response) : response;
   });

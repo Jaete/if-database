@@ -5,6 +5,7 @@ import {
   forumProofUrl,
   vaultFetch,
   vaultMessage,
+  type ICodeSent,
   type IScreenAccount,
 } from '@/lib/vaultScreen';
 
@@ -31,6 +32,8 @@ export type TVaultState =
       current: number;
       pending: Pending;
       accounts: IScreenAccount[];
+      /** Masked; null while the group has not confirmed one. */
+      email: string | null;
     };
 
 export type TVaultConfirm =
@@ -40,6 +43,10 @@ export type TVaultConfirm =
   | { action: 'disconnect' };
 
 export type TVaultEditing = { id: number; mode: 'update' | 'unlock' } | null;
+
+/** A code waiting to be typed, and what it confirms. */
+export type TVaultStep =
+  (ICodeSent & { kind: 'signup' | 'email' | 'authorise' }) | null;
 
 export interface INote {
   tone: 'success' | 'error';
@@ -52,6 +59,8 @@ export const useAccountVault = (forumOrigin: string) => {
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<TVaultEditing>(null);
   const [confirm, setConfirm] = useState<TVaultConfirm | null>(null);
+  const [step, setStep] = useState<TVaultStep>(null);
+  const [changingEmail, setChangingEmail] = useState(false);
 
   const load = useCallback(async () => {
     const res = await vaultFetch<TVaultState>('/api/accounts');
@@ -97,23 +106,90 @@ export const useAccountVault = (forumOrigin: string) => {
     setBusy(false);
     if (res.ok) {
       setEditing(null);
+      setStep(null);
+      setChangingEmail(false);
       setNote({ tone: 'success', text: success });
     } else {
+      if (res.error === 'codigo_expirado') setStep(null);
       setNote({ tone: 'error', text: vaultMessage(res.error) });
     }
     await load();
   };
 
-  const createGroup = (password: string) =>
-    run('/api/accounts', 'POST', { password }, 'Conta salva.');
+  /** A request that may answer with a code to type; null when it did not. */
+  const ask = async (url: string, body: Record<string, string>) => {
+    setBusy(true);
+    setNote(null);
+    const res = await vaultFetch<Partial<ICodeSent>>(url, 'POST', body);
+    setBusy(false);
+    if (!res.ok) {
+      setNote({ tone: 'error', text: vaultMessage(res.error) });
+      return null;
+    }
+    return res.data;
+  };
 
-  const authorise = (password: string) =>
+  const requestEmail = async (email: string) => {
+    const sent = await ask('/api/accounts/email', { email });
+    if (!sent?.challenge) return;
+    setStep({
+      ...(sent as ICodeSent),
+      kind: view.state === 'none' ? 'signup' : 'email',
+    });
+  };
+
+  const confirmEmail = (code: string, currentCode?: string) =>
+    step &&
+    run(
+      '/api/accounts/email/confirm',
+      'POST',
+      {
+        challenge: step.challenge,
+        code,
+        ...(currentCode === undefined ? {} : { currentCode }),
+      },
+      'E-mail confirmado.'
+    );
+
+  const createGroup = (password: string, code: string) =>
+    step &&
+    run(
+      '/api/accounts',
+      'POST',
+      { password, code, challenge: step.challenge },
+      'Conta salva.'
+    );
+
+  const authorise = async (password: string) => {
+    const sent = await ask('/api/accounts/authorise', { password });
+    if (!sent) return;
+    if (sent.challenge) {
+      setStep({ ...(sent as ICodeSent), kind: 'authorise' });
+    } else {
+      setNote({ tone: 'success', text: 'Navegador autorizado.' });
+      await load();
+    }
+  };
+
+  const confirmAuthorise = (code: string) =>
+    step &&
     run(
       '/api/accounts/authorise',
       'POST',
-      { password },
+      { challenge: step.challenge, code },
       'Navegador autorizado.'
     );
+
+  const startEmailChange = () => {
+    setNote(null);
+    setChangingEmail(true);
+  };
+
+  const cancelStep = () => {
+    setStep(null);
+    setChangingEmail(false);
+    setNote(null);
+  };
 
   const updatePassword = (forumUserId: number, password: string) =>
     run(
@@ -203,8 +279,15 @@ export const useAccountVault = (forumOrigin: string) => {
     confirm,
     setConfirm,
     runConfirm,
+    step,
+    changingEmail,
+    startEmailChange,
+    cancelStep,
+    requestEmail,
+    confirmEmail,
     createGroup,
     authorise,
+    confirmAuthorise,
     updatePassword,
     unlock,
     addAccount,

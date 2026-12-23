@@ -70,7 +70,10 @@ export function vaultMacs(message: string, env: Env = process.env): string[] {
 }
 
 /** Binds a sealed password to the record it belongs to. */
-export function vaultAad(groupId: string, forumUserId: number | 'pending') {
+export function vaultAad(
+  groupId: string,
+  forumUserId: number | 'pending' | 'email'
+) {
   return `v1|${groupId}|${forumUserId}`;
 }
 

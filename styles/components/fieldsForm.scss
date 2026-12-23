@@ -1,0 +1,28 @@
+@use '../../styles/globals' as *;
+
+.ffForm {
+  display: grid;
+  gap: $spacing-3;
+}
+
+.ffActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2;
+}
+
+.ffField {
+  display: grid;
+  gap: $spacing-1;
+  max-width: 24rem;
+  @include main-sm($color-text, $font-weight-semibold, 1.4);
+}
+
+.ffInput {
+  @include field-input;
+  width: 100%;
+  min-height: $spacing-11;
+  padding: $spacing-2 $spacing-3;
+  border-radius: $radius-sm;
+  @include main-md($color-text, $font-weight-regular, 1.4);
+}

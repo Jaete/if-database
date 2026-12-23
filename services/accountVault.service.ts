@@ -21,6 +21,7 @@ import {
 } from '../lib/vaultCrypto';
 import ForumAccountLink from '../db/forumAccountLinks/forumAccountLinks';
 import VaultDevice from '../db/vaultDevices/vaultDevices';
+import VaultEmail from '../db/vaultEmails/vaultEmails';
 import VaultTicket from '../db/vaultTickets/vaultTickets';
 import type { IVaultDevice } from '../db/vaultDevices/vaultDevice';
 import type { ISealedSecret } from '../lib/vaultCrypto';
@@ -62,6 +63,7 @@ export async function vaultReady() {
     ForumAccountLink.init(),
     VaultDevice.init(),
     VaultTicket.init(),
+    VaultEmail.init(),
   ]).catch((error) => {
     ready = null;
     throw error;
@@ -72,9 +74,10 @@ export async function vaultReady() {
 // ===== RATE LIMITS =====
 
 /** Counts one attempt; returns its id, to be forgiven on success. */
-async function takeHit(
+export async function takeHit(
   rateKey: string,
-  limit: { max: number; windowMs: number }
+  limit: { max: number; windowMs: number },
+  refusal = 'muitas_tentativas'
 ) {
   const now = Date.now();
   const hit = await VaultTicket.create({
@@ -90,7 +93,7 @@ async function takeHit(
   });
   if (count > limit.max) {
     await VaultTicket.deleteOne({ _id: hit._id });
-    throw new VaultError('muitas_tentativas', 429);
+    throw new VaultError(refusal, 429);
   }
   return hit._id;
 }
@@ -99,8 +102,12 @@ async function takeHit(
 
 const deviceHashes = (token: string) => vaultMacs(`device|${token}`);
 const ticketHashes = (token: string) => vaultMacs(`ticket|${token}`);
-const grantMacs = (tokenHash: string, groupId: string, forumUserId: number) =>
-  vaultMacs(`grant|${tokenHash}|${groupId}|${forumUserId}`);
+const grantMacs = (
+  tokenHash: string,
+  groupId: string,
+  forumUserId: number,
+  deviceHash: string
+) => vaultMacs(`grant|${tokenHash}|${groupId}|${forumUserId}|${deviceHash}`);
 
 // Editing the group, channel or unlocked list in the database voids the record.
 const deviceMacs = (device: Omit<IVaultDevice, 'mac' | 'expiresAt'>) =>
@@ -182,7 +189,25 @@ export async function revokeDevice(token: string | undefined) {
   await vaultReady();
   const tokenHash = { $in: deviceHashes(token) };
   await VaultDevice.deleteMany({ tokenHash });
-  await VaultTicket.deleteMany({ kind: 'pending', deviceHash: tokenHash });
+  await VaultTicket.deleteMany({
+    kind: { $in: ['pending', 'code'] },
+    deviceHash: tokenHash,
+  });
+}
+
+/**
+ * "Não fui eu": every browser of the group loses its authorisation and nothing
+ * in flight survives. Needs no vault key.
+ */
+export async function revokeAllAccess(groupId: string) {
+  await vaultReady();
+  await Promise.all([
+    VaultDevice.deleteMany({ groupId }),
+    VaultTicket.deleteMany({
+      groupId,
+      kind: { $in: ['switch', 'pending', 'code'] },
+    }),
+  ]);
 }
 
 /**
@@ -195,7 +220,33 @@ async function revokeOtherAccess(groupId: string, keepTokenHash?: string) {
     VaultDevice.deleteMany({ groupId, tokenHash: others }),
     VaultTicket.deleteMany({ kind: 'pending', groupId, deviceHash: others }),
     VaultTicket.deleteMany({ kind: 'switch', groupId, usedAt: null }),
+    VaultTicket.deleteMany({ kind: 'code', groupId }),
   ]);
+}
+
+// ===== VERIFIED E-MAIL =====
+
+export async function groupEmail(groupId: string): Promise<string | null> {
+  await vaultReady();
+  const record = await VaultEmail.findOne({ groupId }).select('+secret').lean();
+  return record ? openSecret(record.secret, vaultAad(groupId, 'email')) : null;
+}
+
+export async function setGroupEmail(groupId: string, email: string) {
+  await vaultReady();
+  await VaultEmail.updateOne(
+    { groupId },
+    { $set: { secret: sealSecret(email, vaultAad(groupId, 'email')) } },
+    { upsert: true }
+  );
+}
+
+/** Nothing is switched to or saved before the group has a verified e-mail. */
+export async function requireEmail(groupId: string) {
+  await vaultReady();
+  if (!(await VaultEmail.exists({ groupId }))) {
+    throw new VaultError('email_pendente', 403);
+  }
 }
 
 // ===== GROUPS =====
@@ -266,6 +317,7 @@ export async function deleteGroup(groupId: string) {
     ForumAccountLink.deleteMany({ groupId }),
     VaultDevice.deleteMany({ groupId }),
     VaultTicket.deleteMany({ groupId }),
+    VaultEmail.deleteMany({ groupId }),
   ]);
 }
 
@@ -296,8 +348,8 @@ export async function updatePassword(
   forumUserId: number,
   password: string
 ) {
-  await vaultReady();
   const { groupId, tokenHash } = device;
+  await requireEmail(groupId);
   const res = await ForumAccountLink.updateOne(
     { groupId, forumUserId },
     { $set: { secret: sealSecret(password, vaultAad(groupId, forumUserId)) } }
@@ -334,14 +386,10 @@ function matchingAccounts(
 }
 
 /**
- * Lets a new browser in: the password of any saved account of the group. Only
- * the account(s) with that password are unlocked on it.
+ * Accounts of the group that have the typed password, to authorise a new
+ * browser: only those are unlocked on it. Wrong attempts are limited.
  */
-export async function authoriseDevice(
-  groupId: string,
-  password: string,
-  channel: TVaultChannel
-) {
+export async function matchGroupPassword(groupId: string, password: string) {
   await vaultReady();
   const hit = await takeHit(`auth:${groupId}`, AUTHORISE_LIMIT);
   const links = await ForumAccountLink.find({ groupId })
@@ -349,7 +397,23 @@ export async function authoriseDevice(
     .lean();
   const matched = matchingAccounts(groupId, links, password);
   await VaultTicket.deleteOne({ _id: hit });
-  return issueDevice(groupId, channel, matched);
+  return matched;
+}
+
+/** Checks the password of one account, without unlocking anything. */
+export async function checkAccountPassword(
+  groupId: string,
+  forumUserId: number,
+  password: string
+) {
+  await vaultReady();
+  const hit = await takeHit(`auth:${groupId}`, AUTHORISE_LIMIT);
+  const link = await ForumAccountLink.findOne({ groupId, forumUserId })
+    .select('+secret')
+    .lean();
+  if (!link) throw new VaultError('conta_nao_encontrada', 404);
+  matchingAccounts(groupId, [link], password);
+  await VaultTicket.deleteOne({ _id: hit });
 }
 
 /** Unlocks one account on an authorised browser, with that account's password. */
@@ -358,17 +422,9 @@ export async function unlockAccount(
   forumUserId: number,
   password: string
 ) {
-  await vaultReady();
-  const { groupId, tokenHash } = device;
-  const hit = await takeHit(`auth:${groupId}`, AUTHORISE_LIMIT);
-  const link = await ForumAccountLink.findOne({ groupId, forumUserId })
-    .select('+secret')
-    .lean();
-  if (!link) throw new VaultError('conta_nao_encontrada', 404);
-  matchingAccounts(groupId, [link], password);
-  await VaultTicket.deleteOne({ _id: hit });
-  await unlockOn(tokenHash, forumUserId);
-  return { ...device, unlocked: [...device.unlocked, forumUserId] };
+  await requireEmail(device.groupId);
+  await checkAccountPassword(device.groupId, forumUserId, password);
+  await unlockOn(device.tokenHash, forumUserId);
 }
 
 // ===== SWITCH TOKENS =====
@@ -376,7 +432,7 @@ export async function unlockAccount(
 async function mintTicket(
   groupId: string,
   target: { forumUserId: number } | { pendingId: string },
-  grant = false
+  grantTo?: string
 ) {
   const token = newToken();
   const [tokenHash] = ticketHashes(token);
@@ -384,8 +440,16 @@ async function mintTicket(
     kind: 'switch',
     groupId,
     tokenHash,
-    ...(grant && 'forumUserId' in target
-      ? { grantMac: grantMacs(tokenHash, groupId, target.forumUserId)[0] }
+    ...(grantTo && 'forumUserId' in target
+      ? {
+          deviceHash: grantTo,
+          grantMac: grantMacs(
+            tokenHash,
+            groupId,
+            target.forumUserId,
+            grantTo
+          )[0],
+        }
       : {}),
     expiresAt: new Date(Date.now() + SWITCH_TTL_MS),
     ...target,
@@ -395,22 +459,27 @@ async function mintTicket(
 
 /**
  * Single use, 60 s token to switch to an account unlocked on `device`. With
- * `typed` (its password came in this very request) the token also unlocks the
- * account on the first party device that redeems it, so it is asked only once.
+ * `typed` (the caller checked its password in this very request) the account is
+ * unlocked on `device` and on the first party device only when the token is
+ * redeemed: a cancelled or expired switch unlocks nothing.
  */
 export async function mintSwitch(
   device: IVaultDeviceRef,
   forumUserId: number,
   typed = false
 ) {
-  await vaultReady();
   const { groupId } = device;
+  await requireEmail(groupId);
   const link = await ForumAccountLink.findOne({ groupId, forumUserId }).lean();
   if (!link) throw new VaultError('conta_nao_encontrada', 404);
-  if (!device.unlocked.includes(forumUserId)) {
+  if (!typed && !device.unlocked.includes(forumUserId)) {
     throw new VaultError('conta_bloqueada', 403);
   }
-  const token = await mintTicket(groupId, { forumUserId }, typed);
+  const token = await mintTicket(
+    groupId,
+    { forumUserId },
+    typed ? device.tokenHash : undefined
+  );
   return { token, forumUserId, username: link.forumUsername };
 }
 
@@ -428,8 +497,8 @@ export async function redeemSwitch(
   token: string,
   device: IVaultDeviceRef
 ): Promise<ISwitchCredentials> {
-  await vaultReady();
   if (!isToken(token)) throw new VaultError('token_invalido', 400);
+  await requireEmail(device.groupId);
   const filter = {
     kind: 'switch' as const,
     tokenHash: { $in: ticketHashes(token) },
@@ -472,9 +541,12 @@ export async function redeemSwitch(
     if (!link) throw new VaultError('token_invalido', 400);
     granted =
       !!ticket.grantMac &&
-      grantMacs(ticket.tokenHash!, device.groupId, link.forumUserId).includes(
-        ticket.grantMac
-      );
+      grantMacs(
+        ticket.tokenHash!,
+        device.groupId,
+        link.forumUserId,
+        ticket.deviceHash ?? ''
+      ).includes(ticket.grantMac);
     // Checked before anything is decrypted.
     if (!granted && !device.unlocked.includes(link.forumUserId)) {
       throw new VaultError('conta_bloqueada', 403);
@@ -495,7 +567,13 @@ export async function redeemSwitch(
   }).lean();
   if (!claimed) throw new VaultError('token_invalido', 400);
   await takeHit(rateKey, SUBMIT_LIMIT);
-  if (granted) await unlockOn(device.tokenHash, ticket.forumUserId!);
+  if (granted) {
+    // This browser and, when it asked, its iframe partition.
+    await unlockOn(device.tokenHash, ticket.forumUserId!);
+    if (ticket.deviceHash !== device.tokenHash) {
+      await unlockOn(ticket.deviceHash!, ticket.forumUserId!);
+    }
+  }
 
   if (ticket.forumUserId) {
     await ForumAccountLink.updateOne(
@@ -538,7 +616,7 @@ export async function createPending(
   typedName: string,
   password: string
 ) {
-  await vaultReady();
+  await requireEmail(device.groupId);
   const accounts = await listGroup(device.groupId);
   if (accounts.some((a) => sameForumName(a.username, typedName))) {
     throw new VaultError('ja_no_grupo', 409);
@@ -594,6 +672,8 @@ export async function confirmPending(
     throw new VaultError('nome_diferente', 409);
   }
   const { groupId } = device;
+  await requireEmail(groupId);
+  let removed: { groupId: string; email: string | null } | null = null;
   const password = openSecret(pending.secret, vaultAad(groupId, 'pending'));
   const current = await groupOf(provenId);
 
@@ -605,7 +685,10 @@ export async function confirmPending(
     }
     if (current) {
       if (!takeOver) throw new VaultError('em_outro_grupo', 409);
+      // Read before: the group may disappear with its last account.
+      const email = await groupEmail(current).catch(() => null);
       await removeAccount(current, provenId);
+      removed = { groupId: current, email };
     }
     await insertLink(groupId, provenId, provenName, password);
     // Two confirmations at once must not leave the group over the limit.
@@ -617,4 +700,5 @@ export async function confirmPending(
     await unlockOn(device.tokenHash, provenId);
   }
   await cancelPending(device);
+  return { added: current !== groupId, removed };
 }

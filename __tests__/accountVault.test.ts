@@ -5,7 +5,13 @@
 import assert from 'node:assert/strict';
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import {
+  addressKey,
+  deviceLabel,
   forumReturnPath,
+  maskEmail,
+  newCode,
+  parseCode,
+  parseEmail,
   isToken,
   isTopLevelNavigation,
   newToken,
@@ -29,6 +35,7 @@ import {
   switchNoticePage,
   switchPageHeaders,
 } from '../lib/vaultSwitchPage';
+import { canSendMail, noticeMail, publicAppUrl } from '../lib/vaultMail';
 
 let failed = 0;
 const test = (name: string, fn: () => void) => {
@@ -141,6 +148,59 @@ test('nomes e senhas', () => {
   assert.ok(!sameForumName('Jaete', 'Jaete2'));
   assert.ok(samePassword('abc', 'abc'));
   assert.ok(!samePassword('abc', 'abd'));
+});
+
+test('e-mail e código', () => {
+  assert.equal(parseEmail(' Ana@Example.COM '), 'Ana@example.com');
+  for (const bad of ['a', 'a@b', 'a b@c.de', 'a@c.de\n', 'a,b@c.de', 7]) {
+    assert.equal(parseEmail(bad), null);
+  }
+  assert.equal(addressKey('Ana+x@Example.com'), 'ana@example.com');
+  assert.equal(maskEmail('fulano@gmail.com'), 'fu***@gm***.com');
+  assert.equal(maskEmail('ab@c.io'), 'a***@c***.io');
+  for (let i = 0; i < 50; i += 1) assert.match(newCode(), /^\d{6}$/);
+  assert.equal(parseCode(' 012345 '), '012345');
+  for (const bad of ['12345', '1234567', '12345a', 123456]) {
+    assert.equal(parseCode(bad), null);
+  }
+});
+
+test('avisos: rótulo grosso, link só da configuração, hora de Brasília', () => {
+  const chrome =
+    'Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/130.0 Safari/537.36';
+  assert.equal(deviceLabel(chrome), 'Chrome em Windows');
+  assert.equal(
+    deviceLabel('Mozilla/5.0 (X11; Linux x86_64; rv:130.0) Firefox/130.0'),
+    'Firefox em Linux'
+  );
+  assert.ok(deviceLabel(null).startsWith('Navegador desconhecido'));
+  assert.equal(publicAppUrl({ NODE_ENV: 'production' }), null);
+  assert.equal(
+    publicAppUrl({ APP_PUBLIC_URL: 'https://app.example/x?y' }),
+    'https://app.example'
+  );
+  assert.equal(publicAppUrl({ APP_PUBLIC_URL: 'http://evil.example' }), null);
+  const mail = noticeMail({
+    to: 'a@b.co',
+    what: 'browser',
+    when: new Date('2026-12-23T15:00:00Z'),
+    device: 'Chrome em Windows',
+    token: 'tk',
+  });
+  assert.match(mail.text, /23\/12\/2026, 12:00/);
+  assert.match(mail.text, /\/contas\/desconectar\?t=tk/);
+});
+
+test('envio: sem chave, produção recusa e desenvolvimento aceita', () => {
+  assert.ok(!canSendMail({ NODE_ENV: 'production' }));
+  assert.ok(canSendMail({ NODE_ENV: 'development' }));
+  assert.ok(
+    canSendMail({
+      NODE_ENV: 'production',
+      BREVO_API_KEY: 'k',
+      MAIL_FROM: 'a@b.co',
+    })
+  );
 });
 
 test('token: 256 bits', () => {

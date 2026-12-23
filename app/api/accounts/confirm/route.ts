@@ -5,6 +5,7 @@ import {
   previewPending,
   VaultError,
 } from '@/services/accountVault.service';
+import { sendNotice } from '@/services/accountVaultEmail.service';
 import {
   appDevice,
   forumNameOf,
@@ -33,7 +34,25 @@ export async function POST(request: NextRequest) {
   return vaultRoute(request, async () => {
     const { device, provenId, provenName } = await caller(request);
     const { takeOver } = await readFields(request);
-    await confirmPending(device, provenId, provenName, takeOver === 'yes');
+    const { added, removed } = await confirmPending(
+      device,
+      provenId,
+      provenName,
+      takeOver === 'yes'
+    );
+    if (removed) {
+      await sendNotice(
+        removed.groupId,
+        'accountRemoved',
+        request,
+        removed.email
+      );
+    }
+    await sendNotice(
+      device.groupId,
+      added ? 'accountAdded' : 'passwordChanged',
+      request
+    );
     return vaultJson({ ok: true });
   });
 }

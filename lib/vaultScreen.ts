@@ -31,7 +31,24 @@ const MESSAGES: Record<string, string> = {
   chave_indisponivel:
     'O servidor não consegue ler uma senha salva. Avise a staff.',
   desativado: 'A troca de contas está desativada no momento.',
+  email_pendente: 'Confirme um e-mail em Contas antes de continuar.',
+  email_indisponivel:
+    'O envio de e-mails não está configurado no servidor. Avise a staff.',
+  email_falhou: 'Não foi possível enviar o e-mail. Tente de novo.',
+  codigo_incorreto: 'Código incorreto.',
+  codigo_expirado: 'O código não vale mais. Peça outro.',
+  aguarde_reenvio: 'Espere um minuto antes de pedir outro código.',
+  mesmo_email: 'Este já é o e-mail das suas contas.',
 };
+
+/** A code was e-mailed: what the screen needs to ask for it. */
+export interface ICodeSent {
+  challenge: string;
+  /** Masked. */
+  email: string;
+  /** Masked old address of an e-mail change, which got a code too. */
+  current?: string | null;
+}
 
 export const vaultMessage = (code: string) =>
   MESSAGES[code] ?? 'Não foi possível concluir. Tente de novo.';

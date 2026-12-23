@@ -17,6 +17,10 @@ if (process.env.ALLOW_DB_TESTS !== '1') {
   process.exit(1);
 }
 process.env.FORUM_VAULT_KEY = randomBytes(32).toString('base64');
+// Never a real message: the provider is answered by the fake fetch below.
+process.env.BREVO_API_KEY = 'chave-de-teste';
+process.env.MAIL_FROM = 'app@example.test';
+process.env.APP_PUBLIC_URL = 'https://app.test';
 process.env.JWT_SECRET ||= 'segredo-de-teste';
 
 const ORIGIN = 'http://app.test';
@@ -60,7 +64,24 @@ const names: Record<number, string> = {
   903: 'ZzTest <Gama>',
   904: 'ZzTest Delta',
 };
-globalThis.fetch = (async (url: string | URL) => {
+interface IMail {
+  to: string;
+  subject: string;
+  text: string;
+}
+const outbox: IMail[] = [];
+let mailDown = false;
+globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
+  if (String(url).includes('api.brevo.com')) {
+    if (mailDown) return new Response('{}', { status: 500 });
+    const body = JSON.parse(String(init?.body));
+    outbox.push({
+      to: body.to[0].email,
+      subject: body.subject,
+      text: body.textContent,
+    });
+    return new Response('{}', { status: 201 });
+  }
   const id = Number(String(url).split('/u').pop());
   return new Response(
     `<title>Perfil - ${names[id].replace(/</g, '&lt;')}</title>`
@@ -103,6 +124,7 @@ async function main() {
   const { VaultDeviceSchema } = await import('../db/vaultDevices/schema');
   const { VaultTicketSchema } = await import('../db/vaultTickets/schema');
   const { default: UserSchema } = await import('../db/users/schema');
+  const { VaultEmailSchema } = await import('../db/vaultEmails/schema');
   const links = temp<Doc>(
     'ForumAccountLink',
     ForumAccountLinkSchema,
@@ -119,7 +141,12 @@ async function main() {
     'zz_test_vault_tickets'
   );
   FakeUser = temp<Doc>('ZzVaultUser', UserSchema, 'zz_test_vault_users');
-  const all = [links, devices, tickets, FakeUser];
+  const emails = temp<Doc>(
+    'VaultEmail',
+    VaultEmailSchema,
+    'zz_test_vault_emails'
+  );
+  const all = [links, devices, tickets, emails, FakeUser];
   for (const m of all) {
     assert.ok(m.collection.name.startsWith('zz_test_vault_'));
     await m.deleteMany({});
@@ -192,6 +219,53 @@ async function main() {
         })
       )
     );
+  const emailRoute = await import('../app/api/accounts/email/route');
+  const emailConfirm = await import('../app/api/accounts/email/confirm/route');
+  const revoke = await import('../app/contas/desconectar/route');
+
+  const codeFor = (to: string) => {
+    const mail = [...outbox]
+      .reverse()
+      .find((m) => m.to === to && m.subject.includes('código'));
+    assert.ok(mail, `sem código para ${to}`);
+    return mail.text.match(/\b\d{6}\b/)![0];
+  };
+  const wrongCode = (code: string) => (code === '000000' ? '111111' : '000000');
+  /** Waits of the limits are not waited for. */
+  const skipLimits = () => tickets.deleteMany({ kind: 'hit' });
+  const askEmail = async (email: string) => {
+    await skipLimits();
+    return call(
+      emailRoute.POST(request('/api/accounts/email', 'POST', { email }))
+    );
+  };
+  const post = (body: Doc) =>
+    call(accounts.POST(request('/api/accounts', 'POST', body)));
+  const signup = async (email: string, password: string) => {
+    const sent = await askEmail(email);
+    assert.equal(sent.status, 202);
+    return post({
+      password,
+      challenge: sent.body.challenge,
+      code: codeFor(email),
+    });
+  };
+  const authoriseStep = async (body: Doc) =>
+    call(authorise.POST(request('/api/accounts/authorise', 'POST', body)));
+  const embedStep = (body: Doc) =>
+    call(embed.POST(request('/api/embed/accounts', 'POST', body)));
+  /** Password and then code, as a person does it. */
+  const enter = async (
+    step: (body: Doc) => ReturnType<typeof call>,
+    password: string,
+    email: string
+  ) => {
+    await skipLimits();
+    const sent = await step({ password });
+    assert.equal(sent.status, 202);
+    return step({ challenge: sent.body.challenge, code: codeFor(email) });
+  };
+
   const sha = (value: string) =>
     createHash('sha256').update(value).digest('hex');
 
@@ -226,14 +300,106 @@ async function main() {
       assert.equal(typed.status, 400);
     });
 
-    let deviceA = '';
-    await test('primeira conta cria o grupo e autoriza o navegador', async () => {
-      const res = await call(
-        accounts.POST(
-          request('/api/accounts', 'POST', { password: 'senha-alfa' })
+    await test('sem e-mail confirmado nenhuma senha é salva', async () => {
+      prove(901);
+      const res = await post({ password: 'senha-alfa' });
+      assert.equal(res.body.error, 'email_pendente');
+      assert.equal(await links.countDocuments(), 0);
+    });
+
+    await test('envio: falha não trava; reenvio e endereço têm limite', async () => {
+      prove(901);
+      mailDown = true;
+      const failed = await askEmail('dono@example.test');
+      assert.equal(failed.body.error, 'email_falhou');
+      assert.equal(await tickets.countDocuments({ kind: 'code' }), 0);
+      mailDown = false;
+      assert.equal((await askEmail('dono@example.test')).status, 202);
+      const again = await call(
+        emailRoute.POST(
+          request('/api/accounts/email', 'POST', {
+            email: 'dono@example.test',
+          })
         )
       );
+      assert.equal(again.body.error, 'aguarde_reenvio');
+      assert.ok(!again.text.includes('dono@'));
+      // The same mailbox asked by other accounts, "+tag" included.
+      const drop = () =>
+        tickets.deleteMany({ rateKey: { $regex: '^mail(wait|for):' } });
+      let last = 202;
+      for (let i = 0; i < 9 && last === 202; i += 1) {
+        await drop();
+        prove(901 + (i % 4));
+        last = (
+          await call(
+            emailRoute.POST(
+              request('/api/accounts/email', 'POST', {
+                email: `dono+${i}@example.test`,
+              })
+            )
+          )
+        ).status;
+      }
+      assert.equal(last, 429);
+      await skipLimits();
+    });
+
+    await test('código: 5 tentativas, uso único, expira, só HMAC no banco', async () => {
+      prove(901);
+      const sent = await askEmail('dono@example.test');
+      const code = codeFor('dono@example.test');
+      const raw = JSON.stringify(await tickets.find().select('+secret').lean());
+      assert.ok(!raw.includes(code) && !raw.includes('dono@'));
+      assert.ok(!raw.includes(sha(code)));
+      const attempt = (value: string) =>
+        post({
+          password: 'senha-alfa',
+          challenge: sent.body.challenge,
+          code: value,
+        });
+      for (let i = 0; i < 5; i += 1) {
+        assert.equal(
+          (await attempt(wrongCode(code))).body.error,
+          'codigo_incorreto'
+        );
+      }
+      assert.equal((await attempt(code)).body.error, 'codigo_expirado');
+
+      const second = await askEmail('dono@example.test');
+      await tickets.updateMany(
+        { kind: 'code' },
+        { $set: { expiresAt: new Date(Date.now() - 1000) } }
+      );
+      const late = await post({
+        password: 'senha-alfa',
+        challenge: second.body.challenge,
+        code: codeFor('dono@example.test'),
+      });
+      assert.equal(late.body.error, 'codigo_expirado');
+      // Another account cannot use the handle.
+      const third = await askEmail('dono@example.test');
+      prove(904);
+      const stolen = await post({
+        password: 'x',
+        challenge: third.body.challenge,
+        code: codeFor('dono@example.test'),
+      });
+      assert.equal(stolen.body.error, 'codigo_expirado');
+      assert.equal(await links.countDocuments(), 0);
+      await skipLimits();
+    });
+
+    let deviceA = '';
+    await test('primeira conta cria o grupo e autoriza o navegador', async () => {
+      prove(901);
+      const res = await signup('dono@example.test', 'senha-alfa');
       assert.equal(res.status, 201);
+      const stored = JSON.stringify(
+        await emails.find().select('+secret').lean()
+      );
+      assert.ok(!stored.includes('dono@'));
+      assert.match(outbox.at(-1)!.text, /senha do fórum foi salva/);
       deviceA = jar.vault_device;
       assert.ok(deviceA);
       const raw = JSON.stringify(await links.find().select('+secret').lean());
@@ -256,19 +422,26 @@ async function main() {
     });
 
     await test('autorizar: 5 tentativas erradas por hora', async () => {
-      const attempt = (password: string) =>
-        call(
-          authorise.POST(
-            request('/api/accounts/authorise', 'POST', { password })
-          )
-        );
+      const attempt = (password: string) => authoriseStep({ password });
+      await skipLimits();
       for (let i = 0; i < 5; i += 1) {
         assert.equal((await attempt('errada')).status, 403);
       }
       assert.equal((await attempt('senha-alfa')).status, 429);
-      await tickets.deleteMany({ kind: 'hit' });
-      assert.equal((await attempt('senha-alfa')).status, 200);
+      await skipLimits();
+      const sent = await attempt('senha-alfa');
+      assert.equal(sent.status, 202);
+      assert.equal(sent.body.email, 'do***@ex***.test');
+      // The password alone lets nothing in.
+      assert.equal(jar.vault_device, undefined);
+      const done = await authoriseStep({
+        challenge: sent.body.challenge,
+        code: codeFor('dono@example.test'),
+      });
+      assert.equal(done.status, 200);
+      assert.match(outbox.at(-1)!.text, /novo navegador foi autorizado/);
       deviceA = jar.vault_device;
+      assert.ok(deviceA);
     });
 
     let switchToken = '';
@@ -344,11 +517,7 @@ async function main() {
         )
       );
       assert.equal(denied.status, 403);
-      const auth = await call(
-        embed.POST(
-          request('/api/embed/accounts', 'POST', { password: 'senha-alfa' })
-        )
-      );
+      const auth = await enter(embedStep, 'senha-alfa', 'dono@example.test');
       assert.equal(auth.status, 200);
       const list = await call(
         embed.GET(request('/api/embed/accounts?expect=902'))
@@ -368,7 +537,10 @@ async function main() {
       const wrong = await embedMint(902, 'senha-alfa');
       assert.equal(wrong.body.error, 'senha_incorreta');
       assert.equal((await tickets.countDocuments({ kind: 'hit' })) > 0, true);
-      // Typed: the token also unlocks it on the first party device.
+      // Typed but never redeemed (cancelled or expired): nothing is unlocked.
+      assert.equal((await embedMint(902, 'senha-"beta"')).status, 200);
+      assert.equal((await embedMint(902)).body.error, 'conta_bloqueada');
+      // Redeemed: both the first party device and the partition unlock it.
       const typed = await embedMint(902, 'senha-"beta"');
       assert.equal(typed.status, 200);
       jar.vault_device = deviceA;
@@ -408,26 +580,14 @@ async function main() {
       jar = {};
       await tickets.deleteMany({ kind: 'hit' });
       prove(901);
-      await call(
-        authorise.POST(
-          request('/api/accounts/authorise', 'POST', {
-            password: 'senha-"beta"',
-          })
-        )
-      );
+      await enter(authoriseStep, 'senha-"beta"', 'dono@example.test');
       const list = await call(accounts.GET(request('/api/accounts')));
       assert.deepEqual(
         (list.body.accounts as Doc[]).map((a) => a.locked),
         [true, false]
       );
       embedSession(901);
-      await call(
-        embed.POST(
-          request('/api/embed/accounts', 'POST', {
-            password: 'senha-"beta"',
-          })
-        )
-      );
+      await enter(embedStep, 'senha-"beta"', 'dono@example.test');
       assert.equal((await embedMint(901)).body.error, 'conta_bloqueada');
 
       // /contas/trocar refuses too, whatever minted the token.
@@ -576,11 +736,7 @@ async function main() {
       const deviceAlfa = deviceA;
       jar = {};
       prove(903);
-      await call(
-        accounts.POST(
-          request('/api/accounts', 'POST', { password: 'senha-gama' })
-        )
-      );
+      await signup('gama@example.test', 'senha-gama');
       await call(
         pending.POST(
           request('/api/accounts/pending', 'POST', {
@@ -617,13 +773,7 @@ async function main() {
 
     await test('apagar tudo remove senhas e navegadores', async () => {
       prove(903);
-      await call(
-        authorise.POST(
-          request('/api/accounts/authorise', 'POST', {
-            password: 'senha-gama',
-          })
-        )
-      );
+      await enter(authoriseStep, 'senha-gama', 'gama@example.test');
       const res = await call(
         accounts.DELETE(request('/api/accounts', 'DELETE'))
       );
@@ -631,6 +781,167 @@ async function main() {
       assert.equal(await links.countDocuments(), 0);
       assert.equal(await devices.countDocuments(), 0);
       assert.equal(jar.vault_device, undefined);
+    });
+    await test('grupo sem e-mail: não troca nem salva até confirmar', async () => {
+      jar = {};
+      prove(901);
+      await signup('velho@example.test', 'senha-alfa');
+      await emails.deleteMany({});
+      const list = await call(accounts.GET(request('/api/accounts')));
+      assert.equal(list.body.email, null);
+      const add = await call(
+        pending.POST(
+          request('/api/accounts/pending', 'POST', {
+            username: names[902],
+            password: 'x',
+          })
+        )
+      );
+      assert.equal(add.body.error, 'email_pendente');
+      const patch = await call(
+        account.PATCH(
+          request('/api/accounts/901', 'PATCH', { password: 'x' }),
+          params(901)
+        )
+      );
+      assert.equal(patch.body.error, 'email_pendente');
+      embedSession(901);
+      const framed = await call(embed.GET(request('/api/embed/accounts')));
+      assert.equal(framed.body.state, 'email');
+      // A new browser gets in by password alone, but can do nothing yet.
+      const keep = jar.vault_device;
+      delete jar.vault_device;
+      await skipLimits();
+      assert.equal(
+        (await authoriseStep({ password: 'senha-alfa' })).status,
+        200
+      );
+      assert.ok(jar.vault_device && jar.vault_device !== keep);
+
+      const sent = await askEmail('velho@example.test');
+      const done = await call(
+        emailConfirm.POST(
+          request('/api/accounts/email/confirm', 'POST', {
+            challenge: sent.body.challenge,
+            code: codeFor('velho@example.test'),
+          })
+        )
+      );
+      assert.equal(done.status, 200);
+      const after = await call(accounts.GET(request('/api/accounts')));
+      assert.equal(after.body.email, 've***@ex***.test');
+    });
+
+    await test('trocar o e-mail: código do antigo e do novo', async () => {
+      const sent = await askEmail('novo@example.test');
+      assert.equal(sent.body.current, 've***@ex***.test');
+      const current = codeFor('velho@example.test');
+      const next = codeFor('novo@example.test');
+      const confirmWith = (body: Doc) =>
+        call(
+          emailConfirm.POST(
+            request('/api/accounts/email/confirm', 'POST', {
+              challenge: sent.body.challenge,
+              ...body,
+            })
+          )
+        );
+      const onlyNew = await confirmWith({ code: next });
+      assert.equal(onlyNew.status, 400);
+      const wrong = await confirmWith({
+        code: next,
+        currentCode: wrongCode(current),
+      });
+      assert.equal(wrong.body.error, 'codigo_incorreto');
+      outbox.length = 0;
+      const ok = await confirmWith({ code: next, currentCode: current });
+      assert.equal(ok.status, 200);
+      assert.equal(outbox.length, 1);
+      assert.equal(outbox[0].to, 'velho@example.test');
+    });
+
+    await test('aviso: falha no envio não quebra a ação', async () => {
+      mailDown = true;
+      const patch = await call(
+        account.PATCH(
+          request('/api/accounts/901', 'PATCH', { password: 'senha-alfa' }),
+          params(901)
+        )
+      );
+      mailDown = false;
+      assert.equal(patch.status, 200);
+    });
+
+    await test('"Não fui eu": só o POST revoga, uma vez, sem login', async () => {
+      const { findDevice, issueDevice, mintSwitch, groupOf } =
+        await import('../services/accountVault.service');
+      await skipLimits();
+      outbox.length = 0;
+      await call(
+        account.PATCH(
+          request('/api/accounts/901', 'PATCH', { password: 'senha-alfa' }),
+          params(901)
+        )
+      );
+      const link = outbox[0].text.match(
+        /https:\/\/app\.test\/contas\/desconectar\?t=([\w-]{43})/
+      )!;
+      const token = link[1];
+      assert.ok(!JSON.stringify(await tickets.find().lean()).includes(token));
+      const here = await findDevice(jar.vault_device, 'app');
+      const framed = await issueDevice(here!.groupId, 'embed', [901]);
+      await mintSwitch(here!, 901);
+      await askEmail('outro@example.test');
+
+      const view = await revoke.GET(
+        request(`/contas/desconectar?t=${token}`, 'GET')
+      );
+      const html = await view.text();
+      assert.ok(html.includes('<form method="post"'));
+      assert.ok(!html.includes(names[901]) && !html.includes('@'));
+      assert.ok(await findDevice(framed, 'embed'));
+
+      const submit = async (origin: string) => {
+        const res = await revoke.POST(
+          new NextRequest(`${ORIGIN}/contas/desconectar`, {
+            method: 'POST',
+            headers: {
+              origin,
+              'content-type': 'application/x-www-form-urlencoded',
+            },
+            body: `t=${token}`,
+          })
+        );
+        return res.status;
+      };
+      assert.equal(await submit('http://evil.test'), 403);
+      assert.ok(await findDevice(framed, 'embed'));
+      // Works with the vault switched off.
+      const key = process.env.FORUM_VAULT_KEY;
+      delete process.env.FORUM_VAULT_KEY;
+      jar = {};
+      assert.equal(await submit(ORIGIN), 200);
+      process.env.FORUM_VAULT_KEY = key;
+      const groupId = (await groupOf(901))!;
+      assert.equal(await devices.countDocuments({ groupId }), 0);
+      assert.equal(
+        await tickets.countDocuments({
+          groupId,
+          kind: { $in: ['switch', 'pending', 'code'] },
+        }),
+        0
+      );
+      assert.equal(await links.countDocuments({ groupId }), 1);
+      assert.equal(await submit(ORIGIN), 400);
+
+      await tickets.updateMany(
+        { kind: 'revoke' },
+        {
+          $unset: { usedAt: 1 },
+          $set: { expiresAt: new Date(Date.now() - 1000) },
+        }
+      );
+      assert.equal(await submit(ORIGIN), 400);
     });
   } finally {
     for (const m of all) await m.collection.drop().catch(() => {});
