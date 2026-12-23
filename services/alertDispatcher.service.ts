@@ -56,6 +56,7 @@ import {
   HEARTBEAT_MS,
   observeFeed,
 } from './alertFeed.service';
+import { getPostWatchScheduler } from './adventurePostWatch.service';
 
 export const SEND_TIMEOUT_MS = 10_000;
 export const LEASE_MS = 30_000;
@@ -91,6 +92,8 @@ export interface IAlertDispatcherOptions {
   feedName?: string;
   /** Topics the shared channel announces. */
   feedTopic?: (topicId: number) => boolean;
+  /** Asks for the first read of a topic nobody has read yet. */
+  requestRead?: (topicId: number) => void;
   /** Older unsent messages of the shared channel are dropped. */
   feedMaxAgeMs?: number;
   /** Topics of the catch-up pass made when the stream (re)opens. */
@@ -211,6 +214,9 @@ export function createAlertDispatcher(
     feedName = 'discord',
     feedMaxAgeMs = FEED_MAX_AGE_MS,
     feedTopic = (topicId: number) => topicId < TEST_TOPIC_FLOOR,
+    requestRead = (topicId: number) => {
+      if (topicId < TEST_TOPIC_FLOOR) getPostWatchScheduler().poke(topicId);
+    },
     listTopicIds = listOpenTopicIds,
   } = options;
   const adapters = () => options.adapters ?? alertAdapters();
@@ -556,6 +562,9 @@ export function createAlertDispatcher(
     })
       .select(ALERT_ADVENTURE_FIELDS)
       .lean<IAlertAdventure>();
+    // The first read is the starting point: without it at registration, the
+    // next post would become that point and never be announced.
+    if (adv && !adv.postWatch) requestRead(topicId);
     const sheets = adv ? await loadAlertSheets([adv]) : new Map();
     const derived = adv ? buildAdventureAlerts(adv, sheets) : [];
     const members = new Set<number>(

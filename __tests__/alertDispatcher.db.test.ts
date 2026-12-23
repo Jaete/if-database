@@ -416,6 +416,17 @@ async function main() {
       assert.deepEqual(texts(U3), ['O narrador Nocturne postou']);
     });
 
+    await test('a topic never read is read before anyone posts', async () => {
+      await unread();
+      const asked: number[] = [];
+      const d = dispatcher({ requestRead: (id: number) => asked.push(id) });
+      await d.dispatchTopic(TOPIC);
+      assert.deepEqual(asked, [TOPIC]);
+      await watch(100);
+      await d.dispatchTopic(TOPIC);
+      assert.deepEqual(asked, [TOPIC], 'once read, not asked again');
+    });
+
     await test('nothing older than the entry in the adventure', async () => {
       await watch(100, [[U1, 110]]);
       await Adventure.updateOne(
