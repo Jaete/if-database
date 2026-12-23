@@ -2,9 +2,11 @@
 // One read at a time per topic; a poke during a read, or within `minGapMs` of
 // the last one, yields exactly ONE extra read afterwards; at most
 // `maxConcurrent` reads per process; one retry after a transient failure.
+// A poke means somebody just posted, so a read that finds nothing new is read
+// again later: the forum can serve an old copy of the page for some minutes.
 // Time and timers are injectable for tests.
 
-export type PostWatchRunResult = 'done' | 'retry';
+export type PostWatchRunResult = 'done' | 'retry' | 'unchanged';
 
 export interface IPostWatchSchedulerOptions {
   run: (topicId: number) => Promise<PostWatchRunResult>;
@@ -14,6 +16,8 @@ export interface IPostWatchSchedulerOptions {
   minGapMs?: number;
   maxConcurrent?: number;
   retryMs?: number;
+  /** Waits between the reads that follow one that found nothing new. */
+  followUpMs?: number[];
 }
 
 export interface IPostWatchScheduler {
@@ -31,11 +35,16 @@ interface ITopicState {
   timer: unknown | null;
   retryTimer: unknown | null;
   retried: boolean;
+  followTimer: unknown | null;
+  /** Follow-up reads already made since the last poke. */
+  followUps: number;
 }
 
 export const POKE_MIN_GAP_MS = 5000;
 export const POKE_MAX_CONCURRENT = 2;
 export const POKE_RETRY_MS = 10_000;
+/** 30 s, 2 min and 6 min after the first read. */
+export const POKE_FOLLOW_UP_MS = [30_000, 90_000, 240_000];
 
 export function createPostWatchScheduler(
   options: IPostWatchSchedulerOptions
@@ -53,6 +62,7 @@ export function createPostWatchScheduler(
     minGapMs = POKE_MIN_GAP_MS,
     maxConcurrent = POKE_MAX_CONCURRENT,
     retryMs = POKE_RETRY_MS,
+    followUpMs = POKE_FOLLOW_UP_MS,
   } = options;
 
   const states = new Map<number, ITopicState>();
@@ -71,6 +81,8 @@ export function createPostWatchScheduler(
         timer: null,
         retryTimer: null,
         retried: false,
+        followTimer: null,
+        followUps: 0,
       };
       states.set(topicId, s);
     }
@@ -86,6 +98,7 @@ export function createPostWatchScheduler(
         !s.queued &&
         !s.timer &&
         !s.retryTimer &&
+        !s.followTimer &&
         (s.lastFinish === null || t - s.lastFinish >= minGapMs)
       ) {
         states.delete(id);
@@ -138,6 +151,17 @@ export function createPostWatchScheduler(
             s.retryTimer = null;
           }
         }
+        if (
+          result === 'unchanged' &&
+          !s.pending &&
+          !s.followTimer &&
+          s.followUps < followUpMs.length
+        ) {
+          s.followTimer = setTimer(() => {
+            s.followTimer = null;
+            start(topicId);
+          }, followUpMs[s.followUps++]);
+        }
         if (s.pending) schedule(topicId);
         drain();
       });
@@ -174,6 +198,12 @@ export function createPostWatchScheduler(
         s.retryTimer = null;
         s.retried = false;
       }
+      // Someone posted again: the follow-ups start over after this read.
+      if (s.followTimer) {
+        clearTimer(s.followTimer);
+        s.followTimer = null;
+      }
+      s.followUps = 0;
       schedule(topicId);
     },
     stats() {
@@ -184,6 +214,7 @@ export function createPostWatchScheduler(
       for (const s of states.values()) {
         if (s.timer) clearTimer(s.timer);
         if (s.retryTimer) clearTimer(s.retryTimer);
+        if (s.followTimer) clearTimer(s.followTimer);
       }
       states.clear();
       waiting.length = 0;

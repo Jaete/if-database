@@ -305,7 +305,10 @@ async function main() {
 
   console.log('scheduler');
   const makeSched = (
-    opts: { runMs?: number; results?: ('done' | 'retry')[] } = {}
+    opts: {
+      runMs?: number;
+      results?: ('done' | 'retry' | 'unchanged')[];
+    } = {}
   ) => {
     let t = 1_000_000;
     const timers: { at: number; fn: () => void; id: number; off?: boolean }[] =
@@ -395,6 +398,31 @@ async function main() {
     await s.finish();
     await s.finish();
     assert.equal(s.sched.stats().running, 0);
+  });
+  await test('nothing new after a poke: reads again, then gives up', async () => {
+    const s = makeSched({
+      results: ['unchanged', 'unchanged', 'unchanged', 'unchanged'],
+    });
+    s.sched.poke(1);
+    await s.finish();
+    for (const [i, wait] of [30_000, 90_000, 240_000].entries()) {
+      await s.advance(wait - 1);
+      assert.equal(s.calls.length, i + 1);
+      await s.advance(1);
+      assert.equal(s.calls.length, i + 2);
+      await s.finish();
+    }
+    await s.advance(3_600_000);
+    assert.equal(s.calls.length, 4);
+  });
+  await test('follow-up reads stop when the post shows up', async () => {
+    const s = makeSched({ results: ['unchanged', 'done'] });
+    s.sched.poke(1);
+    await s.finish();
+    await s.advance(30_000);
+    await s.finish();
+    await s.advance(3_600_000);
+    assert.deepEqual(s.calls, [1, 1]);
   });
   await test('retries once after 10s on failure, then gives up', async () => {
     const s = makeSched({ results: ['retry', 'retry', 'done'] });

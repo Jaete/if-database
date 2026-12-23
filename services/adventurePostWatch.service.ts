@@ -321,7 +321,8 @@ export function getPostWatchScheduler(): IPostWatchScheduler {
         try {
           await connectDB();
           const result = await refreshPostWatch(topicId);
-          return result === 'transient' ? 'retry' : 'done';
+          if (result === 'transient') return 'retry';
+          return result === 'unchanged' ? 'unchanged' : 'done';
         } catch (error) {
           console.error('Post watch error:', error);
           return 'retry';
