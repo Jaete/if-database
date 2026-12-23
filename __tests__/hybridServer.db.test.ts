@@ -88,7 +88,7 @@ async function main() {
     speed: speed(9),
     choiceRules: [
       { kind: 'dominantBlood', name: 'Sangue' },
-      { kind: 'hybridHeritage', name: 'Herança', count: 2 },
+      { kind: 'hybridHeritage', name: 'Herança' },
     ],
   });
   await Race.create({

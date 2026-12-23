@@ -63,7 +63,7 @@ const MixedBody = ({ lineage, size }: IProps) => {
 
       <ul className={handles.sheetMixOrigins}>
         {lineage.parents.map((parent) => (
-          <li key={parent.slug} className={handles.sheetMixOrigin}>
+          <li key={parent.key} className={handles.sheetMixOrigin}>
             <i
               className={`${handles.sheetMixDiamond}${
                 parent.dominant
@@ -78,9 +78,11 @@ const MixedBody = ({ lineage, size }: IProps) => {
                 target="_blank"
                 rel="noreferrer"
               >
-                {parent.name}
+                {parent.label}
               </a>
-              {parent.subrace ? ` · ${parent.subrace.name}` : null}
+              {parent.label !== parent.name
+                ? ` · ${parent.name}`
+                : parent.subrace && ` · ${parent.subrace.name}`}
             </span>
             {parent.dominant && (
               <HeritageTag tone="accent">Sangue Forte</HeritageTag>

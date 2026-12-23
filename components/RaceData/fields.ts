@@ -48,7 +48,7 @@ export const LORE_FIELDS = [
 
 export const RULE_KINDS = {
   dominantBlood: 'Sangue forte · escolher a raça dominante',
-  hybridHeritage: 'Herança Híbrida · escolher habilidades',
+  hybridHeritage: 'Herança Híbrida · gastar pontos',
 } as const;
 
 export const NUMERALS = ['I', 'II', 'III', 'IV', 'V'] as const;

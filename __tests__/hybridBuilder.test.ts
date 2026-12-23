@@ -24,6 +24,14 @@ import {
 import { stripClassAbilities } from '../services/classFeatures.service';
 import type { IHybridRace } from '../lib/hybrid/rules';
 import { hybridSpeedIssue, realignGrantPicks } from '../lib/hybrid/sheet';
+import {
+  originBlock,
+  originSlots,
+  SAME_ORIGIN_REASON,
+  withOriginDetail,
+  withSlotRace,
+  withStrongBlood,
+} from '../components/PlayerSheet/CreationView/HybridBuilder/slots';
 import { checkGrantPicks, emptyGrantPicks } from '../lib/creation';
 import {
   checkRacialPicks,
@@ -372,6 +380,79 @@ test('back to the mix: only the abilities the switch added leave', () => {
     ),
     [manual, stored, typed, ...derived]
   );
+});
+
+// The same race twice: invented races, two sub-races or a single one.
+const sub = (slug: string) => ({ slug, name: slug.toUpperCase() });
+const twins = new Map(
+  [
+    { slug: 'gama', name: 'Gama', subraces: [sub('x'), sub('y')] },
+    { slug: 'delta', name: 'Delta', subraces: [sub('z')] },
+  ].map((r) => [r.slug, r])
+);
+const gama = {
+  parents: ['gama', 'gama'],
+  parentChoices: { gama: { subrace: 'x' }, 'gama#2': { subrace: 'y' } },
+  dominantParent: 'gama#2',
+};
+
+test('a single origin stays on the side it was chosen', () => {
+  const lone = withSlotRace({}, originSlots({}, 0), 1, 'gama', twins);
+  assert.deepEqual(
+    originSlots(lone, 1).map((o) => o?.race),
+    [undefined, 'gama']
+  );
+  const both = withSlotRace(lone, originSlots(lone, 1), 0, 'delta', twins);
+  assert.deepEqual(both.parents, ['delta', 'gama']);
+});
+
+test('swapping one side keeps the sub-race and blood of the other', () => {
+  const first = withSlotRace(gama, originSlots(gama, 0), 0, 'delta', twins);
+  assert.deepEqual(originSlots(first, 0)[1], {
+    key: 'gama',
+    race: 'gama',
+    subrace: 'y',
+    dominant: true,
+  });
+  const second = withSlotRace(gama, originSlots(gama, 0), 1, 'delta', twins);
+  assert.equal(second.dominantParent, undefined);
+  assert.deepEqual(second.parentChoices, { gama: { subrace: 'x' } });
+});
+
+test('sub-race and strong blood go to one of two origins of a race', () => {
+  const changed = withOriginDetail(gama, 'gama#2', { subrace: 'x' });
+  assert.equal(changed.parentChoices?.['gama#2']?.subrace, 'x');
+  assert.deepEqual(changed.parentChoices?.gama, { subrace: 'x' });
+  assert.equal(withStrongBlood(gama, 'gama').dominantParent, 'gama');
+});
+
+test('the other origin blocks only what would be identical', () => {
+  const [other] = originSlots(gama, 0);
+  const why = (race: string, subrace?: string) =>
+    originBlock({ race, subrace }, other, twins);
+  assert.equal(why('gama'), '');
+  assert.equal(why('gama', 'y'), '');
+  assert.equal(why('gama', 'x'), SAME_ORIGIN_REASON);
+  const [single] = originSlots({ parents: ['delta'] }, 0);
+  assert.equal(
+    originBlock({ race: 'delta' }, single, twins),
+    SAME_ORIGIN_REASON
+  );
+});
+
+test('a default sub-race never makes the two origins identical', () => {
+  const common = new Map([
+    [
+      'eta',
+      {
+        name: 'Eta',
+        subraces: [{ slug: 'c', name: 'Eta comuns' }, sub('r')],
+      },
+    ],
+  ]);
+  const one = { parents: ['eta'] };
+  const two = withSlotRace(one, originSlots(one, 0), 1, 'eta', common);
+  assert.equal(two.parentChoices?.['eta#2']?.subrace, 'r');
 });
 
 console.log(`\n${passed} ok`);

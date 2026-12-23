@@ -2,6 +2,7 @@ import { ATTRIBUTE_LABELS } from '@/lib/levelUp';
 import { pointsText } from '@/lib/hybrid/builder';
 import type { ICitizenRaceTraitRef } from '@/db/citizens/citizen.d';
 import { evolutionKey } from '@/lib/hybrid/matrix';
+import { originLabels } from '@/lib/hybrid/origins';
 import type { IHybridOrigin, IHybridRace } from '@/lib/hybrid/rules';
 import {
   hybridBonus,
@@ -27,6 +28,28 @@ export const subraceOf = (origin: IHybridOrigin) =>
 /** The sub-race name, which is what tells the origin apart; else the race. */
 export const originName = (origin: IHybridOrigin) =>
   subraceOf(origin)?.name ?? origin.race.name;
+
+/** The crest's two diamonds, each on the side of its slot. */
+export function crestMarks(
+  slots: readonly ({ key: string } | null)[],
+  origins: IHybridOrigin[]
+) {
+  const labels = originLabels(
+    origins.map((o) => ({ race: o.race.slug, subrace: o.subrace })),
+    new Map(origins.map((o) => [o.race.slug, o.race]))
+  );
+  return slots.map((slot) => {
+    const at = origins.findIndex((o) => o.key === slot?.key);
+    const origin = origins[at];
+    return (
+      origin && {
+        name: labels[at],
+        crest: origin.race.crest,
+        dominant: origin.dominant,
+      }
+    );
+  });
+}
 
 export function originLine(origin: IHybridOrigin) {
   const sub = subraceOf(origin);

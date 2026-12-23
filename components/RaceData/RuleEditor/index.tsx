@@ -24,7 +24,7 @@ const RuleEditor = ({ rule, error, onSave, onDelete, onClose }: IProps) => {
     rule?.kind ?? 'hybridHeritage'
   );
   const [name, setName] = useState(rule?.name ?? '');
-  const [count, setCount] = useState(String(rule?.count ?? 2));
+  const [points, setPoints] = useState(String(rule ? (rule.points ?? '') : 2));
   const [description, setDescription] = useState(rule?.description ?? '');
 
   const save = () =>
@@ -32,8 +32,8 @@ const RuleEditor = ({ rule, error, onSave, onDelete, onClose }: IProps) => {
       kind,
       name: name.trim() || RULE_KINDS[kind].split(' · ')[0],
       description: description.trim(),
-      ...(kind === 'hybridHeritage'
-        ? { count: Math.max(1, parseInt(count, 10) || 2) }
+      ...(kind === 'hybridHeritage' && parseInt(points, 10) > 0
+        ? { points: parseInt(points, 10) }
         : {}),
     });
 
@@ -71,12 +71,12 @@ const RuleEditor = ({ rule, error, onSave, onDelete, onClose }: IProps) => {
       />
       {kind === 'hybridHeritage' && (
         <RaceField
-          label="Quantas habilidades escolher"
+          label="Pontos da Herança Híbrida"
           type="number"
           min={1}
           max={6}
-          value={count}
-          onChange={setCount}
+          value={points}
+          onChange={setPoints}
         />
       )}
       <RaceField

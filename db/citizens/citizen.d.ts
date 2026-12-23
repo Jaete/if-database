@@ -290,10 +290,10 @@ export interface ICitizenRaceChoice {
   evolution?: string;
   /** Slugs das raças de origem. Ex.: ['elfos', 'humanos']. */
   parents?: string[];
-  /** Slug da raça de origem dominante — uma de `parents`. */
+  /** Chave da origem dominante (`lib/hybrid/origins`). */
   dominantParent?: string;
   hybridTraits?: ICitizenRaceTraitRef[];
-  /** Sub-race and lineage of each origin, keyed by the slugs in `parents`. */
+  /** Sub-race and lineage of each origin, keyed by origin key. */
   parentChoices?: { [slug: string]: { subrace?: string; lineage?: string } };
   /** Traits granted by the staff, outside the budget and every rule. */
   staffTraits?: ICitizenRaceTraitRef[];
@@ -342,8 +342,12 @@ export interface IPlayerLineage {
   crest?: string;
   /** Só nas mistas: as raças de origem, a dominante primeiro. */
   parents: {
+    /** Origin key: unique even when both origins are the same race. */
+    key: string;
     slug: string;
     name: string;
+    /** `name`, or the sub-race's when both origins are the same race. */
+    label: string;
     dominant: boolean;
     image?: { url: string; focus?: string };
     crest?: string;

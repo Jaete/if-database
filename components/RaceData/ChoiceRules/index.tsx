@@ -2,37 +2,35 @@
 
 import type { IRaceChoiceRule } from '@/db/races/race.d';
 import type { IRaceChoice } from '@/lib/catalogChoice';
-import { hybridPointsOf } from '@/lib/hybrid/rules';
-import {
-  resolveRaceTraits,
-  traitMatchesRef,
-} from '@/services/raceTraits.service';
+import { pointsText } from '@/lib/hybrid/builder';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { PencilIcon, TrashIcon } from '../../Icons';
 import RaceGhostAdd from '../../RaceGhostAdd';
 import RaceIconButton from '../../RaceIconButton';
 import type { IRaceActions } from '../types';
-import MixedChoice from './MixedChoice';
 import ChoiceRulesHandles from './handles';
 
 interface IProps {
   rules: IRaceChoiceRule[];
   actions: IRaceActions;
-  /** Modo escolha da ficha: cada regra ganha o seletor dela embaixo. */
+  /** Modo escolha da ficha: avisa onde a mistura é montada. */
   choice?: IRaceChoice;
   raceSlug?: string;
 }
 
-const summaryOf = (rule: IRaceChoiceRule): [string, string] =>
-  rule.kind === 'dominantBlood'
-    ? [
-        'Escolha 1 raça',
-        'Escolha qual das raças de origem é a dominante. Você recebe as habilidades comuns a todas as sub-raças dela.',
-      ]
-    : [
-        `Escolha ${rule.count || 2} habilidades`,
-        `Veja as habilidades das raças de origem e escolha ${rule.count || 2}. A escolha é feita na criação do personagem e não muda depois.`,
-      ];
+const summaryOf = (rule: IRaceChoiceRule): [string, string] => {
+  if (rule.kind === 'dominantBlood') {
+    return [
+      'Escolha 1 raça',
+      'Escolha qual das duas origens é a dominante. Dela vêm de graça as habilidades compartilhadas, inclusive as limitações.',
+    ];
+  }
+  const budget = rule.points ? pointsText(rule.points) : 'pontos';
+  return [
+    budget,
+    `Gaste até ${budget} em habilidades das duas origens. Cada habilidade tem o seu custo.`,
+  ];
+};
 
 /**
  * As regras de escolha da raça mista: um trilho numerado, e não cards de
@@ -43,24 +41,9 @@ const ChoiceRules = ({ rules, actions, choice, raceSlug }: IProps) => {
   const handles = useCssHandles(ChoiceRulesHandles);
   const { canEdit } = actions;
   const race = choice?.catalog.find((r) => r.slug === raceSlug);
-  // Os seletores só existem depois de "Usar Mestiço": antes disso, a página é
-  // só a leitura das regras.
-  const chosen = !!choice && !!race && choice.draft?.slug === raceSlug;
-  // Point-based Mestiço: put together outside, read-only here.
+  // The mix is put together outside the codex; this page only reads the rules.
   const builtOutside =
-    chosen && !!choice?.builder && hybridPointsOf(race!) !== null;
-  const active = chosen && !builtOutside;
-  const draftChoice = active ? (choice?.draft?.choice ?? {}) : {};
-  const bySlug = new Map((choice?.catalog ?? []).map((r) => [r.slug, r]));
-  const withOptions =
-    active && race
-      ? resolveRaceTraits(race, draftChoice, bySlug).filter(
-          (t) => t.options?.length
-        )
-      : [];
-  const optionsPending = withOptions.filter(
-    (t) => !draftChoice.traitOptions?.some((o) => traitMatchesRef(t, o.ref))
-  ).length;
+    !!choice?.builder && !!race && choice.draft?.slug === raceSlug;
 
   return (
     <>
@@ -90,12 +73,8 @@ const ChoiceRules = ({ rules, actions, choice, raceSlug }: IProps) => {
               )}
             </div>
             <p className={handles.raceRuleSum}>
-              O Mestiço é a mistura de duas raças, como Elfos + Humanos ou Elfos
-              + Moogles. Elas são registradas na ficha.
+              O Mestiço reúne duas ascendências. Elas são registradas na ficha.
             </p>
-            {active && race && choice && (
-              <MixedChoice kind="origins" race={race} choice={choice} />
-            )}
           </div>
         </li>
         {rules.map((rule, i) => {
@@ -128,26 +107,9 @@ const ChoiceRules = ({ rules, actions, choice, raceSlug }: IProps) => {
                   )}
                 </div>
                 <p className={handles.raceRuleSum}>{sum}</p>
-                {active && race && choice && (
-                  <MixedChoice
-                    kind={
-                      rule.kind === 'dominantBlood'
-                        ? 'dominantBlood'
-                        : 'hybridHeritage'
-                    }
-                    race={race}
-                    choice={choice}
-                    count={rule.count}
-                    description={
-                      rule.kind === 'hybridHeritage'
-                        ? rule.description
-                        : undefined
-                    }
-                  />
-                )}
-                {rule.description && rule.kind !== 'hybridHeritage' && (
+                {rule.description && (
                   <details className={handles.raceRuleSrc}>
-                    <summary>Texto do tópico</summary>
+                    <summary>Texto da regra</summary>
                     <p>{rule.description}</p>
                   </details>
                 )}
@@ -155,26 +117,6 @@ const ChoiceRules = ({ rules, actions, choice, raceSlug }: IProps) => {
             </li>
           );
         })}
-        {withOptions.length > 0 && race && choice && (
-          <li className={handles.raceRule}>
-            <span className={handles.raceRuleSeal} aria-hidden="true">
-              {rules.length + 2}
-            </span>
-            <div className={handles.raceRuleBody}>
-              <div className={handles.raceRuleHead}>
-                <h3>Opções de uma habilidade</h3>
-                <span className={handles.raceRulePill}>
-                  {optionsPending > 0 ? `Falta ${optionsPending}` : 'Completa'}
-                </span>
-              </div>
-              <p className={handles.raceRuleSum}>
-                Uma habilidade que você escolheu manda escolher uma opção. A
-                ficha guarda qual.
-              </p>
-              <MixedChoice kind="options" race={race} choice={choice} />
-            </div>
-          </li>
-        )}
       </ol>
       {canEdit && (
         <RaceGhostAdd label="Regra de escolha" onClick={actions.addRule} />

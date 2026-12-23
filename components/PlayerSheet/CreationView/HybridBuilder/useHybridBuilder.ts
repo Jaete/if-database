@@ -22,24 +22,17 @@ import { sheetSounds } from '@/lib/sheetSounds';
 import { SPEED_MODES } from '@/lib/staffSpeed';
 import { loadRaceCatalog } from '../../catalogs';
 import type { IHybridBuilderAdapter, IHybridRows } from './adapter';
-
-type TSlots = [string | null, string | null];
+import {
+  originSlots,
+  withOriginDetail,
+  withSlotRace,
+  withStrongBlood,
+  type TSide,
+} from './slots';
 
 interface IOriginPick {
-  index: 0 | 1;
+  index: TSide;
   slug: string;
-}
-
-/** Keeps each origin on the side it was chosen, even while alone. */
-function placeSlots(order: TSlots, parents: string[]): TSlots {
-  const out = order.map((slug) =>
-    slug && parents.includes(slug) ? slug : null
-  ) as TSlots;
-  for (const slug of parents) {
-    const free = out.indexOf(null);
-    if (!out.includes(slug) && free >= 0) out[free] = slug;
-  }
-  return out;
 }
 
 interface IMatrix extends IHybridRows {
@@ -101,7 +94,7 @@ export const useHybridBuilder = (
   const [matrix, setMatrix] = useState<IMatrix | null>(null);
   const [catalog, setCatalog] = useState<IRaceCatalogEntry[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [order, setOrder] = useState<TSlots>([null, null]);
+  const [loneSide, setLoneSide] = useState<TSide>(0);
   const [say, setSay] = useState('');
   const [sayPart, setSayPart] = useState(part);
   const [attempt, setAttempt] = useState(0);
@@ -187,7 +180,7 @@ export const useHybridBuilder = (
     };
   }, [fetchRows, allKey, allReady, allFailed]);
 
-  const slots = placeSlots(order, choice.parents ?? []);
+  const slots = originSlots(choice, loneSide);
   const points = hybridPointsOf(mixed) ?? 0;
 
   const book: IBuilderBook | null =
@@ -244,14 +237,6 @@ export const useHybridBuilder = (
     if (book && canEdit) write(next, resetsPicks, book);
   };
 
-  const parentChoice = (
-    slug: string,
-    value: { subrace?: string; lineage?: string }
-  ) => ({
-    ...choice.parentChoices,
-    [slug]: { ...choice.parentChoices?.[slug], ...value },
-  });
-
   return {
     mixed,
     races: (catalog ?? []).filter((r) => (r.choiceRules?.length ?? 0) === 0),
@@ -299,11 +284,12 @@ export const useHybridBuilder = (
     canEdit,
     pendingOrigin,
     originError,
-    setOrigin: async (index: 0 | 1, slug: string) => {
-      if (slots[index] === slug || !matrix || !catalog || !canEdit) return;
-      const next: TSlots = [...slots];
-      next[index] = slug;
-      const parents = next.filter((s): s is string => !!s);
+    setOrigin: async (index: TSide, slug: string) => {
+      if (slots[index]?.race === slug || !matrix || !catalog || !canEdit)
+        return;
+      const bySlug = new Map(catalog.map((r) => [r.slug, r]));
+      const next = withSlotRace(choice, slots, index, slug, bySlug);
+      const parents = next.parents ?? [];
       sheetSounds.play('pick');
       setOriginError(null);
       // The rows come first: without them the change could not be cleaned.
@@ -326,30 +312,27 @@ export const useHybridBuilder = (
         setPendingOrigin(null);
         if (!stillNewest()) return;
       }
-      setOrder(next);
+      if (parents.length === 1) setLoneSide(index);
       // Not `commit`: in this render the pick still counts as pending.
-      write({ ...choice, parents }, true, bookOf(current, catalog, points));
+      write(next, true, bookOf(current, catalog, points));
     },
     dropGrant: (ref: ICitizenRaceTraitRef) => {
       sheetSounds.play('unpick');
       commit(dropGrant(choice, ref));
     },
-    setSubrace: (slug: string, subrace: string) => {
-      if (choice.parentChoices?.[slug]?.subrace === subrace) return;
+    setSubrace: (key: string, subrace: string) => {
+      if (slots.some((o) => o?.key === key && o.subrace === subrace)) return;
       sheetSounds.play('pick');
-      commit(
-        { ...choice, parentChoices: parentChoice(slug, { subrace }) },
-        true
-      );
+      commit(withOriginDetail(choice, key, { subrace }), true);
     },
-    setLineage: (slug: string, lineage: string) => {
+    setLineage: (key: string, lineage: string) => {
       sheetSounds.play('pick');
-      commit({ ...choice, parentChoices: parentChoice(slug, { lineage }) });
+      commit(withOriginDetail(choice, key, { lineage }));
     },
-    setBlood: (slug: string) => {
-      if (choice.dominantParent === slug) return;
+    setBlood: (key: string) => {
+      if (choice.dominantParent === key) return;
       sheetSounds.play('pick');
-      commit({ ...choice, dominantParent: slug }, true);
+      commit(withStrongBlood(choice, key), true);
     },
     commit,
     setPick: (index: number, key: string) => {

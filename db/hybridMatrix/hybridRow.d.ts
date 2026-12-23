@@ -54,6 +54,8 @@ export interface IHybridRow {
   speed?: IHybridSpeed;
   /** Speed that depends on the option chosen in the trait, by option name. */
   optionSpeed?: Record<string, IHybridSpeed>;
+  /** Walking speed when this sub-race is dominant and lacks this trait. */
+  baseWalk?: number;
   /** `parseCreationGrants` notation. */
   grants?: string;
 }

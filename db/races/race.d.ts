@@ -127,11 +127,10 @@ export interface IRaceProfile {
 /**
  * Uma regra de escolha da raça mista (Mestiço).
  *
- * - `hybridHeritage` ("Herança Híbrida"): escolha `count` habilidades entre
- *   as das raças de origem.
- * - `dominantBlood` ("Sangue Forte"): escolha a raça de origem dominante e
- *   ganhe as habilidades em comum dela — as que valem para todas as
- *   sub-raças, nunca as de uma sub-raça só.
+ * - `hybridHeritage` ("Herança Híbrida"): gaste até `points` pontos em
+ *   habilidades das raças de origem.
+ * - `dominantBlood` ("Sangue Forte"): escolha a raça de origem dominante, que
+ *   concede de graça as habilidades compartilhadas dela.
  *
  * `name` e `description` são o texto do tópico, para a página da raça
  * mostrar a regra como o fórum escreve.
@@ -140,8 +139,7 @@ export interface IRaceChoiceRule {
   kind: 'hybridHeritage' | 'dominantBlood';
   name: string;
   description: string;
-  count?: number;
-  /** Hybrid heritage budget; its presence turns on the point-based rules. */
+  /** Hybrid heritage budget; without it players cannot pick the mixed race. */
   points?: number;
 }
 

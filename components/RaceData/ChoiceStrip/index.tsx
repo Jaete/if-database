@@ -22,8 +22,8 @@ interface IProps {
 }
 
 /**
- * A faixa de escolha no topo da página da raça (modo escolha): usar esta raça,
- * a sub-raça, ou — numa raça de origem do Mestiço — usá-la como origem.
+ * A faixa de escolha no topo da página da raça (modo escolha): usar esta raça
+ * e a sub-raça.
  */
 const ChoiceStrip = ({ race, choice, focusedSub, onFocusSub }: IProps) => {
   const handles = useCssHandles(ChoiceStripHandles);
@@ -34,7 +34,7 @@ const ChoiceStrip = ({ race, choice, focusedSub, onFocusSub }: IProps) => {
   const required = subraceRule(race).mode === 'required';
   const taken = entry?.takenBy;
   const isCurrent = choice.current?.slug === race.slug;
-  // While the mixed rules are being remade only the staff picks Mestiço.
+  // Without a point budget only the staff picks Mestiço.
   const paused =
     mixed &&
     !isCurrent &&
@@ -49,7 +49,8 @@ const ChoiceStrip = ({ race, choice, focusedSub, onFocusSub }: IProps) => {
       (using ? draft?.choice.subrace === s.slug : focusedSub === s.slug)
   );
 
-  if (choice.mode === 'origin' && choice.builder) {
+  // A race opened from the mixed builder ("ver raça").
+  if (choice.mode === 'origin') {
     return (
       <div className={handles.raceStrip}>
         <div className={handles.raceStripHead}>
@@ -57,52 +58,6 @@ const ChoiceStrip = ({ race, choice, focusedSub, onFocusSub }: IProps) => {
           <p className={handles.raceStripNote}>
             Só leitura. Volte para continuar a montagem do Mestiço.
           </p>
-        </div>
-      </div>
-    );
-  }
-
-  if (choice.mode === 'origin') {
-    const mestico = draft ? bySlug.get(draft.slug) : undefined;
-    const parents = draft?.choice.parents ?? [];
-    const on = parents.includes(race.slug);
-    return (
-      <div className={handles.raceStrip}>
-        <div className={handles.raceStripHead}>
-          <h2 className={handles.raceStripTitle}>
-            {on ? `${race.name} é uma das origens` : `Origem do Mestiço`}
-          </h2>
-          <p className={handles.raceStripNote}>
-            Leia as habilidades abaixo e decida se {race.name} entra na mistura.
-            “Voltar” leva de volta às regras do Mestiço.
-          </p>
-        </div>
-        <div className={handles.raceStripActs}>
-          <button
-            type="button"
-            className={handles.raceStripBtn}
-            disabled={!mestico || !draft}
-            onClick={() =>
-              mestico &&
-              draft &&
-              choice.onChange({
-                slug: draft.slug,
-                choice: sanitizeRaceChoice(
-                  mestico,
-                  {
-                    ...draft.choice,
-                    parents: on
-                      ? parents.filter((s) => s !== race.slug)
-                      : [...parents, race.slug],
-                  },
-                  bySlug,
-                  { stored: draft.choice }
-                ),
-              })
-            }
-          >
-            {on ? 'Remover das origens' : 'Usar como origem'}
-          </button>
         </div>
       </div>
     );

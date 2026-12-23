@@ -44,6 +44,7 @@ import {
 } from './image.service';
 import { getHybridRows } from './hybridMatrix.service';
 import { matrixImportWarnings } from '../lib/hybrid/matrix';
+import { hybridPointsOf } from '../lib/hybrid/rules';
 
 /** Failure with the HTTP status the route should answer. */
 export class RaceDocError extends Error {
@@ -165,17 +166,30 @@ async function affectedSheets(
  * What a replacement writes: the document wins on everything, except for what
  * the document format has no field for, which is kept from the database: the
  * presentation phrase, the crest icon and the choice rules of a mixed race.
+ * A point-based mixed race also keeps its history, speed and rules even when
+ * the incoming data has them: replacing the rules would disable the race.
  */
 export function effectiveRace(
   data: TRaceDocData,
-  stored: Pick<TStored, 'summary' | 'choiceRules' | 'crest'>
+  stored: Pick<
+    TStored,
+    'summary' | 'choiceRules' | 'crest' | 'managed' | 'history' | 'speed'
+  >
 ): TRaceDocData {
+  const pointBased = hybridPointsOf(stored) !== null;
   return {
     ...data,
     ...(!data.summary && stored.summary ? { summary: stored.summary } : {}),
     ...(stored.crest ? { crest: stored.crest } : {}),
     ...(!data.choiceRules?.length && stored.choiceRules?.length
       ? { choiceRules: stored.choiceRules }
+      : {}),
+    ...(pointBased
+      ? {
+          choiceRules: stored.choiceRules,
+          ...(stored.history ? { history: stored.history } : {}),
+          ...(stored.speed ? { speed: stored.speed } : {}),
+        }
       : {}),
   };
 }
@@ -218,6 +232,14 @@ export async function previewRaceDoc(text: string): Promise<IRaceDocPreview> {
       data
     )) {
       issues.push({ level: 'warning', where: 'Herança Híbrida', message });
+    }
+    if (hybridPointsOf(found.stored) !== null) {
+      issues.push({
+        level: 'warning',
+        where: 'Herança Híbrida',
+        message:
+          'As regras de escolha, a história e o deslocamento gravados são mantidos; o documento não os substitui.',
+      });
     }
   }
   return { data, issues, images, conflict: found?.conflict ?? null };

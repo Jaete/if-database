@@ -16,7 +16,7 @@ const OriginsPart = ({ builder }: { builder: THybridBuilder }) => {
       <div className={lu.luPaneHead}>
         <h3>Duas origens</h3>
         <p>
-          Escolha duas raças diferentes e a sub-raça de cada uma. Depois você
+          Escolha duas raças, ou duas sub-raças da mesma raça. Depois você
           decide qual delas fala mais alto no sangue.
         </p>
       </div>

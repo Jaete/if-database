@@ -110,7 +110,7 @@ export function raceSide(
   bySlug: Map<string, IRaceCatalogEntry>,
   staffSpeed?: ISpeedSpec
 ): ISide {
-  const traits = resolveRaceTraits(race, choice, bySlug);
+  const traits = resolveRaceTraits(race, choice);
   const slug = effectiveSubrace(race, choice.subrace);
   const sub = race.subraces.find((s) => s.slug === slug);
   const own = profileLanguages(sub);

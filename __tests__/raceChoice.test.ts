@@ -30,7 +30,6 @@ import {
   sanitizeRaceChoice,
 } from '../services/raceLineage';
 import {
-  hybridPoolOf,
   raceChoiceIssues,
   resolveRaceTraits,
 } from '../services/raceTraits.service';
@@ -332,7 +331,7 @@ test('sanitize: option kept for a creation choice, refused for a per-use one', (
 
 // ── resolveRaceTraits: evoluções ──
 test('resolve: Elfo Estelar swaps Prioridade Mágica and adds its own, no aptitudes', () => {
-  const traits = resolveRaceTraits(elfos, { evolution: 'elfo-estelar' }, books);
+  const traits = resolveRaceTraits(elfos, { evolution: 'elfo-estelar' });
   const list = names(traits);
   assert.ok(list.includes('Prioridade Cósmica'));
   assert.ok(list.includes('Chamado da Constelação'));
@@ -346,67 +345,50 @@ test('resolve: Elfo Estelar swaps Prioridade Mágica and adds its own, no aptitu
   assert.equal(cosmic.subraceName, 'Elfo Estelar');
 });
 test('resolve: the evolution does not add the previous sub-race exclusives', () => {
-  const traits = resolveRaceTraits(
-    elfos,
-    { subrace: 'drows', evolution: 'alto-elfo' },
-    books
-  );
+  const traits = resolveRaceTraits(elfos, {
+    subrace: 'drows',
+    evolution: 'alto-elfo',
+  });
   assert.ok(!names(traits).includes('Magia Sombria'));
   assert.ok(names(traits).includes('Essência Perene'));
   assert.ok(names(traits).includes('Prioridade Mágica'), 'nothing replaced');
-  const plain = resolveRaceTraits(elfos, { subrace: 'drows' }, books);
+  const plain = resolveRaceTraits(elfos, { subrace: 'drows' });
   assert.ok(names(plain).includes('Magia Sombria'));
 });
-test('hybridPool never includes evolutions', () => {
-  const pool = names(hybridPoolOf(elfos));
-  assert.ok(!pool.includes('Prioridade Cósmica'));
-  assert.ok(!pool.includes('Essência Perene'));
-});
-
 // ── raceChoiceIssues ──
 test('issues: lineage is required when the race has lineages', () => {
-  const missing = raceChoiceIssues(draconatos, {}, books);
+  const missing = raceChoiceIssues(draconatos, {});
   assert.ok(missing.some((i) => i.step === 'linhagem'));
   assert.ok(
-    !raceChoiceIssues(draconatos, { lineage: 'rubra' }, books).some(
+    !raceChoiceIssues(draconatos, { lineage: 'rubra' }).some(
       (i) => i.step === 'linhagem'
     )
   );
   assert.ok(
-    raceChoiceIssues(draconatos, { lineage: 'x' }, books).some(
+    raceChoiceIssues(draconatos, { lineage: 'x' }).some(
       (i) => i.step === 'linhagem'
     )
   );
-  assert.ok(
-    !raceChoiceIssues(elfos, {}, books).some((i) => i.step === 'linhagem')
-  );
+  assert.ok(!raceChoiceIssues(elfos, {}).some((i) => i.step === 'linhagem'));
 });
 test('issues: creation options are pending; a per-use choice is not', () => {
-  const pending = raceChoiceIssues(draconatos, { lineage: 'rubra' }, books);
+  const pending = raceChoiceIssues(draconatos, { lineage: 'rubra' });
   assert.ok(
     pending.some(
       (i) => i.step === 'opcoes' && /Sopro Ancestral/.test(i.message)
     )
   );
-  const done = raceChoiceIssues(
-    draconatos,
-    {
-      lineage: 'rubra',
-      traitOptions: [
-        {
-          ref: { race: 'draconatos', name: 'Sopro Ancestral' },
-          option: 'Cone de 4 m',
-        },
-      ],
-    },
-    books
-  );
+  const done = raceChoiceIssues(draconatos, {
+    lineage: 'rubra',
+    traitOptions: [
+      {
+        ref: { race: 'draconatos', name: 'Sopro Ancestral' },
+        option: 'Cone de 4 m',
+      },
+    ],
+  });
   assert.equal(done.length, 0);
-  const estelarIssues = raceChoiceIssues(
-    elfos,
-    { evolution: 'elfo-estelar' },
-    books
-  );
+  const estelarIssues = raceChoiceIssues(elfos, { evolution: 'elfo-estelar' });
   assert.equal(
     estelarIssues.length,
     0,
@@ -421,7 +403,7 @@ test('lineage: draconic, evolution and the aptitude text', () => {
     draconatos,
     choice,
     books,
-    resolveRaceTraits(draconatos, choice, books)
+    resolveRaceTraits(draconatos, choice)
   );
   assert.equal(drac.draconic?.element, 'Água');
   assert.equal(drac.familyLine, 'Dragão-marinho');
@@ -431,7 +413,7 @@ test('lineage: draconic, evolution and the aptitude text', () => {
     elfos,
     estelarChoice,
     books,
-    resolveRaceTraits(elfos, estelarChoice, books)
+    resolveRaceTraits(elfos, estelarChoice)
   );
   assert.deepEqual(star.abilityScoreIncrease, [
     '+2 DES, +2 SAB e +1 CAR (total +5)',
@@ -444,7 +426,7 @@ test('lineage: draconic, evolution and the aptitude text', () => {
     elfos,
     highChoice,
     books,
-    resolveRaceTraits(elfos, highChoice, books)
+    resolveRaceTraits(elfos, highChoice)
   );
   assert.equal(
     high.abilityScoreIncrease.at(-1),
@@ -462,11 +444,9 @@ const ctx = (level: number, pb: number, con = 2) => ({
   },
 });
 const factsOf = (level: number, pb: number, con?: number) => {
-  const resolved = resolveRaceTraits(
-    draconatos,
-    { lineage: 'rubra' },
-    books
-  ).find((t) => t.name === 'Sopro Ancestral')!;
+  const resolved = resolveRaceTraits(draconatos, { lineage: 'rubra' }).find(
+    (t) => t.name === 'Sopro Ancestral'
+  )!;
   return raceAbility(resolved, ctx(level, pb, con)).facts ?? [];
 };
 test('facts: damage by level, save DC and the lineage element', () => {
@@ -494,7 +474,7 @@ test('facts: proficiency-bonus table of the chosen option; no ctx = as before', 
     evolution: 'elfo-estelar',
     traitOptions: [] as never[],
   };
-  const resolved = resolveRaceTraits(elfos, choice, books).find(
+  const resolved = resolveRaceTraits(elfos, choice).find(
     (t) => t.name === 'Chamado da Constelação'
   )!;
   const withOption = {

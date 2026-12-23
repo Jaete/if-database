@@ -39,9 +39,11 @@ import { loadHybrid } from './hybridSheet.service';
 import {
   findTrait,
   hybridPointsOf,
+  identicalOrigins,
   splitStaffPurchases,
 } from '../lib/hybrid/rules';
 import { matrixKey } from '../lib/hybrid/matrix';
+import { originEntries } from '../lib/hybrid/origins';
 import { hybridRuleKey, MIXED_PAUSED_MESSAGE } from '../lib/hybrid/client';
 import PlayerModel from '../db/players/players';
 import type { ICreationState } from '../db/players/player.d';
@@ -216,7 +218,7 @@ export async function resolveRaceLink(player: {
   const hybrid = await loadHybrid(race, choice, book.bySlug);
   const traits = hybrid
     ? hybridResolvedTraits(hybrid.result, book.bySlug)
-    : resolveRaceTraits(race, choice, book.bySlug);
+    : resolveRaceTraits(race, choice);
   const lineage = buildLineage(
     race,
     choice,
@@ -319,10 +321,10 @@ async function raceGrantRefs(
   if (hybrid) {
     // The ref points to where the trait comes from, not to the mixed race.
     return hybrid.result.traits.flatMap((held) => {
-      if (!held.effective) return [];
+      if (!held.effective || held.pendingAnatomy) return [];
       const name = slugOf(held.trait.name ?? '');
       const { race: from, subrace } = held.ref;
-      const origin = hybrid.result.origins.find((o) => o.race.slug === from);
+      const origin = hybrid.result.origins.find((o) => o.key === held.origin);
       const sub = subrace?.startsWith('evolucao:')
         ? undefined
         : (subrace ?? origin?.subrace);
@@ -332,7 +334,7 @@ async function raceGrantRefs(
       ];
     });
   }
-  return resolveRaceTraits(race, choice, book.bySlug).flatMap((trait) => {
+  return resolveRaceTraits(race, choice).flatMap((trait) => {
     const name = slugOf(trait.name ?? '');
     return [
       `race:${race.slug}:${name}`,
@@ -887,8 +889,8 @@ export async function prepareSheetLinksWrite(
           ? (stored.raceChoice as ICitizenRaceChoice)
           : undefined;
       const mixed = isMixedRace(race);
-      // While the mixed rules are being remade only the staff picks Mestiço.
-      // A sheet that already has it keeps it.
+      // Without a point budget only the staff picks Mestiço. A sheet that
+      // already has it keeps it.
       if (
         mixed &&
         !sameRace &&
@@ -923,6 +925,15 @@ export async function prepareSheetLinksWrite(
       // Two origins at most, for the staff too: a third one has no rule at all.
       if (mixed && !unchanged && (choice.parents?.length ?? 0) > 2) {
         throw new PlayerSheetError('São no máximo duas origens.');
+      }
+      if (
+        mixed &&
+        !unchanged &&
+        identicalOrigins(originEntries(choice), book.bySlug)
+      ) {
+        throw new PlayerSheetError(
+          'As duas origens precisam ser diferentes em raça ou sub-raça.'
+        );
       }
       // The player's purchases must follow the rules; the staff is free.
       if (

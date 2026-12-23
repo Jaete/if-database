@@ -11,6 +11,7 @@ import type { IRaceCatalogEntry } from '@/db/races/race.d';
 import { evaluateChoice } from '@/lib/hybrid/builder';
 import { builderRaces } from '@/lib/hybrid/client';
 import { heritageView } from '@/lib/hybrid/heritage';
+import { originEntries } from '@/lib/hybrid/origins';
 import { hybridPointsOf } from '@/lib/hybrid/rules';
 import type { ISpeedSpec } from '@/lib/raceRules';
 import { buildLineage, raceAbility } from '@/services/raceLineage';
@@ -51,9 +52,7 @@ export const mixKey = (raceId: string, choice: ICitizenRaceChoice) =>
   JSON.stringify([
     raceId,
     choice.dominantParent ?? '',
-    (choice.parents ?? []).map(
-      (slug) => `${slug}:${choice.parentChoices?.[slug]?.subrace ?? ''}`
-    ),
+    originEntries(choice).map((o) => `${o.key}:${o.subrace ?? ''}`),
     (choice.hybridTraits ?? []).map((r) => r.name),
     (choice.traitOptions ?? []).map((o) => o.option),
     (choice.staffTraits ?? []).map((r) => r.name),

@@ -27,8 +27,8 @@ export interface IRaceChoice {
   /** Escolhe a raça (zerando a escolha dentro dela) ou ajusta a escolha. */
   onChange: (draft: IRaceDraft) => void;
   /**
-   * `origin`: a página aberta é a de uma raça de origem do Mestiço. A ação
-   * vira "Usar como origem" em vez de "Usar esta raça".
+   * `origin`: a página aberta é a de uma raça de origem do Mestiço, só para
+   * leitura.
    */
   mode: 'pick' | 'origin';
   /** Staff power on this sheet: may pick Mestiço while it is paused. */

@@ -202,12 +202,6 @@ export interface IBloodOrigins {
 }
 
 /**
- * What a mixed race's bonus is read from: the dominant race (legacy rules) or
- * both origins (point-based heritage).
- */
-export type TBlood = IRaceRulesInput | IBloodOrigins;
-
-/**
  * One point per origin, taken from its fixed attributes (none: any attribute;
  * one: that one; more: a pick between them), plus one free point. The dominant
  * origin comes first. An origin still missing its sub-race gives nothing.
@@ -240,22 +234,16 @@ export function hybridBonus({ origins }: IBloodOrigins): IBonusSpec {
  * DES, Elfos comuns +1 SAB; Yokais: dois +1 à escolha mais o fixo da
  * sub-raça).
  *
- * O Mestiço não tem bônus próprio: pelo Sangue Forte ele recebe o bônus BASE da
- * raça dominante (as "habilidades em comum"), nunca o da sub-raça dela. Sem
- * dominante escolhida, nada. A correção da staff na raça dominante vale.
+ * O Mestiço não tem bônus próprio: ele vem das duas origens (`hybridBonus`).
+ * Sem elas, nada.
  */
 export function raceBonus(
   race: IRaceRulesInput | undefined,
   subraceSlug?: string,
-  dominant?: TBlood
+  blood?: IBloodOrigins
 ): IBonusSpec {
   if (!race) return emptySpec();
-  if (isMixed(race)) {
-    if (dominant && 'origins' in dominant) return hybridBonus(dominant);
-    return dominant
-      ? { ...bonusOf(dominant), ...(dominant.managed ? { managed: true } : {}) }
-      : emptySpec();
-  }
+  if (isMixed(race)) return blood ? hybridBonus(blood) : emptySpec();
   const sub = subraceSlug
     ? race.subraces.find((s) => s.slug === subraceSlug)
     : undefined;
@@ -660,25 +648,13 @@ export const profileLanguages = (profile?: IProfile | null): string[] => {
 
 /**
  * Os idiomas travados da ficha. A sub-raça que diz os seus vale no lugar dos da
- * raça; sem nenhum, Comum. O Mestiço soma os das origens.
+ * raça; sem nenhum, Comum. O Mestiço soma os das origens (`hybridLanguages`).
  */
 export function raceLanguages(
   race: IRaceRulesInput | undefined,
-  subraceSlug: string | undefined,
-  parents: IRaceRulesInput[] = []
+  subraceSlug: string | undefined
 ): string[] {
   if (!race) return [];
-  if (isMixed(race)) {
-    const union = [
-      ...new Set(
-        parents.flatMap((p) => {
-          const own = profileLanguages(p);
-          return own.length > 0 ? own : ['Comum'];
-        })
-      ),
-    ];
-    return union.length > 0 ? union : ['Comum'];
-  }
   const sub = subraceSlug
     ? race.subraces.find((s) => s.slug === subraceSlug)
     : undefined;
@@ -752,7 +728,7 @@ export function effectiveSpeedText(
   return sub?.speed?.trim() || race.speed?.trim() || undefined;
 }
 
-/** O deslocamento da ficha: o do Mestiço é o texto DELE, não o dos pais. */
+/** O deslocamento lido do texto da raça (ou da sub-raça). */
 export const raceSpeed = (
   race: (IRaceRulesInput & { speed?: string }) | undefined,
   subraceSlug?: string

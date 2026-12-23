@@ -41,11 +41,12 @@ const AttributesPart = ({ builder, result }: IProps) => {
   const missing = spec.free.filter((_, i) => !picks[i]).length;
 
   const row = (
+    key: string,
     title: string,
     note: string,
     at: { fixed: AttributeKey } | { index: number }
   ) => (
-    <div key={title} className={handles.crMixRow}>
+    <div key={key} className={handles.crMixRow}>
       <div className={handles.crMixRowName}>
         <strong>{title}</strong>
         <small>{note}</small>
@@ -92,6 +93,7 @@ const AttributesPart = ({ builder, result }: IProps) => {
     const title = `De ${originName(origin)}`;
     if (fixed) {
       return row(
+        origin.key,
         title,
         `Único atributo fixo: ${attributeShort(fixed)}. Já aplicado.`,
         { fixed }
@@ -104,6 +106,7 @@ const AttributesPart = ({ builder, result }: IProps) => {
       .map((k) => ` ${attributeShort(k)} já está em +2.`)
       .join('');
     return row(
+      origin.key,
       title,
       allowed
         ? `Só ${allowed.map(attributeShort).join(' ou ')}, os atributos fixos da sub-raça.${atCap}`
@@ -124,6 +127,7 @@ const AttributesPart = ({ builder, result }: IProps) => {
       <div className={handles.crMixLedger}>
         {rows}
         {row(
+          'free',
           'Livre',
           capped.length > 0
             ? `Qualquer atributo. ${capped.map(attributeShort).join(' e ')} já chegou ao máximo de +2.`

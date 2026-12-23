@@ -7,7 +7,7 @@ import type { IHybridResult, THybridVia } from '@/lib/hybrid/rules';
 import LevelUpViewHandles from '../../../LevelUpView/handles';
 import RaceCrest from '@/components/RaceCrest';
 import Facts from '../Facts';
-import { originLine, originName, pointsText } from '../format';
+import { crestMarks, originLine, originName, pointsText } from '../format';
 import { LEVEL_LABEL, Tag } from '../Note';
 import HybridBuilderHandles from '../handles';
 import type { THybridBuilder } from '../useHybridBuilder';
@@ -53,7 +53,7 @@ const SummaryPart = ({ builder, result, onPart }: IProps) => {
                 <Tag tone="warning">Limitação</Tag>
               )}
               {!t.effective && <Tag tone="warning">Sem efeito</Tag>}
-              {t.pendingAnatomy && <Tag tone="review">Aguarda o narrador</Tag>}
+              {t.pendingAnatomy && <Tag tone="review">Aguarda a staff</Tag>}
               <small>
                 {[race?.name, sub?.name, price ? pointsText(price) : '']
                   .filter(Boolean)
@@ -87,12 +87,7 @@ const SummaryPart = ({ builder, result, onPart }: IProps) => {
       </div>
       <div className={handles.crMixRecord}>
         <div className={handles.crMixRecordHead}>
-          <RaceCrest
-            marks={slots.map((slug) => {
-              const o = result.origins.find((x) => x.race.slug === slug);
-              return o && { ...o.race, dominant: o.dominant };
-            })}
-          />
+          <RaceCrest marks={crestMarks(slots, result.origins)} />
           <div>
             <h4>
               {result.origins.length > 0
@@ -100,7 +95,7 @@ const SummaryPart = ({ builder, result, onPart }: IProps) => {
                 : 'Mestiço'}
             </h4>
             {result.origins.map((o) => (
-              <p key={o.race.slug}>{originLine(o)}</p>
+              <p key={o.key}>{originLine(o)}</p>
             ))}
           </div>
         </div>

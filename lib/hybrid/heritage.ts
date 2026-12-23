@@ -17,6 +17,7 @@ export interface ISheetHeritage {
   issues: IHybridIssue[];
   traits: {
     ref: ICitizenRaceTraitRef;
+    origin?: string;
     via: THybridVia;
     effective: boolean;
     pendingAnatomy: boolean;
@@ -48,6 +49,7 @@ export function heritageView(
     issues: speedIssue ? [...result.issues, speedIssue] : result.issues,
     traits: result.traits.map((t) => ({
       ref: t.ref,
+      ...(t.origin ? { origin: t.origin } : {}),
       via: t.via,
       effective: t.effective,
       pendingAnatomy: t.pendingAnatomy,

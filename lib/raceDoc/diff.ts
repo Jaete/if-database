@@ -6,6 +6,7 @@ import type {
   ISubrace,
 } from '../../db/races/race.d';
 import type { ICitizenRaceChoice } from '../../db/citizens/citizen.d';
+import { originEntries } from '../hybrid/origins';
 
 /** What the diff and the orphan check read from a race (stored or incoming). */
 export type TRaceShape = Partial<
@@ -301,11 +302,13 @@ export function findAffected(
         }
       }
     }
-    const picked = choice.parentChoices?.[next.slug];
-    if (picked?.subrace && !subraces.has(picked.subrace))
-      reasons.push(reasonOf.subrace(picked.subrace));
-    if (picked?.lineage && !lineages.has(picked.lineage))
-      reasons.push(reasonOf.lineage(picked.lineage));
+    for (const picked of originEntries(choice)) {
+      if (picked.race !== next.slug) continue;
+      if (picked.subrace && !subraces.has(picked.subrace))
+        reasons.push(reasonOf.subrace(picked.subrace));
+      if (picked.lineage && !lineages.has(picked.lineage))
+        reasons.push(reasonOf.lineage(picked.lineage));
+    }
     for (const ref of choice.staffTraits ?? []) {
       if (ref?.race !== next.slug) continue;
       const gone = grantGone(ref);

@@ -65,14 +65,7 @@ const Facts = ({ builder, result }: IProps) => {
       )}
       <div>
         <dt>Deslocamento</dt>
-        <dd>
-          {speed || unknown}
-          {waiting.length > 0 && (
-            <small>
-              {waiting.join(', ')}: o número só entra se o narrador liberar.
-            </small>
-          )}
-        </dd>
+        <dd>{speed || unknown}</dd>
       </div>
       <div>
         <dt>Tamanho</dt>
@@ -109,6 +102,15 @@ const Facts = ({ builder, result }: IProps) => {
           <dd>
             Adulto aos {bio.maturity.replace(/^Aproximadamente /, '')}
             {bio.longevity && <small>Vive {bio.longevity}</small>}
+          </dd>
+        </div>
+      )}
+      {waiting.length > 0 && (
+        <div>
+          <dt>Aguarda a staff</dt>
+          <dd>
+            {waiting.join(', ')}
+            <small>Só vale depois que a staff liberar.</small>
           </dd>
         </div>
       )}

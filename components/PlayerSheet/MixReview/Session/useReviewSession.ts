@@ -11,6 +11,7 @@ import { evaluateChoice, isBloodReady } from '@/lib/hybrid/builder';
 import { builderRaces } from '@/lib/hybrid/client';
 import { restoreGrants, withoutGrantAbilities } from '@/lib/hybrid/grantDraft';
 import { matrixKey } from '@/lib/hybrid/matrix';
+import { withOrigins } from '@/lib/hybrid/origins';
 import { findTrait, hybridPointsOf } from '@/lib/hybrid/rules';
 import type { ISpeedSpec } from '@/lib/raceRules';
 import { sheetSounds } from '@/lib/sheetSounds';
@@ -40,13 +41,7 @@ function seedOf(
   const { subrace, lineage } = choice;
   return {
     from: race,
-    choice: {
-      ...family,
-      parents: [race.slug],
-      ...(subrace || lineage
-        ? { parentChoices: { [race.slug]: { subrace, lineage } } }
-        : {}),
-    },
+    choice: withOrigins(family, [{ race: race.slug, subrace, lineage }]),
   };
 }
 

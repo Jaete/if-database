@@ -366,7 +366,7 @@ async function main() {
     const mixed = race('mistura', {
       choiceRules: [
         { kind: 'dominantBlood', name: 'Sangue' },
-        { kind: 'hybridHeritage', name: 'Herança', count: 2, points: 2 },
+        { kind: 'hybridHeritage', name: 'Herança', points: 2 },
       ],
     });
     const bySlug = new Map(
@@ -397,7 +397,7 @@ async function main() {
         slug: 'zz-mistura',
         choiceRules: [
           { kind: 'dominantBlood', name: 'Sangue' },
-          { kind: 'hybridHeritage', name: 'Herança', count: 2 },
+          { kind: 'hybridHeritage', name: 'Herança' },
         ],
       },
       ...['alfa', 'beta', 'gama'].map(origin),

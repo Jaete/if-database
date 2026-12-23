@@ -279,16 +279,6 @@ test('attributes: restricted points are not read as fixed bonuses', () => {
   assert.equal(abilityChips(text).filter((c) => c.kind === 'fixed').length, 1);
 });
 
-test('attributes: the legacy mixed rule is untouched', () => {
-  const spec = raceBonus(mixedRace, undefined, {
-    name: 'x',
-    slug: 'x',
-    abilityBonusOverride: 'CON+2',
-    subraces: [],
-  });
-  assert.deepEqual(spec, { fixed: { con: 2 }, free: [] });
-});
-
 test('walk: a number that comes from an exclusive trait is not biological', () => {
   const without = run(['serranos', 'veloz'], ['livres', 'comum']);
   assert.deepEqual(hybridSpeed(without, rows), { walk: 7 });
@@ -308,6 +298,37 @@ test('walk: no base number at all stays empty; staff values win', () => {
   assert.equal(hybridSpeed(none, rows).walk, 9);
   assert.deepEqual(hybridSpeed(none, rows, { walk: 12 }), { walk: 12 });
   assert.deepEqual(hybridSpeed(none, rows, { walk: 0, fly: 3 }), { fly: 3 });
+});
+
+test('walk: the matrix default serves who lacks the speed trait', () => {
+  const based = rows.map((row) =>
+    row.trait === 'Pernas Longas' ? { ...row, baseWalk: 8 } : row
+  );
+  const pick = (dominant: 'a' | 'b', bought: ICitizenRaceTraitRef[]) => {
+    const fast: [string, string] = ['serranos', 'veloz'];
+    const other: [string, string] = ['ferreiros', 'forja'];
+    const [a, b] = dominant === 'a' ? [fast, other] : [other, fast];
+    return evaluateHybrid({
+      choice: {
+        parents: [a[0], b[0]],
+        dominantParent: a[0],
+        parentChoices: {
+          [a[0]]: { subrace: a[1] },
+          [b[0]]: { subrace: b[1] },
+        },
+        hybridTraits: bought,
+      },
+      races,
+      rows: based,
+      points: 2,
+    });
+  };
+  const legs = { race: 'serranos', subrace: 'veloz', name: 'Pernas Longas' };
+  assert.equal(hybridSpeed(pick('a', []), based).walk, 8);
+  assert.equal(hybridSpeed(pick('a', [legs]), based).walk, 10);
+  assert.equal(hybridSpeed(pick('a', []), based, { walk: 5 }).walk, 5);
+  // The default belongs to the dominant sub-race only.
+  assert.equal(hybridSpeed(pick('b', []), based).walk, 7);
 });
 
 test('flight: greatest held value, never summed', () => {

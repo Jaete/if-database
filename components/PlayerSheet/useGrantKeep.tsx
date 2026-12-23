@@ -83,9 +83,7 @@ export const useGrantKeep = ({
       : undefined;
 
   const given = new Set(
-    leaving
-      ? resolveRaceTraits(next, nextChoice, bySlug).map((t) => t.name)
-      : []
+    leaving ? resolveRaceTraits(next, nextChoice).map((t) => t.name) : []
   );
   const items: IKeepItem[] = [
     ...(inCreation ? [] : described).map(({ ref, option }) => ({

@@ -12,6 +12,8 @@ export interface IHybridContext {
   points: number;
   spent: number;
   origins: {
+    /** Origin key (`lib/hybrid/origins`). */
+    key: string;
     slug: string;
     subrace?: string;
     lineage?: string;
@@ -22,12 +24,14 @@ export interface IHybridContext {
   languages: string[];
   traits: {
     ref: ICitizenRaceTraitRef;
+    origin?: string;
     via: THybridVia;
     effective: boolean;
     pendingAnatomy: boolean;
   }[];
   offers: {
     ref: ICitizenRaceTraitRef;
+    origin: string;
     dominant: boolean;
     cost: number | null;
     blocked?: string;
@@ -55,6 +59,7 @@ const CLIENT_ROW_FIELDS = [
   'flags',
   'speed',
   'optionSpeed',
+  'baseWalk',
   'grants',
 ] as const satisfies readonly (keyof TClientHybridRow)[];
 
@@ -82,9 +87,9 @@ export const builderRaces = (
   ]),
 ];
 
-/** Shown to a player while the mixed race is being remade. */
+/** Shown to a player when the mixed race has no point budget to build with. */
 export const MIXED_PAUSED_MESSAGE =
-  'Mestiço pausado: as regras estão sendo refeitas. Fale com a staff.';
+  'Mestiço pausado no momento. Fale com a staff.';
 
 /** What decides the mixed rules; used to tell whether a choice changed. */
 export const hybridRuleKey = (choice: ICitizenRaceChoice | undefined | null) =>

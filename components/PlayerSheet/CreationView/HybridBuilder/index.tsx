@@ -17,7 +17,7 @@ import AttributesPart from './AttributesPart';
 import BloodPart from './BloodPart';
 import RaceCrest from '@/components/RaceCrest';
 import Facts from './Facts';
-import { originName, speedText } from './format';
+import { crestMarks, originName, speedText } from './format';
 import GrantsPart from './GrantsPart';
 import HeritagePart from './HeritagePart';
 import Note from './Note';
@@ -279,15 +279,10 @@ const HybridBuilder = ({ adapter, part, onPart, review }: IProps) => {
             </button>
             <h3 className={handles.crMixSideTitle}>Seu Mestiço até aqui</h3>
             <div className={handles.crMixCrestNames}>
-              <RaceCrest
-                marks={slots.map((slug) => {
-                  const o = result.origins.find((x) => x.race.slug === slug);
-                  return o && { ...o.race, dominant: o.dominant };
-                })}
-              />
+              <RaceCrest marks={crestMarks(slots, result.origins)} />
               <p>
                 {result.origins.map((o) => (
-                  <span key={o.race.slug}>
+                  <span key={o.key}>
                     <b>{originName(o)}</b>
                     {o.dominant ? 'Sangue Forte' : o.race.name}
                   </span>

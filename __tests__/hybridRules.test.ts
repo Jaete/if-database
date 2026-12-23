@@ -12,12 +12,16 @@ import type {
 import {
   evaluateHybrid,
   hybridPointsOf,
-  REVIEW_PREFIX,
   splitStaffPurchases,
   type IHybridRace,
   type IHybridResult,
   type THybridLevel,
 } from '../lib/hybrid/rules';
+import {
+  originEntries,
+  originLabels,
+  withOrigins,
+} from '../lib/hybrid/origins';
 
 let passed = 0;
 const test = (name: string, fn: () => void) => {
@@ -238,14 +242,13 @@ test('limitation: comes with the dominant, never with the secondary', () => {
   assert.match(offer(secondary, 'Sol Cruel')?.blocked ?? '', /Restrita/);
 });
 
-test('a benefit of a limited secondary sub-race goes to review', () => {
+test('a benefit of a limited secondary sub-race is not reviewed', () => {
   const result = run(
     ['nomades', 'norte'],
     ['pedreiros', 'sombrio'],
     [trait('pedreiros', 'Olhar de Breu', 'sombrio')]
   );
-  assert.ok(has(result, 'review', 'Sol Cruel'));
-  assert.ok(messages(result, 'review')[0].startsWith(REVIEW_PREFIX));
+  assert.ok(!has(result, 'review', 'Sol Cruel'));
 });
 
 test('offers: no dominant shared, other sub-races or other races', () => {
@@ -297,8 +300,6 @@ test('budget: over, duplicated, inherited and unspent', () => {
 });
 
 test('invalid and incomplete choices', () => {
-  const same = run(['nomades', 'norte'], ['nomades', 'sul']);
-  assert.ok(has(same, 'block', 'diferentes'));
   const alien = run(['nomades', 'celeste'], ['pedreiros', 'rochoso']);
   assert.ok(has(alien, 'block', 'não é sub-raça'));
   const unknown = run(['nomades', 'norte'], ['ninguem', 'x']);
@@ -470,6 +471,94 @@ test('two HP-per-level sources go to review', () => {
     [trait('pedreiros', 'Casca', 'rochoso')]
   );
   assert.ok(has(result, 'review', 'PV por nível'));
+});
+
+/** Two sub-races of one race; `dominant` is an origin key. */
+const twins = (
+  race: string,
+  subs: [string?, string?],
+  bought: ICitizenRaceTraitRef[] = [],
+  dominant: 0 | 1 = 0
+) => {
+  const choice = withOrigins(
+    { hybridTraits: bought },
+    subs.map((subrace, i) => ({
+      race,
+      subrace,
+      lineage: 'fogo',
+      dominant: i === dominant,
+    }))
+  );
+  return evaluateHybrid({ choice, races, rows, points: 2 });
+};
+
+test('origin keys: the second occurrence has its own', () => {
+  const choice = withOrigins({}, [
+    { race: 'nomades', subrace: 'norte' },
+    { race: 'nomades', subrace: 'sul', dominant: true },
+  ]);
+  const [a, b] = originEntries(choice);
+  assert.notEqual(a.key, b.key);
+  assert.equal(choice.dominantParent, b.key);
+  assert.deepEqual([b.subrace, b.dominant], ['sul', true]);
+  // Removing the first re-keys the other, and the strong blood follows.
+  const rest = withOrigins(choice, [b]);
+  assert.equal(rest.dominantParent, 'nomades');
+  assert.equal(originEntries(rest)[0].subrace, 'sul');
+  assert.deepEqual(originLabels([a, b], races), ['norte', 'sul']);
+  assert.deepEqual(originLabels([a], races), ['nomades']);
+});
+
+test('same race: two sub-races mix, without repeating the shared', () => {
+  const result = twins('nomades', ['norte', 'sul']);
+  assert.equal(messages(result, 'block').length, 0);
+  assert.equal(offer(result, 'Faro'), undefined);
+  assert.equal(offer(result, 'Pele Lisa'), undefined);
+  assert.equal(offer(result, 'Asinhas')?.dominant, false);
+  assert.equal(offer(result, 'Asinhas')?.origin, result.origins[1].key);
+  assert.equal(offer(result, 'Chispa')?.origin, result.origins[0].key);
+});
+
+test('same race: identical blocks, a missing sub-race is only incomplete', () => {
+  assert.ok(has(twins('nomades', ['sul', 'sul']), 'block', 'diferentes'));
+  const half = twins('nomades', ['sul', undefined]);
+  assert.equal(messages(half, 'block').length, 0);
+  assert.ok(has(half, 'incomplete', 'sub-raça'));
+  races.set('lisos', {
+    slug: 'lisos',
+    name: 'lisos',
+    managed: true,
+    subraces: [],
+  });
+  const bare = evaluateHybrid({
+    choice: withOrigins({}, [{ race: 'lisos' }, { race: 'lisos' }]),
+    races,
+    rows: [
+      ...rows,
+      { id: 'L', race: 'lisos', trait: 'x', cls: 'A', strong: 'no' },
+    ],
+    points: 2,
+  });
+  assert.ok(has(bare, 'block', 'diferentes'));
+});
+
+test('anatomy: the other sub-race of the same race waits too', () => {
+  const wings = trait('nomades', 'Asinhas', 'sul');
+  const result = twins('nomades', ['norte', 'sul'], [wings]);
+  assert.equal(get(result, 'Asinhas')?.pendingAnatomy, true);
+  assert.ok(has(result, 'review', 'liberar'));
+});
+
+test('anatomy: a waiting base satisfies no requirement', () => {
+  const planar = trait('alados', 'Planar Alto');
+  const spin = trait('alados', 'Pirueta', 'celeste');
+  const result = run(
+    ['pedreiros', 'rochoso'],
+    ['alados', 'celeste'],
+    [planar, spin]
+  );
+  assert.equal(get(result, 'Planar Alto')?.pendingAnatomy, true);
+  assert.equal(get(result, 'Pirueta')?.effective, false);
 });
 
 console.log(`\n${passed} passed`);

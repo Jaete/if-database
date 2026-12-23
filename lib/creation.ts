@@ -21,8 +21,9 @@ import {
   sexIssue,
   subraceIssue,
   type IRaceRulesInput,
-  type TBlood,
+  type IBloodOrigins,
 } from './raceRules';
+import { MIXED_PAUSED_MESSAGE } from './hybrid/client';
 
 export const ATTRIBUTES: readonly AttributeKey[] = [
   'str',
@@ -188,9 +189,9 @@ export function attributeTotals(
   race: IRaceRulesInput | undefined,
   subrace: string | undefined,
   picks: readonly string[],
-  dominant?: TBlood
+  blood?: IBloodOrigins
 ): Record<AttributeKey, IAttrLine> {
-  const bonus = resolveBonus(raceBonus(race, subrace, dominant), picks);
+  const bonus = resolveBonus(raceBonus(race, subrace, blood), picks);
   const out = {} as Record<AttributeKey, IAttrLine>;
   for (const key of ATTRIBUTES) {
     const b = base[key] ?? 0;
@@ -366,9 +367,6 @@ export interface ICreationInput {
     lineage?: string;
     /** Evolução da staff: dispensa a sub-raça obrigatória. */
     evolution?: string;
-    parents?: string[];
-    dominantParent?: string;
-    hybridTraits?: unknown[];
   };
   /** Sexo do personagem; só a disponibilidade por sexo (aviso) o lê. */
   sex?: string;
@@ -377,11 +375,9 @@ export interface ICreationInput {
    * têm escolha (mensagens de `raceChoiceIssues` no passo 'opcoes').
    */
   pendingTraitOptions?: string[];
-  /** O Mestiço pede origens, sangue forte e herança. */
-  mixedNeeds?: { parents: number; hybrid: number };
-  /** A raça dominante do Mestiço (Sangue Forte): dela vem o bônus de atributo. */
-  dominantRace?: TBlood;
-  /** Point-based heritage only, in place of `mixedNeeds`. */
+  /** The mixed race's two origins: the attribute bonus comes from both. */
+  blood?: IBloodOrigins;
+  /** Mixed race only: what the heritage evaluation found. */
   hybridIssues?: readonly IHybridIssue[];
   /** O que a raça concede na criação, e o que a dona escolheu. */
   grantTotals?: IGrantTotals;
@@ -533,17 +529,8 @@ export function creationIssues(input: ICreationInput): IIssue[] {
         add('raca', issue.message);
       }
     } else if (mixed) {
-      const parents = input.raceChoice?.parents?.length ?? 0;
-      if (parents < (input.mixedNeeds?.parents ?? 2)) {
-        need('raca', 'Falta escolher as duas origens do Mestiço.');
-      } else if (!input.raceChoice?.dominantParent) {
-        need('raca', 'Falta escolher o sangue forte.');
-      } else if (
-        (input.raceChoice?.hybridTraits?.length ?? 0) <
-        (input.mixedNeeds?.hybrid ?? 2)
-      ) {
-        need('raca', 'Falta escolher a herança híbrida.');
-      }
+      // A mixed race with no point budget cannot be built: never submittable.
+      need('raca', MIXED_PAUSED_MESSAGE);
     } else {
       // Quem tem evolução (concedida pela staff) não precisa de sub-raça.
       const issue = input.raceChoice?.evolution
@@ -565,7 +552,7 @@ export function creationIssues(input: ICreationInput): IIssue[] {
     const sex = sexIssue(race, sub, input.sex);
     if (sex) soft('raca', sex);
     const picks = checkRacialPicks(
-      raceBonus(race, sub, input.dominantRace),
+      raceBonus(race, sub, input.blood),
       input.racialPicks
     );
     if (!picks.ok || !picks.complete) {

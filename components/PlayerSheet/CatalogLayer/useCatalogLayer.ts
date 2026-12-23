@@ -490,12 +490,8 @@ export const useCatalogLayerState = (
         sameChoice(draftRace.choice, currentRaceDraft?.choice);
       // Built outside the codex, which has nothing to report about it.
       const built = isMixedRace(race) && hybridPointsOf(race) !== null;
-      const resolved = built
-        ? []
-        : resolveRaceTraits(race, draftRace.choice, bySlug);
-      const issues = built
-        ? []
-        : raceChoiceIssues(race, draftRace.choice, bySlug);
+      const resolved = built ? [] : resolveRaceTraits(race, draftRace.choice);
+      const issues = built ? [] : raceChoiceIssues(race, draftRace.choice);
       const taken = raceCatalog?.find((r) => r.slug === race.slug)?.takenBy;
       // O servidor já tira `takenBy` da raça que é desta própria ficha.
       const blocked =

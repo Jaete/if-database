@@ -137,7 +137,9 @@ const LineagePlate = ({ onOpenAbilities }: IProps) => {
       >
         {lineage.mixed ? (
           <div className={handles.sheetLineageCrest}>
-            <RaceCrest marks={lineage.parents} />
+            <RaceCrest
+              marks={lineage.parents.map((p) => ({ ...p, name: p.label }))}
+            />
           </div>
         ) : (
           <div className={handles.sheetLineageArt} aria-hidden="true">
@@ -188,7 +190,7 @@ const LineagePlate = ({ onOpenAbilities }: IProps) => {
                 <small className={handles.sheetLineageSub}>
                   {lineage.mixed
                     ? lineage.parents.length > 0
-                      ? `· ${lineage.parents.map((p) => p.name).join(' e ')}`
+                      ? `· ${lineage.parents.map((p) => p.label).join(' e ')}`
                       : '· origens a escolher'
                     : lineage.subrace
                       ? `· ${lineage.subrace.name}`
@@ -212,7 +214,7 @@ const LineagePlate = ({ onOpenAbilities }: IProps) => {
                           target="_blank"
                           rel="noreferrer"
                         >
-                          {lineage.parents.find((p) => p.dominant)?.name}
+                          {lineage.parents.find((p) => p.dominant)?.label}
                         </a>
                       ) : (
                         '—'
@@ -221,14 +223,14 @@ const LineagePlate = ({ onOpenAbilities }: IProps) => {
                     <Fact label="Origens">
                       {lineage.parents.length > 0
                         ? lineage.parents.map((parent, i) => (
-                            <span key={parent.slug}>
+                            <span key={parent.key}>
                               {i > 0 && ', '}
                               <a
                                 href={`/embed/races/${parent.slug}`}
                                 target="_blank"
                                 rel="noreferrer"
                               >
-                                {parent.name}
+                                {parent.label}
                               </a>
                             </span>
                           ))
@@ -237,9 +239,9 @@ const LineagePlate = ({ onOpenAbilities }: IProps) => {
                     <Fact
                       label={
                         // The public read of a point-based sheet has no points.
-                        lineage.pointBased && lineage.hybridCount === undefined
+                        lineage.hybridCount === undefined
                           ? 'Herança Híbrida'
-                          : `Herança Híbrida · ${lineage.hybridPicked ?? 0}/${lineage.hybridCount ?? 2}`
+                          : `Herança Híbrida · ${lineage.hybridPicked ?? 0}/${lineage.hybridCount}`
                       }
                     >
                       {lineage.hybridNames && lineage.hybridNames.length > 0

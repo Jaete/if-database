@@ -174,4 +174,36 @@ test('a replacement keeps the choice rules the document lacks', () => {
   assert.equal(effectiveRace(data, {}).choiceRules, undefined);
 });
 
+test('a replacement never drops the rules of a point-based race', () => {
+  type TData = Parameters<typeof effectiveRace>[0];
+  type TStored = Parameters<typeof effectiveRace>[1];
+  const rule = (description: string, points?: number) => ({
+    kind: 'hybridHeritage' as const,
+    name: 'Regra Inventada',
+    description,
+    ...(points ? { points } : {}),
+  });
+  const data = {
+    slug: 'misto',
+    name: 'Misto',
+    history: 'Texto velho',
+    speed: '3 passos',
+    choiceRules: [rule('Regra velha')],
+  } as TData;
+  const stored: TStored = {
+    managed: true,
+    history: 'Texto novo',
+    speed: 'Conforme a origem',
+    choiceRules: [rule('Regra nova', 3)],
+  };
+  const next = effectiveRace(data, stored);
+  assert.deepEqual(next.choiceRules, stored.choiceRules);
+  assert.equal(next.history, 'Texto novo');
+  assert.equal(next.speed, 'Conforme a origem');
+
+  const unmanaged = effectiveRace(data, { ...stored, managed: false });
+  assert.deepEqual(unmanaged.choiceRules, data.choiceRules);
+  assert.equal(unmanaged.history, 'Texto velho');
+});
+
 console.log(`\n${passed} passed`);

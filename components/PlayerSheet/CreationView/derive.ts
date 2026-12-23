@@ -15,7 +15,6 @@ import {
 import {
   checkRacialPicks,
   effectiveSubrace,
-  isMixed,
   raceBonus,
   raceLanguages,
   racialGrants,
@@ -63,32 +62,27 @@ export function derive(data: CreationPayload, player: IPublicPlayer): IDerived {
   const { race, klass, parents } = data.context;
   const creation = data.creation;
   const base: Base = creation.base ?? {};
-  const choice = player.raceChoice as
-    | { subrace?: string; parents?: string[]; dominantParent?: string }
-    | undefined;
+  const choice = player.raceChoice as { subrace?: string } | undefined;
   // Point-based heritage: the server sends what needs the matrix.
   const hybrid = data.context.hybrid;
-  // Mestiço: o bônus de atributo vem da raça dominante (Sangue Forte), ou das
-  // duas origens na herança por pontos.
-  const dominant = hybrid
+  // Mestiço: o bônus de atributo vem das duas origens.
+  const blood = hybrid
     ? {
         origins: hybrid.origins.flatMap(({ slug, subrace, dominant }) => {
           const origin = parents.find((p) => p.slug === slug);
           return origin ? [{ race: origin, subrace, dominant }] : [];
         }),
       }
-    : race && isMixed(race)
-      ? parents.find((p) => p.slug === choice?.dominantParent)
-      : undefined;
+    : undefined;
   const subrace = race ? effectiveSubrace(race, choice?.subrace) : undefined;
-  const spec = raceBonus(race ?? undefined, subrace, dominant);
+  const spec = raceBonus(race ?? undefined, subrace, blood);
   const picks = creation.racialPicks ?? [];
   const totals = attributeTotals(
     base,
     race ?? undefined,
     subrace,
     picks,
-    dominant
+    blood
   );
   const grantEntries =
     hybrid?.grantEntries ?? racialGrants(race ?? undefined, subrace);
@@ -110,8 +104,7 @@ export function derive(data: CreationPayload, player: IPublicPlayer): IDerived {
     totals,
     placed,
     baseComplete: check.complete,
-    locked:
-      hybrid?.languages ?? (race ? raceLanguages(race, subrace, parents) : []),
+    locked: hybrid?.languages ?? (race ? raceLanguages(race, subrace) : []),
     hp,
     casting:
       klass?.caster && ability && placed

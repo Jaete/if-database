@@ -17,8 +17,8 @@ interface IProps {
 }
 
 /**
- * "Revisar mestiçagem": the point-based mix is reviewed in the builder. While
- * the older rules are the active ones, the codex still does it.
+ * "Revisar mestiçagem": the mix is reviewed in the builder. With no mixed race
+ * that can be built, the codex shows its page instead.
  */
 const MixReview = ({ request, onClose }: IProps) => {
   const [catalog, setCatalog] = useState<IRaceCatalogEntry[] | null>(null);

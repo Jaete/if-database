@@ -10,11 +10,8 @@ import type {
 } from '../db/citizens/citizen.d';
 import type { IHybridRow } from '../db/hybridMatrix/hybridRow.d';
 import { matrixKey } from '../lib/hybrid/matrix';
-import {
-  findTrait,
-  hybridPointsOf,
-  type IHybridResult,
-} from '../lib/hybrid/rules';
+import { originEntries, originLabels } from '../lib/hybrid/origins';
+import { findTrait, type IHybridResult } from '../lib/hybrid/rules';
 import {
   hybridBiology,
   hybridLanguages,
@@ -32,7 +29,6 @@ import { isCreationChoiceTrait } from '../lib/raceView';
 import type { AttributeKey } from '../lib/stats';
 import {
   evolutionOf,
-  hybridPoolOfParents,
   isMixedRace,
   raceChoiceIssues,
   raceLabelOf,
@@ -226,31 +222,35 @@ const bonusText = (profile: {
     : profile.abilityScoreIncrease;
 };
 
-/** Present only while the point-based heritage is active. */
+/** Present only when the point-based heritage could be evaluated. */
 export interface ILineageHybrid {
   result: IHybridResult;
   rows: IHybridRow[];
   staffSpeed?: ISpeedSpec | null;
 }
 
-/** Overrides the legacy mixed fields with what both origins give. */
+/** Fills the mixed plate with what both origins give. */
 function hybridLineage(
   lineage: IPlayerLineage,
   { result, rows, staffSpeed }: ILineageHybrid
 ): IPlayerLineage {
-  const draconic = result.origins.flatMap((origin) => {
-    const found = origin.race.lineages?.find((l) => l.slug === origin.lineage);
-    return found?.element
-      ? [
-          {
-            slug: found.slug,
-            name: found.name ?? found.slug,
-            element: found.element,
-            color: found.color ?? '',
-          },
-        ]
-      : [];
-  })[0];
+  const draconic = [...result.origins]
+    .sort((a, b) => Number(b.dominant) - Number(a.dominant))
+    .flatMap((origin) => {
+      const found = origin.race.lineages?.find(
+        (l) => l.slug === origin.lineage
+      );
+      return found?.element
+        ? [
+            {
+              slug: found.slug,
+              name: found.name ?? found.slug,
+              element: found.element,
+              color: found.color ?? '',
+            },
+          ]
+        : [];
+    })[0];
   const pending = result.issues.filter(
     (i) => i.level === 'block' || i.level === 'incomplete'
   );
@@ -275,7 +275,7 @@ function hybridLineage(
     languages: hybridLanguages(result).join(', '),
     ...(draconic ? { draconic } : {}),
     parents: lineage.parents.map((parent) => {
-      const origin = result.origins.find((o) => o.race.slug === parent.slug);
+      const origin = result.origins.find((o) => o.key === parent.key);
       const sub = origin?.race.subraces.find((s) => s.slug === origin.subrace);
       const found = origin?.race.lineages?.find(
         (l) => l.slug === origin.lineage
@@ -314,11 +314,7 @@ export function buildLineage(
   const subrace = mixed
     ? undefined
     : race.subraces.find((s) => s.slug === choice.subrace);
-  const issues = raceChoiceIssues(race, choice, bySlug);
-  const dominantRace = mixed
-    ? bySlug.get(choice.dominantParent ?? '')
-    : undefined;
-  const hybrid = race.choiceRules?.find((r) => r.kind === 'hybridHeritage');
+  const issues = raceChoiceIssues(race, choice);
   const evolution = mixed ? undefined : evolutionOf(race, choice);
   const draconic = mixed
     ? undefined
@@ -329,9 +325,7 @@ export function buildLineage(
   // das habilidades dela diz `meta.replaces: Aptidões Raciais` (Elfo Estelar);
   // sem isso soma ao pacote (Alto Elfo: "+2 adicionais").
   const baseIncrease = (
-    mixed
-      ? [dominantRace ? bonusText(dominantRace) : undefined]
-      : [bonusText(race), subrace ? bonusText(subrace) : undefined]
+    mixed ? [] : [bonusText(race), subrace ? bonusText(subrace) : undefined]
   ).filter((text): text is string => !!text?.trim());
   const evolutionText = evolution ? bonusText(evolution) : undefined;
   const replacesAptitudes = evolution?.traits.some(
@@ -348,28 +342,27 @@ export function buildLineage(
   const pick = (field: 'speed' | 'size' | 'languages') =>
     subrace?.[field]?.trim() || race[field]?.trim() || undefined;
 
-  const parents = mixed
-    ? [...(choice.parents ?? [])]
-        .sort(
-          (a, b) =>
-            Number(b === choice.dominantParent) -
-            Number(a === choice.dominantParent)
-        )
-        .flatMap((slug) => {
-          const parent = bySlug.get(slug);
-          return parent
-            ? [
-                {
-                  slug,
-                  name: parent.name,
-                  dominant: slug === choice.dominantParent,
-                  image: imageOf(parent),
-                  crest: parent.crest,
-                },
-              ]
-            : [];
-        })
-    : [];
+  const entries = mixed ? originEntries(choice) : [];
+  const labels = originLabels(entries, bySlug);
+  const parents = entries
+    .map((entry, i) => ({ ...entry, label: labels[i] }))
+    .sort((a, b) => Number(b.dominant) - Number(a.dominant))
+    .flatMap(({ key, race: slug, label, dominant }) => {
+      const parent = bySlug.get(slug);
+      return parent
+        ? [
+            {
+              key,
+              slug,
+              name: parent.name,
+              label,
+              dominant,
+              image: imageOf(parent),
+              crest: parent.crest,
+            },
+          ]
+        : [];
+    });
 
   const lineage: IPlayerLineage = {
     slug: race.slug,
@@ -379,8 +372,8 @@ export function buildLineage(
     mixed,
     ...(subrace ? { subrace: { slug: subrace.slug, name: subrace.name } } : {}),
     hasSubraces: race.subraces.length > 0,
-    // O Mestiço mostra o bônus BASE da raça dominante (Sangue Forte). A
-    // correção da staff vale no lugar do texto (mesma regra da criação).
+    // A correção da staff vale no lugar do texto (mesma regra da criação). O
+    // do Mestiço vem das duas origens (`hybridLineage`).
     abilityScoreIncrease,
     ...(draconic
       ? {
@@ -411,15 +404,6 @@ export function buildLineage(
     traitCount: traits.length,
     issues: issues.map((issue) => issue.message),
     ...(issues[0] ? { issueStep: issues[0].step } : {}),
-    ...(mixed && hybrid
-      ? {
-          hybridPicked: choice.hybridTraits?.length ?? 0,
-          hybridCount: hybrid.count ?? 2,
-          hybridNames: traits
-            .filter((trait) => trait.via === 'hybridHeritage')
-            .map((trait) => trait.name),
-        }
-      : {}),
   };
   return mixed && hybridInput ? hybridLineage(lineage, hybridInput) : lineage;
 }
@@ -456,14 +440,14 @@ function sanitizeParentChoices(
 ): ICitizenRaceChoice['parentChoices'] {
   if (!isRecord(raw)) return undefined;
   const out: NonNullable<ICitizenRaceChoice['parentChoices']> = {};
-  for (const slug of parents) {
-    const picked = raw[slug];
+  for (const { key, race: slug } of originEntries({ parents })) {
+    const picked = raw[key];
     const race = bySlug.get(slug);
     if (!race || !isRecord(picked)) continue;
     const subrace = race.subraces.find((s) => s.slug === picked.subrace)?.slug;
     const lineage = race.lineages?.find((l) => l.slug === picked.lineage)?.slug;
     if (subrace || lineage) {
-      out[slug] = {
+      out[key] = {
         ...(subrace ? { subrace } : {}),
         ...(lineage ? { lineage } : {}),
       };
@@ -509,23 +493,20 @@ export function sanitizeRaceChoice(
       out.lineage = lineage;
     }
   } else {
-    const parents = [
-      ...new Set(
-        (Array.isArray(input.parents) ? input.parents : [])
-          .map((slug) => shortString(slug, 80))
-          .filter((slug): slug is string => {
-            if (!slug || slug === race.slug) return false;
-            const parent = bySlug.get(slug);
-            return !!parent && !isMixedRace(parent);
-          })
-      ),
-    ];
+    // The same race twice is kept: two sub-races of it.
+    const parents = (Array.isArray(input.parents) ? input.parents : [])
+      .map((slug) => shortString(slug, 80))
+      .filter((slug): slug is string => {
+        if (!slug || slug === race.slug) return false;
+        const parent = bySlug.get(slug);
+        return !!parent && !isMixedRace(parent);
+      });
     if (parents.length > 0) out.parents = parents;
 
     const dominant = shortString(input.dominantParent, 80);
     if (
       dominant &&
-      parents.includes(dominant) &&
+      originEntries({ parents }).some((e) => e.key === dominant) &&
       race.choiceRules?.some((r) => r.kind === 'dominantBlood')
     ) {
       out.dominantParent = dominant;
@@ -547,29 +528,12 @@ export function sanitizeRaceChoice(
         : opts.stored?.staffTraits;
     if (staffTraits?.length) out.staffTraits = staffTraits;
 
-    const hybrid = race.choiceRules?.find((r) => r.kind === 'hybridHeritage');
-    if (hybridPointsOf(race) !== null) {
-      // Points, not items: nothing is cut by count. The server refuses what
-      // breaks the rules instead of dropping it silently.
-      const refs = uniqueRefs(input.hybridTraits).filter(
-        (ref) => parents.includes(ref.race) && findTrait(bySlug, ref)
-      );
-      if (refs.length > 0) out.hybridTraits = refs;
-    } else if (hybrid) {
-      const pool = hybridPoolOfParents(parents, bySlug);
-      const taken = new Set<IResolvedRaceTrait>();
-      for (const item of Array.isArray(input.hybridTraits)
-        ? input.hybridTraits
-        : []) {
-        const ref = refOf(item);
-        const entry = ref && pool.find((t) => traitMatchesRef(t, ref));
-        if (entry) taken.add(entry);
-      }
-      // A referência gravada é a canônica da entrada, o que a mantém igual
-      // qualquer que seja o alias que o cliente mandou.
-      const refs = [...taken].slice(0, hybrid.count ?? 2).map((e) => e.ref);
-      if (refs.length > 0) out.hybridTraits = refs;
-    }
+    // Points, not items: nothing is cut by count. The server refuses what
+    // breaks the rules instead of dropping it silently.
+    const refs = uniqueRefs(input.hybridTraits).filter(
+      (ref) => parents.includes(ref.race) && findTrait(bySlug, ref)
+    );
+    if (refs.length > 0) out.hybridTraits = refs;
   }
 
   // Linhagem familiar: texto livre de uma linha, sem efeito mecânico.
@@ -593,14 +557,14 @@ export function sanitizeRaceChoice(
       : kept;
   if (evolution && !isMixedRace(race)) out.evolution = evolution;
 
-  // Point-based heritage: an option may belong to any trait of an origin,
-  // since what the strong blood gives is only known with the matrix.
-  const active = isMixedRace(race) && hybridPointsOf(race) !== null;
+  // Mixed race: an option may belong to any trait of an origin, since what
+  // the strong blood gives is only known with the matrix.
+  const mixed = isMixedRace(race);
   const reachable = new Set([
     ...(out.parents ?? []),
     ...(out.staffTraits ?? []).map((ref) => ref.race),
   ]);
-  const resolved = active ? [] : resolveRaceTraits(race, out, bySlug);
+  const resolved = resolveRaceTraits(race, out);
   const options: ICitizenRaceTraitOption[] = [];
   for (const item of Array.isArray(input.traitOptions)
     ? input.traitOptions
@@ -609,7 +573,7 @@ export function sanitizeRaceChoice(
     const ref = refOf(item.ref);
     const option = shortString(item.option, 200);
     const found =
-      ref && active && reachable.has(ref.race)
+      ref && mixed && reachable.has(ref.race)
         ? findTrait(bySlug, ref)
         : undefined;
     const trait = found

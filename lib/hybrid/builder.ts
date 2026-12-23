@@ -17,6 +17,7 @@ import {
   type ISpeedSpec,
 } from '../raceRules';
 import { matrixKey } from './matrix';
+import { originEntries } from './origins';
 import {
   evaluateHybrid,
   hybridPointsOf,
@@ -63,8 +64,8 @@ export const evaluateChoice = (
 export const pointsText = (n: number) => `${n} ${n === 1 ? 'ponto' : 'pontos'}`;
 
 /**
- * Whether there is a point-based Mestiço to be built in the creation. Without
- * one the codex keeps choosing the origins of the older rules.
+ * Whether there is a point-based Mestiço to be built. Without one, the mixed
+ * race cannot be put together anywhere.
  */
 export const hasPointMixed = (
   catalog: (IRaceRulesInput & Parameters<typeof hybridPointsOf>[0])[]
@@ -132,13 +133,12 @@ export function cleanChoice(
   const choice = staffBefore ? grantExtras(raw, staffBefore, book) : raw;
   const parents = choice.parents ?? [];
   const next: ICitizenRaceChoice = { ...choice };
-  if (next.dominantParent && !parents.includes(next.dominantParent)) {
+  const keys = new Set(originEntries(choice).map((e) => e.key));
+  if (next.dominantParent && !keys.has(next.dominantParent)) {
     delete next.dominantParent;
   }
   next.parentChoices = Object.fromEntries(
-    Object.entries(choice.parentChoices ?? {}).filter(([slug]) =>
-      parents.includes(slug)
-    )
+    Object.entries(choice.parentChoices ?? {}).filter(([key]) => keys.has(key))
   );
   const reachable = new Set([
     ...parents,

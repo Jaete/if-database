@@ -57,7 +57,6 @@ import {
   raceBonus,
   raceLanguages,
   sumGrants,
-  type IRaceRulesInput,
   type ISpeedSpec,
 } from '../lib/raceRules';
 import {
@@ -544,18 +543,6 @@ const rollSumsOf = async (sheetId: Types.ObjectId) => {
   return roll?.sums;
 };
 
-/** A raça dominante do Mestiço (Sangue Forte), entre as origens carregadas. */
-const dominantOf = (
-  race: IRaceCatalogEntry | null,
-  choice: Doc | undefined,
-  parents: IRaceCatalogEntry[]
-): IRaceRulesInput | undefined => {
-  if (!race || (race.choiceRules?.length ?? 0) === 0) return undefined;
-  const slug =
-    typeof choice?.dominantParent === 'string' ? choice.dominantParent : '';
-  return parents.find((p) => p.slug === slug);
-};
-
 /** As concessões da raça (e da sub-raça que vale) e o que já foi escolhido. */
 function grantsOf(ctx: IServerContext, sheet: ISheet) {
   const choice = sheet.raceChoice;
@@ -591,13 +578,9 @@ const classSkillsOf = (sheet: ISheet) => sheet.creation?.classSkills ?? [];
 /** Habilidades raciais com escolha de criação ainda sem resposta (mensagens). */
 function pendingTraitOptionsOf(ctx: ICreationContext, sheet: ISheet): string[] {
   if (!ctx.race) return [];
-  const bySlug = new Map(
-    [ctx.race, ...ctx.parents].map((race) => [race.slug, race])
-  );
   return raceChoiceIssues(
     ctx.race,
-    sheet.raceChoice as ICitizenRaceChoice | undefined,
-    bySlug
+    sheet.raceChoice as ICitizenRaceChoice | undefined
   )
     .filter((issue) => issue.step === 'opcoes')
     .map((issue) => issue.message);
@@ -609,14 +592,11 @@ export async function evaluateSheet(sheet: ISheet, ctx?: IServerContext) {
   const creation = sheet.creation ?? {};
   const counts = await spellCounts(sheet.playerSpellcasting?.spellRefs ?? []);
   const g = grantsOf(context, sheet);
-  const rule = context.race?.choiceRules ?? [];
   const input: ICreationInput = {
     name: sheet.name,
     race: context.race ?? undefined,
     raceChoice: sheet.raceChoice,
-    dominantRace:
-      context.engine?.result ??
-      dominantOf(context.race, sheet.raceChoice, context.parents),
+    blood: context.engine?.result,
     hybridIssues: context.engine?.result.issues,
     grantTotals: g.totals,
     grants: g.raw,
@@ -625,10 +605,6 @@ export async function evaluateSheet(sheet: ISheet, ctx?: IServerContext) {
     pendingTraitOptions: context.engine
       ? []
       : pendingTraitOptionsOf(context, sheet),
-    mixedNeeds: {
-      parents: 2,
-      hybrid: rule.find((r) => r.kind === 'hybridHeritage')?.count ?? 2,
-    },
     klass: context.klass
       ? {
           skills: context.klass.skills,
@@ -777,7 +753,7 @@ async function recompute(id: string) {
     ctx.race ?? undefined,
     sub,
     creation.racialPicks ?? [],
-    ctx.engine?.result ?? dominantOf(ctx.race, sheet.raceChoice, ctx.parents)
+    ctx.engine?.result
   );
   const complete = ATTRIBUTES.every((k) => creation.base?.[k] !== undefined);
   const pb = ctx.klass?.proficiencyBonus ?? 2;
@@ -902,7 +878,7 @@ async function recompute(id: string) {
   const locked = ctx.engine
     ? hybridLanguages(ctx.engine.result)
     : ctx.race
-      ? raceLanguages(ctx.race, sub, ctx.parents)
+      ? raceLanguages(ctx.race, sub)
       : [];
   const grants = grantsOf(ctx, sheet).picks;
   const langs: string[] = [];
@@ -1408,18 +1384,11 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
           typeof choiceAt?.subrace === 'string' ? choiceAt.subrace : undefined
         )
       : undefined;
-    const parentSlugs = Array.isArray(choiceAt?.parents)
-      ? (choiceAt.parents as string[])
-      : [];
-    const parents =
-      race && parentSlugs.length > 0
-        ? await getRaceCatalog({ slug: { $in: parentSlugs } })
-        : [];
     const choice = choiceAt as ICitizenRaceChoice | undefined;
     const engine = await loadHybrid(race, choice);
-    const blood = engine?.result ?? dominantOf(race ?? null, choiceAt, parents);
+    const blood = engine?.result;
     const grants = racialGrantsFor(race, choice, engine?.book ?? EMPTY_BOOK);
-    return { race, sub, parents, blood, engine, grants };
+    return { race, sub, blood, engine, grants };
   };
 
   const choiceTouched = 'raceChoice' in link || raceChanged;
@@ -1433,25 +1402,21 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
     }
     const { race, sub, blood, engine, grants } = await raceInfo();
     const spec = raceBonus(race, sub, blood);
-    // Point-based: any change of origin, sub-race or strong blood remakes the
-    // bonus. Before that, only the dominant race does.
+    // Any change of origin, sub-race or strong blood remakes the mixed bonus.
     const bloodKey = (choice: Doc | undefined) => {
       const c = (choice ?? {}) as ICitizenRaceChoice;
-      return engine
-        ? hybridRuleKey({
-            parents: c.parents,
-            dominantParent: c.dominantParent,
-            parentChoices: c.parentChoices,
-          })
-        : String(c.dominantParent ?? '');
+      return hybridRuleKey({
+        parents: c.parents,
+        dominantParent: c.dominantParent,
+        parentChoices: c.parentChoices,
+      });
     };
     const bloodChanged = bloodKey(choiceNext) !== bloodKey(sheet.raceChoice);
     const check = checkRacialPicks(spec, creation.racialPicks ?? []);
     if (!check.ok && 'racialPicks' in incoming) {
       throw new CreationError(check.message ?? 'Bônus de atributo inválido.');
     }
-    // Trocar a raça dominante do Mestiço refaz o bônus: as escolhas livres
-    // anteriores não valem mais.
+    // O bônus refeito não aproveita as escolhas livres anteriores.
     if (
       !('racialPicks' in incoming) &&
       (!check.ok || (bloodChanged && (creation.racialPicks ?? []).length))
@@ -1630,7 +1595,7 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
 
   // ── Concessões da raça ("Concede na criação") ──
   if (isRecord(body?.grants)) {
-    const { race, sub, parents, engine, grants } = await raceInfo();
+    const { race, sub, engine, grants } = await raceInfo();
     const totals = sumGrants(grants);
     const g = body.grants as Doc;
     const strings = (v: unknown, max: number) =>
@@ -1658,7 +1623,7 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
     const locked = engine
       ? hybridLanguages(engine.result)
       : race
-        ? raceLanguages(race, sub, parents)
+        ? raceLanguages(race, sub)
         : [];
     if (creation.extraLanguage) locked.push(creation.extraLanguage);
     const check = checkGrantPicks(

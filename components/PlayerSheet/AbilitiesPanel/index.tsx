@@ -228,7 +228,7 @@ const AbilitiesPanel = () => {
         <p
           className={`${handles.sheetAbilityWhy} ${handles.sheetAbilityWhy}--review`}
         >
-          <b>Aguarda o narrador.</b> Pede um corpo que o Sangue Forte não tem.
+          <b>Aguarda a staff.</b> Pede um corpo que o Sangue Forte não tem.
           {toGrants('Avaliar em Concessões')}
         </p>
       );
@@ -345,7 +345,7 @@ const AbilitiesPanel = () => {
                   <HeritageTag tone="warning">Sem efeito</HeritageTag>
                 ) : (
                   pending && (
-                    <HeritageTag tone="review">Aguarda o narrador</HeritageTag>
+                    <HeritageTag tone="review">Aguarda a staff</HeritageTag>
                   )
                 )}
               </span>

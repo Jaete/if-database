@@ -80,7 +80,9 @@ const RaceStep = ({ part, onPart }: IProps) => {
         <div className={handles.crPlate}>
           {lineage?.mixed ? (
             <div className={handles.crPlateCrest}>
-              <RaceCrest marks={lineage.parents} />
+              <RaceCrest
+                marks={lineage.parents.map((p) => ({ ...p, name: p.label }))}
+              />
             </div>
           ) : (
             <div

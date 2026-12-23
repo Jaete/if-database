@@ -45,6 +45,7 @@ export interface IRowMeta {
   flags?: THybridFlag[];
   speed?: IHybridSpeed;
   optionSpeed?: Record<string, IHybridSpeed>;
+  baseWalk?: number;
   grants?: string;
 }
 
@@ -279,6 +280,14 @@ export function bindMatrix(
     }
     const { requires, flags, onlySubraces, ...rest } = extra;
     Object.assign(row, rest);
+    const { baseWalk } = rest;
+    if (
+      baseWalk !== undefined &&
+      !(Number.isFinite(baseWalk) && baseWalk > 0)
+    ) {
+      errors.push(`${id}: deslocamento base inválido.`);
+      delete row.baseWalk;
+    }
     if (flags) {
       for (const flag of flags) {
         if (!FLAGS.includes(flag)) {

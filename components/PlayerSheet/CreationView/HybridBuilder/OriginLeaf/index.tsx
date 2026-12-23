@@ -11,6 +11,7 @@ import Spinner from '@/components/Spinner';
 import { fixedAttributes } from '../format';
 import { Tag } from '../Note';
 import HybridBuilderHandles from '../handles';
+import { originBlock } from '../slots';
 import type { THybridBuilder } from '../useHybridBuilder';
 
 interface IProps {
@@ -25,15 +26,17 @@ const OriginLeaf = ({ builder, index }: IProps) => {
   const handles = useCssHandles(HybridBuilderHandles);
   const [swapRace, setSwapRace] = useState(false);
   const [swapSub, setSwapSub] = useState(false);
-  const { races, slots, choice, canEdit, classified } = builder;
+  const { races, slots, canEdit, classified } = builder;
   const { pendingOrigin, originError } = builder;
   // The race just clicked shows at once, before its rows arrive.
   const loading = pendingOrigin?.index === index;
   const failed = originError?.index === index ? originError : null;
-  const slug = loading ? pendingOrigin.slug : slots[index];
+  const entry = slots[index];
+  const slug = loading ? pendingOrigin.slug : entry?.race;
   const other = slots[index === 0 ? 1 : 0];
   const race = races.find((r) => r.slug === slug);
-  const picked = slug ? choice.parentChoices?.[slug] : undefined;
+  const picked = entry && entry.race === slug ? entry : undefined;
+  const bySlug = new Map(races.map((r) => [r.slug, r]));
   const sub = race?.subraces.find((s) => s.slug === picked?.subrace);
   const listRaces = !loading && (!race || swapRace);
   const listSubs = !sub || swapSub;
@@ -111,11 +114,8 @@ const OriginLeaf = ({ builder, index }: IProps) => {
           >
             {ordered.map((r) => {
               const why =
-                r.slug === other
-                  ? 'Já é a outra origem'
-                  : !classified.has(r.slug)
-                    ? 'Sem classificação de herança'
-                    : '';
+                originBlock({ race: r.slug }, other, bySlug) ||
+                (!classified.has(r.slug) ? 'Sem classificação de herança' : '');
               return (
                 <button
                   key={r.slug}
@@ -174,32 +174,40 @@ const OriginLeaf = ({ builder, index }: IProps) => {
             >
               {race.subraces
                 .filter((s) => listSubs || s.slug === sub?.slug)
-                .map((s) => (
-                  <button
-                    key={s.slug}
-                    type="button"
-                    role="radio"
-                    className={handles.crMixOpt}
-                    aria-checked={s.slug === sub?.slug}
-                    disabled={!canEdit}
-                    onClick={() => {
-                      setSwapSub(false);
-                      builder.setSubrace(race.slug, s.slug);
-                    }}
-                  >
-                    <i className={handles.crMixRadio} aria-hidden="true" />
-                    <b className={handles.crMixOptName}>{s.name}</b>
-                    <em className={handles.crMixOptAttr}>
-                      +1 {fixedAttributes(race, s.slug)}
-                    </em>
-                    <small className={handles.crMixOptNote}>
-                      {(s.traits ?? [])
-                        .filter((t) => !isRacialAptitudeTrait(t))
-                        .map((t) => t.name)
-                        .join(' · ')}
-                    </small>
-                  </button>
-                ))}
+                .map((s) => {
+                  const why = originBlock(
+                    { race: race.slug, subrace: s.slug },
+                    other,
+                    bySlug
+                  );
+                  return (
+                    <button
+                      key={s.slug}
+                      type="button"
+                      role="radio"
+                      className={handles.crMixOpt}
+                      aria-checked={s.slug === sub?.slug}
+                      disabled={!canEdit || !!why}
+                      onClick={() => {
+                        setSwapSub(false);
+                        if (picked) builder.setSubrace(picked.key, s.slug);
+                      }}
+                    >
+                      <i className={handles.crMixRadio} aria-hidden="true" />
+                      <b className={handles.crMixOptName}>{s.name}</b>
+                      <em className={handles.crMixOptAttr}>
+                        +1 {fixedAttributes(race, s.slug)}
+                      </em>
+                      <small className={handles.crMixOptNote}>
+                        {why ||
+                          (s.traits ?? [])
+                            .filter((t) => !isRacialAptitudeTrait(t))
+                            .map((t) => t.name)
+                            .join(' · ')}
+                      </small>
+                    </button>
+                  );
+                })}
             </div>
           </div>
         )}
@@ -222,7 +230,9 @@ const OriginLeaf = ({ builder, index }: IProps) => {
                   className={handles.crMixOpt}
                   aria-checked={picked?.lineage === l.slug}
                   disabled={!canEdit}
-                  onClick={() => builder.setLineage(race.slug, l.slug)}
+                  onClick={() => {
+                    if (picked) builder.setLineage(picked.key, l.slug);
+                  }}
                 >
                   <i
                     className={handles.crMixSwatch}

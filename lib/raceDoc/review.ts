@@ -547,7 +547,7 @@ export function buildReview(
   );
   const rules = (r: TRaceShape) => {
     const list = (r.choiceRules ?? []).map(
-      (c) => `${c.name}: ${c.description}${c.count ? ` (${c.count})` : ''}`
+      (c) => `${c.name}: ${c.description}${c.points ? ` (${c.points})` : ''}`
     );
     return list.length ? list : undefined;
   };

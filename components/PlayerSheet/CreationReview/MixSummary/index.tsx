@@ -5,6 +5,7 @@ import { useCssHandles } from '@/hooks/useCssHandles';
 import type { IPublicPlayer } from '@/db/players/publicFields';
 import type { IHybridContext } from '@/lib/hybrid/client';
 import { matrixKey } from '@/lib/hybrid/matrix';
+import { originLabels } from '@/lib/hybrid/origins';
 import type { IHybridOrigin, THybridVia } from '@/lib/hybrid/rules';
 import HeritageTag from '../../../HeritageTag';
 import RaceCrest from '@/components/RaceCrest';
@@ -28,6 +29,7 @@ const MixSummary = ({ hybrid, parents, player }: IProps) => {
     return race
       ? [
           {
+            key: origin.key,
             race,
             subrace: origin.subrace,
             lineage: origin.lineage,
@@ -36,12 +38,16 @@ const MixSummary = ({ hybrid, parents, player }: IProps) => {
         ]
       : [];
   });
-  const lines = origins.map(({ race, subrace, lineage, dominant }) => {
+  const labels = originLabels(
+    origins.map((o) => ({ race: o.race.slug, subrace: o.subrace })),
+    new Map(parents.map((p) => [p.slug, p]))
+  );
+  const lines = origins.map(({ key, race, subrace, lineage, dominant }, i) => {
     const sub = race.subraces.find((s) => s.slug === subrace);
     const found = race.lineages?.find((l) => l.slug === lineage);
     return {
-      slug: race.slug,
-      name: race.name,
+      key,
+      name: labels[i],
       text: [
         race.name,
         sub ? ` · ${sub.name}` : ' · sub-raça a escolher',
@@ -92,7 +98,7 @@ const MixSummary = ({ hybrid, parents, player }: IProps) => {
                 <HeritageTag tone="warning">Sem efeito</HeritageTag>
               )}
               {trait.pendingAnatomy && (
-                <HeritageTag tone="review">Aguarda o narrador</HeritageTag>
+                <HeritageTag tone="review">Aguarda a staff</HeritageTag>
               )}
             </li>
           );
@@ -121,7 +127,7 @@ const MixSummary = ({ hybrid, parents, player }: IProps) => {
               : 'Mestiço · origens a escolher'}
           </p>
           {lines.map((line) => (
-            <p key={line.slug} className={handles.sheetMixSummaryLine}>
+            <p key={line.key} className={handles.sheetMixSummaryLine}>
               {line.text}
             </p>
           ))}
@@ -140,15 +146,14 @@ const MixSummary = ({ hybrid, parents, player }: IProps) => {
           <>
             <p>{size || 'A staff confirma'}</p>
             <p>{speed || 'A staff confirma'}</p>
-            {hybrid.traits.some((t) => t.pendingAnatomy) && (
-              <p className={handles.sheetMixSummaryNote}>
-                O que aguarda o narrador só entra no deslocamento se for
-                liberado.
-              </p>
-            )}
           </>
         )}
       </div>
+      {hybrid.traits.some((t) => t.pendingAnatomy) && (
+        <p className={handles.sheetMixSummaryNote}>
+          O que aguarda a staff só vale depois que a staff liberar.
+        </p>
+      )}
     </div>
   );
 };

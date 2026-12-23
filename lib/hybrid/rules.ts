@@ -27,6 +27,7 @@ import {
 } from '../raceRules';
 import { isCreationChoiceTrait, isRacialAptitudeTrait } from '../raceView';
 import { indexMatrix, matrixKey, evolutionKey } from './matrix';
+import { originEntries, originLabels, type IOriginEntry } from './origins';
 
 /** Profile texts the numbers and the lineage are read from. */
 export interface IHybridProfile {
@@ -65,7 +66,7 @@ export interface IHybridRace extends IHybridProfile {
   evolutions?: { slug: string; name?: string; traits?: IRaceTrait[] }[];
 }
 
-/** Budget of the mixed race, or `null` while the new rules are dormant. */
+/** Budget of the mixed race, or `null` when the race cannot be built with. */
 export function hybridPointsOf(
   race: Pick<IHybridRace, 'managed' | 'choiceRules'> | undefined
 ): number | null {
@@ -88,6 +89,8 @@ export interface IHybridIssue {
 export const REVIEW_PREFIX = 'Revisão do narrador:';
 
 export interface IHybridOrigin {
+  /** Origin key (`lib/hybrid/origins`): unique even with the same race twice. */
+  key: string;
   race: IHybridRace;
   subrace?: string;
   lineage?: string;
@@ -101,6 +104,8 @@ export interface IHybridTrait {
   trait: IRaceTrait;
   /** Absent for a trait with no classification. */
   row?: IHybridRow;
+  /** Key of the origin it comes from; absent for a grant from outside them. */
+  origin?: string;
   via: THybridVia;
   /** Name of the option chosen in the trait. */
   option?: string;
@@ -108,8 +113,8 @@ export interface IHybridTrait {
   effective: boolean;
   missing: THybridRequirement[];
   /**
-   * Its speed depends on an anatomy the dominant origin does not give: it stays
-   * out of the sheet until the staff grants the same trait.
+   * It depends on an anatomy the strong blood does not give: no effect until
+   * the staff releases it by granting the same trait.
    */
   pendingAnatomy: boolean;
 }
@@ -119,6 +124,8 @@ export interface IHybridOffer {
   ref: ICitizenRaceTraitRef;
   trait: IRaceTrait;
   row?: IHybridRow;
+  /** Key of the origin that sells it. */
+  origin: string;
   dominant: boolean;
   /** Points; `null` when it cannot be bought at all. */
   cost: number | null;
@@ -153,6 +160,23 @@ const DARK_VISION =
 const DENIED = /\bn[aã]o (?:concede|permite)\b[^.]*/gi;
 const ARMOR_FORMULA = /\b(?:CA|Classe de Armadura)\b[^.]{0,30}?\b1\d\s*\+/i;
 const WINGS = /\basas\b/i;
+
+/**
+ * Both origins the same race with the same sub-race (or a race without them):
+ * not allowed. A sub-race still to be chosen is only incomplete.
+ */
+export function identicalOrigins(
+  entries: readonly IOriginEntry[],
+  races: ReadonlyMap<string, object>
+): boolean {
+  const [a, b] = entries;
+  if (!a || !b || a.race !== b.race) return false;
+  const race = races.get(a.race) as IRaceRulesInput | undefined;
+  if (!race) return true;
+  if (race.subraces.length === 0) return true;
+  const first = effectiveSubrace(race, a.subrace);
+  return !!first && first === effectiveSubrace(race, b.subrace);
+}
 
 interface ISource {
   ref: ICitizenRaceTraitRef;
@@ -283,7 +307,7 @@ function hasWings(
       (h) =>
         !h.pendingAnatomy &&
         // A chosen flight option of the dominant origin, or a staff grant.
-        ((h.ref.race === dominant?.race.slug && !h.row?.speed && fliesBy(h)) ||
+        ((h.origin === dominant?.key && !h.row?.speed && fliesBy(h)) ||
           (h.via === 'staff' && (fliesBy(h) || WINGS.test(usableText(h)))))
     )
   );
@@ -300,8 +324,10 @@ function applyDependencies(held: IHybridTrait[], wings: boolean) {
   while (changed) {
     changed = false;
     const active = held.filter((h) => h.effective);
-    const keys = new Set(active.map((h) => matrixKey(h.ref)));
-    const flight = active.some((h) => !h.pendingAnatomy && fliesBy(h));
+    // What waits for the staff satisfies nobody.
+    const usable = active.filter((h) => !h.pendingAnatomy);
+    const keys = new Set(usable.map((h) => matrixKey(h.ref)));
+    const flight = usable.some(fliesBy);
     for (const item of active) {
       // Staff grants keep their effect whatever the requirement.
       if (item.via === 'staff') continue;
@@ -327,7 +353,7 @@ function traitWarnings(held: IHybridTrait[]): IHybridIssue[] {
     issues.push({ level: 'warning', step: 'heranca', message });
   const names = (list: IHybridTrait[]) =>
     list.map((h) => `"${h.ref.name}"`).join(' e ');
-  const active = held.filter((h) => h.effective);
+  const active = held.filter((h) => h.effective && !h.pendingAnatomy);
 
   for (const item of held) {
     if (item.missing.length > 0) {
@@ -378,12 +404,7 @@ function traitWarnings(held: IHybridTrait[]): IHybridIssue[] {
 }
 
 /** Combinations the narrator has to look at when approving the sheet. */
-function reviewIssues(
-  held: IHybridTrait[],
-  origins: IHybridOrigin[],
-  rowOf: TRowOf,
-  wings: boolean
-): IHybridIssue[] {
+function reviewIssues(held: IHybridTrait[]): IHybridIssue[] {
   const issues: IHybridIssue[] = [];
   const review = (message: string) =>
     issues.push({
@@ -406,28 +427,11 @@ function reviewIssues(
   stacked('hpPerLevel', 'PV por nível');
   stacked('extraDamage', 'dano extra');
 
-  const secondary = origins.find((o) => !o.dominant);
-  const hasDominant = origins.some((o) => o.dominant);
-  if (!secondary || !hasDominant) return issues;
-
-  const tied = subraceTraitsOf(secondary.race, secondary.subrace).find(
-    (s) => rowOf(s.ref)?.strong === 'limitation'
-  );
   for (const item of held) {
-    if (item.via !== 'heritage' || item.ref.race !== secondary.race.slug) {
-      continue;
-    }
-    const suppliedWings = item.row?.requires?.includes('asas') && wings;
-    if (item.row?.flags?.includes('anatomy') && !suppliedWings) {
-      review(
-        `"${item.ref.name}" exige uma anatomia que a raça dominante não fornece.`
-      );
-    }
-    if (tied && item.ref.subrace === secondary.subrace) {
-      review(
-        `"${item.ref.name}" vem de uma sub-raça secundária que tem a limitação "${tied.ref.name}".`
-      );
-    }
+    if (!item.pendingAnatomy) continue;
+    review(
+      `"${item.ref.name}" exige uma anatomia que o Sangue Forte não fornece: só vale depois que a staff liberar.`
+    );
   }
   return issues;
 }
@@ -441,52 +445,60 @@ export function evaluateHybrid(input: IHybridInput): IHybridResult {
   const rowOf = indexMatrix(rows);
   const classified = new Set(rows.map((row) => row.race));
   const issues: IHybridIssue[] = [];
-  const add = (level: THybridLevel, step: THybridStep, message: string) =>
-    issues.push({ level, step, message });
+  // The same race twice would otherwise repeat a message.
+  const add = (level: THybridLevel, step: THybridStep, message: string) => {
+    if (!issues.some((i) => i.level === level && i.message === message)) {
+      issues.push({ level, step, message });
+    }
+  };
 
   // ── Origins ──
-  const slugs = choice?.parents ?? [];
-  if (slugs.length > 2) add('block', 'origens', 'São no máximo duas origens.');
-  if (new Set(slugs).size !== slugs.length) {
-    add('block', 'origens', 'As duas origens precisam ser raças diferentes.');
+  const entries = originEntries(choice);
+  const labels = originLabels(entries, races);
+  if (entries.length > 2)
+    add('block', 'origens', 'São no máximo duas origens.');
+  if (identicalOrigins(entries.slice(0, 2), races)) {
+    add(
+      'block',
+      'origens',
+      'As duas origens precisam ser diferentes em raça ou sub-raça.'
+    );
   }
-  const unique = [...new Set(slugs)];
-  if (unique.length < 2) {
+  if (entries.length < 2) {
     add('incomplete', 'origens', 'Escolha as duas raças de origem.');
   }
-  const dominantSlug = choice?.dominantParent;
-  if (!dominantSlug) {
+  if (!choice?.dominantParent) {
     add('incomplete', 'sangue', 'Escolha a raça dominante (Sangue Forte).');
-  } else if (!unique.includes(dominantSlug)) {
+  } else if (!entries.some((e) => e.dominant)) {
     add('block', 'sangue', 'A raça dominante precisa ser uma das origens.');
   }
 
   const origins: IHybridOrigin[] = [];
-  for (const slug of unique.slice(0, 2)) {
-    const race = races.get(slug);
-    if (!race || isMixed(race) || !classified.has(slug)) {
-      add('block', 'origens', `"${race?.name ?? slug}" não pode ser origem.`);
-      continue;
+  entries.slice(0, 2).forEach((entry, i) => {
+    const race = races.get(entry.race);
+    if (!race || isMixed(race) || !classified.has(entry.race)) {
+      add(
+        'block',
+        'origens',
+        `"${race?.name ?? entry.race}" não pode ser origem.`
+      );
+      return;
     }
-    const picked = choice?.parentChoices?.[slug];
-    if (
-      picked?.subrace &&
-      !race.subraces.some((s) => s.slug === picked.subrace)
-    ) {
+    if (entry.subrace && !race.subraces.some((s) => s.slug === entry.subrace)) {
       add(
         'block',
         'subraca',
-        `"${picked.subrace}" não é sub-raça de ${race.name}.`
+        `"${entry.subrace}" não é sub-raça de ${race.name}.`
       );
     }
-    const subrace = effectiveSubrace(race as IRaceRulesInput, picked?.subrace);
-    if (!subrace && !picked?.subrace && race.subraces.length > 0) {
+    const subrace = effectiveSubrace(race as IRaceRulesInput, entry.subrace);
+    if (!subrace && !entry.subrace && race.subraces.length > 0) {
       add('incomplete', 'subraca', `Escolha a sub-raça de ${race.name}.`);
     }
-    const lineage = picked?.lineage;
+    const { lineage } = entry;
     if (race.lineages?.length) {
       if (!lineage) {
-        add('incomplete', 'linhagem', `Escolha a linhagem de ${race.name}.`);
+        add('incomplete', 'linhagem', `Escolha a linhagem de ${labels[i]}.`);
       } else if (!race.lineages.some((l) => l.slug === lineage)) {
         add(
           'block',
@@ -496,12 +508,13 @@ export function evaluateHybrid(input: IHybridInput): IHybridResult {
       }
     }
     origins.push({
+      key: entry.key,
       race,
       ...(subrace ? { subrace } : {}),
       ...(lineage ? { lineage } : {}),
-      dominant: slug === dominantSlug,
+      dominant: entry.dominant,
     });
-  }
+  });
 
   const optionOf = (ref: ICitizenRaceTraitRef, trait: IRaceTrait) => {
     const key = matrixKey(ref);
@@ -509,13 +522,18 @@ export function evaluateHybrid(input: IHybridInput): IHybridResult {
     return trait.options?.find((o) => o.name === picked?.option)?.name;
   };
   const held = new Map<string, IHybridTrait>();
-  const hold = ({ ref, trait }: ISource, via: THybridVia) => {
+  const hold = (
+    { ref, trait }: ISource,
+    via: THybridVia,
+    origin: string | undefined
+  ) => {
     const row = rowOf(ref);
     const option = optionOf(ref, trait);
     held.set(matrixKey(ref), {
       ref,
       trait,
       ...(row ? { row } : {}),
+      ...(origin ? { origin } : {}),
       via,
       ...(option ? { option } : {}),
       effective: true,
@@ -531,7 +549,7 @@ export function evaluateHybrid(input: IHybridInput): IHybridResult {
       for (const source of list) {
         const row = rowOf(source.ref);
         if (!givenByBlood(row, shared, dominant.subrace)) continue;
-        hold(source, 'strongBlood');
+        hold(source, 'strongBlood', dominant.key);
         if (!row) {
           add(
             'review',
@@ -550,12 +568,17 @@ export function evaluateHybrid(input: IHybridInput): IHybridResult {
     inherited.some((h) => sameContent(h.trait, source.trait));
 
   // ── What can be bought ──
-  const offers: IHybridOffer[] = origins.flatMap((origin) => {
-    const pool = [
-      // The dominant shared package is granted, never bought.
-      ...(origin.dominant ? [] : sharedOf(origin.race)),
-      ...subraceTraitsOf(origin.race, origin.subrace),
-    ];
+  const listed: IHybridOffer[] = origins.flatMap((origin) => {
+    const shared = origin.dominant
+      ? // The dominant shared package is granted, never bought.
+        []
+      : sharedOf(origin.race).filter(
+          // Nor is it sold again by a second origin of the same race.
+          (source) =>
+            origin.race.slug !== dominant?.race.slug ||
+            held.get(matrixKey(source.ref))?.via !== 'strongBlood'
+        );
+    const pool = [...shared, ...subraceTraitsOf(origin.race, origin.subrace)];
     return pool.map(({ ref, trait }) => {
       const row = rowOf(ref);
       const cost = row ? (COST[row.cls] ?? null) : null;
@@ -570,6 +593,7 @@ export function evaluateHybrid(input: IHybridInput): IHybridResult {
         ref,
         trait,
         ...(row ? { row } : {}),
+        origin: origin.key,
         dominant: origin.dominant,
         cost: blocked ? null : cost,
         ...(blocked ? { blocked } : {}),
@@ -577,6 +601,14 @@ export function evaluateHybrid(input: IHybridInput): IHybridResult {
       };
     });
   });
+  // Both origins of one race list its shared traits: keep one, open if any is.
+  const byRef = new Map<string, IHybridOffer>();
+  for (const offer of listed) {
+    const key = matrixKey(offer.ref);
+    const had = byRef.get(key);
+    if (!had || (had.blocked && !offer.blocked)) byRef.set(key, offer);
+  }
+  const offers = [...byRef.values()];
 
   // ── Purchases ──
   let spent = 0;
@@ -605,7 +637,7 @@ export function evaluateHybrid(input: IHybridInput): IHybridResult {
       continue;
     }
     spent += offer.cost;
-    hold(offer, 'heritage');
+    hold(offer, 'heritage', offer.origin);
   }
   if (spent > points) {
     add(
@@ -629,29 +661,40 @@ export function evaluateHybrid(input: IHybridInput): IHybridResult {
       add('warning', 'heranca', `"${ref.name}" não existe mais no cadastro.`);
       continue;
     }
-    hold({ ref, trait }, 'staff');
+    const from = [...origins]
+      .sort((a, b) => Number(b.dominant) - Number(a.dominant))
+      .find(
+        (o) =>
+          o.race.slug === ref.race &&
+          (!ref.subrace || o.subrace === ref.subrace)
+      );
+    hold({ ref, trait }, 'staff', from?.key);
   }
 
   // ── Anatomy and dependencies ──
   const traits = [...held.values()];
+  const wings = hasWings(origins, rowOf, traits);
   for (const item of traits) {
+    const { row } = item;
+    // Wings the character already has serve a trait that gives no speed itself.
+    const served =
+      wings &&
+      !row?.speed &&
+      !row?.optionSpeed &&
+      row?.requires?.includes('asas');
     item.pendingAnatomy =
       item.via === 'heritage' &&
-      item.ref.race !== dominant?.race.slug &&
-      !!item.row?.flags?.includes('anatomy') &&
-      !!(item.row.speed || item.row.optionSpeed);
+      item.origin !== dominant?.key &&
+      !!row?.flags?.includes('anatomy') &&
+      !served;
   }
-  const wings = hasWings(origins, rowOf, traits);
   applyDependencies(traits, wings);
   for (const item of traits) {
     if (isCreationChoiceTrait(item.trait) && !item.option) {
       add('incomplete', 'opcoes', `Escolha uma opção de "${item.ref.name}".`);
     }
   }
-  issues.push(
-    ...traitWarnings(traits),
-    ...reviewIssues(traits, origins, rowOf, wings)
-  );
+  issues.push(...traitWarnings(traits), ...reviewIssues(traits));
 
   return { origins, traits, offers, points, spent, issues };
 }

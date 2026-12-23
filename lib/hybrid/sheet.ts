@@ -56,27 +56,31 @@ export const originField = (
 
 /**
  * The walking speed of the dominant anatomy. A sub-race number that equals the
- * one of its own speed trait comes from that trait, so the race's is used.
+ * one of its own speed trait comes from that trait: then the matrix's default
+ * for who lacks it is used, or else the race's.
  */
 function biologicalSpeed(
   origin: IHybridOrigin,
   rows: IHybridRow[]
 ): Pick<ISpeedSpec, 'walk' | 'note'> {
+  const mine = rows.filter(
+    (r) => r.race === origin.race.slug && r.subrace === origin.subrace
+  );
   const exclusive = new Set(
-    rows
-      .filter(
-        (r) => r.race === origin.race.slug && r.subrace === origin.subrace
-      )
+    mine
       .flatMap((r) => [r.speed, ...Object.values(r.optionSpeed ?? {})])
       .map((speed) => speed?.walk)
       .filter((walk): walk is number => walk !== undefined)
   );
   const sub = parseSpeed(subraceOf(origin)?.speed);
   const own = sub.walk !== undefined && !exclusive.has(sub.walk);
-  const source = own ? sub : parseSpeed(origin.race.speed);
+  const walk = own
+    ? sub.walk
+    : (mine.find((r) => r.baseWalk !== undefined)?.baseWalk ??
+      parseSpeed(origin.race.speed).walk);
   const note = parseSpeed(effectiveSpeedText(origin.race, origin.subrace)).note;
   return {
-    ...(source.walk !== undefined ? { walk: source.walk } : {}),
+    ...(walk !== undefined ? { walk } : {}),
     ...(note ? { note } : {}),
   };
 }
@@ -94,7 +98,7 @@ export function mergeStaffSpeed(
 /**
  * The greatest value of each mode, never summed: walking counts the dominant
  * anatomy and the held speed traits; the other modes only the traits. An inert
- * trait, or one waiting for the staff because of anatomy, gives no number.
+ * trait, or one waiting for the staff because of anatomy, gives nothing.
  */
 export function hybridSpeed(
   result: IHybridResult,
@@ -221,7 +225,7 @@ export function hybridGrants(
     ...parseCreationGrants(mixedRace.creationGrants),
     ...result.traits.flatMap((held) => {
       const key = matrixKey(held.ref);
-      if (!held.effective || seen.has(key)) return [];
+      if (!held.effective || held.pendingAnatomy || seen.has(key)) return [];
       seen.add(key);
       return parseCreationGrants(held.row?.grants).map((entry) => ({
         ...entry,
@@ -233,7 +237,7 @@ export function hybridGrants(
 
 /**
  * Every creation grant of a race and choice: the single entry point for both
- * kinds of race. Pure races, and the mixed one while dormant, read as before.
+ * kinds of race. A mixed race with no budget gives only its own block.
  */
 export function racialGrantsFor(
   race: (IRaceRulesInput & Pick<IHybridRace, 'choiceRules'>) | undefined,

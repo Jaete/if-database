@@ -258,15 +258,6 @@ function raceNameFromTopic(html: string, url?: string) {
 
 const emptyProfile = (): IRaceProfile => ({ traits: [] });
 
-const NUMBER_WORDS: Record<string, number> = {
-  um: 1,
-  uma: 1,
-  dois: 2,
-  duas: 2,
-  tres: 3,
-  quatro: 4,
-};
-
 /**
  * Habilidades que, na ficha, são escolha — ver `IRaceChoiceRule`.
  *
@@ -290,27 +281,11 @@ function extractChoiceRules(race: IRaceData) {
     )?.kind;
     if (!kind) return true;
 
-    const rule: IRaceChoiceRule = {
+    rules.push({
       kind,
       name: trait.name,
       description: trait.description,
-    };
-    if (kind === 'hybridHeritage') {
-      // "Você pode escolher dois traços raciais..."
-      const word = /escolher\s+(\d+|[a-z]+)/.exec(
-        foldKeepingLength(trait.description)
-      )?.[1];
-      const count = word ? Number(word) || NUMBER_WORDS[word] : undefined;
-      if (count) {
-        rule.count = count;
-      } else {
-        rule.count = 2;
-        race.warnings.push(
-          `"${trait.name}": não achei quantas habilidades escolher; assumi 2.`
-        );
-      }
-    }
-    rules.push(rule);
+    });
     return false;
   });
   if (rules.length) race.choiceRules = rules;

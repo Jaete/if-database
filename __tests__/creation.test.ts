@@ -213,10 +213,7 @@ test('languages', () => {
     ),
     ['Comum', 'Élfico']
   );
-  assert.deepEqual(
-    raceLanguages(race('mesticos'), undefined, [race('anoes'), race('elfos')]),
-    ['Comum', 'Anão']
-  );
+  assert.deepEqual(raceLanguages(race('mesticos'), undefined), ['Comum']);
 });
 
 // ── Perícias ──
@@ -379,70 +376,14 @@ test('saving throws parse', () => {
   assert.deepEqual(parseSavingThrows('Int, Dex'), ['int', 'dex']);
 });
 
-// ── Mestiço: o bônus vem da raça DOMINANTE (só a base, sem a sub-raça) ──
-test('mestiço: dominant Elfos -> DEX+2 only (not the subrace +1)', () => {
-  const spec = raceBonus(race('mesticos'), undefined, race('elfos'));
-  assert.deepEqual(spec.fixed, { dex: 2 });
-  assert.deepEqual(spec.free, []);
-});
-test('mestiço: dominant Humanos -> two free +1; dominant Yokais -> two free +1, no subrace +1', () => {
-  assert.deepEqual(raceBonus(race('mesticos'), undefined, race('humanos')), {
-    fixed: {},
-    free: [1, 1],
-  });
-  assert.deepEqual(raceBonus(race('mesticos'), undefined, race('yokais')), {
-    fixed: {},
-    free: [1, 1],
-  });
-});
-test('mestiço: no dominant, no bonus; a non-mixed race ignores the dominant', () => {
+// ── Mestiço: o bônus vem das duas origens (ver hybridSheet.test.ts) ──
+test('mestiço: no origins, no bonus; a non-mixed race ignores them', () => {
   assert.deepEqual(raceBonus(race('mesticos')), { fixed: {}, free: [] });
-  assert.deepEqual(raceBonus(race('orcs'), undefined, race('elfos')).fixed, {
+  const blood = { origins: [{ race: race('elfos'), dominant: true }] };
+  assert.deepEqual(raceBonus(race('orcs'), undefined, blood).fixed, {
     str: 2,
     con: 1,
   });
-});
-test('mestiço: the override of the dominant race counts', () => {
-  const orcs = { ...race('orcs'), abilityBonusOverride: 'FOR+1, CAR+1' };
-  assert.deepEqual(raceBonus(race('mesticos'), undefined, orcs).fixed, {
-    str: 1,
-    cha: 1,
-  });
-  const totals = attributeTotals(
-    { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
-    race('mesticos'),
-    undefined,
-    [],
-    race('elfos')
-  );
-  assert.equal(totals.dex.race, 2);
-  assert.equal(totals.dex.total, 12);
-});
-test('mestiço: picks for the dominant Humanos must differ', () => {
-  const spec = raceBonus(race('mesticos'), undefined, race('humanos'));
-  assert.equal(checkRacialPicks(spec, ['str', 'str']).ok, false);
-  assert.equal(checkRacialPicks(spec, ['str', 'dex']).complete, true);
-  const issues = creationIssues({
-    name: 'A',
-    race: race('mesticos'),
-    raceChoice: {
-      parents: ['elfos', 'humanos'],
-      dominantParent: 'humanos',
-      hybridTraits: [1, 2],
-    },
-    dominantRace: race('humanos'),
-    method: 'standardArray',
-    base: { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 },
-    racialPicks: [],
-    featureChoices: [],
-    skills: [],
-    cantrips: 0,
-    prepared: 0,
-    soft: {},
-  });
-  assert.ok(
-    issues.some((i) => i.step === 'atributos' && i.kind === 'required')
-  );
 });
 
 // ── "Concede na criação" ──
@@ -624,7 +565,7 @@ test('speed parsing: the real race texts', () => {
   for (const [text, want] of cases)
     assert.deepEqual(parseSpeed(text), want, String(text));
 });
-test('speed: the subrace text wins; the mestiço uses its own text', () => {
+test('speed: the subrace text wins over the race text', () => {
   const aqua = {
     ...race('yokais'),
     speed: 'Seu deslocamento base é de 9 metros.',
@@ -640,11 +581,6 @@ test('speed: the subrace text wins; the mestiço uses its own text', () => {
   };
   assert.deepEqual(raceSpeed(aqua, 'aquavista'), { walk: 7, swim: 12 });
   assert.deepEqual(raceSpeed(aqua, 'yokai-caninos'), { walk: 9 });
-  const mest = {
-    ...race('mesticos'),
-    speed: 'Seu deslocamento base de caminhada é 9 metros.',
-  };
-  assert.deepEqual(raceSpeed(mest), { walk: 9 });
   assert.deepEqual(raceSpeed(race('lapinara')), {});
 });
 

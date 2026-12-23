@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import type { IRaceCatalogEntry } from '../db/races/race.d';
 import type { IHybridRow } from '../db/hybridMatrix/hybridRow.d';
 import { creationIssues, emptyGrantPicks } from '../lib/creation';
+import { MIXED_PAUSED_MESSAGE } from '../lib/hybrid/client';
 import { evaluateHybrid } from '../lib/hybrid/rules';
 import { heritageView } from '../lib/hybrid/heritage';
 import { findAffected } from '../lib/raceDoc/diff';
@@ -17,7 +18,13 @@ import {
   raceAbility,
   sanitizeRaceChoice,
 } from '../services/raceLineage';
-import { hybridResolvedTraits } from '../services/raceTraits.service';
+import {
+  hybridResolvedTraits,
+  raceChoiceIssues,
+  resolveRaceTraits,
+  raceLabelOf,
+} from '../services/raceTraits.service';
+import { withOrigins } from '../lib/hybrid/origins';
 
 let passed = 0;
 const test = (name: string, fn: () => void) => {
@@ -53,7 +60,6 @@ const mixed = (active: boolean) =>
       {
         kind: 'hybridHeritage',
         name: 'Herança',
-        count: 2,
         ...(active ? { points: 2 } : {}),
       },
     ],
@@ -120,8 +126,33 @@ test('active sanitize keeps every purchase: points decide, not the count', () =>
     alfa: { subrace: 'um' },
     beta: { subrace: 'dois' },
   });
-  const dormant = sanitizeRaceChoice(mixed(false), input, bySlug);
-  assert.equal(dormant.hybridTraits?.length, 2);
+  const noBudget = sanitizeRaceChoice(mixed(false), input, bySlug);
+  assert.deepEqual(noBudget, out, 'stored data is not trimmed');
+});
+
+test('a mixed race with no budget gives nothing and cannot be submitted', () => {
+  const race = mixed(false);
+  assert.deepEqual(resolveRaceTraits(race, input), []);
+  assert.deepEqual(raceChoiceIssues(race, input), []);
+  const lineage = buildLineage(race, input, bySlug, []);
+  assert.equal(lineage.mixed, true);
+  assert.equal(lineage.hybridCount, undefined);
+  assert.deepEqual(lineage.abilityScoreIncrease, []);
+  const issues = creationIssues({
+    race,
+    base: {},
+    racialPicks: [],
+    featureChoices: [],
+    skills: [],
+    cantrips: 0,
+    prepared: 0,
+    soft: {},
+  });
+  assert.ok(
+    issues.some(
+      (i) => i.kind === 'required' && i.message === MIXED_PAUSED_MESSAGE
+    )
+  );
 });
 
 test('staffTraits: only the staff writes them, in both states', () => {
@@ -196,7 +227,6 @@ test('creation issues come from the evaluation, not from an item count', () => {
   });
   const issues = creationIssues({
     race: mixed(true),
-    raceChoice: input,
     hybridIssues: single.issues,
     grants: emptyGrantPicks(),
     base: {},
@@ -228,6 +258,7 @@ test('the importer sees staff grants and the origin sub-race', () => {
         relation: 'parent',
         raceChoice: {
           staffTraits: [dom],
+          parents: ['gama'],
           parentChoices: { gama: { subrace: 'sumiu' } },
         },
       },
@@ -319,6 +350,32 @@ test('heritage view: matrix rows and staff speed only for the staff', () => {
   assert.equal(staff.rows?.length, inertRows.length);
   assert.ok(staff.rows?.every((row) => !('id' in row)));
   assert.equal(staff.staffSpeed, null);
+});
+
+test('same race: kept, keyed by origin and labelled by sub-race', () => {
+  const race = mixed(true);
+  const two = structuredClone(bySlug.get('alfa')!);
+  two.subraces = ['um', 'dois'].map((slug) => ({
+    ...two.subraces[0],
+    slug,
+    name: `Os ${slug}`,
+  }));
+  const book = new Map(bySlug).set('alfa', two);
+  const choice = withOrigins({}, [
+    { race: 'alfa', subrace: 'um' },
+    { race: 'alfa', subrace: 'dois', dominant: true },
+  ]);
+  const clean = sanitizeRaceChoice(race, choice, book);
+  assert.deepEqual(clean.parents, ['alfa', 'alfa']);
+  assert.equal(clean.dominantParent, choice.dominantParent);
+  assert.deepEqual(clean.parentChoices, choice.parentChoices);
+  assert.equal(raceLabelOf(race, clean, book), 'Mestiço (Os dois + Os um)');
+  const lineage = buildLineage(race, clean, book, []);
+  assert.deepEqual(
+    lineage.parents.map((p) => p.label),
+    ['Os dois', 'Os um']
+  );
+  assert.equal(new Set(lineage.parents.map((p) => p.key)).size, 2);
 });
 
 console.log(`\n${passed} ok`);

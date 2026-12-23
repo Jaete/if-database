@@ -4,6 +4,7 @@ import { useCssHandles } from '@/hooks/useCssHandles';
 import LevelUpButton from '@/components/LevelUpButton';
 import { dropGrant } from '@/lib/hybrid/builder';
 import { matrixKey } from '@/lib/hybrid/matrix';
+import { originLabels } from '@/lib/hybrid/origins';
 import type { IHybridResult, IHybridTrait } from '@/lib/hybrid/rules';
 import { isCreationChoiceTrait } from '@/lib/raceView';
 import { sheetSounds } from '@/lib/sheetSounds';
@@ -31,7 +32,12 @@ const GrantsPart = ({ builder, result }: IProps) => {
   const waiting = result.traits.filter((t) => t.pendingAnatomy);
   const granted = result.traits.filter((t) => t.via === 'staff');
   const bought = new Set((choice.hybridTraits ?? []).map(matrixKey));
-  const dominant = result.origins.find((o) => o.dominant);
+  // Two sub-races of one race: the race's name would not tell them apart.
+  const labels = originLabels(
+    result.origins.map((o) => ({ race: o.race.slug, subrace: o.subrace })),
+    new Map(result.origins.map((o) => [o.race.slug, o.race]))
+  );
+  const dominant = labels[result.origins.findIndex((o) => o.dominant)];
 
   const grant = (held: IHybridTrait['ref']) => {
     sheetSounds.play('pick');
@@ -71,7 +77,7 @@ const GrantsPart = ({ builder, result }: IProps) => {
               <div key={matrixKey(held.ref)} className={handles.crMixGrant}>
                 {head(
                   held,
-                  <Tag tone="review">Aguarda o narrador</Tag>,
+                  <Tag tone="review">Aguarda a staff</Tag>,
                   `${sourceText(book!.races.get(held.ref.race), held.ref)} · comprada com ${classText(held.row?.cls)}`
                 )}
                 <div className={handles.crMixGrantActs}>
@@ -84,8 +90,7 @@ const GrantsPart = ({ builder, result }: IProps) => {
                   </LevelUpButton>
                 </div>
                 <p className={handles.crMixText}>
-                  Pede um corpo que{' '}
-                  {dominant ? dominant.race.name : 'o Sangue Forte'} não tem.
+                  Pede um corpo que {dominant ?? 'o Sangue Forte'} não tem.
                   {gives && ` Liberada, soma ${gives} ao deslocamento.`}
                 </p>
               </div>
@@ -123,7 +128,7 @@ const GrantsPart = ({ builder, result }: IProps) => {
                 <p className={handles.crMixText}>
                   Se tirar a liberação, a compra do jogador fica
                   {held.row?.flags?.includes('anatomy')
-                    ? ' e volta a aguardar o narrador'
+                    ? ' e volta a aguardar a staff'
                     : ''}
                   .
                 </p>

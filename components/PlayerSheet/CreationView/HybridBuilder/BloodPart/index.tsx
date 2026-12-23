@@ -12,6 +12,7 @@ import { Tag } from '../Note';
 import TraitOptions from '../TraitOptions';
 import TraitText from '../TraitText';
 import HybridBuilderHandles from '../handles';
+import { withStrongBlood } from '../slots';
 import type { THybridBuilder } from '../useHybridBuilder';
 
 interface IProps {
@@ -25,14 +26,14 @@ const BloodPart = ({ builder, result }: IProps) => {
   const handles = useCssHandles(HybridBuilderHandles);
   const { choice, slots, book, canEdit } = builder;
 
-  const card = (slug: string) => {
+  const card = (key: string) => {
     const preview = evaluateChoice(
-      { ...choice, dominantParent: slug, hybridTraits: [] },
+      { ...withStrongBlood(choice, key), hybridTraits: [] },
       book!
     );
-    const origin = preview.origins.find((o) => o.race.slug === slug);
+    const origin = preview.origins.find((o) => o.key === key);
     if (!origin) return null;
-    const on = choice.dominantParent === slug;
+    const on = choice.dominantParent === key;
     const given = preview.traits.filter((t) => t.via === 'strongBlood');
     const limits = given.filter((t) => t.row?.strong === 'limitation');
     const gifts = given.filter((t) => !limits.includes(t));
@@ -63,7 +64,7 @@ const BloodPart = ({ builder, result }: IProps) => {
 
     return (
       <section
-        key={slug}
+        key={key}
         className={`${handles.crMixBlood}${
           on ? ` ${applyModifiers(handles.crMixBlood, 'on')}` : ''
         }`}
@@ -74,7 +75,7 @@ const BloodPart = ({ builder, result }: IProps) => {
           className={handles.crMixBloodPick}
           aria-checked={on}
           disabled={!canEdit}
-          onClick={() => builder.setBlood(slug)}
+          onClick={() => builder.setBlood(key)}
         >
           <i className={handles.crMixRadio} aria-hidden="true" />
           <span>
@@ -127,7 +128,7 @@ const BloodPart = ({ builder, result }: IProps) => {
         role="radiogroup"
         aria-label="Raça dominante"
       >
-        {slots.map((slug) => slug && card(slug))}
+        {slots.map((entry) => entry && card(entry.key))}
       </div>
     </>
   );

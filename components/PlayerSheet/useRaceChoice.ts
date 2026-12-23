@@ -74,7 +74,7 @@ export const useRaceChoice = () => {
             abilities: [],
           })
         : (() => {
-            const traits = resolveRaceTraits(race, choice, bySlug);
+            const traits = resolveRaceTraits(race, choice);
             return {
               lineage: buildLineage(race, choice, bySlug, traits),
               abilities: traits.map((trait) => raceAbility(trait)),

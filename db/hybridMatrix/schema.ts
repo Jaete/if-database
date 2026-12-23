@@ -26,6 +26,7 @@ export const HybridRowSchema = new Schema<IHybridRow>(
     flags: { type: [String], default: undefined },
     speed: { type: Schema.Types.Mixed },
     optionSpeed: { type: Schema.Types.Mixed },
+    baseWalk: { type: Number },
     grants: { type: String },
   },
   { collection: 'hybridmatrix', versionKey: false }

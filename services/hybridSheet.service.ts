@@ -68,6 +68,7 @@ export function hybridClientView(
     points: result.points,
     spent: result.spent,
     origins: result.origins.map((o) => ({
+      key: o.key,
       slug: o.race.slug,
       ...(o.subrace ? { subrace: o.subrace } : {}),
       ...(o.lineage ? { lineage: o.lineage } : {}),
@@ -78,6 +79,7 @@ export function hybridClientView(
     languages: hybridLanguages(result),
     traits: result.traits.map((t) => ({
       ref: t.ref,
+      ...(t.origin ? { origin: t.origin } : {}),
       via: t.via,
       effective: t.effective,
       pendingAnatomy: t.pendingAnatomy,
@@ -88,6 +90,7 @@ export function hybridClientView(
       );
       return {
         ref: offer.ref,
+        origin: offer.origin,
         dominant: offer.dominant,
         cost: offer.cost,
         ...(offer.blocked ? { blocked: offer.blocked } : {}),
