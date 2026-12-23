@@ -3,6 +3,7 @@
 import CatalogLayer from './CatalogLayer';
 import { isItemRequest } from './CatalogLayer/types';
 import ItemLayer from './ItemLayer';
+import MixReview from './MixReview';
 import { useCatalogRequest } from './CatalogLayerContext';
 import { useCreation } from './CreationContext';
 import { useEditing } from './EditingContext';
@@ -26,6 +27,9 @@ const CatalogLayerHost = ({ inCreation = false }: IProps) => {
   if (!inCreation && view === 'wizard') return null;
   if (isItemRequest(request)) {
     return <ItemLayer request={request} onClose={close} />;
+  }
+  if (!inCreation && request.kind === 'race' && request.focus === 'mixed') {
+    return <MixReview request={request} onClose={close} />;
   }
   return <CatalogLayer request={request} onClose={close} />;
 };

@@ -44,6 +44,8 @@ export interface IHybridProfile {
 export interface IHybridRace extends IHybridProfile {
   slug: string;
   name: string;
+  /** Icon of the race family, shown in the crest diamonds. */
+  crest?: string;
   managed?: boolean;
   choiceRules?: { kind: string; points?: number }[];
   traits?: IRaceTrait[];
@@ -183,6 +185,17 @@ const subraceTraitsOf = (race: IHybridRace, slug: string | undefined) => {
   return sub ? sourcesOf(race, sub.traits, sub.slug) : [];
 };
 
+/** Every trait of a race, evolutions included, with its reference. */
+export const raceSources = (
+  race: Omit<IHybridRace, 'managed' | 'choiceRules'>
+) => [
+  ...sharedOf(race),
+  ...race.subraces.flatMap((s) => sourcesOf(race, s.traits, s.slug)),
+  ...(race.evolutions ?? []).flatMap((e) =>
+    sourcesOf(race, e.traits, evolutionKey(e.slug ?? ''))
+  ),
+];
+
 /** Any trait of a race, evolutions included: what a staff grant may point to. */
 export function findTrait(
   races: Map<string, Omit<IHybridRace, 'managed' | 'choiceRules'>>,
@@ -190,15 +203,8 @@ export function findTrait(
 ): IRaceTrait | undefined {
   const race = races.get(ref.race);
   if (!race) return undefined;
-  const all = [
-    ...sharedOf(race),
-    ...race.subraces.flatMap((s) => sourcesOf(race, s.traits, s.slug)),
-    ...(race.evolutions ?? []).flatMap((e) =>
-      sourcesOf(race, e.traits, evolutionKey(e.slug ?? ''))
-    ),
-  ];
   const key = matrixKey(ref);
-  return all.find((s) => matrixKey(s.ref) === key)?.trait;
+  return raceSources(race).find((s) => matrixKey(s.ref) === key)?.trait;
 }
 
 /** A shared trait that only some sub-races have. */

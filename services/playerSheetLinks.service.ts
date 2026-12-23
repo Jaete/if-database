@@ -23,6 +23,8 @@ import {
 import { uniqueClassConflict } from './class.service';
 import {
   buildLineage,
+  publicAbility,
+  publicLineage,
   raceAbility,
   sanitizeRaceChoice,
   type IAbilityContext,
@@ -184,6 +186,9 @@ function abilityContextOf(
 /**
  * As habilidades raciais e a placa de linhagem de uma ficha ligada a uma raça.
  * Sem `raceId` (ou com raça que sumiu do códice), a ficha segue como texto.
+ *
+ * This feeds the public sheet read: what only the owner and the staff see is
+ * cut here and served by `getSheetHeritage`.
  */
 export async function resolveRaceLink(player: {
   _id?: unknown;
@@ -225,8 +230,10 @@ export async function resolveRaceLink(player: {
   );
   const context = abilityContextOf(player, lineage);
   return {
-    abilities: traits.map((trait) => raceAbility(trait, context)),
-    lineage,
+    abilities: traits.map((trait) =>
+      publicAbility(raceAbility(trait, context))
+    ),
+    lineage: publicLineage(lineage),
     book,
   };
 }
@@ -866,7 +873,7 @@ export async function prepareSheetLinksWrite(
         id: stored?._id ? String(stored._id) : undefined,
         slug: stored?.slug,
       });
-      if (conflict) throw new PlayerSheetError(conflict);
+      if (conflict) throw new UniqueConflictError(conflict);
 
       const sameRace = String(stored?.raceId ?? '') === id;
       const rawChoice =
@@ -912,6 +919,10 @@ export async function prepareSheetLinksWrite(
           book.bySlug
         );
         if (moved) choice = sanitize(moved);
+      }
+      // Two origins at most, for the staff too: a third one has no rule at all.
+      if (mixed && !unchanged && (choice.parents?.length ?? 0) > 2) {
+        throw new PlayerSheetError('São no máximo duas origens.');
       }
       // The player's purchases must follow the rules; the staff is free.
       if (

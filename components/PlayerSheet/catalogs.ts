@@ -1,4 +1,6 @@
 import type { IRaceCatalogEntry } from '@/db/races/race.d';
+import type { ISpeedSpec } from '@/lib/raceRules';
+import type { IHybridRows } from './CreationView/HybridBuilder/adapter';
 import type { ITalentOption } from '@/services/talentCatalog';
 import type { ICatalog } from '@/lib/itemCatalog';
 
@@ -86,3 +88,53 @@ export interface IPickedSpell {
  * cache de módulo pelo mesmo motivo dos catálogos acima.
  */
 export const pickedSpells = new Map<string, IPickedSpell>();
+
+/** Matrix rows as the staff of a sheet reads them, with the speed it set. */
+export interface ISheetRows extends IHybridRows {
+  staffSpeed?: ISpeedSpec;
+}
+
+const sheetRows = new Map<string, Promise<ISheetRows>>();
+
+/** Staff only, uncached: the creation draft changes under the same version. */
+export const fetchHeritageRows = async (
+  id: string,
+  origins: string[],
+  granted: string[] = []
+): Promise<ISheetRows> => {
+  const list = (slugs: string[]) => slugs.map(encodeURIComponent).join(',');
+  const res = await fetch(
+    `/api/embed/players/${id}/heritage?origins=${list(origins)}&granted=${list(granted)}`,
+    { signal: AbortSignal.timeout(60000) }
+  );
+  if (!res.ok) throw new Error();
+  const { heritage } = await res.json();
+  if (!heritage?.rows) throw new Error();
+  return {
+    rows: heritage.rows,
+    classified: heritage.classified ?? [],
+    staffSpeed: heritage.staffSpeed ?? undefined,
+  };
+};
+
+/**
+ * Staff only. Cached per version of the sheet, so what the review already read
+ * is there for the draft preview at once.
+ */
+export const loadHeritageRows = (
+  id: string,
+  version: string,
+  origins: string[],
+  granted: string[] = []
+): Promise<ISheetRows> => {
+  const key = `${id}:${version}:${origins.join(',')}:${granted.join(',')}`;
+  let promise = sheetRows.get(key);
+  if (!promise) {
+    promise = fetchHeritageRows(id, origins, granted).catch((error) => {
+      sheetRows.delete(key);
+      throw error;
+    });
+    sheetRows.set(key, promise);
+  }
+  return promise;
+};

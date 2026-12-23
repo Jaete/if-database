@@ -46,7 +46,7 @@ const ChoiceRules = ({ rules, actions, choice, raceSlug }: IProps) => {
   // Os seletores só existem depois de "Usar Mestiço": antes disso, a página é
   // só a leitura das regras.
   const chosen = !!choice && !!race && choice.draft?.slug === raceSlug;
-  // Point-based Mestiço in the creation: put together outside, read-only here.
+  // Point-based Mestiço: put together outside, read-only here.
   const builtOutside =
     chosen && !!choice?.builder && hybridPointsOf(race!) !== null;
   const active = chosen && !builtOutside;
@@ -71,7 +71,7 @@ const ChoiceRules = ({ rules, actions, choice, raceSlug }: IProps) => {
       </p>
       {builtOutside && (
         <p className={handles.raceRulesLead} role="note">
-          A mistura é montada no passo Raça da criação. Aqui é só leitura.
+          {choice?.builder}
         </p>
       )}
       <ol className={handles.raceRules}>

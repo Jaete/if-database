@@ -188,6 +188,11 @@ export interface IRaceData extends IRaceProfile {
    */
   images: IRaceImage[];
   /**
+   * Ícone do brasão: um recorte próprio para caber no losango, separado da
+   * capa. Um por família de raça; ausente = a inicial.
+   */
+  crest?: string;
+  /**
    * Habilidades da raça base que a própria raça diz NÃO passarem às
    * sub-raças — "Habilidades da raça base das Fadas (não se mistura com as
    * sub-raças)". Valem para quem é da raça sem escolher sub-raça.
@@ -255,6 +260,7 @@ export type IRaceCatalogEntry = Pick<
   | 'slug'
   | 'unique'
   | 'images'
+  | 'crest'
   | 'abilityScoreIncrease'
   | 'abilityBonusOverride'
   | 'creationGrants'

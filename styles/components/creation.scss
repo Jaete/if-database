@@ -43,8 +43,15 @@
   grid-template-columns: auto minmax(0, 1fr);
 }
 
-.crPlate:not(:has(.crPlateArt[style])) {
+.crPlate:not(:has(.crPlateArt[style], .crPlateCrest)) {
   grid-template-columns: minmax(0, 1fr);
+}
+
+// Mestiço: os losangos das origens no lugar da arte.
+.crPlateCrest .raceCrest {
+  display: block;
+  width: 10rem;
+  height: 6rem;
 }
 
 .crPlateBody {
@@ -586,6 +593,10 @@
   &[data-kind='required'] {
     border: 1px solid $color-accent-line;
     background: $accent-overlay;
+  }
+  &[data-kind='review'] {
+    border: 1px solid $info-border;
+    background: $info-bg;
   }
   &[data-kind='recommended'] {
     border: 1px dashed $color-border-strong;

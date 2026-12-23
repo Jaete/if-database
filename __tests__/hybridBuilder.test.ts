@@ -16,6 +16,12 @@ import {
   type IBuilderBook,
 } from '../lib/hybrid/builder';
 import { builderRaces, toClientRow } from '../lib/hybrid/client';
+import {
+  keptGrantAbilities,
+  restoreGrants,
+  withoutGrantAbilities,
+} from '../lib/hybrid/grantDraft';
+import { stripClassAbilities } from '../services/classFeatures.service';
 import type { IHybridRace } from '../lib/hybrid/rules';
 import { hybridSpeedIssue, realignGrantPicks } from '../lib/hybrid/sheet';
 import { checkGrantPicks, emptyGrantPicks } from '../lib/creation';
@@ -306,6 +312,66 @@ test('the staff is offered what a rule or the budget refuses', () => {
   const offer = result.offers.find((o) => o.ref.name === 'Fecho')!;
   assert.equal(describeOffer(full, result, offer, book, true).grant, true);
   assert.equal(describeOffer(full, result, offer, book).grant, undefined);
+});
+
+// Leaving the mix and coming back: invented grants.
+const kept = { name: 'Dom Inventado', description: 'Texto.' };
+const withOption = { name: 'Sopro Inventado', option: 'gelo' };
+const derived = [
+  { name: kept.name, source: 'race' as const, staffGranted: true },
+  { name: withOption.name, source: 'race' as const, option: 'gelo' },
+];
+const manual = { _id: '1', name: 'Manual', description: 'Zz' };
+
+test('a kept grant is written although the read already lists it', () => {
+  const abilities = [manual, ...derived];
+  const added = keptGrantAbilities(abilities, [kept, withOption]);
+  assert.deepEqual(
+    added.map((a) => a.name),
+    ['Dom Inventado', 'Sopro Inventado (gelo)']
+  );
+  // The server drops the derived entries and keeps the added ones.
+  assert.deepEqual(stripClassAbilities([...abilities, ...added]), [
+    manual,
+    ...added,
+  ]);
+  // A second apply adds nothing.
+  assert.deepEqual(
+    keptGrantAbilities([...abilities, ...added], [kept, withOption]),
+    []
+  );
+});
+
+test('back to the mix: the saved grants return to the draft', () => {
+  const ref = { race: 'gama', name: kept.name };
+  const option = { ref, option: 'x' };
+  const saved = {
+    parents: ['alfa', 'beta'],
+    staffTraits: [ref],
+    traitOptions: [option],
+  };
+  const seed = restoreGrants({ parents: ['delta'] }, saved);
+  assert.deepEqual(seed, {
+    parents: ['delta'],
+    staffTraits: [ref],
+    traitOptions: [option],
+  });
+  assert.deepEqual(restoreGrants({ parents: ['delta'] }, {}), {
+    parents: ['delta'],
+  });
+});
+
+test('back to the mix: only the abilities the switch added leave', () => {
+  const stored = { _id: '2', ...kept };
+  const typed = { name: kept.name, description: 'Outro texto.' };
+  const added = keptGrantAbilities([manual], [kept, withOption]);
+  assert.deepEqual(
+    withoutGrantAbilities(
+      [manual, stored, typed, ...derived, ...added],
+      [kept, withOption]
+    ),
+    [manual, stored, typed, ...derived]
+  );
 });
 
 console.log(`\n${passed} ok`);

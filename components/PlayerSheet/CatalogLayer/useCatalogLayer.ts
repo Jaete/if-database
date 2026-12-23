@@ -32,11 +32,14 @@ import type { IGrantedTalent } from '@/lib/grantedTalents';
 import type { IClassOption } from '../../ClassGrid/useClassGrid';
 import type { IRaceView } from '../../RaceData/types';
 import { loadRaceCatalog, loadTalentOptions, pickedSpells } from '../catalogs';
+import { useCatalogRequest } from '../CatalogLayerContext';
 import { useEditing } from '../EditingContext';
+import { sameChoice } from '../sameChoice';
 import { useLevelUp } from '../LevelUpContext';
 import { talentProgress } from '../sheetData';
 import { talentSlotsOf } from '@/services/talentSlots';
 import { REFS_PATH } from '../SpellsPanel/useSpellsPanel';
+import { useGrantKeep } from '../useGrantKeep';
 import type { ClassicRequest, ICatalogScreen, ITrayInfo } from './types';
 import { sheetSounds } from '@/lib/sheetSounds';
 
@@ -73,6 +76,7 @@ export const useCatalogLayerState = (
 ) => {
   const { value, read, objects, setField, isDirtyUnder } = useEditing();
   const { access } = useLevelUp();
+  const { open: openRequest } = useCatalogRequest();
   // A classe do rascunho difere da gravada: marcos e círculos vêm DELA, e não
   // da leitura da ficha (que ainda é da classe antiga).
   const classDirty = isDirtyUnder('classId');
@@ -284,9 +288,11 @@ export const useCatalogLayerState = (
         mode: top.mode ?? 'pick',
         staff: access.isStaff,
         builder:
-          request.kind === 'race' &&
-          request.creation &&
-          hasPointMixed(raceCatalog ?? []),
+          request.kind === 'race' && hasPointMixed(raceCatalog ?? [])
+            ? request.creation
+              ? 'A mistura é montada no passo Raça da criação. Aqui é só leitura.'
+              : 'A mistura é montada em "Revisar mestiçagem". Aqui é só leitura.'
+            : undefined,
         onChange: (next) => {
           setRaceDraft(next);
           setRaceTouched(true);
@@ -454,6 +460,15 @@ export const useCatalogLayerState = (
       : undefined;
 
   // ── Bandeja ─────────────────────────────────────────────────────────────
+  const keep = useGrantKeep({
+    current: currentRace,
+    next: draftRace ? bySlug.get(draftRace.slug) : undefined,
+    nextChoice: draftRace?.choice,
+    bySlug,
+    staff: access.isStaff,
+    inCreation: request.kind === 'race' && !!request.creation,
+  });
+
   const tray: ITrayInfo = (() => {
     const base: ITrayInfo = {
       before: '',
@@ -472,13 +487,9 @@ export const useCatalogLayerState = (
       if (!race || !draftRace) return base;
       const same =
         draftRace.slug === currentRaceDraft?.slug &&
-        JSON.stringify(draftRace.choice) ===
-          JSON.stringify(currentRaceDraft?.choice ?? {});
-      // Built in the race step: the codex has nothing to report about it.
-      const built =
-        !!request.creation &&
-        isMixedRace(race) &&
-        hybridPointsOf(race) !== null;
+        sameChoice(draftRace.choice, currentRaceDraft?.choice);
+      // Built outside the codex, which has nothing to report about it.
+      const built = isMixedRace(race) && hybridPointsOf(race) !== null;
       const resolved = built
         ? []
         : resolveRaceTraits(race, draftRace.choice, bySlug);
@@ -523,12 +534,24 @@ export const useCatalogLayerState = (
           ...issues.map((i) => `Falta: ${i.message}`),
           ...(taken ? [`${race.name} é única e já é de ${taken.name}.`] : []),
           ...(blocked && !taken ? [MIXED_PAUSED_MESSAGE] : []),
-          ...(built ? ['A mistura é montada no passo Raça da criação.'] : []),
+          ...(built
+            ? [
+                request.creation
+                  ? 'A mistura é montada no passo Raça da criação.'
+                  : 'As origens e a herança são montadas na tela seguinte.',
+              ]
+            : []),
         ],
         changed: !same,
-        canApply: !same && !blocked,
-        applyLabel:
-          issues.length > 0 ? 'Aplicar (incompleta)' : 'Aplicar à ficha',
+        canApply: !same && !blocked && !keep.waiting,
+        danger: keep.losing,
+        applyLabel: keep.losing
+          ? 'Trocar e perder as concessões'
+          : built && !request.creation
+            ? 'Montar a mistura'
+            : issues.length > 0
+              ? 'Aplicar (incompleta)'
+              : 'Aplicar à ficha',
       };
     }
 
@@ -624,6 +647,7 @@ export const useCatalogLayerState = (
 
   const undo = () => {
     sheetSounds.play('crumple');
+    keep.reset();
     setRaceTouched(false);
     setRaceDraft(undefined);
     setClassDraft(undefined);
@@ -638,6 +662,16 @@ export const useCatalogLayerState = (
     if (kind === 'race' && draftRace) {
       const race = bySlug.get(draftRace.slug);
       if (!race) return;
+      if (
+        !(request.kind === 'race' && request.creation) &&
+        isMixedRace(race) &&
+        hybridPointsOf(race) !== null
+      ) {
+        // The review drafts and applies the race and its mix together.
+        openRequest({ kind: 'race', focus: 'mixed' });
+        return;
+      }
+      keep.apply();
       setField('raceId', race.id);
       setField('raceChoice', draftRace.choice);
     } else if (kind === 'class' && classDraft) {
@@ -712,6 +746,7 @@ export const useCatalogLayerState = (
   };
 
   return {
+    controls: kind === 'race' ? keep.controls : undefined,
     title: TITLE[kind],
     playerName,
     stack,

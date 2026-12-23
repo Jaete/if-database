@@ -164,15 +164,16 @@ async function affectedSheets(
 /**
  * What a replacement writes: the document wins on everything, except for what
  * the document format has no field for, which is kept from the database: the
- * presentation phrase and the choice rules of a mixed race.
+ * presentation phrase, the crest icon and the choice rules of a mixed race.
  */
 export function effectiveRace(
   data: TRaceDocData,
-  stored: Pick<TStored, 'summary' | 'choiceRules'>
+  stored: Pick<TStored, 'summary' | 'choiceRules' | 'crest'>
 ): TRaceDocData {
   return {
     ...data,
     ...(!data.summary && stored.summary ? { summary: stored.summary } : {}),
+    ...(stored.crest ? { crest: stored.crest } : {}),
     ...(!data.choiceRules?.length && stored.choiceRules?.length
       ? { choiceRules: stored.choiceRules }
       : {}),
@@ -255,11 +256,13 @@ const compactImages = <T extends { image?: unknown }>(item: T): T => {
 };
 
 const artIds = (race: {
+  crest?: string;
   images?: { url: string }[];
   subraces?: { image?: { url: string } }[];
   evolutions?: { image?: { url: string } }[];
 }) =>
   uploadedImageIds([
+    race.crest,
     ...(race.images ?? []).map((i) => i.url),
     ...(race.subraces ?? []).map((s) => s.image?.url),
     ...(race.evolutions ?? []).map((e) => e.image?.url),

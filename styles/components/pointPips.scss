@@ -1,0 +1,21 @@
+@use '../../styles/globals' as *;
+
+.sheetPips {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-2;
+  margin: 0 $spacing-2 0 $spacing-1;
+  vertical-align: middle;
+}
+
+.sheetPip {
+  width: 0.5625rem;
+  height: 0.5625rem;
+  transform: rotate(45deg);
+  border: 1px solid $color-accent-line;
+
+  &--on {
+    border-color: $color-accent-fill;
+    background: $color-accent-fill;
+  }
+}

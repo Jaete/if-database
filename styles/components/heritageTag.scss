@@ -1,0 +1,30 @@
+@use '../../styles/globals' as *;
+
+.heritageTag {
+  display: inline-block;
+  padding: 0 $spacing-2;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-sm;
+  white-space: nowrap;
+  letter-spacing: 0;
+  text-transform: none;
+  @include main-xs($color-text-muted, $font-weight-semibold, 1.6);
+
+  &--accent {
+    border-color: $color-accent-line;
+    background: $accent-overlay;
+    color: $color-accent;
+  }
+
+  &--warning {
+    border-color: $warning-border;
+    background: $warning-bg;
+    color: $color-warning;
+  }
+
+  &--review {
+    border-color: $info-border;
+    background: $info-bg;
+    color: $color-info;
+  }
+}

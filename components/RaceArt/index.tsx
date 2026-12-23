@@ -13,6 +13,8 @@ interface IProps {
   image?: IRaceImage;
   /** Nome que dá a inicial do fallback. */
   label: string;
+  /** Ícone da raça: ocupa o lugar da inicial no losango do fallback. */
+  crest?: string;
   /** Texto alternativo; vazio quando a arte é decoração. */
   alt?: string;
   /** Arte emprestada da raça: apagada e com um tom próprio. */
@@ -37,6 +39,7 @@ export const PLATE_FOCUS = '50% 35%';
 const RaceArt = ({
   image,
   label,
+  crest,
   alt = '',
   borrowed,
   hue = 0,
@@ -47,6 +50,8 @@ const RaceArt = ({
   // Guarda a URL que falhou, e não um booleano: trocar a imagem recomeça sem efeito.
   const [failed, setFailed] = useState<string | null>(null);
 
+  const [failedCrest, setFailedCrest] = useState<string | null>(null);
+
   if (!image?.url || failed === image.url) {
     return (
       <span
@@ -55,9 +60,23 @@ const RaceArt = ({
         aria-label={alt || undefined}
       >
         <span className={handles.raceMonoDia}>
-          <b className={handles.raceMonoLetter}>
-            {label.trim().charAt(0).toUpperCase() || '?'}
-          </b>
+          {crest && failedCrest !== crest ? (
+            <span className={handles.raceMonoCrest}>
+              <Image
+                className={handles.raceMonoIcon}
+                src={crest}
+                alt=""
+                fill
+                sizes="10rem"
+                unoptimized
+                onError={() => setFailedCrest(crest)}
+              />
+            </span>
+          ) : (
+            <b className={handles.raceMonoLetter}>
+              {label.trim().charAt(0).toUpperCase() || '?'}
+            </b>
+          )}
         </span>
         {note && <small className={handles.raceMonoNote}>{note}</small>}
       </span>

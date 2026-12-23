@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import {
   BUILDER_PARTS,
@@ -14,34 +15,49 @@ import Spinner from '@/components/Spinner';
 import LevelUpViewHandles from '../../LevelUpView/handles';
 import AttributesPart from './AttributesPart';
 import BloodPart from './BloodPart';
-import Crest from './Crest';
+import RaceCrest from '@/components/RaceCrest';
 import Facts from './Facts';
 import { originName, speedText } from './format';
+import GrantsPart from './GrantsPart';
 import HeritagePart from './HeritagePart';
 import Note from './Note';
 import OriginsPart from './OriginsPart';
 import Pips from './Pips';
 import SummaryPart from './SummaryPart';
 import HybridBuilderHandles from './handles';
-import { useHybridBuilder } from './useHybridBuilder';
+import type { IHybridBuilderAdapter } from './adapter';
+import { useHybridBuilder, type THybridBuilder } from './useHybridBuilder';
 import '@/styles/components/creationHybrid.scss';
 
+/** What the sheet review puts around the same five parts, minus attributes. */
+export interface IBuilderReview {
+  /** Parts changed since the layer opened; they fill the trail's diamonds. */
+  changed: Partial<Record<TBuilderPart, boolean>>;
+  tray: (builder: THybridBuilder) => ReactNode;
+  /** Instead of the parts, while they cannot be shown. */
+  wait: (builder: THybridBuilder) => ReactNode;
+  originsNote?: ReactNode;
+  summaryExtra?: (builder: THybridBuilder) => ReactNode;
+}
+
 interface IProps {
+  adapter: IHybridBuilderAdapter;
   part: TBuilderPart;
   onPart: (part: TBuilderPart) => void;
+  review?: IBuilderReview;
 }
 
 const count = (n: number, one: string, many: string) =>
   n > 0 && `${n} ${n > 1 ? many : one}`;
 
 /**
- * The mixed race put together inside the race step, in five parts, with the
+ * The mixed race put together in place, in five parts, with the
  * sheet so far beside it (a bottom sheet on the phone).
  */
-const HybridBuilder = ({ part, onPart }: IProps) => {
+const HybridBuilder = ({ adapter, part, onPart, review }: IProps) => {
   const lu = useCssHandles(LevelUpViewHandles);
   const handles = useCssHandles(HybridBuilderHandles);
-  const builder = useHybridBuilder(part);
+  const builder = useHybridBuilder(adapter, part);
   const { result, notes, done, slots, say, failed } = builder;
   const [open, setOpen] = useState(false);
   const paneRef = useRef<HTMLDivElement>(null);
@@ -75,6 +91,14 @@ const HybridBuilder = ({ part, onPart }: IProps) => {
   }, [open]);
 
   if (!result || !done) {
+    if (review) {
+      return (
+        <>
+          {review.wait(builder)}
+          {review.tray(builder)}
+        </>
+      );
+    }
     return (
       <div className={`${lu.luContent} ${lu.luContent}--single`}>
         <div className={lu.luPane}>
@@ -115,7 +139,12 @@ const HybridBuilder = ({ part, onPart }: IProps) => {
     const blood = result.origins.some((o) => o.dominant);
     switch (part) {
       case 'origens':
-        return <OriginsPart builder={builder} />;
+        return (
+          <>
+            {review?.originsNote}
+            <OriginsPart builder={builder} />
+          </>
+        );
       case 'sangue':
         return two ? (
           <BloodPart builder={builder} result={result} />
@@ -139,6 +168,8 @@ const HybridBuilder = ({ part, onPart }: IProps) => {
               : need('Escolha as duas raças de origem primeiro.', 'origens')}
           </>
         );
+      case 'concessoes':
+        return <GrantsPart builder={builder} result={result} />;
       case 'atributos':
         return isBloodReady(result) ? (
           <AttributesPart builder={builder} result={result} />
@@ -153,12 +184,22 @@ const HybridBuilder = ({ part, onPart }: IProps) => {
         );
       default:
         return (
-          <SummaryPart builder={builder} result={result} onPart={onPart} />
+          <>
+            <SummaryPart builder={builder} result={result} onPart={onPart} />
+            {review?.summaryExtra?.(builder)}
+          </>
         );
     }
   };
 
   const summary = part === 'resumo';
+  const single = summary || !!review;
+  const parts = BUILDER_PARTS.filter(
+    (p) =>
+      (!review || p.id !== 'atributos') &&
+      (builder.staff || p.id !== 'concessoes')
+  );
+  const filled = review ? review.changed : done;
   const of = (level: string) => notes.filter((n) => n.level === level).length;
   const pending = [
     count(of('block'), 'bloqueio', 'bloqueios'),
@@ -174,9 +215,9 @@ const HybridBuilder = ({ part, onPart }: IProps) => {
   );
   const spent = `${result.spent} de ${result.points}`;
 
-  return (
+  const content = (
     <div
-      className={`${lu.luContent}${summary ? ` ${lu.luContent}--single` : ''} ${handles.crMix}`}
+      className={`${lu.luContent}${single ? ` ${lu.luContent}--single` : ''} ${handles.crMix}`}
     >
       <div
         ref={paneRef}
@@ -184,11 +225,11 @@ const HybridBuilder = ({ part, onPart }: IProps) => {
         className={`${lu.luPane} ${handles.crMixPane}`}
       >
         <ol className={handles.crMixTrail} aria-label="Partes da montagem">
-          {BUILDER_PARTS.map((p) => (
+          {parts.map((p) => (
             <li
               key={p.id}
               className={`${handles.crMixTrailStep}${
-                done[p.id]
+                filled[p.id]
                   ? ` ${applyModifiers(handles.crMixTrailStep, 'past')}`
                   : ''
               }`}
@@ -200,6 +241,9 @@ const HybridBuilder = ({ part, onPart }: IProps) => {
               >
                 <i className={handles.crMixTrailMark} aria-hidden="true" />
                 {p.label}
+                {review?.changed[p.id] && (
+                  <span className={handles.crMixHidden}> mudou</span>
+                )}
               </button>
             </li>
           ))}
@@ -209,7 +253,7 @@ const HybridBuilder = ({ part, onPart }: IProps) => {
         </p>
         {renderPart()}
       </div>
-      {!summary && (
+      {!single && (
         <>
           {open && (
             <button
@@ -235,7 +279,12 @@ const HybridBuilder = ({ part, onPart }: IProps) => {
             </button>
             <h3 className={handles.crMixSideTitle}>Seu Mestiço até aqui</h3>
             <div className={handles.crMixCrestNames}>
-              <Crest origins={result.origins} slots={slots} />
+              <RaceCrest
+                marks={slots.map((slug) => {
+                  const o = result.origins.find((x) => x.race.slug === slug);
+                  return o && { ...o.race, dominant: o.dominant };
+                })}
+              />
               <p>
                 {result.origins.map((o) => (
                   <span key={o.race.slug}>
@@ -277,6 +326,15 @@ const HybridBuilder = ({ part, onPart }: IProps) => {
         </>
       )}
     </div>
+  );
+
+  return review ? (
+    <>
+      {content}
+      {review.tray(builder)}
+    </>
+  ) : (
+    content
   );
 };
 

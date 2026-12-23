@@ -1,0 +1,71 @@
+@use '../../styles/globals' as *;
+
+// Staff grants on a race switch (components/PlayerSheet/GrantKeep).
+
+.sheetKeep {
+  display: grid;
+  gap: $spacing-2;
+
+  fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+}
+
+.sheetKeepLegend {
+  padding: 0;
+  margin-bottom: $spacing-1;
+  @include main-xs($color-text-muted, $font-weight-semibold);
+}
+
+.sheetKeepList {
+  display: grid;
+  gap: $spacing-1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $spacing-2;
+    min-height: $spacing-9;
+    cursor: pointer;
+    @include main-sm($color-text, $font-weight-regular, 1.4);
+  }
+
+  input {
+    @include focus-ring;
+  }
+
+  small {
+    display: block;
+    @include main-xs($color-text-muted, $font-weight-regular);
+  }
+}
+
+.sheetKeepNote {
+  margin: 0;
+  @include main-xs($color-text-muted, $font-weight-regular);
+}
+
+.sheetKeepWarn {
+  margin: 0;
+  padding: $spacing-2 $spacing-3;
+  border: 1px solid $warning-border;
+  border-radius: $radius-md;
+  background: $warning-bg;
+  @include main-sm($color-text, $font-weight-regular);
+
+  button {
+    padding: 0;
+    border: 0;
+    background: none;
+    text-decoration: underline;
+    cursor: pointer;
+    @include main-sm($color-accent, $font-weight-semibold);
+    @include focus-ring;
+  }
+}

@@ -79,6 +79,7 @@ const RaceCard = ({ race, canEdit, basePath, onFocusRace, choice }: IProps) => {
         <RaceArt
           image={cover}
           label={race.name}
+          crest={race.crest}
           alt={cover ? `Arte de ${race.name}` : undefined}
           plate={race.managed}
           note={canEdit ? 'Sem arte · adicione no editor' : 'Sem arte'}

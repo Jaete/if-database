@@ -2,6 +2,7 @@ import { cache } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { connectDB } from '@/lib/db';
+import { getStaffTraitCategories } from '@/services/hybridCategory.service';
 import { getRaceBySlug } from '@/services/race.service';
 import RaceData from '@/components/RaceData';
 import EmbedCloseBridge from '@/components/EmbedCloseBridge';
@@ -38,6 +39,7 @@ export default async function EmbedRacePage({
   const race = await loadRace(slug);
   if (!race) notFound();
 
+  const categories = await getStaffTraitCategories(race.slug);
   const serialized = JSON.parse(JSON.stringify(race));
   return (
     <main>
@@ -45,6 +47,7 @@ export default async function EmbedRacePage({
       <EmbedCloseBridge forumOrigin={process.env.FORUM_ORIGIN ?? ''} />
       <RaceData
         race={serialized}
+        categories={categories}
         initialSub={typeof sub === 'string' ? sub : undefined}
         basePath="/embed/races"
         readOnly

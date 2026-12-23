@@ -177,6 +177,7 @@ const RaceSchema = new Schema<IRace>(
     unique: { type: Boolean, default: false },
     summary: String,
     images: { type: [ImageSchema], default: [] },
+    crest: { type: String, validate: IMAGE_URL },
     ...profileFields,
     baseOnlyTraits: { type: [TraitSchema], default: undefined },
     subraces: { type: [SubraceSchema], default: [] },

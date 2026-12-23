@@ -26,12 +26,10 @@ $art-rest: saturate(0.92) brightness(0.92);
 .sheetLineageArt {
   position: relative;
   display: flex;
-  gap: $spacing-1 * 0.25;
   align-self: start;
   aspect-ratio: 3 / 4;
   border-radius: $radius-md;
   overflow: hidden;
-  background: with-alpha($color-accent-line, 0.6);
   box-shadow: inset 0 0 0 1px $color-border-strong;
 
   // A arte em repouso é a mesma dos cards de raça: acende ao passar o mouse.
@@ -59,14 +57,35 @@ $art-rest: saturate(0.92) brightness(0.92);
   }
 }
 
-// Mestiço: a arte se divide entre as origens, com a dominante mais larga.
 .sheetLineageArtPane {
   position: relative;
   flex: 1;
   overflow: hidden;
+}
 
-  &--dominant {
-    flex: 1.7;
+// Mestiço: os losangos das origens no lugar da arte, numa coluna maior.
+.sheetLineage--mixed {
+  grid-template-columns: 11rem minmax(0, 1fr);
+
+  @include panel-narrow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.sheetLineageCrest {
+  align-self: start;
+
+  .raceCrest {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 5 / 3;
+  }
+
+  @include panel-narrow {
+    justify-self: center;
+    width: 12rem;
+    max-width: 100%;
   }
 }
 
@@ -225,7 +244,130 @@ $art-rest: saturate(0.92) brightness(0.92);
   @include main-xs($color-text-muted, $font-weight-regular);
 }
 
+.sheetStaffSpeed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-2 $spacing-3;
+  @include main-xs($color-text-muted, $font-weight-regular);
+}
+
 // Status: a placa abre a tela, antes dos atributos.
 .sheetStatusLineage:empty {
   display: none;
+}
+
+// ── Mestiço por pontos ──────────────────────────────────────
+
+.sheetMixOrigins {
+  display: grid;
+  gap: $spacing-1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sheetMixOrigin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-1 $spacing-2;
+  @include main-sm($color-text, $font-weight-regular);
+
+  a {
+    color: $color-text;
+    text-decoration-color: with-alpha($color-accent-line, 0.5);
+    text-underline-offset: $spacing-1 * 0.5;
+    @include focus-ring();
+
+    &:hover {
+      color: $color-accent;
+    }
+  }
+}
+
+.sheetMixDiamond,
+.sheetMixSwatch {
+  flex: none;
+  width: 0.5625rem;
+  height: 0.5625rem;
+  margin: 0 $spacing-1;
+  transform: rotate(45deg);
+  border: 1px solid $color-accent-line;
+}
+
+.sheetMixDiamond--on {
+  border-color: $color-accent-fill;
+  background: $color-accent-fill;
+}
+
+.sheetMixElement {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-1;
+  @include main-xs($color-text-muted, $font-weight-regular);
+}
+
+.sheetMixModes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 $spacing-3;
+
+  span {
+    white-space: nowrap;
+  }
+}
+
+.sheetMixFactNote {
+  display: block;
+  @include main-xs($color-text-muted, $font-weight-regular);
+}
+
+.sheetMixIssues {
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  background: $color-bg;
+}
+
+.sheetMixIssuesToggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-2;
+  width: 100%;
+  min-height: 2.5rem;
+  padding: $spacing-1 $spacing-3;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  @include focus-ring();
+}
+
+.sheetMixIssuesAction {
+  margin-left: auto;
+  text-decoration: underline;
+  @include main-xs($color-accent, $font-weight-semibold);
+}
+
+.sheetMixIssueList {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid $color-border;
+}
+
+.sheetMixIssue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: $spacing-1 $spacing-2;
+  margin: 0;
+  padding: $spacing-2 $spacing-3;
+  @include main-xs($color-text, $font-weight-regular);
+
+  span:last-child {
+    flex: 1 1 11rem;
+  }
 }

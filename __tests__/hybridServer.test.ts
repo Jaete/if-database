@@ -8,8 +8,15 @@ import type { IRaceCatalogEntry } from '../db/races/race.d';
 import type { IHybridRow } from '../db/hybridMatrix/hybridRow.d';
 import { creationIssues, emptyGrantPicks } from '../lib/creation';
 import { evaluateHybrid } from '../lib/hybrid/rules';
+import { heritageView } from '../lib/hybrid/heritage';
 import { findAffected } from '../lib/raceDoc/diff';
-import { buildLineage, sanitizeRaceChoice } from '../services/raceLineage';
+import {
+  buildLineage,
+  publicAbility,
+  publicLineage,
+  raceAbility,
+  sanitizeRaceChoice,
+} from '../services/raceLineage';
 import { hybridResolvedTraits } from '../services/raceTraits.service';
 
 let passed = 0;
@@ -239,6 +246,79 @@ test('the importer sees staff grants and the origin sub-race', () => {
     ]
   );
   assert.deepEqual(kept, []);
+});
+
+// `Escuta` needs a trait the character does not have: it does nothing.
+const inertRows = rows.map((row): IHybridRow =>
+  row.trait === 'A'
+    ? { ...row, requires: [{ race: 'alfa', name: 'Nada' }] }
+    : row
+);
+const inertChoice = { ...input, hybridTraits: [beta('A')] };
+const inert = evaluateHybrid({
+  choice: inertChoice,
+  races: bySlug,
+  rows: inertRows,
+  points: 2,
+});
+
+test('the public read drops warnings, blocks, points and unmet rules', () => {
+  const traits = hybridResolvedTraits(inert, bySlug);
+  const full = buildLineage(mixed(true), inertChoice, bySlug, traits, {
+    result: inert,
+    rows: inertRows,
+  });
+  assert.ok(full.warnings?.length);
+  assert.equal(full.pointBased, true);
+  assert.equal(full.incomplete, false);
+  assert.deepEqual(full.speedModes, {});
+
+  const seen = publicLineage(full);
+  assert.equal(seen.warnings, undefined);
+  assert.equal(seen.hybridPicked, undefined);
+  assert.equal(seen.hybridCount, undefined);
+  assert.deepEqual(seen.issues, []);
+  assert.equal(seen.incomplete, false);
+
+  const abilities = traits.map((t) => raceAbility(t));
+  const mine = abilities.find((a) => a.name === 'A')!;
+  assert.equal(mine.noEffect, true);
+  assert.equal(publicAbility(mine).noEffect, undefined);
+  assert.equal(abilities.find((a) => a.name === 'Dom')?.staffGranted, true);
+
+  const open = publicLineage(
+    buildLineage(mixed(true), { parents: ['alfa'] }, bySlug, [], {
+      result: evaluateHybrid({
+        choice: { parents: ['alfa'] },
+        races: bySlug,
+        rows,
+        points: 2,
+      }),
+      rows,
+    })
+  );
+  assert.equal(open.incomplete, true);
+  assert.deepEqual(open.issues, []);
+  assert.equal(open.issueStep, undefined);
+});
+
+test('heritage view: matrix rows and staff speed only for the staff', () => {
+  const owner = heritageView(inert, inertRows, { walk: 5 }, null);
+  assert.equal(owner.points, 2);
+  assert.equal(owner.spent, 1);
+  assert.ok(owner.issues.length > 0);
+  assert.equal(owner.traits.find((t) => t.ref.name === 'A')?.effective, false);
+  assert.ok(!('rows' in owner));
+  assert.ok(!('classified' in owner));
+  assert.ok(!('staffSpeed' in owner));
+
+  const staff = heritageView(inert, inertRows, undefined, {
+    rows: inertRows,
+    classified: ['alfa'],
+  });
+  assert.equal(staff.rows?.length, inertRows.length);
+  assert.ok(staff.rows?.every((row) => !('id' in row)));
+  assert.equal(staff.staffSpeed, null);
 });
 
 console.log(`\n${passed} ok`);

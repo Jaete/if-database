@@ -79,7 +79,11 @@ const MixedChoice = ({ kind, race, choice, description, count }: IProps) => {
                   }`}
                 >
                   <span className={handles.raceMixTileArt}>
-                    <RaceArt image={entry.images[0]} label={entry.name} />
+                    <RaceArt
+                      image={entry.images[0]}
+                      label={entry.name}
+                      crest={entry.crest}
+                    />
                   </span>
                   <span className={handles.raceMixTileBody}>
                     <span className={handles.raceMixTileName}>

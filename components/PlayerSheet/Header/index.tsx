@@ -121,7 +121,11 @@ const Header = ({ player, onOpenScreen }: IProps) => {
                 value={lineage.label}
                 previous={player.lineage?.label ?? player.race}
                 pending={isDirtyUnder('raceId') || isDirtyUnder('raceChoice')}
-                warn={lineage.issues.length > 0 ? 'incompleta' : undefined}
+                warn={
+                  lineage.incomplete || lineage.issues.length > 0
+                    ? 'incompleta'
+                    : undefined
+                }
                 onOpen={() =>
                   catalog.open({
                     kind: 'race',

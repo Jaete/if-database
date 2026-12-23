@@ -105,6 +105,7 @@ const Lineage = ({ race, selectedSlug, onSelect, actions }: IProps) => {
                             <RaceArt
                               image={s.image ?? race.images[0]}
                               label={s.name}
+                              crest={race.crest}
                               borrowed={!s.image && Boolean(race.images[0])}
                               hue={borrowHue(index)}
                               plate={managed && Boolean(s.image)}

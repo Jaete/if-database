@@ -123,7 +123,11 @@ const EditorHost = ({
           onClose={close}
           onSave={(patch) => {
             onImagesSaved();
-            return data.save(patch, 'Identidade e arte salvas.');
+            return data.save(
+              patch,
+              'Identidade e arte salvas.',
+              race.crest && !patch.crest ? ['crest'] : []
+            );
           }}
         />
       );

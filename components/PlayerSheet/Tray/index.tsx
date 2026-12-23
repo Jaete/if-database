@@ -131,7 +131,12 @@ const Tray = ({
                   onConfirmRemoval,
                   'danger'
                 )
-              : button(tray.applyLabel, onApply, 'primary', !tray.canApply)}
+              : button(
+                  tray.applyLabel,
+                  onApply,
+                  tray.danger ? 'danger' : 'primary',
+                  !tray.canApply
+                )}
           </>
         )}
       </div>

@@ -77,6 +77,7 @@ const Hero = ({ race, imageIndex, onPickImage, actions }: IProps) => {
           key={current?.url ?? 'none'}
           image={current}
           label={race.name}
+          crest={race.crest}
           alt={current ? `Arte de ${race.name}` : undefined}
           plate={managed}
         />
@@ -264,7 +265,7 @@ const Hero = ({ race, imageIndex, onPickImage, actions }: IProps) => {
                   aria-label={`Ver arte ${k + 1} de ${images.length}`}
                   onClick={() => onPickImage(k)}
                 >
-                  <RaceArt image={image} label={race.name} />
+                  <RaceArt image={image} label={race.name} crest={race.crest} />
                 </button>
               ))}
             </div>

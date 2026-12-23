@@ -6,6 +6,7 @@ const HybridBuilderHandles = [
   'crMixTrailStep',
   'crMixTrailMark',
   'crMixSay',
+  'crMixHidden',
   'crMixNeed',
   'crMixPair',
   'crMixLeaf',
@@ -58,9 +59,6 @@ const HybridBuilderHandles = [
   'crMixSide',
   'crMixSideClose',
   'crMixSideTitle',
-  'crMixCrest',
-  'crMixCrestShape',
-  'crMixCrestLetter',
   'crMixCrestNames',
   'crMixSpent',
   'crMixList',
@@ -76,6 +74,12 @@ const HybridBuilderHandles = [
   'crMixHeld',
   'crMixIssues',
   'crMixIssue',
+  'crMixGrant',
+  'crMixGrantName',
+  'crMixGrantActs',
+  'crMixFind',
+  'crMixFound',
+  'crMixSpeed',
 ] as const;
 
 export default HybridBuilderHandles;

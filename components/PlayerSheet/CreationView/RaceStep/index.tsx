@@ -9,12 +9,13 @@ import { isMixed } from '@/lib/raceRules';
 import type { AttributeKey } from '@/lib/stats';
 import { useCatalogRequest } from '../../CatalogLayerContext';
 import LevelUpButton from '@/components/LevelUpButton';
+import RaceCrest from '@/components/RaceCrest';
 import LevelUpDetail from '../../LevelUpDetail';
 import LevelUpPill from '../../LevelUpPill';
 import LevelUpViewHandles from '../../LevelUpView/handles';
-import HybridBuilder from '../HybridBuilder';
 import CreationViewHandles from '../handles';
 import { useStep } from '../useStep';
+import CreationBuilder from './CreationBuilder';
 
 const KEYS: AttributeKey[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 
@@ -45,7 +46,7 @@ const RaceStep = ({ part, onPart }: IProps) => {
     isMixed(d.race) &&
     hybridPointsOf(d.race) !== null
   ) {
-    return <HybridBuilder part={part} onPart={onPart} />;
+    return <CreationBuilder part={part} onPart={onPart} />;
   }
 
   const bonusChips = [
@@ -77,18 +78,24 @@ const RaceStep = ({ part, onPart }: IProps) => {
           </p>
         </div>
         <div className={handles.crPlate}>
-          <div
-            className={handles.crPlateArt}
-            style={
-              lineage?.image
-                ? {
-                    backgroundImage: `url(${lineage.image.url})`,
-                    backgroundPosition: lineage.image.focus,
-                  }
-                : undefined
-            }
-            aria-hidden="true"
-          />
+          {lineage?.mixed ? (
+            <div className={handles.crPlateCrest}>
+              <RaceCrest marks={lineage.parents} />
+            </div>
+          ) : (
+            <div
+              className={handles.crPlateArt}
+              style={
+                lineage?.image
+                  ? {
+                      backgroundImage: `url(${lineage.image.url})`,
+                      backgroundPosition: lineage.image.focus,
+                    }
+                  : undefined
+              }
+              aria-hidden="true"
+            />
+          )}
           <div className={handles.crPlateBody}>
             <span className={handles.crPlateName}>
               {d.race

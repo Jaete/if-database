@@ -79,6 +79,10 @@ export interface IResolvedRaceTrait extends IRaceTrait {
   chosen?: IRaceTrait;
   /** Granted by the staff, outside the rules (point-based heritage only). */
   staffGranted?: boolean;
+  /** Point-based heritage only: a requirement is missing. */
+  noEffect?: boolean;
+  /** Point-based heritage only: its number waits for the staff (anatomy). */
+  pendingAnatomy?: boolean;
 }
 
 /**
@@ -495,6 +499,8 @@ export function hybridResolvedTraits(
               held.via === 'strongBlood' ? 'dominantBlood' : 'hybridHeritage',
           }),
       ...(chosen ? { chosen } : {}),
+      ...(held.effective ? {} : { noEffect: true }),
+      ...(held.pendingAnatomy ? { pendingAnatomy: true } : {}),
     };
   });
 }

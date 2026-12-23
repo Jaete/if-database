@@ -2,7 +2,6 @@
 
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { sheetSounds } from '@/lib/sheetSounds';
-import { useCatalogRequest } from '../../../CatalogLayerContext';
 import LevelUpViewHandles from '../../../LevelUpView/handles';
 import OriginLeaf from '../OriginLeaf';
 import HybridBuilderHandles from '../handles';
@@ -11,7 +10,6 @@ import type { THybridBuilder } from '../useHybridBuilder';
 const OriginsPart = ({ builder }: { builder: THybridBuilder }) => {
   const lu = useCssHandles(LevelUpViewHandles);
   const handles = useCssHandles(HybridBuilderHandles);
-  const catalog = useCatalogRequest();
 
   return (
     <>
@@ -32,7 +30,7 @@ const OriginsPart = ({ builder }: { builder: THybridBuilder }) => {
         disabled={!builder.canEdit}
         onClick={() => {
           sheetSounds.play('paperSlide');
-          catalog.open({ kind: 'race', creation: true });
+          builder.openCodex();
         }}
       >
         Não quero um Mestiço: trocar de raça no códice

@@ -1,0 +1,33 @@
+@use '../../styles/globals' as *;
+
+// Staff-only line above the racial abilities.
+
+.raceCategoryKey {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-2 $spacing-4;
+  margin: 0 0 $spacing-4;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+
+  b {
+    color: $color-text;
+    font-weight: $font-weight-semibold;
+  }
+}
+
+.raceCategoryRetry {
+  min-height: $spacing-11;
+  padding: $spacing-2 $spacing-4;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-md;
+  background: $surface-raised;
+  cursor: pointer;
+  @include main-sm($color-text, $font-weight-semibold, 1);
+  @include focus-ring;
+
+  &:hover {
+    border-color: $color-accent-line;
+    color: $color-accent;
+  }
+}

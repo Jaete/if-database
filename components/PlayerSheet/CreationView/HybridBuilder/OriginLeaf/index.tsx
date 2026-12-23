@@ -8,7 +8,6 @@ import { lineageKey } from '../../../../RaceData/LineageTable';
 import RaceArt from '../../../../RaceArt';
 import LevelUpButton from '@/components/LevelUpButton';
 import Spinner from '@/components/Spinner';
-import { useCatalogRequest } from '../../../CatalogLayerContext';
 import { fixedAttributes } from '../format';
 import { Tag } from '../Note';
 import HybridBuilderHandles from '../handles';
@@ -24,7 +23,6 @@ const ORDINAL = ['Primeira', 'Segunda'] as const;
 /** One of the two origins: race, sub-race and, for some, the lineage. */
 const OriginLeaf = ({ builder, index }: IProps) => {
   const handles = useCssHandles(HybridBuilderHandles);
-  const catalog = useCatalogRequest();
   const [swapRace, setSwapRace] = useState(false);
   const [swapSub, setSwapSub] = useState(false);
   const { races, slots, choice, canEdit, classified } = builder;
@@ -51,6 +49,7 @@ const OriginLeaf = ({ builder, index }: IProps) => {
         <RaceArt
           image={sub?.image ?? race?.images[0]}
           label={race?.name ?? '?'}
+          crest={race?.crest}
           plate={race?.managed}
         />
       </div>
@@ -67,11 +66,7 @@ const OriginLeaf = ({ builder, index }: IProps) => {
                 className={handles.crMixLink}
                 onClick={() => {
                   sheetSounds.play('paperSlide');
-                  catalog.open({
-                    kind: 'race',
-                    creation: true,
-                    read: { slug: race.slug, name: race.name },
-                  });
+                  builder.openCodex({ slug: race.slug, name: race.name });
                 }}
               >
                 Ler no códice
@@ -139,6 +134,7 @@ const OriginLeaf = ({ builder, index }: IProps) => {
                     <RaceArt
                       image={r.images[0]}
                       label={r.name}
+                      crest={r.crest}
                       plate={r.managed}
                     />
                   </span>

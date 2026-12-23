@@ -166,6 +166,7 @@ function imageIds(doc?: TDoc | null) {
   const subs = (doc.subraces as TDoc[] | undefined) ?? [];
   const evos = (doc.evolutions as TDoc[] | undefined) ?? [];
   const urls = [
+    doc.crest as string | undefined,
     ...((doc.images as { url?: string }[] | undefined) ?? []).map((i) => i.url),
     ...[...subs, ...evos].map(
       (s) => (s.image as { url?: string } | undefined)?.url
@@ -440,7 +441,7 @@ async function main() {
     // ── Gravação
     const before = existing
       ? await RaceModel.findOne({ slug: data.slug })
-          .select('_id createdAt summary images subraces evolutions')
+          .select('_id createdAt summary images crest subraces evolutions')
           .lean<TDoc>()
       : null;
     const summary = existing?.summary;
@@ -449,6 +450,7 @@ async function main() {
       {
         ...doc,
         ...(summary ? { summary } : {}),
+        ...(before?.crest ? { crest: before.crest } : {}),
         importedAt: new Date(),
         ...(before ? { createdAt: before.createdAt } : {}),
       },

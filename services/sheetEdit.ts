@@ -9,6 +9,7 @@ import {
   checkStaffPicks,
   writeStaffPicks,
 } from './pendingPicks.service';
+import { planStaffSpeed } from './sheetSpeed.service';
 import { attributeKeyOf, modifierOf, spellSaveDC } from '../lib/stats';
 
 /**
@@ -124,9 +125,15 @@ export async function staffEditSheet(
     ...('grantPicks' in fields ? { grantPicks: fields.grantPicks } : {}),
     ...('featurePicks' in fields ? { featurePicks: fields.featurePicks } : {}),
   };
+  // `staffSpeed` lives in `creation`, so it is not a writable field either.
+  const hasSpeed = 'staffSpeed' in fields;
   normalizeStats(data);
   normalizeSkills(data);
-  if (Object.keys(data).length === 0 && Object.keys(picksIn).length === 0) {
+  if (
+    Object.keys(data).length === 0 &&
+    Object.keys(picksIn).length === 0 &&
+    !hasSpeed
+  ) {
     throw new SheetEditError('Nada para salvar', 400);
   }
   const current = await getPlayerById(id);
@@ -170,10 +177,17 @@ export async function staffEditSheet(
   // cliente que mandou uma escolha inválida.
   const before = await rawSheet(id);
   let updated;
+  let speed: Awaited<ReturnType<typeof planStaffSpeed>> = null;
   try {
+    if (hasSpeed && before) {
+      speed = await planStaffSpeed(before, data, fields.staffSpeed);
+    }
     updated =
-      Object.keys(data).length > 0
-        ? await updatePlayerById(id, data, { isStaff: true })
+      Object.keys(data).length > 0 || speed
+        ? await updatePlayerById(id, data, {
+            isStaff: true,
+            ...(speed ? { set: speed.set, unset: speed.unset } : {}),
+          })
         : current;
     if (picks) {
       await writeStaffPicks(id, picks);
@@ -192,6 +206,7 @@ export async function staffEditSheet(
   if (!updated) throw new SheetEditError('Ficha não encontrada', 404);
   await recordAudit(id, before, () => rawSheet(id), actor, 'embed-edit', {
     ...(picks?.reason ? { reason: picks.reason } : {}),
+    ...(speed ? { extra: [speed.change] } : {}),
   });
   return updated;
 }

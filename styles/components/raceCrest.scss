@@ -1,0 +1,28 @@
+@use '../../styles/globals' as *;
+
+.raceCrest {
+  width: 8rem;
+  height: 4.8rem;
+  flex: none;
+}
+
+.raceCrestShape {
+  stroke: $color-accent-line;
+  fill: $surface;
+
+  &--strong {
+    fill: $color-accent-fill;
+  }
+  &--empty {
+    stroke-dasharray: 3 3;
+  }
+}
+
+.raceCrestLetter {
+  @include cinzel-xl($color-accent, $font-weight-bold);
+  fill: $color-accent;
+
+  &--strong {
+    fill: $color-text-on-accent;
+  }
+}

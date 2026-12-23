@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import type { IEvolution, ISubrace } from '@/db/races/race.d';
+import { evolutionKey } from '@/lib/hybrid/matrix';
 import { isRacialAptitudeTrait } from '@/lib/raceView';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import { ChevronDownIcon, ChevronUpIcon, PencilIcon } from '../../Icons';
@@ -82,6 +83,7 @@ const RacePanel = ({ race, sub, evolution, onSelect, actions }: IProps) => {
               key={headArt.url}
               image={headArt}
               label={sub.name}
+              crest={race.crest}
               alt={sub.image ? `Arte de ${sub.name}` : undefined}
               borrowed={borrowed}
               plate={!borrowed}
@@ -203,6 +205,7 @@ const RacePanel = ({ race, sub, evolution, onSelect, actions }: IProps) => {
             <Abilities
               traits={sub.traits}
               scope={evolution ? 'evo' : 'sub'}
+              subrace={evolution ? evolutionKey(sub.slug) : sub.slug}
               actions={actions}
             />
           ) : (

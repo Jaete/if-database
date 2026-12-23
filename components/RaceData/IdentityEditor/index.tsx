@@ -3,28 +3,34 @@
 import { useState } from 'react';
 import type { IRaceImage } from '@/db/races/race.d';
 import { useCssHandles } from '@/hooks/useCssHandles';
+import { TrashIcon } from '../../Icons';
+import ImageField from '../../ImageField';
 import RaceField from '../../RaceField';
 import RaceFieldHandles from '../../RaceField/handles';
+import RaceIconButton from '../../RaceIconButton';
 import RaceModal from '../../RaceModal';
 import ImageEditor from '../ImageEditor';
 import type { IRaceView } from '../types';
+// The URL input of ImageField borrows the prompt input style.
+import '@/styles/components/promptModal.scss';
 
 interface IProps {
   race: IRaceView;
   error: string | null;
   onSave: (
-    patch: Pick<IRaceView, 'name' | 'unique' | 'images' | 'sourceUrl'>
+    patch: Pick<IRaceView, 'name' | 'unique' | 'images' | 'crest' | 'sourceUrl'>
   ) => Promise<boolean>;
   onClose: () => void;
 }
 
-/** Nome, selo "Raça única", tópico de origem e as imagens com o ponto de foco. */
+/** Nome, selo "Raça única", tópico de origem, ícone do brasão e as imagens. */
 const IdentityEditor = ({ race, error, onSave, onClose }: IProps) => {
   const fld = useCssHandles(RaceFieldHandles);
   const [name, setName] = useState(race.name);
   const [sourceUrl, setSourceUrl] = useState(race.sourceUrl ?? '');
   const [unique, setUnique] = useState(race.unique);
   const [images, setImages] = useState<IRaceImage[]>(race.images);
+  const [crest, setCrest] = useState(race.crest ?? '');
   const [missing, setMissing] = useState(false);
 
   const save = () => {
@@ -36,6 +42,7 @@ const IdentityEditor = ({ race, error, onSave, onClose }: IProps) => {
       name: name.trim(),
       unique,
       sourceUrl: sourceUrl.trim(),
+      crest: crest.trim() || undefined,
       images: images
         .filter((image) => image.url)
         .map((image) =>
@@ -83,6 +90,26 @@ const IdentityEditor = ({ race, error, onSave, onClose }: IProps) => {
           </small>
         </span>
       </label>
+      <fieldset className={fld.raceFieldset}>
+        <legend>Ícone do brasão</legend>
+        <ImageField
+          value={crest}
+          onChange={setCrest}
+          aspect="square"
+          hint="Aparece nos losangos da raça. Use uma imagem quadrada com o assunto no centro: os cantos são cortados. Sem ícone, fica a inicial."
+        />
+        {crest && (
+          <span>
+            <RaceIconButton
+              small
+              danger
+              label="Remover ícone"
+              icon={<TrashIcon />}
+              onClick={() => setCrest('')}
+            />
+          </span>
+        )}
+      </fieldset>
       <fieldset className={fld.raceFieldset}>
         <legend>Imagens · a primeira é a capa</legend>
         <ImageEditor

@@ -3,6 +3,7 @@
 const CreationViewHandles = [
   'crPlate',
   'crPlateArt',
+  'crPlateCrest',
   'crPlateBody',
   'crPlateName',
   'crChips',

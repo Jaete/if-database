@@ -15,11 +15,13 @@ import {
   type IBuilderBook,
   type TBuilderPart,
 } from '@/lib/hybrid/builder';
-import { builderRaces, type TClientHybridRow } from '@/lib/hybrid/client';
+import { builderRaces } from '@/lib/hybrid/client';
 import { hybridPointsOf } from '@/lib/hybrid/rules';
+import type { ISpeedSpec } from '@/lib/raceRules';
 import { sheetSounds } from '@/lib/sheetSounds';
+import { SPEED_MODES } from '@/lib/staffSpeed';
 import { loadRaceCatalog } from '../../catalogs';
-import { useStep } from '../useStep';
+import type { IHybridBuilderAdapter, IHybridRows } from './adapter';
 
 type TSlots = [string | null, string | null];
 
@@ -40,24 +42,17 @@ function placeSlots(order: TSlots, parents: string[]): TSlots {
   return out;
 }
 
-interface IMatrix {
-  rows: TClientHybridRow[];
-  classified: string[];
+interface IMatrix extends IHybridRows {
   /** Races whose rows were already asked for. */
   loaded: string[];
 }
 
 async function fetchMatrix(
-  id: string,
+  fetchRows: IHybridBuilderAdapter['fetchRows'],
   origins: string[],
   asked: string[]
 ): Promise<IMatrix> {
-  const res = await fetch(
-    `/api/embed/players/${id}/draft/hybrid?origins=${origins.map(encodeURIComponent).join(',')}`,
-    { signal: AbortSignal.timeout(60000) }
-  );
-  if (!res.ok) throw new Error();
-  const body = (await res.json()) as Omit<IMatrix, 'loaded'>;
+  const body = await fetchRows(origins, asked);
   return {
     ...body,
     loaded: [...asked, ...body.rows.map((row) => row.race)],
@@ -75,6 +70,14 @@ function mergeMatrix(prev: IMatrix | null, next: IMatrix): IMatrix {
   };
 }
 
+export type TSpeedMode = (typeof SPEED_MODES)[number];
+
+/** Meters as typed; `null` when it is not a valid value. */
+export function parseMeters(text: string): number | null {
+  const value = Number(text.trim().replace(',', '.'));
+  return Number.isFinite(value) && value >= 0 && value <= 1000 ? value : null;
+}
+
 const bookOf = (
   matrix: IMatrix,
   catalog: IRaceCatalogEntry[],
@@ -87,11 +90,14 @@ const bookOf = (
 
 /**
  * The draft of the mixed race, evaluated in the browser with the same rules as
- * the server, so every choice shows at once. Each change goes to the draft.
+ * the server, so every choice shows at once. Each change goes to the host.
  */
-export const useHybridBuilder = (part: TBuilderPart) => {
-  const { creation, data, player, d } = useStep();
-  const id = String(player._id);
+export const useHybridBuilder = (
+  adapter: IHybridBuilderAdapter,
+  part: TBuilderPart
+) => {
+  const { mixed, choice, staffSpeed, fetchRows } = adapter;
+  const picks = adapter.racialPicks;
   const [matrix, setMatrix] = useState<IMatrix | null>(null);
   const [catalog, setCatalog] = useState<IRaceCatalogEntry[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -104,16 +110,20 @@ export const useHybridBuilder = (part: TBuilderPart) => {
   const [pendingOrigin, setPendingOrigin] = useState<IOriginPick | null>(null);
   const [originError, setOriginError] = useState<IOriginPick | null>(null);
 
+  // What the staff typed in the speed table, kept across parts.
+  const [speedTyped, setSpeedTyped] = useState<
+    Partial<Record<TSpeedMode, string>>
+  >({});
+  const [allFailed, setAllFailed] = useState(false);
+
   // The message is about the part where the change was made.
   if (sayPart !== part) {
     setSayPart(part);
     setSay('');
     setOriginError(null);
   }
-  const canEdit = creation.canEdit && !pendingOrigin;
+  const canEdit = adapter.canEdit && !pendingOrigin;
 
-  const mixed = d.race!;
-  const choice = (player.raceChoice ?? {}) as ICitizenRaceChoice;
   const originsKey = (choice.parents ?? []).join(',');
   const neededKey = builderRaces(choice).join(',');
   const missing =
@@ -139,7 +149,7 @@ export const useHybridBuilder = (part: TBuilderPart) => {
     if (!missing) return;
     let alive = true;
     const split = (key: string) => (key ? key.split(',') : []);
-    fetchMatrix(id, split(originsKey), split(neededKey))
+    fetchMatrix(fetchRows, split(originsKey), split(neededKey))
       .then((next) => {
         if (alive) setMatrix((prev) => mergeMatrix(prev, next));
       })
@@ -149,10 +159,34 @@ export const useHybridBuilder = (part: TBuilderPart) => {
     return () => {
       alive = false;
     };
-  }, [id, originsKey, neededKey, missing, attempt]);
+  }, [fetchRows, originsKey, neededKey, missing, attempt]);
 
-  const picks = data.creation.racialPicks ?? [];
-  const staffSpeed = data.creation.staffSpeed;
+  // The grants part reads any race: all the rows, once, so that a grant never
+  // sends the builder back to loading.
+  const allKey =
+    part === 'concessoes'
+      ? (catalog ?? [])
+          .filter((r) => (r.choiceRules?.length ?? 0) === 0)
+          .map((r) => r.slug)
+          .join(',')
+      : '';
+  const allReady =
+    !!allKey && allKey.split(',').every((s) => matrix?.loaded.includes(s));
+  useEffect(() => {
+    if (!allKey || allReady || allFailed) return;
+    let alive = true;
+    fetchMatrix(fetchRows, [], allKey.split(','))
+      .then((next) => {
+        if (alive) setMatrix((prev) => mergeMatrix(prev, next));
+      })
+      .catch(() => {
+        if (alive) setAllFailed(true);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [fetchRows, allKey, allReady, allFailed]);
+
   const slots = placeSlots(order, choice.parents ?? []);
   const points = hybridPointsOf(mixed) ?? 0;
 
@@ -160,8 +194,25 @@ export const useHybridBuilder = (part: TBuilderPart) => {
     matrix && catalog && !missing ? bookOf(matrix, catalog, points) : null;
   const result = book ? evaluateChoice(choice, book) : null;
   const notes =
-    book && result ? builderNotes(result, book.rows, picks, staffSpeed) : [];
+    book && result
+      ? builderNotes(
+          result,
+          book.rows,
+          picks,
+          staffSpeed,
+          adapter.isStaff
+        ).filter((n) => !adapter.inSheet || n.part !== 'atributos')
+      : [];
   const done = result ? doneParts(result, notes) : null;
+  if (done && Object.keys(staffSpeed ?? {}).length > 0) {
+    done.concessoes = !notes.some(
+      (n) => n.part === 'concessoes' && n.level === 'incomplete'
+    );
+  }
+  const speedInvalid = SPEED_MODES.filter((mode) => {
+    const text = speedTyped[mode]?.trim();
+    return !!text && parseMeters(text) === null;
+  });
 
   /** Cleans the change of what stopped being valid and writes it. */
   const write = (
@@ -172,16 +223,16 @@ export const useHybridBuilder = (part: TBuilderPart) => {
     const clean = cleanChoice(
       next,
       using,
-      creation.isStaff ? choice : undefined
+      adapter.isStaff ? choice : undefined
     );
     setSay(
       clean.removed.length > 0
         ? `Saiu da herança: ${clean.removed.join(', ')}. Os pontos voltaram.`
         : ''
     );
-    creation.patch({
-      fields: { raceChoice: clean.choice },
-      ...(resetsPicks ? { creation: { racialPicks: [] } } : {}),
+    adapter.save({
+      choice: clean.choice,
+      ...(resetsPicks ? { racialPicks: [] } : {}),
     });
   };
 
@@ -205,7 +256,9 @@ export const useHybridBuilder = (part: TBuilderPart) => {
     mixed,
     races: (catalog ?? []).filter((r) => (r.choiceRules?.length ?? 0) === 0),
     classified: new Set(matrix?.classified),
-    staff: creation.isStaff,
+    staff: adapter.isStaff,
+    inSheet: !!adapter.inSheet,
+    openCodex: adapter.openCodex,
     book,
     result,
     notes,
@@ -214,6 +267,29 @@ export const useHybridBuilder = (part: TBuilderPart) => {
     choice,
     picks,
     staffSpeed,
+    speedTyped,
+    speedInvalid,
+    /** An invalid value keeps the whole table from being written. */
+    setSpeed: (mode: TSpeedMode, text: string) => {
+      if (!canEdit) return;
+      const typed = { ...speedTyped, [mode]: text };
+      setSpeedTyped(typed);
+      const next: ISpeedSpec = { ...staffSpeed };
+      for (const key of SPEED_MODES) {
+        const value = typed[key]?.trim();
+        if (value === undefined) continue;
+        if (!value) {
+          delete next[key];
+          continue;
+        }
+        const meters = parseMeters(value);
+        if (meters === null) return;
+        next[key] = meters;
+      }
+      adapter.saveSpeed(Object.keys(next).length > 0 ? next : null);
+    },
+    allRows: allReady ? 'ready' : allFailed ? 'failed' : 'loading',
+    retryAllRows: () => setAllFailed(false),
     say,
     failed,
     retry: () => {
@@ -234,12 +310,12 @@ export const useHybridBuilder = (part: TBuilderPart) => {
       let current = matrix;
       if (!current.loaded.includes(slug)) {
         // A newer race pick, here or in the codex, wins over this one.
-        const claim = creation.claimRace();
+        const stillNewest = adapter.claimRacePick();
         setPendingOrigin({ index, slug });
         try {
           current = mergeMatrix(
             current,
-            await fetchMatrix(id, parents, parents)
+            await fetchMatrix(fetchRows, parents, parents)
           );
           setMatrix((prev) => mergeMatrix(prev, current));
         } catch {
@@ -248,7 +324,7 @@ export const useHybridBuilder = (part: TBuilderPart) => {
           return;
         }
         setPendingOrigin(null);
-        if (creation.raceVersion() !== claim) return;
+        if (!stillNewest()) return;
       }
       setOrder(next);
       // Not `commit`: in this render the pick still counts as pending.
@@ -282,7 +358,7 @@ export const useHybridBuilder = (part: TBuilderPart) => {
       const next = Array.from({ length }, (_, i) => picks[i] ?? '');
       next[index] = next[index] === key ? '' : key;
       sheetSounds.play(next[index] ? 'pick' : 'unpick');
-      creation.patch({ creation: { racialPicks: next } });
+      adapter.save({ racialPicks: next });
     },
   };
 };

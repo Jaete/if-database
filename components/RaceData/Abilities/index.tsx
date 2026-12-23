@@ -23,11 +23,14 @@ import RaceTable from '../../RaceTable';
 import RaceTableHandles from '../../RaceTable/handles';
 import { NUMERALS } from '../fields';
 import type { IRaceActions, IRaceView, TraitScope } from '../types';
+import CategoryBadge from './CategoryBadge';
 import AbilitiesHandles from './handles';
 
 interface IProps {
   traits: IRaceTrait[];
   scope: TraitScope;
+  /** Dona da lista quando não é a raça: sub-raça ou `evolucao:<slug>`. */
+  subrace?: string;
   actions: IRaceActions;
   /**
    * A raça dona da lista. Com ela, a tabela de aptidões por sub-raça ganha
@@ -164,6 +167,7 @@ const TraitTable = ({
 const Abilities = ({
   traits,
   scope,
+  subrace,
   actions,
   race,
   currentSub,
@@ -192,6 +196,7 @@ const Abilities = ({
                 <div className={handles.raceAbHead}>
                   <div className={handles.raceAbTitle}>
                     <h3>{trait.name}</h3>
+                    <CategoryBadge name={trait.name} subrace={subrace} />
                     {meta?.replaces && (
                       <RaceBadge
                         kind="rep"

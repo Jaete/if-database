@@ -10,7 +10,12 @@ import {
   hybridSpeed,
 } from '@/lib/hybrid/sheet';
 import { hybridBonus, resolveBonus, type IGrantEntry } from '@/lib/raceRules';
-import { ATTRIBUTE_KEYS, attributeShort, speedText } from '../format';
+import {
+  ATTRIBUTE_KEYS,
+  attributeShort,
+  grantText,
+  speedText,
+} from '../format';
 import HybridBuilderHandles from '../handles';
 import type { THybridBuilder } from '../useHybridBuilder';
 
@@ -18,19 +23,6 @@ interface IProps {
   builder: THybridBuilder;
   result: IHybridResult;
 }
-
-const grantText = (entry: IGrantEntry) => {
-  if (entry.kind === 'fixedSkill') {
-    return `${entry.skill}${entry.expertise === 'always' ? ' (especialização)' : ''}`;
-  }
-  const [one, many] = {
-    skills: ['perícia à escolha', 'perícias à escolha'],
-    versatile: ['escolha versátil', 'escolhas versáteis'],
-    languages: ['idioma à escolha', 'idiomas à escolha'],
-    talents: ['talento à escolha', 'talentos à escolha'],
-  }[entry.kind];
-  return `${entry.n} ${entry.n > 1 ? many : one}`;
-};
 
 const grantNote = (entry: IGrantEntry) => {
   if (entry.kind === 'fixedSkill') return entry.label;
@@ -65,10 +57,12 @@ const Facts = ({ builder, result }: IProps) => {
 
   return (
     <dl className={handles.crMixList}>
-      <div>
-        <dt>Atributos</dt>
-        <dd>{attributes || 'A distribuir'}</dd>
-      </div>
+      {!builder.inSheet && (
+        <div>
+          <dt>Atributos</dt>
+          <dd>{attributes || 'A distribuir'}</dd>
+        </div>
+      )}
       <div>
         <dt>Deslocamento</dt>
         <dd>
@@ -99,7 +93,9 @@ const Facts = ({ builder, result }: IProps) => {
             ? grants.map((entry, i) => (
                 <span key={i}>
                   {grantText(entry)}
-                  {grantNote(entry) && <small>{grantNote(entry)}</small>}
+                  {!builder.inSheet && grantNote(entry) && (
+                    <small>{grantNote(entry)}</small>
+                  )}
                 </span>
               ))
             : ready

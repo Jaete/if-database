@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import DetailCardHandles from './handles';
 
@@ -8,9 +9,11 @@ interface IProps {
   text?: string;
   /** Ficha curta (ex.: escola, alcance) entre o título e o texto. */
   meta?: { label: string; value: string; wide?: boolean }[];
+  /** Said before the text (why a trait does not work, say). */
+  note?: ReactNode;
 }
 
-const DetailCard = ({ id, kicker, title, text, meta }: IProps) => {
+const DetailCard = ({ id, kicker, title, text, meta, note }: IProps) => {
   const handles = useCssHandles(DetailCardHandles);
 
   return (
@@ -34,6 +37,7 @@ const DetailCard = ({ id, kicker, title, text, meta }: IProps) => {
             ))}
           </dl>
         )}
+        {note}
         <p className={handles.sheetDetailText}>{text || 'Sem descrição.'}</p>
       </div>
     </div>

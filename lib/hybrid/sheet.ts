@@ -17,6 +17,7 @@ import {
   parseSpeed,
   profileLanguages,
   racialGrants,
+  raceSpeed,
   type IGrantEntry,
   type IRaceRulesInput,
   type ISpeedSpec,
@@ -114,6 +115,31 @@ export function hybridSpeed(
     take(held.row?.optionSpeed?.[held.option ?? '']);
   }
   return mergeStaffSpeed(out, staffSpeed);
+}
+
+/**
+ * The speed of a sheet: the race's (or both origins', point-based), then the
+ * staff's.
+ */
+export function sheetSpeed(
+  race: (IRaceRulesInput & { speed?: string }) | null | undefined,
+  subrace: unknown,
+  hybrid: { result: IHybridResult; book: IHybridBook } | undefined,
+  staffSpeed?: ISpeedSpec | null
+): ISpeedSpec {
+  if (hybrid) {
+    return hybridSpeed(hybrid.result, hybrid.book.rows, staffSpeed);
+  }
+  const computed = raceSpeed(
+    race ?? undefined,
+    race
+      ? effectiveSubrace(
+          race,
+          typeof subrace === 'string' ? subrace : undefined
+        )
+      : undefined
+  );
+  return staffSpeed ? mergeStaffSpeed(computed, staffSpeed) : computed;
 }
 
 export const NO_WALKING_SPEED_MESSAGE =

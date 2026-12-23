@@ -1,6 +1,7 @@
 'use client';
 
 import { useCssHandles } from '@/hooks/useCssHandles';
+import Spinner from '@/components/Spinner';
 import SaveBarHandles from './handles';
 
 interface IProps {
@@ -59,7 +60,13 @@ const SaveBar = ({
           onClick={onSave}
           disabled={isSaving}
         >
-          {isSaving ? 'Salvando...' : saveLabel}
+          {isSaving ? (
+            <>
+              <Spinner /> Salvando...
+            </>
+          ) : (
+            saveLabel
+          )}
         </button>
       </div>
     </div>

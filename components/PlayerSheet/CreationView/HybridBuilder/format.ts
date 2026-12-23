@@ -1,7 +1,13 @@
 import { ATTRIBUTE_LABELS } from '@/lib/levelUp';
 import { pointsText } from '@/lib/hybrid/builder';
+import type { ICitizenRaceTraitRef } from '@/db/citizens/citizen.d';
+import { evolutionKey } from '@/lib/hybrid/matrix';
 import type { IHybridOrigin, IHybridRace } from '@/lib/hybrid/rules';
-import { hybridBonus, type ISpeedSpec } from '@/lib/raceRules';
+import {
+  hybridBonus,
+  type IGrantEntry,
+  type ISpeedSpec,
+} from '@/lib/raceRules';
 import type { AttributeKey } from '@/lib/stats';
 
 export const ATTRIBUTE_KEYS: AttributeKey[] = [
@@ -59,5 +65,45 @@ export const speedText = (speed: ISpeedSpec) =>
     .filter((mode) => speed[mode])
     .map((mode) => `${String(speed[mode]).replace('.', ',')} m ${MODES[mode]}`)
     .join(' · ');
+
+export const grantText = (entry: IGrantEntry) => {
+  if (entry.kind === 'fixedSkill') {
+    return `${entry.skill}${entry.expertise === 'always' ? ' (especialização)' : ''}`;
+  }
+  const [one, many] = {
+    skills: ['perícia à escolha', 'perícias à escolha'],
+    versatile: ['escolha versátil', 'escolhas versáteis'],
+    languages: ['idioma à escolha', 'idiomas à escolha'],
+    talents: ['talento à escolha', 'talentos à escolha'],
+  }[entry.kind];
+  return `${entry.n} ${entry.n > 1 ? many : one}`;
+};
+
+/** "Raça · sub-raça" (or the evolution) a trait comes from. */
+export function sourceText(
+  race: IHybridRace | undefined,
+  ref: ICitizenRaceTraitRef
+) {
+  if (!race) return ref.race;
+  const sub = race.subraces.find((s) => s.slug === ref.subrace)?.name;
+  const evolution = race.evolutions?.find(
+    (e) => evolutionKey(e.slug ?? '') === ref.subrace
+  );
+  return [
+    race.name,
+    sub,
+    evolution && `evolução ${evolution.name ?? evolution.slug}`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+const PRICE: Record<string, number> = { C: 1, S: 2 };
+
+/** What the trait would cost as a purchase. */
+export function classText(cls: string | undefined) {
+  if (!cls) return 'Sem classificação';
+  return PRICE[cls] ? pointsText(PRICE[cls]) : 'Restrita';
+}
 
 export { pointsText };

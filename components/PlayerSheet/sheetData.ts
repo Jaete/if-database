@@ -572,6 +572,7 @@ const CHANGE_LABELS: readonly [prefix: string, label: string][] = [
   ['raceId', 'Raça'],
   ['raceChoice', 'Raça'],
   ['race', 'Raça'],
+  ['staffSpeed', 'Deslocamento'],
   ['archetype', 'Arquétipo'],
   ['talents', 'Talentos'],
   ['talentMilestones', 'Talentos'],

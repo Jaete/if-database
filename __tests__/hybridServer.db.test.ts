@@ -414,6 +414,24 @@ async function main() {
     );
     assert.equal((await raw(sheet)).raceChoice.staffTraits, undefined);
   });
+  await test('active: staff speed on an approved sheet, set and cleared', async () => {
+    const { staffEditSheet } = await import('../services/sheetEdit');
+    const sheet = await blank();
+    await svc.saveDraft(sheet, mixFields(choice), admin);
+    await Player.updateOne(
+      { _id: sheet },
+      { $set: { status: 'approved', 'combat.speed': { walk: 7, swim: 3 } } }
+    );
+    await staffEditSheet(sheet, { fields: { staffSpeed: { fly: 6 } } }, admin);
+    let s = await raw(sheet);
+    assert.deepEqual(s.creation.staffSpeed, { fly: 6 });
+    assert.deepEqual(s.combat.speed, { walk: 7, swim: 3, fly: 6 });
+    assert.deepEqual(s.raceChoice.hybridTraits, choice.hybridTraits);
+    await staffEditSheet(sheet, { fields: { staffSpeed: null } }, admin);
+    s = await raw(sheet);
+    assert.equal(s.creation.staffSpeed, undefined);
+    assert.deepEqual(s.combat.speed, { walk: 7, swim: 3 });
+  });
   await test('active: removing a skill grant keeps the other group in place', async () => {
     await Row.updateOne(
       { race: 'zz-hyb-alfa', trait: 'Salto' },

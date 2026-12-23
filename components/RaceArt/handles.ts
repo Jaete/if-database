@@ -5,6 +5,8 @@ const RaceArtHandles = [
   'raceMono',
   'raceMonoDia',
   'raceMonoLetter',
+  'raceMonoCrest',
+  'raceMonoIcon',
   'raceMonoNote',
 ] as const;
 

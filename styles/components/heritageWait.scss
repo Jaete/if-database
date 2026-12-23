@@ -1,0 +1,17 @@
+@use '../../styles/globals' as *;
+
+.sheetHeritageWait {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-2 $spacing-3;
+  @include main-xs($color-text-muted, $font-weight-regular);
+
+  button {
+    padding: $spacing-1 $spacing-3;
+    border-radius: $radius-sm;
+    cursor: pointer;
+    @include btn-secondary;
+    @include main-xs($color-text, $font-weight-semibold, 1.4);
+  }
+}

@@ -1,3 +1,4 @@
+import type { ISpeedSpec } from '../../lib/raceRules';
 import ICreature, { type ICombat } from '../creatures/creatures';
 import type { IAcClassRule } from '../../lib/armorClassRules';
 import type { IAcAdjustment } from '../../lib/combatMath';
@@ -202,6 +203,14 @@ export interface ICitizenAbility {
    * atual, CD, elemento da linhagem). Derivado na leitura, nunca gravado.
    */
   facts?: { label: string; value: string }[];
+  /** Point-based heritage only. */
+  staffGranted?: boolean;
+  /**
+   * A requirement is missing, so it does nothing; or its number waits for the
+   * staff because of anatomy. Never in the public read.
+   */
+  noEffect?: boolean;
+  pendingAnatomy?: boolean;
 }
 
 /**
@@ -329,19 +338,29 @@ export interface IPlayerLineage {
   size?: string;
   languages?: string;
   image?: { url: string; focus?: string };
+  /** Race icon, for the diamond that stands in for the art. */
+  crest?: string;
   /** Só nas mistas: as raças de origem, a dominante primeiro. */
   parents: {
     slug: string;
     name: string;
     dominant: boolean;
     image?: { url: string; focus?: string };
+    crest?: string;
     /** Point-based heritage only. */
     subrace?: { slug: string; name: string };
+    draconic?: { name: string; element: string; color: string };
   }[];
   /** Point-based heritage only: biology of the dominant origin, display only. */
   maturity?: string;
   longevity?: string;
-  /** Point-based heritage only: warnings and narrator review items. */
+  /** Mixed with point-based heritage (the fields below only exist then). */
+  pointBased?: boolean;
+  /** Something is missing or blocked; all a visitor learns about it. */
+  incomplete?: boolean;
+  /** `speed` mode by mode, in meters. */
+  speedModes?: ISpeedSpec;
+  /** Warnings and narrator review items. Never in the public read. */
   warnings?: string[];
   /** Quantas habilidades a escolha concede hoje. */
   traitCount: number;

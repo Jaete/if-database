@@ -144,7 +144,11 @@ export async function deleteUnreferencedImages(ids: Iterable<string>) {
       if (classes.includes(url) || portal.includes(url)) continue;
       const used = await Promise.all([
         RaceModel.exists({
-          $or: [{ 'images.url': url }, { 'subraces.image.url': url }],
+          $or: [
+            { 'images.url': url },
+            { crest: url },
+            { 'subraces.image.url': url },
+          ],
         }),
         SpellModel.exists({ image: url }),
         MonsterModel.exists({ $or: [{ image: url }, { icon: url }] }),

@@ -120,9 +120,12 @@ const CreationView = () => {
     !!d.race &&
     isMixed(d.race) &&
     hybridPointsOf(d.race) !== null;
-  const partAt = BUILDER_PARTS.findIndex((p) => p.id === racePart);
-  const nextPart = building ? BUILDER_PARTS[partAt + 1] : undefined;
-  const prevPart = building ? BUILDER_PARTS[partAt - 1] : undefined;
+  const mixParts = BUILDER_PARTS.filter(
+    (p) => creation.isStaff || p.id !== 'concessoes'
+  );
+  const partAt = mixParts.findIndex((p) => p.id === racePart);
+  const nextPart = building ? mixParts[partAt + 1] : undefined;
+  const prevPart = building ? mixParts[partAt - 1] : undefined;
   const goPart = (part: TBuilderPart) => {
     setRacePart(part);
     sheetSounds.play('pageTurn');
@@ -369,7 +372,7 @@ const CreationView = () => {
           <div className={handles.luFootProg}>
             {building ? (
               <span data-long>
-                Raça, parte {partAt + 1} de {BUILDER_PARTS.length}
+                Raça, parte {partAt + 1} de {mixParts.length}
               </span>
             ) : (
               <>

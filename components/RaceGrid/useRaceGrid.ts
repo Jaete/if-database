@@ -9,6 +9,7 @@ export interface IRaceOption {
   slug: string;
   unique: boolean;
   images: IRaceImage[];
+  crest?: string;
   abilityScoreIncrease?: string;
   subraces: { name: string }[];
   /** Cadastro 2.0: a arte traz a placa com o nome no pé. */

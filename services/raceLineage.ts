@@ -190,7 +190,29 @@ export function raceAbility(
     originTag: originTagOf(trait),
     ...(trait.chosen ? { option: trait.chosen.name } : {}),
     ...(facts.length ? { facts } : {}),
+    ...(trait.staffGranted ? { staffGranted: true } : {}),
+    ...(trait.noEffect ? { noEffect: true } : {}),
+    ...(trait.pendingAnatomy ? { pendingAnatomy: true } : {}),
   };
+}
+
+/** The plate anyone may read: no warnings, blocks or points. */
+export function publicLineage(lineage: IPlayerLineage): IPlayerLineage {
+  if (!lineage.pointBased) return lineage;
+  const out: IPlayerLineage = { ...lineage, issues: [] };
+  delete out.warnings;
+  delete out.issueStep;
+  delete out.hybridPicked;
+  delete out.hybridCount;
+  return out;
+}
+
+/** The ability entry anyone may read: nothing about rules not met. */
+export function publicAbility(ability: ICitizenAbility): ICitizenAbility {
+  const out = { ...ability };
+  delete out.noEffect;
+  delete out.pendingAnatomy;
+  return out;
 }
 
 /** O texto de incremento de um perfil: a correção da staff, se houver. */
@@ -238,12 +260,15 @@ function hybridLineage(
     ...(speedIssue ? [speedIssue] : []),
   ].map((i) => i.message);
   const { size, maturity, longevity } = hybridBiology(result);
-  const speed = speedSentence(hybridSpeed(result, rows, staffSpeed));
+  const speedModes = hybridSpeed(result, rows, staffSpeed);
   const heritage = result.traits.filter((t) => t.via === 'heritage');
   return {
     ...lineage,
     abilityScoreIncrease: describeBonus(hybridBonus(result)),
-    speed,
+    pointBased: true,
+    incomplete: pending.length > 0,
+    speed: speedSentence(speedModes),
+    speedModes,
     size,
     maturity,
     longevity,
@@ -252,9 +277,22 @@ function hybridLineage(
     parents: lineage.parents.map((parent) => {
       const origin = result.origins.find((o) => o.race.slug === parent.slug);
       const sub = origin?.race.subraces.find((s) => s.slug === origin.subrace);
-      return sub
-        ? { ...parent, subrace: { slug: sub.slug, name: sub.name } }
-        : parent;
+      const found = origin?.race.lineages?.find(
+        (l) => l.slug === origin.lineage
+      );
+      return {
+        ...parent,
+        ...(sub ? { subrace: { slug: sub.slug, name: sub.name } } : {}),
+        ...(found?.element
+          ? {
+              draconic: {
+                name: found.name ?? found.slug,
+                element: found.element,
+                color: found.color ?? '',
+              },
+            }
+          : {}),
+      };
     }),
     issues: pending.map((i) => i.message),
     issueStep: pending[0]?.step,
@@ -326,6 +364,7 @@ export function buildLineage(
                   name: parent.name,
                   dominant: slug === choice.dominantParent,
                   image: imageOf(parent),
+                  crest: parent.crest,
                 },
               ]
             : [];
@@ -367,6 +406,7 @@ export function buildLineage(
     size: pick('size'),
     languages: pick('languages'),
     image: imageOf(race),
+    crest: race.crest,
     parents,
     traitCount: traits.length,
     issues: issues.map((issue) => issue.message),

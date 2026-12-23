@@ -5,7 +5,7 @@ import { BUILDER_PARTS, type TBuilderPart } from '@/lib/hybrid/builder';
 import { matrixKey } from '@/lib/hybrid/matrix';
 import type { IHybridResult, THybridVia } from '@/lib/hybrid/rules';
 import LevelUpViewHandles from '../../../LevelUpView/handles';
-import Crest from '../Crest';
+import RaceCrest from '@/components/RaceCrest';
 import Facts from '../Facts';
 import { originLine, originName, pointsText } from '../format';
 import { LEVEL_LABEL, Tag } from '../Note';
@@ -24,10 +24,18 @@ const PRICE = { C: 1, S: 2 } as const;
 const SummaryPart = ({ builder, result, onPart }: IProps) => {
   const lu = useCssHandles(LevelUpViewHandles);
   const handles = useCssHandles(HybridBuilderHandles);
-  const { notes, slots, book } = builder;
+  const { notes, slots, book, choice, staff } = builder;
+  // Bought and then released by the staff: still a purchase too.
+  const bought = new Set((choice.hybridTraits ?? []).map(matrixKey));
 
   const held = (via: THybridVia) => {
-    const list = result.traits.filter((t) => t.via === via);
+    const list = result.traits.filter(
+      (t) =>
+        t.via === via ||
+        (via === 'heritage' &&
+          t.via === 'staff' &&
+          bought.has(matrixKey(t.ref)))
+    );
     return (
       <ul className={handles.crMixHeld}>
         {list.map((t) => {
@@ -72,12 +80,19 @@ const SummaryPart = ({ builder, result, onPart }: IProps) => {
       <div className={lu.luPaneHead}>
         <h3>Seu Mestiço</h3>
         <p>
-          Confira antes de seguir. Dá para voltar e mudar até enviar a ficha.
+          {builder.inSheet
+            ? 'Como a ficha fica depois de aplicar.'
+            : 'Confira antes de seguir. Dá para voltar e mudar até enviar a ficha.'}
         </p>
       </div>
       <div className={handles.crMixRecord}>
         <div className={handles.crMixRecordHead}>
-          <Crest origins={result.origins} slots={slots} />
+          <RaceCrest
+            marks={slots.map((slug) => {
+              const o = result.origins.find((x) => x.race.slug === slug);
+              return o && { ...o.race, dominant: o.dominant };
+            })}
+          />
           <div>
             <h4>
               {result.origins.length > 0
@@ -119,7 +134,7 @@ const SummaryPart = ({ builder, result, onPart }: IProps) => {
                 <li key={note.text} className={handles.crMixIssue}>
                   <Tag tone={note.level}>{LEVEL_LABEL[note.level]}</Tag>
                   <p>{note.text}</p>
-                  {note.level === 'review' ? (
+                  {note.level === 'review' && !staff ? (
                     <span />
                   ) : (
                     <button
@@ -134,12 +149,14 @@ const SummaryPart = ({ builder, result, onPart }: IProps) => {
                 </li>
               ))}
             </ul>
-            {notes.some((n) => n.level === 'review') && (
-              <p className={handles.crMixText}>
-                Os itens de revisão não impedem o envio. O narrador decide ao
-                aprovar a ficha.
-              </p>
-            )}
+            {!builder.inSheet &&
+              !staff &&
+              notes.some((n) => n.level === 'review') && (
+                <p className={handles.crMixText}>
+                  Os itens de revisão não impedem o envio. O narrador decide ao
+                  aprovar a ficha.
+                </p>
+              )}
           </div>
         )}
       </div>

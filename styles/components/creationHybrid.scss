@@ -20,6 +20,14 @@
   }
 }
 
+.crMixHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 // ── Trail of the five parts ──────────────────────────────
 
 .crMixTrail {
@@ -735,33 +743,6 @@
   display: none;
 }
 
-.crMixCrest {
-  width: 5.75rem;
-  height: 3.75rem;
-  flex: none;
-}
-
-.crMixCrestShape {
-  stroke: $color-accent-line;
-  fill: $surface;
-
-  &--strong {
-    fill: $color-accent-fill;
-  }
-  &--empty {
-    stroke-dasharray: 3 3;
-  }
-}
-
-.crMixCrestLetter {
-  @include cinzel-xl($color-accent, $font-weight-bold);
-  fill: $color-accent;
-
-  &--strong {
-    fill: $color-text-on-accent;
-  }
-}
-
 .crMixCrestNames {
   display: flex;
   align-items: center;
@@ -858,9 +839,9 @@
   padding-bottom: $spacing-5;
   border-bottom: 1px solid $color-border;
 
-  .crMixCrest {
-    width: 9.375rem;
-    height: 6.125rem;
+  .raceCrest {
+    width: 12.5rem;
+    height: 7.5rem;
   }
   h4 {
     margin: 0;
@@ -1018,5 +999,111 @@
 @media (prefers-reduced-motion: reduce) {
   .crMixSide {
     transition: none;
+  }
+}
+
+// ── Staff grants and speed ───────────────────────────────
+
+.crMixGrant {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: $spacing-2 $spacing-3;
+  padding: $spacing-3 $spacing-4;
+  border: 1px solid $color-border-control;
+  border-radius: $radius-md;
+  background: $surface;
+
+  > :not(.crMixGrantName, .crMixGrantActs) {
+    grid-column: 1 / -1;
+  }
+}
+
+.crMixGrantName {
+  h5 {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $spacing-1 $spacing-2;
+    margin: 0;
+    @include main-md($color-text, $font-weight-semibold, 1.35);
+  }
+
+  small {
+    @include main-xs($color-text-muted, $font-weight-regular);
+  }
+
+  mark {
+    background: $accent-overlay-hover;
+    color: $color-accent;
+  }
+}
+
+.crMixGrantActs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: $spacing-2;
+}
+
+.crMixFind {
+  @include field-input;
+  @include focus-ring;
+  width: 100%;
+  min-height: $spacing-11;
+  padding: $spacing-2 $spacing-3;
+  border-radius: $radius-md;
+  @include main-sm($color-text, $font-weight-regular);
+}
+
+.crMixFound {
+  display: grid;
+  justify-items: stretch;
+  gap: $spacing-2;
+}
+
+.crMixSpeed {
+  width: 100%;
+  border-collapse: collapse;
+  @include main-sm($color-text, $font-weight-regular);
+
+  th,
+  td {
+    padding: $spacing-2 $spacing-2 $spacing-2 0;
+    border-bottom: 1px solid $color-border;
+    text-align: left;
+    vertical-align: middle;
+  }
+
+  thead th {
+    @include main-xs($color-text-muted, $font-weight-semibold);
+  }
+
+  input {
+    @include field-input;
+    @include focus-ring;
+    width: $spacing-18;
+    min-height: $spacing-9;
+    padding: $spacing-1 $spacing-2;
+    border-radius: $radius-md;
+    font: inherit;
+
+    &[aria-invalid] {
+      border-color: $color-error;
+    }
+  }
+
+  small {
+    display: block;
+    color: $color-error;
+  }
+
+  // The result column repeats what the other two say.
+  @include mobile {
+    th:last-child:not(:first-child),
+    td:last-child {
+      display: none;
+    }
   }
 }

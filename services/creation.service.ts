@@ -56,7 +56,6 @@ import {
   isMixed,
   raceBonus,
   raceLanguages,
-  raceSpeed,
   sumGrants,
   type IRaceRulesInput,
   type ISpeedSpec,
@@ -64,10 +63,9 @@ import {
 import {
   NO_WALKING_SPEED_MESSAGE,
   hybridLanguages,
-  hybridSpeed,
-  mergeStaffSpeed,
   racialGrantsFor,
   realignGrantPicks,
+  sheetSpeed,
   type IHybridBook,
 } from '../lib/hybrid/sheet';
 import {
@@ -110,6 +108,12 @@ import { raceChoiceIssues } from './raceTraits.service';
 import { getPlayerById, updatePlayerById } from './player.service';
 import { normalizeSkills, normalizeSpellDC, normalizeStats } from './sheetEdit';
 import { pickWritablePlayerFields } from '../db/players/publicFields';
+import {
+  parseStaffSpeed,
+  sameStaffSpeed,
+  staffSpeedChange,
+} from '../lib/staffSpeed';
+import { planStaffSpeed } from './sheetSpeed.service';
 import { getClassCasting } from './classSpells.service';
 import {
   PlayerSheetError,
@@ -732,22 +736,12 @@ export async function evaluateSheet(sheet: ISheet, ctx?: IServerContext) {
 
 /** The sheet's speed: the race's (or both origins'), then the staff's. */
 function speedOf(ctx: IServerContext, sheet: ISheet): ISpeedSpec {
-  const staff = sheet.creation?.staffSpeed;
-  if (ctx.engine) {
-    return hybridSpeed(ctx.engine.result, ctx.engine.book.rows, staff);
-  }
-  const computed = raceSpeed(
-    (ctx.race as (IRaceCatalogEntry & { speed?: string }) | null) ?? undefined,
-    ctx.race
-      ? effectiveSubrace(
-          ctx.race,
-          typeof sheet.raceChoice?.subrace === 'string'
-            ? sheet.raceChoice.subrace
-            : undefined
-        )
-      : undefined
+  return sheetSpeed(
+    ctx.race,
+    sheet.raceChoice?.subrace,
+    ctx.engine,
+    sheet.creation?.staffSpeed
   );
-  return staff ? mergeStaffSpeed(computed, staff) : computed;
 }
 
 /** A point-based character may have other modes and still no walking. */
@@ -1152,7 +1146,6 @@ const SCALARS: Record<string, number> = {
   narrationStyle: 6000,
 };
 const MAX_FREE_SKILLS = 20;
-const SPEED_MODES = ['walk', 'fly', 'swim', 'climb', 'burrow'] as const;
 // O rascunho só toca a mochila (texto). Os espaços e o inventário são da
 // staff e passam por sanitizeEquipment.
 const EQUIPMENT_KEYS = ['backpack'];
@@ -1338,6 +1331,14 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
     update['creation.racialPicks'] = [];
     creation.grants = {};
     update['creation.grants'] = {};
+  }
+  // A player who switches race loses what the staff granted, speed included.
+  // The staff chooses what to keep, so their own switch leaves it alone.
+  let speedChange: ReturnType<typeof staffSpeedChange> | undefined;
+  if (raceChanged && !actor.isStaff && creation.staffSpeed) {
+    speedChange = staffSpeedChange(creation.staffSpeed, null);
+    delete creation.staffSpeed;
+    unset['creation.staffSpeed'] = '';
   }
   if (classChanged) {
     creation.featureChoices = [];
@@ -1534,20 +1535,15 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
     if (!actor.isStaff) {
       throw new CreationError('Só a staff define o deslocamento.', 403);
     }
-    const raw = incoming.staffSpeed as unknown;
-    const speed: ISpeedSpec = {};
-    for (const mode of SPEED_MODES) {
-      const value = isRecord(raw) ? raw[mode] : undefined;
-      if (value === undefined || value === null) continue;
-      const meters = Number(value);
-      if (!Number.isFinite(meters) || meters < 0 || meters > 1000) {
-        throw new CreationError('Deslocamento inválido.');
-      }
-      speed[mode] = meters;
+    const check = parseStaffSpeed(incoming.staffSpeed);
+    if (!check.ok) throw new CreationError('Deslocamento inválido.');
+    const previous = sheet.creation?.staffSpeed;
+    if (!sameStaffSpeed(previous, check.speed)) {
+      speedChange = staffSpeedChange(previous, check.speed);
     }
-    if (Object.keys(speed).length > 0) {
-      creation.staffSpeed = speed;
-      update['creation.staffSpeed'] = speed;
+    if (check.speed) {
+      creation.staffSpeed = check.speed;
+      update['creation.staffSpeed'] = check.speed;
     } else {
       delete creation.staffSpeed;
       unset['creation.staffSpeed'] = '';
@@ -1788,6 +1784,7 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
     'creation-draft',
     {
       group: true,
+      ...(speedChange ? { extra: [speedChange] } : {}),
     }
   );
   return getCreation(id, actor);
@@ -2128,7 +2125,10 @@ export async function approveSheet(
   const data = pickWritablePlayerFields(edits.fields);
   normalizeStats(data);
   normalizeSkills(data);
-  if (Object.keys(data).length === 0) {
+  // `staffSpeed` lives in `creation`, so it is not a writable field.
+  const fieldsIn = isRecord(edits.fields) ? edits.fields : {};
+  const hasSpeed = 'staffSpeed' in fieldsIn;
+  if (Object.keys(data).length === 0 && !hasSpeed) {
     throw new CreationError('Nada para ajustar: aprove sem ajustes.');
   }
   const current = await getPlayerById(id);
@@ -2144,6 +2144,21 @@ export async function approveSheet(
   }
   normalizeSpellDC(data, current as unknown as Doc);
 
+  let speed: Awaited<ReturnType<typeof planStaffSpeed>> = null;
+  if (hasSpeed) {
+    try {
+      speed = await planStaffSpeed(sheet, data, fieldsIn.staffSpeed);
+    } catch (error) {
+      if (error instanceof PlayerSheetError) {
+        throw new CreationError(
+          error.message,
+          error.name === 'UniqueConflictError' ? 409 : 400
+        );
+      }
+      throw error;
+    }
+  }
+
   // Os rótulos do que mudou (nunca os valores).
   const labels = [
     ...new Set(
@@ -2156,6 +2171,7 @@ export async function approveSheet(
         .map((key) => FIELD_LABELS[key] ?? key)
     ),
   ];
+  if (speed) labels.push(speed.change.label);
   const entry: IReviewEntry = {
     kind: 'approve',
     notes: `Aprovada com ajustes: ${labels.join(', ') || 'sem alteração de campo'}`,
@@ -2173,7 +2189,8 @@ export async function approveSheet(
           ? { updatedAt: new Date(String(edits.updatedAt)) }
           : {}),
       },
-      set: { status: 'approved' },
+      set: { ...speed?.set, status: 'approved' },
+      ...(speed ? { unset: speed.unset } : {}),
       push: { review: entry },
       // Perdida a corrida da raça/classe única, a ficha volta ao que era.
       revert: {
@@ -2210,7 +2227,11 @@ export async function approveSheet(
     () => rawSheet(id),
     auditActor(actor),
     'approve-adjust',
-    { reason: 'Aprovada com ajustes', force: true }
+    {
+      reason: 'Aprovada com ajustes',
+      force: true,
+      ...(speed ? { extra: [speed.change] } : {}),
+    }
   );
   return { status: 'approved' as const, adjusted: labels };
 }

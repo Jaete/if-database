@@ -1,0 +1,24 @@
+@use '../../styles/globals' as *;
+
+// Cost diamonds and placeholder of the staff-only category badge.
+
+.raceCategoryPips {
+  display: inline-flex;
+  gap: $spacing-1 * 1.5;
+  padding-inline: $spacing-1 * 0.5;
+}
+
+.raceCategoryPip {
+  width: $spacing-1 * 1.5;
+  height: $spacing-1 * 1.5;
+  border: 1px solid $color-accent-line;
+  background: $color-accent-fill;
+  transform: rotate(45deg);
+}
+
+.raceCategoryLoading {
+  display: inline-flex;
+  border-radius: $radius-full;
+  overflow: hidden;
+  @include caption($color-text-muted, $font-weight-semibold, 1.6, 1px);
+}

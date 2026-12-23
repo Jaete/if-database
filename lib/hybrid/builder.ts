@@ -29,7 +29,7 @@ import {
   type THybridLevel,
   type THybridStep,
 } from './rules';
-import { hybridSpeedIssue } from './sheet';
+import { hybridSpeedIssue, NO_WALKING_SPEED_MESSAGE } from './sheet';
 
 export interface IBuilderBook {
   races: Map<string, IHybridRace>;
@@ -41,6 +41,8 @@ export const BUILDER_PARTS = [
   { id: 'origens', label: 'Origens' },
   { id: 'sangue', label: 'Sangue Forte' },
   { id: 'heranca', label: 'Herança' },
+  // Staff only: hidden from everyone else.
+  { id: 'concessoes', label: 'Concessões' },
   { id: 'atributos', label: 'Atributos' },
   { id: 'resumo', label: 'Resumo' },
 ] as const;
@@ -101,18 +103,18 @@ function grantExtras(
   };
 }
 
-/** Removes a staff grant; the empty list is what tells the server. */
+/**
+ * Revokes a staff grant; the empty list is what tells the server. A purchase of
+ * the same trait (a released anatomy) stays bought.
+ */
 export function dropGrant(
   choice: ICitizenRaceChoice,
   ref: ICitizenRaceTraitRef
 ): ICitizenRaceChoice {
   const key = matrixKey(ref);
-  const keep = (list: ICitizenRaceTraitRef[] = []) =>
-    list.filter((r) => matrixKey(r) !== key);
   return {
     ...choice,
-    hybridTraits: keep(choice.hybridTraits),
-    staffTraits: keep(choice.staffTraits),
+    staffTraits: (choice.staffTraits ?? []).filter((r) => matrixKey(r) !== key),
   };
 }
 
@@ -292,11 +294,27 @@ export function builderNotes(
   result: IHybridResult,
   rows: IHybridRow[],
   picks: readonly string[],
-  staffSpeed?: ISpeedSpec | null
+  staffSpeed?: ISpeedSpec | null,
+  staff = false
 ): IBuilderNote[] {
   const chosen = result.origins.some((o) => o.dominant);
   const speed = hybridSpeedIssue(result, rows, staffSpeed);
   const partOf = (issue: IHybridIssue): TBuilderPart => {
+    const about = (t: IHybridResult['traits'][number]) =>
+      issue.message.includes(`"${t.ref.name}"`);
+    // What the staff solves in its own part.
+    if (
+      staff &&
+      (issue.message === NO_WALKING_SPEED_MESSAGE ||
+        result.traits.some(
+          (t) =>
+            about(t) &&
+            ((issue.level === 'review' && t.pendingAnatomy) ||
+              (issue.step === 'opcoes' && t.via === 'staff'))
+        ))
+    ) {
+      return 'concessoes';
+    }
     if (issue.step !== 'opcoes') return PART_OF[issue.step];
     return result.traits.some(
       (t) =>
@@ -349,11 +367,15 @@ export function doneParts(
   const heranca = chosen && origens && !bad('heranca');
   const atributos =
     isBloodReady(result) && !bad('atributos') && origens && !bad('sangue');
+  // Optional: marked only once it holds something.
+  const concessoes =
+    !bad('concessoes') && result.traits.some((t) => t.via === 'staff');
   return {
     origens,
     sangue,
     heranca,
+    concessoes,
     atributos,
-    resumo: origens && sangue && heranca && atributos,
+    resumo: origens && sangue && heranca && atributos && !bad('concessoes'),
   };
 }

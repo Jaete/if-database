@@ -9,6 +9,9 @@ import { EditingProvider } from './EditingContext';
 import { CatalogLayerProvider } from './CatalogLayerContext';
 import { LevelUpProvider } from './LevelUpContext';
 import { CreationProvider } from './CreationContext';
+import { HeritageProvider } from './HeritageContext';
+import { useHeritageState } from './useHeritageState';
+import { MixSessionProvider } from './MixSessionContext';
 import { useCreationState } from './useCreationState';
 import { useLevelUpState } from './useLevelUpState';
 import { useSheetSounds } from './useSheetSounds';
@@ -96,6 +99,14 @@ const PlayerSheet = ({
     identified,
     initialHistory: history,
     onPlayer: replacePlayer,
+  });
+  const heritage = useHeritageState({
+    player,
+    identified,
+    access: levelUp.access,
+    accessReady: levelUp.accessReady,
+    accessFailed: levelUp.accessFailed,
+    retryAccess: levelUp.retryAccess,
   });
   // Editar livre = papel de staff E não ser a dona (o dono vence o papel): na
   // própria ficha a pessoa vê a experiência de jogadora. O servidor confere de
@@ -291,108 +302,116 @@ const PlayerSheet = ({
       <LevelUpProvider value={levelUp}>
         <CatalogLayerProvider>
           <CreationProvider value={creationValue}>
-            {unsent ? (
-              <div className={handles.playerSheetStage}>
-                <article
-                  className={handles.playerSheet}
-                  aria-label="Ficha em criação"
-                >
-                  <CreationFrame />
-                  <CatalogLayerHost />
-                  <CreationLayerHost />
-                </article>
-              </div>
-            ) : (
-              <div className={handles.playerSheetStage}>
-                <article
-                  ref={sheetRef}
-                  className={handles.playerSheet}
-                  data-view={view}
-                  // Lido pelo EmbedCloseBridge: com alteração não salva, o Esc não
-                  // fecha o modal do fórum e não joga a edição fora.
-                  data-unsaved={isDirty || undefined}
-                  aria-label={`Ficha de ${player.name}`}
-                >
-                  {canEdit && !creation.adjusting && (
-                    <button
-                      type="button"
-                      className={`${handles.sheetEditToggle}${
-                        isEditing
-                          ? ` ${applyModifiers(handles.sheetEditToggle, 'editing')}`
-                          : ''
-                      }`}
-                      onClick={() =>
-                        isEditing ? sounds.discard() : setIsEditing(true)
-                      }
-                      aria-pressed={isEditing}
+            <HeritageProvider value={heritage}>
+              <MixSessionProvider player={player}>
+                {unsent ? (
+                  <div className={handles.playerSheetStage}>
+                    <article
+                      className={handles.playerSheet}
+                      aria-label="Ficha em criação"
                     >
-                      {isEditing ? 'Concluir edição' : 'Editar ficha'}
-                    </button>
-                  )}
-                  <CreationBar />
-                  <Header player={player} onOpenScreen={openScreen} />
-                  <NarrationStyle player={player} />
-                  <div className={handles.playerSheetBody}>
-                    <CommandMenu
-                      player={player}
-                      uid={uid}
-                      panelId={panelId}
-                      items={menu}
-                      active={active}
-                      cursorAt={cursorAt}
-                      menuRef={menuRef}
-                      cursorRef={cursorRef}
-                      registerItem={registerItem}
-                      onClick={handleMenuClick}
-                      onHover={handleMenuHover}
-                      onKeyDown={handleMenuKeyDown}
-                    />
-                    <div
-                      ref={panelRef}
-                      className={handles.playerSheetPanel}
-                      onKeyDown={handlePanelKeyDown}
-                    >
-                      {transition !== 'none' && (
-                        <div
-                          key={`wipe-${screenSeq}`}
-                          className={handles.playerSheetWipe}
-                          aria-hidden="true"
-                        />
-                      )}
-                      <Screen
-                        key={screenSeq}
-                        id={panelId}
-                        labelledBy={tabId(uid, current.id)}
-                        title={screen.title}
-                        sub={screen.sub}
-                        transition={transition}
-                        onBack={backToMenu}
-                      >
-                        {screen.body}
-                      </Screen>
-                    </div>
+                      <CreationFrame />
+                      <CatalogLayerHost />
+                      <CreationLayerHost />
+                    </article>
                   </div>
-                  <Hints message={status || message} />
-                  <CatalogLayerHost />
-                  <LevelUpLayerHost />
-                  <CreationLayerHost />
-                  <SaveBar
-                    visible={isDirty}
-                    summary={summary}
-                    count={dirtyCount}
-                    isSaving={isSaving}
-                    error={saveError}
-                    onSave={() => void save({ approve: creation.adjusting })}
-                    // Nos ajustes do narrador, descartar só limpa o rascunho: a
-                    // edição segue aberta e o caminho de volta é o "Cancelar".
-                    onDiscard={creation.adjusting ? resetDraft : sounds.discard}
-                    saveLabel={
-                      creation.adjusting ? 'Salvar e aprovar' : undefined
-                    }
-                  />
-                </article>
-              </div>
-            )}
+                ) : (
+                  <div className={handles.playerSheetStage}>
+                    <article
+                      ref={sheetRef}
+                      className={handles.playerSheet}
+                      data-view={view}
+                      // Lido pelo EmbedCloseBridge: com alteração não salva, o Esc não
+                      // fecha o modal do fórum e não joga a edição fora.
+                      data-unsaved={isDirty || undefined}
+                      aria-label={`Ficha de ${player.name}`}
+                    >
+                      {canEdit && !creation.adjusting && (
+                        <button
+                          type="button"
+                          className={`${handles.sheetEditToggle}${
+                            isEditing
+                              ? ` ${applyModifiers(handles.sheetEditToggle, 'editing')}`
+                              : ''
+                          }`}
+                          onClick={() =>
+                            isEditing ? sounds.discard() : setIsEditing(true)
+                          }
+                          aria-pressed={isEditing}
+                        >
+                          {isEditing ? 'Concluir edição' : 'Editar ficha'}
+                        </button>
+                      )}
+                      <CreationBar />
+                      <Header player={player} onOpenScreen={openScreen} />
+                      <NarrationStyle player={player} />
+                      <div className={handles.playerSheetBody}>
+                        <CommandMenu
+                          player={player}
+                          uid={uid}
+                          panelId={panelId}
+                          items={menu}
+                          active={active}
+                          cursorAt={cursorAt}
+                          menuRef={menuRef}
+                          cursorRef={cursorRef}
+                          registerItem={registerItem}
+                          onClick={handleMenuClick}
+                          onHover={handleMenuHover}
+                          onKeyDown={handleMenuKeyDown}
+                        />
+                        <div
+                          ref={panelRef}
+                          className={handles.playerSheetPanel}
+                          onKeyDown={handlePanelKeyDown}
+                        >
+                          {transition !== 'none' && (
+                            <div
+                              key={`wipe-${screenSeq}`}
+                              className={handles.playerSheetWipe}
+                              aria-hidden="true"
+                            />
+                          )}
+                          <Screen
+                            key={screenSeq}
+                            id={panelId}
+                            labelledBy={tabId(uid, current.id)}
+                            title={screen.title}
+                            sub={screen.sub}
+                            transition={transition}
+                            onBack={backToMenu}
+                          >
+                            {screen.body}
+                          </Screen>
+                        </div>
+                      </div>
+                      <Hints message={status || message} />
+                      <CatalogLayerHost />
+                      <LevelUpLayerHost />
+                      <CreationLayerHost />
+                      <SaveBar
+                        visible={isDirty}
+                        summary={summary}
+                        count={dirtyCount}
+                        isSaving={isSaving}
+                        error={saveError}
+                        onSave={() =>
+                          void save({ approve: creation.adjusting })
+                        }
+                        // Nos ajustes do narrador, descartar só limpa o rascunho: a
+                        // edição segue aberta e o caminho de volta é o "Cancelar".
+                        onDiscard={
+                          creation.adjusting ? resetDraft : sounds.discard
+                        }
+                        saveLabel={
+                          creation.adjusting ? 'Salvar e aprovar' : undefined
+                        }
+                      />
+                    </article>
+                  </div>
+                )}
+              </MixSessionProvider>
+            </HeritageProvider>
           </CreationProvider>
         </CatalogLayerProvider>
       </LevelUpProvider>

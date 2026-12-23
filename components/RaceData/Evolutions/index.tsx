@@ -89,7 +89,12 @@ const Evolutions = ({ race, current: slug, onSelect, actions }: IProps) => {
                 onClick={() => onSelect(e.slug)}
                 onKeyDown={(ev) => onKey(ev, index)}
               >
-                <RaceArt image={e.image} label={e.name} plate />
+                <RaceArt
+                  image={e.image}
+                  label={e.name}
+                  crest={race.crest}
+                  plate
+                />
                 {on && (
                   <span className={handles.raceEvoSel}>
                     <RaceBadge kind="own">Aberta abaixo</RaceBadge>

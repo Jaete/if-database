@@ -30,6 +30,7 @@ const HeritagePart = ({ builder, result }: IProps) => {
   const lu = useCssHandles(LevelUpViewHandles);
   const handles = useCssHandles(HybridBuilderHandles);
   const { choice, book, canEdit, commit, staff } = builder;
+  const ahead = builder.inSheet ? 'aplicar assim' : 'seguir assim mesmo';
   const granted = result.traits.filter((t) => t.via === 'staff');
   const grantedKeys = new Set(granted.map((t) => matrixKey(t.ref)));
   const dominant = result.origins.find((o) => o.dominant)!;
@@ -78,7 +79,11 @@ const HeritagePart = ({ builder, result }: IProps) => {
           <span>{offer.ref.name}</span>
           <span className={handles.crMixCost}>
             {given ? (
-              'Concedida pela staff'
+              offer.bought ? (
+                'Liberada pela staff'
+              ) : (
+                'Concedida pela staff'
+              )
             ) : price ? (
               <>
                 <Pips on={price} total={price} />
@@ -178,8 +183,8 @@ const HeritagePart = ({ builder, result }: IProps) => {
           {left <= 0
             ? 'Pontos completos. Desmarque uma habilidade para trocar.'
             : result.spent === 0
-              ? 'Nenhum ponto gasto. Dá para seguir assim mesmo.'
-              : `${left === 1 ? 'Sobra' : 'Sobram'} ${pointsText(left)}. Dá para seguir assim mesmo.`}
+              ? `Nenhum ponto gasto. Dá para ${ahead}.`
+              : `${left === 1 ? 'Sobra' : 'Sobram'} ${pointsText(left)}. Dá para ${ahead}.`}
         </p>
       </div>
       {group(

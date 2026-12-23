@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { connectDB } from '@/lib/db';
+import { getStaffTraitCategories } from '@/services/hybridCategory.service';
 import { getRaceBySlug } from '@/services/race.service';
 import RaceData from '@/components/RaceData';
 
@@ -31,11 +32,13 @@ export default async function RacePage({
   const result = await getRaceBySlug(slug);
   if (!result.success || !result.data) notFound();
 
+  const categories = await getStaffTraitCategories(result.data.slug);
   const serialized = JSON.parse(JSON.stringify(result.data));
   return (
     <main>
       <RaceData
         race={serialized}
+        categories={categories}
         initialSub={typeof sub === 'string' ? sub : undefined}
       />
     </main>

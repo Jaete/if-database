@@ -1,0 +1,222 @@
+@use '../../styles/globals' as *;
+
+// "Revisar mestiçagem" (components/PlayerSheet/MixReview). The builder inside
+// keeps its own styles. Handles start with `mixRev`: the scope is global.
+
+.mixRev > .crMix {
+  flex: 1;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.mixRevWho {
+  flex: 1 1 12rem;
+  min-width: 0;
+  margin: 0;
+  @include main-xs($color-text-muted, $font-weight-regular);
+
+  b {
+    display: block;
+    @include main-sm($color-text, $font-weight-semibold);
+  }
+}
+
+.mixRevStatus {
+  flex: none;
+}
+
+.mixRevWait,
+.mixRevError {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  align-content: start;
+  gap: $spacing-3;
+}
+
+.mixRevWait {
+  padding: 0 $spacing-5 $spacing-5;
+  @include main-sm($color-text, $font-weight-semibold);
+}
+
+.mixRevRun {
+  height: $spacing-1;
+  margin: 0 (-$spacing-5);
+  overflow: hidden;
+  background: $color-border;
+
+  &::after {
+    content: '';
+    display: block;
+    width: 32%;
+    height: 100%;
+    background: $color-accent-fill;
+    animation: mixRevSlide 1.25s ease-in-out infinite;
+
+    @media (prefers-reduced-motion: reduce) {
+      width: 100%;
+      opacity: 0.6;
+      animation: none;
+    }
+  }
+}
+
+@keyframes mixRevSlide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(320%);
+  }
+}
+
+.mixRevSkeletons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: $spacing-5;
+}
+
+.mixRevSkeleton {
+  height: 14rem;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-lg;
+  background: $surface-raised;
+}
+
+.mixRevError {
+  justify-items: center;
+  padding: $spacing-12 $spacing-4;
+  text-align: center;
+
+  h3 {
+    margin: 0;
+    @include cinzel-xl($color-text, $font-weight-bold);
+  }
+
+  p {
+    margin: 0;
+    @include main-sm($color-text-muted, $font-weight-regular);
+  }
+}
+
+.mixRevNote,
+.mixRevHand {
+  margin: 0;
+  padding: $spacing-3;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-md;
+  background: $surface-raised;
+  @include main-sm($color-text, $font-weight-regular);
+
+  p {
+    margin: 0;
+  }
+
+  ul {
+    margin: $spacing-2 0 0;
+    padding: 0;
+    list-style: none;
+  }
+}
+
+.mixRevHand {
+  border-color: $warning-border;
+  background: $warning-bg;
+}
+
+// ── Tray ─────────────────────────────────────────────────
+
+.mixRevTray {
+  flex: none;
+  display: grid;
+  gap: $spacing-3;
+  max-height: 45%;
+  overflow-y: auto;
+  padding: $spacing-3 $spacing-5;
+  border-top: 1px solid $color-accent-line;
+  background: $surface-elevated;
+  @include elevation(3);
+
+  @include mobile {
+    padding: $spacing-3 $spacing-4;
+  }
+}
+
+.mixRevTrayTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-2 $spacing-4;
+}
+
+.mixRevTrayMain {
+  flex: 1 1 20rem;
+  min-width: 0;
+  display: grid;
+  justify-items: start;
+  gap: $spacing-1;
+
+  p {
+    margin: 0;
+    @include main-sm($color-text-muted, $font-weight-regular, 1.4);
+  }
+
+  b {
+    color: $color-text;
+    font-weight: $font-weight-semibold;
+  }
+}
+
+.mixRevCounts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-1 $spacing-2;
+
+  > button {
+    min-height: $spacing-8;
+    padding: $spacing-1 0;
+    border: 0;
+    background: none;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+    @include main-xs($color-accent, $font-weight-semibold);
+    @include focus-ring;
+  }
+}
+
+.mixRevColumns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: $spacing-3 $spacing-6;
+  padding-top: $spacing-3;
+  border-top: 1px solid $color-border;
+
+  h5 {
+    margin: 0 0 $spacing-1;
+    @include main-xs($color-text-muted, $font-weight-semibold);
+  }
+}
+
+.mixRevList {
+  display: grid;
+  gap: $spacing-1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  @include main-xs($color-text, $font-weight-regular);
+
+  small {
+    color: $color-text-muted;
+  }
+}
+
+.mixRevIn {
+  color: $color-success;
+}
+
+.mixRevOut {
+  color: $color-error;
+}

@@ -26,7 +26,7 @@ const service = createEntityService<IRace>(RaceModel);
 export async function getRaceOptions() {
   const races = await RaceModel.find()
     .select(
-      'name slug unique images abilityScoreIncrease managed subraces.name evolutions.name'
+      'name slug unique images crest abilityScoreIncrease managed subraces.name evolutions.name'
     )
     .sort({ name: 1 })
     .lean<IRace[]>();
@@ -35,6 +35,7 @@ export async function getRaceOptions() {
     slug: race.slug,
     unique: race.unique,
     images: race.images ?? [],
+    crest: race.crest,
     abilityScoreIncrease: race.abilityScoreIncrease,
     managed: race.managed,
     subraces: (race.subraces ?? []).map((s) => ({ name: s.name })),
@@ -165,6 +166,7 @@ const CATALOG_FIELDS = [
   'slug',
   'unique',
   'images',
+  'crest',
   'abilityScoreIncrease',
   'abilityBonusOverride',
   'creationGrants',
@@ -242,16 +244,17 @@ export async function getRaceCatalog(
   }));
 }
 
-type RaceArt = Pick<IRace, 'images' | 'subraces'>;
+type RaceArt = Pick<IRace, 'images' | 'subraces' | 'crest'>;
 
-/** Os ids enviados usados pela arte da raça e das sub-raças. */
+/** Os ids enviados usados pela arte da raça e das sub-raças e pelo brasão. */
 const raceImageIds = (race?: RaceArt | null) =>
   uploadedImageIds([
     ...(race?.images ?? []).map((image) => image.url),
+    race?.crest,
     ...(race?.subraces ?? []).map((subrace) => subrace.image?.url),
   ]);
 
-const ART_FIELDS = 'images subraces.image';
+const ART_FIELDS = 'images crest subraces.image';
 
 /** Apaga o que `before` usava e `after` não usa mais. */
 async function dropReplacedImages(
@@ -331,7 +334,7 @@ export interface IRaceImportResult {
  */
 function keepCuratedFields(
   data: Omit<IRaceData, 'warnings'>,
-  existing: Pick<IRace, 'summary' | 'images' | 'subraces'> | null
+  existing: Pick<IRace, 'summary' | 'images' | 'crest' | 'subraces'> | null
 ): Omit<IRaceData, 'warnings'> {
   if (!existing) return data;
   const stored = new Map(
@@ -341,6 +344,7 @@ function keepCuratedFields(
     ...data,
     ...(existing.summary ? { summary: existing.summary } : {}),
     images: existing.images?.length ? existing.images : data.images,
+    ...(existing.crest ? { crest: existing.crest } : {}),
     subraces: data.subraces.map((subrace) => ({
       ...subrace,
       image: stored.get(subrace.slug) ?? subrace.image,
@@ -405,8 +409,10 @@ export async function importRaceTopic(
   }
 
   const existing = await RaceModel.findOne({ slug: data.slug })
-    .select('_id createdAt summary images subraces.slug subraces.image')
-    .lean<Pick<IRace, 'createdAt' | 'summary' | 'images' | 'subraces'>>();
+    .select('_id createdAt summary images crest subraces.slug subraces.image')
+    .lean<
+      Pick<IRace, 'createdAt' | 'summary' | 'images' | 'crest' | 'subraces'>
+    >();
   const merged = keepCuratedFields(data, existing);
   await RaceModel.findOneAndReplace(
     { slug: data.slug },

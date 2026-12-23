@@ -178,11 +178,13 @@ const StatusPanel = ({ player, onOpenScreen }: IProps) => {
             </p>
             {editable && lineage && (
               <p className={handles.sheetLegend}>
-                {lineage.mixed
-                  ? 'Mestiço: o incremento segue o que o mestre combinar para a mistura. Preencha a coluna Raça à mão.'
-                  : `${lineage.subrace ? `${lineage.name} · ${lineage.subrace.name}` : lineage.name} sugere ${
-                      suggested.map((chip) => chip.label).join(' · ') || '—'
-                    }.`}
+                {lineage.pointBased
+                  ? `Incremento calculado da mistura: ${lineage.abilityScoreIncrease.join(' ') || 'a definir'}`
+                  : lineage.mixed
+                    ? 'Mestiço: o incremento segue o que o mestre combinar para a mistura. Preencha a coluna Raça à mão.'
+                    : `${lineage.subrace ? `${lineage.name} · ${lineage.subrace.name}` : lineage.name} sugere ${
+                        suggested.map((chip) => chip.label).join(' · ') || '—'
+                      }.`}
                 {mismatch && (
                   <span className={handles.sheetLegendWarn}>
                     {' '}

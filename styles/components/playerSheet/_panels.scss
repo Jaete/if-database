@@ -963,3 +963,46 @@
     @include focus-ring;
   }
 }
+
+// ── Habilidades do Mestiço por pontos ──
+.sheetMasterTags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: $spacing-1;
+  margin-left: $spacing-2;
+}
+
+.sheetMasterRow[data-dim] .sheetMasterName {
+  color: $color-text-muted;
+}
+
+.sheetAbilityWhyAction {
+  display: block;
+  margin-top: $spacing-1;
+  padding: $spacing-1 0;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  @include main-xs($color-accent, $font-weight-semibold);
+  @include focus-ring;
+}
+
+.sheetAbilityWhy {
+  margin: 0;
+  padding: $spacing-2 $spacing-3;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-md;
+  @include main-xs($color-text, $font-weight-regular);
+
+  &--warning {
+    border-color: $warning-border;
+    background: $warning-bg;
+  }
+
+  &--review {
+    border-color: $info-border;
+    background: $info-bg;
+  }
+}

@@ -1,6 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import type { ISpeedSpec } from '@/lib/raceRules';
 import { EditingProvider } from '../EditingContext';
 import { useCreation } from '../CreationContext';
 
@@ -34,6 +35,8 @@ const CreationEditingBridge = ({ children }: IProps) => {
   const setField = (path: string, next: unknown) => {
     if (path === 'raceId' || path === 'raceChoice' || path === 'classId') {
       patch({ fields: { [path]: next } });
+    } else if (path === 'staffSpeed') {
+      patch({ creation: { staffSpeed: next as ISpeedSpec } });
     } else if (path === 'playerSpellcasting.spellRefs') {
       patch({
         fields: {

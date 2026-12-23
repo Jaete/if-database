@@ -21,6 +21,8 @@ export type ClassicRequest =
        * `current`: abre a página da raça de hoje (ajustar a sub-raça).
        */
       focus?: 'mixed' | 'current';
+      /** Part of the mixed review to open on (staff). */
+      part?: 'concessoes';
       /**
        * Opened from the creation: a point-based Mestiço is put together in the
        * race step, so its pickers are read-only here.
@@ -60,6 +62,8 @@ export interface ITrayInfo {
   /** O botão de aplicar fica desligado (nada mudou, ou falta o essencial). */
   canApply: boolean;
   applyLabel: string;
+  /** Aplicar leva algo que não volta. */
+  danger?: boolean;
   /** Trocar de classe pede uma segunda confirmação, na própria bandeja. */
   confirmRemoval: boolean;
 }

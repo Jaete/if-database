@@ -496,6 +496,8 @@ async function updatePlayerWrite(
 export interface IUpdateByIdOptions {
   where?: Record<string, unknown>;
   set?: Record<string, unknown>;
+  /** Campos a remover, na mesma escrita. */
+  unset?: Record<string, unknown>;
   push?: Record<string, unknown>;
   /** Poder de staff nesta escrita: libera talento travado por pré-requisito. */
   isStaff?: boolean;
@@ -587,10 +589,14 @@ export async function updatePlayerById(
         : clean;
   }
 
+  const $set = { ...updateData, ...(options.set ?? {}) };
   const player = await PlayerModel.findOneAndUpdate(
     { _id: id, ...(options.where ?? {}) },
     {
-      $set: { ...updateData, ...(options.set ?? {}) },
+      ...(Object.keys($set).length ? { $set } : {}),
+      ...(Object.keys(options.unset ?? {}).length
+        ? { $unset: options.unset }
+        : {}),
       ...(options.push ? { $push: options.push } : {}),
     },
     { returnDocument: 'after', runValidators: true }

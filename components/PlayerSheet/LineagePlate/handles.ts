@@ -2,6 +2,7 @@ const LineagePlateHandles = [
   'sheetLineage',
   'sheetLineageArt',
   'sheetLineageArtPane',
+  'sheetLineageCrest',
   'sheetLineageMain',
   'sheetLineageTop',
   'sheetLineageCaption',

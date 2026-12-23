@@ -1,0 +1,73 @@
+@use '../../styles/globals' as *;
+
+.sheetMixHand {
+  display: grid;
+  gap: $spacing-3;
+  margin-bottom: $spacing-4;
+}
+
+.sheetMixHandHead {
+  margin: 0;
+  @include main-sm($color-text, $font-weight-regular);
+
+  b {
+    font-weight: $font-weight-semibold;
+  }
+}
+
+.sheetMixHandBox {
+  display: grid;
+  justify-items: start;
+  gap: $spacing-2;
+  padding: $spacing-3 $spacing-4;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-md;
+  background: $surface;
+
+  > p {
+    margin: 0;
+    @include main-xs($color-text-muted, $font-weight-regular);
+  }
+
+  > button {
+    padding: $spacing-1 $spacing-3;
+    border-radius: $radius-md;
+    cursor: pointer;
+    @include btn-ghost;
+    @include main-xs($color-text-muted, $font-weight-semibold);
+    @include focus-ring;
+  }
+}
+
+.sheetMixHandList {
+  justify-self: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li + li {
+    border-top: 1px solid $color-border;
+  }
+
+  label {
+    display: flex;
+    align-items: center;
+    gap: $spacing-3;
+    min-height: $spacing-11;
+    cursor: pointer;
+    @include main-sm($color-text, $font-weight-regular);
+  }
+
+  input {
+    flex: none;
+    width: $spacing-4;
+    height: $spacing-4;
+    accent-color: $color-accent-fill;
+    @include focus-ring;
+
+    &:checked + span {
+      color: $color-text-muted;
+      text-decoration: line-through;
+    }
+  }
+}

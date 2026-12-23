@@ -149,6 +149,7 @@ const CatalogLayer = ({ request, onClose }: IProps) => {
       <div className={handles.sheetCodexBody}>{renderBody()}</div>
       <Tray
         tray={tray}
+        controls={state.controls}
         leaving={leaving}
         onUndo={state.undo}
         onApply={state.apply}

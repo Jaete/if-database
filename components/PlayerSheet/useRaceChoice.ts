@@ -7,10 +7,12 @@ import type {
   IPlayerLineage,
 } from '@/db/citizens/citizen.d';
 import type { IRaceCatalogEntry } from '@/db/races/race.d';
+import { hybridPointsOf } from '@/lib/hybrid/rules';
 import { buildLineage, raceAbility } from '@/services/raceLineage';
-import { resolveRaceTraits } from '@/services/raceTraits.service';
+import { isMixedRace, resolveRaceTraits } from '@/services/raceTraits.service';
 import { loadRaceCatalog } from './catalogs';
 import { useEditing } from './EditingContext';
+import { useMixSession } from './MixSessionContext';
 
 /**
  * A raça de uma ficha ligada ao códice.
@@ -25,6 +27,7 @@ export const useRaceChoice = () => {
   const { editable, value, read, objects, isFieldDirty } = useEditing();
   const [catalog, setCatalog] = useState<IRaceCatalogEntry[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const mix = useMixSession();
 
   useEffect(() => {
     if (!editable || catalog) return;
@@ -50,15 +53,33 @@ export const useRaceChoice = () => {
   const bySlug = catalog ? new Map(catalog.map((r) => [r.slug, r])) : null;
   const race = catalog?.find((r) => r.id === raceId);
 
-  const live =
-    dirty && race && bySlug
-      ? (() => {
-          const traits = resolveRaceTraits(race, choice, bySlug);
-          return {
-            lineage: buildLineage(race, choice, bySlug, traits),
-            abilities: traits.map((trait) => raceAbility(trait)),
-          };
-        })()
+  // A point-based mix needs the matrix: the session computes it, and until
+  // then the plate shows the draft's origins with the wait.
+  const pointMixed =
+    !!race && isMixedRace(race) && hybridPointsOf(race) !== null;
+
+  // A staff speed alone keeps the stored plate until its preview arrives.
+  const speedOnly = !dirty && pointMixed && !!mix.preview;
+
+  const live = speedOnly
+    ? mix.preview
+    : dirty && race && bySlug
+      ? pointMixed
+        ? (mix.preview ?? {
+            lineage: {
+              ...buildLineage(race, choice, bySlug, []),
+              pointBased: true,
+              issues: [],
+            },
+            abilities: [],
+          })
+        : (() => {
+            const traits = resolveRaceTraits(race, choice, bySlug);
+            return {
+              lineage: buildLineage(race, choice, bySlug, traits),
+              abilities: traits.map((trait) => raceAbility(trait)),
+            };
+          })()
       : null;
 
   const lineage = live?.lineage ?? stored;

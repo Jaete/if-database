@@ -77,7 +77,11 @@ const RaceGrid = ({
           {cover && (
             // A chave refaz o nó a cada raça: a entrada em fade vem do CSS.
             <div key={cover.slug} className={handles.raceAtlasBandArt}>
-              <RaceArt image={cover.images[0]} label={cover.name} />
+              <RaceArt
+                image={cover.images[0]}
+                label={cover.name}
+                crest={cover.crest}
+              />
             </div>
           )}
         </div>

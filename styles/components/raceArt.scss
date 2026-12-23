@@ -57,8 +57,8 @@
   position: relative;
   display: grid;
   place-items: center;
-  width: 34%;
-  max-width: 7rem;
+  width: 44%;
+  max-width: 9rem;
   aspect-ratio: 1;
   transform: rotate(45deg);
   border: 1px solid with-alpha($color-accent-line, 0.45);
@@ -74,6 +74,18 @@
 .raceMonoLetter {
   transform: rotate(-45deg);
   @include cinzel-2xl($color-accent, $font-weight-bold, 1);
+}
+
+.raceMonoCrest {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+// Counter-rotated and scaled by √2 so the icon covers the whole diamond.
+.raceMonoIcon {
+  object-fit: cover;
+  transform: rotate(-45deg) scale(1.42);
 }
 
 .raceMonoNote {

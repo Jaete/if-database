@@ -12,6 +12,11 @@ import { useCatalogRequest } from '../CatalogLayerContext';
 import { useRaceChoice } from '../useRaceChoice';
 import { usePendingPicks } from '../usePendingPicks';
 import PendingFeaturePick from '../PendingFeaturePick';
+import HeritageTag from '../../HeritageTag';
+import HeritageWait from '../HeritageWait';
+import { useHeritage } from '../HeritageContext';
+import { useLevelUp } from '../LevelUpContext';
+import { heritageState } from './heritageState';
 import type { IPendingFeaturePick } from '@/lib/pendingPicks';
 import AbilitiesPanelHandles from './handles';
 
@@ -30,6 +35,10 @@ interface IAbility {
   origin?: string;
   via?: 'hybridHeritage' | 'dominantBlood';
   originTag?: string;
+  option?: string;
+  staffGranted?: boolean;
+  noEffect?: boolean;
+  pendingAnatomy?: boolean;
 }
 
 interface IEntry extends IAbility {
@@ -83,6 +92,9 @@ const AbilitiesPanel = () => {
     read<IPendingFeaturePick[]>('pendingFeaturePicks') ?? [];
   const catalog = useCatalogRequest();
   const { lineage, abilities: raceAbilities, freeText } = useRaceChoice();
+  const { heritage } = useHeritage();
+  const { access } = useLevelUp();
+  const pointBased = !!lineage?.pointBased;
   const className = String(value('class') ?? '').trim();
   const keyOf = (entry: IEntry) => `${entry.path}:${entry.at}`;
 
@@ -112,6 +124,10 @@ const AbilitiesPanel = () => {
     }));
   const everyEntry = [...raceEntries, ...entries];
 
+  /** Owner and staff only: `heritage` is null for everyone else. */
+  const stateOf = (entry: IEntry) =>
+    heritageState(entry, raceEntries.length, heritage);
+
   // Em edição todos os grupos aparecem, mesmo vazios: sem a faixa do grupo não
   // haveria onde clicar para criar a primeira entrada dele.
   const groups = GROUPS.map((group) => ({
@@ -140,17 +156,94 @@ const AbilitiesPanel = () => {
     return <p className={handles.sheetEmpty}>Nenhuma habilidade registrada.</p>;
   }
 
+  const viaOf = (entry: IEntry) =>
+    entry.staffGranted
+      ? 'Concedida pela staff'
+      : entry.via === 'dominantBlood'
+        ? 'Sangue Forte'
+        : 'Herança Híbrida';
+
+  const isMixedTrait = (entry: IEntry) => pointBased && entry.source === 'race';
+
   /** De onde a entrada vem, na voz da ficha: a classe ligada ou o grupo. */
   const kickerOf = (entry: IEntry) =>
-    entry.source === 'class'
-      ? `${className || 'Classe'}${entry.level ? ` · nível ${entry.level}` : ''}`
-      : entry.source === 'race'
-        ? entry.via === 'dominantBlood'
-          ? `Sangue Forte · ${entry.origin}`
-          : entry.via === 'hybridHeritage'
-            ? `Herança Híbrida · ${entry.origin}`
-            : (entry.origin ?? 'Raça')
-        : entry.group;
+    isMixedTrait(entry)
+      ? viaOf(entry)
+      : entry.source === 'class'
+        ? `${className || 'Classe'}${entry.level ? ` · nível ${entry.level}` : ''}`
+        : entry.source === 'race'
+          ? entry.via === 'dominantBlood'
+            ? `Sangue Forte · ${entry.origin}`
+            : entry.via === 'hybridHeritage'
+              ? `Herança Híbrida · ${entry.origin}`
+              : (entry.origin ?? 'Raça')
+          : entry.group;
+
+  const metaOf = (entry: IEntry) => {
+    if (!isMixedTrait(entry)) return undefined;
+    const { cost } = stateOf(entry);
+    return [
+      { label: 'Origem', value: entry.origin ?? 'Raça' },
+      ...(entry.option ? [{ label: 'Opção', value: entry.option }] : []),
+      // The matrix cost reaches the staff only.
+      ...(access.isStaff && entry.staffGranted
+        ? [{ label: 'Custo', value: 'Nenhum' }]
+        : access.isStaff && cost !== undefined
+          ? [{ label: 'Custo', value: cost }]
+          : []),
+    ];
+  };
+
+  /** Staff editing: straight to where the grant is decided. */
+  const toGrants = (label: string) =>
+    editable &&
+    access.isStaff && (
+      <button
+        type="button"
+        className={handles.sheetAbilityWhyAction}
+        onClick={() => {
+          reader.setReading(null);
+          catalog.open({ kind: 'race', focus: 'mixed', part: 'concessoes' });
+        }}
+      >
+        {label}
+      </button>
+    );
+
+  const noteOf = (entry: IEntry) => {
+    if (!isMixedTrait(entry)) return undefined;
+    const { inert, pending, reason } = stateOf(entry);
+    if (inert) {
+      return (
+        <p
+          className={`${handles.sheetAbilityWhy} ${handles.sheetAbilityWhy}--warning`}
+        >
+          <b>Sem efeito.</b>{' '}
+          {reason ?? 'O requisito desta habilidade não está nesta ficha.'}
+        </p>
+      );
+    }
+    if (pending) {
+      return (
+        <p
+          className={`${handles.sheetAbilityWhy} ${handles.sheetAbilityWhy}--review`}
+        >
+          <b>Aguarda o narrador.</b> Pede um corpo que o Sangue Forte não tem.
+          {toGrants('Avaliar em Concessões')}
+        </p>
+      );
+    }
+    if (entry.staffGranted) {
+      return (
+        <p className={handles.sheetAbilityWhy}>
+          <b>Concedida pela staff.</b> Não gasta pontos de herança e vale mesmo
+          fora das origens.
+          {toGrants('Ver concessões')}
+        </p>
+      );
+    }
+    return undefined;
+  };
 
   const modals = (
     <>
@@ -172,6 +265,7 @@ const AbilitiesPanel = () => {
             <span className={handles.sheetReaderKicker}>
               {kickerOf(reader.reading)}
             </span>
+            {noteOf(reader.reading)}
             <p className={handles.sheetReaderText}>
               {reader.reading.description || 'Sem descrição.'}
             </p>
@@ -220,11 +314,15 @@ const AbilitiesPanel = () => {
 
   const renderRow = (entry: IEntry) => {
     const key = keyOf(entry);
+    const mixedTrait = isMixedTrait(entry);
+    const { inert, pending } = stateOf(entry);
     return (
       <div
         key={key}
         className={handles.sheetMasterRow}
         data-current={key === (shown && keyOf(shown)) || undefined}
+        // Staff reading someone else's sheet sees what is not in effect.
+        data-dim={(mixedTrait && (inert || pending)) || undefined}
         onClick={() => reader.preview(key)}
         onMouseEnter={() => reader.preview(key)}
         onFocus={() => reader.preview(key)}
@@ -236,13 +334,30 @@ const AbilitiesPanel = () => {
                             única diferença visível entre o que a classe
                             concede e o que foi digitado seria a ausência do
                             lápis, e só em modo edição. */}
-            {(entry.source === 'class' || entry.source === 'race') && (
-              <span className={handles.sheetMasterOrigin}>
-                {entry.source === 'race'
-                  ? (entry.originTag ?? 'raça')
-                  : 'classe'}
+            {mixedTrait && (
+              <span className={handles.sheetMasterTags}>
+                <HeritageTag
+                  tone={entry.via === 'dominantBlood' ? 'accent' : 'neutral'}
+                >
+                  {viaOf(entry)}
+                </HeritageTag>
+                {inert ? (
+                  <HeritageTag tone="warning">Sem efeito</HeritageTag>
+                ) : (
+                  pending && (
+                    <HeritageTag tone="review">Aguarda o narrador</HeritageTag>
+                  )
+                )}
               </span>
             )}
+            {!mixedTrait &&
+              (entry.source === 'class' || entry.source === 'race') && (
+                <span className={handles.sheetMasterOrigin}>
+                  {entry.source === 'race'
+                    ? (entry.originTag ?? 'raça')
+                    : 'classe'}
+                </span>
+              )}
           </span>
           {entry.description && (
             <span className={handles.sheetMasterSummary}>
@@ -291,6 +406,7 @@ const AbilitiesPanel = () => {
           página ›
         </a>
       </span>
+      {pointBased && <HeritageWait />}
       {raceEntries.map(renderRow)}
       {raceEntries.length === 0 && (
         <p className={handles.sheetEmpty}>
@@ -300,6 +416,14 @@ const AbilitiesPanel = () => {
       {editable && (
         <div className={handles.sheetMasterNote}>
           <span>Estas vêm da raça e não se editam aqui.</span>
+          {lineage.mixed && (
+            <button
+              type="button"
+              onClick={() => catalog.open({ kind: 'race', focus: 'mixed' })}
+            >
+              Revisar mestiçagem
+            </button>
+          )}
           <button type="button" onClick={() => catalog.open({ kind: 'race' })}>
             Trocar raça
           </button>
@@ -394,6 +518,8 @@ const AbilitiesPanel = () => {
             kicker={kickerOf(shown)}
             title={shown.name}
             text={shown.description}
+            meta={metaOf(shown)}
+            note={noteOf(shown)}
           />
         )}
       </div>

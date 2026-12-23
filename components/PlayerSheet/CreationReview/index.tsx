@@ -6,6 +6,7 @@ import { sheetSounds } from '@/lib/sheetSounds';
 import { ATTRIBUTES } from '@/lib/creation';
 import { ATTRIBUTE_LABELS } from '@/lib/levelUp';
 import { formatModifier } from '@/lib/stats';
+import { plainIssue } from '@/lib/hybrid/builder';
 import { ClassSigilIcon, CheckIcon, LockIcon } from '../../Icons';
 import CopyFichaTag from '../../CopyFichaTag';
 import LevelUpButton from '@/components/LevelUpButton';
@@ -15,6 +16,8 @@ import SoundButton from '../SoundButton';
 import CreationViewHandles from '../CreationView/handles';
 import { derive } from '../CreationView/derive';
 import { useCreation } from '../CreationContext';
+import { useCatalogRequest } from '../CatalogLayerContext';
+import MixSummary from './MixSummary';
 import '@/styles/components/levelUp.scss';
 import '@/styles/components/creation.scss';
 
@@ -45,6 +48,7 @@ const CreationReview = () => {
   const lu = useCssHandles(LevelUpViewHandles);
   const handles = useCssHandles(CreationViewHandles);
   const creation = useCreation();
+  const catalog = useCatalogRequest();
   const { data, player, close, busy } = creation;
   const [returning, setReturning] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -86,6 +90,18 @@ const CreationReview = () => {
   )
     .filter((s) => s.proficient)
     .map((s) => s.name);
+  const hybrid = data.context.hybrid;
+  const reviews = (hybrid?.issues ?? []).filter((i) => i.level === 'review');
+  const narratorItems = reviews.length;
+  const canAdjust =
+    creation.isStaff &&
+    (creation.status === 'submitted' || creation.status === 'returned');
+  // Deciding is an adjustment: the grants part over the sheet, then
+  // "Salvar e aprovar".
+  const decide = () => {
+    creation.startAdjust();
+    catalog.open({ kind: 'race', focus: 'mixed', part: 'concessoes' });
+  };
   const fields: [string, string][] = [
     ['Nome', String(player.name ?? '')],
     ['Epíteto', String(player.subtitle ?? '')],
@@ -193,6 +209,22 @@ const CreationReview = () => {
                 {i.message}
               </li>
             ))}
+            {canAdjust &&
+              reviews.map((i) => (
+                <li
+                  key={i.message}
+                  className={handles.crIssue}
+                  data-kind="review"
+                >
+                  <span>{plainIssue(i.message)}</span>
+                  <LevelUpButton
+                    disabled={required.length > 0}
+                    onClick={decide}
+                  >
+                    Decidir
+                  </LevelUpButton>
+                </li>
+              ))}
             {soft.map((i, n) => (
               <li
                 key={`s${n}`}
@@ -210,7 +242,17 @@ const CreationReview = () => {
             {fields.map(([label, value]) => (
               <div key={label} className={handles.crFieldItem}>
                 <dt>{label}</dt>
-                <dd data-empty={!value || undefined}>{value || 'vazio'}</dd>
+                {label === 'Raça' && hybrid ? (
+                  <dd>
+                    <MixSummary
+                      hybrid={hybrid}
+                      parents={data.context.parents}
+                      player={player}
+                    />
+                  </dd>
+                ) : (
+                  <dd data-empty={!value || undefined}>{value || 'vazio'}</dd>
+                )}
               </div>
             ))}
           </dl>
@@ -267,7 +309,13 @@ const CreationReview = () => {
         <div className={lu.luFootProg}>
           <span>
             {required.length === 0
-              ? 'Pronta para aprovar'
+              ? narratorItems > 0
+                ? `Pronta para aprovar. ${
+                    narratorItems === 1
+                      ? '1 item espera o narrador e não impede'
+                      : `${narratorItems} itens esperam o narrador e não impedem`
+                  } a aprovação.`
+                : 'Pronta para aprovar'
               : `${required.length} pendência(s) obrigatória(s)`}
           </span>
         </div>
