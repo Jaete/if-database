@@ -43,6 +43,8 @@ const STATUS_TEXT: Record<StreamStatus, string> = {
 export default class AvisosIfPlugin extends Plugin {
   settings: ISettings = { appUrl: DEFAULT_APP_URL };
   status: StreamStatus = 'connecting';
+  /** Set while the settings tab shows the status, to redraw it. */
+  onStatusChange: (() => void) | null = null;
   private stream: AbortController | null = null;
   private wake: (() => void) | null = null;
 
@@ -86,6 +88,7 @@ export default class AvisosIfPlugin extends Plugin {
     if (!secret) return;
     const controller = new AbortController();
     this.stream = controller;
+    this.status = 'connecting';
     void runStream({
       url: secret.url,
       token: secret.token,
@@ -93,6 +96,7 @@ export default class AvisosIfPlugin extends Plugin {
       fetch: (input, init) => fetch(input, init),
       onStatus: (status) => {
         this.status = status;
+        this.onStatusChange?.();
       },
       onAlerts: (batch) => this.receive(secret, batch),
       sleep: (ms, signal) =>
@@ -137,7 +141,11 @@ export default class AvisosIfPlugin extends Plugin {
       added = result.added;
       return result.content;
     });
-    if (added.length) new Notice(noticeText(batch, added), 10_000);
+    if (added.length) {
+      const text = noticeText(batch, added);
+      new Notice(text, 10_000);
+      this.notifySystem(text);
+    }
     // Only ids go back: nothing from the vault is sent.
     try {
       await fetch(`${secret.url}/api/alerts/obsidian/ack`, {
@@ -150,6 +158,21 @@ export default class AvisosIfPlugin extends Plugin {
       });
     } catch {
       // Sent again on the next connection; the note will not repeat it.
+    }
+  }
+
+  /**
+   * The in-app notice is missed when Obsidian is behind another window. Sent
+   * even when focused: a focus check could hold it back.
+   * Desktop only: the mobile app has no system notification for plugins.
+   */
+  private notifySystem(text: string) {
+    if (!Platform.isDesktopApp) return;
+    try {
+      const notification = new Notification('Avisos IF', { body: text });
+      notification.onclick = () => window.focus();
+    } catch {
+      // The in-app notice and the note are still there.
     }
   }
 
@@ -214,15 +237,21 @@ class AvisosSettingTab extends PluginSettingTab {
     super(app, plugin);
   }
 
+  hide(): void {
+    this.plugin.onStatusChange = null;
+  }
+
   display(): void {
     const { containerEl, plugin } = this;
     containerEl.empty();
+    plugin.onStatusChange = null;
     const paired = plugin.readSecret();
 
     if (paired) {
-      new Setting(containerEl)
+      const describe = () => `${paired.url} · ${STATUS_TEXT[plugin.status]}`;
+      const row = new Setting(containerEl)
         .setName('Aparelho pareado')
-        .setDesc(`${paired.url} · ${STATUS_TEXT[plugin.status]}`)
+        .setDesc(describe())
         .addButton((button) =>
           button.setButtonText('Desconectar').onClick(async () => {
             button.setDisabled(true);
@@ -230,6 +259,7 @@ class AvisosSettingTab extends PluginSettingTab {
             this.display();
           })
         );
+      plugin.onStatusChange = () => row.setDesc(describe());
       return;
     }
 

@@ -1,7 +1,7 @@
 {
   "id": "if-database-avisos",
   "name": "Avisos IF",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "minAppVersion": "1.11.4",
   "description": "Recebe os avisos de aventura do IF Database na nota \"Avisos IF\".",
   "author": "IF Database",

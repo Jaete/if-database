@@ -194,6 +194,8 @@ var AvisosIfPlugin = class extends import_obsidian.Plugin {
     super(...arguments);
     this.settings = { appUrl: DEFAULT_APP_URL };
     this.status = "connecting";
+    /** Set while the settings tab shows the status, to redraw it. */
+    this.onStatusChange = null;
     this.stream = null;
     this.wake = null;
   }
@@ -231,6 +233,7 @@ var AvisosIfPlugin = class extends import_obsidian.Plugin {
     if (!secret) return;
     const controller = new AbortController();
     this.stream = controller;
+    this.status = "connecting";
     void runStream({
       url: secret.url,
       token: secret.token,
@@ -238,6 +241,7 @@ var AvisosIfPlugin = class extends import_obsidian.Plugin {
       fetch: (input, init) => fetch(input, init),
       onStatus: (status) => {
         this.status = status;
+        this.onStatusChange?.();
       },
       onAlerts: (batch) => this.receive(secret, batch),
       sleep: (ms, signal) => new Promise((resolve) => {
@@ -279,7 +283,11 @@ var AvisosIfPlugin = class extends import_obsidian.Plugin {
       added = result.added;
       return result.content;
     });
-    if (added.length) new import_obsidian.Notice(noticeText(batch, added), 1e4);
+    if (added.length) {
+      const text = noticeText(batch, added);
+      new import_obsidian.Notice(text, 1e4);
+      this.notifySystem(text);
+    }
     try {
       await fetch(`${secret.url}/api/alerts/obsidian/ack`, {
         method: "POST",
@@ -289,6 +297,19 @@ var AvisosIfPlugin = class extends import_obsidian.Plugin {
         },
         body: JSON.stringify({ ids: batch.items.map((i) => i.id) })
       });
+    } catch {
+    }
+  }
+  /**
+   * The in-app notice is missed when Obsidian is behind another window. Sent
+   * even when focused: a focus check could hold it back.
+   * Desktop only: the mobile app has no system notification for plugins.
+   */
+  notifySystem(text) {
+    if (!import_obsidian.Platform.isDesktopApp) return;
+    try {
+      const notification = new Notification("Avisos IF", { body: text });
+      notification.onclick = () => window.focus();
     } catch {
     }
   }
@@ -342,18 +363,24 @@ var AvisosSettingTab = class extends import_obsidian.PluginSettingTab {
     super(app, plugin);
     this.plugin = plugin;
   }
+  hide() {
+    this.plugin.onStatusChange = null;
+  }
   display() {
     const { containerEl, plugin } = this;
     containerEl.empty();
+    plugin.onStatusChange = null;
     const paired = plugin.readSecret();
     if (paired) {
-      new import_obsidian.Setting(containerEl).setName("Aparelho pareado").setDesc(`${paired.url} · ${STATUS_TEXT[plugin.status]}`).addButton(
+      const describe = () => `${paired.url} · ${STATUS_TEXT[plugin.status]}`;
+      const row = new import_obsidian.Setting(containerEl).setName("Aparelho pareado").setDesc(describe()).addButton(
         (button) => button.setButtonText("Desconectar").onClick(async () => {
           button.setDisabled(true);
           new import_obsidian.Notice(await plugin.disconnect());
           this.display();
         })
       );
+      plugin.onStatusChange = () => row.setDesc(describe());
       return;
     }
     new import_obsidian.Setting(containerEl).setName("Endereço do app").setDesc("Deixe como está, a não ser que o narrador informe outro.").addText(
