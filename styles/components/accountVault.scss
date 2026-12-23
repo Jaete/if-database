@@ -1,0 +1,217 @@
+@use '../../styles/globals' as *;
+
+// /contas and /contas/confirmar. The buttons are shared with the switcher embed.
+
+.cvPage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: $spacing-7;
+  max-width: 44rem;
+  margin: 0 auto;
+  // The left side leaves room for the fixed menu button.
+  padding: $spacing-8 $spacing-6 $spacing-20 $spacing-20;
+
+  @include mobile {
+    padding: ($spacing-16 + $spacing-2) $spacing-4 $spacing-20;
+  }
+}
+
+.cvHead {
+  display: grid;
+  gap: $spacing-3;
+  justify-items: start;
+}
+
+.cvTitle {
+  @include cinzel-3xl($color-accent, $font-weight-bold, 1.2, 0.04em);
+  margin: 0;
+
+  @include mobile {
+    @include cinzel-2xl($color-accent, $font-weight-bold, 1.2, 0.04em);
+  }
+}
+
+.cvLead {
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+  margin: 0;
+  max-width: 64ch;
+}
+
+.cvSection {
+  display: grid;
+  gap: $spacing-3;
+}
+
+.cvHeading {
+  @include cinzel-lg($color-text, $font-weight-bold, 1.3, 0.04em);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.cvBox {
+  display: grid;
+  gap: $spacing-4;
+  padding: $spacing-5;
+  background: $surface-raised;
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+
+  @include mobile {
+    padding: $spacing-4;
+  }
+}
+
+.cvList {
+  gap: 0;
+  margin: 0;
+  padding-block: $spacing-1;
+  list-style: none;
+}
+
+.cvRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-3;
+  padding: $spacing-4 0;
+
+  & + & {
+    border-top: 1px solid $color-border;
+  }
+
+  .cvForm {
+    flex: 1 1 100%;
+  }
+}
+
+.cvWho {
+  display: flex;
+  align-items: center;
+  gap: $spacing-3;
+  min-width: 0;
+}
+
+.cvAvatar {
+  @include flex-center();
+  flex: none;
+  width: $spacing-10;
+  height: $spacing-10;
+  overflow: hidden;
+  border: 1px solid $color-accent-line;
+  border-radius: $radius-full;
+  @include cinzel-md($color-accent, $font-weight-bold, 1);
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.cvName {
+  @include main-md($color-text, $font-weight-semibold, 1.3);
+  overflow-wrap: anywhere;
+}
+
+.cvTag {
+  padding: $spacing-1 $spacing-2;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-sm;
+  @include main-xs($color-text-muted, $font-weight-semibold, 1);
+}
+
+.cvActions,
+.cvFormActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2;
+}
+
+.cvForm {
+  display: grid;
+  gap: $spacing-3;
+}
+
+.cvField {
+  display: grid;
+  gap: $spacing-1;
+  max-width: 24rem;
+  @include main-sm($color-text, $font-weight-semibold, 1.4);
+}
+
+.cvInput {
+  @include field-input;
+  width: 100%;
+  min-height: $spacing-11;
+  padding: $spacing-2 $spacing-3;
+  border-radius: $radius-sm;
+  @include main-md($color-text, $font-weight-regular, 1.4);
+}
+
+.cvSkeleton {
+  display: flex;
+  justify-content: center;
+  padding: $spacing-12 0;
+}
+
+.cvConfirm {
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: $spacing-20 $spacing-4 $spacing-12;
+  text-align: center;
+
+  .inlineNotice {
+    text-align: left;
+  }
+}
+
+.cvBtn {
+  display: inline-flex;
+  gap: $spacing-2;
+  align-items: center;
+  justify-content: center;
+  min-height: $spacing-10;
+  padding: $spacing-2 $spacing-4;
+  border-radius: $radius-sm;
+  @include cinzel-sm($color-text, $font-weight-bold, 1.2, 0.02em);
+  text-decoration: none;
+  cursor: pointer;
+  @include focus-ring();
+
+  svg {
+    flex: none;
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  @include mobile {
+    min-height: $spacing-11;
+  }
+}
+
+.cvBtn.cvBtn--primary {
+  @include btn-primary;
+  border-radius: $radius-sm;
+}
+
+.cvBtn.cvBtn--secondary {
+  @include btn-secondary;
+  border-radius: $radius-sm;
+}
+
+.cvBtn.cvBtn--ghost {
+  @include btn-ghost;
+  border-radius: $radius-sm;
+  color: $color-text-muted;
+}
+
+.cvBtn.cvBtn--danger {
+  @include btn-danger;
+  border-radius: $radius-sm;
+}

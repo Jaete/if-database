@@ -13,6 +13,12 @@ export const SSO_ERRORS: Record<string, string> = {
   erro_interno: 'Não foi possível entrar pelo fórum. Tente novamente.',
 };
 
+const FORUM_REASONS: Record<string, string> = {
+  '/avisos': 'Entre para escolher onde receber os avisos de aventura.',
+  '/contas': 'Entre com o fórum para cuidar das suas contas.',
+  '/contas/confirmar': 'Entre com o fórum para confirmar a conta nova.',
+};
+
 function readSsoError(): string {
   if (typeof window === 'undefined') return '';
   const reason = new URLSearchParams(window.location.search).get('sso_error');
@@ -22,7 +28,9 @@ function readSsoError(): string {
 
 export const useLoginModal = () => {
   const { login, loginWithForum, isLoading, forumLink } = useAuth();
-  const fromAlerts = usePathname() === '/avisos';
+  const pathname = usePathname();
+  // Screens where only the forum login works: it is offered first, with why.
+  const forumReason = FORUM_REASONS[pathname ?? ''] ?? null;
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -110,7 +118,7 @@ export const useLoginModal = () => {
   };
 
   return {
-    fromAlerts,
+    forumReason,
     isLoading,
     mode,
     username,

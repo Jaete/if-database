@@ -1,0 +1,103 @@
+@use '../../styles/globals' as *;
+
+// /embed/contas, sized by the forum panel that hosts it.
+
+.swPanel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: $spacing-3;
+  padding: $spacing-4;
+  background: $surface-raised;
+}
+
+// The panel follows the forum's theme (?tema=): no corner toggle here.
+main:has(.swPanel) ~ .embedThemeToggle {
+  display: none;
+}
+
+.swTitle {
+  // Room for the close button the forum draws over the top right corner.
+  padding-right: $spacing-10;
+  @include cinzel-md($color-accent, $font-weight-bold, 1.3, 0.04em);
+  margin: 0;
+}
+
+.swText {
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+  margin: 0;
+}
+
+.swList {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li + li {
+    border-top: 1px solid $color-border;
+  }
+}
+
+.swItem {
+  display: flex;
+  align-items: center;
+  gap: $spacing-3;
+  width: 100%;
+  padding: $spacing-2;
+  background: transparent;
+  border: 0;
+  border-radius: $radius-sm;
+  color: $color-text;
+  text-align: left;
+  cursor: pointer;
+  @include focus-ring();
+
+  &:hover:not(:disabled) {
+    background: $accent-overlay;
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+.swAvatar {
+  @include flex-center();
+  flex: none;
+  width: $spacing-10;
+  height: $spacing-10;
+  overflow: hidden;
+  border: 1px solid $color-accent-line;
+  border-radius: $radius-full;
+  @include cinzel-md($color-accent, $font-weight-bold, 1);
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.swName {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  @include main-md($color-text, $font-weight-semibold, 1.3);
+}
+
+.swHint {
+  @include main-xs($color-text-muted, $font-weight-semibold, 1);
+  color: $color-accent;
+}
+
+.swFoot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2;
+}
+
+.swLoading {
+  display: flex;
+  justify-content: center;
+  padding: $spacing-8 0;
+}

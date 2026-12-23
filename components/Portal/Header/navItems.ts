@@ -15,6 +15,7 @@ import {
   SlidersIcon,
   UserNurseIcon,
   UserPlusIcon,
+  UsersIcon,
 } from '../../Icons';
 
 export interface IHeaderItem {
@@ -49,6 +50,13 @@ export const ACCOUNT_ITEMS: Record<'in' | 'out', IHeaderItem[]> = {
       label: 'Mensagens',
       href: '/privmsg?folder=inbox',
       icon: MailOpenIcon,
+    },
+    {
+      // The account menu lives on the forum pages (conta-switcher.js).
+      id: 'contas',
+      label: 'Contas',
+      href: '/forum#ifdb-contas',
+      icon: UsersIcon,
     },
     {
       id: 'sair',

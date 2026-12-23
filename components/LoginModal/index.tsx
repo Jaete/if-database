@@ -10,7 +10,7 @@ import '@/styles/components/loginModal.scss';
 const LoginModal = () => {
   const handles = useCssHandles(LoginModalHandles);
   const {
-    fromAlerts,
+    forumReason,
     isLoading,
     mode,
     username,
@@ -40,8 +40,7 @@ const LoginModal = () => {
     );
   }
 
-  // Coming from the alerts page, the forum login is the one that works there.
-  const primary = fromAlerts
+  const primary = forumReason
     ? ` ${applyModifiers(handles.forumBtn, 'primary')}`
     : '';
   const forumButton = (
@@ -60,7 +59,7 @@ const LoginModal = () => {
     </div>
   );
   const submitClass = `${handles.submitBtn}${
-    fromAlerts ? ` ${applyModifiers(handles.submitBtn, 'secondary')}` : ''
+    forumReason ? ` ${applyModifiers(handles.submitBtn, 'secondary')}` : ''
   }`;
 
   return (
@@ -68,11 +67,9 @@ const LoginModal = () => {
       <div className={handles.loginOverlay}>
         <div className={handles.card}>
           <h1 className={handles.title}>BESTIÁRIO DE TERRALÉM</h1>
-          {fromAlerts && (
+          {forumReason && (
             <>
-              <p className={handles.why}>
-                Entre para escolher onde receber os avisos de aventura.
-              </p>
+              <p className={handles.why}>{forumReason}</p>
               {forumButton}
               {divider}
             </>
@@ -90,7 +87,7 @@ const LoginModal = () => {
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="Digite seu usuário"
-                  autoFocus={!fromAlerts}
+                  autoFocus={!forumReason}
                   disabled={submitting}
                 />
               </div>
@@ -130,7 +127,7 @@ const LoginModal = () => {
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="Mínimo de 3 caracteres"
-                  autoFocus={!fromAlerts}
+                  autoFocus={!forumReason}
                   disabled={submitting}
                 />
               </div>
@@ -158,7 +155,7 @@ const LoginModal = () => {
               </button>
             </form>
           )}
-          {!fromAlerts && (
+          {!forumReason && (
             <>
               {divider}
               {forumButton}

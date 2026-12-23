@@ -16,6 +16,7 @@ export const NAV_ITEMS = [
   { href: '/talents', label: 'Talentos' },
   { href: '/items', label: 'Itens' },
   { href: '/avisos', label: 'Avisos' },
+  { href: '/contas', label: 'Contas' },
 ] as const;
 
 export const useNavDrawer = () => {
