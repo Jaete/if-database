@@ -58,7 +58,7 @@ export const RACE_CREATION_CHOICES: Record<string, IRaceChoices> = {
   humanos: {
     creationGrants: 'versatil:1=Versatilidade Adaptativa',
     subraces: {
-      'humanos-comuns': {
+      meridianos: {
         creationGrants: 'pericias:1=Variedade Genética',
         traits: [
           {
@@ -238,18 +238,119 @@ export const RACE_CREATION_CHOICES: Record<string, IRaceChoices> = {
       dromari: { familyLineExamples: ['Camelo-bactriano', 'Dromedário'] },
     },
   },
+
+  // Moogles: "Sentidos Aguçados" (base), "Mãos Engenhosas" (Ferrimogs) e
+  // "Afinidade Arcana" (Velmoris).
+  moogles: {
+    creationGrants: 'fixa:Percepção=Sentidos Aguçados',
+    subraces: {
+      ferrimogs: {
+        creationGrants: 'fixa:Prestidigitação=Mãos Engenhosas',
+      },
+      velmoris: { creationGrants: 'fixa:Arcanismo=Afinidade Arcana' },
+    },
+  },
+
+  // Ninfas: "Conexão Natural" (base).
+  ninfas: {
+    creationGrants: 'fixa:Natureza=Conexão Natural',
+  },
+
+  // Lapinaras: Corpo Flexível (Lopárias), Orelhas de Sentinela (Aurídeas) e
+  // Passos de Veludo (Tocárias).
+  lapinaras: {
+    subraces: {
+      loparias: { creationGrants: 'fixa:Acrobacia=Corpo Flexível' },
+      aurideas: { creationGrants: 'fixa:Percepção=Orelhas de Sentinela' },
+      tocarias: { creationGrants: 'fixa:Furtividade=Passos de Veludo' },
+    },
+  },
+
+  // Yokais: Mobilidade Mustelídea, Locomoção Aviária e Mãos Hábeis (Primatas).
+  yokais: {
+    subraces: {
+      mustelideos: {
+        traits: [
+          {
+            name: 'Mobilidade Mustelídea',
+            choice: CREATION,
+            options: [
+              option('Natação', 'Deslocamento aquático de 6 m.'),
+              option('Escalada', 'Deslocamento de escalada de 6 m.'),
+            ],
+          },
+        ],
+      },
+      avianos: {
+        traits: [
+          {
+            name: 'Locomoção Aviária',
+            choice: CREATION,
+            options: [
+              option(
+                'Aviano Alado',
+                'Deslocamento aéreo de 9 m, indisponível enquanto utilizar armadura média ou pesada. O deslocamento terrestre permanece de 9 m.'
+              ),
+              option(
+                'Aviano Terrestre',
+                'Deslocamento terrestre de 12 m, em substituição aos 9 m de base.'
+              ),
+            ],
+          },
+        ],
+      },
+      primatas: {
+        creationGrants: 'pericias:1(Atletismo|Prestidigitação)=Mãos Hábeis',
+      },
+    },
+  },
+
+  // Nu Mou: "Afinidade Arcana" (base) e Curiosidade Natural (Mourins).
+  'nu-mou': {
+    creationGrants: 'fixa:Arcanismo=Afinidade Arcana',
+    subraces: {
+      mourins: {
+        creationGrants:
+          'pericias:1(Investigação|História|Intuição|Percepção)=Curiosidade Natural',
+      },
+    },
+  },
+
+  // Tarutaru: "Dedos Precisos" (Tessaru).
+  tarutaru: {
+    subraces: {
+      tessaru: { creationGrants: 'fixa:Prestidigitação=Dedos Precisos' },
+    },
+  },
+
+  // Guado: "Instinto Espiritual" (base), Vigor Natural (Vhalguen) e Passos do
+  // Silêncio (Nerughal).
+  guado: {
+    creationGrants: 'fixa:Intuição=Instinto Espiritual',
+    subraces: {
+      vhalguen: { creationGrants: 'fixa:Atletismo=Vigor Natural' },
+      nerughal: { creationGrants: 'fixa:Furtividade=Passos do Silêncio' },
+    },
+  },
+
+  // Qu: Curiosidade Gastronômica (Qumari) e Constituição Voraz (Qurrok).
+  qu: {
+    subraces: {
+      qumari: { creationGrants: 'fixa:Investigação=Curiosidade Gastronômica' },
+      qurrok: { creationGrants: 'fixa:Atletismo=Constituição Voraz' },
+    },
+  },
 };
 
 /**
- * Sugestões de linhagem familiar das raças ANTIGAS (não `managed`): só este
- * campo é gravado nelas, sem tocar no resto. Exemplos dados pela mesa.
+ * Sugestões de linhagem familiar dadas pela mesa a raças cujo cadastro não traz
+ * as suas: só este campo é gravado nelas, sem tocar no resto.
  */
 export const LEGACY_FAMILY_LINE_EXAMPLES: {
   race: string;
   subrace?: string;
   examples: string[];
 }[] = [
-  { race: 'yokais', subrace: 'yokai-caninos', examples: ['Golden Retriever'] },
   { race: 'ninfas', subrace: 'driades', examples: ['Cerejeira'] },
   { race: 'moogles', examples: ['Pelagem', 'Formato do pompom'] },
 ];
