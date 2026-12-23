@@ -49,7 +49,7 @@ interface IProps {
     query: string,
     signal: AbortSignal
   ) => Promise<IPlayerSearchResult[]>;
-  onAddWatcher: (forumUserId: number) => Promise<string | null>;
+  onAddWatchers: (forumUserIds: number[]) => Promise<string | null>;
   onRemoveWatcher: (forumUserId: number) => Promise<string | null>;
 }
 
@@ -87,7 +87,7 @@ const ParticipantPicker = ({
   onDismissHeld,
   watchers,
   onSearchPlayers,
-  onAddWatcher,
+  onAddWatchers,
   onRemoveWatcher,
 }: IProps) => {
   const handles = useCssHandles(ParticipantPickerHandles);
@@ -425,7 +425,7 @@ const ParticipantPicker = ({
         {mode === 'player' ? (
           <AdventureWatcherSearch
             onSearch={onSearchPlayers}
-            onAdd={onAddWatcher}
+            onAdd={onAddWatchers}
             addedIds={watchers.map((w) => w.forumUserId)}
           />
         ) : (

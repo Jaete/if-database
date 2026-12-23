@@ -53,7 +53,7 @@ interface IProps {
     query: string,
     signal: AbortSignal
   ) => Promise<IPlayerSearchResult[]>;
-  onAddWatcher: (forumUserId: number) => Promise<string | null>;
+  onAddWatchers: (forumUserIds: number[]) => Promise<string | null>;
   onRemoveWatcher: (forumUserId: number) => Promise<string | null>;
 }
 
@@ -76,7 +76,7 @@ const Participants = ({
   onRemove,
   onRetryXp,
   onSearchPlayers,
-  onAddWatcher,
+  onAddWatchers,
   onRemoveWatcher,
 }: IProps) => {
   const handles = useCssHandles(ParticipantsHandles);
@@ -290,7 +290,7 @@ const Participants = ({
       {!finished && canWrite && addingPlayer && (
         <AdventureWatcherSearch
           onSearch={onSearchPlayers}
-          onAdd={onAddWatcher}
+          onAdd={onAddWatchers}
           addedIds={view.watchers.map((w) => w.forumUserId)}
           disabled={busy !== null}
         />

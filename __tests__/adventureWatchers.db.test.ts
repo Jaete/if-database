@@ -97,6 +97,29 @@ async function main() {
       await reject(() => watch.addWatcher(TOPIC, U1, narrator), 409);
     });
 
+    await test('add many: all in one write, or none', async () => {
+      await Adventure.updateOne(
+        { forumTopicId: TOPIC },
+        { $set: { watchers: [] } }
+      );
+      await reject(
+        () => watch.addWatchers(TOPIC, [U1, 987689999], narrator),
+        404
+      );
+      await reject(() => watch.addWatchers(TOPIC, [U1, NAR], narrator), 403);
+      await reject(() => watch.addWatchers(TOPIC, [], narrator), 404);
+      const view = await watch.addWatchers(TOPIC, [U1, U2, U1], narrator);
+      assert.deepEqual(
+        view.watchers.map((w) => w.forumUserId),
+        [U1, U2]
+      );
+      await reject(() => watch.addWatchers(TOPIC, [U2], narrator), 409);
+      await Adventure.updateOne(
+        { forumTopicId: TOPIC },
+        { $pull: { watchers: { forumUserId: U2 } } }
+      );
+    });
+
     await test('alerts and post watch count the watcher', async () => {
       await Adventure.updateOne(
         { forumTopicId: TOPIC },

@@ -78,44 +78,67 @@ export async function searchPlayers(
   }));
 }
 
-export async function addWatcher(
+/**
+ * Adds the players in ONE write: the alerts must never see half of the group
+ * the narrator picked.
+ */
+export async function addWatchers(
   topicId: number,
-  forumUserId: number,
+  forumUserIds: number[],
   actor: IAdventureActor | null
 ): Promise<IAdventureView> {
   const adv = await requireAdventure(topicId);
   requireEditor(actor, adv);
   requireOpen(adv);
-  const user =
-    Number.isSafeInteger(forumUserId) && forumUserId > 0
-      ? await UserModel.findOne({ forumUserId })
-          .select('username')
-          .lean<{ username: string }>()
-      : null;
-  if (!user) throw new AdventureError('Jogador não encontrado.', 404);
-  if (forumUserId === adv.narratorForumUserId) {
+  const ids = [...new Set(forumUserIds)];
+  const valid = ids.filter((id) => Number.isSafeInteger(id) && id > 0);
+  const users =
+    valid.length && valid.length <= WATCHERS_MAX
+      ? await UserModel.find({ forumUserId: { $in: valid } })
+          .select('forumUserId username')
+          .lean<{ forumUserId: number; username: string }[]>()
+      : [];
+  const nameOf = new Map(users.map((u) => [u.forumUserId, u.username]));
+  if (ids.length > WATCHERS_MAX) {
+    throw new AdventureError(
+      `No máximo ${WATCHERS_MAX} jogadores sem ficha por aventura.`,
+      409
+    );
+  }
+  if (!ids.length || ids.some((id) => !nameOf.has(id))) {
+    throw new AdventureError('Jogador não encontrado.', 404);
+  }
+  if (ids.includes(adv.narratorForumUserId)) {
     throw new AdventureError('O narrador não entra como jogador.', 403);
   }
-  if ((await takenIds(adv)).has(forumUserId)) {
-    throw new AdventureError('Esse jogador já está na aventura.', 409);
+  const taken = await takenIds(adv);
+  const repeated = ids.find((id) => taken.has(id));
+  if (repeated !== undefined) {
+    throw new AdventureError(
+      `${nameOf.get(repeated)} já está na aventura.`,
+      409
+    );
   }
-  if ((adv.watchers?.length ?? 0) >= WATCHERS_MAX) {
+  if ((adv.watchers?.length ?? 0) + ids.length > WATCHERS_MAX) {
     throw new AdventureError(
       `No máximo ${WATCHERS_MAX} jogadores sem ficha por aventura.`,
       409
     );
   }
   await ensureIndexes();
+  const addedAt = new Date();
   // `updatedAt`: a sheet or another player added meanwhile wins the race.
   const res = await Adventure.updateOne(
     { _id: adv._id, status: 'active', updatedAt: adv.updatedAt },
     {
       $push: {
         watchers: {
-          forumUserId,
-          username: user.username,
-          addedAt: new Date(),
-          addedByForumUserId: actor!.forumUserId,
+          $each: ids.map((id) => ({
+            forumUserId: id,
+            username: nameOf.get(id)!,
+            addedAt,
+            addedByForumUserId: actor!.forumUserId,
+          })),
         },
       },
     }
@@ -125,6 +148,12 @@ export async function addWatcher(
   }
   return toView(await requireAdventure(topicId), true);
 }
+
+export const addWatcher = (
+  topicId: number,
+  forumUserId: number,
+  actor: IAdventureActor | null
+) => addWatchers(topicId, [forumUserId], actor);
 
 export async function removeWatcher(
   topicId: number,

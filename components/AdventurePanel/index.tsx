@@ -274,7 +274,7 @@ const AdventurePanel = ({ topicId, forumOrigin, initialAdventure }: IProps) => {
           onDismissHeld={panel.dismissHeld}
           watchers={adventure.watchers}
           onSearchPlayers={panel.searchPlayers}
-          onAddWatcher={panel.addWatcher}
+          onAddWatchers={panel.addWatchers}
           onRemoveWatcher={panel.removeWatcher}
         />
       ) : (

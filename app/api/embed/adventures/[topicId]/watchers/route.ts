@@ -10,7 +10,7 @@ import {
 } from '@/lib/adventureHttp';
 import { resolveAdventureActor } from '@/services/adventure.service';
 import {
-  addWatcher,
+  addWatchers,
   removeWatcher,
   searchPlayers,
 } from '@/services/adventureWatchers.service';
@@ -38,7 +38,11 @@ export async function GET(request: NextRequest, { params }: Ctx) {
 async function handle(
   request: NextRequest,
   { params }: Ctx,
-  action: typeof addWatcher
+  action: (
+    topicId: number,
+    body: { forumUserId?: unknown; forumUserIds?: unknown },
+    actor: Awaited<ReturnType<typeof resolveAdventureActor>>
+  ) => ReturnType<typeof removeWatcher>
 ) {
   try {
     if (!isSameOrigin(request)) return badOrigin();
@@ -48,7 +52,7 @@ async function handle(
     await connectDB();
     const adventure = await action(
       topicId,
-      typeof body?.forumUserId === 'number' ? body.forumUserId : 0,
+      body ?? {},
       await resolveAdventureActor()
     );
     return NextResponse.json({ adventure });
@@ -57,8 +61,18 @@ async function handle(
   }
 }
 
+const idOf = (value: unknown) => (typeof value === 'number' ? value : 0);
+
 export const POST = (request: NextRequest, ctx: Ctx) =>
-  handle(request, ctx, addWatcher);
+  handle(request, ctx, (topicId, body, actor) =>
+    addWatchers(
+      topicId,
+      Array.isArray(body.forumUserIds) ? body.forumUserIds.map(idOf) : [],
+      actor
+    )
+  );
 
 export const DELETE = (request: NextRequest, ctx: Ctx) =>
-  handle(request, ctx, removeWatcher);
+  handle(request, ctx, (topicId, body, actor) =>
+    removeWatcher(topicId, idOf(body.forumUserId), actor)
+  );

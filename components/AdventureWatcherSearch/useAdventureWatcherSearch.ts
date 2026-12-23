@@ -6,13 +6,13 @@ import type { IPlayerSearchResult } from '@/services/adventureWatchers.service';
 const DEBOUNCE_MS = 300;
 export const MIN_QUERY = 2;
 
-/** Debounced account search and the add of one result. */
+/** Debounced account search and the add of the marked results, together. */
 export const useAdventureWatcherSearch = (
   onSearch: (
     query: string,
     signal: AbortSignal
   ) => Promise<IPlayerSearchResult[]>,
-  onAdd: (forumUserId: number) => Promise<string | null>
+  onAdd: (forumUserIds: number[]) => Promise<string | null>
 ) => {
   const [query, setQuery] = useState('');
   const [result, setResult] = useState<{
@@ -20,7 +20,9 @@ export const useAdventureWatcherSearch = (
     players: IPlayerSearchResult[];
     error: string;
   } | null>(null);
-  const [addingId, setAddingId] = useState<number | null>(null);
+  // Kept apart from the results: the marks survive a new search.
+  const [selected, setSelected] = useState<IPlayerSearchResult[]>([]);
+  const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState('');
 
   // The callers pass new functions on every render: only the text re-searches.
@@ -57,12 +59,20 @@ export const useAdventureWatcherSearch = (
     };
   }, [text]);
 
-  const add = async (forumUserId: number) => {
-    setAddingId(forumUserId);
+  const toggle = (player: IPlayerSearchResult) =>
+    setSelected((list) =>
+      list.some((p) => p.forumUserId === player.forumUserId)
+        ? list.filter((p) => p.forumUserId !== player.forumUserId)
+        : [...list, player]
+    );
+
+  const add = async (ids: number[]) => {
+    setAdding(true);
     setAddError('');
-    const message = await onAdd(forumUserId);
-    setAddingId(null);
+    const message = await onAdd(ids);
+    setAdding(false);
     if (message) setAddError(message);
+    else setSelected([]);
   };
 
   const short = text.length < MIN_QUERY;
@@ -74,7 +84,9 @@ export const useAdventureWatcherSearch = (
     loading: !short && !current,
     players: current?.players ?? [],
     error: current?.error ?? '',
-    addingId,
+    selected,
+    toggle,
+    adding,
     addError,
     add,
   };

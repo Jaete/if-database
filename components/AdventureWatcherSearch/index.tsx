@@ -17,14 +17,14 @@ interface IProps {
     query: string,
     signal: AbortSignal
   ) => Promise<IPlayerSearchResult[]>;
-  /** Resolves to an error message, or null on success. */
-  onAdd: (forumUserId: number) => Promise<string | null>;
+  /** Adds all at once. Resolves to an error message, or null on success. */
+  onAdd: (forumUserIds: number[]) => Promise<string | null>;
   /** Accounts already listed, hidden from the results. */
   addedIds: number[];
   disabled?: boolean;
 }
 
-/** Finds a forum account by name to put it in the adventure without a sheet. */
+/** Finds forum accounts by name to put them in the adventure without a sheet. */
 const AdventureWatcherSearch = ({
   onSearch,
   onAdd,
@@ -34,6 +34,9 @@ const AdventureWatcherSearch = ({
   const handles = useCssHandles(AdventureWatcherSearchHandles);
   const search = useAdventureWatcherSearch(onSearch, onAdd);
   const players = search.players.filter(
+    (p) => !addedIds.includes(p.forumUserId)
+  );
+  const chosen = search.selected.filter(
     (p) => !addedIds.includes(p.forumUserId)
   );
 
@@ -62,27 +65,48 @@ const AdventureWatcherSearch = ({
           {search.addError}
         </p>
       )}
+      <div className={handles.adventureWatcherBar}>
+        <span className={handles.adventureWatcherBarText} aria-live="polite">
+          {chosen.length === 0
+            ? 'Marque os jogadores para adicionar.'
+            : `Marcados: ${chosen.map((p) => p.name).join(', ')}`}
+        </span>
+        <button
+          type="button"
+          className={handles.adventureWatcherAdd}
+          disabled={disabled || search.adding || chosen.length === 0}
+          aria-busy={search.adding}
+          onClick={() => void search.add(chosen.map((p) => p.forumUserId))}
+        >
+          <PlusIcon />
+          {search.adding
+            ? 'Adicionando…'
+            : chosen.length === 0
+              ? 'Adicionar jogadores'
+              : `Adicionar ${chosen.length} ${chosen.length === 1 ? 'jogador' : 'jogadores'}`}
+        </button>
+      </div>
       {players.length > 0 && (
         <ul className={handles.adventureWatcherResults} role="list">
           {players.map((p) => (
-            <li key={p.forumUserId} className={handles.adventureWatcherResult}>
-              <AdventurePortrait name={p.name} image={p.avatarUrl} size="sm" />
-              <span className={handles.adventureWatcherResultName}>
-                {p.name}
-              </span>
-              <button
-                type="button"
-                className={handles.adventureWatcherAdd}
-                aria-label={`Adicionar ${p.name}`}
-                aria-busy={search.addingId === p.forumUserId}
-                disabled={disabled || search.addingId !== null}
-                onClick={() => void search.add(p.forumUserId)}
-              >
-                <PlusIcon />
-                {search.addingId === p.forumUserId
-                  ? 'Adicionando…'
-                  : 'Adicionar'}
-              </button>
+            <li key={p.forumUserId}>
+              <label className={handles.adventureWatcherResult}>
+                <input
+                  type="checkbox"
+                  className={handles.adventureWatcherCheck}
+                  checked={chosen.some((c) => c.forumUserId === p.forumUserId)}
+                  disabled={disabled || search.adding}
+                  onChange={() => search.toggle(p)}
+                />
+                <AdventurePortrait
+                  name={p.name}
+                  image={p.avatarUrl}
+                  size="sm"
+                />
+                <span className={handles.adventureWatcherResultName}>
+                  {p.name}
+                </span>
+              </label>
             </li>
           ))}
         </ul>

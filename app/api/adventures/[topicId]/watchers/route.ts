@@ -9,10 +9,11 @@ import {
   requireAdventureAdmin,
 } from '@/lib/adventureHttp';
 import {
-  addWatcherAdmin,
+  addWatchersAdmin,
   removeWatcherAdmin,
   searchPlayersAdmin,
 } from '@/services/adventureAdmin.service';
+import type { IAdventureActor } from '@/services/adventure.service';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,7 +37,12 @@ export async function GET(request: NextRequest, { params }: Ctx) {
 async function handle(
   request: NextRequest,
   { params }: Ctx,
-  action: typeof addWatcherAdmin
+  action: (
+    topicId: number,
+    ids: number[],
+    actor: IAdventureActor | null
+  ) => ReturnType<typeof removeWatcherAdmin>,
+  field: 'forumUserId' | 'forumUserIds'
 ) {
   try {
     if (!isSameOrigin(request)) return badOrigin();
@@ -45,12 +51,12 @@ async function handle(
     const topicId = parseTopicId((await params).topicId);
     if (!topicId) return badTopic();
     const body = await request.json().catch(() => ({}));
-    const forumUserId = body?.forumUserId;
-    if (typeof forumUserId !== 'number') {
+    const ids: unknown[] = [body?.[field]].flat();
+    if (!ids.length || !ids.every((id) => typeof id === 'number')) {
       return adminJson({ error: 'Jogador inválido.' }, { status: 400 });
     }
     return adminJson({
-      adventure: await action(topicId, forumUserId, access.actor),
+      adventure: await action(topicId, ids as number[], access.actor),
     });
   } catch (error) {
     return adventureErrorResponse(error, 'Adventure watchers error');
@@ -58,7 +64,12 @@ async function handle(
 }
 
 export const POST = (request: NextRequest, ctx: Ctx) =>
-  handle(request, ctx, addWatcherAdmin);
+  handle(request, ctx, addWatchersAdmin, 'forumUserIds');
 
 export const DELETE = (request: NextRequest, ctx: Ctx) =>
-  handle(request, ctx, removeWatcherAdmin);
+  handle(
+    request,
+    ctx,
+    (topicId, [id], actor) => removeWatcherAdmin(topicId, id, actor),
+    'forumUserId'
+  );

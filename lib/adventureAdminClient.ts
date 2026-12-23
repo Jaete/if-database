@@ -222,8 +222,8 @@ export async function searchAdventurePlayers(
   return players;
 }
 
-export const addAdventureWatcher = (topicId: number, forumUserId: number) =>
-  send(`${detailUrl(topicId)}/watchers`, 'POST', { forumUserId });
+export const addAdventureWatchers = (topicId: number, forumUserIds: number[]) =>
+  send(`${detailUrl(topicId)}/watchers`, 'POST', { forumUserIds });
 
 export const removeAdventureWatcher = (topicId: number, forumUserId: number) =>
   send(`${detailUrl(topicId)}/watchers`, 'DELETE', { forumUserId });

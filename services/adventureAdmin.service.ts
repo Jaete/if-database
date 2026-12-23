@@ -61,7 +61,7 @@ import {
   type ISheetDoc,
 } from './adventure.service';
 import {
-  addWatcher,
+  addWatchers,
   removeWatcher,
   searchPlayers,
   type IPlayerSearchResult,
@@ -977,37 +977,52 @@ export async function searchPlayersAdmin(
 }
 
 async function changeWatcher(
-  action: typeof addWatcher,
+  action: () => Promise<unknown>,
   logged: 'addWatcher' | 'removeWatcher',
   topicId: number,
-  forumUserId: number,
+  forumUserIds: number[],
   actor: IAdventureActor | null
 ): Promise<IAdventureAdminView> {
   requireWriter(actor);
   await connectDB();
   const before = (await findDoc(topicId))?.watchers;
-  await action(topicId, forumUserId, actor);
+  await action();
   const adv = await requireAdventure(topicId);
-  const name = [...(adv.watchers ?? []), ...(before ?? [])].find(
-    (w) => w.forumUserId === forumUserId
-  )?.username;
+  const known = [...(adv.watchers ?? []), ...(before ?? [])];
   await log(logged, adv, actor, {
-    changes: [{ field: 'watcher', after: name ?? `#${forumUserId}` }],
+    changes: forumUserIds.map((id) => ({
+      field: 'watcher',
+      after: known.find((w) => w.forumUserId === id)?.username ?? `#${id}`,
+    })),
   });
   return toAdminView(adv);
 }
 
-export const addWatcherAdmin = (
+export const addWatchersAdmin = (
   topicId: number,
-  forumUserId: number,
+  forumUserIds: number[],
   actor: IAdventureActor | null
-) => changeWatcher(addWatcher, 'addWatcher', topicId, forumUserId, actor);
+) =>
+  changeWatcher(
+    () => addWatchers(topicId, forumUserIds, actor),
+    'addWatcher',
+    topicId,
+    forumUserIds,
+    actor
+  );
 
 export const removeWatcherAdmin = (
   topicId: number,
   forumUserId: number,
   actor: IAdventureActor | null
-) => changeWatcher(removeWatcher, 'removeWatcher', topicId, forumUserId, actor);
+) =>
+  changeWatcher(
+    () => removeWatcher(topicId, forumUserId, actor),
+    'removeWatcher',
+    topicId,
+    [forumUserId],
+    actor
+  );
 
 export async function reopenAdventureAdmin(
   topicId: number,

@@ -6,7 +6,7 @@ import { useAuth } from '@/app/context/AuthContext';
 import {
   AdventureApiError,
   addAdventureParticipant,
-  addAdventureWatcher,
+  addAdventureWatchers,
   removeAdventureWatcher,
   searchAdventurePlayers,
   deleteAdventure,
@@ -421,8 +421,8 @@ export const useAdventureAdminDetail = ({
       retryXp,
       searchPlayers: (query: string, signal: AbortSignal) =>
         searchAdventurePlayers(topicId, query, signal),
-      addWatcher: (id: number) =>
-        writeWatcher(() => addAdventureWatcher(topicId, id)),
+      addWatchers: (ids: number[]) =>
+        writeWatcher(() => addAdventureWatchers(topicId, ids)),
       removeWatcher: (id: number) =>
         writeWatcher(() => removeAdventureWatcher(topicId, id)),
     },

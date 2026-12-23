@@ -21,7 +21,34 @@
   list-style: none;
 }
 
+.adventureWatcherBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-2 $spacing-3;
+  margin: $spacing-2 0;
+  padding-bottom: $spacing-2;
+  border-bottom: 1px solid $color-border;
+}
+
+.adventureWatcherBarText {
+  min-width: 0;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+}
+
+.adventureWatcherCheck {
+  flex: none;
+  width: $spacing-5;
+  height: $spacing-5;
+  margin: 0;
+  accent-color: $color-accent-fill;
+  cursor: pointer;
+  @include input-focus-outline;
+}
+
 .adventureWatcherResult {
+  cursor: pointer;
   display: flex;
   align-items: center;
   gap: $spacing-3;
@@ -48,6 +75,11 @@
   cursor: pointer;
   @include main-xs($color-text, $font-weight-semibold, 1.2);
   @include btn-secondary;
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.6;
+  }
 
   @include mobile {
     min-height: $spacing-11;

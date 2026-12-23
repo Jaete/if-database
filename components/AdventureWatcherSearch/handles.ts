@@ -5,6 +5,9 @@ const AdventureWatcherSearchHandles = [
   'adventureWatcherResults',
   'adventureWatcherResult',
   'adventureWatcherResultName',
+  'adventureWatcherCheck',
+  'adventureWatcherBar',
+  'adventureWatcherBarText',
   'adventureWatcherAdd',
   'adventureWatcherFailure',
 ] as const;

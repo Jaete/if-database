@@ -426,10 +426,13 @@ export function useAdventurePanel({
   );
 
   const writeWatcher = useCallback(
-    async (method: 'POST' | 'DELETE', forumUserId: number) => {
+    async (
+      method: 'POST' | 'DELETE',
+      body: { forumUserId: number } | { forumUserIds: number[] }
+    ) => {
       const res = await call<{ adventure: IAdventureView }>(
         `${base}/watchers`,
-        jsonBody(method, { forumUserId })
+        jsonBody(method, body)
       );
       if (res.ok && res.data) {
         setAdventure(res.data.adventure);
@@ -524,7 +527,7 @@ export function useAdventurePanel({
     retryXp,
     openSheet,
     searchPlayers,
-    addWatcher: (id: number) => writeWatcher('POST', id),
-    removeWatcher: (id: number) => writeWatcher('DELETE', id),
+    addWatchers: (ids: number[]) => writeWatcher('POST', { forumUserIds: ids }),
+    removeWatcher: (id: number) => writeWatcher('DELETE', { forumUserId: id }),
   };
 }
