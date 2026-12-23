@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'crypto';
-import { safeReturnPath } from './safePath';
+
+export { forumReturnPath } from './safePath';
 
 // Pure rules of the forum multi-account vault (no database, no cookies).
 
@@ -21,7 +22,6 @@ export const REVOKE_LINK_TTL_MS = 7 * 24 * 60 * 60_000;
 export const REVOKE_PATH = '/contas/desconectar';
 
 export const APP_DEVICE_COOKIE = 'vault_device';
-export const EMBED_DEVICE_COOKIE = 'vault_device_embed';
 
 export const CONFIRM_PATH = '/contas/confirmar';
 
@@ -63,13 +63,6 @@ export const normalizeForumName = (name: string) =>
 
 export const sameForumName = (a: string, b: string) =>
   normalizeForumName(a) === normalizeForumName(b);
-
-/** Forum path to land on after a switch; the login page would look failed. */
-export function forumReturnPath(raw: string | null | undefined): string {
-  const path = safeReturnPath(raw);
-  if (path === '/' && raw !== '/') return '/forum';
-  return /^\/login(?![\w-])/i.test(path) ? '/forum' : path;
-}
 
 /**
  * True only for a real top-level navigation: the page that carries a password

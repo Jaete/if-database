@@ -31,11 +31,11 @@ export async function POST(request: NextRequest) {
 
     let token: string;
     if (step.code === undefined) {
-      const started = await startAuthorise(group, step.password, 'app');
+      const started = await startAuthorise(group, step.password);
       if (started.token === undefined) return vaultJson(started, 202);
       token = started.token;
     } else {
-      token = await finishAuthorise(group, 'app', fields.challenge, step.code);
+      token = await finishAuthorise(group, fields.challenge, step.code);
     }
     await revokeDevice(request.cookies.get(APP_DEVICE_COOKIE)?.value);
     await sendNotice(group, 'browser', request);

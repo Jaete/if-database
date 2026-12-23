@@ -12,15 +12,10 @@ export interface IVaultTicket {
   tokenHash?: string;
   /** switch to a linked account. */
   forumUserId?: number;
-  /** switch: the password was typed in the request that minted the token. */
-  grantMac?: string;
   /** switch to a pending account (the pending record's id). */
   pendingId?: string;
   usedAt?: Date;
-  /**
-   * pending, e-mail code: the device that asked. switch with a typed password:
-   * the device to unlock once the token is redeemed.
-   */
+  /** pending, e-mail code: the device that asked. */
   deviceHash?: string;
   typedName?: string;
   /** pending: the password. code: the address the code was sent to. */
@@ -30,7 +25,6 @@ export interface IVaultTicket {
   /** code: what it confirms and for whom. */
   purpose?: 'signup' | 'email' | 'authorise';
   subject?: string;
-  channel?: 'app' | 'embed';
   unlocked?: number[];
   codeMac?: string;
   /** code, e-mail change: the second code, sent to the old address. */

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { vaultMessage } from '@/lib/vaultScreen';
 import { useConfirmLink } from './useConfirmLink';
+import { useForumReturn } from '../useForumReturn';
 import ConfirmModal from '../../ConfirmModal';
 import InlineNotice from '../../InlineNotice';
 import PageState from '../../PageState';
@@ -24,6 +25,7 @@ const ConfirmLink = ({ forumOrigin }: IProps) => {
   const { view, busy, error, link, cancel, prove, retry } =
     useConfirmLink(forumOrigin);
   const [takingOver, setTakingOver] = useState(false);
+  const forumHref = useForumReturn(forumOrigin);
 
   const back = (
     <Link className={buttonClass('secondary')} href="/contas">
@@ -53,11 +55,15 @@ const ConfirmLink = ({ forumOrigin }: IProps) => {
     content = (
       <PageState
         icon={<CheckIcon />}
-        title={`${view.name} vinculada`}
-        text="A conta já aparece no menu de troca do fórum."
+        title={
+          view.updated
+            ? `Senha de ${view.name} atualizada`
+            : `${view.name} vinculada`
+        }
+        text="A conta já aparece no menu de troca do fórum, e você está logado nela."
       >
         {back}
-        <a className={buttonClass('primary')} href={`${forumOrigin}/forum`}>
+        <a className={buttonClass('primary')} href={forumHref}>
           Voltar ao fórum
         </a>
       </PageState>
@@ -81,7 +87,7 @@ const ConfirmLink = ({ forumOrigin }: IProps) => {
           <button
             type="button"
             className={buttonClass('secondary')}
-            onClick={() => void retry()}
+            onClick={retry}
           >
             Tentar de novo
           </button>
@@ -90,8 +96,8 @@ const ConfirmLink = ({ forumOrigin }: IProps) => {
       </PageState>
     );
   } else {
-    const { typedName, provenName, matches, alreadyHere, inOtherGroup } =
-      view.preview;
+    // Only the two cases that need the person reach here (see useConfirmLink).
+    const { typedName, provenName, matches } = view.preview;
     if (!matches) {
       content = (
         <PageState
@@ -104,7 +110,7 @@ const ConfirmLink = ({ forumOrigin }: IProps) => {
           {cancelButton}
         </PageState>
       );
-    } else if (inOtherGroup) {
+    } else {
       content = (
         <PageState
           icon={<LockIcon />}
@@ -118,32 +124,6 @@ const ConfirmLink = ({ forumOrigin }: IProps) => {
             disabled={busy}
           >
             Remover do outro grupo e vincular
-          </button>
-          {cancelButton}
-        </PageState>
-      );
-    } else {
-      content = (
-        <PageState
-          icon={<LockIcon />}
-          title={
-            alreadyHere
-              ? `Atualizar a senha de ${provenName}?`
-              : `Vincular ${provenName}?`
-          }
-          text={
-            alreadyHere
-              ? 'Esta conta já está na sua lista. A senha que você digitou substitui a salva.'
-              : 'A conta foi confirmada e a senha digitada será guardada.'
-          }
-        >
-          <button
-            type="button"
-            className={buttonClass('primary')}
-            onClick={() => void link(false)}
-            disabled={busy}
-          >
-            {alreadyHere ? 'Atualizar senha' : `Vincular ${provenName}`}
           </button>
           {cancelButton}
         </PageState>

@@ -15,3 +15,10 @@ export function safeReturnPath(raw: string | null | undefined): string {
   if (url.pathname.startsWith('/api/auth/forum/')) return '/';
   return url.pathname + url.search + url.hash;
 }
+
+/** Forum path to land on after a switch; the login page would look failed. */
+export function forumReturnPath(raw: string | null | undefined): string {
+  const path = safeReturnPath(raw);
+  if (path === '/' && raw !== '/') return '/forum';
+  return /^\/login(?![\w-])/i.test(path) ? '/forum' : path;
+}

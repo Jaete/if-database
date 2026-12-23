@@ -1,9 +1,5 @@
 import type { NextRequest, NextResponse } from 'next/server';
-import {
-  APP_DEVICE_COOKIE,
-  DEVICE_MAX_AGE_SECONDS,
-  EMBED_DEVICE_COOKIE,
-} from '../lib/accountVault';
+import { APP_DEVICE_COOKIE, DEVICE_MAX_AGE_SECONDS } from '../lib/accountVault';
 import { getProvenForumUser } from './auth.service';
 import { getEmbedSession } from './embedAuth.service';
 import { FORUM_BASE, readForumProfile } from './forumAuth.service';
@@ -22,25 +18,8 @@ export function appDeviceCookieOptions() {
   };
 }
 
-/** The iframe runs cross-site: see embedCookieOptions. */
-export function embedDeviceCookieOptions() {
-  return {
-    httpOnly: true,
-    secure: true,
-    sameSite: 'none' as const,
-    partitioned: true,
-    maxAge: DEVICE_MAX_AGE_SECONDS,
-    path: '/api/embed/accounts',
-  };
-}
-
 export function setAppDevice(response: NextResponse, token: string) {
   response.cookies.set(APP_DEVICE_COOKIE, token, appDeviceCookieOptions());
-  return response;
-}
-
-export function setEmbedDevice(response: NextResponse, token: string) {
-  response.cookies.set(EMBED_DEVICE_COOKIE, token, embedDeviceCookieOptions());
   return response;
 }
 
@@ -52,19 +31,8 @@ export function clearAppDevice(response: NextResponse) {
   return response;
 }
 
-export function clearEmbedDevice(response: NextResponse) {
-  response.cookies.set(EMBED_DEVICE_COOKIE, '', {
-    ...embedDeviceCookieOptions(),
-    maxAge: 0,
-  });
-  return response;
-}
-
 export const appDevice = (request: NextRequest) =>
-  findDevice(request.cookies.get(APP_DEVICE_COOKIE)?.value, 'app');
-
-export const embedDevice = (request: NextRequest) =>
-  findDevice(request.cookies.get(EMBED_DEVICE_COOKIE)?.value, 'embed');
+  findDevice(request.cookies.get(APP_DEVICE_COOKIE)?.value);
 
 export async function requireProven(): Promise<number> {
   const id = await getProvenForumUser();

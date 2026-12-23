@@ -39,7 +39,6 @@ import {
   revokeAllAccess,
   takeHit,
   vaultReady,
-  type TVaultChannel,
 } from './accountVault.service';
 
 // E-mail codes, activity notices and the "disconnect everything" link.
@@ -50,7 +49,6 @@ interface IScope {
   purpose: TPurpose;
   /** Group id, or `u<forumUserId>` before there is a group. */
   subject: string;
-  channel?: TVaultChannel;
   /** Only this browser may confirm the code. */
   deviceHash?: string;
 }
@@ -58,13 +56,7 @@ interface IScope {
 const codeMacs = (
   record: Pick<
     IVaultTicket,
-    | 'tokenHash'
-    | 'purpose'
-    | 'subject'
-    | 'channel'
-    | 'deviceHash'
-    | 'unlocked'
-    | 'secret'
+    'tokenHash' | 'purpose' | 'subject' | 'deviceHash' | 'unlocked' | 'secret'
   >,
   slot: 'new' | 'current',
   code: string
@@ -75,7 +67,6 @@ const codeMacs = (
       record.tokenHash,
       record.purpose,
       record.subject,
-      record.channel ?? '',
       record.deviceHash ?? '',
       (record.unlocked ?? []).join(','),
       record.secret?.data,
@@ -106,7 +97,7 @@ export async function createChallenge(
   await vaultReady();
   if (!canSendMail()) throw new VaultError('email_indisponivel', 503);
   const { email, currentEmail, ...record } = input;
-  const scope = `${record.purpose}|${record.subject}|${record.channel ?? ''}`;
+  const scope = `${record.purpose}|${record.subject}`;
 
   const cooldown = await takeHit(
     `mailwait:${scope}`,
@@ -147,7 +138,6 @@ export async function createChallenge(
     kind: 'code',
     purpose: record.purpose,
     subject: record.subject,
-    ...(record.channel ? { channel: record.channel } : {}),
   });
   await VaultTicket.create({
     ...data,
@@ -196,7 +186,6 @@ export async function consumeChallenge(
     tokenHash: { $in: challengeHashes(challenge) },
     purpose: scope.purpose,
     subject: scope.subject,
-    ...(scope.channel ? { channel: scope.channel } : {}),
     ...(scope.deviceHash ? { deviceHash: scope.deviceHash } : {}),
     usedAt: null,
     expiresAt: { $gt: new Date() },
@@ -239,21 +228,16 @@ export const discardCodes = (groupId: string) =>
  * First step: the password of a saved account. A group that has no e-mail yet
  * is let in at once (it can do nothing but confirm one).
  */
-export async function startAuthorise(
-  groupId: string,
-  password: string,
-  channel: TVaultChannel
-) {
+export async function startAuthorise(groupId: string, password: string) {
   const unlocked = await matchGroupPassword(groupId, password);
   const email = await groupEmail(groupId);
   if (!email) {
-    return { token: await issueDevice(groupId, channel, unlocked) };
+    return { token: await issueDevice(groupId, unlocked) };
   }
   const { challenge, email: masked } = await createChallenge({
     purpose: 'authorise',
     subject: groupId,
     groupId,
-    channel,
     unlocked,
     email,
   });
@@ -263,12 +247,11 @@ export async function startAuthorise(
 /** Second step: the code sent to the group's e-mail. */
 export async function finishAuthorise(
   groupId: string,
-  channel: TVaultChannel,
   challenge: string | undefined,
   code: string
 ) {
   const { unlocked } = await consumeChallenge(
-    { purpose: 'authorise', subject: groupId, channel },
+    { purpose: 'authorise', subject: groupId },
     challenge,
     code
   );
@@ -279,7 +262,6 @@ export async function finishAuthorise(
   if (!links.length) throw new VaultError('codigo_expirado', 410);
   return issueDevice(
     groupId,
-    channel,
     links.map((l) => l.forumUserId)
   );
 }

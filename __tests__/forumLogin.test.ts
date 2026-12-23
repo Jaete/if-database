@@ -196,6 +196,17 @@ async function main() {
     assert.equal(cookieOf(fake, auth.COOKIE_NAME), undefined);
   });
 
+  await test('falha nas telas de contas volta a elas, não ao login do app', async () => {
+    for (const path of ['/contas', '/contas/confirmar']) {
+      const url = `/api/auth/forum/verify-callback?ticket=x&path=${encodeURIComponent(`${path}?voltar=%2Fforum`)}`;
+      const res = await verifyCb.GET(fromForum(url));
+      assert.equal(
+        res.headers.get('location'),
+        `${path}?sso_error=ticket_invalido`
+      );
+    }
+  });
+
   await test('perfil sem o nonce não abre sessão', async () => {
     const res = await init.POST(
       post('/api/auth/forum/verify-init', { forumUserId: 7 })

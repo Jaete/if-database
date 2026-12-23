@@ -19,7 +19,6 @@ const MESSAGES: Record<string, string> = {
   ja_no_grupo: 'Esta conta já está na sua lista.',
   limite_de_contas: 'Você chegou ao limite de 5 contas.',
   senha_incorreta: 'Senha incorreta.',
-  conta_bloqueada: 'Digite a senha desta conta para liberar a troca.',
   muitas_tentativas: 'Muitas tentativas. Espere um pouco e tente de novo.',
   sem_grupo: 'Esta conta não tem contas salvas.',
   sem_pendencia: 'O pedido expirou. Comece de novo em Contas.',
@@ -93,3 +92,35 @@ export async function vaultFetch<T = unknown>(
 /** The forum page that proves who is logged in and comes back to `path`. */
 export const forumProofUrl = (forumOrigin: string, path: string) =>
   `${forumOrigin}/h4-sso?ifdb_sso=1&path=${encodeURIComponent(path)}`;
+
+const PROOF_KEY = 'ifdb_contas_prova';
+/** A second automatic attempt inside this window would be a redirect loop. */
+const PROOF_RETRY_MS = 2 * 60_000;
+
+/**
+ * Sends the tab to the forum proof on its own, once. False when it was just
+ * tried (or storage is off): the screen then explains and offers a button.
+ */
+export function startForumProof(forumOrigin: string, path: string): boolean {
+  if (new URLSearchParams(window.location.search).has('sso_error')) {
+    return false;
+  }
+  try {
+    const key = `${PROOF_KEY}:${path}`;
+    const last = Number(window.sessionStorage.getItem(key));
+    if (Date.now() - last < PROOF_RETRY_MS) return false;
+    window.sessionStorage.setItem(key, String(Date.now()));
+  } catch {
+    return false;
+  }
+  window.location.assign(forumProofUrl(forumOrigin, path));
+  return true;
+}
+
+export function endForumProof(path: string) {
+  try {
+    window.sessionStorage.removeItem(`${PROOF_KEY}:${path}`);
+  } catch {
+    // Nothing was recorded either.
+  }
+}

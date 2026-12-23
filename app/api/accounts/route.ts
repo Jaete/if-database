@@ -92,7 +92,7 @@ export async function POST(request: NextRequest) {
     // A browser holds one group at a time.
     await revokeDevice(request.cookies.get(APP_DEVICE_COOKIE)?.value);
     const response = vaultJson({ ok: true }, 201);
-    const token = await issueDevice(groupId, 'app', [forumUserId]);
+    const token = await issueDevice(groupId, [forumUserId]);
     await sendNotice(groupId, 'passwordSaved', request, email);
     return setAppDevice(response, token);
   });

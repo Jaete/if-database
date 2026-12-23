@@ -15,8 +15,6 @@ export const SSO_ERRORS: Record<string, string> = {
 
 const FORUM_REASONS: Record<string, string> = {
   '/avisos': 'Entre para escolher onde receber os avisos de aventura.',
-  '/contas': 'Entre com o fórum para cuidar das suas contas.',
-  '/contas/confirmar': 'Entre com o fórum para confirmar a conta nova.',
 };
 
 function readSsoError(): string {

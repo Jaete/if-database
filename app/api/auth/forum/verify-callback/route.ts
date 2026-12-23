@@ -26,9 +26,12 @@ function cameFromForum(request: NextRequest): boolean {
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
   const path = safeReturnPath(searchParams.get('path'));
-  // The alerts page explains a failed confirmation itself; `path` is already
-  // sanitized, and nothing else of it is carried over.
-  const back = path.split(/[?#]/)[0] === '/avisos' ? '/avisos' : '/';
+  // These pages explain a failed confirmation themselves (and the accounts ones
+  // never show the app's login); `path` is already sanitized, and nothing else
+  // of it is carried over.
+  const page = path.split(/[?#]/)[0];
+  const own = ['/avisos', '/contas', '/contas/confirmar'];
+  const back = own.includes(page) ? page : '/';
   const fail = (reason: string) => redirectTo(`${back}?sso_error=${reason}`);
 
   try {

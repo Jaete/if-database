@@ -4,6 +4,7 @@ import Image from 'next/image';
 import { useCssHandles, applyModifiers } from '@/hooks/useCssHandles';
 import { PASSWORD_NOTICE, type IScreenAccount } from '@/lib/vaultScreen';
 import { useAccountVault } from './useAccountVault';
+import { useForumReturn } from './useForumReturn';
 import PasswordForm from '../PasswordForm';
 import FieldsForm from '../FieldsForm';
 import ConfirmModal from '../ConfirmModal';
@@ -25,12 +26,13 @@ const MAX_ACCOUNTS = 5;
 const AccountVault = ({ forumOrigin }: IProps) => {
   const handles = useCssHandles(AccountVaultHandles);
   const vault = useAccountVault(forumOrigin);
+  const forumHref = useForumReturn(forumOrigin);
   const { view, note, busy, confirm, step } = vault;
   const hasEmail = view.state === 'ready' && !!view.email;
 
   const header = (
     <header className={handles.cvHead}>
-      <a className={buttonClass('ghost')} href={`${forumOrigin}/forum`}>
+      <a className={buttonClass('ghost')} href={forumHref}>
         <ForumIcon />
         Voltar ao fórum
       </a>
@@ -272,15 +274,15 @@ const AccountVault = ({ forumOrigin }: IProps) => {
     content = (
       <PageState
         icon={<LockIcon />}
-        title="Confirme sua conta do fórum"
-        text="Antes de mostrar qualquer coisa, precisamos ter certeza de que a conta aberta no fórum é sua."
+        title="Entre no fórum para continuar"
+        text="Não conseguimos confirmar sua conta. Entre no fórum com a conta que quer gerenciar e tente de novo."
       >
         <button
           type="button"
           className={buttonClass('primary')}
           onClick={() => vault.prove('/contas')}
         >
-          Confirmar minha conta do fórum
+          Tentar de novo
         </button>
       </PageState>
     );
@@ -414,8 +416,8 @@ const AccountVault = ({ forumOrigin }: IProps) => {
               ) : (
                 <>
                   <p className={handles.cvLead}>
-                    O fórum vai entrar na conta nova para confirmar que ela é
-                    sua. No fim, clique em “Vincular”.
+                    O fórum sai da conta atual, entra na nova e a vincula
+                    sozinho. Você termina logado nela.
                   </p>
                   <PasswordForm
                     saves

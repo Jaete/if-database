@@ -38,8 +38,6 @@ export class VaultError extends Error {
   }
 }
 
-export type TVaultChannel = IVaultDevice['channel'];
-
 export interface IVaultDeviceRef {
   groupId: string;
   tokenHash: string;
@@ -102,17 +100,12 @@ export async function takeHit(
 
 const deviceHashes = (token: string) => vaultMacs(`device|${token}`);
 const ticketHashes = (token: string) => vaultMacs(`ticket|${token}`);
-const grantMacs = (
-  tokenHash: string,
-  groupId: string,
-  forumUserId: number,
-  deviceHash: string
-) => vaultMacs(`grant|${tokenHash}|${groupId}|${forumUserId}|${deviceHash}`);
 
-// Editing the group, channel or unlocked list in the database voids the record.
+// Editing the group or unlocked list in the database voids the record. The
+// fixed "app" keeps older records valid and the former embed ones void.
 const deviceMacs = (device: Omit<IVaultDevice, 'mac' | 'expiresAt'>) =>
   vaultMacs(
-    `bind|${device.tokenHash}|${device.channel}|${device.groupId}|${device.unlocked.join(',')}`
+    `bind|${device.tokenHash}|app|${device.groupId}|${device.unlocked.join(',')}`
   );
 
 const isSealedDevice = (device: IVaultDevice) =>
@@ -121,14 +114,12 @@ const isSealedDevice = (device: IVaultDevice) =>
 const sortIds = (ids: number[]) => [...new Set(ids)].sort((a, b) => a - b);
 
 export async function findDevice(
-  token: string | undefined,
-  channel: TVaultChannel
+  token: string | undefined
 ): Promise<IVaultDeviceRef | null> {
   if (!isToken(token)) return null;
   await vaultReady();
   const device = await VaultDevice.findOne({
     tokenHash: { $in: deviceHashes(token) },
-    channel,
     expiresAt: { $gt: new Date() },
   }).lean();
   if (!device || !isSealedDevice(device)) return null;
@@ -136,11 +127,7 @@ export async function findDevice(
   return { groupId, tokenHash, unlocked };
 }
 
-export async function issueDevice(
-  groupId: string,
-  channel: TVaultChannel,
-  unlockedIds: number[]
-) {
+export async function issueDevice(groupId: string, unlockedIds: number[]) {
   await vaultReady();
   const token = newToken();
   const [tokenHash] = deviceHashes(token);
@@ -148,9 +135,8 @@ export async function issueDevice(
   await VaultDevice.create({
     tokenHash,
     groupId,
-    channel,
     unlocked,
-    mac: deviceMacs({ tokenHash, groupId, channel, unlocked })[0],
+    mac: deviceMacs({ tokenHash, groupId, unlocked })[0],
     expiresAt: new Date(Date.now() + DEVICE_MAX_AGE_SECONDS * 1000),
   });
   return token;
@@ -169,7 +155,6 @@ async function setUnlocked(
     const [mac] = deviceMacs({
       tokenHash,
       groupId: device.groupId,
-      channel: device.channel,
       unlocked,
     });
     const res = await VaultDevice.updateOne(
@@ -431,8 +416,7 @@ export async function unlockAccount(
 
 async function mintTicket(
   groupId: string,
-  target: { forumUserId: number } | { pendingId: string },
-  grantTo?: string
+  target: { forumUserId: number } | { pendingId: string }
 ) {
   const token = newToken();
   const [tokenHash] = ticketHashes(token);
@@ -440,17 +424,6 @@ async function mintTicket(
     kind: 'switch',
     groupId,
     tokenHash,
-    ...(grantTo && 'forumUserId' in target
-      ? {
-          deviceHash: grantTo,
-          grantMac: grantMacs(
-            tokenHash,
-            groupId,
-            target.forumUserId,
-            grantTo
-          )[0],
-        }
-      : {}),
     expiresAt: new Date(Date.now() + SWITCH_TTL_MS),
     ...target,
   });
@@ -458,28 +431,14 @@ async function mintTicket(
 }
 
 /**
- * Single use, 60 s token to switch to an account unlocked on `device`. With
- * `typed` (the caller checked its password in this very request) the account is
- * unlocked on `device` and on the first party device only when the token is
- * redeemed: a cancelled or expired switch unlocks nothing.
+ * Single use, 60 s token to switch to an account of the group. It opens nothing
+ * by itself: redeeming it needs a browser where that account is unlocked.
  */
-export async function mintSwitch(
-  device: IVaultDeviceRef,
-  forumUserId: number,
-  typed = false
-) {
-  const { groupId } = device;
+export async function mintSwitch(groupId: string, forumUserId: number) {
   await requireEmail(groupId);
   const link = await ForumAccountLink.findOne({ groupId, forumUserId }).lean();
   if (!link) throw new VaultError('conta_nao_encontrada', 404);
-  if (!typed && !device.unlocked.includes(forumUserId)) {
-    throw new VaultError('conta_bloqueada', 403);
-  }
-  const token = await mintTicket(
-    groupId,
-    { forumUserId },
-    typed ? device.tokenHash : undefined
-  );
+  const token = await mintTicket(groupId, { forumUserId });
   return { token, forumUserId, username: link.forumUsername };
 }
 
@@ -511,7 +470,6 @@ export async function redeemSwitch(
 
   let credentials: ISwitchCredentials;
   let rateKey: string;
-  let granted = false;
   if (ticket.pendingId) {
     const pending = await VaultTicket.findOne({
       _id: ticket.pendingId,
@@ -539,16 +497,8 @@ export async function redeemSwitch(
       .select('+secret')
       .lean();
     if (!link) throw new VaultError('token_invalido', 400);
-    granted =
-      !!ticket.grantMac &&
-      grantMacs(
-        ticket.tokenHash!,
-        device.groupId,
-        link.forumUserId,
-        ticket.deviceHash ?? ''
-      ).includes(ticket.grantMac);
     // Checked before anything is decrypted.
-    if (!granted && !device.unlocked.includes(link.forumUserId)) {
+    if (!device.unlocked.includes(link.forumUserId)) {
       throw new VaultError('conta_bloqueada', 403);
     }
     credentials = {
@@ -567,14 +517,6 @@ export async function redeemSwitch(
   }).lean();
   if (!claimed) throw new VaultError('token_invalido', 400);
   await takeHit(rateKey, SUBMIT_LIMIT);
-  if (granted) {
-    // This browser and, when it asked, its iframe partition.
-    await unlockOn(device.tokenHash, ticket.forumUserId!);
-    if (ticket.deviceHash !== device.tokenHash) {
-      await unlockOn(ticket.deviceHash!, ticket.forumUserId!);
-    }
-  }
-
   if (ticket.forumUserId) {
     await ForumAccountLink.updateOne(
       { forumUserId: ticket.forumUserId },

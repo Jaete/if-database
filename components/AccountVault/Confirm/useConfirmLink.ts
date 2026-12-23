@@ -1,7 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { forumProofUrl, vaultFetch, vaultMessage } from '@/lib/vaultScreen';
+import {
+  endForumProof,
+  forumProofUrl,
+  startForumProof,
+  vaultFetch,
+  vaultMessage,
+} from '@/lib/vaultScreen';
 
 interface IPreview {
   typedName: string;
@@ -15,47 +21,76 @@ type TView =
   | { state: 'loading' }
   | { state: 'error'; code: string }
   | { state: 'preview'; preview: IPreview }
-  | { state: 'done'; name: string }
+  | { state: 'done'; name: string; updated: boolean }
   | { state: 'cancelled' };
+
+const PATH = '/contas/confirmar';
 
 const read = () => vaultFetch<IPreview>('/api/accounts/confirm');
 
-const toView = (res: Awaited<ReturnType<typeof read>>): TView =>
-  res.ok && res.data
-    ? { state: 'preview', preview: res.data }
-    : { state: 'error', code: res.error };
+const write = (takeOver: boolean) =>
+  vaultFetch(
+    '/api/accounts/confirm',
+    'POST',
+    takeOver ? { takeOver: 'yes' } : {}
+  );
+
+const done = (preview: IPreview): TView => ({
+  state: 'done',
+  name: preview.provenName,
+  updated: preview.alreadyHere,
+});
 
 export const useConfirmLink = (forumOrigin: string) => {
   const [view, setView] = useState<TView>({ state: 'loading' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [round, setRound] = useState(0);
 
   useEffect(() => {
     let alive = true;
-    void read().then((res) => {
-      if (alive) setView(toView(res));
-    });
+    void (async () => {
+      const res = await read();
+      // Checked before writing: a discarded run must not link twice.
+      if (!alive) return;
+      if (res.error === 'sem_prova' && startForumProof(forumOrigin, PATH)) {
+        return;
+      }
+      if (!res.ok || !res.data) {
+        setView({ state: 'error', code: res.error });
+        return;
+      }
+      endForumProof(PATH);
+      const preview = res.data;
+      // The typed name was proven: nothing left to ask. Leaving another group
+      // deletes a saved password, so that one still takes a click.
+      if (!preview.matches || preview.inOtherGroup) {
+        setView({ state: 'preview', preview });
+        return;
+      }
+      const written = await write(false);
+      if (!alive) return;
+      setView(
+        written.ok ? done(preview) : { state: 'error', code: written.error }
+      );
+    })();
     return () => {
       alive = false;
     };
-  }, []);
+  }, [forumOrigin, round]);
 
-  const retry = useCallback(async () => {
+  const retry = useCallback(() => {
     setView({ state: 'loading' });
-    setView(toView(await read()));
+    setRound((n) => n + 1);
   }, []);
 
   const link = async (takeOver: boolean) => {
     if (view.state !== 'preview') return;
     setBusy(true);
     setError('');
-    const res = await vaultFetch(
-      '/api/accounts/confirm',
-      'POST',
-      takeOver ? { takeOver: 'yes' } : {}
-    );
+    const res = await write(takeOver);
     setBusy(false);
-    if (res.ok) setView({ state: 'done', name: view.preview.provenName });
+    if (res.ok) setView(done(view.preview));
     else setError(vaultMessage(res.error));
   };
 
@@ -68,7 +103,7 @@ export const useConfirmLink = (forumOrigin: string) => {
   };
 
   const prove = () => {
-    window.location.assign(forumProofUrl(forumOrigin, '/contas/confirmar'));
+    window.location.assign(forumProofUrl(forumOrigin, PATH));
   };
 
   return { view, busy, error, link, cancel, prove, retry };

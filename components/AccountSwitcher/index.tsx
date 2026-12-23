@@ -4,8 +4,6 @@ import Image from 'next/image';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { useEmbedAutoHeight } from '@/hooks/useEmbedAutoHeight';
 import { useAccountSwitcher } from './useAccountSwitcher';
-import PasswordForm from '../PasswordForm';
-import FieldsForm from '../FieldsForm';
 import { buttonClass } from '../VaultButton';
 import InlineNotice from '../InlineNotice';
 import Spinner from '../Spinner';
@@ -15,29 +13,22 @@ import '@/styles/components/accountSwitcher.scss';
 
 interface IProps {
   forumOrigin: string;
+  /** Forum page the menu was opened on, where /contas leads back to. */
+  returnTo?: string;
 }
 
 /** The forum's account menu, shown inside its `iframe.ifdb-contas`. */
-const AccountSwitcher = ({ forumOrigin }: IProps) => {
+const AccountSwitcher = ({ forumOrigin, returnTo }: IProps) => {
   const handles = useCssHandles(AccountSwitcherHandles);
-  const {
-    view,
-    busy,
-    error,
-    unlocking,
-    cancelUnlock,
-    authorise,
-    codeSent,
-    confirmCode,
-    cancelCode,
-    switchTo,
-    disconnect,
-    reload,
-  } = useAccountSwitcher(forumOrigin);
+  const { view, busy, error, switchTo, reload } =
+    useAccountSwitcher(forumOrigin);
   useEmbedAutoHeight(forumOrigin);
 
+  const contas = returnTo
+    ? `/contas?voltar=${encodeURIComponent(returnTo)}`
+    : '/contas';
   const manage = (
-    <a className={buttonClass('ghost')} href="/contas" target="_top">
+    <a className={buttonClass('ghost')} href={contas} target="_top">
       <SlidersIcon />
       Gerenciar
     </a>
@@ -74,39 +65,6 @@ const AccountSwitcher = ({ forumOrigin }: IProps) => {
         <div className={handles.swFoot}>{retry}</div>
       </>
     );
-  } else if (view.state === 'disconnected') {
-    content = (
-      <>
-        <p className={handles.swText}>
-          Menu desconectado. Para terminar, desconecte também a página Contas.
-        </p>
-        <div className={handles.swFoot}>
-          <a
-            className={buttonClass('primary')}
-            href="/contas?desconectar=1"
-            target="_top"
-          >
-            Concluir em Contas
-          </a>
-        </div>
-      </>
-    );
-  } else if (unlocking) {
-    content = (
-      <>
-        <p className={handles.swText}>
-          Para trocar para {unlocking.username} neste navegador, digite a senha
-          dessa conta. É só na primeira vez.
-        </p>
-        <PasswordForm
-          passwordLabel={`Senha da conta ${unlocking.username}`}
-          submitLabel="Desbloquear e trocar"
-          busy={busy}
-          onSubmit={({ password }) => void switchTo(unlocking, password)}
-          onCancel={cancelUnlock}
-        />
-      </>
-    );
   } else if (view.state === 'none') {
     content = (
       <>
@@ -115,7 +73,7 @@ const AccountSwitcher = ({ forumOrigin }: IProps) => {
           clique.
         </p>
         <div className={handles.swFoot}>
-          <a className={buttonClass('primary')} href="/contas" target="_top">
+          <a className={buttonClass('primary')} href={contas} target="_top">
             <PlusIcon />
             Adicionar contas
           </a>
@@ -129,46 +87,10 @@ const AccountSwitcher = ({ forumOrigin }: IProps) => {
           Falta confirmar um e-mail para voltar a trocar de conta.
         </p>
         <div className={handles.swFoot}>
-          <a className={buttonClass('primary')} href="/contas" target="_top">
+          <a className={buttonClass('primary')} href={contas} target="_top">
             Confirmar e-mail
           </a>
         </div>
-      </>
-    );
-  } else if (view.state === 'unauthorised' && codeSent) {
-    content = (
-      <>
-        <p className={handles.swText}>
-          Enviamos um código para {codeSent.email}. Digite para liberar o menu
-          neste navegador.
-        </p>
-        <FieldsForm
-          fields={[{ name: 'code', label: 'Código do e-mail', type: 'code' }]}
-          submitLabel="Autorizar"
-          busy={busy}
-          cancelLabel="Pedir outro código"
-          onSubmit={({ code }) => void confirmCode(code)}
-          onCancel={cancelCode}
-        />
-        <div className={handles.swFoot}>{manage}</div>
-      </>
-    );
-  } else if (view.state === 'unauthorised') {
-    content = (
-      <>
-        <p className={handles.swText}>
-          Digite a senha de uma conta salva para liberar o menu neste navegador;
-          depois pedimos um código enviado ao seu e-mail. Essa conta fica
-          liberada; as outras pedem a própria senha uma vez. Se o navegador é
-          novo, autorize também em Gerenciar antes de trocar.
-        </p>
-        <PasswordForm
-          passwordLabel="Senha de uma conta salva"
-          submitLabel="Continuar"
-          busy={busy}
-          onSubmit={({ password }) => void authorise(password)}
-        />
-        <div className={handles.swFoot}>{manage}</div>
       </>
     );
   } else {
@@ -201,13 +123,7 @@ const AccountSwitcher = ({ forumOrigin }: IProps) => {
                   </span>
                   <span className={handles.swName}>{account.username}</span>
                   <span className={handles.swHint}>
-                    {current ? (
-                      'atual'
-                    ) : account.locked ? (
-                      'bloqueada'
-                    ) : (
-                      <SwapIcon />
-                    )}
+                    {current ? 'atual' : <SwapIcon />}
                   </span>
                 </button>
               </li>
@@ -220,21 +136,13 @@ const AccountSwitcher = ({ forumOrigin }: IProps) => {
         <div className={handles.swFoot}>
           <a
             className={buttonClass('secondary')}
-            href="/contas#adicionar"
+            href={`${contas}#adicionar`}
             target="_top"
           >
             <PlusIcon />
             Adicionar
           </a>
           {manage}
-          <button
-            type="button"
-            className={buttonClass('ghost')}
-            onClick={() => void disconnect()}
-            disabled={busy}
-          >
-            Desconectar este navegador
-          </button>
         </div>
       </>
     );

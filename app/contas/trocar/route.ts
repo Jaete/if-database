@@ -24,9 +24,9 @@ const MESSAGES: Record<string, string> = {
   muitas_tentativas:
     'Muitas tentativas com esta conta. Espere 10 minutos e tente de novo.',
   dispositivo_nao_autorizado:
-    'Este navegador ainda não está autorizado a trocar de conta.',
+    'A troca não foi feita: este navegador ainda não está autorizado. Autorize em Contas e peça a troca de novo.',
   conta_bloqueada:
-    'A senha desta conta ainda não foi digitada neste navegador. Desbloqueie em Contas e peça a troca de novo.',
+    'A troca não foi feita: a senha desta conta ainda não foi digitada neste navegador. Desbloqueie em Contas e peça a troca de novo.',
   desativado: 'A troca de contas está desativada no momento.',
   erro_interno: 'Não foi possível trocar de conta agora.',
 };

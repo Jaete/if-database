@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import {
+  endForumProof,
   forumProofUrl,
+  startForumProof,
   vaultFetch,
   vaultMessage,
   type ICodeSent,
@@ -75,12 +77,10 @@ export const useAccountVault = (forumOrigin: string) => {
     let alive = true;
     void vaultFetch<TVaultState>('/api/accounts').then((res) => {
       if (!alive) return;
-      // Coming from the switcher's "Desconectar este navegador": ask first.
-      const url = new URL(window.location.href);
-      if (url.searchParams.has('desconectar')) {
-        url.searchParams.delete('desconectar');
-        window.history.replaceState(null, '', url);
-        setConfirm({ action: 'disconnect' });
+      if (res.ok && res.data) {
+        if (res.data.state !== 'unproven') endForumProof('/contas');
+        // Not proven yet: go and prove it, leaving the spinner up.
+        else if (startForumProof(forumOrigin, '/contas')) return;
       }
       setView(
         res.ok && res.data
@@ -88,10 +88,16 @@ export const useAccountVault = (forumOrigin: string) => {
           : { state: 'error', message: vaultMessage(res.error) }
       );
     });
+    // Back from the forum may restore this page mid redirect.
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted) window.location.reload();
+    };
+    window.addEventListener('pageshow', onShow);
     return () => {
       alive = false;
+      window.removeEventListener('pageshow', onShow);
     };
-  }, []);
+  }, [forumOrigin]);
 
   /** Runs one write, then reads everything again. */
   const run = async (
