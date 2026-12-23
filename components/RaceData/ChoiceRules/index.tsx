@@ -2,6 +2,7 @@
 
 import type { IRaceChoiceRule } from '@/db/races/race.d';
 import type { IRaceChoice } from '@/lib/catalogChoice';
+import { hybridPointsOf } from '@/lib/hybrid/rules';
 import {
   resolveRaceTraits,
   traitMatchesRef,
@@ -44,8 +45,12 @@ const ChoiceRules = ({ rules, actions, choice, raceSlug }: IProps) => {
   const race = choice?.catalog.find((r) => r.slug === raceSlug);
   // Os seletores só existem depois de "Usar Mestiço": antes disso, a página é
   // só a leitura das regras.
-  const active = !!choice && !!race && choice.draft?.slug === raceSlug;
-  const draftChoice = active ? (choice.draft?.choice ?? {}) : {};
+  const chosen = !!choice && !!race && choice.draft?.slug === raceSlug;
+  // Point-based Mestiço in the creation: put together outside, read-only here.
+  const builtOutside =
+    chosen && !!choice?.builder && hybridPointsOf(race!) !== null;
+  const active = chosen && !builtOutside;
+  const draftChoice = active ? (choice?.draft?.choice ?? {}) : {};
   const bySlug = new Map((choice?.catalog ?? []).map((r) => [r.slug, r]));
   const withOptions =
     active && race
@@ -64,6 +69,11 @@ const ChoiceRules = ({ rules, actions, choice, raceSlug }: IProps) => {
         dizem como montar isso na ficha; elas não são habilidades que o
         personagem recebe.
       </p>
+      {builtOutside && (
+        <p className={handles.raceRulesLead} role="note">
+          A mistura é montada no passo Raça da criação. Aqui é só leitura.
+        </p>
+      )}
       <ol className={handles.raceRules}>
         <li className={handles.raceRule}>
           <span className={handles.raceRuleSeal} aria-hidden="true">

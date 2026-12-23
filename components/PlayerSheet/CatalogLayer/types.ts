@@ -21,6 +21,13 @@ export type ClassicRequest =
        * `current`: abre a página da raça de hoje (ajustar a sub-raça).
        */
       focus?: 'mixed' | 'current';
+      /**
+       * Opened from the creation: a point-based Mestiço is put together in the
+       * race step, so its pickers are read-only here.
+       */
+      creation?: boolean;
+      /** Opens straight on a race's page, only to read it. */
+      read?: { slug: string; name: string };
     }
   | { kind: 'class' }
   | { kind: 'archetype' }

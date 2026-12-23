@@ -13,6 +13,7 @@ const CreationViewHandles = [
   'crInput',
   'crTextarea',
   'crHint',
+  'crMixedNote',
   'crMethods',
   'crMethod',
   'crBlockHead',

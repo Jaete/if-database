@@ -11,6 +11,7 @@ import {
 import {
   hybridLanguages,
   hybridSpeed,
+  hybridSpeedIssue,
   racialGrantsFor,
   type IHybridBook,
 } from '../lib/hybrid/sheet';
@@ -62,6 +63,7 @@ export function hybridClientView(
   { result, book }: IHybridEval,
   staffSpeed?: ISpeedSpec | null
 ): IHybridContext {
+  const speedIssue = hybridSpeedIssue(result, book.rows, staffSpeed);
   return {
     points: result.points,
     spent: result.spent,
@@ -93,6 +95,6 @@ export function hybridClientView(
         ...(requires?.length ? { requires } : {}),
       };
     }),
-    issues: result.issues,
+    issues: speedIssue ? [...result.issues, speedIssue] : result.issues,
   };
 }

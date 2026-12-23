@@ -49,6 +49,19 @@ const ChoiceStrip = ({ race, choice, focusedSub, onFocusSub }: IProps) => {
       (using ? draft?.choice.subrace === s.slug : focusedSub === s.slug)
   );
 
+  if (choice.mode === 'origin' && choice.builder) {
+    return (
+      <div className={handles.raceStrip}>
+        <div className={handles.raceStripHead}>
+          <h2 className={handles.raceStripTitle}>{race.name}</h2>
+          <p className={handles.raceStripNote}>
+            Só leitura. Volte para continuar a montagem do Mestiço.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   if (choice.mode === 'origin') {
     const mestico = draft ? bySlug.get(draft.slug) : undefined;
     const parents = draft?.choice.parents ?? [];

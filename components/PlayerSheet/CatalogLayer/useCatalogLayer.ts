@@ -25,6 +25,7 @@ import {
   resolveRaceTraits,
 } from '@/services/raceTraits.service';
 import { MIXED_PAUSED_MESSAGE } from '@/lib/hybrid/client';
+import { hasPointMixed } from '@/lib/hybrid/builder';
 import { hybridPointsOf } from '@/lib/hybrid/rules';
 import type { ITalentOption } from '@/services/talentCatalog';
 import type { IGrantedTalent } from '@/lib/grantedTalents';
@@ -210,6 +211,17 @@ export const useCatalogLayerState = (
                 ? 'Grimório'
                 : 'Talentos',
     };
+    const read = request.kind === 'race' ? request.read : undefined;
+    if (read) {
+      return [
+        {
+          id: `race:${read.slug}:origin`,
+          label: read.name,
+          slug: read.slug,
+          mode: 'origin',
+        },
+      ];
+    }
     return [root];
   });
 
@@ -271,6 +283,10 @@ export const useCatalogLayerState = (
         draft: draftRace,
         mode: top.mode ?? 'pick',
         staff: access.isStaff,
+        builder:
+          request.kind === 'race' &&
+          request.creation &&
+          hasPointMixed(raceCatalog ?? []),
         onChange: (next) => {
           setRaceDraft(next);
           setRaceTouched(true);
@@ -458,8 +474,17 @@ export const useCatalogLayerState = (
         draftRace.slug === currentRaceDraft?.slug &&
         JSON.stringify(draftRace.choice) ===
           JSON.stringify(currentRaceDraft?.choice ?? {});
-      const resolved = resolveRaceTraits(race, draftRace.choice, bySlug);
-      const issues = raceChoiceIssues(race, draftRace.choice, bySlug);
+      // Built in the race step: the codex has nothing to report about it.
+      const built =
+        !!request.creation &&
+        isMixedRace(race) &&
+        hybridPointsOf(race) !== null;
+      const resolved = built
+        ? []
+        : resolveRaceTraits(race, draftRace.choice, bySlug);
+      const issues = built
+        ? []
+        : raceChoiceIssues(race, draftRace.choice, bySlug);
       const taken = raceCatalog?.find((r) => r.slug === race.slug)?.takenBy;
       // O servidor já tira `takenBy` da raça que é desta própria ficha.
       const blocked =
@@ -498,6 +523,7 @@ export const useCatalogLayerState = (
           ...issues.map((i) => `Falta: ${i.message}`),
           ...(taken ? [`${race.name} é única e já é de ${taken.name}.`] : []),
           ...(blocked && !taken ? [MIXED_PAUSED_MESSAGE] : []),
+          ...(built ? ['A mistura é montada no passo Raça da criação.'] : []),
         ],
         changed: !same,
         canApply: !same && !blocked,

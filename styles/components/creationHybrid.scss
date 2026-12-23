@@ -1,0 +1,1022 @@
+@use 'sass:map';
+@use '../../styles/globals' as *;
+@use 'playerSheet/vars' as *;
+
+// The mixed race builder of the creation (components/PlayerSheet/CreationView/
+// HybridBuilder). Handles start with `crMix`: the scope is global.
+
+.crMix {
+  position: relative;
+}
+
+.crMixPane {
+  container: crMixPane / inline-size;
+
+  > * {
+    max-width: 56rem;
+  }
+  &:focus {
+    outline: none;
+  }
+}
+
+// ── Trail of the five parts ──────────────────────────────
+
+.crMixTrail {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crMixTrailStep {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+
+  & + &::before {
+    content: '';
+    position: absolute;
+    top: $spacing-4;
+    right: calc(50% + #{$spacing-4});
+    left: calc(-50% + #{$spacing-4});
+    height: 1px;
+    background: $color-border-strong;
+  }
+  &--past + &::before {
+    background: $color-accent-line;
+  }
+
+  button {
+    width: 100%;
+    min-height: $spacing-13;
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    gap: $spacing-1;
+    padding: 0 $spacing-1;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    @include main-xs($color-text-muted, $font-weight-regular, 1.3, 0, center);
+    @include focus-ring;
+
+    &:hover {
+      color: $color-text;
+    }
+    &[aria-current='step'] {
+      color: $color-accent;
+      font-weight: $font-weight-semibold;
+    }
+  }
+}
+
+.crMixTrailMark {
+  width: $spacing-3;
+  height: $spacing-3;
+  margin: $spacing-2;
+  transform: rotate(45deg);
+  border: 1px solid $color-accent-line;
+
+  .crMixTrailStep--past & {
+    background: $color-accent-fill;
+    border-color: $color-accent-fill;
+  }
+  [aria-current] > & {
+    outline: 1px solid $color-accent;
+    outline-offset: 3px;
+  }
+}
+
+.crMixSay,
+.crMixNeed {
+  padding: $spacing-3;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-md;
+  background: $surface-raised;
+  @include main-sm($color-text, $font-weight-regular);
+}
+
+.crMixSay {
+  margin: 0;
+
+  &:empty {
+    // Kept in the tree so the live region announces what comes next.
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+.crMixNeed {
+  display: grid;
+  justify-items: start;
+  gap: $spacing-3;
+}
+
+// ── Shared pieces ────────────────────────────────────────
+
+.crMixLink {
+  justify-self: start;
+  min-height: $spacing-8;
+  padding: $spacing-1 0;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  @include main-xs($color-accent, $font-weight-semibold, 1.3, 0, left);
+  @include focus-ring;
+
+  &:disabled {
+    color: $color-text-subtle;
+    cursor: not-allowed;
+  }
+}
+
+.crMixLabel {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: $spacing-2;
+  margin-bottom: $spacing-2;
+  @include main-xs($color-text-muted, $font-weight-semibold);
+}
+
+.crMixOpts {
+  display: grid;
+  gap: $spacing-2;
+}
+
+.crMixOpt {
+  width: 100%;
+  min-height: $spacing-11;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0 $spacing-3;
+  align-items: center;
+  align-content: center;
+  padding: $spacing-2 $spacing-3;
+  border: 1px solid $color-border-control;
+  border-radius: $radius-md;
+  background: $surface;
+  text-align: left;
+  cursor: pointer;
+  @include main-sm($color-text, $font-weight-regular, 1.4);
+  @include focus-ring;
+
+  &:hover:not(:disabled) {
+    border-color: $color-accent-line;
+    background: $accent-overlay;
+  }
+  &[aria-checked='true'] {
+    border-color: $color-accent-line;
+    background: $accent-overlay-hover;
+  }
+  &:disabled {
+    cursor: not-allowed;
+  }
+  &:disabled:not([aria-checked='true']) {
+    border: 1px dashed $color-border;
+    color: $color-text-muted;
+  }
+}
+
+.crMixOptName {
+  display: block;
+  font-weight: $font-weight-semibold;
+}
+
+.crMixOptAttr {
+  font-style: normal;
+  @include cinzel-xs($color-accent, $font-weight-semibold, 1.3);
+}
+
+.crMixOptNote {
+  display: block;
+  grid-column: 2 / -1;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+}
+
+.crMixRadio {
+  width: $spacing-4;
+  height: $spacing-4;
+  border-radius: $radius-full;
+  border: 1px solid $color-border-control;
+
+  [aria-checked='true'] > & {
+    border: 0.3rem solid $color-accent-fill;
+  }
+}
+
+.crMixTag {
+  display: inline-block;
+  padding: 0 $spacing-2;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-sm;
+  white-space: nowrap;
+  @include main-xs($color-text-muted, $font-weight-semibold, 1.6);
+
+  &--warning {
+    color: $color-warning;
+    border-color: $warning-border;
+    background: $warning-bg;
+  }
+  &--review {
+    color: $color-info;
+    border-color: $info-border;
+    background: $info-bg;
+  }
+  &--block {
+    color: $color-error;
+    border-color: $error-border;
+    background: $error-bg;
+  }
+  &--incomplete,
+  &--accent {
+    color: $color-accent;
+    border-color: $color-accent-line;
+    background: $accent-overlay;
+  }
+}
+
+.crMixMsg {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: $spacing-1 $spacing-2;
+  margin: 0;
+  @include main-xs($color-text, $font-weight-regular);
+
+  > span:last-child {
+    flex: 1 1 12rem;
+  }
+}
+
+.crMixText {
+  max-width: 70ch;
+  margin: 0;
+  white-space: pre-line;
+  @include main-sm($color-text-muted, $font-weight-regular);
+
+  &--clamp {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    white-space: normal;
+  }
+}
+
+.crMixInner {
+  margin-top: $spacing-2;
+  padding: $spacing-3;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  background: $color-bg;
+
+  .crMixOpts {
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  }
+}
+
+.crMixPips {
+  display: inline-flex;
+  gap: $spacing-2;
+  padding: 0 $spacing-1;
+
+  &--large {
+    gap: $spacing-3;
+
+    .crMixPip {
+      width: $spacing-4;
+      height: $spacing-4;
+    }
+  }
+}
+
+.crMixPip {
+  width: $spacing-2;
+  height: $spacing-2;
+  transform: rotate(45deg);
+  border: 1px solid $color-accent-line;
+
+  &--on {
+    background: $color-accent-fill;
+    border-color: $color-accent-fill;
+  }
+}
+
+// ── Origins ──────────────────────────────────────────────
+
+.crMixPair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: $spacing-5;
+
+  @container crMixPane (max-width: 32rem) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.crMixLeaf {
+  overflow: hidden;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-lg;
+  background: $surface;
+}
+
+.crMixArt {
+  position: relative;
+  height: 7.5rem;
+  border-bottom: 1px solid $color-border-strong;
+
+  .raceMonoDia {
+    width: $spacing-10;
+  }
+
+  @include compact {
+    height: $spacing-16;
+  }
+}
+
+.crMixLeafBody {
+  display: grid;
+  gap: $spacing-4;
+  padding: $spacing-4;
+}
+
+.crMixLeafHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 $spacing-3;
+}
+
+.crMixKicker {
+  flex-basis: 100%;
+  @include main-xs($color-text-muted, $font-weight-regular);
+}
+
+.crMixLeafName {
+  flex: 1;
+  margin: 0;
+  @include cinzel-xl($color-text, $font-weight-bold, 1.2, 0.03em);
+}
+
+.crMixLeafActs {
+  display: flex;
+  gap: $spacing-3;
+}
+
+.crMixRaces {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: $spacing-2;
+
+  .crMixOpt {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: $spacing-1 $spacing-2 $spacing-1 $spacing-1;
+  }
+}
+
+.crMixThumb {
+  position: relative;
+  width: $spacing-10;
+  height: $spacing-10;
+  overflow: hidden;
+  border-radius: $radius-sm;
+
+  .raceMonoLetter {
+    @include cinzel-sm($color-accent, $font-weight-bold, 1);
+  }
+}
+
+.crMixLineages {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: $spacing-2;
+
+  .crMixOpt {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+}
+
+.crMixSwatch {
+  grid-row: span 2;
+  width: $spacing-3;
+  height: $spacing-3;
+  transform: rotate(45deg);
+  border: 1px solid $color-accent-line;
+
+  @each $key in map.keys($lineage-colors) {
+    &[data-lineage='#{$key}'] {
+      background: map.get($lineage-colors, $key);
+    }
+  }
+  [aria-checked='true'] > & {
+    outline: 1px solid $color-accent;
+    outline-offset: 3px;
+  }
+}
+
+// ── Strong blood ─────────────────────────────────────────
+
+.crMixBlood {
+  overflow: hidden;
+  border: 1px solid $color-border-control;
+  border-radius: $radius-lg;
+  background: $surface;
+
+  &--on {
+    border-color: $color-accent-line;
+    background:
+      linear-gradient($accent-overlay-hover, $accent-overlay-hover), $surface;
+  }
+}
+
+.crMixBloodPick {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: $spacing-3;
+  padding: $spacing-3 $spacing-4;
+  border: 0;
+  border-bottom: 1px solid $color-border;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  @include focus-ring;
+
+  &:hover:not(:disabled) {
+    background: $accent-overlay-hover;
+  }
+  &:focus-visible {
+    outline-offset: -3px;
+  }
+  &:disabled {
+    cursor: not-allowed;
+  }
+}
+
+.crMixBloodName {
+  display: block;
+  @include cinzel-lg($color-text, $font-weight-bold, 1.2);
+}
+
+.crMixBloodSub {
+  display: block;
+  @include main-xs($color-text-muted, $font-weight-regular);
+}
+
+.crMixBloodBody {
+  display: grid;
+  gap: $spacing-3;
+  padding: $spacing-4;
+
+  .crMixLabel {
+    margin: 0;
+  }
+}
+
+.crMixFacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-1 $spacing-5;
+  margin: 0;
+  @include main-xs($color-text-muted, $font-weight-regular);
+
+  b {
+    color: $color-text;
+  }
+}
+
+.crMixTrait {
+  display: grid;
+  gap: $spacing-1;
+
+  & + & {
+    padding-top: $spacing-3;
+    border-top: 1px solid $color-border;
+  }
+}
+
+.crMixTraitName {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-1 $spacing-2;
+  margin: 0;
+  @include main-sm($color-text, $font-weight-semibold);
+}
+
+// ── Heritage ─────────────────────────────────────────────
+
+.crMixPoints {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-2 $spacing-4;
+  padding: $spacing-3 $spacing-4;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-md;
+  background: $surface-raised;
+
+  p {
+    flex: 1 1 12rem;
+    margin: 0;
+    @include main-sm($color-text-muted, $font-weight-regular);
+  }
+}
+
+.crMixPointsCount {
+  @include cinzel-lg($color-accent, $font-weight-bold, 1.2);
+}
+
+.crMixGroup {
+  display: grid;
+  gap: $spacing-2;
+  margin-top: $spacing-2;
+}
+
+.crMixGroupHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-1 $spacing-3;
+  margin: 0;
+  @include cinzel-md($color-text, $font-weight-bold, 1.3);
+}
+
+.crMixBuy {
+  display: grid;
+  gap: $spacing-2;
+  padding: 0 $spacing-4 $spacing-3;
+  border: 1px solid $color-border-control;
+  border-radius: $radius-md;
+  background: $surface;
+
+  &--on {
+    border-color: $color-accent-line;
+    background:
+      linear-gradient($accent-overlay-hover, $accent-overlay-hover), $surface;
+  }
+  &--off {
+    border: 1px dashed $color-border;
+    background: none;
+  }
+}
+
+.crMixBuyBtn {
+  min-height: $spacing-12;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: $spacing-3;
+  padding: $spacing-2 0 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  @include main-md($color-text, $font-weight-semibold, 1.35);
+  @include focus-ring;
+
+  &:hover:not(:disabled) {
+    color: $color-accent;
+  }
+  &:disabled {
+    cursor: not-allowed;
+  }
+}
+
+.crMixMark {
+  width: $spacing-4;
+  height: $spacing-4;
+  margin: $spacing-1;
+  transform: rotate(45deg);
+  border: 1px solid $color-border-control;
+
+  [aria-checked='true'] > & {
+    background: $color-accent-fill;
+    border-color: $color-accent-fill;
+  }
+  :disabled > & {
+    border-style: dashed;
+  }
+}
+
+.crMixCost {
+  display: flex;
+  align-items: center;
+  gap: $spacing-2;
+  white-space: nowrap;
+  @include main-xs($color-text-muted, $font-weight-regular);
+}
+
+// ── Attributes ───────────────────────────────────────────
+
+.crMixLedger {
+  display: grid;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-md;
+  background: $surface;
+}
+
+.crMixRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 3fr);
+  align-items: center;
+  gap: $spacing-2 $spacing-4;
+  padding: $spacing-3;
+
+  & + & {
+    border-top: 1px solid $color-border;
+  }
+  &--total {
+    background: $surface-raised;
+  }
+  @container crMixPane (max-width: 36rem) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.crMixRowName {
+  strong {
+    display: block;
+    @include main-sm($color-text, $font-weight-semibold);
+  }
+  small {
+    @include main-xs($color-text-muted, $font-weight-regular);
+  }
+}
+
+.crMixSix {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: $spacing-1;
+}
+
+.crMixAttr {
+  height: $spacing-12;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  padding: 0;
+  border: 1px solid $color-border-control;
+  border-radius: $radius-sm;
+  background: $surface;
+  cursor: pointer;
+  @include cinzel-xs($color-text, $font-weight-bold, 1.2);
+  @include focus-ring;
+
+  span {
+    min-height: $spacing-3;
+    @include mono-xs(currentColor, $font-weight-semibold, 1);
+  }
+  &:hover:not(:disabled) {
+    border-color: $color-accent-line;
+    background: $accent-overlay-hover;
+  }
+  &:disabled {
+    border: 1px dashed $color-border;
+    background: none;
+    color: $color-text-subtle;
+    font-weight: $font-weight-medium;
+    cursor: not-allowed;
+  }
+  &[aria-checked='true'],
+  &[aria-checked='true']:hover:not(:disabled) {
+    border: 1px solid $color-accent-fill;
+    background: $color-accent-fill;
+    color: $color-text-on-accent;
+    font-weight: $font-weight-bold;
+  }
+}
+
+.crMixTotal {
+  @include cinzel-xs($color-text-muted, $font-weight-bold, 1.3, 0, center);
+
+  b {
+    display: block;
+    @include mono-lg($color-text-subtle, $font-weight-bold, 1.2, 0, center);
+  }
+  &--has b {
+    color: $color-accent;
+  }
+}
+
+// ── The sheet so far ─────────────────────────────────────
+
+.crMixSide {
+  display: grid;
+  gap: $spacing-4;
+  align-content: start;
+  min-width: 0;
+  overflow-y: auto;
+  padding: $spacing-5 $spacing-4;
+  border-left: 1px solid $color-border-strong;
+  background: $surface;
+}
+
+.crMixSideTitle {
+  margin: 0;
+  @include cinzel-md($color-text, $font-weight-bold, 1.25);
+}
+
+.crMixSideClose,
+.crMixVeil,
+.crMixBar {
+  display: none;
+}
+
+.crMixCrest {
+  width: 5.75rem;
+  height: 3.75rem;
+  flex: none;
+}
+
+.crMixCrestShape {
+  stroke: $color-accent-line;
+  fill: $surface;
+
+  &--strong {
+    fill: $color-accent-fill;
+  }
+  &--empty {
+    stroke-dasharray: 3 3;
+  }
+}
+
+.crMixCrestLetter {
+  @include cinzel-xl($color-accent, $font-weight-bold);
+  fill: $color-accent;
+
+  &--strong {
+    fill: $color-text-on-accent;
+  }
+}
+
+.crMixCrestNames {
+  display: flex;
+  align-items: center;
+  gap: $spacing-3;
+
+  p {
+    margin: 0;
+    @include main-xs($color-text-muted, $font-weight-regular);
+  }
+  span,
+  b {
+    display: block;
+  }
+  b {
+    color: $color-text;
+  }
+}
+
+.crMixSpent {
+  display: flex;
+  align-items: center;
+  gap: $spacing-3;
+  margin: 0;
+  @include main-xs($color-text, $font-weight-regular);
+}
+
+.crMixList {
+  display: grid;
+  gap: $spacing-2;
+  margin: 0;
+
+  > div {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    gap: $spacing-2;
+    @include main-xs($color-text, $font-weight-regular);
+  }
+  dt {
+    color: $color-text-muted;
+  }
+  dd {
+    margin: 0;
+  }
+  dd > span {
+    display: block;
+  }
+  small {
+    display: block;
+    @include main-xs($color-text-muted, $font-weight-regular);
+  }
+}
+
+.crMixNotes {
+  display: grid;
+  gap: $spacing-3;
+  padding-top: $spacing-3;
+  border-top: 1px solid $color-border;
+
+  .crMixMsg {
+    display: grid;
+    justify-items: start;
+  }
+}
+
+// ── Final record ─────────────────────────────────────────
+
+.crMixRecord {
+  display: grid;
+  gap: $spacing-6;
+  padding: $spacing-6;
+  border: 1px solid $color-accent-line;
+  border-radius: $radius-lg;
+  background: $surface;
+
+  .crMixList {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: $spacing-3 $spacing-8;
+  }
+
+  @container crMixPane (max-width: 36rem) {
+    padding: $spacing-4;
+
+    .crMixList {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}
+
+.crMixRecordHead {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: $spacing-5;
+  padding-bottom: $spacing-5;
+  border-bottom: 1px solid $color-border;
+
+  .crMixCrest {
+    width: 9.375rem;
+    height: 6.125rem;
+  }
+  h4 {
+    margin: 0;
+    @include cinzel-2xl($color-accent, $font-weight-bold, 1.2);
+  }
+  p {
+    margin: 0;
+    @include main-sm($color-text-muted, $font-weight-regular);
+  }
+
+  @container crMixPane (max-width: 36rem) {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: $spacing-3;
+    text-align: center;
+  }
+}
+
+.crMixRecordCols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: $spacing-6 $spacing-8;
+
+  @container crMixPane (max-width: 36rem) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.crMixRecordTitle {
+  margin: 0 0 $spacing-3;
+  @include cinzel-sm($color-accent, $font-weight-bold, 1.3);
+}
+
+.crMixHeld,
+.crMixIssues {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crMixHeld {
+  display: grid;
+  gap: $spacing-3;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 $spacing-2;
+    @include main-sm($color-text, $font-weight-regular);
+  }
+  small {
+    flex-basis: 100%;
+    @include main-xs($color-text-muted, $font-weight-regular);
+  }
+}
+
+.crMixIssue {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: $spacing-1 $spacing-3;
+  padding: $spacing-2 0;
+  border-top: 1px solid $color-border;
+
+  .crMixTag {
+    justify-self: start;
+  }
+  p {
+    margin: 0;
+    @include main-sm($color-text, $font-weight-regular);
+  }
+
+  @container crMixPane (max-width: 36rem) {
+    grid-template-columns: minmax(0, 1fr) auto;
+
+    p {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+  }
+}
+
+// ── Phone: the sheet so far comes from the bottom ────────
+
+@include compact {
+  .crMixBar {
+    display: flex;
+    align-items: center;
+    gap: $spacing-3;
+    width: 100%;
+    min-height: $spacing-11;
+    padding: $spacing-2 $spacing-4;
+    border: 0;
+    border-top: 1px solid $color-accent-line;
+    background: $surface-raised;
+    text-align: left;
+    cursor: pointer;
+    @include main-xs($color-text, $font-weight-regular);
+    @include focus-ring;
+  }
+  .crMixBarText {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .crMixBarAction {
+    color: $color-accent;
+    font-weight: $font-weight-semibold;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .crMixVeil {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    border: 0;
+    background: $overlay;
+  }
+  .crMixSide {
+    position: absolute;
+    inset: auto 0 0;
+    z-index: 5;
+    max-height: 82%;
+    border-left: 0;
+    border-top: 1px solid $color-accent-line;
+    border-radius: $radius-lg $radius-lg 0 0;
+    @include elevation(4);
+    visibility: hidden;
+    transform: translateY(100%);
+    transition:
+      transform 0.24s,
+      visibility 0.24s;
+
+    &--open {
+      visibility: visible;
+      transform: none;
+    }
+  }
+  .crMixSideClose {
+    display: block;
+    justify-self: end;
+    min-height: $spacing-11;
+    padding: 0 $spacing-3;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    @include main-sm($color-text-muted, $font-weight-semibold);
+    @include focus-ring;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crMixSide {
+    transition: none;
+  }
+}

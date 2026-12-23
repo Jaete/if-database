@@ -21,11 +21,13 @@ import {
   type IRaceRulesInput,
   type ISpeedSpec,
 } from '../raceRules';
+import type { ICreationGrantPicks } from '../creation';
 import { matrixKey } from './matrix';
 import {
   evaluateHybrid,
   hybridPointsOf,
   type IHybridOrigin,
+  type IHybridIssue,
   type IHybridProfile,
   type IHybridRace,
   type IHybridResult,
@@ -114,6 +116,29 @@ export function hybridSpeed(
   return mergeStaffSpeed(out, staffSpeed);
 }
 
+export const NO_WALKING_SPEED_MESSAGE =
+  'Deslocamento terrestre sem definição: a staff confirma na ficha.';
+
+/**
+ * Warns when the dominant anatomy and the held traits give no walking number.
+ * Silent while the dominant origin or its sub-race is still to be chosen.
+ */
+export function hybridSpeedIssue(
+  result: IHybridResult,
+  rows: IHybridRow[],
+  staffSpeed?: ISpeedSpec | null
+): IHybridIssue | null {
+  const dominant = dominantOf(result.origins);
+  if (!dominant) return null;
+  if (!dominant.subrace && dominant.race.subraces.length > 0) return null;
+  if (hybridSpeed(result, rows, staffSpeed).walk !== undefined) return null;
+  return {
+    level: 'warning',
+    step: 'sangue',
+    message: NO_WALKING_SPEED_MESSAGE,
+  };
+}
+
 const MODE_TEXT: Record<(typeof MODES)[number], string> = {
   walk: 'em terra',
   fly: 'em voo',
@@ -195,4 +220,69 @@ export function racialGrantsFor(
     return racialGrants(race, effectiveSubrace(race, choice?.subrace));
   }
   return hybridGrants(race, evaluateHybrid({ choice, ...book, points }));
+}
+
+type TPositional = Pick<ICreationGrantPicks, 'skills' | 'versatile'>;
+
+const entryKey = (entry: IGrantEntry) =>
+  [entry.kind, entry.label ?? '', ...(entry.only ?? [])].join('|');
+
+/** The picks of each entry of a kind, sliced in the entries' order. */
+function slicesOf<T>(
+  entries: readonly IGrantEntry[],
+  kind: IGrantEntry['kind'],
+  list: T[]
+) {
+  const out = new Map<string, T[][]>();
+  let at = 0;
+  for (const entry of entries) {
+    if (entry.kind !== kind) continue;
+    const key = entryKey(entry);
+    out.set(key, [...(out.get(key) ?? []), list.slice(at, at + entry.n)]);
+    at += entry.n;
+  }
+  return out;
+}
+
+/**
+ * Skill and versatile picks are stored by position. When the grants change,
+ * each entry keeps its own picks, those of a gone entry are dropped and the
+ * rest is put back in the new order. Skills have no empty slot: with closed
+ * lists, what comes after an incomplete entry is dropped instead of sliding
+ * into it.
+ */
+export function realignGrantPicks<T extends TPositional>(
+  picks: T,
+  before: readonly IGrantEntry[],
+  after: readonly IGrantEntry[]
+): T {
+  const signature = (entries: readonly IGrantEntry[]) =>
+    JSON.stringify(entries.map((e) => [entryKey(e), e.n]));
+  if (signature(before) === signature(after)) return picks;
+
+  const oldSkills = slicesOf(before, 'skills', picks.skills);
+  const closed = after.some((e) => e.kind === 'skills' && e.only?.length);
+  const skills: string[] = [];
+  for (const entry of after) {
+    if (entry.kind !== 'skills') continue;
+    const mine = (oldSkills.get(entryKey(entry))?.shift() ?? []).slice(
+      0,
+      entry.n
+    );
+    skills.push(...mine);
+    if (closed && mine.length < entry.n) break;
+  }
+
+  const empty = { kind: 'skill' as const, value: '' };
+  const oldVersatile = slicesOf(before, 'versatile', picks.versatile);
+  const versatile = after.flatMap((entry) => {
+    if (entry.kind !== 'versatile') return [];
+    const mine = oldVersatile.get(entryKey(entry))?.shift() ?? [];
+    return Array.from({ length: entry.n }, (_, i) => mine[i] ?? empty);
+  });
+  while (versatile.at(-1)?.kind === 'skill' && !versatile.at(-1)?.value) {
+    versatile.pop();
+  }
+
+  return { ...picks, skills, versatile };
 }

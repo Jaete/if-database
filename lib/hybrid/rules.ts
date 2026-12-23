@@ -612,7 +612,7 @@ export function evaluateHybrid(input: IHybridInput): IHybridResult {
     add(
       'warning',
       'heranca',
-      `Sobra ${left} ${left === 1 ? 'ponto' : 'pontos'} de Herança Híbrida.`
+      `${left === 1 ? 'Sobra' : 'Sobram'} ${left} ${left === 1 ? 'ponto' : 'pontos'} de Herança Híbrida.`
     );
   }
 

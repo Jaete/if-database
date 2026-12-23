@@ -4,6 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { sheetSounds } from '@/lib/sheetSounds';
 import type { WizardStepId } from '@/lib/creation';
+import { BUILDER_PARTS, type TBuilderPart } from '@/lib/hybrid/builder';
+import { hybridPointsOf } from '@/lib/hybrid/rules';
+import { isMixed } from '@/lib/raceRules';
 import { ClassSigilIcon, CheckIcon } from '../../Icons';
 import LevelUpButton from '@/components/LevelUpButton';
 import LevelUpPill from '../LevelUpPill';
@@ -53,6 +56,7 @@ const CreationView = () => {
     creation;
   const catalogOpen = !!useCatalogRequest().request;
   const [askSubmit, setAskSubmit] = useState(false);
+  const [racePart, setRacePart] = useState<TBuilderPart>('origens');
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -84,6 +88,19 @@ const CreationView = () => {
   const d = derive(data, player);
   const k = d.klass;
   const casting = !!k?.caster;
+  // Inside the race step the point-based Mestiço walks its own five parts.
+  const building =
+    step === 'raca' &&
+    !!d.race &&
+    isMixed(d.race) &&
+    hybridPointsOf(d.race) !== null;
+  const partAt = BUILDER_PARTS.findIndex((p) => p.id === racePart);
+  const nextPart = building ? BUILDER_PARTS[partAt + 1] : undefined;
+  const prevPart = building ? BUILDER_PARTS[partAt - 1] : undefined;
+  const goPart = (part: TBuilderPart) => {
+    setRacePart(part);
+    sheetSounds.play('pageTurn');
+  };
 
   const skills = d.classSkills.length;
   const spells = (player.playerSpellcasting?.spellLevels ?? []).flatMap((l) =>
@@ -206,11 +223,18 @@ const CreationView = () => {
       case 'identidade':
         return <IdentityStep />;
       case 'raca':
-        return <RaceStep />;
+        return <RaceStep part={racePart} onPart={goPart} />;
       case 'classe':
         return <ClassStep />;
       case 'atributos':
-        return <AttributesStep />;
+        return (
+          <AttributesStep
+            onEditRace={() => {
+              setRacePart('atributos');
+              go('raca');
+            }}
+          />
+        );
       case 'nivel1':
         return <Level1Step />;
       case 'pericias':
@@ -297,25 +321,45 @@ const CreationView = () => {
         </div>
         <div className={handles.luFoot} inert={blocked || undefined}>
           <div className={handles.luFootProg}>
-            <span className={handles.luPips}>
-              {required.map((s) => (
-                <i key={s.id} data-on={s.done || undefined} />
-              ))}
-            </span>
-            <span>
-              <b>
-                {doneCount} de {required.length}
-              </b>{' '}
-              <span data-long>passos obrigatórios</span>
-            </span>
+            {building ? (
+              <span data-long>
+                Raça, parte {partAt + 1} de {BUILDER_PARTS.length}
+              </span>
+            ) : (
+              <>
+                <span className={handles.luPips}>
+                  {required.map((s) => (
+                    <i key={s.id} data-on={s.done || undefined} />
+                  ))}
+                </span>
+                <span>
+                  <b>
+                    {doneCount} de {required.length}
+                  </b>{' '}
+                  <span data-long>passos obrigatórios</span>
+                </span>
+              </>
+            )}
           </div>
           <div className={handles.luFootActs}>
-            {at > 0 && (
-              <LevelUpButton onClick={() => go(steps[prevIndex()].id)}>
+            {(at > 0 || prevPart) && (
+              <LevelUpButton
+                onClick={() =>
+                  prevPart ? goPart(prevPart.id) : go(steps[prevIndex()].id)
+                }
+              >
                 Voltar
               </LevelUpButton>
             )}
-            {last ? (
+            {nextPart ? (
+              <LevelUpButton
+                variant="primary"
+                size="lg"
+                onClick={() => goPart(nextPart.id)}
+              >
+                Próximo: {nextPart.label}
+              </LevelUpButton>
+            ) : last ? (
               <LevelUpButton
                 variant="primary"
                 size="lg"

@@ -33,6 +33,8 @@ export interface IRaceChoice {
   mode: 'pick' | 'origin';
   /** Staff power on this sheet: may pick Mestiço while it is paused. */
   staff?: boolean;
+  /** The point-based Mestiço is built outside: the codex only reads it. */
+  builder?: boolean;
   /** Abre a página real de uma raça dentro da camada (card, "ver raça"). */
   onOpen: (slug: string, mode: 'pick' | 'origin') => void;
 }

@@ -53,6 +53,7 @@ import {
 import {
   checkRacialPicks,
   effectiveSubrace,
+  isMixed,
   raceBonus,
   raceLanguages,
   raceSpeed,
@@ -61,13 +62,22 @@ import {
   type ISpeedSpec,
 } from '../lib/raceRules';
 import {
+  NO_WALKING_SPEED_MESSAGE,
   hybridLanguages,
   hybridSpeed,
   mergeStaffSpeed,
   racialGrantsFor,
+  realignGrantPicks,
   type IHybridBook,
 } from '../lib/hybrid/sheet';
-import { hybridRuleKey, type IHybridContext } from '../lib/hybrid/client';
+import {
+  builderRaces,
+  hybridRuleKey,
+  toClientRow,
+  type IHybridContext,
+} from '../lib/hybrid/client';
+import { hybridPointsOf } from '../lib/hybrid/rules';
+import { getClassifiedRaces, getHybridRows } from './hybridMatrix.service';
 import {
   hybridClientView,
   loadHybrid,
@@ -657,21 +667,37 @@ export async function evaluateSheet(sheet: ISheet, ctx?: IServerContext) {
     issues.push({ step: 'pericias', kind: 'required', message: skillIssue });
   }
   // Raça 2.0: escolher perícia que já se tem é aviso, não recusa.
-  for (const message of checkGrantPicks(
+  const grantCheck = checkGrantPicks(
     g.totals,
     g.picks,
     classSkillsOf(sheet),
     [],
     g.entries,
     { managed }
-  ).warnings) {
+  );
+  // Point-based: the matrix may move a closed list under a stored pick.
+  if (
+    context.engine &&
+    !grantCheck.ok &&
+    grantCheck.message &&
+    grantCheck.message !== skillIssue
+  ) {
+    issues.push({
+      step: 'pericias',
+      kind: 'required',
+      message: grantCheck.message,
+    });
+  }
+  for (const message of grantCheck.warnings) {
     issues.push({ step: 'pericias', kind: 'recommended', message });
   }
   if (context.race && lacksSpeed(context, sheet)) {
     issues.push({
       step: 'raca',
       kind: 'recommended',
-      message: 'Deslocamento: a raça não define, a staff confirma.',
+      message: context.engine
+        ? NO_WALKING_SPEED_MESSAGE
+        : 'Deslocamento: a raça não define, a staff confirma.',
     });
   }
   // O gil, quando a classe tem fórmula, vale o da rolagem gravada PARA ELA.
@@ -1077,6 +1103,37 @@ export async function getCreation(id: string, actor: IActor) {
   };
 }
 
+/**
+ * What the mixed builder evaluates with, for whoever can edit this draft: the
+ * rows of the chosen origins (and of the staff grants) and which races can be
+ * an origin at all. `origins` are those just picked and maybe not saved yet.
+ * Empty unless the sheet is mixed and the point-based rules are active.
+ */
+export async function getHybridBuilderRows(
+  id: string,
+  actor: IActor,
+  origins?: string[]
+) {
+  const sheet = await loadSheet(id);
+  assertInCreation(sheet);
+  if (!actor.isStaff && !(actor.isOwner && sheet.status !== 'approved')) {
+    throw new CreationError('Sem permissão para ver este rascunho.', 403);
+  }
+  const raceId = String(sheet.raceId ?? '');
+  const [race] = OBJECT_ID.test(raceId)
+    ? await getRaceCatalog({ _id: raceId })
+    : [];
+  if (!race || !isMixed(race) || hybridPointsOf(race) === null) {
+    return { rows: [], classified: [] };
+  }
+  const choice = sheet.raceChoice as ICitizenRaceChoice | undefined;
+  const slugs = builderRaces(choice, origins);
+  return {
+    rows: (await getHybridRows(slugs)).map(toClientRow),
+    classified: await getClassifiedRaces(),
+  };
+}
+
 // ── Rascunho ─────────────────────────────────────────────
 
 const SCALARS: Record<string, number> = {
@@ -1340,29 +1397,26 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
 
   // A raça (e o que vale dela) como ficará depois desta escrita.
   const choiceNext = (update.raceChoice ?? sheet.raceChoice) as Doc | undefined;
-  const raceInfo = async () => {
+  const raceInfo = async (choiceAt: Doc | undefined = choiceNext) => {
     const race = OBJECT_ID.test(nextRace)
       ? (await getRaceCatalog({ _id: nextRace }))[0]
       : undefined;
     const sub = race
       ? effectiveSubrace(
           race,
-          typeof choiceNext?.subrace === 'string'
-            ? choiceNext.subrace
-            : undefined
+          typeof choiceAt?.subrace === 'string' ? choiceAt.subrace : undefined
         )
       : undefined;
-    const parentSlugs = Array.isArray(choiceNext?.parents)
-      ? (choiceNext.parents as string[])
+    const parentSlugs = Array.isArray(choiceAt?.parents)
+      ? (choiceAt.parents as string[])
       : [];
     const parents =
       race && parentSlugs.length > 0
         ? await getRaceCatalog({ slug: { $in: parentSlugs } })
         : [];
-    const choice = choiceNext as ICitizenRaceChoice | undefined;
+    const choice = choiceAt as ICitizenRaceChoice | undefined;
     const engine = await loadHybrid(race, choice);
-    const blood =
-      engine?.result ?? dominantOf(race ?? null, choiceNext, parents);
+    const blood = engine?.result ?? dominantOf(race ?? null, choiceAt, parents);
     const grants = racialGrantsFor(race, choice, engine?.book ?? EMPTY_BOOK);
     return { race, sub, parents, blood, engine, grants };
   };
@@ -1371,7 +1425,8 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
   if ('racialPicks' in incoming || choiceTouched) {
     if ('racialPicks' in incoming) {
       creation.racialPicks = Array.isArray(incoming.racialPicks)
-        ? incoming.racialPicks.map(String)
+        ? // A hole (a point not placed yet) is kept as an empty string.
+          incoming.racialPicks.map((p) => (p ? String(p) : ''))
         : [];
       update['creation.racialPicks'] = creation.racialPicks;
     }
@@ -1406,11 +1461,20 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
     // As concessões também seguem a raça: o que passa do novo total sai.
     const totals = sumGrants(grants);
     const cur = { ...emptyGrantPicks(), ...(creation.grants ?? {}) };
+    // Point-based: a trait gone takes its own picks, not the next one's.
+    const aligned =
+      engine && !raceChanged && 'raceChoice' in link
+        ? realignGrantPicks(
+            cur,
+            (await raceInfo(sheet.raceChoice)).grants,
+            grants
+          )
+        : cur;
     const trimmed = {
-      skills: cur.skills.slice(0, totals.skills),
-      talents: cur.talents.slice(0, totals.talents),
-      languages: cur.languages.slice(0, totals.languages),
-      versatile: cur.versatile.slice(0, totals.versatile),
+      skills: aligned.skills.slice(0, totals.skills),
+      talents: aligned.talents.slice(0, totals.talents),
+      languages: aligned.languages.slice(0, totals.languages),
+      versatile: aligned.versatile.slice(0, totals.versatile),
     };
     if (JSON.stringify(trimmed) !== JSON.stringify(cur)) {
       creation.grants = trimmed;
@@ -1670,7 +1734,10 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
       if (key in next) {
         const value = (next as unknown as Doc)[key];
         creation.grants = { ...(creation.grants ?? {}), [key]: value };
-        update[`creation.grants.${key}`] = value;
+        // Mongo refuses a path and its parent in the same write.
+        if (update['creation.grants']) {
+          update['creation.grants'] = creation.grants;
+        } else update[`creation.grants.${key}`] = value;
       }
     }
   }

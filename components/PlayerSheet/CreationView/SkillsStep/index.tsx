@@ -1,6 +1,6 @@
 'use client';
 
-import { useId } from 'react';
+import { Fragment, useId } from 'react';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { sheetSounds } from '@/lib/sheetSounds';
 import { SKILL_ATTR, skillSources } from '@/lib/creation';
@@ -57,6 +57,32 @@ const SkillsStep = () => {
   }
   const chosen = d.classSkills;
   const g = d.grants;
+  // Mestiço: the traits grant extra picks, some from a closed list.
+  const mixed = !!data.context.hybrid;
+  const fold = (text: string) =>
+    text
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+  /** One entry per versatile pick and per skill group, in the sheet's order. */
+  const skillGroups = d.grantEntries.filter((e) => e.kind === 'skills');
+  const versatileSlots = d.grantEntries.flatMap((e) =>
+    e.kind === 'versatile' ? Array.from({ length: e.n }, () => e) : []
+  );
+  const allows = (only: string[] | undefined, value: string) =>
+    !only?.length || only.some((o) => fold(o) === fold(value));
+  const groups =
+    mixed && skillGroups.some((e) => e.only?.length)
+      ? skillGroups.map((entry, i) => ({
+          entry,
+          from: skillGroups.slice(0, i).reduce((sum, e) => sum + e.n, 0),
+        }))
+      : [
+          {
+            entry: undefined,
+            from: 0,
+          },
+        ];
   // Quantas fontes já dão cada perícia: duas = especialização, o teto.
   const sourceMap = skillSources(chosen, d.grantEntries, g);
   const count = (name: string) => sourceMap.get(name)?.length ?? 0;
@@ -112,8 +138,10 @@ const SkillsStep = () => {
           <h3>Perícias</h3>
           <p>
             {k.name}: escolha <b>{n ?? 'as'}</b> perícia{n === 1 ? '' : 's'}
-            {k.skills.list.length > 0 ? ' desta lista' : ''}. A raça não dá
-            perícia.
+            {k.skills.list.length > 0 ? ' desta lista' : ''}.{' '}
+            {mixed && d.grantTotals.skills + d.grantTotals.versatile > 0
+              ? 'As escolhas da herança vêm abaixo.'
+              : 'A raça não dá perícia.'}
           </p>
         </div>
         <div className={lu.luCounter}>
@@ -186,66 +214,107 @@ const SkillsStep = () => {
             </div>
           </>
         )}
-        {d.grantTotals.skills > 0 && (
-          <>
-            <div className={lu.luPaneHead}>
-              <h3>Perícias da raça</h3>
-              <p>
-                {d.grantEntries
+        {d.grantTotals.skills > 0 &&
+          groups.map(({ entry, from }) => {
+            const size = entry?.n ?? d.grantTotals.skills;
+            const mine = g.skills.slice(from, from + size);
+            // The sheet stores the picks in order: a group waits for the ones
+            // before it.
+            const waiting = g.skills.length < from;
+            // A pick the list no longer allows stays visible, to be undone.
+            const names = Object.keys(SKILL_ATTR).filter(
+              (name) => allows(entry?.only, name) || mine.includes(name)
+            );
+            const source = entry
+              ? `+${entry.n} · ${entry.label ?? 'raça'}`
+              : d.grantEntries
                   .filter((e) => e.kind === 'skills')
                   .map((e) => `+${e.n} · ${e.label ?? 'raça'}`)
-                  .join(' · ')}
-                . Qualquer das 18 perícias, sem repetir as da classe.
-              </p>
-            </div>
-            <div className={lu.luCounter}>
-              <b>{g.skills.length}</b> de {d.grantTotals.skills}
-            </div>
-            <div
-              className={handles.crSkills}
-              role="group"
-              aria-label="Perícias da raça"
-            >
-              {Object.keys(SKILL_ATTR).map((name) => {
-                const on = g.skills.includes(name);
-                const blocked =
-                  (!on && g.skills.length >= d.grantTotals.skills) ||
-                  capped(name, on);
-                return (
-                  <button
-                    key={name}
-                    type="button"
-                    className={handles.crSkill}
-                    aria-pressed={on}
-                    disabled={!creation.canEdit || blocked}
-                    title={capped(name, on) ? CAP_MESSAGE(name) : undefined}
-                    onClick={() => {
-                      creation.patch({
-                        grants: {
-                          skills: on
-                            ? g.skills.filter((c) => c !== name)
-                            : [...g.skills, name],
-                        },
-                      });
-                      sheetSounds.play(on ? 'unpick' : 'pick');
-                    }}
-                  >
-                    {name}
-                  </button>
-                );
-              })}
-            </div>
-          </>
-        )}
+                  .join(' · ');
+            return (
+              <Fragment key={from}>
+                <div className={lu.luPaneHead}>
+                  <h3>Perícias da raça</h3>
+                  <p>
+                    {source}.{' '}
+                    {entry?.only?.length
+                      ? `Só ${entry.only.join(', ')}, sem repetir as da classe.`
+                      : 'Qualquer das 18 perícias, sem repetir as da classe.'}
+                    {waiting ? ' Escolha antes as do grupo acima.' : ''}
+                  </p>
+                </div>
+                <div className={lu.luCounter}>
+                  <b>{mine.length}</b> de {size}
+                </div>
+                <div
+                  className={handles.crSkills}
+                  role="group"
+                  aria-label="Perícias da raça"
+                >
+                  {names.map((name) => {
+                    const on = mine.includes(name);
+                    const blocked =
+                      waiting ||
+                      (!on &&
+                        (mine.length >= size || g.skills.includes(name))) ||
+                      capped(name, on);
+                    return (
+                      <button
+                        key={name}
+                        type="button"
+                        className={handles.crSkill}
+                        aria-pressed={on}
+                        disabled={!creation.canEdit || blocked}
+                        title={
+                          capped(name, on)
+                            ? CAP_MESSAGE(name)
+                            : on && !allows(entry?.only, name)
+                              ? 'Fora da lista: clique para desmarcar'
+                              : undefined
+                        }
+                        onClick={() => {
+                          creation.patch({
+                            grants: {
+                              skills: !on
+                                ? [...g.skills, name]
+                                : groups.length > 1
+                                  ? // Later picks would slide into this group.
+                                    g.skills.slice(0, g.skills.indexOf(name))
+                                  : g.skills.filter((c) => c !== name),
+                            },
+                          });
+                          sheetSounds.play(on ? 'unpick' : 'pick');
+                        }}
+                      >
+                        {name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </Fragment>
+            );
+          })}
         {d.grantTotals.versatile > 0 &&
           Array.from({ length: d.grantTotals.versatile }, (_, i) => {
             const pick = g.versatile[i] ?? {
               kind: 'skill' as const,
               value: '',
             };
-            const label = d.grantEntries.find(
-              (e) => e.kind === 'versatile'
-            )?.label;
+            const slot = mixed ? versatileSlots[i] : undefined;
+            const only = slot?.only;
+            const label =
+              slot?.label ??
+              d.grantEntries.find((e) => e.kind === 'versatile')?.label;
+            const kindWords = {
+              tool: 'ferramenta',
+              instrument: 'instrumento',
+              language: 'idioma',
+            } as const;
+            const kindAllowed = (kind: keyof typeof kindWords | 'skill') =>
+              !only?.length ||
+              (kind === 'skill'
+                ? Object.keys(SKILL_ATTR).some((name) => allows(only, name))
+                : allows(only, kindWords[kind]));
             const write = (next: { kind: typeof pick.kind; value: string }) => {
               const all = Array.from(
                 { length: d.grantTotals.versatile },
@@ -277,7 +346,12 @@ const SkillsStep = () => {
                       role="radio"
                       className={handles.crPickBtn}
                       aria-checked={pick.kind === kind}
-                      disabled={!creation.canEdit}
+                      disabled={!creation.canEdit || !kindAllowed(kind)}
+                      title={
+                        kindAllowed(kind)
+                          ? undefined
+                          : `${label ?? 'A habilidade'} não permite`
+                      }
                       onClick={() => write({ kind, value: '' })}
                     >
                       {text}
@@ -298,14 +372,26 @@ const SkillsStep = () => {
                         aria-pressed={pick.value === name}
                         disabled={
                           !creation.canEdit ||
-                          (pick.value !== name && count(name) >= 2)
+                          (pick.value !== name &&
+                            (!allows(only, name) || count(name) >= 2))
                         }
                         title={
                           pick.value !== name && count(name) >= 2
                             ? CAP_MESSAGE(name)
-                            : undefined
+                            : pick.value === name && !allows(only, name)
+                              ? 'Fora da lista: clique para desmarcar'
+                              : undefined
                         }
-                        onClick={() => write({ kind: 'skill', value: name })}
+                        onClick={() =>
+                          write({
+                            kind: 'skill',
+                            // Only an off-list pick is cleared by its own click.
+                            value:
+                              pick.value === name && !allows(only, name)
+                                ? ''
+                                : name,
+                          })
+                        }
                       >
                         {name}
                         {becomes(name, pick.value === name)}

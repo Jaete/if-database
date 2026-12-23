@@ -19,6 +19,7 @@ import {
   hybridBiology,
   hybridLanguages,
   hybridSpeed,
+  hybridSpeedIssue,
   speedSentence,
 } from '../lib/hybrid/sheet';
 import {
@@ -231,9 +232,11 @@ function hybridLineage(
   const pending = result.issues.filter(
     (i) => i.level === 'block' || i.level === 'incomplete'
   );
-  const warnings = result.issues
-    .filter((i) => !pending.includes(i))
-    .map((i) => i.message);
+  const speedIssue = hybridSpeedIssue(result, rows, staffSpeed);
+  const warnings = [
+    ...result.issues.filter((i) => !pending.includes(i)),
+    ...(speedIssue ? [speedIssue] : []),
+  ].map((i) => i.message);
   const { size, maturity, longevity } = hybridBiology(result);
   const speed = speedSentence(hybridSpeed(result, rows, staffSpeed));
   const heritage = result.traits.filter((t) => t.via === 'heritage');

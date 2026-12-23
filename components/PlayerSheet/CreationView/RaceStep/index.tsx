@@ -2,30 +2,45 @@
 
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { sheetSounds } from '@/lib/sheetSounds';
+import type { TBuilderPart } from '@/lib/hybrid/builder';
+import { hybridPointsOf } from '@/lib/hybrid/rules';
 import { ATTRIBUTE_LABELS } from '@/lib/levelUp';
+import { isMixed } from '@/lib/raceRules';
 import type { AttributeKey } from '@/lib/stats';
 import { useCatalogRequest } from '../../CatalogLayerContext';
 import LevelUpButton from '@/components/LevelUpButton';
 import LevelUpDetail from '../../LevelUpDetail';
 import LevelUpPill from '../../LevelUpPill';
 import LevelUpViewHandles from '../../LevelUpView/handles';
+import HybridBuilder from '../HybridBuilder';
 import CreationViewHandles from '../handles';
 import { useStep } from '../useStep';
 
 const KEYS: AttributeKey[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+
+interface IProps {
+  /** Part of the mixed builder; only the point-based Mestiço uses it. */
+  part: TBuilderPart;
+  onPart: (part: TBuilderPart) => void;
+}
 
 /**
  * Raça pelo códice: a escolha feita vira uma placa com os bônus, e "Abrir o
  * códice" abre o catálogo de raças em modo escolha (com o Mestiço em três
  * passos e as raças únicas já bloqueadas).
  */
-const RaceStep = () => {
+const RaceStep = ({ part, onPart }: IProps) => {
   const lu = useCssHandles(LevelUpViewHandles);
   const handles = useCssHandles(CreationViewHandles);
   const { creation, player, d } = useStep();
   const catalog = useCatalogRequest();
   const lineage = player.lineage;
   const rule = d.rule;
+
+  // Point-based Mestiço: it is put together right here, the codex only reads.
+  if (d.race && isMixed(d.race) && hybridPointsOf(d.race) !== null) {
+    return <HybridBuilder part={part} onPart={onPart} />;
+  }
 
   const bonusChips = [
     ...KEYS.filter((k) => d.spec.fixed[k]).map(
@@ -126,7 +141,7 @@ const RaceStep = () => {
             disabled={!creation.canEdit}
             onClick={() => {
               sheetSounds.play('paperSlide');
-              catalog.open({ kind: 'race' });
+              catalog.open({ kind: 'race', creation: true });
             }}
           >
             {d.race ? 'Trocar no códice' : 'Abrir o códice de raças'}

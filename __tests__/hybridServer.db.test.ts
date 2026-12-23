@@ -385,6 +385,65 @@ async function main() {
     assert.equal(s.playerStats.cha.raceBonus, 1);
     assert.deepEqual(s.creation.grants.skills, ['Religião']);
   });
+  await test('active: the builder gets only the rows of the chosen origins', async () => {
+    const sheet = await blank();
+    await svc.saveDraft(sheet, mixFields(choice), player);
+    const races = (list: { race: string }[]) =>
+      [...new Set(list.map((r) => r.race))].sort();
+    const stored = await svc.getHybridBuilderRows(sheet, player);
+    assert.deepEqual(races(stored.rows), choice.parents);
+    assert.ok(stored.classified.includes('zz-hyb-gama'));
+    const asked = await svc.getHybridBuilderRows(sheet, player, [
+      'zz-hyb-gama',
+    ]);
+    assert.deepEqual(races(asked.rows), ['zz-hyb-gama']);
+  });
+  await test('active: the staff removes a grant', async () => {
+    const sheet = await blank();
+    await svc.saveDraft(sheet, mixFields(choice), admin);
+    await svc.saveDraft(
+      sheet,
+      mixFields({ ...choice, hybridTraits: [salto, beta('Raro')] }),
+      admin
+    );
+    assert.deepEqual((await raw(sheet)).raceChoice.staffTraits, [beta('Raro')]);
+    await svc.saveDraft(
+      sheet,
+      mixFields({ ...choice, hybridTraits: [salto], staffTraits: [] }),
+      admin
+    );
+    assert.equal((await raw(sheet)).raceChoice.staffTraits, undefined);
+  });
+  await test('active: removing a skill grant keeps the other group in place', async () => {
+    await Row.updateOne(
+      { race: 'zz-hyb-alfa', trait: 'Salto' },
+      { $set: { grants: 'pericias:1(Atletismo|Furtividade)' } }
+    );
+    const sheet = await blank();
+    const both = { ...choice, hybridTraits: [beta('Estudo'), salto] };
+    await svc.saveDraft(sheet, mixFields(both), player);
+    await svc.saveDraft(
+      sheet,
+      { grants: { skills: ['Religião', 'Atletismo'] } },
+      player
+    );
+    await svc.saveDraft(
+      sheet,
+      mixFields({ ...both, hybridTraits: [salto] }),
+      player
+    );
+    assert.deepEqual((await raw(sheet)).creation.grants.skills, ['Atletismo']);
+    // A list that changed under a stored pick is a pending item, not a save.
+    await Row.updateOne(
+      { race: 'zz-hyb-alfa', trait: 'Salto' },
+      { $set: { grants: 'pericias:1(Furtividade)' } }
+    );
+    const view = await svc.getCreation(sheet, player);
+    assert.ok(
+      view.issues.some((i) => i.step === 'pericias' && i.kind === 'required')
+    );
+    await svc.saveDraft(sheet, { grants: { skills: [] } }, player);
+  });
   await test('active: the older choice is not lost when the owner saves', async () => {
     const before = (await raw(legacy)).raceChoice;
     await svc.saveDraft(

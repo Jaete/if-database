@@ -499,14 +499,17 @@ export function checkRacialPicks(
         }
       : { ok: true, complete: true };
   }
-  if (picks.some((p) => !KEYS.includes(p as AttributeKey))) {
+  // Only the point-based heritage, whose points are placed row by row, lets a
+  // point stay unplaced ('') between two placed ones.
+  const open = (key: string) => !!spec.allowed && key === '';
+  if (picks.some((p) => !open(p) && !KEYS.includes(p as AttributeKey))) {
     return { ok: false, complete: false, message: 'Atributo inválido.' };
   }
   if (picks.length > spec.free.length) {
     return { ok: false, complete: false, message: 'Bônus demais.' };
   }
   const barred = picks.findIndex(
-    (key, i) => !racialPickAllowed(spec, i, key as AttributeKey)
+    (key, i) => !open(key) && !racialPickAllowed(spec, i, key as AttributeKey)
   );
   if (barred >= 0) {
     const names = spec.allowed?.[barred]?.map((k) => NAME_OF[k]).join(' ou ');
@@ -530,8 +533,9 @@ export function checkRacialPicks(
   }
   const over = picks.findIndex(
     (key, i) =>
+      !open(key) &&
       racialTotalIfPicked(spec, picks, i, key as AttributeKey) >
-      RACIAL_ATTRIBUTE_CAP
+        RACIAL_ATTRIBUTE_CAP
   );
   if (over >= 0) {
     return {
@@ -540,7 +544,10 @@ export function checkRacialPicks(
       message: `O bônus racial em um atributo não pode passar de +${RACIAL_ATTRIBUTE_CAP}.`,
     };
   }
-  return { ok: true, complete: picks.length === spec.free.length };
+  return {
+    ok: true,
+    complete: picks.filter((key) => !open(key)).length === spec.free.length,
+  };
 }
 
 /** O bônus por atributo depois das escolhas livres. */

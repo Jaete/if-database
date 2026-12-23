@@ -11,7 +11,9 @@ import {
   type AttributeMethod,
   type Base,
 } from '@/lib/creation';
+import { ATTRIBUTE_LABELS } from '@/lib/levelUp';
 import { resolveBonus } from '@/lib/raceRules';
+import LevelUpButton from '@/components/LevelUpButton';
 import LevelUpViewHandles from '../../LevelUpView/handles';
 import CreationViewHandles from '../handles';
 import { AttributeRollAsk, AttributeRollStage } from '../RollDialog';
@@ -28,11 +30,16 @@ const reducedMotion = () =>
   typeof window !== 'undefined' &&
   window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+interface IProps {
+  /** Goes to where the point-based Mestiço chooses its attributes. */
+  onEditRace: () => void;
+}
+
 /**
  * Atributos em três blocos: o método, a distribuição, e os bônus da raça. O
  * resumo ao vivo fica sempre à direita. Rolar trava os outros métodos.
  */
-const AttributesStep = () => {
+const AttributesStep = ({ onEditRace }: IProps) => {
   const lu = useCssHandles(LevelUpViewHandles);
   const handles = useCssHandles(CreationViewHandles);
   const { creation, data, d } = useStep();
@@ -142,7 +149,20 @@ const AttributesStep = () => {
         <div className={handles.crBlockHead}>
           <h3>3 · Bônus da raça</h3>
         </div>
-        {!d.race ? (
+        {data.context.hybrid ? (
+          <div className={`${lu.luNote} ${handles.crMixedNote}`}>
+            <p>
+              Mestiço: os pontos são escolhidos na montagem, no passo Raça.{' '}
+              <b>
+                {ATTRIBUTES.filter((k) => bonus[k])
+                  .map((k) => `+${bonus[k]} ${ATTRIBUTE_LABELS[k][0]}`)
+                  .join(' · ') || 'Nada distribuído ainda'}
+              </b>
+              {!d.picksOk && '. Falta distribuir.'}
+            </p>
+            <LevelUpButton onClick={onEditRace}>Mudar na raça</LevelUpButton>
+          </div>
+        ) : !d.race ? (
           <div className={lu.luNote}>Escolha a raça para ver os bônus.</div>
         ) : d.spec.free.length === 0 ? (
           <div className={lu.luNote}>

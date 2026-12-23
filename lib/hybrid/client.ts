@@ -4,6 +4,7 @@ import type {
   ICitizenRaceChoice,
   ICitizenRaceTraitRef,
 } from '../../db/citizens/citizen.d';
+import type { IHybridRow } from '../../db/hybridMatrix/hybridRow.d';
 import type { IGrantEntry, ISpeedSpec } from '../raceRules';
 import type { IHybridIssue, THybridVia } from './rules';
 
@@ -36,6 +37,50 @@ export interface IHybridContext {
   }[];
   issues: IHybridIssue[];
 }
+
+/**
+ * A matrix row as the builder gets it: cost, eligibility, requirements and
+ * what the numbers are computed from. No source id or anything else.
+ */
+export type TClientHybridRow = Omit<IHybridRow, 'id'>;
+
+const CLIENT_ROW_FIELDS = [
+  'race',
+  'subrace',
+  'trait',
+  'cls',
+  'strong',
+  'onlySubraces',
+  'requires',
+  'flags',
+  'speed',
+  'optionSpeed',
+  'grants',
+] as const satisfies readonly (keyof TClientHybridRow)[];
+
+/** An allow list, so a new column never reaches the browser by accident. */
+export const toClientRow = (row: IHybridRow): TClientHybridRow =>
+  Object.fromEntries(
+    CLIENT_ROW_FIELDS.flatMap((field) =>
+      row[field] === undefined || row[field] === null
+        ? []
+        : [[field, row[field]]]
+    )
+  ) as unknown as TClientHybridRow;
+
+/**
+ * The races whose rows the builder needs: at most two origins, the picked ones
+ * or else the stored ones, plus where the staff granted from.
+ */
+export const builderRaces = (
+  choice: ICitizenRaceChoice | undefined,
+  origins?: string[]
+): string[] => [
+  ...new Set([
+    ...(origins ?? choice?.parents ?? []).slice(0, 2),
+    ...(choice?.staffTraits ?? []).map((ref) => ref.race),
+  ]),
+];
 
 /** Shown to a player while the mixed race is being remade. */
 export const MIXED_PAUSED_MESSAGE =

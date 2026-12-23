@@ -10,3 +10,8 @@ export async function getHybridRows(races?: string[]): Promise<IHybridRow[]> {
     .select('-_id')
     .lean<IHybridRow[]>();
 }
+
+/** The races that have any row: the only ones that can be an origin. */
+export async function getClassifiedRaces(): Promise<string[]> {
+  return HybridRowModel.distinct('race');
+}
