@@ -15,6 +15,7 @@ import {
   emptyGrantPicks,
   skillSources,
 } from '../lib/creation';
+import { crestOf, keepSubraceCrests } from '../lib/raceCrest';
 import {
   parseCreationGrants,
   racialGrants,
@@ -704,6 +705,29 @@ test('sexIssue: a recommended warning, never a block', () => {
   assert.equal(sexIssue(fairies, 'pixies', 'F'), null);
   assert.equal(sexIssue(fairies, undefined, 'F'), null);
   assert.equal(sexIssue(undefined, 'lunelis', 'M'), null);
+});
+
+// ── Ícone do brasão ──
+test('sub-race crest wins over the race one, also for two of one race', () => {
+  const race = {
+    crest: '/c/raca',
+    subraces: [{ slug: 'um', crest: '/c/um' }, { slug: 'dois' }],
+  };
+  assert.equal(crestOf(race, 'um'), '/c/um');
+  assert.equal(crestOf(race, 'dois'), '/c/raca');
+  assert.equal(crestOf(race, undefined), '/c/raca');
+});
+
+test('a re-import keeps sub-race crests by slug', () => {
+  const next: { slug: string; crest?: string }[] = [
+    { slug: 'dois' },
+    { slug: 'um' },
+  ];
+  assert.deepEqual(keepSubraceCrests(next, [{ slug: 'um', crest: '/c/um' }]), [
+    { slug: 'dois' },
+    { slug: 'um', crest: '/c/um' },
+  ]);
+  assert.deepEqual(keepSubraceCrests(next, undefined), next);
 });
 
 console.log(`\n${passed} ok`);

@@ -9,6 +9,7 @@ import type {
   ICitizenRaceTraitRef,
 } from '../db/citizens/citizen.d';
 import type { IHybridRow } from '../db/hybridMatrix/hybridRow.d';
+import { crestOf } from '../lib/raceCrest';
 import { matrixKey } from '../lib/hybrid/matrix';
 import { originEntries, originLabels } from '../lib/hybrid/origins';
 import { findTrait, type IHybridResult } from '../lib/hybrid/rules';
@@ -347,7 +348,7 @@ export function buildLineage(
   const parents = entries
     .map((entry, i) => ({ ...entry, label: labels[i] }))
     .sort((a, b) => Number(b.dominant) - Number(a.dominant))
-    .flatMap(({ key, race: slug, label, dominant }) => {
+    .flatMap(({ key, race: slug, subrace: chosen, label, dominant }) => {
       const parent = bySlug.get(slug);
       return parent
         ? [
@@ -358,7 +359,7 @@ export function buildLineage(
               label,
               dominant,
               image: imageOf(parent),
-              crest: parent.crest,
+              crest: crestOf(parent, chosen),
             },
           ]
         : [];
@@ -399,7 +400,7 @@ export function buildLineage(
     size: pick('size'),
     languages: pick('languages'),
     image: imageOf(race),
-    crest: race.crest,
+    crest: crestOf(race, subrace?.slug),
     parents,
     traitCount: traits.length,
     issues: issues.map((issue) => issue.message),

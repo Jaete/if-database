@@ -9,6 +9,7 @@ import {
   type IGrantEntry,
   type ISpeedSpec,
 } from '@/lib/raceRules';
+import { crestOf } from '@/lib/raceCrest';
 import type { AttributeKey } from '@/lib/stats';
 
 export const ATTRIBUTE_KEYS: AttributeKey[] = [
@@ -44,7 +45,7 @@ export function crestMarks(
     return (
       origin && {
         name: labels[at],
-        crest: origin.race.crest,
+        crest: crestOf(origin.race, origin.subrace),
         dominant: origin.dominant,
       }
     );

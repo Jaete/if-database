@@ -7,6 +7,7 @@ import RaceModel from '../db/races/races';
 import type IRace from '../db/races/race.d';
 import type { IRaceCatalogEntry, IRaceData } from '../db/races/race.d';
 import { createEntityService } from './createEntityService';
+import { keepSubraceCrests } from '../lib/raceCrest';
 import { deleteUnreferencedImages, uploadedImageIds } from './image.service';
 import {
   ForumSheetError,
@@ -205,6 +206,7 @@ const CATALOG_FIELDS = [
   'subraces.languages',
   'subraces.traits',
   'subraces.image',
+  'subraces.crest',
   'subraces.availability',
   'subraces.familyLineExamples',
 ].join(' ');
@@ -251,10 +253,13 @@ const raceImageIds = (race?: RaceArt | null) =>
   uploadedImageIds([
     ...(race?.images ?? []).map((image) => image.url),
     race?.crest,
-    ...(race?.subraces ?? []).map((subrace) => subrace.image?.url),
+    ...(race?.subraces ?? []).flatMap((subrace) => [
+      subrace.image?.url,
+      subrace.crest,
+    ]),
   ]);
 
-const ART_FIELDS = 'images crest subraces.image';
+const ART_FIELDS = 'images crest subraces.image subraces.crest';
 
 /** Apaga o que `before` usava e `after` não usa mais. */
 async function dropReplacedImages(
@@ -345,10 +350,12 @@ function keepCuratedFields(
     ...(existing.summary ? { summary: existing.summary } : {}),
     images: existing.images?.length ? existing.images : data.images,
     ...(existing.crest ? { crest: existing.crest } : {}),
-    subraces: data.subraces.map((subrace) => ({
-      ...subrace,
-      image: stored.get(subrace.slug) ?? subrace.image,
-    })),
+    subraces: keepSubraceCrests(data.subraces, existing.subraces).map(
+      (subrace) => ({
+        ...subrace,
+        image: stored.get(subrace.slug) ?? subrace.image,
+      })
+    ),
   };
 }
 
@@ -409,7 +416,9 @@ export async function importRaceTopic(
   }
 
   const existing = await RaceModel.findOne({ slug: data.slug })
-    .select('_id createdAt summary images crest subraces.slug subraces.image')
+    .select(
+      '_id createdAt summary images crest subraces.slug subraces.image subraces.crest'
+    )
     .lean<
       Pick<IRace, 'createdAt' | 'summary' | 'images' | 'crest' | 'subraces'>
     >();

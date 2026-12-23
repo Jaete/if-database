@@ -42,6 +42,7 @@ import {
   MAX_INPUT_BYTES,
   uploadedImageIds,
 } from './image.service';
+import { keepSubraceCrests } from '../lib/raceCrest';
 import { getHybridRows } from './hybridMatrix.service';
 import { matrixImportWarnings } from '../lib/hybrid/matrix';
 import { hybridPointsOf } from '../lib/hybrid/rules';
@@ -165,7 +166,7 @@ async function affectedSheets(
 /**
  * What a replacement writes: the document wins on everything, except for what
  * the document format has no field for, which is kept from the database: the
- * presentation phrase, the crest icon and the choice rules of a mixed race.
+ * presentation phrase, the crest icons and the choice rules of a mixed race.
  * A point-based mixed race also keeps its history, speed and rules even when
  * the incoming data has them: replacing the rules would disable the race.
  */
@@ -174,13 +175,17 @@ export function effectiveRace(
   stored: Pick<
     TStored,
     'summary' | 'choiceRules' | 'crest' | 'managed' | 'history' | 'speed'
-  >
+  > &
+    Partial<Pick<TStored, 'subraces'>>
 ): TRaceDocData {
   const pointBased = hybridPointsOf(stored) !== null;
   return {
     ...data,
     ...(!data.summary && stored.summary ? { summary: stored.summary } : {}),
     ...(stored.crest ? { crest: stored.crest } : {}),
+    ...(stored.subraces
+      ? { subraces: keepSubraceCrests(data.subraces, stored.subraces) }
+      : {}),
     ...(!data.choiceRules?.length && stored.choiceRules?.length
       ? { choiceRules: stored.choiceRules }
       : {}),
@@ -280,13 +285,13 @@ const compactImages = <T extends { image?: unknown }>(item: T): T => {
 const artIds = (race: {
   crest?: string;
   images?: { url: string }[];
-  subraces?: { image?: { url: string } }[];
+  subraces?: { crest?: string; image?: { url: string } }[];
   evolutions?: { image?: { url: string } }[];
 }) =>
   uploadedImageIds([
     race.crest,
     ...(race.images ?? []).map((i) => i.url),
-    ...(race.subraces ?? []).map((s) => s.image?.url),
+    ...(race.subraces ?? []).flatMap((s) => [s.crest, s.image?.url]),
     ...(race.evolutions ?? []).map((e) => e.image?.url),
   ]);
 

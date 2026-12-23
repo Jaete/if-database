@@ -153,6 +153,8 @@ export interface ISubrace extends IRaceProfile {
    */
   group?: string;
   image?: IRaceImage;
+  /** Ícone próprio nos losangos; ausente = o da raça. Só em sub-raças. */
+  crest?: string;
 }
 
 /** Evolução de uma raça (ex.: Elfo Estelar). Fora do seletor da ficha. */
@@ -187,7 +189,8 @@ export interface IRaceData extends IRaceProfile {
   images: IRaceImage[];
   /**
    * Ícone do brasão: um recorte próprio para caber no losango, separado da
-   * capa. Um por família de raça; ausente = a inicial.
+   * capa. O da raça vale para a família; a sub-raça pode ter o seu.
+   * Ausente = a inicial.
    */
   crest?: string;
   /**
@@ -223,6 +226,7 @@ export type ISubraceCatalogEntry = Pick<
   | 'slug'
   | 'group'
   | 'image'
+  | 'crest'
   | 'abilityScoreIncrease'
   | 'abilityBonusOverride'
   | 'creationGrants'

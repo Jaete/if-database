@@ -83,7 +83,7 @@ const RacePanel = ({ race, sub, evolution, onSelect, actions }: IProps) => {
               key={headArt.url}
               image={headArt}
               label={sub.name}
-              crest={race.crest}
+              crest={sub.crest || race.crest}
               alt={sub.image ? `Arte de ${sub.name}` : undefined}
               borrowed={borrowed}
               plate={!borrowed}

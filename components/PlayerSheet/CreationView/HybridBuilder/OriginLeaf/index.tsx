@@ -52,7 +52,7 @@ const OriginLeaf = ({ builder, index }: IProps) => {
         <RaceArt
           image={sub?.image ?? race?.images[0]}
           label={race?.name ?? '?'}
-          crest={race?.crest}
+          crest={sub?.crest || race?.crest}
           plate={race?.managed}
         />
       </div>

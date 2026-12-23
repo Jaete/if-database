@@ -4,11 +4,16 @@ import { useState } from 'react';
 import type { IEvolution, IRaceImage } from '@/db/races/race.d';
 import { classSlug } from '@/db/l10n/classes';
 import { useCssHandles } from '@/hooks/useCssHandles';
+import { TrashIcon } from '../../Icons';
+import ImageField from '../../ImageField';
 import RaceField from '../../RaceField';
 import RaceFieldHandles from '../../RaceField/handles';
+import RaceIconButton from '../../RaceIconButton';
 import RaceModal from '../../RaceModal';
 import ImageEditor from '../ImageEditor';
 import SubraceEditorHandles from './handles';
+// The URL input of ImageField borrows the prompt input style.
+import '@/styles/components/promptModal.scss';
 
 interface IProps {
   /** `null`: sub-raça (ou evolução) nova. */
@@ -48,6 +53,7 @@ const SubraceEditor = ({
   const [images, setImages] = useState<IRaceImage[]>(
     sub?.image ? [sub.image] : []
   );
+  const [crest, setCrest] = useState(sub?.crest ?? '');
   const [missing, setMissing] = useState(false);
 
   const save = () => {
@@ -73,6 +79,8 @@ const SubraceEditor = ({
     const key = evolution ? 'origin' : 'group';
     if (group.trim()) next[key] = group.trim();
     else delete next[key];
+    if (!evolution && crest.trim()) next.crest = crest.trim();
+    else delete next.crest;
     if (image) {
       next.image =
         image.focus && (plate || image.focus !== '50% 50%')
@@ -144,6 +152,28 @@ const SubraceEditor = ({
           ))}
         </datalist>
       </div>
+      {!evolution && (
+        <fieldset className={fld.raceFieldset}>
+          <legend>Ícone do brasão</legend>
+          <ImageField
+            value={crest}
+            onChange={setCrest}
+            aspect="square"
+            hint="Aparece nos losangos de quem tem esta sub-raça. Use uma imagem quadrada com o assunto no centro: os cantos são cortados. Sem ícone, vale o da raça."
+          />
+          {crest && (
+            <span>
+              <RaceIconButton
+                small
+                danger
+                label="Remover ícone"
+                icon={<TrashIcon />}
+                onClick={() => setCrest('')}
+              />
+            </span>
+          )}
+        </fieldset>
+      )}
       <fieldset className={fld.raceFieldset}>
         <legend>Imagem</legend>
         <small className={fld.raceFldHint}>

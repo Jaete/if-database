@@ -11,6 +11,7 @@ import {
   type IRaceDocResult,
 } from '../lib/raceDoc';
 import { fold } from '../lib/raceDoc/text';
+import { keepSubraceCrests } from '../lib/raceCrest';
 import {
   deleteUnreferencedImages,
   uploadedImageIds,
@@ -171,6 +172,7 @@ function imageIds(doc?: TDoc | null) {
     ...[...subs, ...evos].map(
       (s) => (s.image as { url?: string } | undefined)?.url
     ),
+    ...subs.map((s) => s.crest as string | undefined),
   ];
   return uploadedImageIds(urls);
 }
@@ -451,6 +453,10 @@ async function main() {
         ...doc,
         ...(summary ? { summary } : {}),
         ...(before?.crest ? { crest: before.crest } : {}),
+        subraces: keepSubraceCrests(
+          doc.subraces as { slug: string }[],
+          before?.subraces as { slug: string; crest?: string }[] | undefined
+        ),
         importedAt: new Date(),
         ...(before ? { createdAt: before.createdAt } : {}),
       },

@@ -60,6 +60,7 @@ export interface IHybridRace extends IHybridProfile {
   subraces: (IHybridProfile & {
     slug: string;
     name: string;
+    crest?: string;
     traits?: IRaceTrait[];
     availability?: { sex?: 'M' | 'F'; note?: string };
   })[];

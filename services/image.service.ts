@@ -148,6 +148,7 @@ export async function deleteUnreferencedImages(ids: Iterable<string>) {
             { 'images.url': url },
             { crest: url },
             { 'subraces.image.url': url },
+            { 'subraces.crest': url },
           ],
         }),
         SpellModel.exists({ image: url }),

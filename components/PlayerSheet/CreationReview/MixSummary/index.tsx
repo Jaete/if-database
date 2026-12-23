@@ -6,6 +6,7 @@ import type { IPublicPlayer } from '@/db/players/publicFields';
 import type { IHybridContext } from '@/lib/hybrid/client';
 import { matrixKey } from '@/lib/hybrid/matrix';
 import { originLabels } from '@/lib/hybrid/origins';
+import { crestOf } from '@/lib/raceCrest';
 import type { IHybridOrigin, THybridVia } from '@/lib/hybrid/rules';
 import HeritageTag from '../../../HeritageTag';
 import RaceCrest from '@/components/RaceCrest';
@@ -118,7 +119,11 @@ const MixSummary = ({ hybrid, parents, player }: IProps) => {
     <div className={handles.sheetMixSummary}>
       <div className={handles.sheetMixSummaryHead}>
         <RaceCrest
-          marks={origins.map((o) => ({ ...o.race, dominant: o.dominant }))}
+          marks={origins.map((o) => ({
+            name: o.race.name,
+            crest: crestOf(o.race, o.subrace),
+            dominant: o.dominant,
+          }))}
         />
         <div>
           <p className={handles.sheetMixSummaryName}>

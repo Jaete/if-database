@@ -134,7 +134,7 @@ const SubracePanel = ({ race, sub, onSelect, actions }: IProps) => {
               key={headArt.url}
               image={headArt}
               label={sub.name}
-              crest={race.crest}
+              crest={sub.crest || race.crest}
               alt={sub.image ? `Arte de ${sub.name}` : undefined}
               borrowed={borrowed}
               hue={hue}
@@ -195,7 +195,7 @@ const SubracePanel = ({ race, sub, onSelect, actions }: IProps) => {
             <RaceArt
               image={headArt}
               label={sub.name}
-              crest={race.crest}
+              crest={sub.crest || race.crest}
               borrowed={borrowed}
               hue={hue}
             />

@@ -134,6 +134,7 @@ const SubraceSchema = new Schema<ISubrace>(
     slug: { type: String, required: true },
     group: String,
     image: ImageSchema,
+    crest: { type: String, validate: IMAGE_URL },
     ...profileFields,
   },
   { _id: false }
