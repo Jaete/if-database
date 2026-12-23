@@ -3,6 +3,7 @@
 import { useCssHandles } from '@/hooks/useCssHandles';
 import type { WizardStepId } from '@/lib/creation';
 import { CheckIcon } from '../../../Icons';
+import Spinner from '@/components/Spinner';
 import LevelUpDetail from '../../LevelUpDetail';
 import LevelUpViewHandles from '../../LevelUpView/handles';
 import CreationViewHandles from '../handles';
@@ -41,9 +42,13 @@ const ReviewStep = ({ onGo }: IProps) => {
         <div className={lu.luPaneHead}>
           <h3>Revisão</h3>
           <p>
-            {required.length === 0
-              ? 'Tudo o que é obrigatório está feito. Dá para enviar.'
-              : `Faltam ${required.length} coisas obrigatórias para enviar.`}
+            {creation.saving ? (
+              <Spinner>Atualizando o que falta…</Spinner>
+            ) : required.length === 0 ? (
+              'Tudo o que é obrigatório está feito. Dá para enviar.'
+            ) : (
+              `Faltam ${required.length} coisas obrigatórias para enviar.`
+            )}
           </p>
         </div>
         {creation.status === 'returned' && lastReturn?.notes && (

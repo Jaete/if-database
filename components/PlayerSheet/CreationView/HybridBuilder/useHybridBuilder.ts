@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type {
   ICitizenRaceChoice,
   ICitizenRaceTraitRef,
@@ -22,6 +22,11 @@ import { loadRaceCatalog } from '../../catalogs';
 import { useStep } from '../useStep';
 
 type TSlots = [string | null, string | null];
+
+interface IOriginPick {
+  index: 0 | 1;
+  slug: string;
+}
 
 /** Keeps each origin on the side it was chosen, even while alone. */
 function placeSlots(order: TSlots, parents: string[]): TSlots {
@@ -48,7 +53,8 @@ async function fetchMatrix(
   asked: string[]
 ): Promise<IMatrix> {
   const res = await fetch(
-    `/api/embed/players/${id}/draft/hybrid?origins=${origins.map(encodeURIComponent).join(',')}`
+    `/api/embed/players/${id}/draft/hybrid?origins=${origins.map(encodeURIComponent).join(',')}`,
+    { signal: AbortSignal.timeout(60000) }
   );
   if (!res.ok) throw new Error();
   const body = (await res.json()) as Omit<IMatrix, 'loaded'>;
@@ -92,14 +98,19 @@ export const useHybridBuilder = (part: TBuilderPart) => {
   const [order, setOrder] = useState<TSlots>([null, null]);
   const [say, setSay] = useState('');
   const [sayPart, setSayPart] = useState(part);
-  // While a new origin loads, other changes would be overwritten.
-  const loading = useRef(false);
+  const [attempt, setAttempt] = useState(0);
+  // The origin just clicked, shown at once while its rows are fetched. Other
+  // changes wait for it, or they would be overwritten.
+  const [pendingOrigin, setPendingOrigin] = useState<IOriginPick | null>(null);
+  const [originError, setOriginError] = useState<IOriginPick | null>(null);
 
   // The message is about the part where the change was made.
   if (sayPart !== part) {
     setSayPart(part);
     setSay('');
+    setOriginError(null);
   }
+  const canEdit = creation.canEdit && !pendingOrigin;
 
   const mixed = d.race!;
   const choice = (player.raceChoice ?? {}) as ICitizenRaceChoice;
@@ -122,7 +133,7 @@ export const useHybridBuilder = (part: TBuilderPart) => {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [attempt]);
 
   useEffect(() => {
     if (!missing) return;
@@ -138,7 +149,7 @@ export const useHybridBuilder = (part: TBuilderPart) => {
     return () => {
       alive = false;
     };
-  }, [id, originsKey, neededKey, missing]);
+  }, [id, originsKey, neededKey, missing, attempt]);
 
   const picks = data.creation.racialPicks ?? [];
   const staffSpeed = data.creation.staffSpeed;
@@ -152,16 +163,12 @@ export const useHybridBuilder = (part: TBuilderPart) => {
     book && result ? builderNotes(result, book.rows, picks, staffSpeed) : [];
   const done = result ? doneParts(result, notes) : null;
 
-  /**
-   * Writes a change, dropping what stopped being valid. `resetsPicks`: origin,
-   * sub-race and strong blood decide where the attribute points can go.
-   */
-  const commit = (
+  /** Cleans the change of what stopped being valid and writes it. */
+  const write = (
     next: ICitizenRaceChoice,
-    resetsPicks = false,
-    using = book
+    resetsPicks: boolean,
+    using: IBuilderBook
   ) => {
-    if (!using || !creation.canEdit || loading.current) return;
     const clean = cleanChoice(
       next,
       using,
@@ -176,6 +183,14 @@ export const useHybridBuilder = (part: TBuilderPart) => {
       fields: { raceChoice: clean.choice },
       ...(resetsPicks ? { creation: { racialPicks: [] } } : {}),
     });
+  };
+
+  /**
+   * `resetsPicks`: origin, sub-race and strong blood decide where the attribute
+   * points can go.
+   */
+  const commit = (next: ICitizenRaceChoice, resetsPicks = false) => {
+    if (book && canEdit) write(next, resetsPicks, book);
   };
 
   const parentChoice = (
@@ -201,34 +216,43 @@ export const useHybridBuilder = (part: TBuilderPart) => {
     staffSpeed,
     say,
     failed,
-    canEdit: creation.canEdit,
+    retry: () => {
+      setFailed(false);
+      setAttempt((n) => n + 1);
+    },
+    canEdit,
+    pendingOrigin,
+    originError,
     setOrigin: async (index: 0 | 1, slug: string) => {
-      if (slots[index] === slug || !matrix || !catalog) return;
-      if (!creation.canEdit || loading.current) return;
+      if (slots[index] === slug || !matrix || !catalog || !canEdit) return;
       const next: TSlots = [...slots];
       next[index] = slug;
       const parents = next.filter((s): s is string => !!s);
       sheetSounds.play('pick');
+      setOriginError(null);
       // The rows come first: without them the change could not be cleaned.
       let current = matrix;
       if (!current.loaded.includes(slug)) {
-        loading.current = true;
-        setSay('Carregando a origem…');
+        // A newer race pick, here or in the codex, wins over this one.
+        const claim = creation.claimRace();
+        setPendingOrigin({ index, slug });
         try {
           current = mergeMatrix(
             current,
             await fetchMatrix(id, parents, parents)
           );
           setMatrix((prev) => mergeMatrix(prev, current));
-          loading.current = false;
         } catch {
-          loading.current = false;
-          setSay('Não foi possível carregar essa origem. Tente de novo.');
+          setPendingOrigin(null);
+          setOriginError({ index, slug });
           return;
         }
+        setPendingOrigin(null);
+        if (creation.raceVersion() !== claim) return;
       }
       setOrder(next);
-      commit({ ...choice, parents }, true, bookOf(current, catalog, points));
+      // Not `commit`: in this render the pick still counts as pending.
+      write({ ...choice, parents }, true, bookOf(current, catalog, points));
     },
     dropGrant: (ref: ICitizenRaceTraitRef) => {
       sheetSounds.play('unpick');
@@ -253,7 +277,7 @@ export const useHybridBuilder = (part: TBuilderPart) => {
     },
     commit,
     setPick: (index: number, key: string) => {
-      if (!creation.canEdit || loading.current) return;
+      if (!canEdit) return;
       const length = Math.max(picks.length, index + 1);
       const next = Array.from({ length }, (_, i) => picks[i] ?? '');
       next[index] = next[index] === key ? '' : key;

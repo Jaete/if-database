@@ -28,7 +28,8 @@ export const loadRaceCatalog = (options?: {
         options?.forPlayer
           ? `?for=${encodeURIComponent(options.forPlayer)}`
           : ''
-      }`
+      }`,
+      { signal: AbortSignal.timeout(60000) }
     ).then((res) => (res.ok ? res.json() : Promise.reject(new Error())));
 
   if (options?.fresh) return fetchCatalog();
@@ -58,7 +59,9 @@ export const loadTalentOptions = (
 ): Promise<ITalentOption[]> => {
   let promise = talents.get(classId);
   if (!promise) {
-    promise = fetch(`/api/talents/options?classId=${classId}`)
+    promise = fetch(`/api/talents/options?classId=${classId}`, {
+      signal: AbortSignal.timeout(60000),
+    })
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error())))
       .catch((error) => {
         talents.delete(classId);

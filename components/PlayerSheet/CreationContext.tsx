@@ -31,6 +31,16 @@ export interface ICreation {
   /** O servidor recusou mostrar o rascunho: é visitante. */
   forbidden: boolean;
   loaded: boolean;
+  /** While not loaded: still waiting to know who is looking. */
+  identifying: boolean;
+  /** The draft (or who is looking) could not be read. */
+  failed: boolean;
+  retryLoad: () => void;
+  /** Choices the server has not yet recomputed the sheet for. */
+  recalculating: { race: boolean; choice: boolean; klass: boolean };
+  /** A failed save or re-read can be asked for again now. */
+  canRetry: boolean;
+  retrySync: () => Promise<void>;
   data: CreationPayload | null;
   /** A ficha do rascunho, com o que ainda não voltou do servidor. */
   player: IPublicPlayer | null;
@@ -47,8 +57,13 @@ export interface ICreation {
   close: () => void;
   /** Salva um passo (debounce); o servidor devolve o rascunho refeito. */
   patch: (body: IDraftBody) => void;
+  /** Changes on every race change or pick; compare after an await. */
+  raceVersion: () => number;
+  /** Marks a race pick still loading, so it overrides older ones. */
+  claimRace: () => number;
+  /** Há alterações esperando o envio ou a resposta. */
   saving: boolean;
-  /** Há alterações que o servidor ainda não confirmou; reenviadas sozinhas. */
+  /** O envio falhou: as alterações são reenviadas sozinhas. */
   unsaved: boolean;
   /** Falha do último salvamento, ou aviso de regra. */
   error: string;
@@ -69,6 +84,12 @@ const CreationContext = createContext<ICreation>({
   canEdit: false,
   forbidden: false,
   loaded: false,
+  identifying: false,
+  failed: false,
+  retryLoad: () => {},
+  recalculating: { race: false, choice: false, klass: false },
+  canRetry: false,
+  retrySync: async () => {},
   data: null,
   player: null,
   view: 'sheet',
@@ -82,6 +103,8 @@ const CreationContext = createContext<ICreation>({
   cancelAdjust: () => {},
   close: () => {},
   patch: () => {},
+  raceVersion: () => 0,
+  claimRace: () => 0,
   saving: false,
   unsaved: false,
   error: '',

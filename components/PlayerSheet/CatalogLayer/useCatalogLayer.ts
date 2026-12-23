@@ -41,7 +41,7 @@ import type { ClassicRequest, ICatalogScreen, ITrayInfo } from './types';
 import { sheetSounds } from '@/lib/sheetSounds';
 
 const fetchJson = async <T>(url: string): Promise<T> => {
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(60000) });
   if (!res.ok) throw new Error(url);
   return res.json();
 };

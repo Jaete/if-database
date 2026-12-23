@@ -1,0 +1,24 @@
+@use '../../styles/globals' as *;
+
+.ifSpinner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: $spacing-2;
+}
+
+// The icon fades in late, so an answer that comes at once does not flash it.
+.ifSpinnerIcon {
+  flex: none;
+  // Follows the text around it, so a line does not grow when it appears.
+  width: 1.15em;
+  height: 1.15em;
+  vertical-align: -0.2em;
+  animation:
+    spin 0.9s linear infinite,
+    fadeIn 0.2s ease 0.15s backwards;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}

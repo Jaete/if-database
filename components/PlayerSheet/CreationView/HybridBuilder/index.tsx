@@ -10,6 +10,7 @@ import {
 } from '@/lib/hybrid/builder';
 import { hybridSpeed } from '@/lib/hybrid/sheet';
 import LevelUpButton from '@/components/LevelUpButton';
+import Spinner from '@/components/Spinner';
 import LevelUpViewHandles from '../../LevelUpView/handles';
 import AttributesPart from './AttributesPart';
 import BloodPart from './BloodPart';
@@ -77,10 +78,17 @@ const HybridBuilder = ({ part, onPart }: IProps) => {
     return (
       <div className={`${lu.luContent} ${lu.luContent}--single`}>
         <div className={lu.luPane}>
-          <div className={lu.luNote} role="status">
-            {failed
-              ? 'Não foi possível carregar a herança híbrida. Saia da criação e abra de novo.'
-              : 'Carregando a herança híbrida…'}
+          <div className={lu.luNote}>
+            {failed ? (
+              <>
+                <p role="alert">Não foi possível carregar a herança híbrida.</p>
+                <LevelUpButton onClick={builder.retry}>
+                  Tentar de novo
+                </LevelUpButton>
+              </>
+            ) : (
+              <Spinner>Carregando a herança híbrida…</Spinner>
+            )}
           </div>
         </div>
       </div>

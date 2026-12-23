@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { useCssHandles } from '@/hooks/useCssHandles';
+import CreationLoading from '../CreationLoading';
 import CreationReview from '../CreationReview';
 import CreationRite from '../CreationRite';
 import CreationView from '../CreationView';
@@ -17,7 +18,8 @@ const CreationLayerHost = () => {
   const handles = useCssHandles(LevelUpLayerHostHandles);
   const { view, data } = useCreation();
   const rootRef = useRef<HTMLDivElement>(null);
-  const open = view !== 'sheet' && !!data;
+  // Opens on the click, even before the draft arrives.
+  const open = view !== 'sheet';
 
   useEffect(() => {
     if (!open) return;
@@ -44,8 +46,9 @@ const CreationLayerHost = () => {
     // `data-inner-open`: o EmbedCloseBridge não fecha o modal do fórum com o Esc.
     <div ref={rootRef} className={handles.luHost} data-inner-open>
       {view === 'rite' && <CreationRite />}
-      {view === 'wizard' && <CreationView />}
-      {view === 'review' && <CreationReview />}
+      {view !== 'rite' && !data && <CreationLoading />}
+      {view === 'wizard' && data && <CreationView />}
+      {view === 'review' && data && <CreationReview />}
     </div>
   );
 };

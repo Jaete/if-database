@@ -42,6 +42,10 @@ export interface IHpRollResult {
 
 export interface ILevelUp {
   access: { isStaff: boolean; isOwner: boolean };
+  /** The server has answered (or given up answering) who is looking. */
+  accessReady: boolean;
+  accessFailed: boolean;
+  retryAccess: () => void;
   history: IEventView[];
   /** XP e nível derivados da ficha. */
   progress: {
@@ -84,6 +88,9 @@ const noop = async () => {};
 
 const LevelUpContext = createContext<ILevelUp>({
   access: { isStaff: false, isOwner: false },
+  accessReady: false,
+  accessFailed: false,
+  retryAccess: () => {},
   history: [],
   progress: { level: 1, earned: 1, pending: 0, pool: 0, into: 0, needed: null },
   view: 'sheet',

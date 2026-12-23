@@ -45,7 +45,7 @@ const CreationReview = () => {
   const lu = useCssHandles(LevelUpViewHandles);
   const handles = useCssHandles(CreationViewHandles);
   const creation = useCreation();
-  const { data, player, close } = creation;
+  const { data, player, close, busy } = creation;
   const [returning, setReturning] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [notes, setNotes] = useState('');
@@ -55,14 +55,15 @@ const CreationReview = () => {
   useEffect(() => {
     rootRef.current?.focus({ preventScroll: true });
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented) {
+      // Closing would not stop what was already sent.
+      if (event.key === 'Escape' && !event.defaultPrevented && !busy) {
         event.preventDefault();
         close();
       }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [close]);
+  }, [close, busy]);
 
   if (!data || !player) return null;
   const d = derive(data, player);
@@ -342,15 +343,19 @@ const CreationReview = () => {
               </p>
             )}
             <div className={lu.luDialogActs}>
-              <LevelUpButton onClick={() => setReturning(false)}>
+              <LevelUpButton
+                disabled={busy}
+                onClick={() => setReturning(false)}
+              >
                 Cancelar
               </LevelUpButton>
               <LevelUpButton
                 variant="danger"
-                disabled={!notes.trim() || creation.busy}
+                disabled={!notes.trim()}
+                busy={busy}
                 onClick={() => void creation.returnSheet(notes.trim(), flags)}
               >
-                Devolver
+                {busy ? 'Devolvendo…' : 'Devolver'}
               </LevelUpButton>
             </div>
           </div>
@@ -377,16 +382,16 @@ const CreationReview = () => {
               </p>
             )}
             <div className={lu.luDialogActs}>
-              <LevelUpButton onClick={() => setConfirm(false)}>
+              <LevelUpButton disabled={busy} onClick={() => setConfirm(false)}>
                 Voltar
               </LevelUpButton>
               <LevelUpButton
                 variant="primary"
                 size="lg"
-                disabled={creation.busy}
+                busy={busy}
                 onClick={() => void creation.approve()}
               >
-                Aprovar
+                {busy ? 'Aprovando…' : 'Aprovar'}
               </LevelUpButton>
             </div>
           </div>

@@ -4,6 +4,7 @@ import { useCssHandles } from '@/hooks/useCssHandles';
 import { CheckIcon, ClassSigilIcon } from '../../Icons';
 import CopyFichaTag from '../../CopyFichaTag';
 import LevelUpButton from '@/components/LevelUpButton';
+import Spinner from '@/components/Spinner';
 import { useCreation } from '../CreationContext';
 import CreationViewHandles from '../CreationView/handles';
 import '@/styles/components/creation.scss';
@@ -50,7 +51,22 @@ const CreationFrame = () => {
       <div className={handles.crFrameCard}>
         <ClassSigilIcon width={56} height={56} aria-hidden="true" />
         <h2>Ficha em criação</h2>
-        {loaded && mine ? (
+        {creation.failed ? (
+          <>
+            <p role="alert">Não foi possível carregar esta ficha.</p>
+            <LevelUpButton variant="primary" onClick={creation.retryLoad}>
+              Tentar de novo
+            </LevelUpButton>
+          </>
+        ) : !loaded ? (
+          <p className={handles.crFrameWait}>
+            <Spinner>
+              {creation.identifying
+                ? 'Verificando quem você é…'
+                : 'Carregando a ficha…'}
+            </Spinner>
+          </p>
+        ) : mine ? (
           <>
             <p>
               {blank
@@ -67,7 +83,7 @@ const CreationFrame = () => {
               {blank ? 'Começar minha ficha' : 'Continuar minha ficha'}
             </LevelUpButton>
           </>
-        ) : loaded && staff ? (
+        ) : staff ? (
           <p>
             {owner
               ? `${owner} está preenchendo esta ficha.`

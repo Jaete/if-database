@@ -67,6 +67,11 @@ const CreationViewHandles = [
   'crTrail',
   'crTrailStep',
   'crTag',
+  'crFrameWait',
+  'crStage',
+  'crStageBody',
+  'crStageNote',
+  'crErrorBar',
 ] as const;
 
 export default CreationViewHandles;

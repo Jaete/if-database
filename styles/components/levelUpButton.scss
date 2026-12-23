@@ -31,4 +31,7 @@
   &:disabled {
     cursor: not-allowed;
   }
+  &[aria-busy='true'] {
+    cursor: progress;
+  }
 }

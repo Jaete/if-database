@@ -6,6 +6,8 @@ import { sheetSounds } from '@/lib/sheetSounds';
 import { isRacialAptitudeTrait } from '@/lib/raceView';
 import { lineageKey } from '../../../../RaceData/LineageTable';
 import RaceArt from '../../../../RaceArt';
+import LevelUpButton from '@/components/LevelUpButton';
+import Spinner from '@/components/Spinner';
 import { useCatalogRequest } from '../../../CatalogLayerContext';
 import { fixedAttributes } from '../format';
 import { Tag } from '../Note';
@@ -26,12 +28,16 @@ const OriginLeaf = ({ builder, index }: IProps) => {
   const [swapRace, setSwapRace] = useState(false);
   const [swapSub, setSwapSub] = useState(false);
   const { races, slots, choice, canEdit, classified } = builder;
-  const slug = slots[index];
+  const { pendingOrigin, originError } = builder;
+  // The race just clicked shows at once, before its rows arrive.
+  const loading = pendingOrigin?.index === index;
+  const failed = originError?.index === index ? originError : null;
+  const slug = loading ? pendingOrigin.slug : slots[index];
   const other = slots[index === 0 ? 1 : 0];
   const race = races.find((r) => r.slug === slug);
   const picked = slug ? choice.parentChoices?.[slug] : undefined;
   const sub = race?.subraces.find((s) => s.slug === picked?.subrace);
-  const listRaces = !race || swapRace;
+  const listRaces = !loading && (!race || swapRace);
   const listSubs = !sub || swapSub;
   const ordered = [...races].sort((a, b) => a.name.localeCompare(b.name, 'pt'));
 
@@ -39,6 +45,7 @@ const OriginLeaf = ({ builder, index }: IProps) => {
     <section
       className={handles.crMixLeaf}
       aria-label={`${ORDINAL[index]} origem`}
+      aria-busy={loading || undefined}
     >
       <div className={handles.crMixArt} aria-hidden="true">
         <RaceArt
@@ -81,6 +88,26 @@ const OriginLeaf = ({ builder, index }: IProps) => {
             </span>
           )}
         </div>
+        {loading && (
+          <p className={handles.crMixText}>
+            <Spinner>Carregando a origem…</Spinner>
+          </p>
+        )}
+        {failed && (
+          <div className={handles.crMixText} role="alert">
+            <p>
+              Não foi possível carregar{' '}
+              {races.find((r) => r.slug === failed.slug)?.name ?? 'essa origem'}
+              .
+            </p>
+            <LevelUpButton
+              disabled={!canEdit}
+              onClick={() => builder.setOrigin(index, failed.slug)}
+            >
+              Tentar de novo
+            </LevelUpButton>
+          </div>
+        )}
         {listRaces && (
           <div
             className={handles.crMixRaces}
@@ -126,7 +153,7 @@ const OriginLeaf = ({ builder, index }: IProps) => {
             })}
           </div>
         )}
-        {race && !swapRace && race.subraces.length > 0 && (
+        {!loading && race && !swapRace && race.subraces.length > 0 && (
           <div>
             <div className={handles.crMixLabel}>
               <span>Sub-raça</span>
@@ -180,7 +207,7 @@ const OriginLeaf = ({ builder, index }: IProps) => {
             </div>
           </div>
         )}
-        {race && !swapRace && !!race.lineages?.length && (
+        {!loading && race && !swapRace && !!race.lineages?.length && (
           <div>
             <div className={handles.crMixLabel}>
               <span>Linhagem dracônica</span>

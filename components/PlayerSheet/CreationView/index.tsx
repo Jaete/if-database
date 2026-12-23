@@ -9,6 +9,7 @@ import { hybridPointsOf } from '@/lib/hybrid/rules';
 import { isMixed } from '@/lib/raceRules';
 import { ClassSigilIcon, CheckIcon } from '../../Icons';
 import LevelUpButton from '@/components/LevelUpButton';
+import Spinner from '@/components/Spinner';
 import LevelUpPill from '../LevelUpPill';
 import SoundButton from '../SoundButton';
 import CatalogLayerHost from '../CatalogLayerHost';
@@ -28,6 +29,7 @@ import SkillsStep from './SkillsStep';
 import SpellsStep from './SpellsStep';
 import SubmitDialog from './SubmitDialog';
 import { derive } from './derive';
+import CreationViewHandles from './handles';
 import '@/styles/components/levelUp.scss';
 import '@/styles/components/creation.scss';
 
@@ -51,11 +53,13 @@ const hasIssue = (data: CreationPayload, step: string) =>
  */
 const CreationView = () => {
   const handles = useCssHandles(LevelUpViewHandles);
+  const own = useCssHandles(CreationViewHandles);
   const creation = useCreation();
   const { data, player, step, setStep, close, error, saving, unsaved } =
     creation;
   const catalogOpen = !!useCatalogRequest().request;
   const [askSubmit, setAskSubmit] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [racePart, setRacePart] = useState<TBuilderPart>('origens');
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -87,10 +91,32 @@ const CreationView = () => {
   if (!data || !player) return null;
   const d = derive(data, player);
   const k = d.klass;
+  // What the step shows was computed before the choice still on its way.
+  const { recalculating } = creation;
+  const linked =
+    recalculating.race || recalculating.choice || recalculating.klass;
+  const stale =
+    step === 'raca'
+      ? recalculating.race
+      : step === 'classe'
+        ? recalculating.klass
+        : ['atributos', 'nivel1', 'pericias', 'magias', 'revisao'].includes(
+            step
+          ) && linked;
+  const staleText = !stale
+    ? ''
+    : creation.unsaved
+      ? 'Esperando o servidor…'
+      : step === 'raca'
+        ? 'Aplicando a raça…'
+        : step === 'classe'
+          ? 'Aplicando a classe…'
+          : 'Recalculando a ficha…';
   const casting = !!k?.caster;
   // Inside the race step the point-based Mestiço walks its own five parts.
   const building =
     step === 'raca' &&
+    !creation.recalculating.race &&
     !!d.race &&
     isMixed(d.race) &&
     hybridPointsOf(d.race) !== null;
@@ -117,13 +143,17 @@ const CreationView = () => {
     {
       id: 'raca',
       title: 'Raça',
-      desc: String(player.race ?? '') || 'Escolher no códice',
+      desc: recalculating.race
+        ? 'aplicando…'
+        : String(player.race ?? '') || 'Escolher no códice',
       done: !!d.race && !hasIssue(data, 'raca'),
     },
     {
       id: 'classe',
       title: 'Classe',
-      desc: k?.name ?? 'Escolher no códice',
+      desc: recalculating.klass
+        ? 'aplicando…'
+        : (k?.name ?? 'Escolher no códice'),
       done: !!k,
     },
     {
@@ -264,11 +294,16 @@ const CreationView = () => {
           <div className={handles.luViewHead}>
             <small>
               {player.ownerUsername}
-              {saving
-                ? ' · salvando…'
-                : unsaved
-                  ? ' · não salvo · tentando de novo'
-                  : ' · salvo no servidor'}
+              {unsaved ? (
+                ' · não salvo · tentando de novo'
+              ) : saving ? (
+                <>
+                  {' · '}
+                  <Spinner /> salvando…
+                </>
+              ) : (
+                ' · salvo no servidor'
+              )}
             </small>
             <h2>
               Criação <span>Nível 1</span>
@@ -317,7 +352,18 @@ const CreationView = () => {
               </span>
             </li>
           </ol>
-          {renderStep()}
+          <div className={own.crStage}>
+            <div className={own.crStageBody} inert={stale || undefined}>
+              {renderStep()}
+            </div>
+            <p className={own.crStageNote} role="status">
+              {stale && (
+                <>
+                  <Spinner /> {staleText}
+                </>
+              )}
+            </p>
+          </div>
         </div>
         <div className={handles.luFoot} inert={blocked || undefined}>
           <div className={handles.luFootProg}>
@@ -364,7 +410,8 @@ const CreationView = () => {
                 variant="primary"
                 size="lg"
                 className={handles.luSealBtn}
-                disabled={!ready || saving}
+                disabled={!ready}
+                busy={saving}
                 onClick={() => {
                   creation.clearError();
                   setAskSubmit(true);
@@ -395,10 +442,24 @@ const CreationView = () => {
             onConfirm={() => void creation.submit()}
           />
         )}
-        {!askSubmit && error && (
-          <p role="alert" className={handles.luError}>
-            {error}
-          </p>
+        {!askSubmit && (error || creation.canRetry) && (
+          <div className={own.crErrorBar}>
+            <p role="alert" className={handles.luError}>
+              {error || 'A ficha não está atualizada.'}
+            </p>
+            {creation.canRetry && (
+              <LevelUpButton
+                busy={saving || retrying}
+                onClick={async () => {
+                  setRetrying(true);
+                  await creation.retrySync();
+                  setRetrying(false);
+                }}
+              >
+                Tentar agora
+              </LevelUpButton>
+            )}
+          </div>
         )}
       </div>
       <CatalogLayerHost inCreation />

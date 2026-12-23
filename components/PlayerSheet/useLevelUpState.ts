@@ -58,20 +58,35 @@ export const useLevelUpState = (args: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
+  const [accessState, setAccessState] = useState<'wait' | 'ok' | 'failed'>(
+    'wait'
+  );
+  const [accessAttempt, setAccessAttempt] = useState(0);
+  const retryAccess = useCallback(() => {
+    setAccessState('wait');
+    setAccessAttempt((n) => n + 1);
+  }, []);
+
   // Quem a sessão do embed é, em relação a ESTA ficha (dono e/ou admin).
   useEffect(() => {
     if (!identified) return;
     let alive = true;
-    fetch(api(id, 'level?view=access'))
-      .then((res) => (res.ok ? res.json() : null))
+    fetch(api(id, 'level?view=access'), {
+      signal: AbortSignal.timeout(60000),
+    })
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error())))
       .then((data) => {
-        if (alive && data) setAccess(data);
+        if (!alive) return;
+        setAccess(data);
+        setAccessState('ok');
       })
-      .catch(() => {});
+      .catch(() => {
+        if (alive) setAccessState('failed');
+      });
     return () => {
       alive = false;
     };
-  }, [id, identified]);
+  }, [id, identified, accessAttempt]);
 
   // O dono abre a ficha com nível disponível: um sino distante, mas só depois
   // do primeiro gesto dentro dela (nada toca antes).
@@ -315,6 +330,9 @@ export const useLevelUpState = (args: {
 
   return {
     access,
+    accessReady: accessState !== 'wait',
+    accessFailed: accessState === 'failed',
+    retryAccess,
     history,
     progress,
     view,

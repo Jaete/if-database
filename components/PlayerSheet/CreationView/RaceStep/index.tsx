@@ -38,7 +38,13 @@ const RaceStep = ({ part, onPart }: IProps) => {
   const rule = d.rule;
 
   // Point-based Mestiço: it is put together right here, the codex only reads.
-  if (d.race && isMixed(d.race) && hybridPointsOf(d.race) !== null) {
+  // While another race is on its way, the builder of the old one must not run.
+  if (
+    !creation.recalculating.race &&
+    d.race &&
+    isMixed(d.race) &&
+    hybridPointsOf(d.race) !== null
+  ) {
     return <HybridBuilder part={part} onPart={onPart} />;
   }
 

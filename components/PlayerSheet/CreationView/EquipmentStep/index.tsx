@@ -97,10 +97,11 @@ const EquipmentStep = () => {
             <div>
               <LevelUpButton
                 variant="secondary"
-                disabled={!creation.canEdit || creation.busy}
+                disabled={!creation.canEdit}
+                busy={creation.busy}
                 onClick={() => setAsking(true)}
               >
-                Rolar {k?.startingGil}
+                {creation.busy ? 'Rolando…' : `Rolar ${k?.startingGil}`}
               </LevelUpButton>
             </div>
           )

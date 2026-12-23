@@ -12,6 +12,8 @@ import { useCssHandles } from '@/hooks/useCssHandles';
 import { sheetSounds } from '@/lib/sheetSounds';
 import { FREE_TEXT_MAX } from '@/lib/catalogPicks';
 import { formatModifier, modifierOf } from '@/lib/stats';
+import LevelUpButton from '@/components/LevelUpButton';
+import Spinner from '@/components/Spinner';
 import LevelUpChoice from '../../LevelUpChoice';
 import LevelUpDetail from '../../LevelUpDetail';
 import LevelUpPill from '../../LevelUpPill';
@@ -31,6 +33,8 @@ const Level1Step = () => {
   const k = d.klass;
   const [hover, setHover] = useState<string | null>(null);
   const [talents, setTalents] = useState<ITalentOption[] | null>(null);
+  const [talentsFailed, setTalentsFailed] = useState(false);
+  const [talentsAttempt, setTalentsAttempt] = useState(0);
   // Texto livre em digitação, por característica.
   const [free, setFree] = useState<Record<string, string>>({});
   const classId = d.klass?.id;
@@ -40,11 +44,11 @@ const Level1Step = () => {
     let alive = true;
     loadTalentOptions(classId)
       .then((list) => alive && setTalents(list))
-      .catch(() => alive && setTalents([]));
+      .catch(() => alive && setTalentsFailed(true));
     return () => {
       alive = false;
     };
-  }, [classId, talentTotal]);
+  }, [classId, talentTotal, talentsAttempt]);
 
   if (!k) {
     return (
@@ -418,7 +422,25 @@ const Level1Step = () => {
                   />
                 );
               })}
-              {talents === null && <div className={lu.luNote}>Carregando…</div>}
+              {talents === null && (
+                <div className={lu.luNote}>
+                  {talentsFailed ? (
+                    <>
+                      <p role="alert">Não foi possível carregar os talentos.</p>
+                      <LevelUpButton
+                        onClick={() => {
+                          setTalentsFailed(false);
+                          setTalentsAttempt((n) => n + 1);
+                        }}
+                      >
+                        Tentar de novo
+                      </LevelUpButton>
+                    </>
+                  ) : (
+                    <Spinner>Carregando os talentos…</Spinner>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         )}

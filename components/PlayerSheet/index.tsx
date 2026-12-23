@@ -105,7 +105,11 @@ const PlayerSheet = ({
   const creation = useCreationState({
     player,
     identified,
+    identifying: permission === 'unknown',
     access: levelUp.access,
+    accessReady: levelUp.accessReady,
+    accessFailed: levelUp.accessFailed,
+    retryAccess: levelUp.retryAccess,
     forumOrigin,
   });
   const inCreation = !!player.status && player.status !== 'approved';

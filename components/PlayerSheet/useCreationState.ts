@@ -30,6 +30,9 @@ class ApiError extends Error {
   issues?: unknown;
 }
 
+// A request that never answers would hold the save queue forever.
+const REQUEST_TIMEOUT = 60000;
+
 async function call<T>(
   url: string,
   method: 'GET' | 'POST' | 'PATCH',
@@ -38,9 +41,17 @@ async function call<T>(
   const res = await fetch(url, {
     method,
     headers: { 'Content-Type': 'application/json' },
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT),
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  }).catch(() => {
+    // The browser's own message is in English.
+    throw new Error('O servidor não respondeu.');
   });
-  const data = await res.json().catch(() => ({}));
+  const data = await res.json().catch(() => {
+    // A body cut short (timeout, dropped connection) is not a success.
+    if (res.ok) throw new Error('O servidor não respondeu.');
+    return {};
+  });
   if (!res.ok) {
     const error = new ApiError(data?.error ?? 'Não foi possível concluir.');
     error.issues = data?.issues;
@@ -132,22 +143,57 @@ const isRejection = (error: unknown) => {
   return status === 400 || status === 409 || status === 422;
 };
 
+const NONE_LINKS = { race: false, choice: false, klass: false };
+
+/** Which choices in a body make the server recompute the sheet. */
+const linksOf = (body: IDraftBody | null): typeof NONE_LINKS => {
+  const fields = body?.fields ?? {};
+  return {
+    race: 'raceId' in fields,
+    choice: 'raceChoice' in fields,
+    klass: 'classId' in fields,
+  };
+};
+
+// How long to wait for the forum to say who is looking before treating it as
+// a visitor: short when there is no handshake under way.
+const IDENTIFY_WAIT = 8000;
+const VISITOR_WAIT = 300;
+
 const RETRY_DELAYS = [2000, 5000, 10000, 20000, 30000];
 
 export const useCreationState = (args: {
   player: IPublicPlayer;
   identified: boolean;
+  /** The forum handshake has not finished. */
+  identifying: boolean;
   access: { isStaff: boolean; isOwner: boolean };
+  accessReady: boolean;
+  accessFailed: boolean;
+  retryAccess: () => void;
   forumOrigin: string;
 }): ICreation => {
-  const { player: sheet, identified, access, forumOrigin } = args;
+  const {
+    player: sheet,
+    identified,
+    identifying,
+    access,
+    accessReady,
+    accessFailed,
+    retryAccess,
+    forumOrigin,
+  } = args;
   const id = String(sheet._id);
   const sheetStatus = sheet.status;
   const inCreation = !!sheetStatus && sheetStatus !== 'approved';
 
   const [data, setData] = useState<CreationPayload | null>(null);
   const [forbidden, setForbidden] = useState(false);
-  const [loaded, setLoaded] = useState(false);
+  const [waited, setWaited] = useState(false);
+  const [draftFailed, setDraftFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [recalculating, setRecalculating] = useState(NONE_LINKS);
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const [view, setView] = useState<CreationView>('sheet');
   const [step, setStep] = useState<WizardStep>('identidade');
   const [adjusting, setAdjusting] = useState(false);
@@ -158,23 +204,30 @@ export const useCreationState = (args: {
   const [unsaved, setUnsaved] = useState(false);
 
   const pending = useRef<IDraftBody | null>(null);
-  const inFlight = useRef(false);
+  // The request being answered: saves and re-reads go one at a time.
+  const inFlight = useRef<Promise<boolean> | null>(null);
   const timer = useRef(0);
   const retries = useRef(0);
+  // Counts race changes and picks, so a late answer does not undo a newer one.
+  const raceCount = useRef(0);
+  const raceVersion = useCallback(() => raceCount.current, []);
+  const claimRace = useCallback(() => ++raceCount.current, []);
 
   // Sem identificação (nem sessão) o rascunho nunca carrega: é visitante.
   useEffect(() => {
-    if (!inCreation) return;
-    const t = window.setTimeout(() => setLoaded(true), 2500);
+    if (!inCreation || identified) return;
+    const t = window.setTimeout(
+      () => setWaited(true),
+      identifying ? IDENTIFY_WAIT : VISITOR_WAIT
+    );
     return () => window.clearTimeout(t);
-  }, [inCreation]);
+  }, [inCreation, identified, identifying]);
 
-  const flush = useCallback(async () => {
-    window.clearTimeout(timer.current);
-    if (inFlight.current || !pending.current) return;
+  /** Sends what is waiting. False when the server did not take it. */
+  const send = useCallback(async () => {
     const body = pending.current;
+    if (!body) return true;
     pending.current = null;
-    inFlight.current = true;
     setSaving(true);
     let retryIn = 0;
     try {
@@ -183,8 +236,11 @@ export const useCreationState = (args: {
       setData(pending.current ? applyBody(next, pending.current) : next);
       writeBackup(id, pending.current);
       retries.current = 0;
-      setUnsaved(!!pending.current);
+      setRecalculating(linksOf(pending.current));
+      setUnsaved(false);
+      setRefreshFailed(false);
       setError('');
+      return true;
     } catch (e) {
       const message =
         e instanceof Error ? e.message : 'Não foi possível salvar.';
@@ -192,13 +248,15 @@ export const useCreationState = (args: {
         // O servidor não aceitou ESTE conteúdo: a tela volta ao que vale.
         setError(message);
         writeBackup(id, pending.current);
-        setUnsaved(!!pending.current);
+        setUnsaved(false);
         try {
           const fresh = await call<CreationPayload>(api(id, 'draft'), 'GET');
           setData(pending.current ? applyBody(fresh, pending.current) : fresh);
         } catch {
-          // Sem rede: fica o que está.
+          // Sem rede: fica o que está, e a pessoa pode pedir de novo.
+          setRefreshFailed(true);
         }
+        setRecalculating(linksOf(pending.current));
       } else {
         // Passageira: nada se perde. O corpo volta para a fila (com o que foi
         // digitado depois por cima) e sai de novo, cada vez mais espaçado.
@@ -212,12 +270,13 @@ export const useCreationState = (args: {
           RETRY_DELAYS[Math.min(retries.current, RETRY_DELAYS.length - 1)];
         retries.current += 1;
       }
+      return false;
     } finally {
-      inFlight.current = false;
-      setSaving(false);
+      setSaving(!!pending.current && retryIn === 0);
       // O que chegou durante a resposta sai logo em seguida; depois de uma
       // falha passageira, só depois da espera.
       if (pending.current) {
+        window.clearTimeout(timer.current);
         timer.current = window.setTimeout(
           () => void flushRef.current(),
           retryIn
@@ -225,6 +284,17 @@ export const useCreationState = (args: {
       }
     }
   }, [id]);
+
+  const flush = useCallback((): Promise<boolean> => {
+    window.clearTimeout(timer.current);
+    if (inFlight.current) return inFlight.current;
+    if (!pending.current) return Promise.resolve(true);
+    const run = send().finally(() => {
+      inFlight.current = null;
+    });
+    inFlight.current = run;
+    return run;
+  }, [send]);
 
   const flushRef = useRef(flush);
   useEffect(() => {
@@ -249,36 +319,55 @@ export const useCreationState = (args: {
             ? mergeBodies(backup, pending.current)
             : backup;
           setData(applyBody(next, pending.current));
-          setUnsaved(true);
+          setRecalculating(linksOf(pending.current));
+          setSaving(true);
           timer.current = window.setTimeout(() => void flushRef.current(), 0);
         } else {
           setData(next);
         }
         setForbidden(false);
-        setLoaded(true);
+        setDraftFailed(false);
       })
-      .catch(() => {
+      .catch((e) => {
         if (!alive) return;
-        setForbidden(true);
-        setLoaded(true);
+        const code = (e as { status?: number })?.status;
+        // Only a refusal makes a visitor; anything else can be tried again.
+        if (code === 401 || code === 403) setForbidden(true);
+        else setDraftFailed(true);
       });
     return () => {
       alive = false;
     };
-  }, [id, identified, inCreation, access.isOwner, access.isStaff, sheetStatus]);
+  }, [
+    id,
+    identified,
+    inCreation,
+    access.isOwner,
+    access.isStaff,
+    sheetStatus,
+    attempt,
+  ]);
 
   const patch = useCallback(
     (body: IDraftBody) => {
+      const fields = body.fields ?? {};
+      if ('raceId' in fields || 'raceChoice' in fields) claimRace();
       setData((prev) => (prev ? applyBody(prev, body) : prev));
       pending.current = pending.current
         ? mergeBodies(pending.current, body)
         : body;
       writeBackup(id, pending.current);
-      setUnsaved(true);
+      setSaving(true);
+      const links = linksOf(body);
+      setRecalculating((prev) => ({
+        race: prev.race || links.race,
+        choice: prev.choice || links.choice,
+        klass: prev.klass || links.klass,
+      }));
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => void flush(), 450);
     },
-    [flush, id]
+    [claimRace, flush, id]
   );
 
   // Sair da tela com o que está esperando: grava antes.
@@ -291,35 +380,81 @@ export const useCreationState = (args: {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(pending.current),
       });
-      // A cópia local fica: se este envio de saída não chegar, a próxima
-      // abertura reenvia (gravar o mesmo valor de novo é inofensivo).
-      pending.current = null;
+      // A fila e a cópia local ficam: se a página voltar do cache do navegador,
+      // ou este envio não chegar, sai de novo (repetir o valor é inofensivo).
     };
     window.addEventListener('pagehide', onHide);
     return () => window.removeEventListener('pagehide', onHide);
   }, [id]);
 
+  /** Sends everything waiting, including what is already on its way. */
+  const drain = useCallback(async () => {
+    if (!(await flush())) return false;
+    return pending.current ? flush() : true;
+  }, [flush]);
+
   const guarded = useCallback(
-    async <T>(fn: () => Promise<T>): Promise<T | null> => {
+    async <T>(
+      fn: () => Promise<T>,
+      /** The page reloads after success: stay busy until it does. */
+      leaves = false
+    ): Promise<T | null> => {
       setBusy(true);
       setError('');
       try {
-        // As escolhas em espera valem antes de uma rolagem ou do envio.
-        await flush();
-        return await fn();
+        // As escolhas em espera valem antes de uma rolagem ou do envio. Se não
+        // chegaram ao servidor, o erro já está na tela e nada mais é feito.
+        if (!(await drain())) {
+          setBusy(false);
+          return null;
+        }
+        const result = await fn();
+        if (!leaves) setBusy(false);
+        return result;
       } catch (e) {
         setError(e instanceof Error ? e.message : 'Não foi possível concluir.');
-        return null;
-      } finally {
         setBusy(false);
+        return null;
       }
     },
-    [flush]
+    [drain]
   );
 
+  /** Reads the draft again, in the same queue as the saves. */
   const reload = useCallback(async () => {
-    setData(await call<CreationPayload>(api(id, 'draft'), 'GET'));
+    while (inFlight.current) await inFlight.current;
+    const read = call<CreationPayload>(api(id, 'draft'), 'GET').then(
+      (fresh) => {
+        setData(pending.current ? applyBody(fresh, pending.current) : fresh);
+        setRefreshFailed(false);
+      }
+    );
+    inFlight.current = read
+      .then(
+        () => true,
+        () => false
+      )
+      .finally(() => {
+        inFlight.current = null;
+        if (pending.current) {
+          timer.current = window.setTimeout(() => void flushRef.current(), 0);
+        }
+      });
+    await read;
   }, [id]);
+
+  const retrySync = useCallback(async () => {
+    setError('');
+    if (pending.current) {
+      await flush();
+      return;
+    }
+    try {
+      await reload();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Não foi possível atualizar.');
+    }
+  }, [flush, reload]);
 
   const tellForum = useCallback(() => {
     // A mesma ficha pode estar aberta no post e no modal ampliado.
@@ -338,7 +473,11 @@ export const useCreationState = (args: {
           api(id, `draft/${path}`),
           'POST'
         );
-        await reload();
+        // The roll is recorded: a failed re-read must not look like it failed.
+        await reload().catch(() => {
+          setRefreshFailed(true);
+          setError('A rolagem foi gravada, mas a ficha não atualizou.');
+        });
         return result;
       }),
     [guarded, id, reload]
@@ -348,12 +487,19 @@ export const useCreationState = (args: {
   const transition = useCallback(
     (path: string, body: unknown, sound: () => void) =>
       guarded(async () => {
-        await call(api(id, path), 'POST', body);
-        sound();
+        try {
+          await call(api(id, path), 'POST', body);
+          sound();
+        } catch (e) {
+          // A 409 here means the sheet already moved on (often an earlier
+          // attempt that did go through): show what it is now.
+          const conflict = (e as { status?: number })?.status === 409;
+          if (path === 'submit' || !conflict) throw e;
+        }
         tellForum();
         window.location.reload();
         return true;
-      }),
+      }, true),
     [guarded, id, tellForum]
   );
 
@@ -361,6 +507,21 @@ export const useCreationState = (args: {
     inCreation && (access.isOwner || access.isStaff) && !forbidden;
 
   const status = data?.status ?? sheetStatus;
+
+  const mayRead = access.isOwner || access.isStaff;
+  const failed = !data && (draftFailed || accessFailed);
+  const loading =
+    inCreation &&
+    !data &&
+    !forbidden &&
+    !failed &&
+    (identified ? !accessReady || mayRead : !waited);
+  const loaded = !loading;
+  const retryLoad = useCallback(() => {
+    if (accessFailed) retryAccess();
+    setDraftFailed(false);
+    setAttempt((n) => n + 1);
+  }, [accessFailed, retryAccess]);
 
   return useMemo<ICreation>(
     () => ({
@@ -370,6 +531,12 @@ export const useCreationState = (args: {
       canEdit,
       forbidden,
       loaded,
+      identifying: !identified,
+      failed,
+      retryLoad,
+      recalculating,
+      canRetry: unsaved || refreshFailed,
+      retrySync,
       data,
       player: data?.player ?? null,
       view,
@@ -399,6 +566,8 @@ export const useCreationState = (args: {
         setView('sheet');
       },
       patch,
+      raceVersion,
+      claimRace,
       saving,
       unsaved,
       error,
@@ -428,11 +597,19 @@ export const useCreationState = (args: {
       canEdit,
       forbidden,
       loaded,
+      identified,
+      failed,
+      retryLoad,
+      recalculating,
+      refreshFailed,
+      retrySync,
       data,
       view,
       step,
       adjusting,
       patch,
+      raceVersion,
+      claimRace,
       saving,
       unsaved,
       error,

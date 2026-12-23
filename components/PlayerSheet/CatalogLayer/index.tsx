@@ -3,6 +3,7 @@
 import { useId, useState } from 'react';
 import type { ClassicRequest } from './types';
 import { useCssHandles } from '@/hooks/useCssHandles';
+import Spinner from '@/components/Spinner';
 import ClassData from '../../ClassData';
 import ClassGrid from '../../ClassGrid';
 import RaceData from '../../RaceData';
@@ -55,7 +56,9 @@ const CatalogLayer = ({ request, onClose }: IProps) => {
       );
     }
     const loading = (
-      <p className={handles.sheetCodexLoading}>Carregando o catálogo...</p>
+      <p className={handles.sheetCodexLoading}>
+        <Spinner>Carregando o catálogo…</Spinner>
+      </p>
     );
 
     if (request.kind === 'race') {

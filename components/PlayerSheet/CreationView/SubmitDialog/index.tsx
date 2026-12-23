@@ -68,10 +68,10 @@ const SubmitDialog = ({ busy, error, onCancel, onConfirm }: IProps) => {
           <LevelUpButton
             variant="primary"
             size="lg"
-            disabled={busy}
+            busy={busy}
             onClick={onConfirm}
           >
-            Enviar
+            {busy ? 'Enviando…' : 'Enviar'}
           </LevelUpButton>
         </div>
       </div>
