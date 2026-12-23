@@ -31,6 +31,8 @@ export interface IRaceChoice {
    * vira "Usar como origem" em vez de "Usar esta raça".
    */
   mode: 'pick' | 'origin';
+  /** Staff power on this sheet: may pick Mestiço while it is paused. */
+  staff?: boolean;
   /** Abre a página real de uma raça dentro da camada (card, "ver raça"). */
   onOpen: (slug: string, mode: 'pick' | 'origin') => void;
 }

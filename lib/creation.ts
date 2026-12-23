@@ -10,6 +10,7 @@ import {
   type IPlanFeaturePick,
   type IPlanGrant,
 } from './levelUp';
+import type { IHybridIssue } from './hybrid/rules';
 import {
   type IGrantEntry,
   type IGrantTotals,
@@ -20,6 +21,7 @@ import {
   sexIssue,
   subraceIssue,
   type IRaceRulesInput,
+  type TBlood,
 } from './raceRules';
 
 export const ATTRIBUTES: readonly AttributeKey[] = [
@@ -186,7 +188,7 @@ export function attributeTotals(
   race: IRaceRulesInput | undefined,
   subrace: string | undefined,
   picks: readonly string[],
-  dominant?: IRaceRulesInput
+  dominant?: TBlood
 ): Record<AttributeKey, IAttrLine> {
   const bonus = resolveBonus(raceBonus(race, subrace, dominant), picks);
   const out = {} as Record<AttributeKey, IAttrLine>;
@@ -378,7 +380,9 @@ export interface ICreationInput {
   /** O Mestiço pede origens, sangue forte e herança. */
   mixedNeeds?: { parents: number; hybrid: number };
   /** A raça dominante do Mestiço (Sangue Forte): dela vem o bônus de atributo. */
-  dominantRace?: IRaceRulesInput;
+  dominantRace?: TBlood;
+  /** Point-based heritage only, in place of `mixedNeeds`. */
+  hybridIssues?: readonly IHybridIssue[];
   /** O que a raça concede na criação, e o que a dona escolheu. */
   grantTotals?: IGrantTotals;
   grants?: ICreationGrantPicks;
@@ -521,7 +525,14 @@ export function creationIssues(input: ICreationInput): IIssue[] {
   if (!race) need('raca', 'Falta escolher a raça.');
   else {
     const mixed = (race.choiceRules?.length ?? 0) > 0;
-    if (mixed) {
+    if (mixed && input.hybridIssues) {
+      // Point-based heritage: the evaluation says what is missing or wrong.
+      for (const issue of input.hybridIssues) {
+        const add =
+          issue.level === 'block' || issue.level === 'incomplete' ? need : soft;
+        add('raca', issue.message);
+      }
+    } else if (mixed) {
       const parents = input.raceChoice?.parents?.length ?? 0;
       if (parents < (input.mixedNeeds?.parents ?? 2)) {
         need('raca', 'Falta escolher as duas origens do Mestiço.');

@@ -1,4 +1,5 @@
 import type { IPublicPlayer } from '@/db/players/publicFields';
+import { mergeStaffSpeed } from '@/lib/hybrid/sheet';
 import {
   emptyGrantPicks,
   type ICreationGrantPicks,
@@ -65,9 +66,18 @@ export function derive(data: CreationPayload, player: IPublicPlayer): IDerived {
   const choice = player.raceChoice as
     | { subrace?: string; parents?: string[]; dominantParent?: string }
     | undefined;
-  // Mestiço: o bônus de atributo vem da raça dominante (Sangue Forte).
-  const dominant =
-    race && isMixed(race)
+  // Point-based heritage: the server sends what needs the matrix.
+  const hybrid = data.context.hybrid;
+  // Mestiço: o bônus de atributo vem da raça dominante (Sangue Forte), ou das
+  // duas origens na herança por pontos.
+  const dominant = hybrid
+    ? {
+        origins: hybrid.origins.flatMap(({ slug, subrace, dominant }) => {
+          const origin = parents.find((p) => p.slug === slug);
+          return origin ? [{ race: origin, subrace, dominant }] : [];
+        }),
+      }
+    : race && isMixed(race)
       ? parents.find((p) => p.slug === choice?.dominantParent)
       : undefined;
   const subrace = race ? effectiveSubrace(race, choice?.subrace) : undefined;
@@ -80,7 +90,8 @@ export function derive(data: CreationPayload, player: IPublicPlayer): IDerived {
     picks,
     dominant
   );
-  const grantEntries = racialGrants(race ?? undefined, subrace);
+  const grantEntries =
+    hybrid?.grantEntries ?? racialGrants(race ?? undefined, subrace);
   const placed = ATTRIBUTES.every((k) => base[k] !== undefined);
   const roll = data.rolls.find((r) => r.kind === 'attributes');
   const rollSums = roll ? roll.sums : null;
@@ -99,7 +110,8 @@ export function derive(data: CreationPayload, player: IPublicPlayer): IDerived {
     totals,
     placed,
     baseComplete: check.complete,
-    locked: race ? raceLanguages(race, subrace, parents) : [],
+    locked:
+      hybrid?.languages ?? (race ? raceLanguages(race, subrace, parents) : []),
     hp,
     casting:
       klass?.caster && ability && placed
@@ -109,7 +121,12 @@ export function derive(data: CreationPayload, player: IPublicPlayer): IDerived {
     grantEntries,
     grantTotals: sumGrants(grantEntries),
     grants: { ...emptyGrantPicks(), ...(creation.grants ?? {}) },
-    speed: raceSpeed(race ?? undefined, subrace),
+    speed:
+      hybrid?.speed ??
+      mergeStaffSpeed(
+        raceSpeed(race ?? undefined, subrace),
+        creation.staffSpeed
+      ),
     classSkills: creation.classSkills ?? [],
   };
 }

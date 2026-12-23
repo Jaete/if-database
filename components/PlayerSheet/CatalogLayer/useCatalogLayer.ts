@@ -24,12 +24,15 @@ import {
   raceLabelOf,
   resolveRaceTraits,
 } from '@/services/raceTraits.service';
+import { MIXED_PAUSED_MESSAGE } from '@/lib/hybrid/client';
+import { hybridPointsOf } from '@/lib/hybrid/rules';
 import type { ITalentOption } from '@/services/talentCatalog';
 import type { IGrantedTalent } from '@/lib/grantedTalents';
 import type { IClassOption } from '../../ClassGrid/useClassGrid';
 import type { IRaceView } from '../../RaceData/types';
 import { loadRaceCatalog, loadTalentOptions, pickedSpells } from '../catalogs';
 import { useEditing } from '../EditingContext';
+import { useLevelUp } from '../LevelUpContext';
 import { talentProgress } from '../sheetData';
 import { talentSlotsOf } from '@/services/talentSlots';
 import { REFS_PATH } from '../SpellsPanel/useSpellsPanel';
@@ -68,6 +71,7 @@ export const useCatalogLayerState = (
   onClose: () => void
 ) => {
   const { value, read, objects, setField, isDirtyUnder } = useEditing();
+  const { access } = useLevelUp();
   // A classe do rascunho difere da gravada: marcos e círculos vêm DELA, e não
   // da leitura da ficha (que ainda é da classe antiga).
   const classDirty = isDirtyUnder('classId');
@@ -266,6 +270,7 @@ export const useCatalogLayerState = (
         current: currentRaceDraft,
         draft: draftRace,
         mode: top.mode ?? 'pick',
+        staff: access.isStaff,
         onChange: (next) => {
           setRaceDraft(next);
           setRaceTouched(true);
@@ -457,7 +462,12 @@ export const useCatalogLayerState = (
       const issues = raceChoiceIssues(race, draftRace.choice, bySlug);
       const taken = raceCatalog?.find((r) => r.slug === race.slug)?.takenBy;
       // O servidor já tira `takenBy` da raça que é desta própria ficha.
-      const blocked = !!taken;
+      const blocked =
+        !!taken ||
+        (!access.isStaff &&
+          isMixedRace(race) &&
+          hybridPointsOf(race) === null &&
+          race.slug !== currentRaceDraft?.slug);
       return {
         ...base,
         before: currentRaceDraft?.label ?? 'Sem raça ligada ao códice',
@@ -486,9 +496,8 @@ export const useCatalogLayerState = (
             : [],
         warnings: [
           ...issues.map((i) => `Falta: ${i.message}`),
-          ...(blocked
-            ? [`${race.name} é única e já é de ${taken?.name}.`]
-            : []),
+          ...(taken ? [`${race.name} é única e já é de ${taken.name}.`] : []),
+          ...(blocked && !taken ? [MIXED_PAUSED_MESSAGE] : []),
         ],
         changed: !same,
         canApply: !same && !blocked,

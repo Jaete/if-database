@@ -7,6 +7,7 @@ import type {
   ICreationGrantPicks,
   PlayerStatus,
 } from '../../lib/creation';
+import type { ISpeedSpec } from '../../lib/raceRules';
 import type {
   IFeatureChoiceRecord,
   IFeaturePick,
@@ -45,6 +46,11 @@ export interface ICreationState {
    * fontes da classe e da raça entra como fonte `staff`.
    */
   staffSkills?: { name: string; level: 0 | 1 | 2 }[];
+  /**
+   * Speed set by the staff (only staff writes it): each value wins over the one
+   * computed from the race and survives recalculation; 0 removes a mode.
+   */
+  staffSpeed?: ISpeedSpec;
   /** O que a dona escolheu nas concessões da raça ("Concede na criação"). */
   grants?: Partial<ICreationGrantPicks>;
   /** Idioma extra escolhido (recomendado, não obrigatório). */

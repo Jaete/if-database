@@ -141,6 +141,8 @@ export interface IRaceChoiceRule {
   name: string;
   description: string;
   count?: number;
+  /** Hybrid heritage budget; its presence turns on the point-based rules. */
+  points?: number;
 }
 
 export interface ISubrace extends IRaceProfile {

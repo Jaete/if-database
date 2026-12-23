@@ -165,6 +165,7 @@ const ChoiceRuleSchema = new Schema<IRaceChoiceRule>(
     name: { type: String, required: true },
     description: { type: String, default: '' },
     count: { type: Number, min: 1 },
+    points: { type: Number, min: 1 },
   },
   { _id: false }
 );

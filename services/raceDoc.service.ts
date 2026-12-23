@@ -42,6 +42,8 @@ import {
   MAX_INPUT_BYTES,
   uploadedImageIds,
 } from './image.service';
+import { getHybridRows } from './hybridMatrix.service';
+import { matrixImportWarnings } from '../lib/hybrid/matrix';
 
 /** Failure with the HTTP status the route should answer. */
 export class RaceDocError extends Error {
@@ -133,7 +135,11 @@ async function affectedSheets(
   // Only players: citizens (db/citizens/schema.ts) have no `raceId` or
   // `raceChoice`; those fields exist only on the player schema.
   const found = await PlayerModel.find({
-    $or: [{ raceId }, { 'raceChoice.parents': next.slug }],
+    $or: [
+      { raceId },
+      { 'raceChoice.parents': next.slug },
+      { 'raceChoice.staffTraits.race': next.slug },
+    ],
   })
     .select('_id name slug raceId raceChoice')
     .lean<
@@ -156,13 +162,21 @@ async function affectedSheets(
 }
 
 /**
- * What a replacement writes: the document wins on everything. The only
- * fallback is the presentation phrase (the document format has no field for
- * it yet), so the field is not left empty.
+ * What a replacement writes: the document wins on everything, except for what
+ * the document format has no field for, which is kept from the database: the
+ * presentation phrase and the choice rules of a mixed race.
  */
-function effectiveRace(data: TRaceDocData, stored: TStored): TRaceDocData {
-  if (data.summary || !stored.summary) return data;
-  return { ...data, summary: stored.summary };
+export function effectiveRace(
+  data: TRaceDocData,
+  stored: Pick<TStored, 'summary' | 'choiceRules'>
+): TRaceDocData {
+  return {
+    ...data,
+    ...(!data.summary && stored.summary ? { summary: stored.summary } : {}),
+    ...(!data.choiceRules?.length && stored.choiceRules?.length
+      ? { choiceRules: stored.choiceRules }
+      : {}),
+  };
 }
 
 async function conflictOf(
@@ -171,7 +185,8 @@ async function conflictOf(
   const stored = await RaceModel.findOne({ slug: data.slug }).lean<TStored>();
   if (!stored) return null;
   const affected = await affectedSheets(stored, data);
-  const diff = diffRaces(stored as TRaceShape, data);
+  const next = effectiveRace(data, stored);
+  const diff = diffRaces(stored as TRaceShape, next);
   const removed = removedItems(stored as TRaceShape, diff);
   return {
     stored,
@@ -185,11 +200,7 @@ async function conflictOf(
       removedLineages: removed.lineages,
       renamedTraits: removedTraits(stored as TRaceShape, data),
       affected,
-      review: buildReview(
-        stored as TRaceShape,
-        effectiveRace(data, stored),
-        affected
-      ),
+      review: buildReview(stored as TRaceShape, next, affected),
     },
   };
 }
@@ -198,6 +209,16 @@ async function conflictOf(
 export async function previewRaceDoc(text: string): Promise<IRaceDocPreview> {
   const { data, issues, images } = await interpret(text);
   const found = data ? await conflictOf(data) : null;
+  if (data && found) {
+    const rows = await getHybridRows([data.slug]);
+    for (const message of matrixImportWarnings(
+      rows,
+      found.stored as TRaceShape,
+      data
+    )) {
+      issues.push({ level: 'warning', where: 'Herança Híbrida', message });
+    }
+  }
   return { data, issues, images, conflict: found?.conflict ?? null };
 }
 

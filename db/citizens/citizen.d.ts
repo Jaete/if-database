@@ -284,6 +284,10 @@ export interface ICitizenRaceChoice {
   /** Slug da raça de origem dominante — uma de `parents`. */
   dominantParent?: string;
   hybridTraits?: ICitizenRaceTraitRef[];
+  /** Sub-race and lineage of each origin, keyed by the slugs in `parents`. */
+  parentChoices?: { [slug: string]: { subrace?: string; lineage?: string } };
+  /** Traits granted by the staff, outside the budget and every rule. */
+  staffTraits?: ICitizenRaceTraitRef[];
   /**
    * A opção escolhida em cada habilidade racial que manda escolher uma ("Chamado
    * da Constelação" do Elfo Estelar). Vale tanto para as habilidades da raça
@@ -331,7 +335,14 @@ export interface IPlayerLineage {
     name: string;
     dominant: boolean;
     image?: { url: string; focus?: string };
+    /** Point-based heritage only. */
+    subrace?: { slug: string; name: string };
   }[];
+  /** Point-based heritage only: biology of the dominant origin, display only. */
+  maturity?: string;
+  longevity?: string;
+  /** Point-based heritage only: warnings and narrator review items. */
+  warnings?: string[];
   /** Quantas habilidades a escolha concede hoje. */
   traitCount: number;
   /** O que falta na escolha, em pt-BR. Vazio = completa. */

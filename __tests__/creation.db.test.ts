@@ -1229,7 +1229,7 @@ async function main() {
     await svc.saveDraft(
       id,
       { fields: mixed('elfos'), creation: { method: 'standardArray' } },
-      ownerActor
+      admin
     );
     await refuses(() =>
       svc.saveDraft(id, { creation: { racialPicks: ['str'] } }, ownerActor)
@@ -1253,7 +1253,7 @@ async function main() {
     await svc.saveDraft(
       id,
       { fields: mixed('humanos'), creation: { method: 'standardArray' } },
-      ownerActor
+      admin
     );
     await refuses(() =>
       svc.saveDraft(
@@ -1545,7 +1545,7 @@ async function main() {
     );
     // Mestiço: o texto dele, não o dos pais.
     const d = await blank();
-    await svc.saveDraft(d, { fields: mixed('elfos') }, ownerActor);
+    await svc.saveDraft(d, { fields: mixed('elfos') }, admin);
     assert.deepEqual((await raw(d)).combat.speed, { walk: 9 });
   });
 

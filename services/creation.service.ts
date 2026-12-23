@@ -55,11 +55,24 @@ import {
   effectiveSubrace,
   raceBonus,
   raceLanguages,
-  racialGrants,
   raceSpeed,
   sumGrants,
   type IRaceRulesInput,
+  type ISpeedSpec,
 } from '../lib/raceRules';
+import {
+  hybridLanguages,
+  hybridSpeed,
+  mergeStaffSpeed,
+  racialGrantsFor,
+  type IHybridBook,
+} from '../lib/hybrid/sheet';
+import { hybridRuleKey, type IHybridContext } from '../lib/hybrid/client';
+import {
+  hybridClientView,
+  loadHybrid,
+  type IHybridEval,
+} from './hybridSheet.service';
 import { ATTRIBUTE_LABELS } from '../lib/levelUp';
 import {
   archetypePickOf,
@@ -270,7 +283,16 @@ export interface ICreationContext {
   race: IRaceCatalogEntry | null;
   parents: IRaceCatalogEntry[];
   klass: IClassInfo | null;
+  /** Point-based mixed race only: cost, eligibility and what it gives. */
+  hybrid?: IHybridContext;
 }
+
+/** The server's context: `engine` carries the matrix and never leaves. */
+interface IServerContext extends ICreationContext {
+  engine?: IHybridEval;
+}
+
+const EMPTY_BOOK: IHybridBook = { races: new Map(), rows: [] };
 
 const CLASS_FIELDS =
   'name slug hitDie hpAtFirstLevel hpPerLevel startingGil spellcastingAbility proficiencies levels features isSpellcaster';
@@ -456,7 +478,7 @@ export async function loadClassInfo(
   };
 }
 
-async function loadContext(sheet: ISheet): Promise<ICreationContext> {
+async function loadContext(sheet: ISheet): Promise<IServerContext> {
   const raceId = String(sheet.raceId ?? '');
   const [race] = OBJECT_ID.test(raceId)
     ? await getRaceCatalog({ _id: raceId })
@@ -468,10 +490,23 @@ async function loadContext(sheet: ISheet): Promise<ICreationContext> {
     parentSlugs.length > 0
       ? await getRaceCatalog({ slug: { $in: parentSlugs } })
       : [];
+  const choice = sheet.raceChoice as ICitizenRaceChoice | undefined;
+  const engine = await loadHybrid(race, choice);
   return {
     race: race ?? null,
     parents,
     klass: await loadClassInfo(sheet.classId),
+    ...(engine
+      ? {
+          engine,
+          hybrid: hybridClientView(
+            race,
+            choice,
+            engine,
+            sheet.creation?.staffSpeed
+          ),
+        }
+      : {}),
   };
 }
 
@@ -508,7 +543,7 @@ const dominantOf = (
 };
 
 /** As concessões da raça (e da sub-raça que vale) e o que já foi escolhido. */
-function grantsOf(ctx: ICreationContext, sheet: ISheet) {
+function grantsOf(ctx: IServerContext, sheet: ISheet) {
   const choice = sheet.raceChoice;
   const sub = ctx.race
     ? effectiveSubrace(
@@ -516,7 +551,11 @@ function grantsOf(ctx: ICreationContext, sheet: ISheet) {
         typeof choice?.subrace === 'string' ? choice.subrace : undefined
       )
     : undefined;
-  const entries = racialGrants(ctx.race ?? undefined, sub);
+  const entries = racialGrantsFor(
+    ctx.race ?? undefined,
+    choice as ICitizenRaceChoice | undefined,
+    ctx.engine?.book ?? EMPTY_BOOK
+  );
   const totals = sumGrants(entries);
   const raw: ICreationGrantPicks = {
     ...emptyGrantPicks(),
@@ -551,7 +590,7 @@ function pendingTraitOptionsOf(ctx: ICreationContext, sheet: ISheet): string[] {
 }
 
 /** O que falta, no servidor, com as MESMAS regras que a tela usa. */
-export async function evaluateSheet(sheet: ISheet, ctx?: ICreationContext) {
+export async function evaluateSheet(sheet: ISheet, ctx?: IServerContext) {
   const context = ctx ?? (await loadContext(sheet));
   const creation = sheet.creation ?? {};
   const counts = await spellCounts(sheet.playerSpellcasting?.spellRefs ?? []);
@@ -561,11 +600,17 @@ export async function evaluateSheet(sheet: ISheet, ctx?: ICreationContext) {
     name: sheet.name,
     race: context.race ?? undefined,
     raceChoice: sheet.raceChoice,
-    dominantRace: dominantOf(context.race, sheet.raceChoice, context.parents),
+    dominantRace:
+      context.engine?.result ??
+      dominantOf(context.race, sheet.raceChoice, context.parents),
+    hybridIssues: context.engine?.result.issues,
     grantTotals: g.totals,
     grants: g.raw,
     sex: typeof sheet.sex === 'string' ? sheet.sex : undefined,
-    pendingTraitOptions: pendingTraitOptionsOf(context, sheet),
+    // The point-based evaluation already lists the pending options.
+    pendingTraitOptions: context.engine
+      ? []
+      : pendingTraitOptionsOf(context, sheet),
     mixedNeeds: {
       parents: 2,
       hybrid: rule.find((r) => r.kind === 'hybridHeritage')?.count ?? 2,
@@ -622,20 +667,7 @@ export async function evaluateSheet(sheet: ISheet, ctx?: ICreationContext) {
   ).warnings) {
     issues.push({ step: 'pericias', kind: 'recommended', message });
   }
-  if (
-    context.race &&
-    Object.keys(
-      raceSpeed(
-        context.race,
-        effectiveSubrace(
-          context.race,
-          typeof sheet.raceChoice?.subrace === 'string'
-            ? sheet.raceChoice.subrace
-            : undefined
-        )
-      )
-    ).length === 0
-  ) {
+  if (context.race && lacksSpeed(context, sheet)) {
     issues.push({
       step: 'raca',
       kind: 'recommended',
@@ -672,6 +704,34 @@ export async function evaluateSheet(sheet: ISheet, ctx?: ICreationContext) {
   return issues;
 }
 
+/** The sheet's speed: the race's (or both origins'), then the staff's. */
+function speedOf(ctx: IServerContext, sheet: ISheet): ISpeedSpec {
+  const staff = sheet.creation?.staffSpeed;
+  if (ctx.engine) {
+    return hybridSpeed(ctx.engine.result, ctx.engine.book.rows, staff);
+  }
+  const computed = raceSpeed(
+    (ctx.race as (IRaceCatalogEntry & { speed?: string }) | null) ?? undefined,
+    ctx.race
+      ? effectiveSubrace(
+          ctx.race,
+          typeof sheet.raceChoice?.subrace === 'string'
+            ? sheet.raceChoice.subrace
+            : undefined
+        )
+      : undefined
+  );
+  return staff ? mergeStaffSpeed(computed, staff) : computed;
+}
+
+/** A point-based character may have other modes and still no walking. */
+const lacksSpeed = (ctx: IServerContext, sheet: ISheet) => {
+  const speed = speedOf(ctx, sheet);
+  return ctx.engine
+    ? speed.walk === undefined
+    : Object.keys(speed).length === 0;
+};
+
 // ── Derivados ────────────────────────────────────────────
 
 /**
@@ -697,7 +757,7 @@ async function recompute(id: string) {
     ctx.race ?? undefined,
     sub,
     creation.racialPicks ?? [],
-    dominantOf(ctx.race, sheet.raceChoice, ctx.parents)
+    ctx.engine?.result ?? dominantOf(ctx.race, sheet.raceChoice, ctx.parents)
   );
   const complete = ATTRIBUTES.every((k) => creation.base?.[k] !== undefined);
   const pb = ctx.klass?.proficiencyBonus ?? 2;
@@ -801,10 +861,7 @@ async function recompute(id: string) {
   const unsetGil: Doc = {};
   // Deslocamento: da raça (ou da sub-raça, se ela tiver o seu texto). Sem texto
   // (a Lapinara), a ficha fica sem deslocamento e a staff confirma.
-  const speed = raceSpeed(
-    (ctx.race as (IRaceCatalogEntry & { speed?: string }) | null) ?? undefined,
-    sub
-  );
+  const speed = speedOf(ctx, sheet);
   if (Object.keys(speed).length > 0) set['combat.speed'] = speed;
   else unsetGil['combat.speed'] = '';
   if (ctx.klass) {
@@ -822,7 +879,11 @@ async function recompute(id: string) {
     }
   }
 
-  const locked = ctx.race ? raceLanguages(ctx.race, sub, ctx.parents) : [];
+  const locked = ctx.engine
+    ? hybridLanguages(ctx.engine.result)
+    : ctx.race
+      ? raceLanguages(ctx.race, sub, ctx.parents)
+      : [];
   const grants = grantsOf(ctx, sheet).picks;
   const langs: string[] = [];
   for (const l of [
@@ -1003,7 +1064,12 @@ export async function getCreation(id: string, actor: IActor) {
     status: sheet.status as PlayerStatus,
     creation: sheet.creation ?? {},
     review: sheet.review ?? [],
-    context: ctx,
+    context: {
+      race: ctx.race,
+      parents: ctx.parents,
+      klass: ctx.klass,
+      ...(ctx.hybrid ? { hybrid: ctx.hybrid } : {}),
+    },
     rolls: rolls.map(rollView),
     issues: await evaluateSheet(sheet, ctx),
     // A ficha como a leitura a resolve (raça, classe e magias já ligadas).
@@ -1029,6 +1095,7 @@ const SCALARS: Record<string, number> = {
   narrationStyle: 6000,
 };
 const MAX_FREE_SKILLS = 20;
+const SPEED_MODES = ['walk', 'fly', 'swim', 'climb', 'burrow'] as const;
 // O rascunho só toca a mochila (texto). Os espaços e o inventário são da
 // staff e passam por sanitizeEquipment.
 const EQUIPMENT_KEYS = ['backpack'];
@@ -1292,8 +1359,12 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
       race && parentSlugs.length > 0
         ? await getRaceCatalog({ slug: { $in: parentSlugs } })
         : [];
-    const dominant = dominantOf(race ?? null, choiceNext, parents);
-    return { race, sub, parents, dominant };
+    const choice = choiceNext as ICitizenRaceChoice | undefined;
+    const engine = await loadHybrid(race, choice);
+    const blood =
+      engine?.result ?? dominantOf(race ?? null, choiceNext, parents);
+    const grants = racialGrantsFor(race, choice, engine?.book ?? EMPTY_BOOK);
+    return { race, sub, parents, blood, engine, grants };
   };
 
   const choiceTouched = 'raceChoice' in link || raceChanged;
@@ -1304,11 +1375,21 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
         : [];
       update['creation.racialPicks'] = creation.racialPicks;
     }
-    const { race, sub, dominant } = await raceInfo();
-    const spec = raceBonus(race, sub, dominant);
-    const dominantChanged =
-      String(choiceNext?.dominantParent ?? '') !==
-      String(sheet.raceChoice?.dominantParent ?? '');
+    const { race, sub, blood, engine, grants } = await raceInfo();
+    const spec = raceBonus(race, sub, blood);
+    // Point-based: any change of origin, sub-race or strong blood remakes the
+    // bonus. Before that, only the dominant race does.
+    const bloodKey = (choice: Doc | undefined) => {
+      const c = (choice ?? {}) as ICitizenRaceChoice;
+      return engine
+        ? hybridRuleKey({
+            parents: c.parents,
+            dominantParent: c.dominantParent,
+            parentChoices: c.parentChoices,
+          })
+        : String(c.dominantParent ?? '');
+    };
+    const bloodChanged = bloodKey(choiceNext) !== bloodKey(sheet.raceChoice);
     const check = checkRacialPicks(spec, creation.racialPicks ?? []);
     if (!check.ok && 'racialPicks' in incoming) {
       throw new CreationError(check.message ?? 'Bônus de atributo inválido.');
@@ -1317,13 +1398,13 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
     // anteriores não valem mais.
     if (
       !('racialPicks' in incoming) &&
-      (!check.ok || (dominantChanged && (creation.racialPicks ?? []).length))
+      (!check.ok || (bloodChanged && (creation.racialPicks ?? []).length))
     ) {
       creation.racialPicks = [];
       update['creation.racialPicks'] = [];
     }
     // As concessões também seguem a raça: o que passa do novo total sai.
-    const totals = sumGrants(racialGrants(race, sub));
+    const totals = sumGrants(grants);
     const cur = { ...emptyGrantPicks(), ...(creation.grants ?? {}) };
     const trimmed = {
       skills: cur.skills.slice(0, totals.skills),
@@ -1381,6 +1462,31 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
     if ('grantPicks' in incoming) {
       creation.grantPicks = check.grantPicks;
       update['creation.grantPicks'] = check.grantPicks;
+    }
+  }
+
+  // ── Deslocamento definido pela staff ──
+  if ('staffSpeed' in incoming) {
+    if (!actor.isStaff) {
+      throw new CreationError('Só a staff define o deslocamento.', 403);
+    }
+    const raw = incoming.staffSpeed as unknown;
+    const speed: ISpeedSpec = {};
+    for (const mode of SPEED_MODES) {
+      const value = isRecord(raw) ? raw[mode] : undefined;
+      if (value === undefined || value === null) continue;
+      const meters = Number(value);
+      if (!Number.isFinite(meters) || meters < 0 || meters > 1000) {
+        throw new CreationError('Deslocamento inválido.');
+      }
+      speed[mode] = meters;
+    }
+    if (Object.keys(speed).length > 0) {
+      creation.staffSpeed = speed;
+      update['creation.staffSpeed'] = speed;
+    } else {
+      delete creation.staffSpeed;
+      unset['creation.staffSpeed'] = '';
     }
   }
 
@@ -1445,11 +1551,11 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
     }
     // A mesma perícia duas vezes na MESMA lista é erro; já com a de outra fonte
     // (a raça), vira especialização, até duas aplicações.
-    const { race: raceNow, sub: subNow } = await raceInfo();
+    const { race: raceNow, grants: raceGrants } = await raceInfo();
     const issue = skillSourcesIssue(
       skillSources(
         canonical,
-        racialGrants(raceNow, subNow),
+        raceGrants,
         {
           ...emptyGrantPicks(),
           ...(creation.grants ?? {}),
@@ -1464,8 +1570,8 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
 
   // ── Concessões da raça ("Concede na criação") ──
   if (isRecord(body?.grants)) {
-    const { race, sub, parents } = await raceInfo();
-    const totals = sumGrants(racialGrants(race, sub));
+    const { race, sub, parents, engine, grants } = await raceInfo();
+    const totals = sumGrants(grants);
     const g = body.grants as Doc;
     const strings = (v: unknown, max: number) =>
       (Array.isArray(v) ? v : [])
@@ -1489,14 +1595,18 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
             .slice(0, 60),
         }));
     }
-    const locked = race ? raceLanguages(race, sub, parents) : [];
+    const locked = engine
+      ? hybridLanguages(engine.result)
+      : race
+        ? raceLanguages(race, sub, parents)
+        : [];
     if (creation.extraLanguage) locked.push(creation.extraLanguage);
     const check = checkGrantPicks(
       totals,
       next,
       creation.classSkills ?? [],
       locked,
-      racialGrants(race, sub),
+      grants,
       { managed: !!race?.managed }
     );
     if (!check.ok) {

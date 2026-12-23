@@ -14,6 +14,8 @@ import {
   parseTopicUrl,
 } from './forumSheet.service';
 import { parseRaceTopic } from './raceTopic.service';
+import { getHybridRows } from './hybridMatrix.service';
+import { matrixImportWarnings, type IMatrixRace } from '../lib/hybrid/matrix';
 
 const service = createEntityService<IRace>(RaceModel);
 
@@ -168,6 +170,8 @@ const CATALOG_FIELDS = [
   'creationGrants',
   'speed',
   'size',
+  'maturity',
+  'longevity',
   'languages',
   'languagesOverride',
   'traits',
@@ -194,6 +198,8 @@ const CATALOG_FIELDS = [
   'subraces.languagesOverride',
   'subraces.speed',
   'subraces.size',
+  'subraces.maturity',
+  'subraces.longevity',
   'subraces.languages',
   'subraces.traits',
   'subraces.image',
@@ -374,6 +380,14 @@ export async function importRaceTopic(
     throw new ManagedRaceError(
       `${data.name} é um cadastro 2.0 (gerenciado); o fórum não pode sobrescrevê-la.`
     );
+  }
+
+  const rows = await getHybridRows([data.slug]);
+  if (rows.length > 0) {
+    const stored = await RaceModel.findOne({ slug: data.slug })
+      .select('slug traits baseOnlyTraits subraces evolutions')
+      .lean<IMatrixRace>();
+    if (stored) warnings.push(...matrixImportWarnings(rows, stored, data));
   }
 
   const summary: IRaceImportResult = {

@@ -253,6 +253,19 @@ export function findAffected(
       : reasonOf.trait(ref.name);
   };
 
+  /** A staff grant may point to an evolution of the race. */
+  const grantGone = (ref: ITraitRefLike): string | null => {
+    const slug = ref.subrace?.startsWith('evolucao:')
+      ? ref.subrace.slice('evolucao:'.length)
+      : undefined;
+    if (slug === undefined) return traitGone(ref);
+    const evolution = (next.evolutions ?? []).find((e) => e.slug === slug);
+    if (!evolution) return reasonOf.evolution(slug);
+    return (evolution.traits ?? []).some((t) => t.name === ref.name)
+      ? null
+      : reasonOf.trait(ref.name);
+  };
+
   const out: IAffectedSheet[] = [];
   for (const sheet of sheets) {
     const choice = sheet.raceChoice;
@@ -287,6 +300,16 @@ export function findAffected(
           if (gone) reasons.push(gone);
         }
       }
+    }
+    const picked = choice.parentChoices?.[next.slug];
+    if (picked?.subrace && !subraces.has(picked.subrace))
+      reasons.push(reasonOf.subrace(picked.subrace));
+    if (picked?.lineage && !lineages.has(picked.lineage))
+      reasons.push(reasonOf.lineage(picked.lineage));
+    for (const ref of choice.staffTraits ?? []) {
+      if (ref?.race !== next.slug) continue;
+      const gone = grantGone(ref);
+      if (gone) reasons.push(gone);
     }
     const unique = [...new Set(reasons)];
     if (unique.length) {

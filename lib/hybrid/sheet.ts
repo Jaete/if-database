@@ -1,0 +1,198 @@
+/**
+ * What a point-based mixed character gets on the sheet, out of the evaluation
+ * of the choice: speeds, biology, languages and creation grants. Pure, shared
+ * by client and server. Attribute bonuses are `hybridBonus` in `raceRules`.
+ */
+
+import type {
+  IHybridRow,
+  IHybridSpeed,
+} from '../../db/hybridMatrix/hybridRow.d';
+import type { ICitizenRaceChoice } from '../../db/citizens/citizen.d';
+import {
+  effectiveSpeedText,
+  effectiveSubrace,
+  isMixed,
+  parseCreationGrants,
+  parseSpeed,
+  profileLanguages,
+  racialGrants,
+  type IGrantEntry,
+  type IRaceRulesInput,
+  type ISpeedSpec,
+} from '../raceRules';
+import { matrixKey } from './matrix';
+import {
+  evaluateHybrid,
+  hybridPointsOf,
+  type IHybridOrigin,
+  type IHybridProfile,
+  type IHybridRace,
+  type IHybridResult,
+} from './rules';
+
+export interface IHybridBook {
+  races: Map<string, IHybridRace>;
+  rows: IHybridRow[];
+}
+
+const MODES = ['walk', 'fly', 'swim', 'climb', 'burrow'] as const;
+
+const dominantOf = (origins: IHybridOrigin[]) =>
+  origins.find((o) => o.dominant);
+
+const subraceOf = (origin: IHybridOrigin) =>
+  origin.race.subraces.find((s) => s.slug === origin.subrace);
+
+/** A profile field of an origin: the sub-race's, or else the race's. */
+export const originField = (
+  origin: IHybridOrigin,
+  field: Exclude<keyof IHybridProfile, 'creationGrants'>
+): string | undefined =>
+  subraceOf(origin)?.[field]?.trim() || origin.race[field]?.trim() || undefined;
+
+/**
+ * The walking speed of the dominant anatomy. A sub-race number that equals the
+ * one of its own speed trait comes from that trait, so the race's is used.
+ */
+function biologicalSpeed(
+  origin: IHybridOrigin,
+  rows: IHybridRow[]
+): Pick<ISpeedSpec, 'walk' | 'note'> {
+  const exclusive = new Set(
+    rows
+      .filter(
+        (r) => r.race === origin.race.slug && r.subrace === origin.subrace
+      )
+      .flatMap((r) => [r.speed, ...Object.values(r.optionSpeed ?? {})])
+      .map((speed) => speed?.walk)
+      .filter((walk): walk is number => walk !== undefined)
+  );
+  const sub = parseSpeed(subraceOf(origin)?.speed);
+  const own = sub.walk !== undefined && !exclusive.has(sub.walk);
+  const source = own ? sub : parseSpeed(origin.race.speed);
+  const note = parseSpeed(effectiveSpeedText(origin.race, origin.subrace)).note;
+  return {
+    ...(source.walk !== undefined ? { walk: source.walk } : {}),
+    ...(note ? { note } : {}),
+  };
+}
+
+/** Staff values win mode by mode; 0 removes the mode. */
+export function mergeStaffSpeed(
+  computed: ISpeedSpec,
+  staff?: ISpeedSpec | null
+): ISpeedSpec {
+  const out: ISpeedSpec = { ...computed, ...(staff ?? {}) };
+  for (const mode of MODES) if (!out[mode]) delete out[mode];
+  return out;
+}
+
+/**
+ * The greatest value of each mode, never summed: walking counts the dominant
+ * anatomy and the held speed traits; the other modes only the traits. An inert
+ * trait, or one waiting for the staff because of anatomy, gives no number.
+ */
+export function hybridSpeed(
+  result: IHybridResult,
+  rows: IHybridRow[],
+  staffSpeed?: ISpeedSpec | null
+): ISpeedSpec {
+  const dominant = dominantOf(result.origins);
+  const out: ISpeedSpec = dominant ? biologicalSpeed(dominant, rows) : {};
+  const take = (speed: IHybridSpeed | undefined) => {
+    for (const mode of MODES) {
+      const value = speed?.[mode];
+      if (value !== undefined) out[mode] = Math.max(out[mode] ?? 0, value);
+    }
+  };
+  for (const held of result.traits) {
+    if (!held.effective || held.pendingAnatomy) continue;
+    take(held.row?.speed);
+    take(held.row?.optionSpeed?.[held.option ?? '']);
+  }
+  return mergeStaffSpeed(out, staffSpeed);
+}
+
+const MODE_TEXT: Record<(typeof MODES)[number], string> = {
+  walk: 'em terra',
+  fly: 'em voo',
+  swim: 'de natação',
+  climb: 'de escalada',
+  burrow: 'de escavação',
+};
+
+/** The speed as the sentence `parseSpeed` and the lineage plate read. */
+export function speedSentence(speed: ISpeedSpec): string | undefined {
+  const modes = MODES.filter((mode) => speed[mode] !== undefined);
+  if (modes.length === 0) return speed.note;
+  const onlyWalk = modes.length === 1 && modes[0] === 'walk';
+  const pieces = modes.map((mode) => {
+    const meters = `${String(speed[mode]).replace('.', ',')} metros`;
+    return onlyWalk ? meters : `${meters} ${MODE_TEXT[mode]}`;
+  });
+  return [`Seu deslocamento base é de ${pieces.join(' e ')}.`, speed.note]
+    .filter(Boolean)
+    .join(' ');
+}
+
+/** Size, maturity and longevity follow the dominant origin; display only. */
+export function hybridBiology(result: IHybridResult) {
+  const dominant = dominantOf(result.origins);
+  if (!dominant) return {};
+  return {
+    size: originField(dominant, 'size'),
+    maturity: originField(dominant, 'maturity'),
+    longevity: originField(dominant, 'longevity'),
+  };
+}
+
+/** The union of both origins; an origin that says nothing speaks Comum. */
+export function hybridLanguages(result: IHybridResult): string[] {
+  const union = result.origins.flatMap((origin) => {
+    const sub = profileLanguages(subraceOf(origin));
+    const own = sub.length > 0 ? sub : profileLanguages(origin.race);
+    return own.length > 0 ? own : ['Comum'];
+  });
+  return union.length > 0 ? [...new Set(union)] : ['Comum'];
+}
+
+/**
+ * The mixed race's own block plus the `grants` of every trait that works. A
+ * repeated skill is left repeated: the managed rules count it once.
+ */
+export function hybridGrants(
+  mixedRace: Pick<IHybridRace, 'creationGrants'>,
+  result: IHybridResult
+): IGrantEntry[] {
+  const seen = new Set<string>();
+  return [
+    ...parseCreationGrants(mixedRace.creationGrants),
+    ...result.traits.flatMap((held) => {
+      const key = matrixKey(held.ref);
+      if (!held.effective || seen.has(key)) return [];
+      seen.add(key);
+      return parseCreationGrants(held.row?.grants).map((entry) => ({
+        ...entry,
+        label: entry.label ?? held.ref.name,
+      }));
+    }),
+  ];
+}
+
+/**
+ * Every creation grant of a race and choice: the single entry point for both
+ * kinds of race. Pure races, and the mixed one while dormant, read as before.
+ */
+export function racialGrantsFor(
+  race: (IRaceRulesInput & Pick<IHybridRace, 'choiceRules'>) | undefined,
+  choice: ICitizenRaceChoice | undefined,
+  book: IHybridBook
+): IGrantEntry[] {
+  if (!race) return [];
+  const points = hybridPointsOf(race);
+  if (!isMixed(race) || points === null) {
+    return racialGrants(race, effectiveSubrace(race, choice?.subrace));
+  }
+  return hybridGrants(race, evaluateHybrid({ choice, ...book, points }));
+}

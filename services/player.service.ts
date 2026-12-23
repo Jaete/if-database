@@ -84,7 +84,7 @@ export async function createPlayer(incoming: IPlayer, actor?: IAuditActor) {
   // `createBlankSheet`.
   const data = stripProgression(incoming) as IPlayer;
   const body = data as unknown as Record<string, unknown>;
-  await prepareSheetLinksCreate(body);
+  await prepareSheetLinksCreate(body, { isStaff: actor?.isStaff });
   await prepareEquipmentWrite(null, body, { creating: true });
   prepareCombatWrite(null, body);
   const result = await service.create(data);

@@ -1,6 +1,7 @@
 import type {
   ICitizenAbility,
   ICitizenRaceChoice,
+  ICitizenRaceTraitRef,
   ICitizenTalent,
   IPlayerLineage,
   ITalentMilestone,
@@ -9,6 +10,7 @@ import type {
 } from '../db/citizens/citizen.d';
 import type ICharacterClass from '../db/classes/class.d';
 import type ITalentDoc from '../db/talents/talent.d';
+import { isDeepStrictEqual } from 'node:util';
 import { Types } from 'mongoose';
 import CharacterClassModel from '../db/classes/classes';
 import TalentModel from '../db/talents/talents';
@@ -25,7 +27,22 @@ import {
   sanitizeRaceChoice,
   type IAbilityContext,
 } from './raceLineage';
-import { raceLabelOf, resolveRaceTraits } from './raceTraits.service';
+import {
+  hybridResolvedTraits,
+  isMixedRace,
+  raceLabelOf,
+  resolveRaceTraits,
+} from './raceTraits.service';
+import { loadHybrid } from './hybridSheet.service';
+import {
+  findTrait,
+  hybridPointsOf,
+  splitStaffPurchases,
+} from '../lib/hybrid/rules';
+import { matrixKey } from '../lib/hybrid/matrix';
+import { hybridRuleKey, MIXED_PAUSED_MESSAGE } from '../lib/hybrid/client';
+import PlayerModel from '../db/players/players';
+import type { ICreationState } from '../db/players/player.d';
 import {
   GENERAL_TALENT_FIELDS,
   classTalentOptions,
@@ -119,8 +136,16 @@ async function loadRaceBookFor(
     isRecord(choice) && Array.isArray(choice.parents)
       ? choice.parents.filter((s): s is string => typeof s === 'string')
       : [];
+  // Races the staff granted a trait from are loaded too (mixed race only).
+  const granted =
+    isRecord(choice) && Array.isArray(choice.staffTraits)
+      ? choice.staffTraits.flatMap((ref) =>
+          isRecord(ref) && typeof ref.race === 'string' ? [ref.race] : []
+        )
+      : [];
+  const slugs = [...new Set([...parents, ...granted])];
   const others =
-    parents.length > 0 ? await getRaceCatalog({ slug: { $in: parents } }) : [];
+    slugs.length > 0 ? await getRaceCatalog({ slug: { $in: slugs } }) : [];
   return {
     byId: new Map([[race.id, race]]),
     bySlug: new Map([race, ...others].map((r) => [r.slug, r])),
@@ -161,6 +186,7 @@ function abilityContextOf(
  * Sem `raceId` (ou com raça que sumiu do códice), a ficha segue como texto.
  */
 export async function resolveRaceLink(player: {
+  _id?: unknown;
   raceId?: unknown;
   raceChoice?: unknown;
   level?: unknown;
@@ -182,14 +208,36 @@ export async function resolveRaceLink(player: {
   const choice = isRecord(player.raceChoice)
     ? (player.raceChoice as ICitizenRaceChoice)
     : {};
-  const traits = resolveRaceTraits(race, choice, book.bySlug);
-  const lineage = buildLineage(race, choice, book.bySlug, traits);
+  const hybrid = await loadHybrid(race, choice, book.bySlug);
+  const traits = hybrid
+    ? hybridResolvedTraits(hybrid.result, book.bySlug)
+    : resolveRaceTraits(race, choice, book.bySlug);
+  const lineage = buildLineage(
+    race,
+    choice,
+    book.bySlug,
+    traits,
+    hybrid && {
+      result: hybrid.result,
+      rows: hybrid.book.rows,
+      staffSpeed: await staffSpeedOf(player._id),
+    }
+  );
   const context = abilityContextOf(player, lineage);
   return {
     abilities: traits.map((trait) => raceAbility(trait, context)),
     lineage,
     book,
   };
+}
+
+/** `creation` is left out of the public read, so it is fetched on its own. */
+async function staffSpeedOf(id: unknown) {
+  if (!OBJECT_ID.test(String(id ?? ''))) return undefined;
+  const sheet = await PlayerModel.findById(String(id))
+    .select('creation.staffSpeed')
+    .lean<{ creation?: Pick<ICreationState, 'staffSpeed'> } | null>();
+  return sheet?.creation?.staffSpeed;
 }
 
 // ── Talentos ─────────────────────────────────────────────
@@ -260,6 +308,23 @@ async function raceGrantRefs(
   const choice = isRecord(source.raceChoice)
     ? (source.raceChoice as ICitizenRaceChoice)
     : {};
+  const hybrid = await loadHybrid(race, choice, book.bySlug);
+  if (hybrid) {
+    // The ref points to where the trait comes from, not to the mixed race.
+    return hybrid.result.traits.flatMap((held) => {
+      if (!held.effective) return [];
+      const name = slugOf(held.trait.name ?? '');
+      const { race: from, subrace } = held.ref;
+      const origin = hybrid.result.origins.find((o) => o.race.slug === from);
+      const sub = subrace?.startsWith('evolucao:')
+        ? undefined
+        : (subrace ?? origin?.subrace);
+      return [
+        `race:${from}:${name}`,
+        ...(sub ? [`race:${from}/${sub}:${name}`] : []),
+      ];
+    });
+  }
   return resolveRaceTraits(race, choice, book.bySlug).flatMap((trait) => {
     const name = slugOf(trait.name ?? '');
     return [
@@ -726,6 +791,45 @@ export interface IStoredSheetLinks {
 }
 
 /**
+ * The point-based heritage only: a purchase the staff adds that breaks the
+ * rules moves to `staffTraits`, where no rule applies and nothing recalculates
+ * it away. Returns the input to sanitize again, or `null` when nothing moves.
+ * Purchases already stored are left alone: they may be leftovers of an origin
+ * that has just changed, not a grant.
+ */
+async function moveStaffExtras(
+  race: IRaceCatalogEntry,
+  raw: unknown,
+  sanitized: ICitizenRaceChoice,
+  stored: ICitizenRaceChoice | undefined,
+  bySlug: Map<string, IRaceCatalogEntry>
+): Promise<Record<string, unknown> | null> {
+  if (!isRecord(raw) || !Array.isArray(raw.hybridTraits)) return null;
+  const hybrid = await loadHybrid(race, sanitized, bySlug);
+  if (!hybrid) return null;
+  const before = new Set((stored?.hybridTraits ?? []).map(matrixKey));
+  const sent = (raw.hybridTraits as ICitizenRaceTraitRef[]).filter(
+    (ref) => isRecord(ref) && findTrait(bySlug, ref)
+  );
+  const added = sent.filter((ref) => !before.has(matrixKey(ref)));
+  const { outside, redundant } = splitStaffPurchases(
+    {
+      choice: { ...sanitized, hybridTraits: sent },
+      ...hybrid.book,
+      points: hybrid.result.points,
+    },
+    added
+  );
+  if (outside.length === 0 && redundant.length === 0) return null;
+  const gone = new Set([...outside, ...redundant].map(matrixKey));
+  return {
+    ...raw,
+    hybridTraits: sent.filter((ref) => !gone.has(matrixKey(ref))),
+    staffTraits: [...(sanitized.staffTraits ?? []), ...outside],
+  };
+}
+
+/**
  * Confere e normaliza raça e talentos antes de gravar. Altera `update`.
  *
  *   - O texto livre `race` é regravado a partir de `raceId` + `raceChoice`,
@@ -771,15 +875,54 @@ export async function prepareSheetLinksWrite(
           : sameRace
             ? stored?.raceChoice
             : undefined;
+      const kept =
+        sameRace && isRecord(stored?.raceChoice)
+          ? (stored.raceChoice as ICitizenRaceChoice)
+          : undefined;
+      const mixed = isMixedRace(race);
+      // While the mixed rules are being remade only the staff picks Mestiço.
+      // A sheet that already has it keeps it.
+      if (
+        mixed &&
+        !sameRace &&
+        hybridPointsOf(race) === null &&
+        !options.isStaff
+      ) {
+        throw new PlayerSheetError(MIXED_PAUSED_MESSAGE);
+      }
+      // A mixed choice sent back as stored is written as it is, so saving the
+      // rest of the sheet never trims or refuses it.
+      const unchanged = mixed && !!kept && isDeepStrictEqual(rawChoice, kept);
       // A evolução é da staff: o dono da ficha só mantém a que já está gravada
       // (e só na mesma raça — trocar de raça a limpa).
-      const choice = sanitizeRaceChoice(race, rawChoice, book.bySlug, {
-        stored:
-          sameRace && isRecord(stored?.raceChoice)
-            ? (stored.raceChoice as ICitizenRaceChoice)
-            : undefined,
-        canSetEvolution: options.isStaff === true,
-      });
+      const sanitize = (raw: unknown) =>
+        sanitizeRaceChoice(race, raw, book.bySlug, {
+          stored: kept,
+          canSetEvolution: options.isStaff === true,
+          canSetStaffTraits: options.isStaff === true,
+        });
+      let choice = unchanged ? kept : sanitize(rawChoice);
+      // What the staff buys outside the rules becomes a staff grant.
+      if (options.isStaff && !unchanged) {
+        const moved = await moveStaffExtras(
+          race,
+          rawChoice,
+          choice,
+          kept,
+          book.bySlug
+        );
+        if (moved) choice = sanitize(moved);
+      }
+      // The player's purchases must follow the rules; the staff is free.
+      if (
+        !options.isStaff &&
+        !unchanged &&
+        (!kept || hybridRuleKey(kept) !== hybridRuleKey(choice))
+      ) {
+        const hybrid = await loadHybrid(race, choice, book.bySlug);
+        const blocked = hybrid?.result.issues.find((i) => i.level === 'block');
+        if (blocked) throw new PlayerSheetError(blocked.message);
+      }
       // Evolução exclusiva vale como a raça única, inclusive para a staff.
       const evoConflict = await exclusiveEvolutionConflict(
         id,
@@ -1063,7 +1206,8 @@ export async function guardUniqueAfterWrite(
  * o texto é o que a ficha mostra.
  */
 export async function prepareSheetLinksCreate(
-  data: Record<string, unknown>
+  data: Record<string, unknown>,
+  options: { isStaff?: boolean } = {}
 ): Promise<void> {
   if (
     'raceId' in data ||
@@ -1073,6 +1217,6 @@ export async function prepareSheetLinksCreate(
     'archetypeOrTalent' in data ||
     'classId' in data
   ) {
-    await prepareSheetLinksWrite(null, data);
+    await prepareSheetLinksWrite(null, data, options);
   }
 }

@@ -28,6 +28,11 @@ export interface IBonusSpec {
    * fixo + à escolha). Sem isto, vale a regra antiga das raças legadas.
    */
   managed?: boolean;
+  /**
+   * Attributes each free bonus may go to, aligned with `free`; `null` = any.
+   * Absent on pure and legacy races.
+   */
+  allowed?: (AttributeKey[] | null)[];
 }
 
 const fold = (text: string) =>
@@ -191,6 +196,45 @@ export interface IRaceRulesInput extends IProfile {
 export const isMixed = (race: Pick<IRaceRulesInput, 'choiceRules'>) =>
   (race.choiceRules?.length ?? 0) > 0;
 
+/** The two origins of a point-based mixed race, already resolved. */
+export interface IBloodOrigins {
+  origins: { race: IRaceRulesInput; subrace?: string; dominant: boolean }[];
+}
+
+/**
+ * What a mixed race's bonus is read from: the dominant race (legacy rules) or
+ * both origins (point-based heritage).
+ */
+export type TBlood = IRaceRulesInput | IBloodOrigins;
+
+/**
+ * One point per origin, taken from its fixed attributes (none: any attribute;
+ * one: that one; more: a pick between them), plus one free point. The dominant
+ * origin comes first. An origin still missing its sub-race gives nothing.
+ */
+export function hybridBonus({ origins }: IBloodOrigins): IBonusSpec {
+  const fixed: IBonusSpec['fixed'] = {};
+  const free: number[] = [];
+  const allowed: (AttributeKey[] | null)[] = [];
+  const pick = (keys: AttributeKey[] | null) => {
+    free.push(1);
+    allowed.push(keys);
+  };
+  const ordered = [...origins].sort(
+    (a, b) => Number(b.dominant) - Number(a.dominant)
+  );
+  for (const { race, subrace } of ordered) {
+    const sub = race.subraces.find((s) => s.slug === subrace);
+    if (!sub && race.subraces.length > 0) continue;
+    const spec = addBonus(bonusOf(race), bonusOf(sub));
+    const keys = KEYS.filter((key) => spec.fixed[key]);
+    if (keys.length === 1) fixed[keys[0]] = (fixed[keys[0]] ?? 0) + 1;
+    else pick(keys.length === 0 ? null : keys);
+  }
+  pick(null);
+  return { fixed, free, allowed, managed: true };
+}
+
 /**
  * O bônus final de atributo da raça escolhida. Raça e sub-raça SOMAM (Elfos +2
  * DES, Elfos comuns +1 SAB; Yokais: dois +1 à escolha mais o fixo da
@@ -203,10 +247,11 @@ export const isMixed = (race: Pick<IRaceRulesInput, 'choiceRules'>) =>
 export function raceBonus(
   race: IRaceRulesInput | undefined,
   subraceSlug?: string,
-  dominant?: IRaceRulesInput
+  dominant?: TBlood
 ): IBonusSpec {
   if (!race) return emptySpec();
   if (isMixed(race)) {
+    if (dominant && 'origins' in dominant) return hybridBonus(dominant);
     return dominant
       ? { ...bonusOf(dominant), ...(dominant.managed ? { managed: true } : {}) }
       : emptySpec();
@@ -237,13 +282,21 @@ export function describeBonus(spec: IBonusSpec): string[] {
       out.push(`Seu valor de ${NAME_OF[key]} aumenta em +${spec.fixed[key]}.`);
     }
   }
-  if (spec.free.length > 0) {
-    const n = spec.free.length;
+  const open = spec.free.filter((_, i) => !spec.allowed?.[i]);
+  if (open.length > 0) {
+    const n = open.length;
     const word = ['', 'Um', 'Dois', 'Três', 'Quatro'][n] ?? String(n);
-    out.push(
-      `${word} de seus valores de habilidade aumentam em ${spec.free[0]}.`
-    );
+    out.push(`${word} de seus valores de habilidade aumentam em ${open[0]}.`);
   }
+  // Worded so that no text reader takes the listed attributes as fixed.
+  spec.free.forEach((amount, i) => {
+    const keys = spec.allowed?.[i];
+    if (keys) {
+      out.push(
+        `Mais ${amount} ponto à escolha entre ${keys.map((k) => NAME_OF[k]).join(' e ')}.`
+      );
+    }
+  });
   return out;
 }
 
@@ -403,6 +456,13 @@ export function racialTotalIfPicked(
   return total;
 }
 
+/** Whether the origin of the free bonus `index` lets it go to `key`. */
+export const racialPickAllowed = (
+  spec: IBonusSpec,
+  index: number,
+  key: AttributeKey
+): boolean => spec.allowed?.[index]?.includes(key) ?? true;
+
 /**
  * Se o bônus à escolha `index` não pode ir para `key` na regra da raça: teto
  * +2 nas gerenciadas; atributo já usado por outro "à escolha" nas legadas.
@@ -413,6 +473,7 @@ export function racialPickBlocked(
   index: number,
   key: AttributeKey
 ): boolean {
+  if (!racialPickAllowed(spec, index, key)) return true;
   if (spec.managed) {
     return racialTotalIfPicked(spec, picks, index, key) > RACIAL_ATTRIBUTE_CAP;
   }
@@ -443,6 +504,17 @@ export function checkRacialPicks(
   }
   if (picks.length > spec.free.length) {
     return { ok: false, complete: false, message: 'Bônus demais.' };
+  }
+  const barred = picks.findIndex(
+    (key, i) => !racialPickAllowed(spec, i, key as AttributeKey)
+  );
+  if (barred >= 0) {
+    const names = spec.allowed?.[barred]?.map((k) => NAME_OF[k]).join(' ou ');
+    return {
+      ok: false,
+      complete: false,
+      message: `Este ponto de ascendência só vai em ${names}.`,
+    };
   }
   if (!spec.managed) {
     // Raças legadas: os "à escolha" vão em atributos distintos; o fixo pode
@@ -480,7 +552,9 @@ export function resolveBonus(
   for (const key of KEYS) out[key] = spec.fixed[key] ?? 0;
   spec.free.forEach((amount, i) => {
     const key = picks[i] as AttributeKey | undefined;
-    if (key && KEYS.includes(key)) out[key] += amount;
+    if (key && KEYS.includes(key) && racialPickAllowed(spec, i, key)) {
+      out[key] += amount;
+    }
   });
   return out;
 }

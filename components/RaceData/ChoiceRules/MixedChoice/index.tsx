@@ -49,7 +49,7 @@ const MixedChoice = ({ kind, race, choice, description, count }: IProps) => {
   const update = (next: ICitizenRaceChoice) =>
     choice.onChange({
       slug: race.slug,
-      choice: sanitizeRaceChoice(race, next, bySlug),
+      choice: sanitizeRaceChoice(race, next, bySlug, { stored: draft }),
     });
   const parents = draft.parents ?? [];
 

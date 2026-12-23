@@ -6,6 +6,7 @@ import type {
   IRaceTrait,
   ISubrace,
 } from '../db/races/race.d';
+import type { IHybridResult } from '../lib/hybrid/rules';
 import type {
   ICitizenRaceChoice,
   ICitizenRaceTraitRef,
@@ -76,6 +77,8 @@ export interface IResolvedRaceTrait extends IRaceTrait {
   via?: IRaceChoiceRule['kind'];
   /** A opção escolhida, nas habilidades com `options[]`. */
   chosen?: IRaceTrait;
+  /** Granted by the staff, outside the rules (point-based heritage only). */
+  staffGranted?: boolean;
 }
 
 /**
@@ -458,4 +461,40 @@ export function resolveRaceTraits(
   }
 
   return withChosenOptions(resolved, choice);
+}
+
+/**
+ * The traits of a point-based mixed character, in the shape the sheet lists.
+ * The origin of each one is the race and sub-race it comes from.
+ */
+export function hybridResolvedTraits(
+  result: IHybridResult,
+  racesBySlug: Map<string, RaceLike>
+): IResolvedRaceTrait[] {
+  return result.traits.map((held) => {
+    const race = racesBySlug.get(held.ref.race);
+    const evo = held.ref.subrace?.startsWith('evolucao:')
+      ? race?.evolutions?.find((e) => `evolucao:${e.slug}` === held.ref.subrace)
+      : undefined;
+    const sub = race?.subraces.find((s) => s.slug === held.ref.subrace);
+    const place = evo ?? sub;
+    const raceName = race?.name ?? held.ref.race;
+    const chosen = held.trait.options?.find((o) => o.name === held.option);
+    return {
+      ...held.trait,
+      ref: held.ref,
+      aliases: [held.ref],
+      origin: place ? `${raceName} · ${place.name}` : raceName,
+      alsoOrigins: [],
+      kind: evo ? 'evo' : sub ? 'sub' : 'common',
+      ...(place ? { subraceName: place.name } : {}),
+      ...(held.via === 'staff'
+        ? { staffGranted: true }
+        : {
+            via:
+              held.via === 'strongBlood' ? 'dominantBlood' : 'hybridHeritage',
+          }),
+      ...(chosen ? { chosen } : {}),
+    };
+  });
 }

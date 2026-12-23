@@ -1,6 +1,9 @@
 'use client';
 
+import { useId } from 'react';
 import type { IRaceChoice } from '@/lib/catalogChoice';
+import { MIXED_PAUSED_MESSAGE } from '@/lib/hybrid/client';
+import { hybridPointsOf } from '@/lib/hybrid/rules';
 import { subraceRule } from '@/lib/raceRules';
 import { isMixedRace } from '@/services/raceTraits.service';
 import { sanitizeRaceChoice } from '@/services/raceLineage';
@@ -24,12 +27,20 @@ interface IProps {
  */
 const ChoiceStrip = ({ race, choice, focusedSub, onFocusSub }: IProps) => {
   const handles = useCssHandles(ChoiceStripHandles);
+  const pausedId = useId();
   const entry = choice.catalog.find((r) => r.slug === race.slug);
   const bySlug = new Map(choice.catalog.map((r) => [r.slug, r]));
   const mixed = isMixedRace(race);
   const required = subraceRule(race).mode === 'required';
   const taken = entry?.takenBy;
   const isCurrent = choice.current?.slug === race.slug;
+  // While the mixed rules are being remade only the staff picks Mestiço.
+  const paused =
+    mixed &&
+    !isCurrent &&
+    !choice.staff &&
+    !!entry &&
+    hybridPointsOf(entry) === null;
   const draft = choice.draft;
   const using = draft?.slug === race.slug;
   const warnSub = race.subraces.find(
@@ -71,7 +82,8 @@ const ChoiceStrip = ({ race, choice, focusedSub, onFocusSub }: IProps) => {
                       ? parents.filter((s) => s !== race.slug)
                       : [...parents, race.slug],
                   },
-                  bySlug
+                  bySlug,
+                  { stored: draft.choice }
                 ),
               })
             }
@@ -172,7 +184,10 @@ const ChoiceStrip = ({ race, choice, focusedSub, onFocusSub }: IProps) => {
           <button
             type="button"
             className={handles.raceStripBtn}
-            disabled={using && (mixed || race.subraces.length === 0)}
+            disabled={
+              paused || (using && (mixed || race.subraces.length === 0))
+            }
+            aria-describedby={paused ? pausedId : undefined}
             onClick={pickWhole}
           >
             {using
@@ -182,6 +197,11 @@ const ChoiceStrip = ({ race, choice, focusedSub, onFocusSub }: IProps) => {
                 : `Usar ${race.name}`}
           </button>
         </div>
+      )}
+      {!taken && paused && (
+        <p id={pausedId} className={handles.raceStripWarn} role="note">
+          {MIXED_PAUSED_MESSAGE}
+        </p>
       )}
     </div>
   );
