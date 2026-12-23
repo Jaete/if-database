@@ -2131,6 +2131,12 @@ $radiance: with-alpha($color-accent-line, 0.28);
     padding: $spacing-3;
     gap: $spacing-3;
   }
+  // The BBCode tag would cover the title: the actions take their own row.
+  .luViewTop:has([class*='copyFicha']) .luViewTopRight {
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
   .luViewEmblem {
     width: 2.25rem;
     height: 2.25rem;

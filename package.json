@@ -59,6 +59,8 @@
     "test:pendingpicks": "npx tsx __tests__/pendingPicks.test.ts",
     "test:creation": "npx tsx __tests__/creation.test.ts",
     "test:races": "npx tsx __tests__/raceChoice.test.ts",
+    "test:origin": "npx tsx __tests__/crossEvolution.test.ts",
+    "test:origin:db": "ALLOW_DB_TESTS=1 npx tsx __tests__/crossEvolution.db.test.ts",
     "test:race-doc": "npx tsx __tests__/raceDoc.test.ts",
     "test:race-doc-service": "npx tsx __tests__/raceDoc.service.test.ts && npx tsx __tests__/safeFetch.test.ts",
     "test:race-doc:db": "ALLOW_DB_TESTS=1 npx tsx __tests__/raceDoc.db.test.ts && ALLOW_DB_TESTS=1 npx tsx __tests__/raceDocRoute.db.test.ts",

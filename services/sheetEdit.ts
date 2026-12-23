@@ -10,32 +10,14 @@ import {
   writeStaffPicks,
 } from './pendingPicks.service';
 import { planStaffSpeed } from './sheetSpeed.service';
+import { planStaffOrigin } from './crossEvolution.service';
+import { normalizeStats } from '../lib/staffStats';
 import { attributeKeyOf, modifierOf, spellSaveDC } from '../lib/stats';
 
 /**
  * Normalizações da edição da ficha pela staff, compartilhadas pela edição livre
  * (PUT do embed) e pela aprovação com ajustes.
  */
-
-// `total` e `modifier` de cada atributo são derivados de base + bônus. Recalcular
-// aqui em vez de aceitar o que o cliente mandou evita que a ficha guarde um
-// modificador que não corresponde aos valores exibidos ao lado dele.
-export function normalizeStats(data: Record<string, unknown>) {
-  const stats = data.playerStats;
-  if (!stats || typeof stats !== 'object') return;
-
-  for (const detail of Object.values(stats as Record<string, unknown>)) {
-    if (!detail || typeof detail !== 'object') continue;
-    const attr = detail as Record<string, unknown>;
-    const base = Number(attr.base);
-    if (!Number.isFinite(base)) continue;
-
-    const total =
-      base + (Number(attr.raceBonus) || 0) + (Number(attr.classBonus) || 0);
-    attr.total = total;
-    attr.modifier = modifierOf(total);
-  }
-}
 
 /**
  * O CD de resistência é 8 + modificador do atributo de conjuração + bônus de
@@ -127,12 +109,14 @@ export async function staffEditSheet(
   };
   // `staffSpeed` lives in `creation`, so it is not a writable field either.
   const hasSpeed = 'staffSpeed' in fields;
-  normalizeStats(data);
+  // `originCity` and `crossEvolution` are not writable fields either.
+  const hasOrigin = 'originCity' in fields || 'crossEvolution' in fields;
   normalizeSkills(data);
   if (
     Object.keys(data).length === 0 &&
     Object.keys(picksIn).length === 0 &&
-    !hasSpeed
+    !hasSpeed &&
+    !hasOrigin
   ) {
     throw new SheetEditError('Nada para salvar', 400);
   }
@@ -159,6 +143,7 @@ export async function staffEditSheet(
     }
   }
 
+  normalizeStats(data, current as unknown as Record<string, unknown>);
   normalizeSpellDC(data, current as unknown as Record<string, unknown>);
 
   // Confere as escolhas pendentes ANTES de qualquer escrita: uma inválida
@@ -182,12 +167,15 @@ export async function staffEditSheet(
     if (hasSpeed && before) {
       speed = await planStaffSpeed(before, data, fields.staffSpeed);
     }
+    const origin =
+      hasOrigin && before ? await planStaffOrigin(before, fields) : null;
+    const set = { ...speed?.set, ...origin?.set };
+    const unset = { ...speed?.unset, ...origin?.unset };
     updated =
-      Object.keys(data).length > 0 || speed
-        ? await updatePlayerById(id, data, {
-            isStaff: true,
-            ...(speed ? { set: speed.set, unset: speed.unset } : {}),
-          })
+      Object.keys(data).length > 0 ||
+      Object.keys(set).length > 0 ||
+      Object.keys(unset).length > 0
+        ? await updatePlayerById(id, data, { isStaff: true, set, unset })
         : current;
     if (picks) {
       await writeStaffPicks(id, picks);

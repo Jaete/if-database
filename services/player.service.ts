@@ -15,6 +15,10 @@ import { derivePendingFeaturePicks } from '../lib/pendingPicks';
 import type { IAuditActor } from '../db/sheetAudit/sheetAudit.d';
 import { rawSheet, recordAudit } from './sheetAudit';
 import { createEntityService } from './createEntityService';
+import { findCrossEvolution } from './crossEvolution.service';
+import { hideRefusal } from '../lib/crossEvolution';
+import { originBySlug } from '../lib/originCities';
+import { normalizeStats } from '../lib/staffStats';
 import { resolveSpellRefs } from './spellLink.service';
 import { goneItemIds, prepareEquipmentWrite } from './sheetEquipment';
 import { COMBAT_STORED_FIELDS, prepareCombatWrite } from './sheetCombat';
@@ -67,6 +71,9 @@ const PROGRESSION_FIELDS = [
   'status',
   'creation',
   'review',
+  // Origem e evolução: rolagem, resposta à oferta e edição da staff.
+  'originCity',
+  'crossEvolution',
 ] as const;
 
 function stripProgression<T extends object>(data: T): T {
@@ -120,7 +127,7 @@ export async function getPlayerById(id: string) {
   const player = await PlayerModel.findById(id)
     .select(PLAYER_PUBLIC_FIELDS.join(' '))
     .lean<IPublicPlayer>();
-  return resolveLinks(player);
+  return hideRefusal(await resolveLinks(player));
 }
 
 /**
@@ -274,7 +281,15 @@ async function resolveLinks<T extends IPublicPlayer | null>(
   // leitura resolve o que ela significa.
   const raceLink = await resolveRaceLink(player);
   const talentLink = await resolveTalents(player, klass, raceLink.book);
-  const fromCodex = [...fromClass, ...raceLink.abilities];
+  // The cross-race evolution does not depend on the race link.
+  const evolution = await findCrossEvolution(player.crossEvolution?.slug);
+  const fromEvolution = (evolution?.traits ?? []).map((trait) => ({
+    ...trait,
+    source: 'evolution' as const,
+    origin: evolution?.name,
+  }));
+  const originName = originBySlug(player.originCity?.slug)?.name;
+  const fromCodex = [...fromClass, ...raceLink.abilities, ...fromEvolution];
 
   // Com classe ligada, os círculos e os limites vêm da tabela dela; sem ela, a
   // ficha continua sendo o que alguém digitou. Nos dois casos as magias ligadas
@@ -316,6 +331,20 @@ async function resolveLinks<T extends IPublicPlayer | null>(
     ...(pendingFeaturePicks.length > 0 ? { pendingFeaturePicks } : {}),
     ...(acRules.length > 0 ? { acRules } : {}),
     ...(itemsGone.length > 0 ? { itemsGone } : {}),
+    ...(player.originCity
+      ? { originCity: { ...player.originCity, name: originName } }
+      : {}),
+    ...(evolution
+      ? {
+          evolution: {
+            slug: evolution.slug,
+            name: evolution.name,
+            plural: evolution.plural,
+            image: evolution.image,
+            unarmedDice: evolution.unarmedDice,
+          },
+        }
+      : {}),
     ...(spellcasting
       ? { playerSpellcasting: await resolveSpellRefs(spellcasting) }
       : {}),
@@ -390,7 +419,12 @@ export async function updatePlayer(
     .select('_id')
     .lean<{ _id: unknown }>();
   const before = found ? await rawSheet(found._id) : null;
-  const result = await updatePlayerWrite(slug, incoming, actor?.isStaff);
+  const result = await updatePlayerWrite(
+    slug,
+    incoming,
+    actor?.isStaff,
+    before
+  );
   if (found && result.success) {
     await recordAudit(
       found._id,
@@ -406,9 +440,14 @@ export async function updatePlayer(
 async function updatePlayerWrite(
   slug: string,
   incoming: Partial<IPlayer>,
-  isStaff = false
+  isStaff = false,
+  stored: Record<string, unknown> | null = null
 ) {
   const updateData = stripProgression(incoming);
+  // The app editor is a staff edit too: what it changes lifts the creation cut.
+  if (isStaff) {
+    normalizeStats(updateData as unknown as Record<string, unknown>, stored);
+  }
   // O editor do app lê a ficha crua e não vê as características da classe, mas
   // a limpeza vale pelos dois caminhos de escrita: uma entrada de classe que
   // chegasse aqui seria gravada como cópia manual.
@@ -606,7 +645,7 @@ export async function updatePlayerById(
   if (player && (updateData.classId || updateData.raceId)) {
     await guardUniqueAfterWrite(id, prevLinks, updateData, options.revert);
   }
-  return resolveLinks(player);
+  return hideRefusal(await resolveLinks(player));
 }
 
 /** Exclusão: a ficha inteira fica guardada na auditoria antes de sumir. */

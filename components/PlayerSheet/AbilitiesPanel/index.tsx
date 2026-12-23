@@ -25,10 +25,10 @@ interface IAbility {
   description?: string;
   /**
    * `'class'` marca o que a classe ligada concede, `'archetype'` o que vem do
-   * arquétipo escolhido. Vem resolvido da leitura da ficha, não do documento:
+   * arquétipo escolhido e `'evolution'` o da evolução racial. Vem resolvido da leitura da ficha, não do documento:
    * aqui é só o que torna a entrada não-editável.
    */
-  source?: 'class' | 'archetype' | 'race';
+  source?: 'class' | 'archetype' | 'race' | 'evolution';
   /** Nível da classe em que foi concedida. Só nas de `source`. */
   level?: number;
   /** Só na racial: de onde veio, a regra do Mestiço e o rótulo da etiqueta. */
@@ -105,11 +105,15 @@ const AbilitiesPanel = () => {
   // O que vem do arquétipo sai das listas comuns: tem grupo próprio, onde é
   // escolhido e removido. Deixá-lo aqui o mostraria duas vezes. O mesmo vale
   // para a raça, que tem o grupo dela no topo (ver `raceEntries`).
-  const entries: IEntry[] = SOURCES.flatMap(({ path, group }) =>
+  const listed: IEntry[] = SOURCES.flatMap(({ path, group }) =>
     listOf(path)
       .map((a, at): IEntry => ({ ...a, name: a?.name ?? '', group, path, at }))
       .filter((a) => a.name && a.source !== 'archetype' && a.source !== 'race')
   );
+  // The evolution's traits have a group of their own and are never edited here.
+  const entries = listed.filter((a) => a.source !== 'evolution');
+  const evolutionEntries = listed.filter((a) => a.source === 'evolution');
+  const evolutionName = read<string>('evolution.name') ?? 'Evolução';
 
   // As habilidades raciais vêm da raça escolhida (o rascunho, em edição) e não
   // se editam aqui: trocar a raça é que as troca.
@@ -122,7 +126,7 @@ const AbilitiesPanel = () => {
       path: 'race',
       at,
     }));
-  const everyEntry = [...raceEntries, ...entries];
+  const everyEntry = [...raceEntries, ...evolutionEntries, ...entries];
 
   /** Owner and staff only: `heritage` is null for everyone else. */
   const stateOf = (entry: IEntry) =>
@@ -169,15 +173,17 @@ const AbilitiesPanel = () => {
   const kickerOf = (entry: IEntry) =>
     isMixedTrait(entry)
       ? viaOf(entry)
-      : entry.source === 'class'
-        ? `${className || 'Classe'}${entry.level ? ` · nível ${entry.level}` : ''}`
-        : entry.source === 'race'
-          ? entry.via === 'dominantBlood'
-            ? `Sangue Forte · ${entry.origin}`
-            : entry.via === 'hybridHeritage'
-              ? `Herança Híbrida · ${entry.origin}`
-              : (entry.origin ?? 'Raça')
-          : entry.group;
+      : entry.source === 'evolution'
+        ? `Evolução · ${evolutionName}`
+        : entry.source === 'class'
+          ? `${className || 'Classe'}${entry.level ? ` · nível ${entry.level}` : ''}`
+          : entry.source === 'race'
+            ? entry.via === 'dominantBlood'
+              ? `Sangue Forte · ${entry.origin}`
+              : entry.via === 'hybridHeritage'
+                ? `Herança Híbrida · ${entry.origin}`
+                : (entry.origin ?? 'Raça')
+            : entry.group;
 
   const metaOf = (entry: IEntry) => {
     if (!isMixedTrait(entry)) return undefined;
@@ -351,11 +357,15 @@ const AbilitiesPanel = () => {
               </span>
             )}
             {!mixedTrait &&
-              (entry.source === 'class' || entry.source === 'race') && (
+              (entry.source === 'class' ||
+                entry.source === 'race' ||
+                entry.source === 'evolution') && (
                 <span className={handles.sheetMasterOrigin}>
                   {entry.source === 'race'
                     ? (entry.originTag ?? 'raça')
-                    : 'classe'}
+                    : entry.source === 'evolution'
+                      ? 'evolução'
+                      : 'classe'}
                 </span>
               )}
           </span>
@@ -377,18 +387,21 @@ const AbilitiesPanel = () => {
         >
           <EyeIcon />
         </button>
-        {editable && entry.source !== 'class' && entry.source !== 'race' && (
-          <button
-            type="button"
-            className={handles.sheetMasterEdit}
-            onClick={() =>
-              setEditing({ path: entry.path, at: entry.at, entry })
-            }
-            aria-label={`Editar ${entry.name}`}
-          >
-            <PencilIcon />
-          </button>
-        )}
+        {editable &&
+          entry.source !== 'class' &&
+          entry.source !== 'race' &&
+          entry.source !== 'evolution' && (
+            <button
+              type="button"
+              className={handles.sheetMasterEdit}
+              onClick={() =>
+                setEditing({ path: entry.path, at: entry.at, entry })
+              }
+              aria-label={`Editar ${entry.name}`}
+            >
+              <PencilIcon />
+            </button>
+          )}
       </div>
     );
   };
@@ -446,6 +459,30 @@ const AbilitiesPanel = () => {
     </div>
   ) : null;
 
+  const evolutionSlug = read<string>('evolution.slug');
+  const evolutionGroup = evolutionEntries.length > 0 && (
+    <div
+      className={handles.sheetMasterGroup}
+      role="group"
+      aria-label="Evolução"
+    >
+      <span className={handles.sheetCaption}>
+        {`Evolução · ${evolutionName} `}
+        {lineage && evolutionSlug && (
+          <a
+            className={handles.sheetMasterGroupLink}
+            href={`/embed/races/${lineage.slug}?evo=${evolutionSlug}#evolucoes`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            página ›
+          </a>
+        )}
+      </span>
+      {evolutionEntries.map(renderRow)}
+    </div>
+  );
+
   // Características com escolha já ganhas e nunca respondidas: o dono responde
   // aqui (grava na hora) e a staff em edição, pelo rascunho.
   const pendingGroup = pendingShown.length > 0 && (
@@ -489,6 +526,7 @@ const AbilitiesPanel = () => {
         <div className={handles.sheetMasterList} data-listnav>
           {pendingGroup}
           {raceGroup}
+          {evolutionGroup}
           {groups.map(({ group, entries: list }) => (
             <div
               key={group}

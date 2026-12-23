@@ -76,6 +76,36 @@ const CreationReview = () => {
   const gilRolls = data.rolls.filter((r) => r.kind === 'gil');
   const gil = gilRolls.find((r) => r.classSlug === d.klass?.slug);
   const attr = data.rolls.find((r) => r.kind === 'attributes');
+  const { origin } = data;
+  const sheet = player as { sex?: string; kingdom?: string };
+  const sexName = (sex?: string | null) =>
+    sex === 'F' ? 'Feminino' : sex === 'M' ? 'Masculino' : '';
+  const evolutionName =
+    origin.decision?.evolution?.name ?? origin.offer?.evolution.name ?? '';
+  const evolutionText = origin.pending
+    ? `${evolutionName} (aguardando resposta)`
+    : origin.decision?.status === 'accepted'
+      ? `${evolutionName} (${
+          origin.decision.by === 'staff' ? 'concedida pela staff' : 'aceita'
+        })`
+      : origin.decision && evolutionName
+        ? `${evolutionName} (recusada)`
+        : 'Nenhuma';
+  const originFields: [string, string][] =
+    origin.required || origin.city || origin.decision
+      ? [
+          ['Sexo', sexName(sheet.sex)],
+          [
+            'Origem',
+            origin.city?.name ?? (origin.cleared ? 'Removida pela staff' : ''),
+          ],
+          ['Evolução', evolutionText],
+          ['Reino', sheet.kingdom ?? ''],
+        ]
+      : [];
+  const steps = origin.required
+    ? [STEPS[0], ['origem', 'Origem'] as const, ...STEPS.slice(1)]
+    : STEPS;
 
   const spells = (player.playerSpellcasting?.spellLevels ?? []).flatMap((l) =>
     (l.spells ?? []).map(
@@ -105,6 +135,7 @@ const CreationReview = () => {
   const fields: [string, string][] = [
     ['Nome', String(player.name ?? '')],
     ['Epíteto', String(player.subtitle ?? '')],
+    ...originFields,
     ['Raça', String(player.race ?? '')],
     ['Classe', String(player.class ?? '')],
     [
@@ -260,6 +291,34 @@ const CreationReview = () => {
         <section className={handles.crReviewCol} aria-label="Histórico">
           <h3>Histórico</h3>
           <ul className={handles.crHistory}>
+            {origin.roll && (
+              <li>
+                <LockIcon width={11} height={11} /> <b>Origem rolada</b>{' '}
+                {when(origin.roll.at)} por {origin.roll.byUsername}
+                <small>
+                  1d10 → {origin.roll.face} · {origin.roll.city.name} · sexo{' '}
+                  {sexName(origin.roll.sex)} · {origin.roll.rollId}
+                </small>
+              </li>
+            )}
+            {origin.decision && evolutionName && (
+              <li>
+                <LockIcon width={11} height={11} />{' '}
+                <b>
+                  Evolução {evolutionName}{' '}
+                  {origin.decision.status === 'refused'
+                    ? 'recusada'
+                    : origin.decision.by === 'staff'
+                      ? 'concedida'
+                      : 'aceita'}
+                </b>
+                <small>
+                  {origin.decision.by === 'staff'
+                    ? 'definida pela staff'
+                    : `oferta da origem · ${origin.roll?.rollId ?? ''}`}
+                </small>
+              </li>
+            )}
             {attr && (
               <li>
                 <LockIcon width={11} height={11} /> <b>Atributos rolados</b>{' '}
@@ -299,9 +358,11 @@ const CreationReview = () => {
                 )}
               </li>
             ))}
-            {!attr && gilRolls.length === 0 && data.review.length === 0 && (
-              <li>Nada registrado ainda.</li>
-            )}
+            {!attr &&
+              !origin.roll &&
+              !origin.decision &&
+              gilRolls.length === 0 &&
+              data.review.length === 0 && <li>Nada registrado ainda.</li>}
           </ul>
         </section>
       </div>
@@ -368,7 +429,7 @@ const CreationReview = () => {
             </label>
             <fieldset className={handles.crStepFlags}>
               <legend>Passos a corrigir (opcional)</legend>
-              {STEPS.map(([id, label]) => (
+              {steps.map(([id, label]) => (
                 <label key={id}>
                   <input
                     type="checkbox"

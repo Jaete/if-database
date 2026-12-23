@@ -4,7 +4,10 @@ import {
   emptyGrantPicks,
   type ICreationGrantPicks,
   ATTRIBUTES,
+  attributeCap,
   attributeTotals,
+  canFitAttributeCap,
+  capAttributeTotals,
   castingNumbers,
   checkBase,
   level1Hp,
@@ -12,6 +15,7 @@ import {
   type IAttrLine,
   type WizardStepId,
 } from '@/lib/creation';
+import type { EvolutionBonus } from '@/lib/crossEvolution';
 import {
   checkRacialPicks,
   effectiveSubrace,
@@ -40,6 +44,16 @@ export interface IDerived {
   picksOk: boolean;
   base: Base;
   totals: Record<AttributeKey, IAttrLine>;
+  /** Staff-granted bonus, outside the cap (see `attributeCap`). */
+  exempt: EvolutionBonus;
+  /** Bonus of the accepted or granted evolution. */
+  evolution: EvolutionBonus;
+  /** Name of that evolution, when there is one. */
+  evolutionName: string;
+  /** Some assignment keeps every total within the cap. */
+  fits: boolean;
+  /** Attributes above the cap that redistributing can fix. */
+  over: AttributeKey[];
   /** Todos os seis atributos têm valor. */
   placed: boolean;
   baseComplete: boolean;
@@ -77,18 +91,27 @@ export function derive(data: CreationPayload, player: IPublicPlayer): IDerived {
   const subrace = race ? effectiveSubrace(race, choice?.subrace) : undefined;
   const spec = raceBonus(race ?? undefined, subrace, blood);
   const picks = creation.racialPicks ?? [];
-  const totals = attributeTotals(
-    base,
-    race ?? undefined,
+  const roll = data.rolls.find((r) => r.kind === 'attributes');
+  const rollSums = roll ? roll.sums : null;
+  const evolution = data.origin.bonus;
+  // A bonus the staff granted rides on top of the player's cap.
+  const exempt = data.origin.decision?.by === 'staff' ? evolution : {};
+  const fits = canFitAttributeCap({
+    method: creation.method,
+    rollSums: rollSums ?? undefined,
+    race: race ?? undefined,
     subrace,
-    picks,
-    blood
+    blood,
+    evolution: data.origin.decision?.by === 'staff' ? {} : evolution,
+  });
+  const totals = capAttributeTotals(
+    attributeTotals(base, race ?? undefined, subrace, picks, blood, evolution),
+    fits,
+    exempt
   );
   const grantEntries =
     hybrid?.grantEntries ?? racialGrants(race ?? undefined, subrace);
   const placed = ATTRIBUTES.every((k) => base[k] !== undefined);
-  const roll = data.rolls.find((r) => r.kind === 'attributes');
-  const rollSums = roll ? roll.sums : null;
   const check = checkBase(creation.method, base, rollSums ?? undefined);
   const hp =
     klass?.hitDie && placed ? level1Hp(klass.hitDie, totals.con.total) : null;
@@ -102,6 +125,13 @@ export function derive(data: CreationPayload, player: IPublicPlayer): IDerived {
     picksOk: checkRacialPicks(spec, picks).complete,
     base,
     totals,
+    evolution,
+    exempt,
+    evolutionName: data.origin.decision?.evolution?.name ?? '',
+    fits,
+    over: ATTRIBUTES.filter(
+      (k) => base[k] !== undefined && totals[k].total > attributeCap(k, exempt)
+    ),
     placed,
     baseComplete: check.complete,
     locked: hybrid?.languages ?? (race ? raceLanguages(race, subrace) : []),

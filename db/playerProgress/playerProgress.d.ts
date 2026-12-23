@@ -65,7 +65,10 @@ export interface IHpRoll {
 export interface ICreationRoll {
   rollId: string;
   playerId: Types.ObjectId;
-  kind: 'attributes' | 'gil';
+  kind: 'attributes' | 'gil' | 'origin';
+  /** Só na origem: o sexo com que se rolou e a cidade que saiu (slug). */
+  sex?: 'F' | 'M';
+  outcome?: string;
   /** Só no gil: a rolagem vale PARA esta classe. */
   classSlug?: string;
   /** Atributos: seis linhas de quatro dados. Gil: uma linha com os dados. */

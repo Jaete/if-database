@@ -23,6 +23,9 @@ export const PLAYER_PUBLIC_FIELDS = [
   'family',
   'clan',
   'kingdom',
+  'originCity',
+  // A refusal is removed for anyone but the owner and the staff.
+  'crossEvolution',
   'deity',
   'subtitle',
   'image',
@@ -89,6 +92,7 @@ export type IPublicPlayer = Pick<
     | 'pendingFeaturePicks'
     | 'itemsGone'
     | 'acRules'
+    | 'evolution'
   >;
 
 // Campos que a edição embutida pode gravar: a projeção pública menos as chaves
@@ -114,6 +118,9 @@ export const PLAYER_WRITABLE_FIELDS = PLAYER_PUBLIC_FIELDS.filter(
       'grantPicks',
       'featurePicks',
       'novelties',
+      // Rolled or granted: only the creation services and the staff edit.
+      'originCity',
+      'crossEvolution',
     ].includes(field)
 ) as readonly string[];
 

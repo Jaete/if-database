@@ -248,6 +248,12 @@ $portrait-size-compact: 4.5rem;
     gap: $spacing-3;
   }
 
+  // The staff's "Editar ficha" button floats on the corner and would cover the
+  // name.
+  .playerSheet:has(.sheetEditToggle) .sheetHud {
+    padding-top: $spacing-16;
+  }
+
   .sheetPortrait {
     width: $portrait-size-compact;
 

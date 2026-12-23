@@ -1,6 +1,8 @@
 const EvolutionsHandles = [
   'raceEvo',
   'raceEvoIn',
+  'raceEvoGroup',
+  'raceEvoGroupNote',
   'raceEvoNote',
   'raceEvoDoors',
   'raceEvoDoor',

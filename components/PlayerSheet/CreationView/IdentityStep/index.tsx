@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useCssHandles } from '@/hooks/useCssHandles';
+import { LockIcon } from '../../../Icons';
 import ImageField from '../../../ImageField';
 import LevelUpDetail from '../../LevelUpDetail';
 import LevelUpViewHandles from '../../LevelUpView/handles';
@@ -16,11 +17,18 @@ const FIELDS = [
   { key: 'height', label: 'Altura' },
 ] as const;
 
+const SEXES = [
+  ['F', 'Feminino'],
+  ['M', 'Masculino'],
+] as const;
+
 /** Nome e retrato. O resto da identidade sai da raça e da classe. */
 const IdentityStep = () => {
   const lu = useCssHandles(LevelUpViewHandles);
   const handles = useCssHandles(CreationViewHandles);
-  const { creation, player } = useStep();
+  const { creation, data, player } = useStep();
+  const { required, roll, sexLocked } = data.origin;
+  const sex = (player as { sex?: string }).sex;
   // Cada campo é do usuário enquanto digita: o rascunho do servidor só volta
   // depois, e sobrescrever a digitação a cada resposta faria o cursor pular.
   const [local, setLocal] = useState<Record<string, string>>({});
@@ -32,31 +40,100 @@ const IdentityStep = () => {
     creation.patch({ fields: { [key]: value } });
   };
 
+  const field = (f: {
+    key: string;
+    label: string;
+    required?: boolean;
+    hint?: string;
+  }) => (
+    <label key={f.key} className={handles.crField}>
+      <span>
+        {f.label}
+        {f.required ? ' *' : ''}
+      </span>
+      <input
+        className={handles.crInput}
+        value={read(f.key)}
+        maxLength={120}
+        disabled={!creation.canEdit}
+        onChange={(e) => write(f.key, e.target.value)}
+      />
+      {f.hint && <small className={handles.crHint}>{f.hint}</small>}
+    </label>
+  );
+
+  const sexHint = !roll
+    ? 'Entra na rolagem de origem, no próximo passo, e trava depois dela.'
+    : sexLocked
+      ? `Travado: a origem já foi rolada em ${new Date(roll.at).toLocaleString(
+          'pt-BR',
+          { dateStyle: 'short', timeStyle: 'short' }
+        )}. Se estiver errado, peça a correção à staff.`
+      : 'A staff corrige aqui. Isso não refaz a rolagem de origem nem abre a oferta de evolução.';
+
   return (
     <div className={lu.luContent}>
       <div className={lu.luPane}>
         <div className={lu.luPaneHead}>
           <h3>Identidade</h3>
           <p>
-            Só o <b>nome</b> é obrigatório. Cada campo é salvo sozinho.
+            {required ? (
+              <>
+                Só o <b>nome</b> e o <b>sexo</b> são obrigatórios. Cada campo é
+                salvo sozinho.
+              </>
+            ) : (
+              <>
+                Só o <b>nome</b> é obrigatório. Cada campo é salvo sozinho.
+              </>
+            )}
           </p>
         </div>
-        {FIELDS.map((f) => (
-          <label key={f.key} className={handles.crField}>
-            <span>
-              {f.label}
-              {'required' in f && f.required ? ' *' : ''}
-            </span>
-            <input
-              className={handles.crInput}
-              value={read(f.key)}
-              maxLength={120}
-              disabled={!creation.canEdit}
-              onChange={(e) => write(f.key, e.target.value)}
-            />
-            {'hint' in f && <small className={handles.crHint}>{f.hint}</small>}
-          </label>
-        ))}
+        {field(FIELDS[0])}
+        {required && (
+          <div className={handles.crField}>
+            <span id="cr-sex-label">Sexo *</span>
+            <div
+              className={handles.crSexOpts}
+              role="radiogroup"
+              aria-labelledby="cr-sex-label"
+            >
+              {SEXES.map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  className={handles.crPickBtn}
+                  aria-checked={sex === value}
+                  disabled={!creation.canEdit || sexLocked}
+                  onClick={() => creation.patch({ fields: { sex: value } })}
+                >
+                  {sexLocked && sex === value && (
+                    <LockIcon width={11} height={11} />
+                  )}
+                  {label}
+                </button>
+              ))}
+            </div>
+            <small className={handles.crHint}>{sexHint}</small>
+          </div>
+        )}
+        {FIELDS.slice(1).map((f) =>
+          field(
+            required && f.key === 'gender'
+              ? {
+                  ...f,
+                  hint: 'Como a personagem se identifica. Texto livre, não muda a rolagem.',
+                }
+              : f
+          )
+        )}
+        {required &&
+          field({
+            key: 'kingdom',
+            label: 'Reino',
+            hint: 'Opcional. Onde a personagem está hoje, que pode não ser onde ela nasceu.',
+          })}
         <div className={handles.crField}>
           <span>Retrato (recomendado)</span>
           <ImageField

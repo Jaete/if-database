@@ -7,6 +7,7 @@ import { plural } from '@/lib/plural';
 import { isSubraceTable } from '@/lib/raceView';
 import type { IRaceChoice } from '@/lib/catalogChoice';
 import type { TTraitCategoriesResult } from '@/lib/hybrid/categories';
+import type { IRaceCrossEvolution } from '@/lib/raceCrossEvolutions';
 import { PencilIcon } from '../Icons';
 import ConfirmModal from '../ConfirmModal';
 import RaceArt from '../RaceArt';
@@ -55,6 +56,10 @@ interface IProps {
   choice?: IRaceChoice;
   /** Selo por habilidade; o servidor só manda para a staff. */
   categories?: TTraitCategoriesResult;
+  /** Evoluções que qualquer raça recebe; só as páginas de raça passam. */
+  crossEvolutions?: IRaceCrossEvolution[];
+  /** Transversal aberta ao entrar (`?evo=`). */
+  initialCross?: string;
 }
 
 /**
@@ -69,6 +74,8 @@ const RaceData = ({
   basePath = '/races',
   choice,
   categories,
+  crossEvolutions,
+  initialCross,
 }: IProps) => {
   const handles = useCssHandles(RaceDataHandles);
   const auth = useOptionalAuth();
@@ -91,8 +98,17 @@ const RaceData = ({
   const managed = Boolean(race.managed);
   const hasBoard = managed && race.subraces.some((s) => s.availability);
   const hasLineages = managed && (race.lineages?.length ?? 0) > 0;
+  // A race or sub-race of the other sex only cannot receive it.
+  const cross = (crossEvolutions ?? []).filter(
+    (e) =>
+      !e.sex ||
+      [race.availability?.sex, sub?.availability?.sex].every(
+        (only) => !only || only === e.sex
+      )
+  );
   const hasEvolutions =
-    managed && ((race.evolutions?.length ?? 0) > 0 || canEdit);
+    (managed && ((race.evolutions?.length ?? 0) > 0 || canEdit)) ||
+    cross.length > 0;
   const hasAptTable = race.traits.some(
     (t) => t.table && isSubraceTable(t.table.head)
   );
@@ -119,6 +135,7 @@ const RaceData = ({
         ...(hasSubs || canEdit
           ? [{ id: 'sub-racas', label: 'Sub-raças' }]
           : []),
+        ...(hasEvolutions ? [{ id: 'evolucoes', label: 'Evoluções' }] : []),
       ];
 
   const pickSub = (slug: string) => {
@@ -415,6 +432,8 @@ const RaceData = ({
             current={data.evo?.slug}
             onSelect={data.selectEvo}
             actions={actions}
+            cross={cross}
+            initialCross={initialCross}
           />
         )}
 

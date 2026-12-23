@@ -97,6 +97,36 @@
   }
 }
 
+// Com a evolução a conta ganha um quarto número e pode quebrar de linha; o
+// total fica inteiro.
+.sheetAttrBreakdown:has(.sheetAttrEvo, .sheetAttrEvoField) {
+  white-space: normal;
+  text-align: center;
+}
+
+.sheetAttrTotal {
+  white-space: nowrap;
+}
+
+.sheetAttrEvo {
+  font-style: normal;
+  font-weight: $font-weight-bold;
+  color: $color-accent;
+}
+
+.sheetAttrEvoField .sheetEditableButton,
+.sheetAttrEvoField .sheetEditableInput {
+  border-style: dashed;
+  border-color: $color-accent;
+  color: $color-accent;
+}
+
+.sheetOriginNote {
+  display: block;
+  margin-top: $spacing-1;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+}
+
 .sheetLegend {
   @include main-xs($color-text-muted, $font-weight-regular);
 }

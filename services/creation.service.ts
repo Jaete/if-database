@@ -28,6 +28,8 @@ import {
   SKILL_ATTR,
   SKILL_NAMES,
   attributeTotals,
+  canFitAttributeCap,
+  capAttributeTotals,
   checkGrantPicks,
   emptyGrantPicks,
   skillSources,
@@ -50,6 +52,24 @@ import {
   type IIssue,
   type PlayerStatus,
 } from '../lib/creation';
+import {
+  evolutionBonusOf,
+  type IOriginView,
+  type ISheetCrossEvolution,
+  type ISheetOriginCity,
+} from '../lib/crossEvolution';
+import {
+  ORIGIN_DIE,
+  originBySlug,
+  originForRoll,
+  type Sex,
+} from '../lib/originCities';
+import {
+  findCrossEvolution,
+  hasOfferRecords,
+  offeredEvolution,
+  planStaffOrigin,
+} from './crossEvolution.service';
 import {
   checkRacialPicks,
   effectiveSubrace,
@@ -105,7 +125,8 @@ import {
 import { getRaceCatalog } from './race.service';
 import { raceChoiceIssues } from './raceTraits.service';
 import { getPlayerById, updatePlayerById } from './player.service';
-import { normalizeSkills, normalizeSpellDC, normalizeStats } from './sheetEdit';
+import { normalizeStats } from '../lib/staffStats';
+import { normalizeSkills, normalizeSpellDC } from './sheetEdit';
 import { pickWritablePlayerFields } from '../db/players/publicFields';
 import {
   parseStaffSpeed,
@@ -157,6 +178,7 @@ const isRecord = (v: unknown): v is Doc =>
 
 const STEPS: CreationStep[] = [
   'identidade',
+  'origem',
   'raca',
   'classe',
   'atributos',
@@ -188,6 +210,9 @@ interface ISheet extends Doc {
   ownerForumUserId?: number;
   ownerUsername?: string;
   image?: string;
+  sex?: Sex;
+  originCity?: ISheetOriginCity;
+  crossEvolution?: ISheetCrossEvolution;
 }
 
 async function loadSheet(id: string): Promise<ISheet> {
@@ -543,6 +568,9 @@ const rollSumsOf = async (sheetId: Types.ObjectId) => {
   return roll?.sums;
 };
 
+const sheetEvolutionBonus = async (sheet: ISheet) =>
+  evolutionBonusOf(await findCrossEvolution(sheet.crossEvolution?.slug));
+
 /** As concessões da raça (e da sub-raça que vale) e o que já foi escolhido. */
 function grantsOf(ctx: IServerContext, sheet: ISheet) {
   const choice = sheet.raceChoice;
@@ -601,6 +629,18 @@ export async function evaluateSheet(sheet: ISheet, ctx?: IServerContext) {
     grantTotals: g.totals,
     grants: g.raw,
     sex: typeof sheet.sex === 'string' ? sheet.sex : undefined,
+    ...(creation.originRoll
+      ? {
+          origin: {
+            // Removed by the staff: nothing is left for the owner to roll.
+            city: !!sheet.originCity || !!creation.originCleared,
+            offerPending:
+              !sheet.crossEvolution && !!(await offeredEvolution(sheet)),
+          },
+        }
+      : {}),
+    evolutionBonus: await sheetEvolutionBonus(sheet),
+    evolutionByStaff: sheet.crossEvolution?.by === 'staff',
     // The point-based evaluation already lists the pending options.
     pendingTraitOptions: context.engine
       ? []
@@ -732,7 +772,7 @@ const lacksSpeed = (ctx: IServerContext, sheet: ISheet) => {
 
 /**
  * Regrava tudo o que a ficha DERIVA do que a dona escolheu: totais de atributo
- * (base + raça), vida do nível 1, bônus de proficiência, resistências,
+ * (base + raça + evolução), vida do nível 1, bônus de proficiência, resistências,
  * perícias, idiomas, características escolhidas e a conjuração da classe. É
  * chamada depois de cada escrita, então o documento nunca guarda um número que
  * não bate com as escolhas ao lado dele.
@@ -748,12 +788,27 @@ async function recompute(id: string) {
       ? (sheet.raceChoice.subrace as string)
       : undefined
   );
-  const totals = attributeTotals(
-    creation.base ?? {},
-    ctx.race ?? undefined,
-    sub,
-    creation.racialPicks ?? [],
-    ctx.engine?.result
+  const evolution = await sheetEvolutionBonus(sheet);
+  const byStaff = sheet.crossEvolution?.by === 'staff';
+  const totals = capAttributeTotals(
+    attributeTotals(
+      creation.base ?? {},
+      ctx.race ?? undefined,
+      sub,
+      creation.racialPicks ?? [],
+      ctx.engine?.result,
+      evolution
+    ),
+    canFitAttributeCap({
+      method: creation.method,
+      rollSums:
+        creation.method === 'roll' ? await rollSumsOf(sheet._id) : undefined,
+      race: ctx.race ?? undefined,
+      subrace: sub,
+      blood: ctx.engine?.result,
+      evolution: byStaff ? {} : evolution,
+    }),
+    byStaff ? evolution : {}
   );
   const complete = ATTRIBUTES.every((k) => creation.base?.[k] !== undefined);
   const pb = ctx.klass?.proficiencyBonus ?? 2;
@@ -767,6 +822,8 @@ async function recompute(id: string) {
         base: t.base,
         raceBonus: t.race,
         classBonus: 0,
+        ...(t.evolution ? { evolutionBonus: t.evolution } : {}),
+        ...(t.capped ? { capped: true } : {}),
         total: t.total,
         modifier: t.mod,
       };
@@ -971,7 +1028,7 @@ export async function createBlankSheet(
     level: 1,
     experience: { current: 0, nextLevel: xpToNext(1) ?? 0 },
     proficiencyBonus: 2,
-    creation: {},
+    creation: { originRoll: true },
     review: [],
   } as never);
   await record(
@@ -1034,6 +1091,8 @@ const rollView = (r: {
   sums: number[];
   formula?: string;
   classSlug?: string;
+  sex?: Sex;
+  outcome?: string;
   at: Date;
   byUsername: string;
 }) => ({
@@ -1043,9 +1102,65 @@ const rollView = (r: {
   sets: r.sets,
   sums: r.sums,
   formula: r.formula,
+  ...(r.outcome ? { sex: r.sex, outcome: r.outcome } : {}),
   at: new Date(r.at).toISOString(),
   byUsername: r.byUsername,
 });
+
+async function originViewOf(
+  sheet: ISheet,
+  actor: IActor
+): Promise<IOriginView> {
+  const [roll, offered, decided] = await Promise.all([
+    CreationRollModel.findOne({ playerId: sheet._id, kind: 'origin' }).lean(),
+    offeredEvolution(sheet),
+    findCrossEvolution(sheet.crossEvolution?.slug),
+  ]);
+  const stored = sheet.crossEvolution;
+  const city = originBySlug(sheet.originCity?.slug);
+  const rolled = originBySlug(roll?.outcome);
+  const offer = offered ? await findCrossEvolution(offered.slug) : null;
+  return {
+    required: !!sheet.creation?.originRoll,
+    cleared: !sheet.originCity && !!sheet.creation?.originCleared,
+    sex: sheet.sex ?? null,
+    sexLocked: !actor.isStaff && !!roll,
+    city:
+      city && sheet.originCity ? { ...city, by: sheet.originCity.by } : null,
+    roll:
+      roll && rolled && roll.sex
+        ? {
+            rollId: roll.rollId,
+            face: roll.sums[0],
+            sex: roll.sex,
+            city: rolled,
+            at: new Date(roll.at).toISOString(),
+            byUsername: roll.byUsername,
+          }
+        : null,
+    offer: offer ? { evolution: offer, bonus: evolutionBonusOf(offer) } : null,
+    pending: !!offer && !stored,
+    decision: stored
+      ? {
+          status: stored.slug ? 'accepted' : 'refused',
+          by: stored.by,
+          evolution: decided,
+        }
+      : null,
+    bonus: evolutionBonusOf(decided),
+  };
+}
+
+/**
+ * Origin and evolution of a sheet in any state, for the owner and the staff:
+ * the public sheet read never carries a refusal.
+ */
+export async function getOrigin(id: string, actor: IActor) {
+  if (!actor.isStaff && !actor.isOwner) {
+    throw new CreationError('Sem permissão para ver esta origem.', 403);
+  }
+  return originViewOf(await loadSheet(id), actor);
+}
 
 export async function getCreation(id: string, actor: IActor) {
   const sheet = await loadSheet(id);
@@ -1067,6 +1182,7 @@ export async function getCreation(id: string, actor: IActor) {
       ...(ctx.hybrid ? { hybrid: ctx.hybrid } : {}),
     },
     rolls: rolls.map(rollView),
+    origin: await originViewOf(sheet, actor),
     issues: await evaluateSheet(sheet, ctx),
     // A ficha como a leitura a resolve (raça, classe e magias já ligadas).
     player: await getPlayerById(id),
@@ -1196,6 +1312,37 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
     if (fields.sex === 'M' || fields.sex === 'F') update.sex = fields.sex;
     else if (fields.sex === '' || fields.sex === null) unset.sex = '';
     else throw new CreationError('Sexo inválido: use M ou F.');
+  }
+
+  // Once the origin is rolled, only the staff corrects the sex.
+  const sexChanged =
+    ('sex' in update && update.sex !== sheet.sex) ||
+    ('sex' in unset && !!sheet.sex);
+  if (
+    sexChanged &&
+    !actor.isStaff &&
+    (await CreationRollModel.exists({ playerId: sheet._id, kind: 'origin' }))
+  ) {
+    throw new CreationError(
+      'A origem já foi rolada: só a staff corrige o sexo.',
+      409
+    );
+  }
+
+  if ('originCity' in fields || 'crossEvolution' in fields) {
+    if (!actor.isStaff) {
+      throw new CreationError('Só a staff altera a origem e a evolução.', 403);
+    }
+    try {
+      const plan = await planStaffOrigin(sheet, fields);
+      Object.assign(update, plan.set);
+      Object.assign(unset, plan.unset);
+    } catch (error) {
+      if (error instanceof PlayerSheetError) {
+        throw new CreationError(error.message, 400);
+      }
+      throw error;
+    }
   }
 
   if (isRecord(fields.equipment)) {
@@ -1716,10 +1863,18 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
   if (Object.keys($set).length === 0 && Object.keys($unset).length === 0) {
     return getCreation(id, actor);
   }
-  const written = await PlayerModel.updateOne(writeFilter(id, actor), {
-    ...(Object.keys($set).length ? { $set } : {}),
-    ...(Object.keys($unset).length ? { $unset } : {}),
-  });
+  // A sex change racing the roll loses: the filter is part of the write.
+  const beforeRoll =
+    sexChanged && !actor.isStaff && !sheet.originCity
+      ? { originCity: { $exists: false } }
+      : {};
+  const written = await PlayerModel.updateOne(
+    { ...writeFilter(id, actor), ...beforeRoll },
+    {
+      ...(Object.keys($set).length ? { $set } : {}),
+      ...(Object.keys($unset).length ? { $unset } : {}),
+    }
+  );
   if (written.matchedCount === 0) {
     throw new CreationError(
       'A ficha mudou de estado enquanto você editava.',
@@ -1781,8 +1936,14 @@ function ensureRollIndex() {
 
 async function recordRoll(
   sheet: ISheet,
-  kind: 'attributes' | 'gil',
-  build: () => { sets: number[][]; sums: number[]; formula?: string },
+  kind: 'attributes' | 'gil' | 'origin',
+  build: () => {
+    sets: number[][];
+    sums: number[];
+    formula?: string;
+    sex?: Sex;
+    outcome?: string;
+  },
   actor: IActor,
   classSlug?: string
 ) {
@@ -1923,6 +2084,163 @@ export async function rollStartingGil(id: string, actor: IActor) {
   return result;
 }
 
+// ── Origem e evolução ────────────────────────────────────
+
+/**
+ * 1d10 for the origin city, once per sheet, with the sex the sheet has. Calling
+ * again returns the same result, so a lost response is safe to retry.
+ */
+export async function rollOrigin(id: string, actor: IActor) {
+  const sheet = await loadSheet(id);
+  assertWritable(actor, sheet);
+  if (!sheet.creation?.originRoll) {
+    throw new CreationError('Esta ficha não rola a origem.', 409);
+  }
+  if (!sheet.originCity && sheet.creation.originCleared) {
+    throw new CreationError('A origem foi removida pela staff.', 409);
+  }
+  const rolled = await CreationRollModel.exists({
+    playerId: sheet._id,
+    kind: 'origin',
+  });
+  if (!rolled) {
+    if (sheet.originCity) {
+      throw new CreationError('A origem já foi definida pela staff.', 409);
+    }
+    if (!sheet.sex) {
+      throw new CreationError('Escolha o sexo antes de rolar a origem.', 409);
+    }
+    // Without the record the roll would silently skip the offer.
+    if (!(await hasOfferRecords())) {
+      throw new CreationError(
+        'A rolagem de origem ainda não está disponível: avise a staff.',
+        503
+      );
+    }
+  }
+  const result = await recordRoll(
+    sheet,
+    'origin',
+    () => {
+      const sex = sheet.sex as Sex;
+      const face = randomInt(1, ORIGIN_DIE + 1);
+      return {
+        sets: [[face]],
+        sums: [face],
+        sex,
+        outcome: originForRoll(face, sex)!.slug,
+      };
+    },
+    actor
+  );
+  // Also relinks a roll whose sheet write was lost. A city already there (from
+  // an earlier call, or the staff) stays, and so does one the staff removed.
+  await PlayerModel.updateOne(
+    {
+      ...writeFilter(id, actor),
+      originCity: { $exists: false },
+      'creation.originCleared': { $ne: true },
+    },
+    {
+      $set: {
+        originCity: { slug: result.outcome, by: 'roll' },
+        // On a relink a different sex can only be the staff's correction.
+        ...(result.alreadyRolled && sheet.sex ? {} : { sex: result.sex }),
+        ...(sheet.status === 'blank' ? { status: 'draft' } : {}),
+      },
+    }
+  );
+  if (!result.alreadyRolled) {
+    await recordAudit(
+      id,
+      sheet,
+      () => rawSheet(id),
+      auditActor(actor),
+      'creation-roll',
+      {
+        extra: [
+          {
+            path: 'roll.origin',
+            label: 'Rolagem de origem (1d10)',
+            before: null,
+            after: {
+              die: result.sums[0],
+              city: originBySlug(result.outcome)?.name,
+              rollId: result.rollId,
+            },
+          },
+        ],
+        force: true,
+      }
+    );
+  }
+  return getCreation(id, actor);
+}
+
+/**
+ * Accepts or refuses the offered evolution. Final for the player: the write
+ * only lands on an undecided sheet. The staff can change the answer.
+ */
+export async function answerEvolution(
+  id: string,
+  body: { accept?: unknown },
+  actor: IActor
+) {
+  const sheet = await loadSheet(id);
+  assertWritable(actor, sheet);
+  if (typeof body?.accept !== 'boolean') {
+    throw new CreationError('Responda se aceita ou recusa a evolução.');
+  }
+  const offer = await offeredEvolution(sheet);
+  if (!offer?.trigger) {
+    throw new CreationError('Esta ficha não tem oferta de evolução.', 409);
+  }
+  const slug = body.accept ? offer.slug : null;
+  const answered = () =>
+    new CreationError(
+      'A oferta já foi respondida: só a staff muda a resposta.',
+      409
+    );
+  // Same answer again (a retry): recompute in case the first call stopped short.
+  const same = async () => {
+    await recompute(id);
+    return getCreation(id, actor);
+  };
+  const stored = sheet.crossEvolution;
+  if (stored && stored.slug === slug) return same();
+  if (stored && !actor.isStaff) throw answered();
+
+  const written = await PlayerModel.updateOne(
+    {
+      ...writeFilter(id, actor),
+      'originCity.slug': offer.trigger.origin,
+      'originCity.by': 'roll',
+      sex: offer.trigger.sex,
+      ...(actor.isStaff ? {} : { crossEvolution: { $exists: false } }),
+    },
+    {
+      $set: {
+        crossEvolution: { slug, by: actor.isStaff ? 'staff' : 'offer' },
+      },
+    }
+  );
+  if (written.matchedCount === 0) {
+    const now = await loadSheet(id);
+    if (now.crossEvolution && now.crossEvolution.slug === slug) return same();
+    if (now.crossEvolution) throw answered();
+    throw new CreationError('A ficha mudou enquanto você respondia.', 409);
+  }
+  await recompute(id);
+  await recordAudit(
+    id,
+    sheet,
+    () => rawSheet(id),
+    auditActor(actor),
+    'creation-draft'
+  );
+  return getCreation(id, actor);
+}
+
 // ── Enviar, aprovar, devolver ────────────────────────────
 
 const pushReview = (entry: IReviewEntry) => ({
@@ -1989,6 +2307,8 @@ const FIELD_LABELS: Record<string, string> = {
   height: 'Altura',
   family: 'Família',
   kingdom: 'Reino',
+  originCity: 'Origem',
+  crossEvolution: 'Evolução racial',
   clan: 'Clã',
   deity: 'Divindade',
   subtitle: 'Epíteto',
@@ -2088,12 +2408,12 @@ export async function approveSheet(
   }
 
   const data = pickWritablePlayerFields(edits.fields);
-  normalizeStats(data);
   normalizeSkills(data);
   // `staffSpeed` lives in `creation`, so it is not a writable field.
   const fieldsIn = isRecord(edits.fields) ? edits.fields : {};
   const hasSpeed = 'staffSpeed' in fieldsIn;
-  if (Object.keys(data).length === 0 && !hasSpeed) {
+  const hasOrigin = 'originCity' in fieldsIn || 'crossEvolution' in fieldsIn;
+  if (Object.keys(data).length === 0 && !hasSpeed && !hasOrigin) {
     throw new CreationError('Nada para ajustar: aprove sem ajustes.');
   }
   const current = await getPlayerById(id);
@@ -2107,6 +2427,7 @@ export async function approveSheet(
       throw new CreationError('Esta ficha foi alterada em outro lugar.', 409);
     }
   }
+  normalizeStats(data, current as unknown as Doc);
   normalizeSpellDC(data, current as unknown as Doc);
 
   let speed: Awaited<ReturnType<typeof planStaffSpeed>> = null;
@@ -2119,6 +2440,18 @@ export async function approveSheet(
           error.message,
           error.name === 'UniqueConflictError' ? 409 : 400
         );
+      }
+      throw error;
+    }
+  }
+
+  let origin: Awaited<ReturnType<typeof planStaffOrigin>> | null = null;
+  if (hasOrigin) {
+    try {
+      origin = await planStaffOrigin(sheet, fieldsIn);
+    } catch (error) {
+      if (error instanceof PlayerSheetError) {
+        throw new CreationError(error.message, 400);
       }
       throw error;
     }
@@ -2137,6 +2470,10 @@ export async function approveSheet(
     ),
   ];
   if (speed) labels.push(speed.change.label);
+  for (const key of Object.keys({ ...origin?.set, ...origin?.unset })) {
+    // `creation.originCleared` is bookkeeping: `originCity` already names it.
+    if (FIELD_LABELS[key]) labels.push(FIELD_LABELS[key]);
+  }
   const entry: IReviewEntry = {
     kind: 'approve',
     notes: `Aprovada com ajustes: ${labels.join(', ') || 'sem alteração de campo'}`,
@@ -2154,8 +2491,8 @@ export async function approveSheet(
           ? { updatedAt: new Date(String(edits.updatedAt)) }
           : {}),
       },
-      set: { ...speed?.set, status: 'approved' },
-      ...(speed ? { unset: speed.unset } : {}),
+      set: { ...speed?.set, ...origin?.set, status: 'approved' },
+      unset: { ...speed?.unset, ...origin?.unset },
       push: { review: entry },
       // Perdida a corrida da raça/classe única, a ficha volta ao que era.
       revert: {

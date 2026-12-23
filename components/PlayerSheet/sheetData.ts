@@ -154,6 +154,7 @@ export interface IAttrView {
   base?: number;
   raceBonus?: number;
   classBonus?: number;
+  evolutionBonus?: number;
   // True when only the flat `stats` score exists (no Valor/Raça/Classe split).
   flat: boolean;
 }
@@ -567,6 +568,9 @@ export const tabId = (uid: string, id: ScreenId) => `${uid}-tab-${id}`;
 
 /** Nome de quem mudou, por prefixo do caminho do rascunho, na ordem da ficha. */
 const CHANGE_LABELS: readonly [prefix: string, label: string][] = [
+  ['originCity', 'Origem'],
+  ['crossEvolution', 'Evolução'],
+  ['sex', 'Sexo'],
   ['classId', 'Classe'],
   ['class', 'Classe'],
   ['raceId', 'Raça'],

@@ -397,6 +397,9 @@ export interface IAttributeState {
   base: number;
   raceBonus?: number;
   classBonus?: number;
+  evolutionBonus?: number;
+  /** Cut at 20 on creation (lib/creation.ts). */
+  capped?: boolean;
   total: number;
   modifier: number;
 }
@@ -412,12 +415,16 @@ export function addAttributePoints(
     const base = Number(cur.base ?? cur.total ?? 10);
     const raceBonus = Number(cur.raceBonus) || 0;
     const classBonus = Number(cur.classBonus) || 0;
+    const evolutionBonus = Number(cur.evolutionBonus) || 0;
     const nextBase = base + (points[key] ?? 0);
-    const total = nextBase + raceBonus + classBonus;
+    const sum = nextBase + raceBonus + classBonus + evolutionBonus;
+    const total = cur.capped ? Math.min(sum, ATTRIBUTE_CAP) : sum;
     out[key] = {
       base: nextBase,
       raceBonus,
       classBonus,
+      ...(evolutionBonus ? { evolutionBonus } : {}),
+      ...(cur.capped ? { capped: true } : {}),
       total,
       modifier: modifierOf(total),
     };

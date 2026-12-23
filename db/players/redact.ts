@@ -1,4 +1,5 @@
 import type IPlayer from './player';
+import { hideRefusal } from '../../lib/crossEvolution';
 
 /**
  * O que a leitura pública de uma ficha pode devolver.
@@ -21,7 +22,7 @@ export function redactPlayer<T extends object>(doc: T, isStaff: boolean): T {
       ownerUsername: copy.ownerUsername,
     } as unknown as T;
   }
-  return copy as T;
+  return (isStaff ? copy : hideRefusal(copy)) as T;
 }
 
 export type { IPlayer };

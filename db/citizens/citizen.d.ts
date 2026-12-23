@@ -21,6 +21,10 @@ export interface IStatDetail {
   base: number;
   raceBonus?: number;
   classBonus?: number;
+  /** Cross-race evolution bonus, apart from the racial one. */
+  evolutionBonus?: number;
+  /** Cut at 20 on creation: the total never goes past it. */
+  capped?: boolean;
   total: number;
   modifier: number;
 }
@@ -184,11 +188,11 @@ export interface ICitizenAbility {
    * na classe, e corrigi-la lá corrige em todas as fichas daquela classe — a
    * mesma razão de `spellRefs` não embutir a magia.
    */
-  source?: 'class' | 'archetype' | 'race';
+  source?: 'class' | 'archetype' | 'race' | 'evolution';
   /** Nível da classe em que a habilidade foi concedida. Só com `source`. */
   level?: number;
 
-  // ── Só nas de `source: 'race'`, resolvidas na leitura ──
+  // ── Só nas de `source: 'race'` (e `origin` nas de 'evolution') ──
 
   /** De onde a raça a deu: "Elfos", "Elfos · Drows". */
   origin?: string;

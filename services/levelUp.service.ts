@@ -467,7 +467,14 @@ interface ISnapshot {
   proficiencyBonus?: number;
   playerStats: Record<
     string,
-    | { base?: number; total?: number; raceBonus?: number; classBonus?: number }
+    | {
+        base?: number;
+        total?: number;
+        raceBonus?: number;
+        classBonus?: number;
+        evolutionBonus?: number;
+        capped?: boolean;
+      }
     | undefined
   >;
   combat: Doc;

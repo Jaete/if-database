@@ -3,7 +3,13 @@
 import { useState } from 'react';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { sheetSounds } from '@/lib/sheetSounds';
-import { ATTRIBUTES, sortedDesc, type Base } from '@/lib/creation';
+import {
+  attributeCap,
+  ATTRIBUTES,
+  sortedDesc,
+  type Base,
+} from '@/lib/creation';
+import type { EvolutionBonus } from '@/lib/crossEvolution';
 import { ATTRIBUTE_LABELS } from '@/lib/levelUp';
 import { formatModifier, modifierOf, type AttributeKey } from '@/lib/stats';
 import { ChevronDownIcon, ChevronUpIcon } from '../../../../Icons';
@@ -16,6 +22,13 @@ interface IProps {
   base: Base;
   /** Bônus da raça já resolvido, por atributo. */
   race: Record<AttributeKey, number>;
+  /** Bonus of the cross-race evolution, and its name. */
+  evolution: EvolutionBonus;
+  evolutionName: string;
+  /** Staff-granted bonus, outside the cap. */
+  exempt: EvolutionBonus;
+  /** False when no assignment fits the cap: the total is then cut. */
+  fits: boolean;
   /** Do mais importante ao menos: a "Sugerir pela classe". */
   suggestion: AttributeKey[];
   disabled: boolean;
@@ -33,6 +46,10 @@ const AssignBoard = ({
   values,
   base,
   race,
+  evolution,
+  evolutionName,
+  exempt,
+  fits,
   suggestion,
   disabled,
   onChange,
@@ -113,19 +130,48 @@ const AssignBoard = ({
   };
   const [dragFrom, setDragFrom] = useState<number | null>(null);
 
+  const hasEvolution = Object.keys(evolution).length > 0;
+  const totalOf = (key: AttributeKey) => {
+    const v = base[key];
+    if (v === undefined) return undefined;
+    const sum = v + race[key] + (evolution[key] ?? 0);
+    return fits || exempt[key] ? sum : Math.min(sum, attributeCap(key, exempt));
+  };
+  const capOf = (key: AttributeKey) => attributeCap(key, exempt);
+  const isOver = (key: AttributeKey) => (totalOf(key) ?? 0) > capOf(key);
+  const rowClass = (handle: string) =>
+    hasEvolution ? `${handle} ${handle}--evo` : handle;
+
   const row = (key: AttributeKey) => {
     const v = base[key];
-    const total = v === undefined ? undefined : v + race[key];
+    const total = totalOf(key);
+    const extra = evolution[key];
     return (
       <>
         <span className={handles.crSlotVal}>{v ?? '·'}</span>
         <span className={handles.crSlotBonus}>
           {race[key] ? `+${race[key]}` : ''}
         </span>
+        {hasEvolution && (
+          <span className={handles.crSlotEvo}>
+            {extra ? (
+              <i>
+                +{extra}
+                <small> {evolutionName}</small>
+              </i>
+            ) : null}
+          </span>
+        )}
         <span className={handles.crSlotTotal}>
-          {total === undefined
-            ? ''
-            : `${total} (${formatModifier(modifierOf(total))})`}
+          {total === undefined ? (
+            ''
+          ) : total > capOf(key) ? (
+            <>
+              <b>{total}</b> passa {total - capOf(key)} do teto
+            </>
+          ) : (
+            `${total} (${formatModifier(modifierOf(total))})`
+          )}
         </span>
       </>
     );
@@ -193,10 +239,15 @@ const AssignBoard = ({
               <button
                 key={key}
                 type="button"
-                className={handles.crSlot}
+                className={rowClass(handles.crSlot)}
+                data-over={isOver(key) || undefined}
                 data-filled={used.has(key) || undefined}
                 aria-pressed={heldSlot === key}
-                aria-label={`${ATTRIBUTE_LABELS[key][1]}: ${base[key] ?? 'vazio'}`}
+                aria-label={`${ATTRIBUTE_LABELS[key][1]}: ${base[key] ?? 'vazio'}${
+                  isOver(key)
+                    ? `, total ${totalOf(key)} passa do teto de ${capOf(key)}`
+                    : ''
+                }`}
                 disabled={disabled}
                 onClick={() => clickSlot(key)}
                 onDragOver={(e) => e.preventDefault()}
@@ -243,7 +294,8 @@ const AssignBoard = ({
           {ATTRIBUTES.map((key, i) => (
             <li
               key={key}
-              className={handles.crOrderRow}
+              className={rowClass(handles.crOrderRow)}
+              data-over={isOver(key) || undefined}
               draggable={!disabled}
               onDragStart={() => setDragFrom(i)}
               onDragOver={(e) => e.preventDefault()}

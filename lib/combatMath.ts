@@ -1023,6 +1023,8 @@ export const UNARMED_DICE = '1d4';
 export function computeUnarmedLine(options: {
   mods: AbilityMods;
   proficiencyBonus: number;
+  /** An evolution's unarmed die replaces the default one. */
+  dice?: string;
 }): IWeaponLine {
   const ability = {
     key: 'str' as ItemAbility,
@@ -1030,7 +1032,7 @@ export function computeUnarmedLine(options: {
     mod: modOf(options.mods, 'str'),
     reason: 'fixed' as const,
   };
-  const damage = damageLine(UNARMED_DICE, 0, ability, 0, 0);
+  const damage = damageLine(options.dice || UNARMED_DICE, 0, ability, 0, 0);
   const attackParts: IPart[] = [
     { label: ability.label, value: ability.mod, source: 'ability' },
     {

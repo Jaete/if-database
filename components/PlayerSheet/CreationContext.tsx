@@ -70,6 +70,10 @@ export interface ICreation {
   clearError: () => void;
   rollAttributes: () => Promise<AttributeRoll | null>;
   rollGil: () => Promise<AttributeRoll | null>;
+  /** Repeating it returns the same result. */
+  rollOrigin: () => Promise<CreationPayload | null>;
+  /** Accepts or refuses the offered evolution; final for the player. */
+  answerEvolution: (accept: boolean) => Promise<boolean>;
   submit: () => Promise<boolean>;
   approve: () => Promise<boolean>;
   returnSheet: (notes: string, steps: string[]) => Promise<boolean>;
@@ -111,6 +115,8 @@ const CreationContext = createContext<ICreation>({
   clearError: () => {},
   rollAttributes: noop,
   rollGil: noop,
+  rollOrigin: noop,
+  answerEvolution: async () => false,
   submit: async () => false,
   approve: async () => false,
   returnSheet: async () => false,

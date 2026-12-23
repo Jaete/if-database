@@ -6,7 +6,12 @@ import type {
   IAuditActor,
   IAuditChange,
 } from '../db/sheetAudit/sheetAudit.d';
-import { diffSheet, mergeChanges, type IChange } from '../lib/sheetDiff';
+import {
+  REFUSED_EVOLUTION,
+  diffSheet,
+  mergeChanges,
+  type IChange,
+} from '../lib/sheetDiff';
 import { PLAYER_PUBLIC_FIELDS } from '../db/players/publicFields';
 
 /**
@@ -202,6 +207,15 @@ const PUBLIC_ROOTS = new Set<string>([
 ]);
 const rootOf = (path: string) => path.split(/[.[]/)[0];
 
+/** A refused offer reads as "nothing" to anyone but the owner and the staff. */
+function withoutRefusal(change: IAuditChange): IAuditChange[] {
+  if (change.path !== 'crossEvolution') return [change];
+  const clean = (v: unknown) => (v === REFUSED_EVOLUTION ? null : v);
+  const before = clean(change.before);
+  const after = clean(change.after);
+  return before === after ? [] : [{ ...change, before, after }];
+}
+
 export interface IAuditEntryView {
   id: string;
   actor: { username: string; isOwner: boolean; isStaff: boolean };
@@ -267,6 +281,16 @@ export async function listAudit(
       at: new Date(r.at).toISOString(),
       lastAt: new Date(r.lastAt).toISOString(),
       changes: (r.changes ?? [])
+        .flatMap((c) =>
+          privileged
+            ? [c]
+            : withoutRefusal({
+                path: c.path,
+                label: c.label,
+                before: c.before,
+                after: c.after,
+              })
+        )
         .filter(
           (c) =>
             !/^(creation|review\.|ownerForumUserId)/.test(c.path) &&

@@ -73,6 +73,16 @@ const CreationViewHandles = [
   'crStageBody',
   'crStageNote',
   'crErrorBar',
+  'crSexOpts',
+  'crOriginRoll',
+  'crOriginNeed',
+  'crOriginPlate',
+  'crEvoPlate',
+  'crEvoArt',
+  'crSlotEvo',
+  'crOver',
+  'crEvoLine',
+  'crSummaryEvo',
 ] as const;
 
 export default CreationViewHandles;

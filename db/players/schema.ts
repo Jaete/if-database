@@ -197,6 +197,10 @@ const PlayerSchema = new Schema<IPlayer>(
       index: true,
     },
     creation: { type: Schema.Types.Mixed },
+    // `{ slug, by }` and `{ slug | null, by }` (lib/crossEvolution.ts). Written
+    // only by the creation services and the staff edit.
+    originCity: { type: Schema.Types.Mixed },
+    crossEvolution: { type: Schema.Types.Mixed },
     review: { type: Schema.Types.Mixed },
 
     // ── Subida de nível ──

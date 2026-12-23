@@ -65,6 +65,8 @@ function applyBody(data: CreationPayload, body: IDraftBody): CreationPayload {
   const player = { ...(data.player ?? {}) } as Record<string, unknown>;
   const creation = { ...data.creation } as Record<string, unknown>;
   for (const [key, value] of Object.entries(body.fields ?? {})) {
+    // Stored in another shape than the one written: wait for the server.
+    if (key === 'originCity' || key === 'crossEvolution') continue;
     if (key === 'equipment') {
       player.equipment = {
         ...((player.equipment as object) ?? {}),
@@ -150,7 +152,7 @@ const linksOf = (body: IDraftBody | null): typeof NONE_LINKS => {
   const fields = body?.fields ?? {};
   return {
     race: 'raceId' in fields,
-    choice: 'raceChoice' in fields,
+    choice: 'raceChoice' in fields || 'crossEvolution' in fields,
     klass: 'classId' in fields,
   };
 };
@@ -483,6 +485,48 @@ export const useCreationState = (args: {
     [guarded, id, reload]
   );
 
+  /** A write on the origin routes, which answer with the whole draft. */
+  const originCall = useCallback(
+    async (path: string, body?: unknown) => {
+      try {
+        const result = await call<CreationPayload>(api(id, path), 'POST', body);
+        await reload().catch(() => {
+          setRefreshFailed(true);
+          setError('A resposta foi gravada, mas a ficha não atualizou.');
+        });
+        return result;
+      } catch (e) {
+        const code = (e as { status?: number })?.status;
+        // Show what the server holds: it was already answered or rolled.
+        if (code === 409) await reload().catch(() => setRefreshFailed(true));
+        throw e;
+      }
+    },
+    [id, reload]
+  );
+
+  const rollOrigin = useCallback(
+    () =>
+      guarded(async () => {
+        try {
+          return await originCall('draft/roll-origin');
+        } catch (e) {
+          const code = (e as { status?: number })?.status;
+          if (code && (code < 500 || code === 503)) throw e;
+          throw new Error(
+            'A resposta do servidor não chegou. Tente de novo: se o dado já caiu, você recebe o mesmo resultado.'
+          );
+        }
+      }),
+    [guarded, originCall]
+  );
+
+  const answerEvolution = useCallback(
+    async (accept: boolean) =>
+      !!(await guarded(() => originCall('draft/evolution', { accept }))),
+    [guarded, originCall]
+  );
+
   // Enviar, aprovar e devolver mudam o que TODOS veem: a ficha recarrega.
   const transition = useCallback(
     (path: string, body: unknown, sound: () => void) =>
@@ -574,6 +618,8 @@ export const useCreationState = (args: {
       clearError: () => setError(''),
       rollAttributes: () => roll('roll-attributes'),
       rollGil: () => roll('roll-gil'),
+      rollOrigin,
+      answerEvolution,
       submit: async () =>
         !!(await transition('submit', {}, () => {
           sheetSounds.play('seal');
@@ -614,6 +660,8 @@ export const useCreationState = (args: {
       unsaved,
       error,
       roll,
+      rollOrigin,
+      answerEvolution,
       transition,
       busy,
       flush,

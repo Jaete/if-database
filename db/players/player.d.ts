@@ -9,6 +9,11 @@ import type {
 } from '../../lib/creation';
 import type { ISpeedSpec } from '../../lib/raceRules';
 import type {
+  ISheetCrossEvolution,
+  ISheetEvolution,
+  ISheetOriginCity,
+} from '../../lib/crossEvolution';
+import type {
   IFeatureChoiceRecord,
   IFeaturePick,
   ILevelLock,
@@ -17,6 +22,10 @@ import type {
 
 /** O que a dona escolheu na criação e que a ficha pronta não mostra sozinha. */
 export interface ICreationState {
+  /** This sheet rolls its origin city (set on new and marked sheets). */
+  originRoll?: boolean;
+  /** The staff removed a rolled origin: the roll never restores it. */
+  originCleared?: boolean;
   method?: AttributeMethod;
   /** Valores base atribuídos a cada atributo (antes dos bônus da raça). */
   base?: Base;
@@ -87,6 +96,10 @@ export default interface IPlayer extends ICitizen {
   status?: PlayerStatus;
   creation?: ICreationState;
   review?: IReviewEntry[];
+  originCity?: ISheetOriginCity;
+  crossEvolution?: ISheetCrossEvolution;
+  /** Derived on read from `crossEvolution`; never stored. */
+  evolution?: ISheetEvolution;
   levelLocks?: ILevelLock[];
   featureChoices?: IFeatureChoiceRecord[];
   catalogPicks?: ICatalogPick[];

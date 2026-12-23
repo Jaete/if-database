@@ -468,9 +468,23 @@ export const useCitizenEditForm = ({
     });
   };
 
+  // Shown for a sheet with an evolution or a bonus from it; it stays once shown,
+  // so the staff can zero the value without the column vanishing under them.
+  const [showEvolutionBonus, setShowEvolutionBonus] = useState(false);
+  const hasEvolution =
+    !!(formData as { crossEvolution?: { slug?: string | null } }).crossEvolution
+      ?.slug ||
+    Object.values(
+      (formData.playerStats ?? {}) as Record<
+        string,
+        { evolutionBonus?: number } | undefined
+      >
+    ).some((attr) => !!attr?.evolutionBonus);
+  if (hasEvolution && !showEvolutionBonus) setShowEvolutionBonus(true);
+
   const handleStatChange = (
     stat: string,
-    field: 'base' | 'raceBonus' | 'classBonus',
+    field: 'base' | 'raceBonus' | 'classBonus' | 'evolutionBonus',
     value: string
   ) => {
     const numVal = value === '' ? 0 : parseInt(value, 10) || 0;
@@ -478,18 +492,24 @@ export const useCitizenEditForm = ({
       const ps = {
         ...((prev.playerStats || {}) as Record<string, Record<string, number>>),
       };
-      const current = ps[stat] || {
-        base: 0,
-        raceBonus: 0,
-        classBonus: 0,
-        total: 0,
-        modifier: 0,
+      const current = {
+        ...(ps[stat] || {
+          base: 0,
+          raceBonus: 0,
+          classBonus: 0,
+          total: 0,
+          modifier: 0,
+        }),
       };
       current[field] = numVal;
-      current.total =
+      // A part set by the staff lifts the creation cut (same as the server).
+      delete current.capped;
+      const sum =
         (current.base || 0) +
         (current.raceBonus || 0) +
-        (current.classBonus || 0);
+        (current.classBonus || 0) +
+        (current.evolutionBonus || 0);
+      current.total = sum;
       current.modifier = Math.floor((current.total - 10) / 2);
       ps[stat] = current;
 
@@ -1015,6 +1035,7 @@ export const useCitizenEditForm = ({
   return {
     isCreate,
     variant,
+    showEvolutionBonus,
     formData,
     setFormData,
     isSubmitting,

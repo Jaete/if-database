@@ -179,6 +179,10 @@
     }
   }
 
+  .statTable--evolution .statTableRow {
+    grid-template-columns: 100px repeat(6, 1fr);
+  }
+
   // ─── Inline Fields (stat breakdown, slot rows) ──────
 
   .gilField {

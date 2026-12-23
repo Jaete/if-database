@@ -126,6 +126,12 @@ $art-rest: saturate(0.92) brightness(0.92);
     border-color: $color-border-strong;
     color: $color-text-muted;
   }
+
+  &--evo {
+    border-color: $color-accent-fill;
+    background: $color-accent-fill;
+    color: $color-text-on-accent;
+  }
 }
 
 .sheetLineageName {
@@ -250,6 +256,22 @@ $art-rest: saturate(0.92) brightness(0.92);
   align-items: center;
   gap: $spacing-2 $spacing-3;
   @include main-xs($color-text-muted, $font-weight-regular);
+}
+
+// A evolução racial na placa: o controle da staff e o lembrete do ajuste.
+.sheetEvoStaff {
+  display: grid;
+  gap: $spacing-2;
+  padding-top: $spacing-2;
+  border-top: 1px solid $color-border;
+
+  b {
+    color: $color-text;
+  }
+
+  .sheetLineageWarn b {
+    color: $color-warning;
+  }
 }
 
 // Status: a placa abre a tela, antes dos atributos.

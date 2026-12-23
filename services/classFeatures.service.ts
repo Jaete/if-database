@@ -235,14 +235,16 @@ export function mergeClassAbilities(
   // A habilidade racial não casa por nome: duas da Herança Híbrida podem ter o
   // mesmo nome com descrições diferentes, e uma entrada manual de mesmo nome
   // não pode ser trocada em silêncio. Entra sempre como acréscimo.
-  const racial = granted.filter((a) => a.source === 'race');
-  if (racial.length > 0) {
+  const appended = (a: ICitizenAbility) =>
+    a.source === 'race' || a.source === 'evolution';
+  const added = granted.filter(appended);
+  if (added.length > 0) {
     return [
       ...mergeClassAbilities(
         abilities,
-        granted.filter((a) => a.source !== 'race')
+        granted.filter((a) => !appended(a))
       ),
-      ...racial,
+      ...added,
     ];
   }
 
@@ -281,6 +283,7 @@ export function stripClassAbilities(
       typeof ability !== 'object' ||
       (ability.source !== 'class' &&
         ability.source !== 'archetype' &&
-        ability.source !== 'race')
+        ability.source !== 'race' &&
+        ability.source !== 'evolution')
   );
 }

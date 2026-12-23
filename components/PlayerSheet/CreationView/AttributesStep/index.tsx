@@ -10,10 +10,13 @@ import {
   suggestOrder,
   type AttributeMethod,
   type Base,
+  attributeCap,
 } from '@/lib/creation';
-import { ATTRIBUTE_LABELS } from '@/lib/levelUp';
+import { ATTRIBUTE_CAP, ATTRIBUTE_LABELS } from '@/lib/levelUp';
 import { resolveBonus } from '@/lib/raceRules';
 import LevelUpButton from '@/components/LevelUpButton';
+import { AlertIcon } from '../../../Icons';
+import EvolutionChips from '../EvolutionChips';
 import LevelUpViewHandles from '../../LevelUpView/handles';
 import CreationViewHandles from '../handles';
 import { AttributeRollAsk, AttributeRollStage } from '../RollDialog';
@@ -102,6 +105,16 @@ const AttributesStep = ({ onEditRace }: IProps) => {
   };
 
   const bonus = resolveBonus(d.spec, data.creation.racialPicks ?? []);
+  const hasEvolution = Object.keys(d.evolution).length > 0;
+  const overFix = (key: (typeof ATTRIBUTES)[number]) => {
+    const line = d.totals[key];
+    const max = attributeCap(key, d.exempt) - line.race - line.evolution;
+    const action =
+      method === 'pointBuy'
+        ? 'Baixe o valor'
+        : `Troque o ${line.base} de lugar com outro atributo`;
+    return `Com os bônus que você tem, o valor em ${ATTRIBUTE_LABELS[key][0]} pode ser no máximo ${max}. ${action} para poder enviar a ficha.`;
+  };
   const values = method === 'roll' ? (d.rollSums ?? []) : STANDARD_ARRAY;
   const suggestion = suggestOrder(
     d.klass?.spellcastingAbility,
@@ -111,6 +124,25 @@ const AttributesStep = ({ onEditRace }: IProps) => {
   return (
     <div className={lu.luContent}>
       <div className={lu.luPane}>
+        {d.fits &&
+          d.over.map((key) => (
+            <div key={key} className={handles.crOver} role="alert">
+              <AlertIcon width={18} height={18} />
+              <p>
+                <b>
+                  {ATTRIBUTE_LABELS[key][0]} soma {d.totals[key].total} e o teto
+                  na criação é {attributeCap(key, d.exempt)}.
+                </b>{' '}
+                {overFix(key)}
+              </p>
+            </div>
+          ))}
+        {!d.fits && (
+          <div className={lu.luNote}>
+            Nenhuma distribuição desses valores cabe no teto de {ATTRIBUTE_CAP}:
+            o total que passar fica em {ATTRIBUTE_CAP}.
+          </div>
+        )}
         <div className={handles.crBlockHead}>
           <h3>1 · Método</h3>
         </div>
@@ -140,6 +172,10 @@ const AttributesStep = ({ onEditRace }: IProps) => {
             values={values}
             base={d.base}
             race={bonus}
+            evolution={d.evolution}
+            evolutionName={d.evolutionName}
+            exempt={d.exempt}
+            fits={d.fits}
             suggestion={suggestion}
             disabled={disabled}
             onChange={setBase}
@@ -181,12 +217,30 @@ const AttributesStep = ({ onEditRace }: IProps) => {
             }
           />
         )}
+
+        {hasEvolution && (
+          <>
+            <div className={handles.crBlockHead}>
+              <h3>4 · Bônus da evolução</h3>
+            </div>
+            <div className={handles.crEvoLine}>
+              <b>{d.evolutionName}</b>
+              <EvolutionChips bonus={d.evolution} />
+              <small className={handles.crHint}>
+                Fixo, somado depois da raça. Não conta no limite de +2 racial e
+                não muda de atributo.
+              </small>
+            </div>
+          </>
+        )}
       </div>
       <Summary
+        exempt={d.exempt}
         totals={d.totals}
         placed={d.placed}
         hp={d.hp}
         hitDie={d.klass?.hitDie ?? null}
+        hasEvolution={hasEvolution}
       />
       {ask && (
         <AttributeRollAsk

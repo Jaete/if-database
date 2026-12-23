@@ -15,6 +15,7 @@ interface IProps {
 
 const STEP_TITLE: Record<string, string> = {
   identidade: 'Identidade',
+  origem: 'Origem',
   raca: 'Raça',
   classe: 'Classe',
   atributos: 'Atributos',
@@ -87,7 +88,13 @@ const ReviewStep = ({ onGo }: IProps) => {
       <LevelUpDetail
         kind="Envio"
         title="Antes de enviar"
-        body="Obrigatórios: nome, raça (e sub-raça quando a raça pede), classe, atributos completos, escolhas do nível 1, perícias e magias. Recomendados: equipamento, história, retrato e idioma extra."
+        body={`Obrigatórios: nome, ${
+          data.origin.required
+            ? 'sexo, origem rolada (e a oferta respondida, quando houver), '
+            : ''
+        }raça (e sub-raça quando a raça pede), classe, atributos completos${
+          data.origin.required ? ' e até 20' : ''
+        }, escolhas do nível 1, perícias e magias. Recomendados: equipamento, história, retrato e idioma extra.`}
       />
     </div>
   );

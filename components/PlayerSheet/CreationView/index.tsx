@@ -6,6 +6,7 @@ import { sheetSounds } from '@/lib/sheetSounds';
 import type { WizardStepId } from '@/lib/creation';
 import { BUILDER_PARTS, type TBuilderPart } from '@/lib/hybrid/builder';
 import { hybridPointsOf } from '@/lib/hybrid/rules';
+import { ATTRIBUTE_CAP, ATTRIBUTE_LABELS } from '@/lib/levelUp';
 import { isMixed } from '@/lib/raceRules';
 import { ClassSigilIcon, CheckIcon } from '../../Icons';
 import LevelUpButton from '@/components/LevelUpButton';
@@ -23,6 +24,7 @@ import EquipmentStep from './EquipmentStep';
 import HistoryStep from './HistoryStep';
 import IdentityStep from './IdentityStep';
 import Level1Step from './Level1Step';
+import OriginStep from './OriginStep';
 import RaceStep from './RaceStep';
 import ReviewStep from './ReviewStep';
 import SkillsStep from './SkillsStep';
@@ -113,6 +115,8 @@ const CreationView = () => {
           ? 'Aplicando a classe…'
           : 'Recalculando a ficha…';
   const casting = !!k?.caster;
+  const { origin } = data;
+  const sex = (player as { sex?: string }).sex;
   // Inside the race step the point-based Mestiço walks its own five parts.
   const building =
     step === 'raca' &&
@@ -143,6 +147,24 @@ const CreationView = () => {
       desc: String(player.name ?? '').trim() || 'Nome e retrato',
       done: !hasIssue(data, 'identidade'),
     },
+    ...(origin.required
+      ? [
+          {
+            id: 'origem' as const,
+            title: 'Origem',
+            desc: origin.pending
+              ? 'Responder à oferta'
+              : origin.city
+                ? origin.city.name
+                : origin.cleared
+                  ? 'Removida pela staff'
+                  : !sex
+                    ? 'Depende do sexo'
+                    : 'Rolar 1d10',
+            done: !hasIssue(data, 'origem'),
+          },
+        ]
+      : []),
     {
       id: 'raca',
       title: 'Raça',
@@ -162,13 +184,15 @@ const CreationView = () => {
     {
       id: 'atributos',
       title: 'Atributos',
-      desc: d.baseComplete
-        ? Object.values(d.totals)
-            .map((t) => t.total)
-            .join(' · ')
-        : data.creation.method
-          ? 'Faltam valores'
-          : 'Escolher o método',
+      desc: d.over.length
+        ? `${d.over.map((key) => ATTRIBUTE_LABELS[key][0]).join(', ')} passa de ${ATTRIBUTE_CAP}`
+        : d.baseComplete
+          ? Object.values(d.totals)
+              .map((t) => t.total)
+              .join(' · ')
+          : data.creation.method
+            ? 'Faltam valores'
+            : 'Escolher o método',
       done: !hasIssue(data, 'atributos'),
     },
     {
@@ -255,6 +279,8 @@ const CreationView = () => {
     switch (step) {
       case 'identidade':
         return <IdentityStep />;
+      case 'origem':
+        return <OriginStep onGo={go} />;
       case 'raca':
         return <RaceStep part={racePart} onPart={goPart} />;
       case 'classe':
@@ -427,12 +453,25 @@ const CreationView = () => {
               </LevelUpButton>
             ) : (
               <LevelUpButton
-                variant="primary"
+                variant={
+                  step === 'origem' &&
+                  (origin.pending || (!origin.city && !origin.cleared))
+                    ? 'secondary'
+                    : 'primary'
+                }
                 size="lg"
                 onClick={() => go(steps[nextIndex()].id)}
               >
-                {steps[nextIndex()].id === 'revisao' ? 'Revisar' : 'Próximo'}:{' '}
-                {steps[nextIndex()].title}
+                {step === 'origem' && origin.pending ? (
+                  'Decidir depois'
+                ) : (
+                  <>
+                    {steps[nextIndex()].id === 'revisao'
+                      ? 'Revisar'
+                      : 'Próximo'}
+                    : {steps[nextIndex()].title}
+                  </>
+                )}
               </LevelUpButton>
             )}
           </div>

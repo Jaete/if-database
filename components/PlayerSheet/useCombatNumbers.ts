@@ -179,7 +179,13 @@ export const useCombatNumbers = (player: IPublicPlayer) => {
   // Uma arma na mão secundária ataca como está: sem Versátil em duas mãos.
   const offhand = lineOf('offhand', { grip: 'one', offhandEmpty: false });
   const unarmed =
-    !hand && !offhand ? computeUnarmedLine({ mods, proficiencyBonus }) : null;
+    !hand && !offhand
+      ? computeUnarmedLine({
+          mods,
+          proficiencyBonus,
+          dice: player.evolution?.unarmedDice,
+        })
+      : null;
 
   /** Os espaços que entram na CA (a placa e a zona do boneco ficam douradas). */
   const countedSlots = new Set(

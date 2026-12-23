@@ -1,5 +1,6 @@
 'use client';
 
+import type { ISheetEvolution } from '@/lib/crossEvolution';
 import { abilityChips } from '@/lib/raceAbilityChips';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import RaceArt from '@/components/RaceArt';
@@ -12,6 +13,8 @@ import { useHeritage } from '../HeritageContext';
 import Block from '../Block';
 import MixedBody from './MixedBody';
 import StaffSpeed from './StaffSpeed';
+import StaffEvolution from './StaffEvolution';
+import { useCrossEvolutions, useEvolutionDraft } from '../useCrossEvolutions';
 import MixHandNotes from '../MixHandNotes';
 import LineagePlateHandles from './handles';
 
@@ -67,16 +70,30 @@ const shortLanguages = (text?: string) => {
  */
 const LineagePlate = ({ onOpenAbilities }: IProps) => {
   const handles = useCssHandles(LineagePlateHandles);
-  const { editable } = useEditing();
+  const { editable, read } = useEditing();
   const catalog = useCatalogRequest();
   const { lineage, freeText } = useRaceChoice();
   const { heritage } = useHeritage();
+  const saved = read<ISheetEvolution>('evolution');
+  const { list: evolutions } = useCrossEvolutions(editable);
+  const { current } = useEvolutionDraft();
+  // The saved one, or the one the staff is about to grant.
+  const evolutionName =
+    evolutions.find((e) => e.slug === current)?.name ?? saved?.name;
 
   const modifier = (name: string, variant?: string) =>
     variant ? ` ${applyModifiers(name, variant)}` : '';
 
+  const seal = evolutionName && (
+    <span
+      className={`${handles.sheetLineagePill}${modifier(handles.sheetLineagePill, 'evo')}`}
+    >
+      {evolutionName}
+    </span>
+  );
+
   if (!lineage) {
-    if (!freeText && !editable) return null;
+    if (!freeText && !editable && !saved) return null;
     return (
       <Block title="Raça">
         <div className={handles.sheetLineage}>
@@ -92,6 +109,7 @@ const LineagePlate = ({ onOpenAbilities }: IProps) => {
               >
                 sem vínculo
               </span>
+              {seal}
             </div>
             <div className={handles.sheetLineageName}>
               {freeText || 'Sem raça'}
@@ -101,6 +119,7 @@ const LineagePlate = ({ onOpenAbilities }: IProps) => {
               ficam fora da ficha.
             </p>
             <StaffSpeed />
+            <StaffEvolution />
             {editable && (
               <div className={handles.sheetLineageActions}>
                 <button
@@ -179,6 +198,7 @@ const LineagePlate = ({ onOpenAbilities }: IProps) => {
                 incompleta
               </span>
             )}
+            {seal}
           </div>
 
           {pointBased ? (
@@ -263,6 +283,8 @@ const LineagePlate = ({ onOpenAbilities }: IProps) => {
             </>
           )}
 
+          <StaffEvolution />
+
           <div className={handles.sheetLineageLinks}>
             <a
               className={handles.sheetLineageLink}
@@ -272,6 +294,16 @@ const LineagePlate = ({ onOpenAbilities }: IProps) => {
             >
               {lineage.mixed ? 'Página dos Mestiços ›' : 'Página da raça ›'}
             </a>
+            {saved && (
+              <a
+                className={handles.sheetLineageLink}
+                href={`${link}?evo=${saved.slug}#evolucoes`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Página da evolução ›
+              </a>
+            )}
             <button
               type="button"
               className={handles.sheetLineageLink}

@@ -6,6 +6,8 @@
 import { modifierOf, spellSaveDC, type AttributeKey } from './stats';
 import { sourceKey, sourcesIssue, type ISkillSource } from './skills';
 import {
+  ATTRIBUTE_CAP,
+  ATTRIBUTE_LABELS,
   normalizeFeaturePick,
   type IPlanFeaturePick,
   type IPlanGrant,
@@ -22,7 +24,9 @@ import {
   subraceIssue,
   type IRaceRulesInput,
   type IBloodOrigins,
+  type IBonusSpec,
 } from './raceRules';
+import type { EvolutionBonus } from './crossEvolution';
 import { MIXED_PAUSED_MESSAGE } from './hybrid/client';
 
 export const ATTRIBUTES: readonly AttributeKey[] = [
@@ -180,8 +184,12 @@ export const sortedDesc = (values: readonly number[]) =>
 export interface IAttrLine {
   base: number;
   race: number;
+  /** Cross-race evolution bonus, apart from the racial one and its cap. */
+  evolution: number;
   total: number;
   mod: number;
+  /** The total was cut at `ATTRIBUTE_CAP`: no redistribution could fit. */
+  capped?: boolean;
 }
 
 export function attributeTotals(
@@ -189,14 +197,95 @@ export function attributeTotals(
   race: IRaceRulesInput | undefined,
   subrace: string | undefined,
   picks: readonly string[],
-  blood?: IBloodOrigins
+  blood?: IBloodOrigins,
+  evolution: EvolutionBonus = {}
 ): Record<AttributeKey, IAttrLine> {
   const bonus = resolveBonus(raceBonus(race, subrace, blood), picks);
   const out = {} as Record<AttributeKey, IAttrLine>;
   for (const key of ATTRIBUTES) {
     const b = base[key] ?? 0;
-    const total = b + bonus[key];
-    out[key] = { base: b, race: bonus[key], total, mod: modifierOf(total) };
+    const extra = evolution[key] ?? 0;
+    const total = b + bonus[key] + extra;
+    out[key] = {
+      base: b,
+      race: bonus[key],
+      evolution: extra,
+      total,
+      mod: modifierOf(total),
+    };
+  }
+  return out;
+}
+
+// ── Teto de 20 na criação ────────────────────────────────
+
+/** Every complete choice of the free racial bonuses. */
+function racialPickOptions(spec: IBonusSpec): string[][] {
+  let options: string[][] = [[]];
+  for (let i = 0; i < spec.free.length; i += 1) {
+    options = options.flatMap((picks) =>
+      ATTRIBUTES.map((key) => [...picks, key])
+    );
+  }
+  return options.filter((picks) => {
+    const check = checkRacialPicks(spec, picks);
+    return check.ok && check.complete;
+  });
+}
+
+/**
+ * Whether SOME assignment of the values and racial picks keeps every total at
+ * 20 or less. Point buy and the standard array always can (15 at most); only a
+ * very high 4d6 roll may not.
+ */
+export function canFitAttributeCap(args: {
+  method?: AttributeMethod;
+  rollSums?: readonly number[];
+  race: IRaceRulesInput | undefined;
+  subrace?: string;
+  blood?: IBloodOrigins;
+  evolution?: EvolutionBonus;
+}): boolean {
+  const { method, rollSums, race, subrace, blood, evolution = {} } = args;
+  if (method !== 'roll' || rollSums?.length !== 6) return true;
+  const spec = raceBonus(race, subrace, blood);
+  const values = [...rollSums].sort((a, b) => a - b);
+  const options = racialPickOptions(spec);
+  return (options.length ? options : [[]]).some((picks) => {
+    const bonus = resolveBonus(spec, picks);
+    const room = ATTRIBUTES.map(
+      (key) => ATTRIBUTE_CAP - bonus[key] - (evolution[key] ?? 0)
+    ).sort((a, b) => a - b);
+    return values.every((value, i) => value <= room[i]);
+  });
+}
+
+/**
+ * The limit of one attribute. A bonus the STAFF granted (`exempt`) is not held
+ * to the player's cap: it rides on top of it.
+ */
+export const attributeCap = (
+  key: AttributeKey,
+  exempt: EvolutionBonus = {}
+): number => ATTRIBUTE_CAP + (exempt[key] ?? 0);
+
+/** The totals as the sheet stores them: cut only when nothing else fits. */
+export function capAttributeTotals(
+  totals: Record<AttributeKey, IAttrLine>,
+  fits: boolean,
+  exempt: EvolutionBonus = {}
+): Record<AttributeKey, IAttrLine> {
+  if (fits) return totals;
+  const out = { ...totals };
+  for (const key of ATTRIBUTES) {
+    // `capped` would cut the staff's part again on every later recalculation.
+    if (exempt[key] || out[key].total <= ATTRIBUTE_CAP) continue;
+    out[key] = {
+      ...out[key],
+      total: ATTRIBUTE_CAP,
+      mod: modifierOf(ATTRIBUTE_CAP),
+      capped: true,
+    };
   }
   return out;
 }
@@ -341,6 +430,7 @@ export function rollGil(formula: IGilFormula, rand: Rng) {
 
 export type CreationStep =
   | 'identidade'
+  | 'origem'
   | 'raca'
   | 'classe'
   | 'atributos'
@@ -377,6 +467,17 @@ export interface ICreationInput {
   pendingTraitOptions?: string[];
   /** The mixed race's two origins: the attribute bonus comes from both. */
   blood?: IBloodOrigins;
+  /** Only for a sheet that rolls its origin. */
+  origin?: {
+    /** There is a city (rolled, or set by the staff). */
+    city: boolean;
+    /** An evolution was offered and not answered. */
+    offerPending: boolean;
+  };
+  /** Bonus of the accepted (or granted) cross-race evolution. */
+  evolutionBonus?: EvolutionBonus;
+  /** The evolution came from the staff: its bonus does not count to the cap. */
+  evolutionByStaff?: boolean;
   /** Mixed race only: what the heritage evaluation found. */
   hybridIssues?: readonly IHybridIssue[];
   /** O que a raça concede na criação, e o que a dona escolheu. */
@@ -516,6 +617,17 @@ export function creationIssues(input: ICreationInput): IIssue[] {
     out.push({ step, kind: 'recommended', message });
 
   if (!input.name?.trim()) need('identidade', 'Falta o nome do personagem.');
+  if (input.origin) {
+    if (input.sex !== 'M' && input.sex !== 'F') {
+      need('identidade', 'Falta escolher o sexo do personagem.');
+    }
+    if (!input.origin.city) {
+      need('origem', 'Falta rolar a cidade de origem.');
+    }
+    if (input.origin.offerPending) {
+      need('origem', 'Falta aceitar ou recusar a evolução oferecida.');
+    }
+  }
 
   const race = input.race;
   if (!race) need('raca', 'Falta escolher a raça.');
@@ -569,6 +681,38 @@ export function creationIssues(input: ICreationInput): IIssue[] {
   if (!input.method) need('atributos', 'Falta escolher o método de atributos.');
   else if (!base.ok) need('atributos', base.message ?? 'Atributos inválidos.');
   else if (!base.complete) need('atributos', 'Faltam atribuir os valores.');
+  else if (race) {
+    const sub = effectiveSubrace(race, input.raceChoice?.subrace);
+    const totals = attributeTotals(
+      input.base,
+      race,
+      sub,
+      input.racialPicks,
+      input.blood,
+      input.evolutionBonus
+    );
+    const exempt = input.evolutionByStaff ? input.evolutionBonus : {};
+    const over = ATTRIBUTES.filter(
+      (key) => totals[key].total > attributeCap(key, exempt)
+    );
+    const fits = () =>
+      canFitAttributeCap({
+        method: input.method,
+        rollSums: input.rollSums,
+        race,
+        subrace: sub,
+        blood: input.blood,
+        evolution: input.evolutionByStaff ? {} : input.evolutionBonus,
+      });
+    if (over.length > 0 && fits()) {
+      for (const key of over) {
+        need(
+          'atributos',
+          `${ATTRIBUTE_LABELS[key][1]} passa de ${attributeCap(key, exempt)} (${totals[key].total}): redistribua os atributos.`
+        );
+      }
+    }
+  }
 
   const k = input.klass;
   if (k) {

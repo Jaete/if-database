@@ -55,6 +55,7 @@ const CitizenEditForm = ({
   const handles = useCssHandles(CitizenEditFormHandles);
   const {
     isCreate,
+    showEvolutionBonus,
     formData,
     setFormData,
     isSubmitting,
@@ -500,12 +501,17 @@ const CitizenEditForm = ({
         {/* ── Atributos ────────────────────────────────── */}
         <div className={handles.section}>
           <h3 className={handles.sectionTitle}>Atributos</h3>
-          <div className={handles.statTable}>
+          <div
+            className={`${handles.statTable}${
+              showEvolutionBonus ? ` ${handles.statTable}--evolution` : ''
+            }`}
+          >
             <div className={handles.statTableRow}>
               <span>Atributo</span>
               <span>Base</span>
               <span>+Raça</span>
               <span>+Classe</span>
+              {showEvolutionBonus && <span>Evolução</span>}
               <span>Total</span>
               <span>Mod</span>
             </div>
@@ -516,6 +522,7 @@ const CitizenEditForm = ({
                   base?: number;
                   raceBonus?: number;
                   classBonus?: number;
+                  evolutionBonus?: number;
                   total?: number;
                   modifier?: number;
                 }
@@ -548,6 +555,17 @@ const CitizenEditForm = ({
                       handleStatChange(stat, 'classBonus', e.target.value)
                     }
                   />
+                  {showEvolutionBonus && (
+                    <input
+                      type="number"
+                      className={handles.input}
+                      aria-label={`Evolução: ${attrMapping[stat as keyof typeof attrMapping]}`}
+                      value={detail.evolutionBonus ?? ''}
+                      onChange={(e) =>
+                        handleStatChange(stat, 'evolutionBonus', e.target.value)
+                      }
+                    />
+                  )}
                   <span className={handles.statTableValue}>
                     {detail.total ?? '--'}
                   </span>

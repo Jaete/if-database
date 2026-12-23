@@ -39,6 +39,9 @@ const CreationFrame = () => {
   // do aviso.
   const issues = data?.issues ?? [];
   const hasClass = !!data?.context.klass;
+  const steps = data?.origin.required
+    ? [STEPS[0], ['origem', 'Origem'] as const, ...STEPS.slice(1)]
+    : STEPS;
   const isDone = (step: string) =>
     ['nivel1', 'pericias', 'magias'].includes(step) && !hasClass
       ? false
@@ -100,7 +103,7 @@ const CreationFrame = () => {
         )}
         {(mine || staff) && data && (
           <ol className={handles.crTrail} aria-label="Passos">
-            {STEPS.map(([id, label]) => (
+            {steps.map(([id, label]) => (
               <li
                 key={id}
                 className={handles.crTrailStep}

@@ -14,6 +14,7 @@ import {
   readInventory,
   type IInventoryLine,
 } from './sheetItems';
+import { originBySlug } from './originCities';
 
 export interface IChange {
   path: string;
@@ -75,6 +76,8 @@ export const FIELD_LABELS: Record<string, string> = {
   appearance: 'Aparência',
   backstory: 'História',
   narrationStyle: 'Narração',
+  originCity: 'Origem',
+  crossEvolution: 'Evolução racial',
   status: 'Estado da ficha',
   ownerUsername: 'Dono',
 };
@@ -236,8 +239,28 @@ function walkEquipment(before: unknown, after: unknown, out: IChange[]) {
   }
 }
 
+/** How the audit reads a refused (or removed) evolution. */
+export const REFUSED_EVOLUTION = 'Recusada';
+
+/** `{ slug, by }` as one readable value; `by` alone would leak a refusal. */
+const originText = (path: string, value: unknown) => {
+  if (!isObject(value)) return null;
+  if (path === 'originCity') {
+    return originBySlug(value.slug)?.name ?? String(value.slug);
+  }
+  return value.slug ? String(value.slug) : REFUSED_EVOLUTION;
+};
+
 function walk(path: string, before: unknown, after: unknown, out: IChange[]) {
   if (same(before, after)) return;
+  if (path === 'originCity' || path === 'crossEvolution') {
+    const was = originText(path, before);
+    const now = originText(path, after);
+    if (was !== now) {
+      out.push({ path, label: labelOf(path), before: was, after: now });
+    }
+    return;
+  }
   if (path === 'combat.acAdjustments' || path === 'combat.acOverride') {
     out.push({
       path,

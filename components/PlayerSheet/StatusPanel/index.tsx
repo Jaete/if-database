@@ -2,7 +2,9 @@
 
 import type { IPublicPlayer } from '@/db/players/publicFields';
 import { useCssHandles } from '@/hooks/useCssHandles';
+import { evolutionBonusOf } from '@/lib/crossEvolution';
 import { abilityChips } from '@/lib/raceAbilityChips';
+import { ATTRIBUTE_CAP } from '@/lib/levelUp';
 import { formatModifier, modifierOf } from '@/lib/stats';
 import { useRaceChoice } from '../useRaceChoice';
 import Block from '../Block';
@@ -16,10 +18,13 @@ import {
   IDENTITY_FIELDS,
   readAttribute,
   SENSE_FIELDS,
+  type AttrKey,
 } from '../sheetData';
 import { useEditing } from '../EditingContext';
 import EditableText from '../EditableText';
 import EditableTagList from '../EditableTagList';
+import { useCrossEvolutions, useEvolutionDraft } from '../useCrossEvolutions';
+import OriginRow from './OriginRow';
 import StatusPanelHandles from './handles';
 
 interface IProps {
@@ -27,35 +32,77 @@ interface IProps {
   onOpenScreen: (id: ScreenId) => void;
 }
 
+const STAT_PARTS = ['base', 'raceBonus', 'classBonus', 'evolutionBonus'];
+
+const SEX_OPTIONS = [
+  { value: 'F', label: 'Feminino' },
+  { value: 'M', label: 'Masculino' },
+];
+
 const StatusPanel = ({ player, onOpenScreen }: IProps) => {
   const handles = useCssHandles(StatusPanelHandles);
-  const { editable, value } = useEditing();
+  const { editable, value, read, isFieldDirty } = useEditing();
   const { lineage } = useRaceChoice();
 
   // Em leitura, só as linhas preenchidas. Em edição, todas — senão um campo
   // vazio nunca poderia ser preenchido a partir da ficha. Com a raça ligada ao
   // códice, a linha "Raça" sai: a placa acima é quem a mostra e a edita.
-  const identity = IDENTITY_FIELDS.filter(
-    (field) =>
-      (editable || !!value(field.path)) && !(lineage && field.path === 'race')
-  );
+  // "Origem" entra antes de "Reino", e "Sexo" só existe para a staff editar.
+  const identity = IDENTITY_FIELDS.flatMap((field) =>
+    field.path === 'kingdom'
+      ? [{ path: 'originCity', label: 'Origem' }, field]
+      : field.path === 'gender'
+        ? [{ path: 'sex', label: 'Sexo' }, field]
+        : [field]
+  ).filter(({ path }) => {
+    if (path === 'originCity') return editable || !!player.originCity;
+    if (path === 'sex') return editable;
+    return (editable || !!value(path)) && !(lineage && path === 'race');
+  });
 
-  // O que a raça sugere para a coluna "Raça". Só informa: o texto do tópico
-  // pode ser "à escolha", então a ficha nunca preenche o número sozinha.
+  // The staff's view of the evolution: saved, or what the draft grants.
+  const { list: evolutions } = useCrossEvolutions(editable);
+  const { saved: savedEvolution, current: evolution } = useEvolutionDraft();
+  const evolutionRecord = evolutions.find((e) => e.slug === evolution);
+  // The column shows while the sheet has (or is getting, or losing) one.
+  const evolutionColumn =
+    !!evolution ||
+    !!savedEvolution ||
+    ATTRIBUTES.some(({ key }) =>
+      Number(value(`playerStats.${key}.evolutionBonus`) ?? 0)
+    );
+
+  // O que a raça e a evolução sugerem para as colunas "Raça" e "Evolução". Só
+  // informa: o texto do tópico pode ser "à escolha", então a ficha nunca
+  // preenche o número sozinha.
   const suggested =
     editable && lineage && !lineage.mixed
       ? lineage.abilityScoreIncrease.flatMap((text) => abilityChips(text))
       : [];
-  const suggestedFixed = suggested
-    .filter((chip) => chip.kind === 'fixed')
-    .map((chip) => chip.label);
-  const filled = ATTRIBUTES.flatMap(({ key, abbr }) => {
-    const bonus = Number(value(`playerStats.${key}.raceBonus`) ?? 0);
-    return bonus ? [`${abbr} ${formatModifier(bonus)}`] : [];
-  });
+  const suggestedFixed = suggested.filter((chip) => chip.kind === 'fixed');
+  const extra = evolutionBonusOf(evolutionRecord);
+  const summed = (bonus: (abbr: string, key: AttrKey) => number) =>
+    ATTRIBUTES.flatMap(({ key, abbr }) => {
+      const total = bonus(abbr, key);
+      return total ? [`${abbr} ${formatModifier(total)}`] : [];
+    });
+  const expected = summed(
+    (abbr, key) =>
+      suggestedFixed.reduce(
+        (sum, chip) =>
+          chip.label.startsWith(`${abbr} +`)
+            ? sum + Number(chip.label.slice(abbr.length + 2))
+            : sum,
+        0
+      ) + (extra[key] ?? 0)
+  );
+  const filled = summed(
+    (_, key) =>
+      Number(value(`playerStats.${key}.raceBonus`) ?? 0) +
+      Number(value(`playerStats.${key}.evolutionBonus`) ?? 0)
+  );
   const mismatch =
-    suggestedFixed.length > 0 &&
-    [...suggestedFixed].sort().join('·') !== [...filled].sort().join('·');
+    suggestedFixed.length > 0 && expected.join('·') !== filled.join('·');
 
   const attributes = ATTRIBUTES.map((a) => ({
     ...a,
@@ -88,16 +135,24 @@ const StatusPanel = ({ player, onOpenScreen }: IProps) => {
         <div className={handles.sheetStatusIdent}>
           <Block title="Identidade">
             <dl className={handles.sheetIdentity}>
-              {identity.map(({ path, label }) => (
-                <div key={path} className={handles.sheetIdentityItem}>
-                  <dt className={handles.sheetIdentityTerm}>{label}</dt>
-                  <dd className={handles.sheetIdentityValue}>
-                    <EditableText path={path} label={label}>
-                      {value(path)}
-                    </EditableText>
-                  </dd>
-                </div>
-              ))}
+              {identity.map(({ path, label }) =>
+                path === 'originCity' ? (
+                  <OriginRow key={path} player={player} />
+                ) : (
+                  <div key={path} className={handles.sheetIdentityItem}>
+                    <dt className={handles.sheetIdentityTerm}>{label}</dt>
+                    <dd className={handles.sheetIdentityValue}>
+                      <EditableText
+                        path={path}
+                        label={label}
+                        options={path === 'sex' ? SEX_OPTIONS : undefined}
+                      >
+                        {value(path)}
+                      </EditableText>
+                    </dd>
+                  </div>
+                )
+              )}
             </dl>
           </Block>
         </div>
@@ -112,11 +167,22 @@ const StatusPanel = ({ player, onOpenScreen }: IProps) => {
                 // tecla, para o número grande acompanhar o que está sendo
                 // digitado. O servidor recalcula os dois na gravação, de modo que
                 // este cálculo é só apresentação.
-                const live = editable
+                const sum = editable
                   ? Number(value(`playerStats.${key}.base`) ?? 0) +
                     Number(value(`playerStats.${key}.raceBonus`) ?? 0) +
-                    Number(value(`playerStats.${key}.classBonus`) ?? 0)
+                    Number(value(`playerStats.${key}.classBonus`) ?? 0) +
+                    Number(value(`playerStats.${key}.evolutionBonus`) ?? 0)
                   : null;
+                // `capped`: the sheet was cut at 20 on creation. Changing a
+                // part lifts the cut, as the server does.
+                const live =
+                  sum !== null &&
+                  read(`playerStats.${key}.capped`) &&
+                  !STAT_PARTS.some((part) =>
+                    isFieldDirty(`playerStats.${key}.${part}`)
+                  )
+                    ? Math.min(sum, ATTRIBUTE_CAP)
+                    : sum;
 
                 return (
                   <div key={key} className={handles.sheetAttr} title={label}>
@@ -156,13 +222,38 @@ const StatusPanel = ({ player, onOpenScreen }: IProps) => {
                           >
                             {value(`playerStats.${key}.classBonus`)}
                           </EditableText>{' '}
-                          = <b>{live}</b>
+                          {evolutionColumn && (
+                            <>
+                              <span className={handles.sheetAttrEvoField}>
+                                <EditableText
+                                  path={`playerStats.${key}.evolutionBonus`}
+                                  label={`${label}: bônus de evolução`}
+                                  as="number"
+                                  placeholder="+0"
+                                >
+                                  {value(`playerStats.${key}.evolutionBonus`)}
+                                </EditableText>
+                              </span>{' '}
+                            </>
+                          )}
+                          <span className={handles.sheetAttrTotal}>
+                            = <b>{live}</b>
+                          </span>
                         </>
                       ) : data && !data.flat ? (
                         <>
                           {data.base} {formatModifier(data.raceBonus ?? 0)}{' '}
-                          {formatModifier(data.classBonus ?? 0)} ={' '}
-                          <b>{data.total}</b>
+                          {formatModifier(data.classBonus ?? 0)}{' '}
+                          {!!data.evolutionBonus && (
+                            <>
+                              <em className={handles.sheetAttrEvo}>
+                                {formatModifier(data.evolutionBonus)}
+                              </em>{' '}
+                            </>
+                          )}
+                          <span className={handles.sheetAttrTotal}>
+                            = <b>{data.total}</b>
+                          </span>
                         </>
                       ) : data ? (
                         <b>{data.total}</b>
@@ -173,8 +264,18 @@ const StatusPanel = ({ player, onOpenScreen }: IProps) => {
               })}
             </div>
             <p className={handles.sheetLegend}>
-              {hasBreakdown ? 'Valor + Raça + Classe = Total. ' : ''}O número
-              grande é o modificador.
+              {hasBreakdown &&
+                (attributes.some((a) => a.data?.evolutionBonus) ||
+                (editable && evolutionColumn) ? (
+                  <>
+                    Valor + Raça + Classe +{' '}
+                    <em className={handles.sheetAttrEvo}>Evolução</em> =
+                    Total.{' '}
+                  </>
+                ) : (
+                  'Valor + Raça + Classe = Total. '
+                ))}
+              O número grande é o modificador.
             </p>
             {editable && lineage && (
               <p className={handles.sheetLegend}>
@@ -185,10 +286,15 @@ const StatusPanel = ({ player, onOpenScreen }: IProps) => {
                     : `${lineage.subrace ? `${lineage.name} · ${lineage.subrace.name}` : lineage.name} sugere ${
                         suggested.map((chip) => chip.label).join(' · ') || '—'
                       }.`}
+                {evolutionRecord &&
+                  ` ${evolutionRecord.name} soma ${summed((_, key) => extra[key] ?? 0).join(' · ')}.`}
                 {mismatch && (
                   <span className={handles.sheetLegendWarn}>
                     {' '}
-                    A coluna Raça soma {filled.join(' · ') || 'nada'}. Confira.
+                    {evolutionColumn
+                      ? 'As colunas Raça e Evolução somam '
+                      : 'A coluna Raça soma '}
+                    {filled.join(' · ') || 'nada'}. Confira.
                   </span>
                 )}
               </p>

@@ -173,7 +173,11 @@ async function main() {
 
   const blank = async () => {
     const made = await svc.createBlankSheet(owner.forumUserId, admin);
-    await Player.updateOne({ _id: made.id }, { $set: { description: MARK } });
+    // The origin roll has its own suite (crossEvolution.db.test.ts).
+    await Player.updateOne(
+      { _id: made.id },
+      { $set: { description: MARK }, $unset: { 'creation.originRoll': '' } }
+    );
     return made.id;
   };
   const raw = async (id: string) =>
