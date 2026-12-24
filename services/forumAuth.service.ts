@@ -365,6 +365,33 @@ function syncNarratorRole(account: SyncAccount): Promise<string> {
   });
 }
 
+const ROLE_REFRESH_MS = 60_000;
+const roleCheckedAt = new Map<number, number>();
+
+/**
+ * Role sync for an already open session, so reloading the app picks up a change
+ * of forum group. Reads the forum at most once a minute per account and keeps
+ * the current role on any failure.
+ */
+export async function refreshForumRole(
+  forumUserId: number,
+  role: string
+): Promise<string> {
+  if (!isSyncableRole(role)) return role;
+  const now = Date.now();
+  if (now - (roleCheckedAt.get(forumUserId) ?? 0) < ROLE_REFRESH_MS) {
+    return role;
+  }
+  roleCheckedAt.set(forumUserId, now);
+  try {
+    const account = await User.findOne({ forumUserId });
+    return account ? await syncNarratorRole(account) : role;
+  } catch (error) {
+    console.error('Forum role refresh error:', error);
+    return role;
+  }
+}
+
 // ===== USER RESOLUTION =====
 
 type ResolveResult =

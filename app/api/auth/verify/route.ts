@@ -5,6 +5,7 @@ import {
   setSessionCookie,
   clearSessionCookie,
 } from '@/services/auth.service';
+import { refreshForumRole } from '@/services/forumAuth.service';
 import { canEditPortal, isPortalOwner } from '@/lib/portalAccess';
 import { canManageAdventures, canSeeLinkedAccounts } from '@/lib/roles';
 
@@ -29,6 +30,11 @@ export async function GET() {
     if (!session) {
       await clearSessionCookie();
       return NextResponse.json({ error: 'Não autenticado' }, { status: 401 });
+    }
+
+    // A change of forum group shows up on reload, without logging in again.
+    if (session.forumUserId) {
+      session.role = await refreshForumRole(session.forumUserId, session.role);
     }
 
     // Re-sign with the current role and reset expiry (sliding session).
