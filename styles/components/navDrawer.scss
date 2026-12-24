@@ -59,7 +59,13 @@ $nav-inset: $spacing-6;
   width: 100%;
   box-sizing: border-box;
   padding: $spacing-4 $nav-inset;
+  // Group rows are buttons: same look as the links.
+  flex-shrink: 0;
+  background: none;
+  border: none;
   border-top: 1px solid $color-border;
+  cursor: pointer;
+  text-align: left;
   text-decoration: none;
   transition:
     background-color 0.2s ease,
@@ -91,6 +97,50 @@ $nav-inset: $spacing-6;
       opacity: 1;
     }
   }
+}
+
+.navSubdrawer {
+  @include flex-col-start();
+  width: 100%;
+  animation: nav-subdrawer-in 0.2s ease;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes nav-subdrawer-in {
+  from {
+    opacity: 0;
+    transform: translateX($spacing-6);
+  }
+}
+
+.navSubBack {
+  @include flex-row-start();
+  align-items: center;
+  gap: $spacing-3;
+  width: 100%;
+  box-sizing: border-box;
+  padding: $spacing-4 $nav-inset;
+  background: $accent-overlay;
+  border: none;
+  border-top: 1px solid $color-border;
+  cursor: pointer;
+  text-transform: uppercase;
+  @include cinzel-md($color-accent, $font-weight-semibold, 1.4, 1px);
+  @include focus-ring();
+
+  &:hover {
+    background: $accent-overlay-hover;
+  }
+}
+
+.navSubBackIcon {
+  width: $spacing-4;
+  height: $spacing-4;
+  flex-shrink: 0;
+  transform: rotate(180deg);
 }
 
 .navItemLabel {

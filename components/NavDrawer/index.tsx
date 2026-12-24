@@ -4,7 +4,7 @@ import Link from 'next/link';
 
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import { roleLabel } from '@/lib/roles';
-import { useNavDrawer } from './useNavDrawer';
+import { isNavGroup, useNavDrawer } from './useNavDrawer';
 import Drawer from '../Drawer';
 import ThemeSwitch from '../ThemeSwitch';
 import { ChevronRightIcon, CloseIcon, LogOutIcon, UserIcon } from '../Icons';
@@ -13,8 +13,37 @@ import '@/styles/components/navDrawer.scss';
 
 const NavDrawer = () => {
   const handles = useCssHandles(NavDrawerHandles);
-  const { user, navItems, isActive, closeDrawer, handleLogout, isLoggingOut } =
-    useNavDrawer();
+  const {
+    user,
+    navEntries,
+    openGroup,
+    enterGroup,
+    leaveGroup,
+    returnedFrom,
+    isActive,
+    closeDrawer,
+    handleLogout,
+    isLoggingOut,
+  } = useNavDrawer();
+
+  const itemClass = (active: boolean) =>
+    active
+      ? `${handles.navItem} ${applyModifiers(handles.navItem, 'active')}`
+      : handles.navItem;
+
+  const renderLink = ({ href, label }: { href: string; label: string }) => (
+    <Link
+      key={href}
+      href={href}
+      prefetch={false}
+      onClick={closeDrawer}
+      aria-current={isActive(href) ? 'page' : undefined}
+      className={itemClass(isActive(href))}
+    >
+      <span className={handles.navItemLabel}>{label}</span>
+      <ChevronRightIcon className={handles.navItemChevron} />
+    </Link>
+  );
 
   // The shared DrawerHeader/DrawerContent pair is skipped on purpose: this drawer
   // needs edge-to-edge rows and a footer pinned to the bottom, which their own
@@ -34,23 +63,40 @@ const NavDrawer = () => {
       </div>
 
       <nav className={handles.navDrawerNav}>
-        {navItems.map(({ href, label }) => (
-          <Link
-            key={href}
-            href={href}
-            prefetch={false}
-            onClick={closeDrawer}
-            aria-current={isActive(href) ? 'page' : undefined}
-            className={`${handles.navItem}${
-              isActive(href)
-                ? ` ${applyModifiers(handles.navItem, 'active')}`
-                : ''
-            }`}
-          >
-            <span className={handles.navItemLabel}>{label}</span>
-            <ChevronRightIcon className={handles.navItemChevron} />
-          </Link>
-        ))}
+        {openGroup ? (
+          <div key={openGroup.label} className={handles.navSubdrawer}>
+            <button
+              type="button"
+              className={handles.navSubBack}
+              onClick={leaveGroup}
+              aria-label={`Voltar ao menu (${openGroup.label})`}
+              autoFocus
+            >
+              <ChevronRightIcon className={handles.navSubBackIcon} />
+              <span>{openGroup.label}</span>
+            </button>
+            {openGroup.items.map(renderLink)}
+          </div>
+        ) : (
+          navEntries.map((entry) =>
+            isNavGroup(entry) ? (
+              <button
+                key={entry.label}
+                type="button"
+                className={itemClass(
+                  entry.items.some((item) => isActive(item.href))
+                )}
+                onClick={() => enterGroup(entry.label)}
+                autoFocus={entry.label === returnedFrom}
+              >
+                <span className={handles.navItemLabel}>{entry.label}</span>
+                <ChevronRightIcon className={handles.navItemChevron} />
+              </button>
+            ) : (
+              renderLink(entry)
+            )
+          )
+        )}
       </nav>
 
       <div className={handles.navDrawerFooter}>
