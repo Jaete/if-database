@@ -79,6 +79,7 @@
     "test:catalogs": "npx tsx __tests__/catalogPicks.test.ts && npx tsx __tests__/catalogRequirement.test.ts && npx tsx __tests__/inlineCatalog.test.ts && npx tsx __tests__/espadachimLists.test.ts && npx tsx __tests__/mongeLists.test.ts",
     "test:cardgame": "npx tsx __tests__/cardGameCards.test.ts && npx tsx __tests__/cardGameEngine.test.ts && npx tsx __tests__/cardGameBot.test.ts && npx tsx __tests__/cardGameController.test.ts && npx tsx __tests__/cardGameSim.test.ts && npx tsx __tests__/cardGameLayout.test.ts && npx tsx __tests__/cardGameAudio.test.ts && npx tsx __tests__/cardGameDeck.test.ts",
     "test:cardgame:db": "ALLOW_DB_TESTS=1 npx tsx __tests__/cardDeck.db.test.ts",
+    "test:dice": "npx tsx __tests__/diceGameRules.test.ts && npx tsx __tests__/diceGameEngine.test.ts && npx tsx __tests__/diceGameController.test.ts && npx tsx __tests__/diceGamePhysics.test.ts",
     "test:skills": "npx tsx __tests__/skills.test.ts",
     "test:audit": "npx tsx __tests__/sheetAudit.test.ts",
     "test:combat": "npx tsx __tests__/combatMath.test.ts",
@@ -104,6 +105,7 @@
     "preview:talentgrants": "npx tsx scripts/previewTalentGrants.ts"
   },
   "dependencies": {
+    "cannon-es": "^0.20.0",
     "dotenv": "^17.3.1",
     "mammoth": "^1.12.0",
     "mongodb": "^7.1.1",

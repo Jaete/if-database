@@ -1,0 +1,126 @@
+'use client';
+
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { createController } from '@/lib/diceGame/controller';
+import { primeDiceAudio } from '@/lib/diceGame/audio';
+import { armSounds } from '@/lib/sheetSounds';
+import {
+  getPhysicsPref,
+  getServerPhysicsPref,
+  setPhysicsPref,
+  subscribePhysicsPref,
+} from './physicsPref';
+import { createStage } from './stage';
+
+const rollDie = () => {
+  // Rejection sampling keeps the six faces equally likely.
+  const buffer = new Uint32Array(1);
+  do crypto.getRandomValues(buffer);
+  while (buffer[0] >= 4294967292);
+  return (buffer[0] % 6) + 1;
+};
+
+const createGame = () => {
+  const stage = createStage();
+  const controller = createController({
+    director: stage.director,
+    clock: {
+      setTimeout: (fn, ms) => window.setTimeout(fn, ms),
+      clearTimeout: (handle) => window.clearTimeout(handle as number),
+    },
+    rollDie,
+    pace: () =>
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.7 : 1,
+  });
+  return { stage, controller };
+};
+
+export const useDiceGame = () => {
+  const [{ stage, controller }] = useState(createGame);
+  const snapshot = useSyncExternalStore(
+    controller.subscribe,
+    controller.getSnapshot,
+    controller.getSnapshot
+  );
+  const physics = useSyncExternalStore(
+    subscribePhysicsPref,
+    getPhysicsPref,
+    getServerPhysicsPref
+  );
+  const [cupCount, setCupCount] = useState(6);
+  const [held, setHeld] = useState(false);
+  const [refusals, setRefusals] = useState(0);
+
+  useEffect(() => {
+    stage.onCupCount(setCupCount);
+    const move = (e: PointerEvent) => stage.move(e.clientX, e.clientY);
+    const release = () => {
+      stage.release();
+      setHeld(false);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
+    window.addEventListener('blur', release);
+    return () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', release);
+      window.removeEventListener('pointercancel', release);
+      window.removeEventListener('blur', release);
+      controller.dispose();
+    };
+  }, [stage, controller]);
+
+  useEffect(() => {
+    stage.setPhysics(physics);
+  }, [stage, physics]);
+
+  const refuse = () => {
+    const { busy, match } = controller.getSnapshot();
+    if (busy || match.active !== 'you') return;
+    stage.director.sound('nope');
+    setRefusals((n) => n + 1);
+  };
+
+  const start = (goal: number) => {
+    armSounds();
+    primeDiceAudio();
+    controller.start(goal);
+  };
+
+  /** `pointer` keeps the cup in the hand until the button is released. */
+  const roll = (pointer?: { x: number; y: number }) => {
+    // Checked before the hand takes the cup, so a refused throw leaves it free.
+    if (!controller.canRoll()) {
+      refuse();
+      return;
+    }
+    primeDiceAudio();
+    if (pointer) {
+      stage.move(pointer.x, pointer.y);
+      stage.grab();
+      setHeld(true);
+    }
+    controller.roll();
+  };
+
+  const bank = () => {
+    if (!controller.bank()) refuse();
+  };
+
+  return {
+    attachTable: stage.attachTable,
+    attachCup: stage.attachCup,
+    attachDie: stage.attachDie,
+    controller,
+    snapshot,
+    cupCount,
+    held,
+    refusals,
+    start,
+    roll,
+    bank,
+    physics,
+    setPhysics: setPhysicsPref,
+  };
+};

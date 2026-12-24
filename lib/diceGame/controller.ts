@@ -1,0 +1,381 @@
+/**
+ * Drives one human against the bot. No React and no DOM: time comes from the
+ * injected clock and every movement on the table from the injected director.
+ */
+import {
+  bankTurn,
+  canBank,
+  canRoll,
+  closeTurn,
+  createMatch,
+  feltDice,
+  gatherDice,
+  passTurn,
+  selection,
+  setAside,
+  throwDice,
+  toggleDie,
+} from './engine';
+import type { IMatch, TSide } from './engine';
+import { botBanks, botPick } from './rules';
+import { formatPoints, groupList } from './text';
+
+export interface IClock {
+  setTimeout: (fn: () => void, ms: number) => unknown;
+  clearTimeout: (handle: unknown) => void;
+}
+
+export type TDiceSound =
+  | 'select'
+  | 'pour'
+  | 'bank'
+  | 'bust'
+  | 'win'
+  | 'turn'
+  | 'nope';
+
+export interface IDirector {
+  /** Puts dice and cup where a fresh match has them. */
+  reset: (match: IMatch) => void;
+  /** Drops whatever is moving. */
+  cancel: () => void;
+  setRate: (rate: number) => void;
+  select: (id: number, on: boolean) => void;
+  /** `match` already holds the new rail; `moved` just left the felt. */
+  aside: (match: IMatch, moved: number[]) => Promise<void>;
+  gather: (side: TSide, ids: number[]) => Promise<void>;
+  /** Resolves when the cup may be turned over. */
+  shake: (side: TSide) => Promise<void>;
+  /**
+   * Resolves with the faces that ended up when the table itself decides them
+   * (simulated dice); with nothing when it only showed the given values.
+   */
+  pour: (
+    side: TSide,
+    dice: { id: number; value: number }[]
+  ) => Promise<number[] | void>;
+  cupHome: (side: TSide) => Promise<void>;
+  sound: (name: TDiceSound) => void;
+}
+
+export interface ISnapshot {
+  screen: 'goal' | 'play';
+  match: IMatch;
+  busy: boolean;
+  /** Overrides the hint on the slip. */
+  note: string | null;
+  /** The opponent's turn was sped up. */
+  hurried: boolean;
+  /** Non zero while the "all six scored" ribbon is up. */
+  ribbon: number;
+  /** Points just banked, floating over the peg board. */
+  gain: { id: number; side: TSide; points: number } | null;
+  /** Increases every time the bell rings. */
+  bell: number;
+  /** The end of match bill is on the table. */
+  bill: boolean;
+}
+
+export interface IControllerOptions {
+  director: IDirector;
+  clock: IClock;
+  /** 1 to 6. */
+  rollDie: () => number;
+  /** Multiplies every pause (reduced motion). */
+  pace?: () => number;
+}
+
+export type IController = ReturnType<typeof createController>;
+
+const DEFAULT_GOAL = 4000;
+const STOP = Symbol('stop');
+
+export const createController = ({
+  director,
+  clock,
+  rollDie,
+  pace = () => 1,
+}: IControllerOptions) => {
+  let run = 0;
+  let rate = 1;
+  let serial = 0;
+  let fullShown = false;
+  const timers = new Set<unknown>();
+  const listeners = new Set<() => void>();
+
+  const idle = (screen: ISnapshot['screen'], match: IMatch): ISnapshot => ({
+    screen,
+    match,
+    busy: false,
+    note: null,
+    hurried: false,
+    ribbon: 0,
+    gain: null,
+    bell: 0,
+    bill: false,
+  });
+
+  let state = idle('goal', createMatch(DEFAULT_GOAL));
+
+  const set = (patch: Partial<ISnapshot>) => {
+    state = { ...state, ...patch };
+    listeners.forEach((listener) => listener());
+  };
+
+  const later = (ms: number, fn: () => void) => {
+    const handle = clock.setTimeout(() => {
+      timers.delete(handle);
+      fn();
+    }, ms);
+    timers.add(handle);
+  };
+
+  /** Waits for `promise`, abandoning the flow if the match changed. */
+  const guard = async <T>(promise: Promise<T>) => {
+    const mine = run;
+    const result = await promise;
+    if (mine !== run) throw STOP;
+    return result;
+  };
+
+  const sleep = (ms: number) =>
+    guard(new Promise<void>((done) => later(ms * rate * pace(), () => done())));
+
+  const act = async (flow: () => Promise<unknown>) => {
+    if (state.busy) return;
+    set({ busy: true });
+    const mine = run;
+    try {
+      await flow();
+      if (mine === run) set({ busy: false });
+    } catch (error) {
+      // A cancelled flow may also surface as the director's own rejection.
+      if (error !== STOP && mine === run) throw error;
+    }
+  };
+
+  const ribbon = () => {
+    const id = ++serial;
+    director.sound('win');
+    set({ ribbon: id });
+    later(1950, () => state.ribbon === id && set({ ribbon: 0 }));
+  };
+
+  const commit = async () => {
+    const moved = state.match.selected;
+    const match = setAside(state.match);
+    if (match === state.match) return;
+    director.sound('select');
+    set({ match });
+    await guard(director.aside(match, moved));
+  };
+
+  /** false when the throw busted (the turn is already over). */
+  const roll = async (): Promise<boolean> => {
+    const side = state.match.active;
+    fullShown = false;
+    set({ ribbon: 0, note: side === 'you' ? null : state.note });
+    if (state.match.selected.length) await commit();
+
+    const back = state.match.dice.filter((d) => d.where !== 'cup');
+    const match = gatherDice(state.match);
+    const ids = back
+      .filter((d) => match.dice[d.id].where === 'cup')
+      .map((d) => d.id);
+    set({ match });
+    await guard(director.gather(side, ids));
+    await guard(director.shake(side));
+
+    // Drawn only now, as the cup turns: shaking changes nothing.
+    const thrown = state.match.dice.filter((d) => d.where === 'cup');
+    const values = thrown.map(() => rollDie());
+    director.sound('pour');
+    const landed = await guard(
+      director.pour(
+        side,
+        thrown.map((d, i) => ({ id: d.id, value: values[i] }))
+      )
+    );
+    const next = throwDice(state.match, landed || values);
+    set({ match: next });
+    if (next.phase !== 'bust') return true;
+    await bust();
+    return false;
+  };
+
+  const bust = async () => {
+    const { active, lost } = state.match;
+    const points = formatPoints(lost);
+    const note =
+      active === 'you'
+        ? lost
+          ? `Nada pontua. Você perde os ${points} pontos do turno.`
+          : 'Nada pontua. A vez passa.'
+        : lost
+          ? `Nada pontua. O Encapuzado perde ${points} pontos.`
+          : 'Nada pontua para o Encapuzado.';
+    director.sound('bust');
+    set({ note });
+    await sleep(2500);
+    set({ match: closeTurn(state.match) });
+    await pass();
+  };
+
+  const pass = async () => {
+    const side = state.match.active;
+    rate = 1;
+    director.setRate(rate);
+    set({
+      hurried: false,
+      note:
+        side === 'you'
+          ? 'O copo vai para o Encapuzado.'
+          : 'O copo volta para você.',
+    });
+    const out = state.match.dice.filter((d) => d.where !== 'cup');
+    await guard(
+      director.gather(
+        side,
+        out.map((d) => d.id)
+      )
+    );
+    const match = passTurn(state.match);
+    set({ match });
+    await guard(director.cupHome(match.active));
+    set({ note: null });
+    if (match.active === 'opp') await foeTurn();
+    else director.sound('turn');
+  };
+
+  const bank = async () => {
+    const side = state.match.active;
+    director.sound('bank');
+    set({ bell: state.bell + 1, ribbon: 0 });
+    await commit();
+    const match = bankTurn(state.match);
+    const points = match.score[side] - state.match.score[side];
+    const id = ++serial;
+    set({
+      match,
+      gain: { id, side, points },
+      note: `${side === 'you' ? 'Você guardou' : 'O Encapuzado guardou'} ${formatPoints(points)} pontos.`,
+    });
+    later(1500, () => state.gain?.id === id && set({ gain: null }));
+    await sleep(1150);
+    if (match.phase !== 'over') return pass();
+    await sleep(300);
+    director.sound(match.winner === 'you' ? 'win' : 'bust');
+    set({ bill: true });
+  };
+
+  const select = (id: number) => {
+    const match = toggleDie(state.match, id);
+    if (match === state.match) return false;
+    const on = match.selected.includes(id);
+    if (!on) fullShown = false;
+    director.sound('select');
+    director.select(id, on);
+    set({ match });
+    return true;
+  };
+
+  const foeTurn = async () => {
+    await sleep(450);
+    for (;;) {
+      set({
+        note: state.match.selected.length
+          ? 'O Encapuzado arrisca o resto…'
+          : 'O Encapuzado chacoalha o copo…',
+      });
+      if (!(await roll())) return;
+      await sleep(450);
+      const felt = feltDice(state.match);
+      const pick = botPick(
+        felt.map((d) => d.value),
+        state.match.turn
+      )!;
+      for (const index of pick.indexes) {
+        select(felt[index].id);
+        await sleep(230);
+      }
+      set({
+        note: `O Encapuzado separa ${groupList(pick.groups)}: ${formatPoints(pick.points)} pontos.`,
+      });
+      const left = felt.length - pick.indexes.length;
+      if (!left) ribbon();
+      await sleep(left ? 1250 : 1900);
+      const { turn, score, goal } = state.match;
+      if (botBanks(turn + pick.points, left, score.opp, score.you, goal)) {
+        return bank();
+      }
+    }
+  };
+
+  const reset = (screen: ISnapshot['screen'], match: IMatch) => {
+    run++;
+    rate = 1;
+    fullShown = false;
+    timers.forEach((handle) => clock.clearTimeout(handle));
+    timers.clear();
+    director.cancel();
+    director.setRate(rate);
+    director.reset(match);
+    set(idle(screen, match));
+  };
+
+  const myMove = () => !state.busy && state.match.active === 'you';
+
+  return {
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    getSnapshot: () => state,
+    start: (goal: number, first: TSide = 'you') => {
+      reset('play', createMatch(goal, first));
+      if (first === 'opp') void act(foeTurn);
+    },
+    toGoal: () => reset('goal', createMatch(DEFAULT_GOAL)),
+    /** The loser opens the next match. */
+    rematch: () => {
+      const { goal, winner } = state.match;
+      const first = winner === 'you' ? 'opp' : 'you';
+      reset('play', createMatch(goal, first));
+      if (first === 'opp') void act(foeTurn);
+    },
+    toggle: (id: number) => {
+      if (!myMove() || !select(id)) return;
+      const { ok } = selection(state.match);
+      const all = state.match.selected.length === feltDice(state.match).length;
+      if (ok && all && !fullShown) {
+        fullShown = true;
+        ribbon();
+      }
+    },
+    /** Whether `roll` would be accepted right now. Changes nothing. */
+    canRoll: () => myMove() && canRoll(state.match),
+    /** false when the move is refused. */
+    roll: () => {
+      if (!myMove() || !canRoll(state.match)) return false;
+      void act(roll);
+      return true;
+    },
+    bank: () => {
+      if (!myMove() || !canBank(state.match)) return false;
+      void act(bank);
+      return true;
+    },
+    hurry: () => {
+      if (state.match.active !== 'opp') return;
+      rate = 0.35;
+      director.setRate(rate);
+      set({ hurried: true });
+    },
+    dispose: () => {
+      run++;
+      timers.forEach((handle) => clock.clearTimeout(handle));
+      timers.clear();
+      director.cancel();
+    },
+  };
+};
