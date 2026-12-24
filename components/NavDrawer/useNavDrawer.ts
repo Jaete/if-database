@@ -32,7 +32,6 @@ export const useNavDrawer = () => {
 
   const navItems: readonly { href: string; label: string }[] = [
     ...NAV_ITEMS,
-    ...(user?.canUseQuestions ? [{ href: '/duvidas', label: 'Dúvidas' }] : []),
     ...(user?.canManageAdventures
       ? [{ href: '/aventuras', label: 'Aventuras' }]
       : []),

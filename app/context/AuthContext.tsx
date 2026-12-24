@@ -17,8 +17,6 @@ interface IUser {
   avatarUrl?: string;
   // Conta do fórum ligada; serve para reconhecer as fichas que são suas.
   forumUserId?: number;
-  // Só mostra o link das dúvidas; a barreira real é a página e a API.
-  canUseQuestions?: boolean;
   // Só mostra o link das aventuras; a barreira real é a página e a API.
   canManageAdventures?: boolean;
   // Só mostra o link das contas vinculadas; a barreira real é a página.

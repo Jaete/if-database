@@ -5,7 +5,6 @@ import {
   setSessionCookie,
   clearSessionCookie,
 } from '@/services/auth.service';
-import { canUseQuestions } from '@/lib/questionAccess';
 import { canEditPortal, isPortalOwner } from '@/lib/portalAccess';
 import { canManageAdventures, canSeeLinkedAccounts } from '@/lib/roles';
 
@@ -49,7 +48,6 @@ export async function GET() {
         provider: session.provider,
         avatarUrl: session.avatarUrl,
         forumUserId: session.forumUserId,
-        canUseQuestions: canUseQuestions(session),
         canManageAdventures: canManageAdventures(session.role),
         canSeeLinkedAccounts: canSeeLinkedAccounts(session.role),
         canEditPortal: await safeCanEditPortal(session),
