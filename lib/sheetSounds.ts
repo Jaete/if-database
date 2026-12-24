@@ -183,6 +183,9 @@ const GROUP_OF = Object.fromEntries(
   SOUNDS.map(([id, group]) => [id, group])
 ) as Record<SoundId, SoundGroup>;
 
+/** Which of the two preference switches rules a sound. */
+export const soundGroupOf = (id: SoundId): SoundGroup => GROUP_OF[id];
+
 // ── Preferências por pessoa ──────────────────────────────
 
 export interface ISoundSettings {

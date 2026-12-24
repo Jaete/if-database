@@ -1,0 +1,48 @@
+@use '../../styles/globals' as *;
+
+.tavernHub {
+  @include flex-col-start;
+  align-items: center;
+  gap: $spacing-3;
+  padding: $spacing-20 $spacing-4 $spacing-10;
+}
+
+.tavernHubTitle {
+  margin: 0;
+  @include cinzel-3xl($color-accent, $font-weight-bold, 1.2, 0, center);
+  @include gold-decorative-line;
+}
+
+.tavernHubLead {
+  margin: $spacing-3 0 $spacing-4;
+  @include main-md($color-text-muted, $font-weight-regular, 1.5, 0, center);
+}
+
+.tavernHubList {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: $spacing-4;
+  width: 100%;
+  max-width: 42rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tavernHubGame {
+  @include premium-card($spacing-5);
+  @include focus-ring;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-2;
+  height: 100%;
+  text-decoration: none;
+}
+
+.tavernHubName {
+  @include cinzel-xl($color-accent, $font-weight-semibold, 1.2);
+}
+
+.tavernHubDescription {
+  @include main-sm($color-text-muted, $font-weight-regular);
+}

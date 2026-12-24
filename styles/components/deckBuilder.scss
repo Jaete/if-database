@@ -1,0 +1,1259 @@
+@use '../../styles/globals' as *;
+
+// The deck builder: another scene on the 1600x900 table, so the px here are
+// places on that canvas. Everything sits under `.cardGame` to win over the
+// scene's button reset.
+
+// Materials of the scene, the same ones the table uses.
+$deck-wax: #8c2f22;
+$deck-ox: #63372f;
+$deck-ox-hi: #6d3f34;
+$deck-ox-lo: #552c22;
+$deck-ox-gutter: #3d1f1a;
+$deck-lbl-ink: #f2d6a1;
+$deck-lbl-off: #4a3a30;
+$deck-lbl-off-ink: #d8c9ae;
+$deck-steel: #294350;
+$deck-wood: #6d4d31;
+$deck-wood-lo: #4a3120;
+$deck-brass: #c4965a;
+$deck-brass-hi: #f0d29a;
+$deck-brass-lo: #a57a46;
+$deck-brass-ink: #172923;
+$deck-ring-hi: #fbe3b4;
+$deck-ring-lo: #6e4c28;
+$deck-mana: #8fb9c1;
+$deck-mana-lo: #6c9ba6;
+$deck-spell: #d5dedd;
+$deck-spell-lo: #b9c7c7;
+$deck-spent: #cbbd9f;
+$deck-tray-ink: #e9d6b2;
+$deck-candle: rgb(228, 170, 96);
+$deck-out: cubic-bezier(0.16, 1, 0.3, 1);
+$deck-hand: (Georgia, 'Times New Roman', serif);
+
+@mixin hand($color, $line: 1.35) {
+  @include main-lg($color, $font-weight-regular, $line);
+  font-family: $deck-hand;
+  font-style: italic;
+}
+
+@mixin slip {
+  color: $ink-text-light;
+  background: $parchment-elevated;
+  box-shadow: 0 3px 5px rgba(var(--tavern-shadow), 0.45);
+}
+
+@mixin label {
+  padding: $spacing-2 $spacing-4;
+  @include cinzel-md($deck-lbl-ink, $font-weight-semibold, 1.2);
+  white-space: nowrap;
+  background: $deck-ox;
+  border-radius: $radius-md;
+  box-shadow:
+    0 3px 5px rgba(var(--tavern-shadow), 0.5),
+    inset 0 0 0 1px rgba($deck-lbl-ink, 0.35);
+  transition: transform 0.25s $deck-out;
+
+  &:hover:not([aria-disabled='true']) {
+    transform: translateY(-3px);
+  }
+
+  &[aria-disabled='true'] {
+    color: $deck-lbl-off-ink;
+    background: $deck-lbl-off;
+    cursor: default;
+  }
+}
+
+.cardGame {
+  --deck-page: #{$slate-raised};
+  --deck-page-2: #1d2626;
+  --deck-pocket: #161d1d;
+  --deck-page-ink: #e9e1cf;
+  --deck-page-mute: #b9b09c;
+  --deck-page-acc: #{$brass-100};
+  --deck-brass: #a98557;
+
+  @include light {
+    --deck-page: #eadcc1;
+    --deck-page-2: #e3d3b4;
+    --deck-pocket: #cdb991;
+    --deck-page-ink: #{$ink-text-light};
+    --deck-page-mute: #{$ink-muted-light};
+    --deck-page-acc: #{$rust-100};
+  }
+
+  .deckBuilder,
+  .deckBuilderScene {
+    position: absolute;
+    inset: 0;
+  }
+
+  .deckBuilder {
+    animation: deckBuilderIn 0.6s $deck-out;
+  }
+
+  .deckBuilderLight {
+    position: absolute;
+    top: -250px;
+    left: 500px;
+    width: 1500px;
+    height: 1100px;
+    border-radius: 50%;
+    background: radial-gradient(
+      closest-side,
+      rgba($deck-candle, 0.36),
+      rgba($deck-candle, 0.12) 45%,
+      transparent
+    );
+    opacity: var(--glow-k);
+    pointer-events: none;
+  }
+
+  // ── Toolbar ───────────────────────────────────────────────
+  .deckBuilderFind,
+  .deckBuilderSort,
+  .deckBuilderWhere {
+    position: absolute;
+    top: 12px;
+    display: flex;
+    align-items: center;
+    height: 42px;
+    @include slip;
+  }
+
+  .deckBuilderFind {
+    left: 84px;
+    width: 300px;
+    transform: rotate(-0.5deg);
+  }
+
+  .deckBuilderFindInput {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    padding: 0 $spacing-1 0 $spacing-3;
+    @include hand($ink-text-light);
+    background: none;
+    border: 0;
+    @include focus-ring;
+
+    &::placeholder {
+      color: $ink-muted-light;
+    }
+  }
+
+  .deckBuilderFindClear {
+    width: 40px;
+    height: 42px;
+    @include cinzel-xl($rust-100, $font-weight-bold, 1);
+  }
+
+  .deckBuilderSort {
+    left: 396px;
+    gap: $spacing-1;
+    padding: 0 $spacing-3;
+    @include hand($ink-text-light);
+  }
+
+  .deckBuilderSortSelect {
+    height: 36px;
+    @include main-md($ink-text-light, $font-weight-semibold);
+    color-scheme: light;
+    background: $parchment-elevated;
+    border: 0;
+    cursor: pointer;
+    @include focus-ring;
+  }
+
+  .deckBuilderWhere {
+    left: 618px;
+    padding: 0 $spacing-1;
+  }
+
+  .deckBuilderWhereButton {
+    height: 100%;
+    padding: 0 $spacing-2;
+    @include main-md($ink-text-light, $font-weight-semibold);
+    white-space: nowrap;
+    border-block: 3px solid transparent;
+
+    &:hover {
+      color: $rust-100;
+    }
+
+    &[aria-pressed='true'] {
+      color: $deck-wax;
+      border-bottom-color: $deck-wax;
+    }
+  }
+
+  // Index tabs cut from card stock; the open one joins the page.
+  .deckBuilderTabs {
+    position: absolute;
+    top: 62px;
+    display: flex;
+    align-items: flex-end;
+    gap: 5px;
+    height: 44px;
+
+    &--type {
+      left: 42px;
+    }
+
+    &--cost {
+      left: 528px;
+    }
+  }
+
+  .deckBuilderTab {
+    height: 36px;
+    padding: 0 $spacing-3;
+    @include cinzel-md($ink-text-light, $font-weight-semibold, 1.2);
+    white-space: nowrap;
+    background: $parchment-elevated;
+    border-radius: $radius-xl $radius-xl 0 0;
+    box-shadow: 0 -2px 4px rgba(var(--tavern-shadow), 0.3);
+    transition: height 0.2s $deck-out;
+
+    .deckBuilderTabs--cost & {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      width: 49px;
+      padding: 0;
+    }
+
+    &:hover {
+      height: 41px;
+    }
+
+    &[aria-pressed='true'] {
+      height: 44px;
+      color: $deck-lbl-ink;
+      background: $rust-100;
+    }
+  }
+
+  .deckBuilderTabGem {
+    --gem-edge: #{$parchment-line};
+    width: 15px;
+    height: 18px;
+    color: $deck-steel;
+  }
+
+  .deckBuilderRibbons {
+    position: absolute;
+    top: 841px;
+    left: 42px;
+    display: flex;
+    align-items: flex-start;
+    gap: $spacing-2;
+  }
+
+  .deckBuilderRibbon {
+    height: 42px;
+    padding: $spacing-2 $spacing-4 $spacing-3;
+    @include cinzel-md($parchment-surface, $font-weight-semibold, 1.2);
+    background: $deck-steel;
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%);
+    transition: height 0.2s $deck-out;
+
+    &:hover {
+      height: 48px;
+    }
+
+    // The outline would be clipped away with the ribbon's tail.
+    &:focus-visible {
+      clip-path: none;
+    }
+
+    &[aria-pressed='true'] {
+      height: 54px;
+      padding-top: $spacing-3;
+      background: $deck-wax;
+    }
+  }
+
+  // ── Binder ────────────────────────────────────────────────
+  .deckBuilderBinder {
+    position: absolute;
+    top: 104px;
+    left: 20px;
+    width: 968px;
+    height: 736px;
+    border-radius: $radius-xl;
+    background: linear-gradient(
+      90deg,
+      $deck-ox-lo,
+      $deck-ox 3%,
+      $deck-ox-hi 48%,
+      $deck-ox-gutter 50%,
+      $deck-ox-hi 52%,
+      $deck-ox 97%,
+      $deck-ox-lo
+    );
+    box-shadow:
+      0 12px 22px rgba(var(--tavern-shadow), 0.6),
+      inset 0 0 0 2px rgba($deck-lbl-ink, 0.16);
+    perspective: 2400px;
+  }
+
+  .deckBuilderPage {
+    position: absolute;
+    top: 9px;
+    bottom: 9px;
+    width: 468px;
+    padding: $spacing-2 $spacing-5 0;
+    color: var(--deck-page-ink);
+
+    &--left {
+      left: 12px;
+      border-radius: $radius-lg 0 0 $radius-lg;
+      background: linear-gradient(
+        90deg,
+        var(--deck-page) 82%,
+        var(--deck-page-2)
+      );
+    }
+
+    &--right {
+      right: 12px;
+      border-radius: 0 $radius-lg $radius-lg 0;
+      background: linear-gradient(
+        270deg,
+        var(--deck-page) 82%,
+        var(--deck-page-2)
+      );
+    }
+  }
+
+  .deckBuilderPageHead {
+    display: flex;
+    justify-content: space-between;
+    gap: $spacing-2;
+    height: 34px;
+    margin: 0;
+    @include cinzel-xl(var(--deck-page-acc), $font-weight-bold, 34px);
+    white-space: nowrap;
+  }
+
+  .deckBuilderPageNote {
+    @include hand(var(--deck-page-mute), 34px);
+  }
+
+  .deckBuilderGrid {
+    display: grid;
+    grid-template-columns: repeat(3, 130px);
+    justify-content: space-between;
+    row-gap: 5px;
+    margin-top: $spacing-1;
+  }
+
+  .deckBuilderPocket {
+    --game-card-width: 126px;
+    position: relative;
+    height: 219px;
+    padding: 2px 2px 0;
+    border-radius: $radius-xl;
+    background: var(--deck-pocket);
+    box-shadow:
+      inset 0 2px 5px rgba(var(--tavern-shadow), 0.55),
+      0 1px 0 rgba($brass-100, 0.18);
+
+    // The sheen of the plastic sleeve.
+    &::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 126px;
+      height: 176px;
+      border-radius: $radius-xl;
+      background: linear-gradient(
+        118deg,
+        rgba($parchment-float, 0.16) 0 16%,
+        transparent 16.5% 60%,
+        rgba($parchment-float, 0.07) 60.5% 72%,
+        transparent 72.5%
+      );
+      pointer-events: none;
+    }
+
+    &--empty {
+      opacity: 0.5;
+
+      &::after {
+        content: none;
+      }
+    }
+
+    &--full .gameCardFace {
+      background: $deck-spent;
+    }
+
+    &--full .gameCardArt {
+      opacity: 0.6;
+    }
+
+    &--missing .gameCardFace {
+      filter: grayscale(1) brightness(0.62) contrast(0.85);
+    }
+  }
+
+  .deckBuilderCard {
+    cursor: grab;
+    touch-action: none;
+
+    &:hover .gameCardFace {
+      box-shadow:
+        0 0 0 2px $brass-100,
+        0 7px 11px rgba(var(--tavern-shadow), 0.5);
+    }
+
+    .deckBuilderPocket--missing & {
+      cursor: default;
+    }
+  }
+
+  .deckBuilderNotOwned {
+    position: absolute;
+    top: 76px;
+    left: 50%;
+    z-index: 2;
+    padding: $spacing-1 $spacing-3;
+    @include slip;
+    @include hand($ink-text-light, 1.2);
+    white-space: nowrap;
+    transform: translateX(-50%) rotate(-7deg);
+    pointer-events: none;
+  }
+
+  .deckBuilderCopies {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 39px;
+  }
+
+  .deckBuilderStep {
+    width: 32px;
+    height: 39px;
+    @include cinzel-2xl(var(--deck-page-acc), $font-weight-bold, 1);
+    border-radius: $radius-md;
+
+    &:hover:not([aria-disabled='true']) {
+      background: rgba($brass-300, 0.28);
+    }
+
+    &[aria-disabled='true'] {
+      opacity: 0.28;
+    }
+  }
+
+  .deckBuilderPips {
+    display: flex;
+    gap: 6px;
+    @include cinzel-md(var(--deck-page-ink), $font-weight-bold, 1);
+  }
+
+  .deckBuilderPip {
+    width: 8px;
+    height: 8px;
+    border: 1.5px solid var(--deck-page-acc);
+    transform: rotate(45deg);
+
+    &--on {
+      background: var(--deck-page-acc);
+    }
+
+    &--na {
+      background: var(--deck-page-mute);
+      border-color: transparent;
+      opacity: 0.6;
+      transform: rotate(45deg) scale(0.5);
+    }
+  }
+
+  .deckBuilderLeaf {
+    position: absolute;
+    top: 9px;
+    bottom: 9px;
+    left: 488px;
+    z-index: 4;
+    width: 468px;
+    transform-origin: -4px 50%;
+    transform-style: preserve-3d;
+    pointer-events: none;
+
+    .deckBuilderPage {
+      inset: 0;
+      width: auto;
+      backface-visibility: hidden;
+
+      &:last-child {
+        transform: rotateY(180deg);
+      }
+    }
+
+    &--forward {
+      animation: deckBuilderLeaf 0.52s cubic-bezier(0.45, 0.05, 0.3, 1) forwards;
+    }
+
+    &--back {
+      animation: deckBuilderLeaf 0.52s cubic-bezier(0.45, 0.05, 0.3, 1) reverse
+        forwards;
+    }
+  }
+
+  .deckBuilderRings {
+    position: absolute;
+    top: 0;
+    left: 476px;
+    z-index: 5;
+    width: 16px;
+    height: 100%;
+    pointer-events: none;
+
+    i {
+      position: absolute;
+      left: -6px;
+      width: 28px;
+      height: 13px;
+      border-radius: $radius-full;
+      background: linear-gradient(
+        180deg,
+        $deck-ring-hi,
+        $deck-brass 45%,
+        $deck-ring-lo
+      );
+      box-shadow: 0 3px 3px rgba(var(--tavern-shadow), 0.5);
+    }
+  }
+
+  .deckBuilderNone {
+    position: absolute;
+    top: 270px;
+    left: 250px;
+    z-index: 6;
+    width: 470px;
+    padding: $spacing-6 $spacing-8;
+    @include slip;
+    @include hand($ink-text-light, 1.4);
+    text-align: center;
+    transform: rotate(-1deg);
+
+    p {
+      margin: 0 0 $spacing-3;
+    }
+  }
+
+  .deckBuilderPager {
+    position: absolute;
+    top: 846px;
+    left: 504px;
+    display: flex;
+    align-items: center;
+    gap: $spacing-3;
+    width: 476px;
+  }
+
+  .deckBuilderPagerButton {
+    @include label;
+  }
+
+  .deckBuilderPagerRange {
+    flex: 1;
+    min-width: 0;
+    height: 30px;
+    margin: 0;
+    appearance: none;
+    background: repeating-linear-gradient(
+        90deg,
+        $parchment-surface 0 3px,
+        $parchment-line-strong 3px 4px
+      )
+      center / 100% 12px no-repeat;
+    cursor: pointer;
+    @include focus-ring;
+
+    &::-webkit-slider-thumb {
+      appearance: none;
+      width: 18px;
+      height: 30px;
+      background: $deck-wax;
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%);
+    }
+
+    &::-moz-range-thumb {
+      width: 18px;
+      height: 30px;
+      background: $deck-wax;
+      border: 0;
+      border-radius: 0;
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%);
+    }
+  }
+
+  // ── Card box ──────────────────────────────────────────────
+  .deckBuilderBox {
+    position: absolute;
+    top: 12px;
+    left: 1006px;
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-2;
+    width: 320px;
+    height: 876px;
+    padding: $spacing-3;
+    border-radius: $radius-xl;
+    background: linear-gradient(
+      90deg,
+      $deck-wood-lo,
+      $deck-wood 12%,
+      $deck-wood 88%,
+      $deck-wood-lo
+    );
+    box-shadow:
+      0 12px 20px rgba(var(--tavern-shadow), 0.6),
+      inset 0 2px 0 rgba($brass-100, 0.4),
+      inset 0 -4px 0 rgba(var(--tavern-shadow), 0.35);
+
+    &--over {
+      box-shadow:
+        0 0 0 4px $brass-100,
+        0 12px 20px rgba(var(--tavern-shadow), 0.6);
+    }
+  }
+
+  .deckBuilderPlate {
+    flex: none;
+    height: 86px;
+    padding-top: $spacing-2;
+    color: $deck-brass-ink;
+    text-align: center;
+    border-radius: $radius-lg;
+    background: linear-gradient(
+      170deg,
+      $deck-brass-hi,
+      $deck-brass 55%,
+      $deck-brass-lo
+    );
+    box-shadow:
+      inset 0 0 0 2px $brass-400,
+      0 2px 3px rgba(var(--tavern-shadow), 0.4);
+  }
+
+  .deckBuilderPlateTitle {
+    margin: 0;
+    @include cinzel-lg($deck-brass-ink, $font-weight-bold, 1.1, 0, center);
+  }
+
+  .deckBuilderCount {
+    margin: 0;
+    @include cinzel-3xl($deck-brass-ink, $font-weight-bold, 1.2, 0, center);
+    font-size: 2.5rem;
+
+    small {
+      font-size: 1.25rem;
+    }
+  }
+
+  .deckBuilderTray {
+    flex: 1;
+    min-height: 0;
+    padding: $spacing-1 $spacing-2 $spacing-3;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: $radius-xl;
+    background: var(--tavern-tray);
+    box-shadow: inset 0 5px 12px rgba(var(--tavern-shadow), 0.65);
+    scrollbar-width: thin;
+    scrollbar-color: var(--deck-brass) transparent;
+    @include focus-ring;
+  }
+
+  .deckBuilderDivider {
+    display: flex;
+    align-items: center;
+    gap: $spacing-1;
+    width: max-content;
+    height: 20px;
+    margin: 3px 0 0 $spacing-2;
+    padding: 0 $spacing-3 0 $spacing-2;
+    @include cinzel-sm($deck-brass-ink, $font-weight-bold, 20px);
+    background: $deck-brass;
+    border-radius: $radius-lg $radius-lg 0 0;
+  }
+
+  .deckBuilderDividerGem {
+    --gem-edge: #{$parchment-line};
+    width: 13px;
+    height: 16px;
+    color: $deck-steel;
+  }
+
+  .deckBuilderRow {
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 28px;
+    color: $ink-text-light;
+    background: linear-gradient(180deg, $parchment-float, $parchment-elevated);
+    border-radius: $radius-md $radius-md 0 0;
+    box-shadow:
+      0 -1px 0 $parchment-line-strong,
+      0 -2px 4px rgba(var(--tavern-shadow), 0.35);
+    transition: transform 0.2s $deck-out;
+
+    &:hover {
+      transform: translateY(-3px);
+    }
+
+    &--stack2 {
+      border-top: 3px double $parchment-line-strong;
+    }
+
+    &--stack3 {
+      border-top: 5px double $brass-300;
+    }
+
+    &--spell {
+      background: linear-gradient(180deg, $deck-spell, $deck-spell-lo);
+    }
+
+    &--resource {
+      background: linear-gradient(180deg, $deck-mana, $deck-mana-lo);
+    }
+
+    &--fresh {
+      animation: deckBuilderDrop 0.4s $deck-out;
+    }
+
+    &--refresh {
+      animation: deckBuilderDropAgain 0.4s $deck-out;
+    }
+  }
+
+  .deckBuilderRowName {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    padding: 0 $spacing-1 0 $spacing-2;
+    overflow: hidden;
+    @include cinzel-sm($ink-text-light, $font-weight-bold, 24px);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .deckBuilderRowStep {
+    width: 27px;
+    height: 25px;
+    @include cinzel-xl($rust-100, $font-weight-bold, 1);
+
+    .deckBuilderRow--resource & {
+      color: $ink-text-light;
+    }
+
+    &:hover:not([aria-disabled='true']) {
+      background: rgba($rust-100, 0.18);
+    }
+
+    &[aria-disabled='true'] {
+      opacity: 0.3;
+    }
+  }
+
+  .deckBuilderRowCount {
+    width: 29px;
+    @include cinzel-lg($ink-text-light, $font-weight-bold, 1, 0, center);
+  }
+
+  .deckBuilderEmpty {
+    padding: 120px $spacing-6 0;
+    @include hand($deck-tray-ink, 1.4);
+    text-align: center;
+  }
+
+  .deckBuilderStatus {
+    display: grid;
+    flex: none;
+    place-items: center;
+    min-height: 50px;
+    margin: 0;
+    padding: $spacing-1 $spacing-3;
+    @include slip;
+    @include hand($ink-text-light, 1.25);
+    text-align: center;
+    transform: rotate(-0.5deg);
+
+    &--bad {
+      color: $parchment-surface;
+      background: $deck-wax;
+    }
+  }
+
+  // ── Instruments ───────────────────────────────────────────
+  .deckBuilderBack {
+    position: absolute;
+    top: 14px;
+    left: 1346px;
+    @include label;
+  }
+
+  .deckBuilderScale {
+    position: absolute;
+    top: 62px;
+    left: 1338px;
+    width: 250px;
+    text-align: center;
+  }
+
+  .deckBuilderScaleArt {
+    display: block;
+    overflow: visible;
+    filter: drop-shadow(0 6px 5px rgba(var(--tavern-shadow), 0.5));
+  }
+
+  .deckBuilderScaleBeam {
+    transform-origin: 125px 44px;
+    transition: transform 0.8s $deck-out;
+  }
+
+  .deckBuilderScalePan {
+    transition: transform 0.8s $deck-out;
+  }
+
+  .deckBuilderScaleWord {
+    margin: 0;
+    @include cinzel-xl(
+      var(--tavern-engrave),
+      $font-weight-semibold,
+      1.25,
+      0,
+      center
+    );
+  }
+
+  .deckBuilderScaleDetail {
+    margin: 0;
+    @include main-sm(
+      var(--tavern-engrave),
+      $font-weight-semibold,
+      1.2,
+      0,
+      center
+    );
+    white-space: nowrap;
+  }
+
+  .deckBuilderAbacus {
+    position: absolute;
+    top: 332px;
+    left: 1338px;
+    width: 250px;
+    height: 238px;
+  }
+
+  .deckBuilderAbacusArt {
+    display: block;
+    filter: drop-shadow(0 6px 5px rgba(var(--tavern-shadow), 0.5));
+
+    text {
+      @include cinzel-lg($deck-brass-hi, $font-weight-bold, 1);
+      fill: $deck-brass-hi;
+    }
+  }
+
+  .deckBuilderAbacusRod {
+    position: absolute;
+    top: 0;
+    width: 29px;
+    height: 200px;
+    border-radius: $radius-lg;
+
+    &:hover,
+    &[aria-pressed='true'] {
+      background: rgba($brass-100, 0.16);
+    }
+  }
+
+  .deckBuilderAbacusKey {
+    position: absolute;
+    top: 204px;
+    right: 0;
+    left: 0;
+    margin: 0;
+    @include main-sm(
+      var(--tavern-engrave),
+      $font-weight-semibold,
+      1.25,
+      0,
+      center
+    );
+  }
+
+  .deckBuilderAbacusBead {
+    display: inline-block;
+    width: 13px;
+    height: 11px;
+    margin-left: $spacing-2;
+    background: $deck-wax;
+    border-radius: $radius-full;
+
+    &--spell {
+      background: $deck-mana-lo;
+      border-radius: 0;
+      clip-path: polygon(0 50%, 25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%);
+    }
+  }
+
+  .deckBuilderDeal {
+    position: absolute;
+    top: 584px;
+    left: 1346px;
+    width: 234px;
+    height: 92px;
+  }
+
+  .deckBuilderDealBack {
+    position: absolute;
+    top: 4px;
+    left: 6px;
+    width: 62px;
+    height: 86px;
+    color: $brass-300;
+    background: $slate-surface;
+    border: 1px solid $brass-400;
+    border-radius: $radius-lg;
+    box-shadow: 0 2px 3px rgba(var(--tavern-shadow), 0.5);
+
+    & + & {
+      top: 1px;
+      left: 9px;
+    }
+  }
+
+  .deckBuilderDealLabel {
+    position: absolute;
+    top: 26px;
+    left: 62px;
+    @include label;
+
+    .deckBuilderDeal[aria-disabled='true'] & {
+      opacity: 0.6;
+    }
+  }
+
+  .deckBuilderSeal {
+    position: absolute;
+    top: 682px;
+    left: 1380px;
+    isolation: isolate;
+    display: grid;
+    place-items: center;
+    width: 166px;
+    height: 142px;
+    padding: 0 $spacing-8;
+    @include cinzel-xl($deck-lbl-ink, $font-weight-bold, 1.1, 0, center);
+    transition: transform 0.2s $deck-out;
+
+    &:hover:not([aria-disabled='true']) {
+      transform: scale(1.05) rotate(-3deg);
+    }
+
+    &[aria-disabled='true'] {
+      cursor: default;
+
+      .deckBuilderSealArt {
+        color: $rust-100;
+        opacity: 0.75;
+      }
+    }
+
+    &--hit {
+      animation: deckBuilderHit 0.5s $deck-out;
+    }
+
+    &--rehit {
+      animation: deckBuilderHitAgain 0.5s $deck-out;
+    }
+  }
+
+  .deckBuilderSealArt {
+    position: absolute;
+    top: 0;
+    left: 12px;
+    z-index: -1;
+    width: 142px;
+    height: 142px;
+    color: $deck-wax;
+  }
+
+  .deckBuilderTools {
+    position: absolute;
+    top: 838px;
+    left: 1332px;
+    display: flex;
+    justify-content: center;
+    width: 262px;
+    padding: 3px $spacing-1;
+    @include slip;
+    transform: rotate(0.5deg);
+  }
+
+  .deckBuilderTool,
+  .deckBuilderDialogLink {
+    padding: $spacing-2;
+    @include hand($ink-text-light, 1.3);
+    white-space: nowrap;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+
+    &[aria-disabled='true'] {
+      text-decoration: none;
+      opacity: 0.45;
+      cursor: default;
+    }
+  }
+
+  .deckBuilderTool {
+    padding: $spacing-2 $spacing-1;
+    font-size: 0.95rem;
+  }
+
+  // ── Above the scene ───────────────────────────────────────
+  .deckBuilderZoom {
+    --game-card-width: 264px;
+    position: absolute;
+    z-index: 50;
+    width: 264px;
+    pointer-events: none;
+    animation: deckBuilderFade 0.14s;
+
+    .gameCardFace {
+      box-shadow: 0 16px 26px rgba(var(--tavern-shadow), 0.65);
+    }
+  }
+
+  .deckBuilderZoomNote {
+    margin: $spacing-2 0 0;
+    padding: $spacing-1 $spacing-2;
+    @include main-md($deck-lbl-ink, $font-weight-regular, 1.3, 0, center);
+    background: $deck-ox;
+    border-radius: $radius-md;
+  }
+
+  .deckBuilderGhost,
+  .deckBuilderFlight {
+    --game-card-width: 126px;
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 90;
+    pointer-events: none;
+  }
+
+  .deckBuilderFlight {
+    animation: deckBuilderFly 0.38s cubic-bezier(0.4, 0, 0.6, 1) forwards;
+  }
+
+  .deckBuilderVeil {
+    position: absolute;
+    inset: -600px;
+    z-index: 80;
+    background: rgba(var(--tavern-shade), 0.78);
+    animation: deckBuilderFade 0.25s;
+  }
+
+  .deckBuilderDialog {
+    position: absolute;
+    z-index: 81;
+    text-align: center;
+    animation: deckBuilderFade 0.3s;
+
+    &--sheet {
+      top: 240px;
+      left: 540px;
+      width: 520px;
+      padding: $spacing-10 $spacing-10 $spacing-8;
+      color: $ink-text-light;
+      background: linear-gradient(
+        180deg,
+        $parchment-float,
+        $parchment-surface 30%,
+        $parchment-elevated
+      );
+      border-radius: $radius-sm;
+      box-shadow: 0 14px 26px rgba(var(--tavern-shadow), 0.6);
+      transform: rotate(-0.8deg);
+
+      p {
+        margin: $spacing-3 0 0;
+        @include hand($ink-text-light, 1.45);
+        text-align: center;
+      }
+    }
+
+    &--bare {
+      top: 190px;
+      left: 60px;
+      width: 1480px;
+    }
+  }
+
+  .deckBuilderDialogTitle {
+    margin: 0;
+    @include cinzel-3xl($rust-100, $font-weight-bold, 1.15, 0, center);
+  }
+
+  .deckBuilderDialogActions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: $spacing-3;
+    margin-top: $spacing-5;
+  }
+
+  .deckBuilderDialogAction {
+    @include label;
+  }
+
+  // Over the veil the link would be ink on wood.
+  .deckBuilderDialog--bare .deckBuilderDialogLink {
+    color: $deck-lbl-ink;
+  }
+
+  .deckBuilderHand {
+    --game-card-width: 196px;
+    display: flex;
+    justify-content: center;
+    gap: $spacing-3;
+    height: 300px;
+    margin: 0 0 $spacing-8;
+    padding: 0;
+    list-style: none;
+  }
+
+  .deckBuilderHandCard {
+    transform: translateY(calc(var(--m) * var(--m) * 5px))
+      rotate(calc(var(--m) * 2deg));
+    animation: deckBuilderDeal 0.5s $deck-out backwards;
+    animation-delay: calc(var(--k) * 70ms);
+  }
+
+  .deckBuilderHandNote {
+    display: inline-block;
+    max-width: 860px;
+    padding: $spacing-4 $spacing-8;
+    @include slip;
+    @include hand($ink-text-light, 1.45);
+    text-align: center;
+    transform: rotate(-0.4deg);
+  }
+
+  .deckBuilderHandVerdict {
+    display: block;
+    @include cinzel-2xl($rust-100, $font-weight-bold, 1.3, 0, center);
+  }
+
+  .deckBuilderToast {
+    position: absolute;
+    top: 760px;
+    left: 504px;
+    z-index: 95;
+    margin: 0;
+    padding: $spacing-2 $spacing-6;
+    @include slip;
+    @include hand($ink-text-light, 1.3);
+    white-space: nowrap;
+    opacity: 0;
+    transform: translate(-50%, 20px) rotate(-0.5deg);
+    transition:
+      opacity 0.25s $deck-out,
+      transform 0.25s $deck-out;
+    pointer-events: none;
+
+    &--on {
+      opacity: 1;
+      transform: translate(-50%, 0) rotate(-0.5deg);
+    }
+  }
+}
+
+@keyframes deckBuilderIn {
+  from {
+    opacity: 0;
+    transform: translateY(960px);
+  }
+}
+
+@keyframes deckBuilderFade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes deckBuilderLeaf {
+  from {
+    transform: rotateY(0);
+  }
+
+  to {
+    transform: rotateY(-180deg);
+  }
+}
+
+// Twins: swapping between two names restarts an animation on the same node.
+@each $name in deckBuilderDrop, deckBuilderDropAgain {
+  @keyframes #{$name} {
+    from {
+      opacity: 0;
+      transform: translateY(-26px);
+    }
+  }
+}
+
+@each $name in deckBuilderHit, deckBuilderHitAgain {
+  @keyframes #{$name} {
+    from {
+      opacity: 0;
+      transform: scale(1.5) rotate(9deg);
+    }
+  }
+}
+
+@keyframes deckBuilderFly {
+  from {
+    transform: translate(var(--from-x), var(--from-y)) rotate(-2deg);
+  }
+
+  to {
+    opacity: 0.2;
+    transform: translate(1100px, 280px) rotate(5deg) scale(0.45);
+  }
+}
+
+@keyframes deckBuilderDeal {
+  from {
+    opacity: 0;
+    transform: translate(500px, 300px) rotate(30deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cardGame [class*='deckBuilder'] {
+    animation-delay: 0s !important;
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

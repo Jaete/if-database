@@ -1,0 +1,429 @@
+@use 'sass:color';
+@use '../../styles/globals' as *;
+
+// A card is a physical prop: parchment and ink in both themes, so it uses the
+// static primitives. Only the materials of the tavern scene are declared here.
+$card-paper-tired: color.adjust($parchment-line-strong, $lightness: 6%);
+$card-wax: #8c2f22;
+$card-steel: #294350;
+$card-moss: #304d3d;
+$card-sand: #c88a3e;
+$card-glass: #cfe0dd;
+$card-fire: #d8652a;
+$card-shadow: $slate-code;
+
+// Everything inside is sized in `cqw`, so the parent only sets the width
+// (--game-card-width). Design width: 156 units = 100cqw.
+.gameCard {
+  position: relative;
+  flex: none;
+  width: var(--game-card-width, 9.75rem);
+  aspect-ratio: 156 / 218;
+  container-type: inline-size;
+  perspective: 56rem;
+  border-radius: $radius-xl;
+  user-select: none;
+  @include focus-ring;
+}
+
+.gameCard--interactive {
+  cursor: pointer;
+}
+
+.gameCardBody {
+  position: absolute;
+  inset: 0;
+}
+
+.gameCardFace,
+.gameCardBack {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: $radius-xl;
+  box-shadow: 0 0.2rem 0.4rem rgba($card-shadow, 0.5);
+  backface-visibility: hidden;
+  transition:
+    transform 0.45s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.2s;
+}
+
+.gameCardFace {
+  color: $ink-text-light;
+  background: linear-gradient(
+    160deg,
+    $parchment-float,
+    $parchment-surface 40%,
+    $parchment-elevated
+  );
+  border: 1px solid $parchment-line-strong;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 2cqw;
+    border: 1px solid $brass-300;
+    border-radius: $radius-md;
+    opacity: 0.7;
+    pointer-events: none;
+  }
+}
+
+.gameCardBack {
+  color: $brass-300;
+  background: $slate-surface;
+  border: 1px solid $brass-400;
+  transform: rotateY(180deg);
+}
+
+.gameCardBackArt {
+  width: 100%;
+  height: 100%;
+}
+
+.gameCard--faceDown {
+  .gameCardFace {
+    transform: rotateY(180deg);
+  }
+
+  .gameCardBack {
+    transform: rotateY(0);
+  }
+}
+
+.gameCardArt {
+  position: absolute;
+  top: 4.5cqw;
+  left: 4.5cqw;
+  right: 4.5cqw;
+  height: 59cqw;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 40%, $slate-elevated, $slate-code);
+  border-radius: 2cqw 2cqw 50% 50% / 2cqw 2cqw 16% 16%;
+
+  .gameCard--table & {
+    height: 79cqw;
+  }
+}
+
+.gameCardImage {
+  object-fit: cover;
+  object-position: center top;
+}
+
+.gameCardGlyph {
+  @include flex-center;
+  width: 100%;
+  height: 100%;
+  @include cinzel-3xl($brass-100, $font-weight-semibold, 1);
+  font-size: 30cqw;
+
+  svg {
+    width: 36cqw;
+    height: 36cqw;
+  }
+}
+
+.gameCardCost {
+  position: absolute;
+  top: 1.5cqw;
+  left: 2cqw;
+  z-index: 1;
+  isolation: isolate;
+  @include flex-center;
+  width: 22cqw;
+  height: 26cqw;
+  @include cinzel-lg($parchment-float, $font-weight-bold, 1);
+  font-size: 12cqw;
+}
+
+.gameCardCostGem {
+  --gem-edge: #{$parchment-line};
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  color: $card-steel;
+}
+
+.gameCardName {
+  position: absolute;
+  top: 65cqw;
+  left: 6cqw;
+  right: 6cqw;
+  @include flex-center;
+  height: 22cqw;
+  @include cinzel-sm($ink-text-light, $font-weight-bold, 1.12, 0, center);
+  font-size: 9cqw;
+
+  .gameCard--table & {
+    top: 83cqw;
+    height: 27cqw;
+    font-size: 11cqw;
+  }
+}
+
+.gameCardName.gameCardName--long {
+  font-size: 7.6cqw;
+  overflow-wrap: anywhere;
+
+  .gameCard--table & {
+    font-size: 8.8cqw;
+  }
+}
+
+.gameCardType {
+  position: absolute;
+  top: 86.5cqw;
+  left: 0;
+  right: 0;
+  @include main-xs($rust-100, $font-weight-semibold, 1.2, 0, center);
+  font-size: 7cqw;
+}
+
+.gameCardText {
+  position: absolute;
+  top: 96cqw;
+  left: 7cqw;
+  right: 7cqw;
+  bottom: 6cqw;
+  overflow: hidden;
+  @include main-xs($ink-text-light, $font-weight-regular, 1.22, 0, center);
+  font-size: 7.2cqw;
+
+  // The box stops above the stat line.
+  &:has(+ .gameCardStats) {
+    bottom: 17cqw;
+  }
+}
+
+.gameCardRule,
+.gameCardFlavor {
+  display: block;
+}
+
+.gameCardFlavor {
+  font-style: italic;
+  color: $ink-muted-light;
+}
+
+.gameCardStats {
+  position: absolute;
+  left: 6cqw;
+  right: 6cqw;
+  bottom: 4.5cqw;
+  @include flex-row-between;
+}
+
+.gameCardStat {
+  display: flex;
+  align-items: center;
+  gap: 2cqw;
+  @include cinzel-xl($ink-text-light, $font-weight-bold, 1);
+  font-size: 13cqw;
+
+  // Health is the last number, after the ornament.
+  &:last-child {
+    color: $card-wax;
+  }
+
+  .gameCard--table & {
+    font-size: 20.5cqw;
+  }
+}
+
+.gameCardStat.gameCardStat--raised {
+  color: $card-moss;
+}
+
+.gameCardStat.gameCardStat--lowered {
+  color: $rust-400;
+}
+
+.gameCardStatIcon {
+  width: 11cqw;
+  height: 11cqw;
+
+  .gameCard--table & {
+    width: 15cqw;
+    height: 15cqw;
+  }
+}
+
+.gameCardOrnament {
+  @include main-xs($brass-300, $font-weight-regular, 1);
+  font-size: 6.5cqw;
+}
+
+// ── Tokens laid on the card ─────────────────────────────────
+.gameCardSickToken {
+  --hourglass-glass: #{$card-glass};
+  --hourglass-sand: #{$card-sand};
+  position: absolute;
+  top: -9cqw;
+  right: -6cqw;
+  width: 28cqw;
+  height: 37cqw;
+  color: $brass-400;
+  filter: drop-shadow(0 0.2rem 0.2rem rgba($card-shadow, 0.5));
+  pointer-events: none;
+}
+
+.gameCardWound {
+  position: absolute;
+  right: -5cqw;
+  bottom: 27cqw;
+  isolation: isolate;
+  @include flex-center;
+  width: 30cqw;
+  height: 30cqw;
+  @include cinzel-xl($brass-100, $font-weight-bold, 1);
+  font-size: 13cqw;
+  pointer-events: none;
+}
+
+.gameCardWoundBlot {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  color: $card-wax;
+}
+
+// ── States ──────────────────────────────────────────────────
+.gameCard--dimmed {
+  .gameCardFace {
+    background: $card-paper-tired;
+  }
+
+  .gameCardArt {
+    opacity: 0.72;
+  }
+}
+
+.gameCard--tapped {
+  .gameCardFace {
+    background: $card-paper-tired;
+  }
+
+  .gameCardArt {
+    opacity: 0.6;
+  }
+}
+
+@mixin ring($color, $width) {
+  .gameCardFace,
+  .gameCardBack {
+    box-shadow:
+      0 0 0 $width $color,
+      0 0.45rem 0.8rem rgba($card-shadow, 0.55);
+  }
+}
+
+.gameCard--playable {
+  @include ring($brass-100, 0.125rem);
+}
+
+.gameCard--ready {
+  @include ring($brass-100, 0.2rem);
+}
+
+.gameCard--attacking {
+  @include ring($card-wax, 0.25rem);
+}
+
+.gameCard--selected {
+  @include ring($card-steel, 0.25rem);
+}
+
+.gameCard--target {
+  @include ring($card-wax, 0.25rem);
+
+  &:hover,
+  &:focus-visible {
+    @include ring($card-wax, 0.45rem);
+  }
+}
+
+.gameCard--hurt .gameCardBody {
+  animation: gameCardShake 0.32s;
+}
+
+.gameCard--burning .gameCardBody::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: $radius-xl;
+  background: radial-gradient(
+    circle at 50% 45%,
+    transparent 0,
+    $card-fire 34%,
+    color.adjust($card-wax, $lightness: -10%) 42%,
+    $card-shadow 52%
+  );
+  background-position: center;
+  animation: gameCardBurn 0.75s forwards;
+  pointer-events: none;
+}
+
+@keyframes gameCardShake {
+  20% {
+    transform: translate(-5cqw, 2cqw) rotate(-3deg);
+  }
+
+  50% {
+    transform: translate(4.5cqw, -2cqw) rotate(3deg);
+  }
+
+  80% {
+    transform: translate(-2cqw, 0.5cqw);
+  }
+}
+
+@keyframes gameCardBurn {
+  from {
+    opacity: 0;
+    background-size: 420% 420%;
+  }
+
+  40% {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 1;
+    background-size: 12% 12%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gameCardFace,
+  .gameCardBack {
+    transition: none;
+  }
+
+  .gameCard--hurt .gameCardBody {
+    animation: none;
+  }
+
+  .gameCard--burning .gameCardBody::after {
+    animation-duration: 0.01ms;
+  }
+}
+
+// ── Mini: the binder pocket ─────────────────────────────────
+.gameCard--mini {
+  .gameCardCost {
+    width: 28cqw;
+    height: 33cqw;
+    font-size: 16cqw;
+  }
+
+  .gameCardType {
+    top: auto;
+    bottom: 8cqw;
+    font-size: 10.5cqw;
+  }
+}

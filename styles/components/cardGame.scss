@@ -1,0 +1,1633 @@
+@use '../../styles/globals' as *;
+
+// The tavern table: a fixed 1600x900 scene scaled to the window, so the px
+// here are places on that canvas. Text sizes above the scale use rem.
+
+// Materials of the scene. Night is the default; day follows the app theme.
+$wax: #8c2f22;
+$wax-lit: #a2311f;
+$moss: #304d3d;
+$gem-blue: #4c9dac;
+$ox: #63372f;
+$lbl-ink: #f2d6a1;
+$lbl-off: #4a3a30;
+$lbl-off-ink: #d8c9ae;
+$peg-ink: #d8c19a;
+$candle-glow: rgb(228, 170, 96);
+$candle-glow-edge: rgb(200, 130, 70);
+$peg-wood-lo: #5a3d26;
+$peg-brass-hi: #fbe3b4;
+$peg-brass-lo: #6e4c28;
+$target-rim: #c44a35;
+$tallow: #ead9b6;
+$tallow-lit: #fbf1da;
+$tallow-shade: #cdb891;
+$tallow-dark: #a98d63;
+$tallow-drip: #dcc79d;
+$tallow-glow: rgb(255, 214, 140);
+$page-gutter: #d8c8a8;
+$wax-twist: #d9705c;
+$bolt-good-core: #d2f4f4;
+$peek-note-size: 0.6rem;
+$bill-title-size: 3.125rem;
+$out: cubic-bezier(0.16, 1, 0.3, 1);
+$hand-font: (Georgia, 'Times New Roman', serif);
+
+.cardGame {
+  --tavern-wood-a: #35271d;
+  --tavern-wood-b: #2b1f17;
+  --tavern-wood-c: #3e2e22;
+  --tavern-seam: #17100b;
+  --tavern-mat: #{$slate-surface};
+  --tavern-mat-2: #223029;
+  --tavern-mat-line: #{$brass-300};
+  --tavern-engrave: #{$brass-100};
+  --tavern-tray: #1f1610;
+  --tavern-shade: 10, 14, 13;
+  --tavern-shadow: 0, 0, 0;
+  --tavern-vignette: 0.72;
+  --glow-k: 1;
+  --grain: 0.5;
+
+  // Props are physical objects: the same by day and by night.
+  --prop-steel: #c9cfcb;
+  --prop-steel-lo: #7f8a87;
+  --prop-steel-hi: #eef2ef;
+  --prop-brass: #c4965a;
+  --prop-brass-lo: #7d5730;
+  --prop-brass-hi: #{$brass-100};
+  --prop-leather: #{$rust-100};
+  --prop-leather-lo: #552c22;
+  --prop-leather-hi: #8f5341;
+  --prop-wood: #6d4d31;
+  --prop-wood-lo: #3a2616;
+  --prop-cloak: #33261f;
+  --prop-cloak-lo: #241a15;
+  --prop-hood: #4b382c;
+  --prop-seam: #6b5240;
+  --prop-void: #120c09;
+  --prop-skin: #6e4a33;
+  --prop-skin-lo: #573826;
+  --prop-knuckle: #8a6044;
+  --prop-eye: #f0c36c;
+  --prop-tin: #8c8f86;
+  --prop-tin-hi: #9da097;
+  --prop-foam: #f3e6c8;
+  --prop-shadow: #{$slate-code};
+  --prop-fire: #f29a3e;
+  --prop-fire-hi: #ffe9a8;
+  --prop-wick: #2a1a10;
+
+  position: relative;
+  height: 100dvh;
+  // `clip`, not `hidden`: focusing something must never scroll the scene.
+  overflow: clip;
+  background:
+    repeating-linear-gradient(
+      180deg,
+      transparent 0 147px,
+      var(--tavern-seam) 147px 150px
+    ),
+    linear-gradient(
+      90deg,
+      transparent 0 23%,
+      var(--tavern-seam) 23% 23.15%,
+      transparent 23.15% 71%,
+      var(--tavern-seam) 71% 71.15%,
+      transparent 71.15%
+    ),
+    repeating-linear-gradient(
+      180deg,
+      var(--tavern-wood-a) 0 150px,
+      var(--tavern-wood-b) 150px 300px,
+      var(--tavern-wood-c) 300px 450px
+    );
+
+  @include light {
+    --tavern-wood-a: #b58a5e;
+    --tavern-wood-b: #a97e53;
+    --tavern-wood-c: #bf966a;
+    --tavern-seam: #7d5836;
+    --tavern-mat: #e3d3b4;
+    --tavern-mat-2: #eadcc1;
+    --tavern-mat-line: #{$rust-400};
+    --tavern-engrave: #33170e;
+    --tavern-tray: #7a5738;
+    --tavern-shade: 81, 53, 28;
+    --tavern-shadow: 81, 53, 28;
+    --tavern-vignette: 0.28;
+    --glow-k: 0.35;
+    --grain: 0.35;
+  }
+
+  // Wood grain.
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    opacity: var(--grain);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='450'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.004 .21' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .06 0 0 0 0 .035 0 0 0 0 .02 1.5 0 0 0 -.55'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+    pointer-events: none;
+  }
+
+  button {
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    @include focus-ring;
+  }
+
+  button:disabled {
+    cursor: default;
+  }
+}
+
+.cardGameShade {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at 50% 52%,
+    transparent 45%,
+    rgba(var(--tavern-shade), var(--tavern-vignette))
+  );
+  pointer-events: none;
+}
+
+.cardGameStage {
+  position: absolute;
+  top: calc(50% - 450px);
+  left: calc(50% - 800px);
+  width: 1600px;
+  height: 900px;
+  user-select: none;
+}
+
+.cardGameTable {
+  position: absolute;
+  inset: 0;
+}
+
+.cardGameLight {
+  position: absolute;
+  width: 1500px;
+  height: 1100px;
+  margin: -550px 0 0 -750px;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    rgba($candle-glow, 0.42),
+    rgba($candle-glow-edge, 0.15) 45%,
+    transparent
+  );
+  opacity: calc(var(--light, 1) * var(--glow-k));
+  transition: opacity 0.9s;
+  pointer-events: none;
+
+  &--you {
+    top: 690px;
+    left: 120px;
+  }
+
+  &--rival {
+    top: 110px;
+    left: 1470px;
+  }
+}
+
+.cardGameGloom {
+  position: absolute;
+  left: -60%;
+  right: -60%;
+  z-index: 380;
+  height: 900px;
+  transition: opacity 1s;
+  pointer-events: none;
+
+  &--you {
+    bottom: -200px;
+    background: linear-gradient(
+      0deg,
+      rgba(var(--tavern-shade), 0.92),
+      transparent
+    );
+  }
+
+  &--rival {
+    top: -200px;
+    background: linear-gradient(
+      180deg,
+      rgba(var(--tavern-shade), 0.92),
+      transparent
+    );
+  }
+}
+
+// ── Opponent ────────────────────────────────────────────────
+.cardGameFoe {
+  position: absolute;
+  top: 0;
+  left: 480px;
+  width: 640px;
+  height: 170px;
+  transform-origin: 50% 0;
+  transition: transform 0.6s $out;
+  pointer-events: none;
+
+  &--lean {
+    transform: scale(1.09);
+  }
+
+  [data-part='eyes'] {
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: transform 0.3s;
+    animation: cardGameBlink 6s infinite;
+  }
+
+  &--hurt [data-part='eyes'] {
+    transform: scaleY(0.35);
+    animation: none;
+  }
+}
+
+.cardGameFoeArt {
+  width: 640px;
+  height: 170px;
+}
+
+.cardGameMug {
+  position: absolute;
+  top: 8px;
+  left: 366px;
+  width: 120px;
+  height: 130px;
+  pointer-events: none;
+}
+
+// ── Cloth and pegs ──────────────────────────────────────────
+.cardGameMat {
+  position: absolute;
+  top: 150px;
+  left: 360px;
+  width: 880px;
+  height: 486px;
+  border-radius: $radius-xl;
+  background: linear-gradient(
+    180deg,
+    var(--tavern-mat),
+    var(--tavern-mat-2) 50%,
+    var(--tavern-mat)
+  );
+  box-shadow:
+    0 5px 14px rgba(var(--tavern-shadow), 0.5),
+    inset 0 0 0 1px rgba(var(--tavern-shadow), 0.3);
+  transition: box-shadow 0.2s;
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    border-radius: $radius-md;
+  }
+
+  &::before {
+    inset: 9px;
+    border: 1px solid var(--tavern-mat-line);
+    opacity: 0.75;
+  }
+
+  &::after {
+    inset: 14px;
+    border: 1px dashed var(--tavern-mat-line);
+    opacity: 0.4;
+  }
+
+  &--drop {
+    box-shadow:
+      0 5px 14px rgba(var(--tavern-shadow), 0.5),
+      inset 0 0 0 3px var(--tavern-mat-line);
+  }
+}
+
+.cardGamePegs {
+  position: absolute;
+  top: 358px;
+  left: 500px;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  width: 600px;
+  height: 74px;
+  border-radius: $radius-xl;
+  background: linear-gradient(180deg, var(--prop-wood), $peg-wood-lo);
+  box-shadow:
+    0 4px 8px rgba(var(--tavern-shadow), 0.55),
+    inset 0 1px 0 rgba($brass-100, 0.35),
+    inset 0 -2px 0 rgba($slate-code, 0.6);
+}
+
+.cardGamePegHole {
+  position: relative;
+  display: grid;
+  place-items: center;
+  @include cinzel-md($peg-ink, $font-weight-semibold);
+  transition: color 0.3s;
+
+  &--on {
+    color: $parchment-float;
+  }
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    width: 10px;
+    height: 10px;
+    margin-left: -5px;
+    border-radius: 50%;
+    background: var(--prop-wick);
+    box-shadow:
+      inset 0 2px 2px $slate-code,
+      0 1px 0 rgba($brass-100, 0.3);
+  }
+
+  &::before {
+    top: 7px;
+  }
+
+  &::after {
+    bottom: 7px;
+  }
+}
+
+.cardGamePeg {
+  position: absolute;
+  top: -11px;
+  left: -11px;
+  z-index: 6;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 36% 30%,
+    $peg-brass-hi,
+    var(--prop-brass) 45%,
+    $peg-brass-lo
+  );
+  box-shadow: 0 5px 5px rgba($slate-code, 0.55);
+  transition: transform 0.55s $out;
+  pointer-events: none;
+}
+
+// ── Music box ───────────────────────────────────────────────
+.cardGame .cardGameMusicBox {
+  position: absolute;
+  top: 168px;
+  left: 1268px;
+  width: 108px;
+  height: 90px;
+  transition: transform 0.3s $out;
+
+  &:hover {
+    transform: translateY(-4px);
+  }
+
+  [data-part='lid'] {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    transform: scaleY(0.25);
+    transition: transform 0.3s $out;
+  }
+
+  [data-part='notes'] {
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+}
+
+.cardGame .cardGameMusicBox--playing {
+  [data-part='lid'] {
+    transform: none;
+  }
+
+  [data-part='notes'] {
+    opacity: 1;
+    animation: cardGameNotes 2.4s ease-in-out infinite;
+  }
+}
+
+.cardGameMusicBoxArt {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 6px 5px rgba(var(--tavern-shadow), 0.5));
+}
+
+@keyframes cardGameNotes {
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+// ── Dagger and bell ─────────────────────────────────────────
+.cardGameDagger,
+.cardGameBell {
+  position: absolute;
+  transition: transform 0.3s $out;
+
+  &:not(:disabled):hover {
+    transform: translateY(-4px);
+  }
+
+  &:disabled > svg {
+    opacity: 0.55;
+  }
+
+  > svg {
+    filter: drop-shadow(0 6px 5px rgba(var(--tavern-shadow), 0.5));
+  }
+}
+
+.cardGameDagger {
+  top: 262px;
+  left: 1262px;
+  width: 310px;
+  height: 140px;
+
+  &--raised .cardGameDaggerArt {
+    transform: rotate(9deg) translateX(-14px);
+  }
+
+  &--stab .cardGameDaggerArt {
+    animation: cardGameStab 0.5s;
+  }
+
+  .cardGamePropLabel {
+    top: 92px;
+  }
+}
+
+.cardGameDaggerArt {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 310px;
+  height: 90px;
+  transform-origin: 70% 45%;
+  transition: transform 0.5s $out;
+}
+
+.cardGameBell {
+  top: 432px;
+  left: 1322px;
+  width: 190px;
+  height: 200px;
+
+  [data-part='dome'] {
+    transform-box: fill-box;
+    transform-origin: 50% 90%;
+  }
+
+  &--ring [data-part='dome'] {
+    animation: cardGameRing 0.8s;
+  }
+
+  &--ring .cardGameBellWave {
+    animation: cardGameWave 0.9s ease-out;
+  }
+
+  &--ring .cardGameBellWave + .cardGameBellWave {
+    animation-delay: 0.16s;
+  }
+
+  .cardGamePropLabel {
+    top: 152px;
+  }
+}
+
+.cardGameBellArt {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 190px;
+  height: 160px;
+}
+
+.cardGameBellWave {
+  position: absolute;
+  top: 18px;
+  left: 35px;
+  width: 120px;
+  height: 120px;
+  border: 2px solid $brass-100;
+  border-radius: 50%;
+  opacity: 0;
+}
+
+.cardGamePropLabel {
+  position: absolute;
+  left: 50%;
+  padding: $spacing-2 $spacing-4;
+  @include cinzel-lg($lbl-ink, $font-weight-semibold, 1.2);
+  white-space: nowrap;
+  background: $ox;
+  border-radius: $radius-md;
+  box-shadow:
+    0 3px 5px rgba(var(--tavern-shadow), 0.5),
+    inset 0 0 0 1px rgba($lbl-ink, 0.35);
+  transform: translateX(-50%);
+
+  :disabled > & {
+    color: $lbl-off-ink;
+    background: $lbl-off;
+  }
+}
+
+.cardGameSlip {
+  position: absolute;
+  top: 641px;
+  left: 800px;
+  z-index: 299;
+  min-width: 300px;
+  max-width: 640px;
+  margin: 0;
+  padding: $spacing-2 $spacing-6;
+  @include main-lg($ink-text-light, $font-weight-regular, 1.35, 0, center);
+  font-family: $hand-font;
+  font-style: italic;
+  white-space: nowrap;
+  background: $parchment-elevated;
+  clip-path: polygon(
+    0 8%,
+    2% 0,
+    30% 4%,
+    62% 0,
+    98% 5%,
+    100% 30%,
+    99% 92%,
+    72% 100%,
+    40% 96%,
+    3% 100%,
+    0.6% 60%
+  );
+  transform: translateX(-50%) rotate(-0.4deg);
+  animation: cardGameSlip 0.4s $out;
+}
+
+// ── Cards on the table ──────────────────────────────────────
+.cardGame .cardGameCard {
+  --game-card-width: 156px;
+  position: absolute;
+  top: 0;
+  left: 0;
+  margin: -109px 0 0 -78px;
+  touch-action: none;
+  transition: transform 0.55s $out;
+
+  .gameCardBody {
+    transform-origin: 50% 100%;
+    transition: transform 0.28s $out;
+  }
+}
+
+.cardGame .cardGameCard--hand {
+  cursor: grab;
+
+  &:hover,
+  &:focus-visible {
+    z-index: 300 !important;
+  }
+
+  &:hover:not(.cardGameCard--drag) .gameCardBody,
+  &:focus-visible:not(.cardGameCard--drag) .gameCardBody {
+    transform: translateY(-14px) scale(1.5) rotate(var(--card-unrotate, 0deg));
+  }
+}
+
+.cardGame .cardGameCard--board,
+.cardGame .cardGameCard--grave,
+.cardGame .cardGameCard--resource {
+  cursor: pointer;
+}
+
+.cardGame .cardGameCard--rivalHand,
+.cardGame .cardGameCard--cast {
+  pointer-events: none;
+}
+
+.cardGame .cardGameCard--drag {
+  cursor: grabbing;
+  transition: none;
+}
+
+.cardGame .cardGameCard--strike {
+  transition: transform 0.17s cubic-bezier(0.5, 0, 0.9, 0.4);
+}
+
+// ── Candle, deck, dishes, trays ─────────────────────────────
+.cardGame .cardGameCandle {
+  position: absolute;
+  width: 150px;
+  height: 260px;
+  cursor: default;
+
+  &--you {
+    top: 634px;
+    left: 36px;
+  }
+
+  &--rival {
+    top: -18px;
+    left: 1410px;
+  }
+
+  &--target {
+    cursor: pointer;
+
+    [data-part='rim'] {
+      stroke: $target-rim;
+      stroke-width: 5;
+    }
+
+    &:hover [data-part='rim'],
+    &:focus-visible [data-part='rim'] {
+      stroke-width: 9;
+    }
+  }
+}
+
+.cardGameCandleStand {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 150px;
+  height: 80px;
+}
+
+.cardGameCandleWax {
+  position: absolute;
+  bottom: 58px;
+  left: 47px;
+  display: block;
+  width: 56px;
+  border-radius: 9px 9px 3px 3px / 7px 7px 3px 3px;
+  background: linear-gradient(
+    90deg,
+    $tallow-shade,
+    $tallow-lit 32%,
+    $tallow 60%,
+    $tallow-dark
+  );
+  box-shadow: inset 0 7px 6px -3px rgba($tallow-glow, 0.9);
+  transition: height 0.8s $out;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 8px 34px 4px 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent 0 5.4px,
+      rgba($ox, 0.75) 5.4px 6.6px
+    );
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    right: -5px;
+    width: 10px;
+    height: 30px;
+    border-radius: 5px;
+    background: $tallow-drip;
+  }
+}
+
+.cardGameCandleFlame {
+  position: absolute;
+  top: -45px;
+  left: 50%;
+  width: 26px;
+  height: 46px;
+  margin-left: -13px;
+  transform-origin: 50% 100%;
+  transition: opacity 0.5s;
+  animation: cardGameFlicker 2.6s infinite ease-in-out;
+
+  .cardGameCandle--hit & {
+    animation: cardGameGutter 0.5s;
+  }
+
+  .cardGameCandle--out & {
+    opacity: 0;
+  }
+}
+
+.cardGameCandleSmoke {
+  position: absolute;
+  top: -90px;
+  left: 50%;
+  width: 30px;
+  height: 90px;
+  margin-left: -15px;
+  color: $ink-muted-dark;
+  opacity: 0;
+
+  .cardGameCandle--out & {
+    animation: cardGameSmoke 4s infinite ease-out;
+  }
+}
+
+.cardGameCandlePlate {
+  position: absolute;
+  bottom: 6px;
+  left: 33px;
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 46px;
+  @include cinzel-3xl($slate-ink, $font-weight-bold, 1);
+  background: $brass-100;
+  border: 2px solid $brass-400;
+  border-radius: $radius-md;
+}
+
+.cardGameDeck,
+.cardGame .cardGameDish {
+  position: absolute;
+
+  &--you {
+    top: 690px;
+    width: 134px;
+    height: 186px;
+  }
+
+  &--rival {
+    top: 26px;
+    width: 118px;
+    height: 160px;
+  }
+}
+
+.cardGameDeck {
+  border-radius: $radius-xl;
+  background: var(--tavern-tray);
+  box-shadow:
+    inset 0 3px 8px rgba($slate-code, 0.6),
+    0 1px 0 rgba($brass-100, 0.25);
+
+  &--you {
+    left: 1400px;
+  }
+
+  &--rival {
+    left: 82px;
+  }
+}
+
+.cardGameDeckLayer {
+  position: absolute;
+  inset: 0;
+  border-radius: $radius-xl;
+  color: $brass-300;
+  background: $slate-surface;
+  border: 1px solid $brass-400;
+  box-shadow: 0 1px 1px rgba($slate-code, 0.6);
+}
+
+.cardGameDeckBack {
+  width: 100%;
+  height: 100%;
+}
+
+.cardGameDeckTag {
+  position: absolute;
+  bottom: -14px;
+  left: 50px;
+  padding: $spacing-1 $spacing-3 $spacing-1 $spacing-5;
+  @include main-sm($ink-text-light, $font-weight-semibold, 1.2);
+  white-space: nowrap;
+  background: $parchment-surface;
+  border-radius: $radius-sm;
+  clip-path: polygon(12px 0, 100% 0, 100% 100%, 12px 100%, 0 50%);
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 11px;
+    width: 6px;
+    height: 6px;
+    margin-top: -3px;
+    border-radius: 50%;
+    background: $ink-muted-light;
+  }
+}
+
+.cardGame .cardGameDish {
+  display: grid;
+  place-items: center;
+  border-radius: $radius-xl;
+  background: var(--tavern-tray);
+  box-shadow:
+    inset 0 3px 8px rgba($slate-code, 0.6),
+    0 1px 0 rgba($brass-100, 0.25);
+
+  &--you {
+    left: 1190px;
+  }
+
+  &--rival {
+    left: 228px;
+  }
+
+  &--source {
+    top: 664px;
+    left: 204px;
+    width: 84px;
+    height: 116px;
+  }
+}
+
+.cardGameDishLabel {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  @include cinzel-sm($peg-ink, $font-weight-semibold, 1.2, 0, center);
+}
+
+.cardGameTray {
+  position: absolute;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: center;
+  gap: $spacing-1;
+  width: 244px;
+  height: 88px;
+  padding: $spacing-2;
+  border-radius: $radius-xl;
+  background: var(--tavern-tray);
+  box-shadow:
+    inset 0 3px 8px rgba($slate-code, 0.65),
+    0 1px 0 rgba($brass-100, 0.3);
+
+  &--you {
+    top: 792px;
+    left: 204px;
+  }
+
+  &--rival {
+    top: 30px;
+    left: 1128px;
+    width: 236px;
+  }
+}
+
+.cardGameGem {
+  --gem-edge: #{$parchment-line};
+  width: 24px;
+  height: 30px;
+  color: $gem-blue;
+  transition:
+    opacity 0.35s,
+    transform 0.35s;
+  animation: cardGameGem 0.6s $out;
+
+  &--off {
+    opacity: 0.34;
+    transform: translateY(3px) scale(0.9);
+  }
+}
+
+.cardGameEngraving {
+  position: absolute;
+  top: 744px;
+  left: 302px;
+  @include cinzel-sm(var(--tavern-engrave), $font-weight-semibold, 1.2);
+  white-space: nowrap;
+}
+
+// ── Journal and peek ────────────────────────────────────────
+.cardGame .cardGameJournal {
+  position: absolute;
+  top: 226px;
+  left: 34px;
+  z-index: 30;
+  width: 306px;
+  height: 372px;
+  text-align: left;
+  transform-origin: 0 45%;
+  transition: transform 0.45s $out;
+
+  &--open {
+    z-index: 390;
+    transform: translate(20px, -20px) scale(1.55);
+  }
+}
+
+.cardGameJournalCover {
+  position: absolute;
+  inset: 0 -7px -7px 0;
+  border-radius: $radius-lg;
+  background: $ox;
+  box-shadow: 0 5px 12px rgba(var(--tavern-shadow), 0.55);
+}
+
+.cardGameJournalPage {
+  position: absolute;
+  inset: 8px 0 0 10px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: $spacing-4 $spacing-4 $spacing-3 $spacing-8;
+  color: $ink-text-light;
+  background: linear-gradient(
+    90deg,
+    $page-gutter,
+    $parchment-surface 9%,
+    $parchment-surface
+  );
+  border-radius: $radius-sm $radius-lg $radius-lg $radius-sm;
+  box-shadow: 0 7px 12px rgba(var(--tavern-shadow), 0.5);
+}
+
+.cardGameJournalTitle {
+  padding-bottom: $spacing-2;
+  @include cinzel-lg($rust-100, $font-weight-bold, 1.2);
+  border-bottom: 1px solid $parchment-line-strong;
+}
+
+.cardGameJournalList {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.cardGameJournalLine {
+  flex: none;
+  padding: $spacing-1 0;
+  @include main-md($ink-text-light, $font-weight-regular, 1.28);
+  font-family: $hand-font;
+  font-style: italic;
+  border-bottom: 1px solid rgba($parchment-line-strong, 0.45);
+  animation: cardGameWrite 0.5s;
+
+  &--turn {
+    padding-top: $spacing-2;
+    @include cinzel-sm($rust-100, $font-weight-semibold, 1.3);
+    font-style: normal;
+    border: 0;
+  }
+}
+
+.cardGamePeek {
+  --game-card-width: 156px;
+  position: absolute;
+  top: 232px;
+  left: 52px;
+  z-index: 392;
+  width: 156px;
+  transform: scale(1.72);
+  transform-origin: 0 0;
+  pointer-events: none;
+  animation: fadeIn 0.16s;
+}
+
+.cardGamePeekNote {
+  margin: $spacing-1 0 0;
+  padding: $spacing-1 $spacing-2;
+  @include main-xs($lbl-ink, $font-weight-regular, 1.35, 0, center);
+  font-size: $peek-note-size;
+  background: $ox;
+  border-radius: $radius-sm;
+}
+
+// ── Thread and flourishes ───────────────────────────────────
+.cardGameThread {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 310;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.cardGameThreadShadow,
+.cardGameThreadCord,
+.cardGameThreadTwist {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.cardGameThreadShadow {
+  stroke: rgba($slate-code, 0.45);
+  stroke-width: 7;
+}
+
+.cardGameThreadCord {
+  stroke: $wax-lit;
+  stroke-width: 6;
+}
+
+.cardGameThreadTwist {
+  stroke: $wax-twist;
+  stroke-width: 2;
+  stroke-dasharray: 5 6;
+}
+
+.cardGameThreadKnot {
+  fill: $wax;
+  stroke: $lbl-ink;
+  stroke-width: 2;
+}
+
+.cardGameSplat {
+  position: absolute;
+  z-index: 320;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: 92px;
+  height: 92px;
+  margin: -46px;
+  color: $wax-lit;
+  @include cinzel-3xl($parchment-surface, $font-weight-bold, 1);
+  pointer-events: none;
+  animation: cardGameSplat 1s forwards;
+
+  &--heal .cardGameSplatBlot {
+    color: $moss;
+  }
+}
+
+.cardGameSplatBlot {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  color: $wax;
+}
+
+.cardGameBolt {
+  position: absolute;
+  top: -30px;
+  left: -30px;
+  z-index: 321;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    var(--prop-fire-hi) 25%,
+    var(--prop-fire) 55%,
+    transparent
+  );
+  pointer-events: none;
+  animation: cardGameBolt 0.55s cubic-bezier(0.5, 0, 0.8, 0.5) both;
+
+  &--good {
+    background: radial-gradient(
+      closest-side,
+      $bolt-good-core 25%,
+      $gem-blue 55%,
+      transparent
+    );
+  }
+}
+
+// ── Paper: lobby, opening hand, the bill ────────────────────
+.cardGameLobby {
+  position: absolute;
+  top: 196px;
+  left: 440px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 480px;
+  padding: $spacing-8 $spacing-12;
+  color: $ink-text-light;
+  text-align: center;
+  background: linear-gradient(
+    180deg,
+    $parchment-float,
+    $parchment-surface 30%,
+    $parchment-elevated
+  );
+  border-radius: $radius-sm;
+  box-shadow: 0 8px 18px rgba(var(--tavern-shadow), 0.55);
+  transform: rotate(-0.8deg);
+}
+
+.cardGameLobbyTitle {
+  margin: 0;
+  @include cinzel-3xl($rust-100, $font-weight-bold, 1.1, 0, center);
+}
+
+.cardGameLobbyLead {
+  margin: $spacing-3 0;
+  @include main-lg($ink-text-light, $font-weight-regular, 1.4, 0, center);
+  font-family: $hand-font;
+  font-style: italic;
+}
+
+.cardGameLobbyRules {
+  width: 100%;
+  margin: 0 0 $spacing-4;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid $parchment-line-strong;
+
+  li {
+    padding: $spacing-2 0;
+    @include main-md($ink-text-light, $font-weight-regular, 1.4, 0, center);
+    border-bottom: 1px solid $parchment-line-strong;
+  }
+}
+
+.cardGame .cardGameLobbyPlay,
+.cardGame .cardGameBillSeal {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: 150px;
+  height: 150px;
+  @include cinzel-xl($lbl-ink, $font-weight-bold, 1);
+  transition: transform 0.2s $out;
+
+  &:hover {
+    transform: scale(1.05) rotate(-3deg);
+  }
+
+  &:active {
+    transform: scale(0.95);
+  }
+
+  svg {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100%;
+    color: $rust-100;
+  }
+}
+
+.cardGame .cardGameLobbyPlay:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+  transform: none;
+}
+
+.cardGameLobbyProblem {
+  margin: $spacing-2 0 0;
+  @include main-md($rust-100, $font-weight-regular, 1.4, 0, center);
+}
+
+.cardGame .cardGameLobbyHouse,
+.cardGame .cardGameLobbyLeave,
+.cardGame .cardGameBillLeave {
+  padding: $spacing-2 $spacing-3;
+  @include main-md($ink-text-light, $font-weight-regular);
+  font-family: $hand-font;
+  font-style: italic;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+// The card box on the table: the way into the deck builder.
+.cardGame .cardGameLobbyBox {
+  position: absolute;
+  top: 330px;
+  left: 1000px;
+  z-index: 10;
+  width: 330px;
+  height: 330px;
+  transition: transform 0.3s $out;
+
+  &:hover {
+    transform: translateY(-5px);
+  }
+
+  &:disabled {
+    cursor: progress;
+    transform: none;
+  }
+}
+
+.cardGameLobbyBoxArt {
+  display: block;
+  width: 330px;
+  height: 250px;
+  filter: drop-shadow(0 6px 5px rgba(var(--tavern-shadow), 0.5));
+}
+
+.cardGameLobbyBoxLabel,
+.cardGameLobbyBoxNote {
+  position: absolute;
+  left: 50%;
+  white-space: nowrap;
+  border-radius: $radius-sm;
+  box-shadow: 0 3px 5px rgba(var(--tavern-shadow), 0.45);
+  transform: translateX(-50%);
+}
+
+.cardGameLobbyBoxLabel {
+  top: 228px;
+  padding: $spacing-2 $spacing-4;
+  @include cinzel-lg($lbl-ink, $font-weight-semibold, 1.2);
+  background: $ox;
+}
+
+.cardGameLobbyBoxNote {
+  top: 278px;
+  padding: $spacing-2 $spacing-4;
+  @include main-lg($ink-text-light, $font-weight-regular, 1.3);
+  font-family: $hand-font;
+  font-style: italic;
+  background: $parchment-elevated;
+  transform: translateX(-50%) rotate(-1deg);
+
+  &--bad {
+    color: $parchment-surface;
+    background: $wax;
+  }
+}
+
+.cardGameMulligan {
+  position: absolute;
+  top: 560px;
+  left: 800px;
+  z-index: 299;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: $spacing-3;
+  padding: $spacing-4 $spacing-8;
+  background: $parchment-elevated;
+  border-radius: $radius-sm;
+  box-shadow: 0 6px 14px rgba(var(--tavern-shadow), 0.55);
+  transform: translateX(-50%) rotate(-0.4deg);
+}
+
+.cardGameMulliganTitle {
+  margin: 0;
+  @include main-lg($ink-text-light, $font-weight-regular, 1.3, 0, center);
+  font-family: $hand-font;
+  font-style: italic;
+  white-space: nowrap;
+}
+
+.cardGameMulliganActions {
+  display: flex;
+  gap: $spacing-3;
+}
+
+.cardGame .cardGameMulliganButton,
+.cardGame .cardGameConcede {
+  @include cinzel-md($lbl-ink, $font-weight-semibold, 1.2);
+  white-space: nowrap;
+  background: $ox;
+  border-radius: $radius-md;
+  box-shadow:
+    0 3px 5px rgba(var(--tavern-shadow), 0.5),
+    inset 0 0 0 1px rgba($lbl-ink, 0.35);
+}
+
+.cardGame .cardGameMulliganButton {
+  padding: $spacing-2 $spacing-4;
+
+  &:not(:disabled):hover {
+    background: $wax;
+  }
+
+  &:disabled {
+    color: $lbl-off-ink;
+    background: $lbl-off;
+  }
+}
+
+.cardGame .cardGameConcede {
+  position: absolute;
+  top: 132px;
+  left: 1284px;
+  padding: $spacing-1 $spacing-3;
+  @include cinzel-sm($lbl-ink, $font-weight-semibold, 1.2);
+
+  &:hover {
+    background: $wax;
+  }
+}
+
+.cardGamePurse {
+  position: absolute;
+  top: 470px;
+  left: 1040px;
+  z-index: 399;
+  width: 250px;
+  height: 200px;
+  filter: drop-shadow(0 6px 5px rgba(var(--tavern-shadow), 0.5));
+  animation: cardGamePurse 0.9s $out 0.65s both;
+  pointer-events: none;
+}
+
+.cardGameBill {
+  position: absolute;
+  top: 96px;
+  left: 570px;
+  z-index: 400;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 460px;
+  height: 664px;
+  padding: $spacing-12 $spacing-12 0;
+  color: $ink-text-light;
+  text-align: center;
+  filter: drop-shadow(0 6px 5px rgba(var(--tavern-shadow), 0.5));
+  transform: rotate(-1.4deg);
+  animation: cardGameBill 0.8s $out 0.4s both;
+}
+
+.cardGameBillSheet {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    180deg,
+    $parchment-float,
+    $parchment-surface 30%,
+    $parchment-elevated
+  );
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 97%,
+    95% 99%,
+    90% 97%,
+    84% 100%,
+    77% 98%,
+    70% 100%,
+    62% 97%,
+    55% 99%,
+    47% 97%,
+    40% 100%,
+    32% 98%,
+    25% 100%,
+    17% 97%,
+    10% 99%,
+    4% 97%,
+    0 99%
+  );
+}
+
+.cardGameBillTitle {
+  margin: 0;
+  @include cinzel-3xl($rust-100, $font-weight-bold, 1.05, 0, center);
+  font-size: $bill-title-size;
+}
+
+.cardGameBillLead {
+  margin: $spacing-2 0 $spacing-4;
+  @include main-lg($ink-text-light, $font-weight-regular, 1.4, 0, center);
+  font-family: $hand-font;
+  font-style: italic;
+}
+
+.cardGameBillList {
+  width: 100%;
+  margin: 0 0 $spacing-4;
+  text-align: left;
+  border-top: 1px solid $parchment-line-strong;
+}
+
+.cardGameBillRow {
+  display: flex;
+  justify-content: space-between;
+  padding: $spacing-2 0;
+  @include main-lg($ink-text-light, $font-weight-regular);
+  border-bottom: 1px solid $parchment-line-strong;
+}
+
+.cardGameBillValue {
+  margin: 0;
+  @include cinzel-lg($ink-text-light, $font-weight-bold);
+}
+
+// ── Motion ──────────────────────────────────────────────────
+@keyframes cardGameBlink {
+  0%,
+  95%,
+  100% {
+    transform: scaleY(1);
+  }
+
+  97% {
+    transform: scaleY(0.08);
+  }
+}
+
+@keyframes cardGameStab {
+  30% {
+    transform: translateX(50px) rotate(4deg);
+  }
+
+  55% {
+    transform: translateX(-130px) rotate(0);
+  }
+}
+
+@keyframes cardGameRing {
+  12% {
+    transform: rotate(-9deg);
+  }
+
+  28% {
+    transform: rotate(8deg);
+  }
+
+  44% {
+    transform: rotate(-6deg);
+  }
+
+  60% {
+    transform: rotate(4deg);
+  }
+
+  78% {
+    transform: rotate(-2deg);
+  }
+}
+
+@keyframes cardGameWave {
+  from {
+    opacity: 0.8;
+    transform: scale(0.6);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+
+@keyframes cardGameSlip {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 18px) rotate(1.5deg);
+  }
+}
+
+@keyframes cardGameFlicker {
+  0%,
+  100% {
+    transform: scale(1) skewX(0);
+  }
+
+  22% {
+    transform: scale(0.94, 1.07) skewX(3deg);
+  }
+
+  48% {
+    transform: scale(1.05, 0.95) skewX(-3deg);
+  }
+
+  73% {
+    transform: scale(0.97, 1.04) skewX(1.5deg);
+  }
+}
+
+@keyframes cardGameGutter {
+  0% {
+    transform: scale(1);
+  }
+
+  25% {
+    transform: scale(1.4, 0.35) skewX(28deg);
+  }
+
+  60% {
+    transform: scale(0.7, 0.5) skewX(-20deg);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes cardGameSmoke {
+  0% {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+
+  25% {
+    opacity: 0.6;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(-45px) scaleX(1.7);
+  }
+}
+
+@keyframes cardGameGem {
+  from {
+    opacity: 0;
+    transform: translateY(-60px) scale(1.7);
+  }
+}
+
+@keyframes cardGameWrite {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@keyframes cardGameSplat {
+  0% {
+    opacity: 0;
+    transform: scale(2.1) rotate(-14deg);
+  }
+
+  16% {
+    opacity: 1;
+    transform: scale(0.94) rotate(3deg);
+  }
+
+  26% {
+    transform: scale(1.04);
+  }
+
+  70% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1) translateY(6px);
+  }
+}
+
+@keyframes cardGameBolt {
+  from {
+    transform: translate(var(--bolt-x0), var(--bolt-y0)) scale(0.4);
+  }
+
+  85% {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+    transform: translate(var(--bolt-x1), var(--bolt-y1)) scale(1.3);
+  }
+}
+
+@keyframes cardGameBill {
+  from {
+    transform: translateY(-1000px) rotate(9deg);
+  }
+}
+
+@keyframes cardGamePurse {
+  from {
+    transform: translate(420px, -800px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cardGame *,
+  .cardGame *::before,
+  .cardGame *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+  }
+
+  // The number must stay readable while it is on screen.
+  .cardGame .cardGameSplat {
+    animation: none !important;
+  }
+
+  .cardGame .cardGameBolt {
+    display: none;
+  }
+}

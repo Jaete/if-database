@@ -1,0 +1,26 @@
+const GameCardHandles = [
+  'gameCard',
+  'gameCardBody',
+  'gameCardFace',
+  'gameCardBack',
+  'gameCardBackArt',
+  'gameCardArt',
+  'gameCardImage',
+  'gameCardGlyph',
+  'gameCardCost',
+  'gameCardCostGem',
+  'gameCardName',
+  'gameCardType',
+  'gameCardText',
+  'gameCardRule',
+  'gameCardFlavor',
+  'gameCardStats',
+  'gameCardStat',
+  'gameCardStatIcon',
+  'gameCardOrnament',
+  'gameCardSickToken',
+  'gameCardWound',
+  'gameCardWoundBlot',
+] as const;
+
+export default GameCardHandles;

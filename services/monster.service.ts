@@ -2,6 +2,7 @@
 
 import MonsterModel from '../db/monsters/monsters';
 import IMonster from '../db/monsters/monster';
+import type { IMonsterArtRow } from '../lib/cardArt';
 import { createEntityService } from './createEntityService';
 
 const service = createEntityService<IMonster>(MonsterModel);
@@ -55,4 +56,13 @@ export async function getMonstersPage(limit: number): Promise<IMonster[]> {
     .sort({ name: 1 })
     .limit(limit)
     .lean<IMonster[]>();
+}
+
+/** Only what a game card draws. */
+export async function getMonsterArt(
+  slugs: string[]
+): Promise<IMonsterArtRow[]> {
+  return MonsterModel.find({ slug: { $in: slugs } })
+    .select('slug image icon type')
+    .lean<IMonsterArtRow[]>();
 }

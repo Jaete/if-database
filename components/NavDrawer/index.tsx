@@ -1,8 +1,10 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
+import { holdNavigation } from '@/lib/navigationGuard';
 import { isNavGroup } from '@/lib/navEntries';
 import { roleLabel } from '@/lib/roles';
 import { useNavDrawer } from './useNavDrawer';
@@ -14,6 +16,7 @@ import '@/styles/components/navDrawer.scss';
 
 const NavDrawer = () => {
   const handles = useCssHandles(NavDrawerHandles);
+  const router = useRouter();
   const {
     user,
     navEntries,
@@ -38,6 +41,9 @@ const NavDrawer = () => {
       href={href}
       prefetch={false}
       onClick={closeDrawer}
+      onNavigate={(event) => {
+        if (holdNavigation(() => router.push(href))) event.preventDefault();
+      }}
       aria-current={isActive(href) ? 'page' : undefined}
       className={itemClass(isActive(href))}
     >
@@ -132,7 +138,11 @@ const NavDrawer = () => {
         <button
           type="button"
           className={handles.navLogout}
-          onClick={handleLogout}
+          onClick={() => {
+            // Signing out unmounts the screen, so it is asked about too.
+            if (holdNavigation(handleLogout)) closeDrawer();
+            else void handleLogout();
+          }}
           disabled={isLoggingOut}
         >
           <LogOutIcon className={handles.navLogoutIcon} />
