@@ -33,6 +33,10 @@ export const canNarrate = (role: MaybeRole): boolean =>
 export const canManageAdventures = (role: MaybeRole): boolean =>
   has(role, ['admin']);
 
+/** Sees which forum accounts are linked to each other: admin only. */
+export const canSeeLinkedAccounts = (role: MaybeRole): boolean =>
+  has(role, ['admin']);
+
 /** Roles the forum group sync may switch between (never admin/editor). */
 export const isSyncableRole = (
   role: MaybeRole

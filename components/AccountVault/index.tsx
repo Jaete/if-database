@@ -38,8 +38,8 @@ const AccountVault = ({ forumOrigin }: IProps) => {
       </a>
       <h1 className={handles.cvTitle}>Contas do fórum</h1>
       <p className={handles.cvLead}>
-        Salve suas contas aqui e troque entre elas com um clique no fórum. Só
-        você vê que elas estão juntas.
+        Salve suas contas aqui e troque entre elas com um clique no fórum. Os
+        administradores do fórum podem ver quais contas são suas.
       </p>
     </header>
   );

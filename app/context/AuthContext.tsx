@@ -21,6 +21,8 @@ interface IUser {
   canUseQuestions?: boolean;
   // Só mostra o link das aventuras; a barreira real é a página e a API.
   canManageAdventures?: boolean;
+  // Só mostra o link das contas vinculadas; a barreira real é a página.
+  canSeeLinkedAccounts?: boolean;
   // Só mostram o link do painel do portal; a barreira real é a API.
   canEditPortal?: boolean;
   isPortalOwner?: boolean;

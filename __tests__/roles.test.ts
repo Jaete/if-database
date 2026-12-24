@@ -7,6 +7,7 @@ import {
   canEditCatalog,
   canModerateSheets,
   canNarrate,
+  canSeeLinkedAccounts,
   isStaff,
   parseRole,
   ROLES,
@@ -48,6 +49,7 @@ test('capabilities per role', () => {
     assert.equal(canEditCatalog(role), c, `canEditCatalog ${role}`);
     assert.equal(canModerateSheets(role), m, `canModerateSheets ${role}`);
     assert.equal(canNarrate(role), n, `canNarrate ${role}`);
+    assert.equal(canSeeLinkedAccounts(role), role === 'admin', role);
   }
 });
 

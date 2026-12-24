@@ -222,6 +222,55 @@ async function main() {
   const emailConfirm = await import('../app/api/accounts/email/confirm/route');
   const revoke = await import('../app/contas/desconectar/route');
 
+  // Two linked accounts, one alone, and one user per role to sign in as.
+  const seedLinked = async () => {
+    for (const m of all) await m.deleteMany({});
+    const NOTICE = 'zz-grupo-secreto';
+    const secret = (data: string) => ({
+      kid: 'zz-kid',
+      iv: 'zz-iv',
+      tag: 'zz-tag',
+      data,
+    });
+    for (const [forumUserId, groupId] of [
+      [901, NOTICE],
+      [902, NOTICE],
+      [903, 'zz-sozinha'],
+    ] as const) {
+      await links.create({
+        groupId,
+        forumUserId,
+        forumUsername: names[forumUserId],
+        secret: secret(`zz-cifra-${forumUserId}`),
+      });
+    }
+    await FakeUser.create({
+      username: names[901],
+      role: 'viewer',
+      forumUserId: 901,
+      password: 'zz-hash:zz',
+    });
+    for (const role of ['viewer', 'narrator', 'editor', 'admin']) {
+      await FakeUser.create({
+        username: `zz-${role}`,
+        role,
+        password: 'zz-hash:zz',
+      });
+    }
+    return {
+      NOTICE,
+      seeded: ['zz-cifra', 'zz-kid', 'zz-iv', 'zz-tag', 'zz-hash'],
+    };
+  };
+  const signIn = (user: string, claimed = user) => {
+    jar.session = signToken({
+      username: `zz-${user}`,
+      role: claimed,
+      provider: 'local',
+      via: 'password',
+    });
+  };
+
   const codeFor = (to: string) => {
     const mail = [...outbox]
       .reverse()
@@ -912,6 +961,46 @@ async function main() {
         }
       );
       assert.equal(await submit(ORIGIN), 400);
+    });
+
+    await test('contas vinculadas: só admin recebe, e sem segredo', async () => {
+      const { getLinkedAccountGroups } =
+        await import('../services/linkedAccounts.service');
+      const { NOTICE, seeded } = await seedLinked();
+      for (const role of ['viewer', 'narrator', 'editor']) {
+        signIn(role);
+        assert.equal(await getLinkedAccountGroups(), null, role);
+      }
+      jar = {};
+      assert.equal(await getLinkedAccountGroups(), null);
+      // The role comes from the database, not from the token.
+      signIn('viewer', 'admin');
+      assert.equal(await getLinkedAccountGroups(), null);
+
+      signIn('admin');
+      const groups = (await getLinkedAccountGroups())!;
+      assert.equal(groups.length, 1, 'uma conta sozinha não é vínculo');
+      assert.deepEqual(
+        groups[0].accounts.map((a) => a.forumUserId),
+        [901, 902]
+      );
+      for (const account of groups[0].accounts) {
+        assert.deepEqual(Object.keys(account).sort(), [
+          'avatarUrl',
+          'forumUserId',
+          'hasPassword',
+          'lastUsedAt',
+          'profileUrl',
+          'role',
+          'username',
+        ]);
+        assert.equal(account.hasPassword, true);
+      }
+      assert.deepEqual(Object.keys(groups[0]), ['accounts']);
+      const payload = JSON.stringify(groups);
+      for (const secret of [...seeded, NOTICE, '@', 'secret', 'groupId']) {
+        assert.ok(!payload.includes(secret), secret);
+      }
     });
   } finally {
     for (const m of all) await m.collection.drop().catch(() => {});

@@ -7,7 +7,7 @@ import {
 } from '@/services/auth.service';
 import { canUseQuestions } from '@/lib/questionAccess';
 import { canEditPortal, isPortalOwner } from '@/lib/portalAccess';
-import { canManageAdventures } from '@/lib/roles';
+import { canManageAdventures, canSeeLinkedAccounts } from '@/lib/roles';
 
 // A failed lookup must not break verify for everyone: treat it as "no access".
 async function safeCanEditPortal(
@@ -51,6 +51,7 @@ export async function GET() {
         forumUserId: session.forumUserId,
         canUseQuestions: canUseQuestions(session),
         canManageAdventures: canManageAdventures(session.role),
+        canSeeLinkedAccounts: canSeeLinkedAccounts(session.role),
         canEditPortal: await safeCanEditPortal(session),
         isPortalOwner: isPortalOwner(session),
       },

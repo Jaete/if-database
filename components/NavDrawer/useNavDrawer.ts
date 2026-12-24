@@ -36,6 +36,9 @@ export const useNavDrawer = () => {
     ...(user?.canManageAdventures
       ? [{ href: '/aventuras', label: 'Aventuras' }]
       : []),
+    ...(user?.canSeeLinkedAccounts
+      ? [{ href: '/contas-vinculadas', label: 'Contas vinculadas' }]
+      : []),
     ...(user?.canEditPortal ? [{ href: '/cms/portal', label: 'Portal' }] : []),
   ];
 

@@ -9,7 +9,7 @@ export interface IScreenAccount {
 }
 
 export const PASSWORD_NOTICE =
-  'Sua senha do fórum fica guardada cifrada, mas o servidor consegue decifrá-la para fazer a troca. Se o servidor for invadido, ela pode vazar. Use uma senha que não seja usada em nenhum outro lugar. Você pode apagá-la quando quiser.';
+  'Sua senha do fórum fica guardada cifrada, mas o servidor consegue decifrá-la para fazer a troca. Se o servidor for invadido, ela pode vazar. Use uma senha que não seja usada em nenhum outro lugar. Você pode apagá-la quando quiser. Os administradores do fórum podem ver quais contas são suas.';
 
 const MESSAGES: Record<string, string> = {
   sem_prova: 'Confirme sua conta do fórum de novo.',
