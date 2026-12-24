@@ -109,5 +109,15 @@ test('leitura nunca falha com lixo', () => {
     assert.equal(validateHomeContent(input).ok, false);
   }
 });
+test('the tip side: up is kept, down is dropped, others are refused', () => {
+  const input = structuredClone(HOME_DEFAULTS) as any;
+  input.plates.conta.tip = 'up';
+  input.plates.admin.tip = 'down';
+  const content = readHomeContent(input);
+  assert.equal(content.plates.conta.tip, 'up');
+  assert.equal('tip' in content.plates.admin, false);
+  input.plates.conta.tip = 'left';
+  assert.deepEqual(pathsOf(input), ['plates.conta.tip']);
+});
 
 process.exit(failed ? 1 : 0);

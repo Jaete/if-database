@@ -3,7 +3,7 @@
 import { useRef } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
 
-import type { HomePlateKey, IPoint } from '@/db/home/home';
+import type { HomePlateKey, IHomePlate, IPoint } from '@/db/home/home';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { HOME_PLATE_LIMITS } from '@/lib/homeContent';
 import HomeSceneHandles from '../../HomeScene/handles';
@@ -26,8 +26,8 @@ interface IDrag {
   pointerId: number;
   startX: number;
   startY: number;
-  origin: IPoint;
-  // Y where the plate is drawn: near the top CSS holds it below the saved y.
+  origin: IHomePlate;
+  // Y where the tip is drawn: near the edge CSS holds it short of the saved y.
   drawnY: number;
   width: number;
   height: number;
@@ -44,7 +44,7 @@ const plateOf = (target: EventTarget) =>
  * scaled preview needs no correction.
  */
 export const usePlateDrag = (
-  plates: Record<HomePlateKey, IPoint>,
+  plates: Record<HomePlateKey, IHomePlate>,
   onMove: (key: HomePlateKey, point: IPoint) => void
 ) => {
   const scene = useCssHandles(HomeSceneHandles);
@@ -66,17 +66,17 @@ export const usePlateDrag = (
 
       const key = plate.dataset.plate as HomePlateKey;
       const box = frame.getBoundingClientRect();
-      const bottom = plate.getBoundingClientRect().bottom;
+      const rect = plate.getBoundingClientRect();
+      const up = plates[key].tip === 'up';
+      const tipY =
+        (((up ? rect.top : rect.bottom) - box.top) / box.height) * 100;
       drag.current = {
         key,
         pointerId: event.pointerId,
         startX: event.clientX,
         startY: event.clientY,
         origin: plates[key],
-        drawnY: Math.max(
-          plates[key].y,
-          ((bottom - box.top) / box.height) * 100
-        ),
+        drawnY: (up ? Math.min : Math.max)(plates[key].y, tipY),
         width: box.width,
         height: box.height,
         movedX: false,
@@ -94,13 +94,15 @@ export const usePlateDrag = (
       if (!current.movedX && !current.movedY) return;
       const x = current.movedX ? (dx / current.width) * 100 : 0;
       const y = current.movedY ? (dy / current.height) * 100 : 0;
+      // Moving away from the edge that holds the plate.
+      const release = current.origin.tip === 'up' ? y < 0 : y > 0;
       onMove(
         current.key,
         place(
           current.origin.x + x,
-          // Downwards starts from what is on screen, or a held plate would not
-          // follow the pointer until the saved y caught up.
-          (y > 0 ? current.drawnY : current.origin.y) + y
+          // Starts from what is on screen, or a held plate would not follow the
+          // pointer until the saved y caught up.
+          (release ? current.drawnY : current.origin.y) + y
         )
       );
     },

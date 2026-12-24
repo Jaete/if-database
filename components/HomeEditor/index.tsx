@@ -40,6 +40,11 @@ const WIDTHS = [
   { value: '400', label: 'Celular' },
 ];
 
+const TIPS = [
+  { value: 'down', label: 'Para baixo' },
+  { value: 'up', label: 'Para cima' },
+];
+
 const ROLES: readonly { value: string; label: string; flags: INavFlags }[] = [
   { value: 'player', label: 'Jogador', flags: {} },
   {
@@ -118,8 +123,24 @@ const HomeEditor = ({ initialState, access }: IProps) => {
   const movePlate = (key: HomePlateKey, point: IPoint) =>
     update((current) => ({
       ...current,
-      plates: { ...current.plates, [key]: point },
+      // Merged: a move must keep the side the tip points to.
+      plates: {
+        ...current.plates,
+        [key]: { ...current.plates[key], ...point },
+      },
     }));
+
+  const setTip = (key: HomePlateKey, tip: string) =>
+    update((current) => {
+      const { x, y } = current.plates[key];
+      return {
+        ...current,
+        plates: {
+          ...current.plates,
+          [key]: tip === 'up' ? { x, y, tip } : { x, y },
+        },
+      };
+    });
 
   const theirs = editor.conflict?.draftUpdatedBy ?? 'outra pessoa';
   const confirm = {
@@ -233,7 +254,8 @@ const HomeEditor = ({ initialState, access }: IProps) => {
           <h2 className={handles.homeEditorPanelTitle}>Posição das placas</h2>
           <p className={shared.portalEditorNote}>
             Porcentagem da pintura: X da esquerda, Y do alto até a ponta do
-            marcador. Perto do alto a placa para antes de sair da imagem.
+            marcador. Perto da borda para onde o cartão cresce, a placa para
+            antes de sair da imagem.
           </p>
           <ul className={handles.homeEditorPlates}>
             {HOME_PLATE_KEYS.map((key) => {
@@ -255,6 +277,15 @@ const HomeEditor = ({ initialState, access }: IProps) => {
                       }
                     />
                   ))}
+                  <div className={handles.homeEditorPlateTip}>
+                    <span aria-hidden="true">Ponta</span>
+                    <Segmented
+                      label={`Ponta de ${name}`}
+                      value={form.plates[key].tip ?? 'down'}
+                      options={TIPS}
+                      onChange={(tip) => setTip(key, tip)}
+                    />
+                  </div>
                 </li>
               );
             })}

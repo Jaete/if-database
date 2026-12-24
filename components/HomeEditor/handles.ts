@@ -7,6 +7,7 @@ const HomeEditorHandles = [
   'homeEditorPanelTitle',
   'homeEditorPlates',
   'homeEditorPlateRow',
+  'homeEditorPlateTip',
 ] as const;
 
 export default HomeEditorHandles;

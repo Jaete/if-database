@@ -102,6 +102,24 @@ $marker-gold: theme-value(dark, 'accent');
   }
 }
 
+// Tip up: the anchor is the top edge and the plate hangs below it, with the
+// matching floor so it never leaves through the bottom.
+.homeScenePlate--up {
+  top: min(var(--plate-y), calc(100% - #{$spacing-20 + $spacing-4}));
+  transform: translate(var(--plate-x-shift), 0);
+  padding: $spacing-5 0 0;
+
+  &::before {
+    top: $spacing-1;
+    bottom: auto;
+  }
+
+  &::after {
+    top: -$spacing-2;
+    bottom: auto;
+  }
+}
+
 .homeScenePlateCard {
   padding: $spacing-2 $spacing-2 $spacing-1;
   background: $surface;

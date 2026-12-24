@@ -8,6 +8,11 @@ export interface IPoint {
   y: number;
 }
 
+export interface IHomePlate extends IPoint {
+  /** Side the marker tip points to; absent means down. */
+  tip?: 'up';
+}
+
 export interface IHomeBackground {
   image: string;
   /** `object-position` of the art on wide and on narrow screens. */
@@ -18,5 +23,5 @@ export interface IHomeBackground {
 export interface IHomeContent {
   schemaVersion: 1;
   background: IHomeBackground;
-  plates: Record<HomePlateKey, IPoint>;
+  plates: Record<HomePlateKey, IHomePlate>;
 }

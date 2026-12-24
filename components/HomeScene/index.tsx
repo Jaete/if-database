@@ -88,7 +88,11 @@ const HomeScene = ({ content, groups, counts, editing = false }: IProps) => {
           {groups.map((group) => (
             <div
               key={group.key}
-              className={handles.homeScenePlate}
+              className={
+                plates[group.key].tip === 'up'
+                  ? `${handles.homeScenePlate} ${applyModifiers(handles.homeScenePlate, 'up')}`
+                  : handles.homeScenePlate
+              }
               data-plate={group.key}
               tabIndex={editing ? 0 : undefined}
               role={editing ? 'group' : undefined}

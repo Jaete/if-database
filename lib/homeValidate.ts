@@ -1,5 +1,10 @@
 // Validation of the home screen content: strict to write, tolerant to read. Pure.
-import type { HomePlateKey, IHomeContent, IPoint } from '../db/home/home';
+import type {
+  HomePlateKey,
+  IHomeContent,
+  IHomePlate,
+  IPoint,
+} from '../db/home/home';
 import {
   HOME_DEFAULTS,
   HOME_FOCUS_LIMITS,
@@ -75,6 +80,22 @@ function parse(input: unknown) {
     };
   };
 
+  const plate = (
+    value: unknown,
+    path: string,
+    fallback: IHomePlate
+  ): IHomePlate => {
+    const o = object(value, path, ['x', 'y', 'tip']);
+    if (o.tip !== undefined && o.tip !== 'up' && o.tip !== 'down') {
+      fail(`${path}.tip`, 'A ponta aponta para cima ou para baixo.');
+    }
+    return {
+      ...point({ x: o.x, y: o.y }, path, HOME_PLATE_LIMITS, fallback),
+      // Down is the default and is not stored.
+      ...(o.tip === 'up' ? { tip: 'up' as const } : {}),
+    };
+  };
+
   const root = object(input, '', ['schemaVersion', 'background', 'plates']);
   if (root.schemaVersion !== 1) {
     fail('schemaVersion', 'Versão do conteúdo não reconhecida.');
@@ -96,12 +117,11 @@ function parse(input: unknown) {
   }
 
   const rawPlates = object(root.plates, 'plates', HOME_PLATE_KEYS);
-  const plates = {} as Record<HomePlateKey, IPoint>;
+  const plates = {} as Record<HomePlateKey, IHomePlate>;
   for (const key of HOME_PLATE_KEYS) {
-    plates[key] = point(
+    plates[key] = plate(
       rawPlates[key],
       `plates.${key}`,
-      HOME_PLATE_LIMITS,
       HOME_DEFAULTS.plates[key]
     );
   }
