@@ -1,0 +1,88 @@
+@use '../../styles/globals' as *;
+
+.homeScreen {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+// Announced to screen readers only: the logo over the art is the visible title.
+.homeScreenHeading {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.homeScreenBody {
+  flex: 1;
+  padding-bottom: $spacing-10;
+}
+
+.homeScreenAccount {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-2 $spacing-6;
+  padding: $spacing-3 $spacing-16;
+  background: $surface;
+  border-top: 1px solid $color-border;
+
+  @include mobile {
+    padding: $spacing-3 $spacing-4;
+  }
+}
+
+.homeScreenUser {
+  flex: 1;
+  @include main-sm($color-text-muted, $font-weight-regular);
+
+  @include mobile {
+    flex-basis: 100%;
+  }
+}
+
+.homeScreenUserName {
+  color: $color-text;
+  font-weight: $font-weight-semibold;
+}
+
+// The switch is drawn for the drawer footer: drop its padding and divider.
+.homeScreenTheme {
+  width: 18rem;
+
+  .themeSwitch {
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  @include mobile {
+    flex: 1;
+  }
+}
+
+.homeScreenLogout {
+  display: flex;
+  align-items: center;
+  gap: $spacing-2;
+  min-height: $spacing-11;
+  padding: 0 $spacing-3;
+  border-radius: $radius-md;
+  cursor: pointer;
+  @include main-sm($color-accent, $font-weight-semibold);
+  @include btn-ghost();
+  color: $color-accent;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.homeScreenLogoutIcon {
+  width: $spacing-4;
+  height: $spacing-4;
+}

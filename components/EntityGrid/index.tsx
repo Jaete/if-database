@@ -55,6 +55,7 @@ interface IProps<T extends IGridEntity, F> {
   // Permite à tela de jogadores trocar o botão de criar por uma escolha entre
   // começar do zero e importar do fórum.
   renderCreateAction?: (start: (formData?: F) => void) => ReactNode;
+  initialSelectedSlug?: string;
 }
 
 const EntityGrid = <T extends IGridEntity, F>({
@@ -68,6 +69,7 @@ const EntityGrid = <T extends IGridEntity, F>({
   renderData,
   renderForm,
   renderCreateAction,
+  initialSelectedSlug,
 }: IProps<T, F>) => {
   const handles = useCssHandles(EntityGridHandles);
   const {
@@ -100,6 +102,7 @@ const EntityGrid = <T extends IGridEntity, F>({
     toFormData,
     emptyForm,
     createTabLabel: labels.createTab,
+    initialSelectedSlug,
   });
 
   const createButton = (compact: boolean) =>

@@ -9,14 +9,18 @@ import type { FormDataType } from '@/components/CitizenEditForm';
 
 interface IProps {
   initialPlayers: IPlayer[];
+  initialSelectedSlug?: string;
 }
 
-export default function PlayersPageClient({ initialPlayers }: IProps) {
+export default function PlayersPageClient({
+  initialPlayers,
+  initialSelectedSlug,
+}: IProps) {
   return (
     <main>
       <PlayersProvider initialPlayers={initialPlayers}>
         <TabProvider<FormDataType>>
-          <PlayerGrid />
+          <PlayerGrid initialSelectedSlug={initialSelectedSlug} />
           <TabBar />
         </TabProvider>
       </PlayersProvider>

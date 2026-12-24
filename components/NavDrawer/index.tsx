@@ -3,8 +3,9 @@
 import Link from 'next/link';
 
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
+import { isNavGroup } from '@/lib/navEntries';
 import { roleLabel } from '@/lib/roles';
-import { isNavGroup, useNavDrawer } from './useNavDrawer';
+import { useNavDrawer } from './useNavDrawer';
 import Drawer from '../Drawer';
 import ThemeSwitch from '../ThemeSwitch';
 import { ChevronRightIcon, CloseIcon, LogOutIcon, UserIcon } from '../Icons';
@@ -64,7 +65,7 @@ const NavDrawer = () => {
 
       <nav className={handles.navDrawerNav}>
         {openGroup ? (
-          <div key={openGroup.label} className={handles.navSubdrawer}>
+          <div key={openGroup.key} className={handles.navSubdrawer}>
             <button
               type="button"
               className={handles.navSubBack}
@@ -81,13 +82,13 @@ const NavDrawer = () => {
           navEntries.map((entry) =>
             isNavGroup(entry) ? (
               <button
-                key={entry.label}
+                key={entry.key}
                 type="button"
                 className={itemClass(
                   entry.items.some((item) => isActive(item.href))
                 )}
-                onClick={() => enterGroup(entry.label)}
-                autoFocus={entry.label === returnedFrom}
+                onClick={() => enterGroup(entry.key)}
+                autoFocus={entry.key === returnedFrom}
               >
                 <span className={handles.navItemLabel}>{entry.label}</span>
                 <ChevronRightIcon className={handles.navItemChevron} />

@@ -1,10 +1,7 @@
-import type { IPortalContent } from '../db/portal/portal';
 import { uploadedImageId } from './imageUrl';
 
 /** Every uploaded image the content cites: id → the paths that cite it. */
-export function collectPortalImageIds(
-  content: IPortalContent
-): Map<string, string[]> {
+export function collectPortalImageIds(content: unknown): Map<string, string[]> {
   const found = new Map<string, string[]>();
   const walk = (value: unknown, path: string) => {
     if (typeof value === 'string') {

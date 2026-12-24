@@ -1,0 +1,268 @@
+@use '../../styles/globals' as *;
+
+.homeSummary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+  align-items: start;
+  gap: $spacing-8 $spacing-12;
+  padding: $spacing-6 $spacing-16 0;
+
+  @include mobile {
+    padding: $spacing-8 $spacing-4 0;
+  }
+
+  ul {
+    list-style: none;
+  }
+
+  li + li {
+    border-top: 1px solid $color-border;
+  }
+}
+
+.homeSummaryTitle {
+  @include cinzel-xl($color-accent, $font-weight-semibold, 1.25);
+  padding-bottom: $spacing-2;
+  border-bottom: 1px solid $color-accent-line;
+}
+
+.homeSummaryText,
+.homeSummaryNote {
+  padding-top: $spacing-3;
+  @include main-sm($color-text-muted, $font-weight-regular);
+}
+
+.homeSummaryMeta {
+  @include main-sm($color-text-muted, $font-weight-regular);
+  overflow-wrap: anywhere;
+}
+
+.homeSummarySheet {
+  display: flex;
+  align-items: center;
+  gap: $spacing-4;
+  padding-top: $spacing-4;
+  color: inherit;
+  text-decoration: none;
+  border-radius: $radius-md;
+  @include focus-ring();
+
+  .homeSummaryNote {
+    padding-top: $spacing-1;
+  }
+}
+
+.homeSummaryPortrait,
+.homeSummaryThumb {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  object-fit: cover;
+  color: $color-text-subtle;
+  background: $surface;
+  border: 1px solid $color-accent-line;
+  border-radius: $radius-md;
+
+  svg {
+    width: 50%;
+    height: 50%;
+  }
+}
+
+.homeSummaryPortrait {
+  width: $spacing-20 + $spacing-4;
+  height: $spacing-20 + $spacing-4;
+}
+
+.homeSummaryThumb {
+  width: $spacing-12;
+  height: $spacing-12;
+}
+
+.homeSummaryBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  @include main-md($color-text, $font-weight-regular);
+}
+
+.homeSummaryName {
+  @include cinzel-xl($color-text, $font-weight-semibold, 1.25);
+  overflow-wrap: anywhere;
+
+  a.homeSummarySheet:hover & {
+    color: $color-accent;
+  }
+}
+
+.homeSummaryXp {
+  display: block;
+  height: $spacing-2;
+  margin: $spacing-2 0 $spacing-1;
+  overflow: hidden;
+  background: $surface-elevated;
+  border-radius: $radius-sm;
+}
+
+.homeSummaryXpFill {
+  display: block;
+  height: 100%;
+  background: $color-accent;
+}
+
+.homeSummaryAction {
+  @include main-sm($color-accent, $font-weight-semibold);
+  white-space: nowrap;
+
+  a:hover & {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
+
+.homeSummaryLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: $spacing-11;
+  @include main-sm($color-accent, $font-weight-semibold);
+  @include focus-ring();
+}
+
+.homeSummaryAdventure {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: $spacing-1 $spacing-4;
+  padding: $spacing-3 0;
+  color: inherit;
+  text-decoration: none;
+  @include focus-ring();
+}
+
+.homeSummaryAdventureTitle {
+  @include cinzel-lg($color-text, $font-weight-semibold, 1.3);
+  overflow-wrap: anywhere;
+
+  .homeSummaryAdventure:hover & {
+    color: $color-accent;
+  }
+}
+
+.homeSummaryState {
+  text-align: right;
+  @include main-sm($color-text-muted, $font-weight-regular);
+
+  &--yours {
+    color: $color-accent;
+    font-weight: $font-weight-semibold;
+  }
+}
+
+.homeSummaryRound {
+  grid-column: 2;
+  text-align: right;
+  @include main-sm($color-text-muted, $font-weight-regular);
+}
+
+.homeSummaryPips {
+  display: inline-flex;
+  gap: $spacing-1;
+  margin-left: $spacing-2;
+}
+
+.homeSummaryPip {
+  color: with-alpha($color-accent-line, 0.45);
+
+  &--on {
+    color: $color-accent;
+  }
+}
+
+.homeSummaryQueued {
+  display: flex;
+  align-items: center;
+  gap: $spacing-3;
+  padding: $spacing-3 0;
+  color: inherit;
+  text-decoration: none;
+  @include focus-ring();
+
+  strong {
+    font-weight: $font-weight-semibold;
+    overflow-wrap: anywhere;
+  }
+
+  &:hover strong {
+    color: $color-accent;
+  }
+}
+
+.homeSummaryButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-3;
+  padding-top: $spacing-4;
+}
+
+.homeSummaryButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: $spacing-11;
+  padding: 0 $spacing-5;
+  border-radius: $radius-md;
+  text-decoration: none;
+  @include main-sm($color-text-on-accent, $font-weight-semibold);
+  @include btn-primary();
+
+  &--secondary {
+    box-shadow: none;
+    @include btn-secondary();
+  }
+
+  @include mobile {
+    flex: 1;
+  }
+}
+
+.homeSummaryRaces {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: $spacing-3;
+  padding-top: $spacing-4;
+
+  li + li {
+    border-top: 0;
+  }
+}
+
+.homeSummaryRace {
+  display: block;
+  overflow: hidden;
+  color: inherit;
+  text-decoration: none;
+  background: $surface;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  @include focus-ring();
+
+  &:hover {
+    border-color: $color-accent;
+  }
+}
+
+.homeSummaryRaceArt {
+  display: block;
+  width: 100%;
+  aspect-ratio: 7 / 4;
+  object-fit: cover;
+}
+
+.homeSummaryRaceName {
+  display: block;
+  padding: $spacing-2;
+  @include cinzel-sm($color-text, $font-weight-semibold, 1.2);
+  overflow-wrap: anywhere;
+}

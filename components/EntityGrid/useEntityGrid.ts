@@ -27,6 +27,8 @@ interface IOptions<T extends IGridEntity, F> {
   emptyForm: F;
   // Rótulo da aba de criação, ex.: 'Novo Cidadão'.
   createTabLabel: string;
+  // Entidade cujo painel abre na montagem (link direto).
+  initialSelectedSlug?: string;
 }
 
 export const useEntityGrid = <T extends IGridEntity, F>({
@@ -36,10 +38,14 @@ export const useEntityGrid = <T extends IGridEntity, F>({
   toFormData,
   emptyForm,
   createTabLabel,
+  initialSelectedSlug,
 }: IOptions<T, F>) => {
   const { canEdit } = useAuth();
   const [searchTerm, setSearchTerm] = useState('');
-  const [selected, setSelected] = useState<T | null>(null);
+  const [linked] = useState(
+    () => entities.find((e) => e.slug === initialSelectedSlug) ?? null
+  );
+  const [selected, setSelected] = useState<T | null>(linked);
   const [deleteTarget, setDeleteTarget] = useState<T | null>(null);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isSticky, setIsSticky] = useState(false);
@@ -58,6 +64,11 @@ export const useEntityGrid = <T extends IGridEntity, F>({
       ),
     [entities, searchTerm]
   );
+
+  // O efeito do Drawer (filho) roda antes deste, então já há quem escute.
+  useEffect(() => {
+    if (linked) window.dispatchEvent(new CustomEvent('drawer:open'));
+  }, [linked]);
 
   useEffect(() => {
     const handleClose = () => {

@@ -1,0 +1,239 @@
+@use '../../styles/globals' as *;
+
+// The gold of the marker sits over the painting, which stays dark in both
+// themes (the light accent is a brown that would vanish on it).
+$marker-gold: theme-value(dark, 'accent');
+
+.homeScene {
+  container: home-scene / inline-size;
+}
+
+// Fixed proportion: the art is cropped the same way at every width, so a plate
+// stays over the same spot of the painting.
+.homeSceneFrame {
+  position: relative;
+  aspect-ratio: 25 / 11;
+  overflow: hidden;
+
+  // Shade behind the logo.
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background: radial-gradient(
+      ellipse 38cqw 30cqw at 11cqw 4cqw,
+      rgba($art-shade, 0.94) 20%,
+      rgba($art-shade, 0.7) 50%,
+      transparent
+    );
+  }
+
+  // Melts the bottom edge into the page.
+  &::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: $spacing-20;
+    z-index: 1;
+    pointer-events: none;
+    background: linear-gradient(transparent, $color-bg);
+  }
+}
+
+.homeSceneArt {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: var(--focus-x) var(--focus-y);
+}
+
+// Starts past the menu toggle, which is fixed at the top left.
+.homeSceneLogo {
+  position: absolute;
+  z-index: 2;
+  top: $spacing-4;
+  left: $spacing-20;
+  width: 16rem;
+  pointer-events: none;
+}
+
+// The anchor point is the diamond tip. Shifting by the same percentage of the
+// plate's own width keeps the plate inside the frame at any x, and `top` has a
+// floor so it never leaves through the top.
+.homeScenePlate {
+  position: absolute;
+  z-index: 3;
+  left: var(--plate-x);
+  top: max(var(--plate-y), #{$spacing-20 + $spacing-4});
+  width: max-content;
+  transform: translate(var(--plate-x-shift), -100%);
+  padding-bottom: $spacing-5;
+  @include focus-ring();
+
+  &::before {
+    content: '';
+    position: absolute;
+    bottom: $spacing-1;
+    left: var(--plate-x);
+    width: 1px;
+    height: $spacing-4;
+    background: $marker-gold;
+  }
+
+  &::after {
+    content: '\25C6';
+    position: absolute;
+    bottom: -$spacing-2;
+    left: var(--plate-x);
+    transform: translateX(-50%);
+    @include main-xs($marker-gold, $font-weight-regular, 1);
+    text-shadow:
+      0 0 3px $art-shade,
+      0 0 1px $art-shade;
+  }
+
+  &:hover,
+  &:focus-within {
+    z-index: 5;
+  }
+}
+
+.homeScenePlateCard {
+  padding: $spacing-2 $spacing-2 $spacing-1;
+  background: $surface;
+  border: 1px solid $color-accent-line;
+  border-radius: $radius-md;
+  transition: background-color 0.2s ease;
+  @include elevation(2);
+
+  .homeScenePlate:hover &,
+  .homeScenePlate:focus-within & {
+    background: $surface-raised;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.homeScenePlateTitle {
+  @include cinzel-lg($color-accent, $font-weight-semibold, 1.1);
+  padding: 0 $spacing-2;
+}
+
+.homeScenePlateLinks {
+  display: flex;
+  list-style: none;
+}
+
+.homeScenePlateLink {
+  display: flex;
+  align-items: center;
+  min-height: $spacing-10;
+  padding: 0 $spacing-2;
+  @include main-sm($color-text, $font-weight-regular);
+  white-space: nowrap;
+  text-decoration: none;
+  text-underline-offset: 4px;
+  border-radius: $radius-sm;
+  @include focus-ring();
+}
+
+a.homeScenePlateLink:hover {
+  color: $color-accent;
+  text-decoration: underline;
+}
+
+.homeScene--editing .homeScenePlate {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.homeSceneList {
+  display: none;
+}
+
+// Narrower than this the plates crowd each other. Container query, so the
+// editor can preview any width.
+@container home-scene (max-width: 999px) {
+  .homeSceneFrame {
+    aspect-ratio: auto;
+    height: 23.75rem;
+
+    &::before {
+      background: linear-gradient(
+        rgba($art-shade, 0.88),
+        rgba($art-shade, 0.55) #{$spacing-20 + $spacing-8},
+        transparent #{$spacing-20 * 2 + $spacing-8}
+      );
+    }
+  }
+
+  .homeSceneArt {
+    object-position: var(--focus-mobile-x) var(--focus-mobile-y);
+  }
+
+  .homeSceneLogo {
+    top: $spacing-3;
+    left: 50%;
+    width: 11rem;
+    transform: translateX(-50%);
+  }
+
+  .homeScenePlate {
+    display: none;
+  }
+
+  .homeSceneList {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: $spacing-5 $spacing-6;
+    padding: $spacing-1 $spacing-4 0;
+
+    // The fifth group (Administração) would sit alone on its row.
+    .homeSceneListGroup:nth-child(5) {
+      grid-column: 1 / -1;
+    }
+
+    ul {
+      list-style: none;
+    }
+
+    li + li {
+      border-top: 1px solid $color-border;
+    }
+  }
+
+  .homeSceneListTitle {
+    @include cinzel-lg($color-accent, $font-weight-semibold, 1.25);
+    padding-bottom: $spacing-2;
+    border-bottom: 1px solid $color-accent-line;
+  }
+
+  .homeSceneListLink {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: $spacing-3;
+    min-height: $spacing-11;
+    @include cinzel-md($color-text, $font-weight-semibold, 1.2);
+    text-decoration: none;
+    @include focus-ring();
+  }
+
+  a.homeSceneListLink:hover {
+    color: $color-accent;
+  }
+
+  .homeSceneListCount {
+    @include mono-sm($color-text-muted, $font-weight-regular);
+  }
+}

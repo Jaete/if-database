@@ -8,7 +8,12 @@ import { isStaff } from '@/lib/roles';
 
 export const dynamic = 'force-dynamic';
 
-export default async function PlayersPage() {
+export default async function PlayersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ ficha?: string | string[] }>;
+}) {
+  const { ficha } = await searchParams;
   let serialized: IPlayer[] = [];
   try {
     await connectDB();
@@ -22,5 +27,10 @@ export default async function PlayersPage() {
   } catch (error) {
     console.error('Failed to load players:', error);
   }
-  return <PlayersPageClient initialPlayers={serialized} />;
+  return (
+    <PlayersPageClient
+      initialPlayers={serialized}
+      initialSelectedSlug={typeof ficha === 'string' ? ficha : undefined}
+    />
+  );
 }

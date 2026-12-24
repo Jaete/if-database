@@ -16,7 +16,11 @@ import CitizenEditForm, {
   type FormDataType,
 } from '../CitizenEditForm';
 
-const PlayerGrid = () => {
+interface IProps {
+  initialSelectedSlug?: string;
+}
+
+const PlayerGrid = ({ initialSelectedSlug }: IProps) => {
   const { players, loading, erase, create, update } = usePlayers();
   const { user } = useAuth();
   const grid = useCssHandles(EntityGridHandles);
@@ -46,6 +50,7 @@ const PlayerGrid = () => {
           </>
         )}
         entities={players}
+        initialSelectedSlug={initialSelectedSlug}
         loading={loading}
         erase={erase}
         toFormData={citizenToFormData}

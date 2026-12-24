@@ -23,9 +23,9 @@ export const PORTAL_KEY = 'main';
 // Restores have their own cap, so they never push publish entries out.
 export const PORTAL_RESTORES_KEEP = 10;
 
-export class PortalConflictError extends Error {
-  current: IPortalState;
-  constructor(current: IPortalState) {
+export class PortalConflictError<T = IPortalContent> extends Error {
+  current: IPortalState<T>;
+  constructor(current: IPortalState<T>) {
     super('Outra pessoa alterou o portal.');
     this.name = 'PortalConflictError';
     this.current = current;
@@ -62,11 +62,11 @@ export interface IPortalActor {
 }
 
 // What the editor receives: both versions plus the metadata of each.
-export interface IPortalState {
+export interface IPortalState<T = IPortalContent> {
   key: string;
   rev: number;
-  draft: IPortalContent;
-  published: IPortalContent;
+  draft: T;
+  published: T;
   draftUpdatedBy?: string;
   draftUpdatedAt?: string;
   publishedBy?: string;
@@ -84,25 +84,48 @@ export interface IPortalRevisionMeta {
 
 type Doc = IPortalDoc & { _id?: unknown };
 
+// What changes between the documents that share this draft/publish flow.
+export interface IPortalKind<T> {
+  defaults: T;
+  /** Shapes a stored version into the current model. */
+  upgrade: (content: unknown) => T;
+  validate: (
+    content: unknown
+  ) => { ok: true; content: T } | { ok: false; errors: IPortalError[] };
+}
+
+const PORTAL_KIND: IPortalKind<IPortalContent> = {
+  defaults: PORTAL_CONTENT,
+  // Stored v1 documents are upgraded in shape only (no validation).
+  upgrade: (content) => upgradePortalContent(content) as IPortalContent,
+  validate: validatePortalContent,
+};
+
+// The default of every `kind` parameter: T is IPortalContent when omitted.
+const portalKind = <T>() => PORTAL_KIND as unknown as IPortalKind<T>;
+
 const iso = (value?: Date) =>
   value ? new Date(value).toISOString() : undefined;
 
-function toState(doc: Doc | null, key: string): IPortalState {
+function toState<T>(
+  doc: Doc | null,
+  key: string,
+  kind: IPortalKind<T>
+): IPortalState<T> {
   if (!doc) {
     return {
       key,
       rev: 0,
-      draft: PORTAL_CONTENT,
-      published: PORTAL_CONTENT,
+      draft: kind.defaults,
+      published: kind.defaults,
       publishedRev: 0,
     };
   }
   return {
     key: doc.key,
     rev: doc.rev,
-    // Stored v1 documents are upgraded in shape only (no validation).
-    draft: upgradePortalContent(doc.draft) as IPortalContent,
-    published: upgradePortalContent(doc.published) as IPortalContent,
+    draft: kind.upgrade(doc.draft),
+    published: kind.upgrade(doc.published),
     draftUpdatedBy: doc.draftUpdatedBy,
     draftUpdatedAt: iso(doc.draftUpdatedAt),
     publishedBy: doc.publishedBy,
@@ -116,9 +139,9 @@ const isDuplicateKey = (error: unknown) =>
   error !== null &&
   (error as { code?: number }).code === 11000;
 
-async function conflict(key: string): Promise<never> {
+async function conflict<T>(key: string, kind: IPortalKind<T>): Promise<never> {
   throw new PortalConflictError(
-    toState(await Portal.findOne({ key }).lean<Doc | null>(), key)
+    toState(await Portal.findOne({ key }).lean<Doc | null>(), key, kind)
   );
 }
 
@@ -151,11 +174,12 @@ export async function getPublishedPortal(
   }
 }
 
-export async function getPortalForEditor(
-  key = PORTAL_KEY
-): Promise<IPortalState> {
+export async function getPortalForEditor<T = IPortalContent>(
+  key = PORTAL_KEY,
+  kind: IPortalKind<T> = portalKind<T>()
+): Promise<IPortalState<T>> {
   await connectDB();
-  return toState(await Portal.findOne({ key }).lean<Doc | null>(), key);
+  return toState(await Portal.findOne({ key }).lean<Doc | null>(), key, kind);
 }
 
 /** The draft for the preview page, tolerant like the public read. */
@@ -169,8 +193,8 @@ export async function getDraftPortal(
   return doc?.draft ? sanitizePortalContent(doc.draft) : PORTAL_CONTENT;
 }
 
-function strict(content: unknown): IPortalContent {
-  const result = validatePortalContent(content);
+function strict<T>(content: unknown, kind: IPortalKind<T>): T {
+  const result = kind.validate(content);
   if (!result.ok) throw new PortalValidationError(result.errors);
   return result.content;
 }
@@ -226,13 +250,14 @@ async function ensurePortal(key: string) {
  * filter matches only that revision, so two simultaneous saves cannot both
  * win. Rev 0 with no document yet creates it (published = built-in).
  */
-export async function saveDraft(
+export async function saveDraft<T = IPortalContent>(
   key: string,
   content: unknown,
   expectedRev: number,
-  actor: IPortalActor
-): Promise<IPortalState> {
-  const valid = strict(content);
+  actor: IPortalActor,
+  kind: IPortalKind<T> = portalKind<T>()
+): Promise<IPortalState<T>> {
+  const valid = strict(content, kind);
   await connectDB();
   if (expectedRev === 0) await ensurePortalIndexes();
   const now = new Date();
@@ -248,7 +273,7 @@ export async function saveDraft(
         $inc: { rev: 1 },
         ...(expectedRev === 0 && {
           $setOnInsert: {
-            published: PORTAL_CONTENT,
+            published: kind.defaults,
             publishedRev: 0,
             publishedBy: 'seed',
             publishedAt: now,
@@ -258,10 +283,10 @@ export async function saveDraft(
       },
       { upsert: expectedRev === 0, returnDocument: 'after' }
     ).lean<Doc | null>();
-    if (!doc) return conflict(key);
-    return toState(doc, key);
+    if (!doc) return conflict(key, kind);
+    return toState(doc, key, kind);
   } catch (error) {
-    if (isDuplicateKey(error)) return conflict(key);
+    if (isDuplicateKey(error)) return conflict(key, kind);
     throw error;
   }
 }
@@ -309,11 +334,12 @@ async function recordRevision(
 }
 
 /** Takes the draft live (atomic on `rev`) and records the revision. */
-export async function publishDraft(
+export async function publishDraft<T = IPortalContent>(
   key: string,
   expectedRev: number,
-  actor: IPortalActor
-): Promise<IPortalState> {
+  actor: IPortalActor,
+  kind: IPortalKind<T> = portalKind<T>()
+): Promise<IPortalState<T>> {
   await connectDB();
   const current = await Portal.findOne({ key, rev: expectedRev })
     .select('draft')
@@ -323,12 +349,12 @@ export async function publishDraft(
     if (!exists && expectedRev === 0) {
       throw new PortalNotFoundError('Não há rascunho para publicar.');
     }
-    return conflict(key);
+    return conflict(key, kind);
   }
   // The draft was validated on save, but publish is the moment it becomes
   // public: a stored v1 draft is upgraded and validated here, and what goes
   // live is the validated copy.
-  const validated = strict(upgradePortalContent(current.draft));
+  const validated = strict(kind.upgrade(current.draft), kind);
 
   const doc = await Portal.findOneAndUpdate(
     { key, rev: expectedRev },
@@ -346,17 +372,18 @@ export async function publishDraft(
     ],
     { returnDocument: 'after', updatePipeline: true }
   ).lean<Doc | null>();
-  if (!doc) return conflict(key);
+  if (!doc) return conflict(key, kind);
   await recordRevision(key, 'publish', actor.username, doc.published, doc.rev);
-  return toState(doc, key);
+  return toState(doc, key, kind);
 }
 
 /** Throws away the draft: it becomes the published content again. */
-export async function discardDraft(
+export async function discardDraft<T = IPortalContent>(
   key: string,
   expectedRev: number,
-  actor: IPortalActor
-): Promise<IPortalState> {
+  actor: IPortalActor,
+  kind: IPortalKind<T> = portalKind<T>()
+): Promise<IPortalState<T>> {
   await connectDB();
   const doc = await Portal.findOneAndUpdate(
     { key, rev: expectedRev },
@@ -374,11 +401,11 @@ export async function discardDraft(
   ).lean<Doc | null>();
   if (!doc) {
     if (!(await Portal.exists({ key })) && expectedRev === 0) {
-      return toState(null, key);
+      return toState(null, key, kind);
     }
-    return conflict(key);
+    return conflict(key, kind);
   }
-  return toState(doc, key);
+  return toState(doc, key, kind);
 }
 
 export async function listRevisions(
