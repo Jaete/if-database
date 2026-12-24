@@ -182,8 +182,8 @@ Detalhes que valem lembrar:
 - Só valores `localhost`/`127.0.0.1` são aceitos; qualquer outra coisa é
   ignorada e o fluxo segue para produção.
 - O override vale apenas para o handshake (modo 1). A interceptação de cliques
-  em links do app dentro do fórum (modo 2), o `collect.js` e o
-  `tree-renderer.js` continuam indo para produção.
+  em links do app dentro do fórum (modo 2), o `collect.js` continua
+  indo para produção.
 - O teste escreve no MongoDB apontado pelo seu `.env` e grava o nonce no perfil
   real do fórum — o mesmo que acontece em produção.
 - `FORUM_ORIGIN` precisa ser exatamente o `Origin` do fórum, **sem barra
