@@ -1,0 +1,25 @@
+const CoverHandles = [
+  'csTitleRow',
+  'csKicker',
+  'csBadge',
+  'csGo',
+  'csGoCard',
+  'csGoFig',
+  'csGoLevel',
+  'csGoCount',
+  'csGoName',
+  'csGoArrow',
+  'csCover',
+  'csCoverArt',
+  'csCoverImage',
+  'csImageBtn',
+  'csStances',
+  'csFacts',
+  'csFact',
+  'csFactBig',
+  'csEquip',
+  'csRules',
+  'csSource',
+] as const;
+
+export default CoverHandles;

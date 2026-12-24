@@ -329,6 +329,13 @@ const CharacterClassSchema = new Schema<ICharacterClass>(
     // Derivado das fichas de jogador; ver `playerCount` em class.d.ts.
     playerCount: { type: Number, default: 0 },
 
+    // Classes 2.0; ver class.d.ts. Sem default: nas antigas os campos faltam.
+    edition: { type: Number, enum: [1, 2] },
+    selectable: Boolean,
+    unavailableReason: String,
+    supersededBy: String,
+    kit: Schema.Types.Mixed,
+
     sourceUrl: String,
     importedAt: Date,
     unparsedSections: [{ type: String }],

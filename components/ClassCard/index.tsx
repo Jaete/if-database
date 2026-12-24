@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import type { IClassOption } from '../ClassGrid/useClassGrid';
 import type { IClassChoice } from '@/lib/catalogChoice';
+import { closedClassReason } from '@/lib/classView/visibility';
 import ChoiceTag from '../ChoiceTag';
 import {
   AstrolabeIcon,
@@ -87,6 +88,9 @@ const ClassCard = ({
     !!choice &&
     choice.draftId === klass._id &&
     choice.draftId !== choice.currentId;
+
+  const closed = closedClassReason(klass);
+  const blocked = !!closed && !choice?.staff && !isCurrent;
 
   const hitPoints: Row[] = [
     ['Dado de vida', klass.hitDie],
@@ -234,12 +238,16 @@ const ClassCard = ({
             <span className={handles.pickChoiceTags}>
               {isCurrent && <ChoiceTag kind="current">Atual</ChoiceTag>}
               {isChosen && <ChoiceTag kind="chosen">Escolhida</ChoiceTag>}
+              {closed && <ChoiceTag kind="blocked">{closed}</ChoiceTag>}
               {klass.isUnique && (
                 <ChoiceTag kind={takenBy ? 'blocked' : 'unique'}>
                   {takenBy ? `Única · ${takenBy}` : 'Classe única'}
                 </ChoiceTag>
               )}
             </span>
+          )}
+          {closed && !choice && (
+            <span className={handles.pickUnique}>{closed}</span>
           )}
           {klass.isUnique && !choice && (
             <span
@@ -289,16 +297,18 @@ const ClassCard = ({
               className={handles.pickChoose}
               tabIndex={focused ? undefined : -1}
               aria-hidden={focused ? undefined : true}
-              disabled={!!takenBy || isCurrent}
+              disabled={!!takenBy || isCurrent || blocked}
               onClick={() => choice.onPick(klass)}
             >
               {takenBy
                 ? 'Classe única já tomada'
                 : isCurrent
                   ? 'Classe atual'
-                  : isChosen
-                    ? 'Escolhida · ver bandeja'
-                    : `Escolher ${klass.name}`}
+                  : blocked
+                    ? `Fechada: ${closed}`
+                    : isChosen
+                      ? 'Escolhida · ver bandeja'
+                      : `Escolher ${klass.name}`}
             </button>
           )}
           {(overflowing || open) && (

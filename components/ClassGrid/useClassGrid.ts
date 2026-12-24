@@ -4,14 +4,19 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type ICharacterClass from '@/db/classes/class.d';
 import type { ClassRole, IClassProficiencies } from '@/db/classes/class.d';
 import { classSlug, type IClassFormSource } from '@/db/l10n/classes';
+import type { IClassView } from '@/lib/classView/types';
 
 export interface IClassOption {
   _id: string;
   name: string;
   slug: string;
+  edition?: 1 | 2;
   hitDie?: string;
   isSpellcaster?: boolean;
   isUnique?: boolean;
+  /** `false`: closed to new sheets, with the reason below. */
+  selectable?: boolean;
+  unavailableReason?: string;
   talentLevels?: number[];
   /** O que o card do seletor mostra. Todos vêm da projeção magra. */
   shortDescription?: string;
@@ -110,20 +115,40 @@ export function useClassGrid(initial: IClassOption[]) {
     []
   );
 
-  // A classe aberta por cima do seletor (clique no card em foco).
+  // A classe aberta por cima do seletor (clique no card em foco): o documento
+  // (edição 1) ou a view (edição 2, que não tem seções gravadas).
   const [viewing, setViewing] = useState<ICharacterClass | null>(null);
+  const [viewingView, setViewingView] = useState<{
+    view: IClassView;
+    classId: string;
+  } | null>(null);
+  const overlayOpen = !!viewing || !!viewingView;
 
-  const openClass = useCallback(async (klass: IClassOption) => {
-    const res = await fetch(`/api/classes/${klass.slug}`);
-    if (!res.ok) return fail(res, 'Não consegui abrir a classe.');
-    setViewing(await res.json());
+  // Edition 2 reads on its own page; while choosing it opens here instead, so
+  // the sheet draft is not lost.
+  const openClass = useCallback(
+    async (klass: IClassOption, href: string, choosing: boolean) => {
+      const edition2 = klass.edition === 2;
+      if (edition2 && !choosing) return window.location.assign(href);
+      const res = await fetch(
+        `/api/classes/${klass.slug}${edition2 ? '/view' : ''}`
+      );
+      if (!res.ok) return fail(res, 'Não consegui abrir a classe.');
+      const body = await res.json();
+      if (edition2) setViewingView({ view: body, classId: klass._id });
+      else setViewing(body);
+    },
+    []
+  );
+
+  const closeClass = useCallback(() => {
+    setViewing(null);
+    setViewingView(null);
   }, []);
-
-  const closeClass = useCallback(() => setViewing(null), []);
 
   // Enquanto a classe está aberta: a página atrás não rola, e o Esc fecha.
   useEffect(() => {
-    if (!viewing) return;
+    if (!overlayOpen) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
@@ -133,7 +158,7 @@ export function useClassGrid(initial: IClassOption[]) {
       if (document.querySelector('.modal--open')) return;
       // Consumido aqui: no embed, o Esc não chega a fechar o modal do fórum.
       event.preventDefault();
-      setViewing(null);
+      closeClass();
     };
     // Na captura, para rodar antes da ponte do embed.
     document.addEventListener('keydown', onKeyDown, true);
@@ -141,7 +166,7 @@ export function useClassGrid(initial: IClassOption[]) {
       document.removeEventListener('keydown', onKeyDown, true);
       document.body.style.overflow = previous;
     };
-  }, [viewing]);
+  }, [overlayOpen, closeClass]);
 
   const remove = useCallback(
     async (klass: IClassOption) => {
@@ -218,6 +243,7 @@ export function useClassGrid(initial: IClassOption[]) {
     save,
     loadForEdit,
     viewing,
+    viewingView,
     openClass,
     closeClass,
     remove,

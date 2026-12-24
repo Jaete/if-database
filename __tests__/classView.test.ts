@@ -1,0 +1,255 @@
+/**
+ * The class read contract, pure: `npm run test:class-view`. Made-up classes
+ * only; no real rule text belongs in the repository.
+ */
+import assert from 'node:assert/strict';
+import type { IClassKit } from '../db/classDrafts/classKit.d';
+import type { IClassDraftData } from '../db/classDrafts/classDraft.d';
+import {
+  closedClassMessage,
+  publicClass,
+  selectClassView,
+  viewFromClass,
+  viewFromKit,
+  type IClassViewSource,
+  type IStoredClass,
+} from '../lib/classView';
+
+let passed = 0;
+const test = (name: string, fn: () => void) => {
+  try {
+    fn();
+    passed += 1;
+    console.log(`  ok  ${name}`);
+  } catch (error) {
+    console.error(`FAIL  ${name}\n`, error);
+    process.exitCode = 1;
+  }
+};
+
+const power = (
+  id: string,
+  ref: string,
+  extra: Partial<IClassKit['powers'][number]> = {}
+): IClassKit['powers'][number] => ({
+  id,
+  ref,
+  name: `Nome ${id}`,
+  origin: 'archetype',
+  archetypeId: 'tecelao',
+  tags: [],
+  costs: [],
+  description: 'Texto.',
+  status: 'draft',
+  pending: [],
+  ...extra,
+});
+
+const archetype = (
+  id: string,
+  extra: Partial<IClassKit['archetypes'][number]> = {}
+): IClassKit['archetypes'][number] => ({
+  id,
+  index: '01',
+  name: `Arquétipo ${id}`,
+  roles: [],
+  description: ['Descrição.'],
+  profile: null,
+  requires: [],
+  notes: ['SEGREDO nota'],
+  status: 'draft',
+  pending: ['SEGREDO pendência'],
+  ...extra,
+});
+
+const kit: IClassKit = {
+  slug: 'bordadeiro',
+  name: 'Bordadeiro',
+  status: 'draft',
+  docVersion: 'SEGREDO-0.1',
+  roles: ['Suporte'],
+  description: ['Apresentação (P2).'],
+  info: [
+    { label: 'Atributos', value: 'DES', pending: [] },
+    { label: 'Proficiências', value: 'SEGREDO a ver P9', pending: ['x'] },
+    { label: 'Recursos', value: 'Linha', pending: [] },
+  ],
+  progression: [
+    {
+      level: 1,
+      techniquePicks: 2,
+      archetypeMilestone: false,
+      abilityScorePoints: 0,
+      generalTalents: 0,
+      baseAbilities: 'SEGREDO a conferir',
+      status: 'pending',
+      pending: ['SEGREDO nível'],
+    },
+  ],
+  stances: [
+    { id: 'firme', name: 'Firme', summary: 'R.', status: 'draft', pending: [] },
+  ],
+  stanceSwitch: { text: 'Uma ação. Regras: conferir P1–P2.' },
+  sharedRules: ['Regra.'],
+  fragments: [{ ref: 'P3', text: 'SEGREDO fragmento' }],
+  archetypes: [
+    archetype('tecelao'),
+    archetype('reserva', {
+      index: '07',
+      name: 'SEGREDO vaga',
+      status: 'reserved',
+    }),
+  ],
+  powers: [
+    power('ponto', 'P10', { description: 'Amplia P11 (P11).' }),
+    power('no', 'P11', { improves: ['ponto'] }),
+    power('oculta', 'P12', { archetypeId: 'reserva', name: 'SEGREDO poder' }),
+    power('geral', 'P13', { origin: 'general', archetypeId: undefined }),
+    power('propria', 'P14', { origin: 'exclusive' }),
+  ],
+  choiceSets: [],
+  resources: [],
+  notes: [{ section: 's', text: 'SEGREDO editorial' }],
+};
+
+const published: IClassKit = { ...kit, status: 'published' };
+const draft: IClassDraftData = {
+  slug: 'bordadeiro',
+  name: 'Bordadeiro',
+  version: 3,
+  sourceHash: 'h',
+  overlayHash: 'h',
+  kit,
+  pendings: [{ target: 'P12', text: 'SEGREDO geral' }],
+  review: [{ target: 'P10', excerpt: 'SEGREDO revisão' }],
+  history: [],
+};
+
+const assertClean = (value: unknown) => {
+  const json = JSON.stringify(value);
+  assert.doesNotMatch(json, /SEGREDO/);
+  assert.doesNotMatch(json, /\bP\d+\b/);
+  assert.doesNotMatch(
+    json,
+    /"(staff|status|pending|pendings|ref|reserved)":(?!"(open|closed|restricted)")/
+  );
+};
+
+const old: IClassViewSource = {
+  name: 'Tintureiro',
+  slug: 'tintureiro',
+  roles: ['dps'],
+  talentLevels: [2],
+  features: [{ name: 'Mão Rápida', level: 1, description: 'Texto.' }],
+  levels: [
+    {
+      level: 1,
+      grants: [{ options: [{ name: 'Mao rapida' }, { name: 'Outra' }] }],
+      spellSlots: [2],
+      columns: { Tintas: '3' },
+    },
+    { level: 3, grants: [{ options: [{ name: 'Arquétipo' }] }] },
+    { level: 4, abilityScoreIncrease: '+2 em atributo ou um Talento' },
+  ],
+  archetypes: [{ name: 'Azul', slug: 'azul', features: [] }],
+  talents: [{ name: 'Fixador', requirement: 'Mão Rápida' }],
+  catalogs: [{ name: 'Cores', slug: 'cores', items: [{ name: 'Anil' }] }],
+};
+
+test('edition 1: levels, lists, talents and magic columns', () => {
+  const view = viewFromClass(old);
+  assert.equal(view.edition, 1);
+  assert.deepEqual(view.header.roles, ['DPS']);
+  assert.equal(view.header.selectable, true);
+  assert.equal(view.progression[0].gains[0].options[0].powerId, 'mao-rapida');
+  assert.deepEqual(view.progression[0].magic, { spellSlots: [2] });
+  assert.deepEqual(view.progression[0].columns, { Tintas: '3' });
+  assert.equal(view.progression[1].archetypeMilestone, true);
+  assert.equal(view.progression[2].abilityScorePoints, 2);
+  assert.equal(view.progression[2].abilityScoreOrTalent, true);
+  assert.equal(view.progression[2].talents.general, 1);
+  assert.equal(view.talents[0].requirements.length, 1);
+  assert.equal(view.lists[0].items[0].id, 'anil');
+  assert.deepEqual(view.stances, []);
+  assert.equal(view.archetypes[0].profile, null);
+});
+
+test('edition 1: closed class', () => {
+  const view = viewFromClass({ ...old, selectable: false });
+  assert.equal(view.header.unavailableReason, 'em reformulação');
+  assert.equal(view.archetypes[0].eligibility.status, 'closed');
+});
+
+test('an unpublished kit is nothing to readers', () => {
+  const options = { source: 'draft', selectable: false } as const;
+  assert.equal(viewFromKit(kit, { ...options, isStaff: false }), null);
+  assert.equal(selectClassView(null, draft, { isStaff: false }), null);
+  assert.equal(
+    selectClassView(null, draft, { isStaff: false, preview: true }),
+    null
+  );
+  const stored: IStoredClass = { ...old, edition: 2, kit };
+  assert.equal(selectClassView(stored, draft, { isStaff: false }), null);
+});
+
+test('staff sees the draft with its editorial trail', () => {
+  const view = selectClassView(null, draft, { isStaff: true })!;
+  assert.equal(view.source, 'draft');
+  assert.equal(view.staff?.version, 3);
+  assert.equal(view.staff?.pendings.length, 1);
+  assert.equal(view.archetypes.length, 2);
+  assert.equal(view.archetypes[1].reserved, true);
+  assert.equal(view.archetypes[0].abilities[0].staff?.ref, 'P10');
+  assert.equal(view.header.selectable, false);
+  assert.equal(view.techniques[0].kind, 'technique');
+  assert.equal(view.archetypes[0].techniques[0].id, 'propria');
+});
+
+test('a published kit leaks nothing staff only', () => {
+  const stored: IStoredClass = {
+    ...old,
+    edition: 2,
+    supersededBy: 'SEGREDO',
+    kit: published,
+  };
+  const view = selectClassView(stored, draft, { isStaff: false })!;
+  assert.equal(view.source, 'class');
+  assertClean(view);
+  assert.deepEqual(
+    view.archetypes.map((a) => a.id),
+    ['tecelao']
+  );
+  assert.equal(view.progression[0].summary, undefined);
+  assert.equal(view.header.proficiencies.length, 0);
+  assert.equal(view.header.attributes, 'DES');
+  assert.equal(view.archetypes[0].abilities[0].description, 'Amplia Nome no.');
+  assert.equal(view.stanceSwitch?.text, 'Uma ação.');
+});
+
+test('preview prefers the draft, only for staff', () => {
+  const view = (isStaff: boolean) =>
+    selectClassView(old, draft, { isStaff, preview: true })!;
+  assert.equal(view(true).source, 'draft');
+  assert.equal(view(false).source, 'class');
+  assertClean(view(false));
+});
+
+test('raw documents: hidden or without the kit', () => {
+  const hidden = { ...old, edition: 2, kit };
+  assert.equal(publicClass(hidden, false), null);
+  assert.equal(publicClass(hidden, true), hidden);
+  const open = publicClass({ ...hidden, kit: published }, false)!;
+  assert.equal('kit' in open, false);
+  assert.equal(publicClass(old, false)?.name, 'Tintureiro');
+});
+
+test('closed for new sheets', () => {
+  assert.equal(closedClassMessage(old), null);
+  assert.match(
+    closedClassMessage({ ...old, selectable: false })!,
+    /Tintureiro está em reformulação/
+  );
+  assert.ok(closedClassMessage({ ...old, edition: 2 }));
+});
+
+console.log(`\n${passed} testes passaram.`);

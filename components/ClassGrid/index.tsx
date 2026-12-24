@@ -2,12 +2,15 @@
 
 import { useState } from 'react';
 import { classFromPrompt, classPromptFields } from '@/db/l10n/classes';
+import Link from 'next/link';
 import type { IClassChoice } from '@/lib/catalogChoice';
+import type { IScreenSheet } from '../ClassScreen/types';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import { useOptionalAuth } from '@/app/context/AuthContext';
 import { DownloadIcon, LinkIcon, PlusIcon } from '../Icons';
 import ClassCarousel from '../ClassCarousel';
 import ClassData from '../ClassData';
+import ClassViewLayer from '../ClassViewLayer';
 import EmbedBackLink from '../EmbedBackLink';
 import withClassEditors from '../ClassFieldEditors';
 import PromptModal from '../PromptModal';
@@ -29,6 +32,10 @@ interface IProps {
   readOnly?: boolean;
   /** Seletor da ficha: "Escolher" nos cards e no detalhe; nada de admin. */
   choice?: IClassChoice;
+  /** Staff only (the server sends none to anyone else). */
+  drafts?: { name: string; href: string }[];
+  /** The reader's own sheets, by class slug. */
+  sheets?: Record<string, IScreenSheet[]>;
 }
 
 /**
@@ -44,6 +51,8 @@ const ClassGrid = ({
   compact = false,
   readOnly = false,
   choice,
+  drafts = [],
+  sheets,
 }: IProps) => {
   const handles = useCssHandles(ClassGridHandles);
   // O embed não tem AuthProvider: sem contexto, ninguém edita.
@@ -59,6 +68,7 @@ const ClassGrid = ({
     save,
     loadForEdit,
     viewing,
+    viewingView,
     openClass,
     closeClass,
     remove,
@@ -177,6 +187,17 @@ const ClassGrid = ({
         </p>
       )}
 
+      {!compact && canEdit && drafts.length > 0 && (
+        <nav className={handles.codexDrafts} aria-label="Rascunhos de classe">
+          <span>Rascunhos (só staff)</span>
+          {drafts.map((d) => (
+            <Link key={d.href} href={d.href} prefetch={false}>
+              {d.name}
+            </Link>
+          ))}
+        </nav>
+      )}
+
       {visible.length === 0 ? (
         <p className={handles.codexEmpty}>Nenhuma classe encontrada.</p>
       ) : (
@@ -189,7 +210,9 @@ const ClassGrid = ({
           basePath={basePath}
           canEdit={canEdit}
           onEdit={openEditor}
-          onOpen={openClass}
+          onOpen={(klass) =>
+            openClass(klass, `${basePath}/${klass.slug}`, !!choice)
+          }
           choice={choice}
         />
       )}
@@ -210,11 +233,32 @@ const ClassGrid = ({
             compact={compact}
             readOnly={readOnly}
             choice={choice}
+            sheets={sheets?.[viewing.slug]}
             onBack={() => {
               closeClass();
               // O que foi editado lá dentro (nome, papéis, PV) aparece no card.
               if (canEdit) reload();
             }}
+          />
+        </div>
+      )}
+
+      {viewingView && (
+        <div
+          className={handles.codexOverlay}
+          role="dialog"
+          aria-modal="true"
+          aria-label={viewingView.view.header.name}
+        >
+          <ClassViewLayer
+            key={viewingView.view.header.slug}
+            view={viewingView.view}
+            classId={viewingView.classId}
+            choice={choice}
+            sheets={sheets?.[viewingView.view.header.slug]}
+            basePath={basePath}
+            compact={compact}
+            onBack={closeClass}
           />
         </div>
       )}

@@ -1,0 +1,377 @@
+@use '../../styles/globals' as *;
+
+// Chapter "Arquétipos": showcase and comparison.
+.csAsk {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2;
+  align-items: center;
+  margin-bottom: $spacing-4;
+  @include main-sm($color-text-muted, $font-weight-regular);
+
+  @media (max-width: 640px) {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin-inline: -$spacing-4;
+    padding: $spacing-1 $spacing-4;
+
+    > * {
+      flex: none;
+    }
+  }
+}
+
+.csAskRule {
+  width: 1px;
+  height: $spacing-6;
+  margin-inline: $spacing-1;
+  background: $color-border-strong;
+
+  @media (max-width: 640px) {
+    display: none;
+  }
+}
+
+.csArcs {
+  display: grid;
+  grid-template-columns: 17.5rem minmax(0, 1fr);
+  gap: $spacing-8;
+  align-items: start;
+
+  @container (max-width: 760px) {
+    grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
+    gap: $spacing-5;
+  }
+
+  @media (max-width: 640px) {
+    grid-template-columns: minmax(0, 1fr);
+
+    &.csArcs--has > .csRoster {
+      display: none;
+    }
+
+    &:not(.csArcs--has) > .csStage {
+      display: none;
+    }
+  }
+}
+
+.csRoster {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid $color-border;
+  list-style: none;
+
+  li {
+    border-bottom: 1px solid $color-border;
+  }
+}
+
+.csRosterBtn,
+.csShut {
+  display: grid;
+  grid-template-columns: $spacing-20 minmax(0, 1fr);
+  gap: $spacing-3;
+  align-items: center;
+  width: 100%;
+  padding: $spacing-2 $spacing-1;
+  border: 0;
+  background: none;
+  text-align: left;
+
+  @container (max-width: 760px) {
+    grid-template-columns: minmax(0, 1fr);
+    padding: $spacing-2;
+  }
+
+  @media (max-width: 640px) {
+    grid-template-columns: 6rem minmax(0, 1fr);
+    padding: $spacing-2 $spacing-1;
+  }
+}
+
+.csRosterBtn {
+  cursor: pointer;
+  @include focus-ring;
+
+  &:hover {
+    background: $accent-overlay-hover;
+  }
+
+  &[aria-current] {
+    background: $surface-elevated;
+
+    b {
+      color: $color-accent;
+    }
+  }
+}
+
+.csShut {
+  > span:first-child {
+    @include mono-sm($color-warning, $font-weight-semibold, 2.5, 0, center);
+    border: 1px dashed $warning-border;
+    border-radius: $radius-sm;
+  }
+
+  b {
+    display: block;
+    @include cinzel-sm($color-text-muted, $font-weight-semibold, 1.2);
+  }
+
+  small {
+    display: block;
+    @include main-xs($color-text-muted, $font-weight-regular, 1.3);
+  }
+}
+
+.csRosterThumb {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid $color-border;
+  border-radius: $radius-sm;
+  @include cinzel-lg($color-accent, $font-weight-bold, 1);
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  @container (max-width: 760px) {
+    display: none;
+  }
+
+  @media (max-width: 640px) {
+    display: grid;
+  }
+}
+
+.csRosterText {
+  min-width: 0;
+
+  b {
+    display: block;
+    @include cinzel-sm($color-text, $font-weight-semibold, 1.2);
+  }
+
+  small {
+    display: block;
+    @include main-xs($color-text-muted, $font-weight-regular, 1.3);
+  }
+}
+
+.csRosterBar {
+  display: block;
+  max-width: 9rem;
+  margin-top: $spacing-1;
+}
+
+.csStage {
+  min-width: 0;
+}
+
+.cs .csStageBack {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-2;
+  min-height: $spacing-11;
+  margin-bottom: $spacing-3;
+  padding: $spacing-1 $spacing-4;
+  border-radius: $radius-lg;
+  cursor: pointer;
+  @include btn-secondary;
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+}
+
+.csStageImage {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: $radius-lg;
+}
+
+.cs .csStageQuote {
+  display: block;
+  margin: $spacing-5 0 $spacing-2;
+  quotes: none;
+  text-wrap: balance;
+  @include cinzel-lg($color-text, $font-weight-medium, 1.35);
+}
+
+.csStageHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-2 $spacing-3;
+  margin-top: $spacing-3;
+}
+
+.cs .csStageName {
+  @include cinzel-3xl($color-accent, $font-weight-bold, 1.2);
+}
+
+.csStageRoles {
+  @include main-sm($color-text-muted, $font-weight-regular);
+}
+
+.csStageTwo {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: $spacing-7;
+  margin-top: $spacing-4;
+
+  @container (max-width: 760px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.csStageMeta {
+  display: grid;
+  gap: $spacing-2;
+  margin-top: $spacing-3;
+  @include main-sm($color-text-muted, $font-weight-regular);
+
+  b {
+    color: $color-text;
+    font-weight: $font-weight-semibold;
+  }
+}
+
+.csProfile {
+  display: grid;
+  gap: $spacing-2;
+
+  > div {
+    display: grid;
+    grid-template-columns: minmax(0, 10rem) minmax(0, 1fr);
+    align-items: center;
+    gap: $spacing-3;
+    @include main-sm($color-text-muted, $font-weight-regular);
+  }
+}
+
+.csStageActs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2;
+  margin-top: $spacing-4;
+}
+
+.csStageTag {
+  @include main-xs($color-text-muted, $font-weight-regular);
+}
+
+.csChoices {
+  margin: 0;
+  padding-left: $spacing-6;
+  @include main-sm($color-text, $font-weight-regular);
+}
+
+.csCompare {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+
+  th:first-child {
+    width: 32%;
+  }
+
+  th {
+    padding: $spacing-1 $spacing-2;
+    border-bottom: 1px solid $color-border-strong;
+    text-align: left;
+    @include main-xs($color-text-muted, $font-weight-regular);
+
+    button {
+      min-height: $spacing-11;
+      padding: $spacing-1 0;
+      border: 0;
+      background: none;
+      text-align: left;
+      cursor: pointer;
+      @include focus-ring;
+    }
+
+    &[aria-sort] button {
+      color: $color-accent;
+      font-weight: $font-weight-semibold;
+    }
+  }
+
+  td {
+    padding: $spacing-2;
+    border-bottom: 1px solid $color-border;
+  }
+
+  td:first-child .csLink {
+    text-decoration: none;
+    @include cinzel-sm($color-text, $font-weight-semibold, 1.25);
+
+    &:hover {
+      color: $color-accent;
+    }
+  }
+
+  small {
+    display: block;
+    @include main-xs($color-text-subtle, $font-weight-regular);
+  }
+
+  @container (max-width: 560px) {
+    th,
+    td {
+      padding-inline: $spacing-1;
+    }
+
+    small {
+      display: none;
+    }
+  }
+}
+
+.csCompareShort {
+  display: none;
+
+  @container (max-width: 560px) {
+    display: inline;
+  }
+}
+
+.csCompareFull {
+  @container (max-width: 560px) {
+    display: none;
+  }
+}
+
+.csCodex {
+  display: grid;
+  gap: $spacing-1;
+  width: 100%;
+  margin-bottom: $spacing-4;
+  padding: $spacing-3 $spacing-4;
+  border: 1px solid $color-accent-line;
+  border-radius: $radius-lg;
+  background: $surface-raised;
+  text-align: left;
+  cursor: pointer;
+  @include focus-ring;
+
+  b {
+    @include cinzel-lg($color-accent, $font-weight-bold, 1.2);
+  }
+
+  small {
+    @include main-sm($color-text-muted, $font-weight-regular);
+  }
+
+  &:hover {
+    background: $surface-elevated;
+  }
+}

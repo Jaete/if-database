@@ -8,6 +8,7 @@ import type {
   IPlayerSpellRef,
 } from '@/db/citizens/citizen.d';
 import type ICharacterClass from '@/db/classes/class.d';
+import type { IClassView } from '@/lib/classView/types';
 import type { IRaceCatalogEntry } from '@/db/races/race.d';
 import type ISpell from '@/db/spells/spell.d';
 import type {
@@ -107,6 +108,8 @@ export const useCatalogLayerState = (
   const [raceViews, setRaceViews] = useState<Record<string, IRaceView>>({});
   const [classOptions, setClassOptions] = useState<IClassOption[] | null>(null);
   const [classDoc, setClassDoc] = useState<ICharacterClass | null>(null);
+  // Edition 2 has no archetypes in the stored document: they come in the view.
+  const [classView, setClassView] = useState<IClassView | null>(null);
   const [spells, setSpells] = useState<ISpell[] | null>(null);
   const [talentOptions, setTalentOptions] = useState<ITalentOption[] | null>(
     null
@@ -160,7 +163,15 @@ export const useCatalogLayerState = (
     if (!needsDoc || !currentSlug) return;
     let active = true;
     fetchJson<ICharacterClass>(`/api/classes/${currentSlug}`)
-      .then((doc) => active && setClassDoc(doc))
+      .then(async (doc) => {
+        const view =
+          kind === 'archetype' && doc.edition === 2
+            ? await fetchJson<IClassView>(`/api/classes/${currentSlug}/view`)
+            : null;
+        if (!active) return;
+        setClassView(view);
+        setClassDoc(doc);
+      })
       .catch(() => active && setFailed(true));
     return () => {
       active = false;
@@ -313,6 +324,7 @@ export const useCatalogLayerState = (
     currentId: classId || undefined,
     draftId: classDraft?._id ?? (classId || undefined),
     takenUnique,
+    staff: access.isStaff,
     onPick: (klass) => {
       sheetSounds.play('quill');
       setClassDraft(klass._id === classId ? undefined : klass);
@@ -589,7 +601,10 @@ export const useCatalogLayerState = (
     }
 
     if (kind === 'archetype') {
-      const next = classDoc?.archetypes?.find((a) => a.slug === archetypeDraft);
+      const next =
+        classDoc?.edition === 2
+          ? classView?.archetypes.find((a) => a.id === archetypeDraft)
+          : classDoc?.archetypes?.find((a) => a.slug === archetypeDraft);
       return {
         ...base,
         before: String(value('archetype.name') ?? '') || 'Nenhum',
@@ -601,7 +616,7 @@ export const useCatalogLayerState = (
             ? [{ text: 'Habilidades do arquétipo anterior' }]
             : [],
         gains: next
-          ? (next.features ?? [])
+          ? ('abilities' in next ? next.abilities : (next.features ?? []))
               .filter((f) => (f.level ?? 0) <= level)
               .map((f) => ({ text: f.name, hint: `nv. ${f.level ?? '—'}` }))
           : [],
@@ -754,6 +769,7 @@ export const useCatalogLayerState = (
     raceChoice,
     classOptions,
     classDoc,
+    classView,
     classChoice,
     archetypeChoice,
     spells,

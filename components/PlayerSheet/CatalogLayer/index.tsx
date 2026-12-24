@@ -5,6 +5,7 @@ import type { ClassicRequest } from './types';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import Spinner from '@/components/Spinner';
 import ClassData from '../../ClassData';
+import ClassViewLayer from '../../ClassViewLayer';
 import ClassGrid from '../../ClassGrid';
 import RaceData from '../../RaceData';
 import RaceGrid from '../../RaceGrid';
@@ -99,6 +100,17 @@ const CatalogLayer = ({ request, onClose }: IProps) => {
 
     if (request.kind === 'archetype') {
       if (!state.classDoc) return loading;
+      if (state.classDoc.edition === 2) {
+        if (!state.classView) return loading;
+        return (
+          <ClassViewLayer
+            view={state.classView}
+            classId={String(state.classDoc._id)}
+            choice={state.archetypeChoice}
+            onBack={back}
+          />
+        );
+      }
       return (
         <ClassData
           characterClass={state.classDoc}

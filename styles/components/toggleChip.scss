@@ -1,0 +1,37 @@
+@use '../../styles/globals' as *;
+
+.toggleChip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: $spacing-1;
+  min-height: $spacing-10;
+  padding: $spacing-1 $spacing-3;
+  border: 1px solid $color-border-control;
+  border-radius: $radius-full;
+  background: $surface;
+  cursor: pointer;
+  @include main-sm($color-text, $font-weight-regular);
+  @include focus-ring;
+
+  svg {
+    width: $spacing-3;
+    height: $spacing-3;
+  }
+
+  &:hover {
+    border-color: $color-accent-line;
+    color: $color-accent;
+  }
+
+  &[aria-pressed='true'] {
+    background: $color-accent-fill;
+    border-color: $color-accent-fill;
+    color: $color-text-on-accent;
+    font-weight: $font-weight-semibold;
+  }
+
+  @media (max-width: 640px) {
+    min-height: $spacing-11;
+  }
+}

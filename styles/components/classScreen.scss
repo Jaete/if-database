@@ -1,0 +1,708 @@
+@use '../../styles/globals' as *;
+
+// The class page: top bar, rail, chapters shell, phone bottom bar, and the
+// pieces shared by the chapters. Prefix `cs`.
+// Base resets at element specificity, so any class rule still wins.
+:where(.cs) {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    margin: 0;
+    font-family: 'Cinzel', serif;
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  button {
+    font: inherit;
+    color: inherit;
+    touch-action: manipulation;
+  }
+}
+
+.cs {
+  --cs-top: #{$spacing-11 + $spacing-4};
+  --cs-reader: 27.5rem;
+  min-height: 100dvh;
+  background-color: $color-bg;
+  background-image: var(--page-texture);
+  color: $color-text;
+  @include main-md($color-text, $font-weight-regular, 1.55);
+
+  mark {
+    border-bottom: 1px solid $color-accent-line;
+    background: $accent-overlay-hover;
+    color: $color-accent;
+    font-weight: $font-weight-semibold;
+  }
+
+  [data-sr] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  // Blocks of the stored document that bring their own page margins.
+  .clsCandidate {
+    max-width: none;
+    padding: 0;
+  }
+
+  .clsAbout {
+    margin-top: $spacing-8;
+  }
+
+  .classPickStrip {
+    max-width: none;
+    margin: 0 0 $spacing-5;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+}
+
+.cs--compact {
+  min-height: 0;
+}
+
+.csTop {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: $spacing-3;
+  height: var(--cs-top);
+  padding: $spacing-2 $spacing-5;
+  border-bottom: 1px solid $color-border;
+  background: $color-bg;
+
+  // Room for the app's floating menu button.
+  .cs--inset & {
+    padding-left: $spacing-19;
+  }
+
+  @media (max-width: 900px) {
+    padding-inline: $spacing-4;
+  }
+}
+
+.csBack,
+.csEditBtn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: $spacing-2;
+  min-height: $spacing-10;
+  padding: $spacing-1 $spacing-4;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-full;
+  background: $surface-raised;
+  cursor: pointer;
+  text-decoration: none;
+  @include focus-ring;
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+
+  &:hover {
+    border-color: $color-accent-line;
+    color: $color-accent;
+  }
+
+  @media (max-width: 900px) {
+    width: $spacing-11;
+    height: $spacing-11;
+    padding: 0;
+  }
+}
+
+.cs .csBack,
+.cs .csEditBtn {
+  @include cinzel-sm($color-text, $font-weight-bold, 1, 0.04em);
+
+  &:hover {
+    color: $color-accent;
+  }
+}
+
+.csBackLabel {
+  @media (max-width: 900px) {
+    display: none;
+  }
+}
+
+.csFind {
+  flex: 1;
+  min-width: 0;
+  max-width: 30rem;
+  margin-left: auto;
+}
+
+.csLensBar {
+  display: none;
+
+  @media (max-width: 900px) {
+    display: block;
+    position: sticky;
+    top: var(--cs-top);
+    z-index: 15;
+    padding: $spacing-2 $spacing-4;
+    border-bottom: 1px solid $color-border;
+    background: $color-bg;
+  }
+}
+
+.csShell {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  max-width: 86rem;
+  margin: 0 auto;
+
+  @media (min-width: 1240px) {
+    .cs--reading & {
+      margin-right: var(--cs-reader);
+    }
+  }
+
+  @media (min-width: 1240px) and (max-width: 1500px) {
+    .cs--reading & {
+      grid-template-columns: 12.5rem minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 900px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.csRail {
+  position: sticky;
+  top: var(--cs-top);
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-6;
+  height: calc(100dvh - var(--cs-top));
+  overflow-y: auto;
+  padding: $spacing-6 $spacing-4;
+  border-right: 1px solid $color-border;
+
+  @media (max-width: 900px) {
+    display: none;
+  }
+}
+
+.csRailNav {
+  display: grid;
+  gap: $spacing-2;
+
+  p {
+    padding: 0 $spacing-2;
+    @include main-sm($color-text-muted, $font-weight-regular);
+  }
+}
+
+.csRailName {
+  display: block;
+  padding: 0 $spacing-2;
+  @include cinzel-xl($color-accent, $font-weight-bold, 1.1);
+}
+
+.csRailLink {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: $spacing-1 $spacing-2;
+  align-items: center;
+  padding: $spacing-2;
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+  background: $surface;
+  color: $color-text;
+  text-decoration: none;
+  @include focus-ring;
+
+  b {
+    @include cinzel-md($color-text, $font-weight-semibold, 1.2);
+  }
+
+  small {
+    grid-column: 1;
+    @include main-xs($color-text-muted, $font-weight-regular, 1.3);
+  }
+
+  &::after {
+    content: '→';
+    grid-column: 2;
+    grid-row: 1 / 3;
+    color: $color-accent;
+  }
+
+  &:hover {
+    border-color: $color-accent-line;
+    background: $surface-raised;
+  }
+
+  &:hover b,
+  &[aria-current] b {
+    color: $color-accent;
+  }
+
+  &[aria-current] {
+    border-color: $color-accent-line;
+    background: $surface-elevated;
+  }
+
+  &[aria-current]::after {
+    content: '◆';
+    @include main-xs($color-accent-line, $font-weight-regular, 1);
+  }
+}
+
+.csMain {
+  min-width: 0;
+  padding: $spacing-7 $spacing-8 $spacing-20;
+  container-type: inline-size;
+
+  @media (max-width: 900px) {
+    padding: $spacing-4 $spacing-4 $spacing-20 + $spacing-8;
+  }
+}
+
+.csBottom {
+  display: none;
+
+  @media (max-width: 900px) {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 25;
+    border-top: 1px solid $color-border-strong;
+    background: $surface-elevated;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+.csBottomLink {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: $spacing-14;
+  padding: $spacing-1 0;
+  border-top: 2px solid transparent;
+  color: $color-text-muted;
+  text-align: center;
+  text-decoration: none;
+  overflow: hidden;
+  @include focus-ring;
+
+  b {
+    @include cinzel-xs($color-text-muted, $font-weight-semibold, 1.2);
+
+    @media (max-width: 640px) {
+      @include main-xs($color-text-muted, $font-weight-semibold, 1.2);
+    }
+  }
+
+  & + & {
+    border-left: 1px solid $color-border;
+  }
+
+  &[aria-current] {
+    border-top-color: $color-accent-line;
+    background: $accent-overlay-hover;
+
+    b {
+      color: $color-accent;
+    }
+  }
+}
+
+.csScrim {
+  display: none;
+
+  @media (max-width: 900px) {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 28;
+    background: $overlay;
+  }
+}
+
+.csToast {
+  position: fixed;
+  left: 50%;
+  bottom: $spacing-20 + $spacing-2;
+  z-index: 50;
+  translate: -50% 0;
+  width: max-content;
+  max-width: calc(100vw - #{$spacing-8});
+  padding: $spacing-2 $spacing-4;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-md;
+  background: $surface-elevated;
+  @include elevation(3);
+  @include main-sm($color-text, $font-weight-regular);
+}
+
+// The embed's theme button sits on the bottom right: over the reading panel
+// and over the phone bar.
+body:has(.cs--reading) .embedThemeToggle {
+  visibility: hidden;
+}
+
+@media (max-width: 900px) {
+  body:has(.csBottom) .embedThemeToggle {
+    bottom: $spacing-14 + $spacing-3;
+  }
+}
+
+// ── Shared by the chapters ──────────────────────────────────
+
+.csHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-3 $spacing-6;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-bottom: $spacing-5;
+
+  h2 {
+    @include cinzel-2xl($color-accent, $font-weight-bold, 1.2);
+  }
+
+  p {
+    max-width: 62ch;
+    margin-top: $spacing-1;
+    color: $color-text-muted;
+  }
+}
+
+.csTitle {
+  @include cinzel-3xl($color-accent, $font-weight-bold, 1, 0.02em);
+  font-size: $font-size-display;
+}
+
+.csLede {
+  @include main-md($color-text, $font-weight-regular, 1.6);
+}
+
+.cs .csSub {
+  margin: $spacing-10 0 $spacing-3;
+  @include cinzel-xl($color-text, $font-weight-bold, 1.2);
+}
+
+.csBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: $spacing-2;
+  min-height: $spacing-11;
+  padding: $spacing-1 $spacing-4;
+  border-radius: $radius-lg;
+  cursor: pointer;
+  @include btn-secondary;
+
+  &--primary {
+    @include btn-primary;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+.cs .csBtn {
+  @include cinzel-sm($color-text, $font-weight-bold, 1.2);
+
+  &:hover:not(:disabled) {
+    color: $color-accent;
+  }
+
+  &.csBtn--primary {
+    color: $color-text-on-accent;
+  }
+}
+
+.csLink {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: $color-accent-line;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  @include focus-ring;
+
+  svg {
+    width: $spacing-3;
+    height: $spacing-3;
+    vertical-align: middle;
+  }
+}
+
+.cs .csLink {
+  color: $color-accent;
+
+  &:hover {
+    color: $color-accent-hover;
+  }
+}
+
+.cs .csPend {
+  margin: $spacing-3 0;
+  padding: $spacing-2 $spacing-3;
+  border: 1px dashed $warning-border;
+  border-radius: $radius-lg;
+  background: $warning-bg;
+  @include main-sm($color-text, $font-weight-regular);
+
+  b {
+    color: $color-warning;
+  }
+}
+
+.cs .csNote {
+  margin: $spacing-3 $spacing-1 0;
+  @include main-sm($color-text-muted, $font-weight-regular);
+}
+
+.csFold {
+  border-top: 1px solid $color-border;
+
+  &:last-of-type {
+    border-bottom: 1px solid $color-border;
+  }
+
+  > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: $spacing-4;
+    min-height: $spacing-11;
+    padding: $spacing-3 $spacing-1;
+    list-style: none;
+    cursor: pointer;
+    @include cinzel-md($color-text, $font-weight-semibold, 1.3);
+    @include focus-ring;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &::after {
+      content: '▾';
+      color: $color-accent;
+    }
+
+    &:hover {
+      color: $color-accent;
+    }
+  }
+
+  &[open] > summary::after {
+    content: '▴';
+  }
+
+  > :not(summary) {
+    max-width: 75ch;
+    padding: 0 $spacing-1 $spacing-4;
+  }
+}
+
+.cs .csEmpty {
+  padding: $spacing-8 0;
+  color: $color-text-muted;
+}
+
+// ── Staff tools ─────────────────────────────────────────────
+
+.csTools {
+  display: inline-flex;
+  flex: none;
+  gap: $spacing-1;
+}
+
+.csTool {
+  display: grid;
+  place-items: center;
+  width: $spacing-9;
+  height: $spacing-9;
+  padding: 0;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-full;
+  background: transparent;
+  cursor: pointer;
+  @include focus-ring;
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+
+  &:hover {
+    border-color: $color-accent-line;
+    color: $color-accent;
+  }
+
+  &--danger:hover {
+    border-color: $error-border;
+    color: $color-error;
+  }
+}
+
+.csAdd {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-2;
+  min-height: $spacing-10;
+  margin: $spacing-3 $spacing-2 0 0;
+  padding: $spacing-1 $spacing-4;
+  border: 1px dashed $color-border-strong;
+  border-radius: $radius-md;
+  background: transparent;
+  cursor: pointer;
+  @include focus-ring;
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+
+  &:hover {
+    border-color: $color-accent-line;
+    color: $color-accent;
+  }
+}
+
+// ── My character ────────────────────────────────────────────
+
+.csLens {
+  display: grid;
+  gap: $spacing-2;
+  align-content: start;
+
+  .csBtn {
+    padding-inline: $spacing-3;
+  }
+}
+
+.cs .csLensTitle {
+  @include cinzel-sm($color-text, $font-weight-bold, 1.2);
+}
+
+.csLensWho {
+  display: grid;
+  gap: $spacing-2;
+  padding: $spacing-2 $spacing-3;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-lg;
+  background: $surface;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.35);
+
+  > b {
+    @include cinzel-md($color-text, $font-weight-semibold, 1.2);
+  }
+}
+
+.csLensPips {
+  display: grid;
+  grid-template-columns: repeat(20, 1fr);
+  gap: $spacing-1;
+  height: $spacing-2;
+}
+
+.csLensPip {
+  border-radius: $radius-sm;
+  background: $color-border-strong;
+
+  &--on {
+    background: $color-accent-fill;
+  }
+}
+
+.csLensNote {
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+}
+
+// One row under the top bar on narrow screens.
+.csLensBar {
+  .csLens {
+    grid-template-columns: minmax(0, 9.5rem) minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .csLens--sheet {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .csLens--solo {
+    grid-template-columns: minmax(0, 9.5rem) minmax(0, 1fr);
+  }
+
+  .csLens--noarc {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .csLensTitle,
+  .csLensNote,
+  .csLensPips,
+  .csLensLong,
+  .dropdownThumb {
+    display: none;
+  }
+
+  .csLensWho {
+    gap: $spacing-1;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+}
+
+// ── Staff: pending list ─────────────────────────────────────
+
+.csPendList {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-width: none;
+
+  li {
+    padding: $spacing-3 0;
+    border-top: 1px solid $color-border;
+  }
+
+  p {
+    @include main-sm($color-text-muted, $font-weight-regular);
+  }
+}

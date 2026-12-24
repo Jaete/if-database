@@ -1,25 +1,54 @@
 import { notFound } from 'next/navigation';
 import { connectDB } from '@/lib/db';
+import { getAuthorizedSession } from '@/services/auth.service';
 import { getClassBySlug, getClassHolder } from '@/services/class.service';
+import { getOwnClassSheets } from '@/services/classSheets.service';
+import { getClassView } from '@/services/classView.service';
+import { canEditCatalog } from '@/lib/roles';
 import ClassData from '@/components/ClassData';
+import ClassScreen from '@/components/ClassScreen';
 
 export const dynamic = 'force-dynamic';
 
 export default async function ClassPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ rascunho?: string }>;
 }) {
   const { slug } = await params;
+  const { rascunho } = await searchParams;
   await connectDB();
-  const result = await getClassBySlug(slug);
-  if (!result.success || !result.data) notFound();
+  const view = await getClassView(slug, { preview: rascunho === '1' });
+  if (!view) notFound();
 
-  const serialized = JSON.parse(JSON.stringify(result.data));
-  const holder = await getClassHolder(serialized);
+  const session = await getAuthorizedSession();
+  const sheets = session?.forumUserId
+    ? await getOwnClassSheets(slug, session.forumUserId)
+    : [];
+
+  // Published edition 1 classes keep the stored document, which staff edits.
+  if (view.source === 'class' && view.edition === 1) {
+    const result = await getClassBySlug(slug);
+    if (!result.success || !result.data) notFound();
+    const serialized = JSON.parse(JSON.stringify(result.data));
+    if (!canEditCatalog(session?.role)) delete serialized.candidate;
+    const holder = await getClassHolder(serialized);
+    return (
+      <main>
+        <ClassData
+          characterClass={serialized}
+          takenBy={holder}
+          sheets={sheets}
+        />
+      </main>
+    );
+  }
+
   return (
     <main>
-      <ClassData characterClass={serialized} takenBy={holder} />
+      <ClassScreen view={view} sheets={sheets} />
     </main>
   );
 }

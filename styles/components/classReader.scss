@@ -1,0 +1,176 @@
+@use '../../styles/globals' as *;
+
+// Reading panel of one ability; a bottom sheet on narrow screens.
+.csRead {
+  position: fixed;
+  z-index: 30;
+  top: var(--cs-top);
+  right: 0;
+  bottom: 0;
+  width: min(27.5rem, 100vw);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: $spacing-5 $spacing-6 $spacing-8;
+  border-left: 1px solid $color-border-strong;
+  background: $surface-elevated;
+  container-type: inline-size;
+  @include elevation(3);
+
+  &:focus {
+    outline: none;
+  }
+
+  @media (max-width: 900px) {
+    top: auto;
+    left: 0;
+    width: auto;
+    max-height: 86dvh;
+    padding: $spacing-4 $spacing-4 $spacing-6;
+    border-width: 1px 0 0;
+    border-radius: $radius-lg $radius-lg 0 0;
+    animation: slideUp 0.22s ease;
+  }
+}
+
+.csReadHead {
+  display: flex;
+  justify-content: space-between;
+  gap: $spacing-4;
+  align-items: flex-start;
+
+  h2 {
+    margin: $spacing-1 0 $spacing-2;
+    @include cinzel-2xl($color-accent, $font-weight-bold, 1.2);
+  }
+}
+
+.csReadCrumb {
+  @include main-sm($color-text-muted, $font-weight-regular);
+}
+
+.csReadClose {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: $spacing-11;
+  height: $spacing-11;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-full;
+  background: none;
+  cursor: pointer;
+  @include focus-ring;
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+
+  &:hover {
+    border-color: $color-accent-line;
+    color: $color-accent;
+  }
+}
+
+.csReadTags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-1 $spacing-2;
+  margin-bottom: $spacing-3;
+
+  button {
+    padding: $spacing-1 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    @include focus-ring;
+
+    &:hover {
+      color: $color-accent;
+      text-decoration: underline;
+    }
+  }
+}
+
+.csReadQuick {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  overflow: hidden;
+  margin: 0 0 $spacing-5;
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+  background: $color-border;
+}
+
+.csReadFact {
+  padding: $spacing-2 $spacing-3;
+  background: $surface;
+
+  &:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  dt {
+    @include main-xs($color-text-muted, $font-weight-regular);
+  }
+
+  dd {
+    margin: 0;
+    @include main-sm($color-text, $font-weight-semibold, 1.35);
+  }
+
+  &--mono dd {
+    @include mono-sm($color-accent, $font-weight-semibold, 1.35);
+  }
+}
+
+.csReadBody {
+  display: grid;
+  gap: $spacing-3;
+
+  .clsDescText,
+  .clsDescBullets {
+    @include main-md($color-text, $font-weight-regular, 1.65);
+    max-width: none;
+  }
+
+  .clsDescText + .clsDescText {
+    margin-top: $spacing-3;
+  }
+}
+
+.csReadOptions {
+  padding: $spacing-2 $spacing-3;
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+  background: $surface;
+
+  h3 {
+    margin-bottom: $spacing-1;
+    @include cinzel-sm($color-accent, $font-weight-bold);
+  }
+
+  ul {
+    margin: 0;
+    padding-left: $spacing-5;
+  }
+}
+
+.csReadFoot {
+  display: grid;
+  gap: $spacing-3;
+  margin-top: $spacing-6;
+  padding-top: $spacing-4;
+  border-top: 1px solid $color-border-strong;
+  @include main-sm($color-text, $font-weight-regular);
+}
+
+.csReadNav {
+  display: flex;
+  justify-content: space-between;
+  gap: $spacing-4;
+
+  > :last-child {
+    text-align: right;
+  }
+}

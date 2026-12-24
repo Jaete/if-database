@@ -1,0 +1,32 @@
+const ClassScreenHandles = [
+  'cs',
+  'csTop',
+  'csBack',
+  'csBackLabel',
+  'csFind',
+  'csEditBtn',
+  'csLensBar',
+  'csShell',
+  'csRail',
+  'csRailName',
+  'csRailNav',
+  'csRailLink',
+  'csMain',
+  'csBottom',
+  'csBottomLink',
+  'csScrim',
+  'csToast',
+  // shared by the chapters
+  'csHead',
+  'csTitle',
+  'csLede',
+  'csSub',
+  'csBtn',
+  'csLink',
+  'csPend',
+  'csNote',
+  'csFold',
+  'csEmpty',
+] as const;
+
+export default ClassScreenHandles;

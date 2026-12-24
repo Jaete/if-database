@@ -1,0 +1,88 @@
+@use '../../styles/globals' as *;
+
+.segmented {
+  display: inline-flex;
+  max-width: 100%;
+
+  &--boxed {
+    gap: $spacing-1;
+    padding: $spacing-1;
+    border: 1px solid $color-border-control;
+    border-radius: $radius-lg;
+    background: $surface;
+
+    .segmentedOption {
+      min-height: $spacing-9;
+      padding: $spacing-1 $spacing-3;
+      border: 1px solid transparent;
+      border-radius: $radius-md;
+      background: none;
+      @include main-sm(
+        $color-text-muted,
+        $font-weight-semibold,
+        1.2,
+        0,
+        center
+      );
+
+      &:hover {
+        color: $color-text;
+      }
+
+      &[aria-checked='true'] {
+        background: $surface-elevated;
+        border-color: $color-accent-line;
+        color: $color-accent;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .segmentedOption {
+        flex: 1;
+        min-height: $spacing-10;
+        padding-inline: $spacing-2;
+      }
+    }
+  }
+
+  &--tabs {
+    display: flex;
+    gap: $spacing-5;
+    overflow-x: auto;
+    border-bottom: 1px solid $color-border-strong;
+
+    .segmentedOption {
+      flex: none;
+      min-height: $spacing-11;
+      padding: $spacing-2 0;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      background: none;
+      white-space: nowrap;
+      @include cinzel-sm($color-text-muted, $font-weight-semibold, 1.2);
+
+      &:hover {
+        color: $color-text;
+      }
+
+      &[aria-checked='true'] {
+        color: $color-accent;
+        border-color: $color-accent-line;
+      }
+
+      &:focus-visible {
+        outline-offset: -2px;
+      }
+    }
+  }
+}
+
+.segmentedOption {
+  cursor: pointer;
+  @include focus-ring;
+}
+
+.segmentedCount {
+  margin-left: $spacing-1;
+  @include mono-xs(inherit, $font-weight-regular);
+}

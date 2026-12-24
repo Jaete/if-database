@@ -1,0 +1,195 @@
+/**
+ * The class "kit" (classes 2.0): everything a class grants, structured. Generic
+ * on purpose; nothing here is specific to one class. A value the source did not
+ * settle is ABSENT and listed in `pending`, never zero or empty.
+ */
+
+export type TKitStatus = 'draft' | 'pending' | 'published' | 'reserved';
+
+export interface IKitPiece {
+  status: TKitStatus;
+  /** Editorial trail ("P95"); not a database id. */
+  ref?: string;
+  pending: string[];
+}
+
+export interface IKitTable {
+  head: string[];
+  rows: string[][];
+}
+
+export interface IKitImage {
+  /** Where the art came from. */
+  sourceUrl: string;
+  /** What the app should show: an uploaded image, or `sourceUrl` while not. */
+  url: string;
+  imageId?: string;
+  alt: string;
+}
+
+export interface IKitRace {
+  race: string;
+  subrace?: string;
+}
+
+export type IKitRequirement =
+  | {
+      kind: 'race';
+      anyOf: IKitRace[];
+      /** A mixed sheet only qualifies through its dominant heritage. */
+      mestico: 'dominant';
+    }
+  | { kind: 'level'; min: number }
+  | { kind: 'archetype'; id: string }
+  | { kind: 'power'; id: string }
+  | { kind: 'choice'; set: string; anyOf?: string[] }
+  /** Informative only: never locks anything. */
+  | { kind: 'text'; text: string };
+
+export interface IKitCost {
+  /** The cost as the document writes it. */
+  text: string;
+  resource?: string;
+  /** Absent when the amount is variable or only the text says it. */
+  amount?: number;
+}
+
+export interface IKitLimit {
+  max: number;
+  per:
+    | 'own-turn'
+    | 'turn'
+    | 'round'
+    | 'combat'
+    | 'short-or-long-rest'
+    | 'long-rest'
+    | 'target-per-combat'
+    | 'interval'
+    | 'incorporation';
+}
+
+export type TKitPowerOrigin =
+  'base' | 'archetype' | 'general' | 'exclusive' | 'shared';
+
+export interface IKitPower extends IKitPiece {
+  /** Stable across imports (matched by `ref`). */
+  id: string;
+  name: string;
+  origin: TKitPowerOrigin;
+  level?: number;
+  archetypeId?: string;
+  tags: string[];
+  type?: string;
+  costs: IKitCost[];
+  summary?: string;
+  /** Literal text; `[[tabela:N]]` marks where `tables[N]` was. */
+  description: string;
+  tables?: IKitTable[];
+  limits?: IKitLimit[];
+  requires?: IKitRequirement[];
+  /** Ids of the powers this one upgrades or changes. */
+  improves?: string[];
+  repeatable?: { distinctChoice: boolean };
+}
+
+export interface IKitProfile {
+  offense: number;
+  resistance: number;
+  control: number;
+  mobility: number;
+  protection: number;
+}
+
+export interface IKitArchetype extends IKitPiece {
+  id: string;
+  /** Editorial number, kept even around reserved slots. */
+  index: string;
+  name: string;
+  image?: IKitImage;
+  roles: string[];
+  quote?: string;
+  description: string[];
+  profile: IKitProfile | null;
+  profileNote?: string;
+  /** Save DC line, literal. */
+  dc?: string;
+  /** Availability cell of the overview table, literal. */
+  availability?: string;
+  requires: IKitRequirement[];
+  notes: string[];
+}
+
+export interface IKitLevel extends IKitPiece {
+  level: number;
+  proficiencyBonus?: number;
+  techniquePicks: number;
+  archetypeMilestone: boolean;
+  abilityScorePoints: number;
+  generalTalents: number;
+  /** Base class gains, literal; absent when the level grants none. */
+  baseAbilities?: string;
+}
+
+export interface IKitStance extends IKitPiece {
+  id: string;
+  name: string;
+  summary: string;
+}
+
+export interface IKitChoiceSet extends IKitPiece {
+  id: string;
+  name: string;
+  /** Absent = the whole class. */
+  archetypeId?: string;
+  /** Power that makes the choice (each time, for a repeatable one). */
+  powerId?: string;
+  /** How many options are picked at each level. */
+  picks?: { level: number; count: number }[];
+  picksFormula?: string;
+  options: { id: string; name: string }[];
+  freeText?: boolean;
+}
+
+export interface IKitResource extends IKitPiece {
+  id: string;
+  name: string;
+  archetypeId?: string;
+  min?: number;
+  max?: number;
+  minFormula?: string;
+  maxFormula?: string;
+}
+
+export interface IKitNote {
+  section: string;
+  text: string;
+}
+
+export interface IClassKit {
+  slug: string;
+  name: string;
+  status: TKitStatus;
+  docVersion?: string;
+  classType?: string;
+  roles: string[];
+  resourceLabel?: string;
+  image?: IKitImage;
+  description: string[];
+  identity?: string;
+  hitDie?: string;
+  energyDie?: string;
+  info: { label: string; value: string; pending: string[] }[];
+  /** First level at which an archetype may be chosen. */
+  archetypeLevel?: number;
+  progression: IKitLevel[];
+  stances: IKitStance[];
+  stanceSwitch?: { text: string; type?: string };
+  sharedRules: string[];
+  /** Recovered fragments, kept for reference only: never offered as powers. */
+  fragments: { ref: string; text: string }[];
+  archetypes: IKitArchetype[];
+  powers: IKitPower[];
+  choiceSets: IKitChoiceSet[];
+  resources: IKitResource[];
+  notes: IKitNote[];
+}

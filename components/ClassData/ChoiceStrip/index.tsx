@@ -1,14 +1,22 @@
 'use client';
 
-import type ICharacterClass from '@/db/classes/class.d';
 import type { IArchetypeChoice, IClassChoice } from '@/lib/catalogChoice';
+import type { IClassAvailability } from '@/lib/classView/types';
+import { closedClassReason } from '@/lib/classView/visibility';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import ChoiceTag from '../../ChoiceTag';
 import ClassChoiceStripHandles from './handles';
 import '@/styles/components/classChoiceStrip.scss';
 
 interface IProps {
-  characterClass: ICharacterClass;
+  /** What the strip reads, from the stored document or from the class view. */
+  characterClass: IClassAvailability & {
+    _id?: unknown;
+    name: string;
+    slug: string;
+    isUnique?: boolean;
+    archetypes?: { slug: string; name: string }[];
+  };
   choice: IClassChoice | IArchetypeChoice;
   /** Abre a seção de arquétipos (a escolha de arquétipo vive nela). */
   onOpenArchetypes: () => void;
@@ -50,6 +58,8 @@ const ChoiceStrip = ({
   const takenBy = choice.takenUnique[String(k._id)];
   const isCurrent = choice.currentId === String(k._id);
   const isChosen = choice.draftId === String(k._id);
+  const closed = closedClassReason(k);
+  const blocked = !!closed && !choice.staff && !isCurrent;
   return (
     <div className={handles.classPickStrip}>
       <div className={handles.classPickStripHead}>
@@ -64,6 +74,11 @@ const ChoiceStrip = ({
           </ChoiceTag>
         )}
       </div>
+      {closed && (
+        <p className={handles.classPickStripNote}>
+          {k.name} está {closed} e não aceita fichas novas.
+        </p>
+      )}
       {takenBy && (
         <p className={handles.classPickStripNote}>
           {k.name} é uma classe única e já pertence a {takenBy}.
@@ -72,7 +87,7 @@ const ChoiceStrip = ({
       <button
         type="button"
         className={handles.classPickStripBtn}
-        disabled={!!takenBy || isCurrent || isChosen}
+        disabled={!!takenBy || isCurrent || isChosen || blocked}
         onClick={() =>
           choice.onPick({ _id: String(k._id), name: k.name, slug: k.slug })
         }

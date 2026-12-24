@@ -1,0 +1,224 @@
+@use '../../styles/globals' as *;
+
+.dropdown {
+  position: relative;
+  min-width: 0;
+}
+
+.dropdownValue {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  &--sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  &--label {
+    display: block;
+    margin-bottom: $spacing-1;
+    @include main-xs($color-text-muted, $font-weight-regular);
+  }
+}
+
+.dropdownTrigger {
+  display: flex;
+  align-items: center;
+  gap: $spacing-2;
+  width: 100%;
+  min-height: $spacing-11;
+  padding: $spacing-1 $spacing-3;
+  border: 1px solid $color-border-control;
+  border-radius: $radius-lg;
+  background: $surface;
+  cursor: pointer;
+  @include main-sm($color-text, $font-weight-regular);
+  @include focus-ring;
+
+  svg {
+    flex: none;
+    width: $spacing-4;
+    height: $spacing-4;
+    color: $color-accent;
+    transition: rotate 0.15s;
+  }
+
+  &--off {
+    color: $color-text-muted;
+  }
+
+  &:hover {
+    border-color: $color-accent-line;
+    background: $surface-raised;
+  }
+
+  &[aria-expanded='true'] {
+    border-color: $color-focus;
+    box-shadow: 0 0 0 1px $color-focus;
+
+    svg {
+      rotate: 180deg;
+    }
+  }
+}
+
+.dropdownThumb {
+  flex: none;
+  border-radius: $radius-sm;
+  object-fit: cover;
+}
+
+.dropdownVeil {
+  position: fixed;
+  inset: 0;
+  z-index: 59;
+  background: $overlay;
+}
+
+.dropdownPanel {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: $surface-elevated;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-lg;
+  @include elevation(3);
+  @include main-sm($color-text, $font-weight-regular);
+  @include fade-in(0.14s);
+
+  &--sheet {
+    inset: auto 0 0;
+    max-height: 78dvh;
+    padding-bottom: $spacing-3;
+    border-width: 1px 0 0;
+    border-radius: $radius-lg $radius-lg 0 0;
+
+    .dropdownOption {
+      min-height: $spacing-13;
+    }
+  }
+}
+
+.dropdownHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: $spacing-2 $spacing-2 0 $spacing-4;
+  @include cinzel-lg($color-accent, $font-weight-bold, 1.2);
+}
+
+.dropdownClose {
+  display: grid;
+  place-items: center;
+  width: $spacing-11;
+  height: $spacing-11;
+  border: 0;
+  background: none;
+  color: $color-text-muted;
+  cursor: pointer;
+  @include focus-ring;
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+}
+
+.dropdownSearch {
+  position: relative;
+  display: block;
+  margin: $spacing-2 $spacing-2 $spacing-1;
+
+  svg {
+    position: absolute;
+    top: 50%;
+    left: $spacing-3;
+    width: $spacing-4;
+    height: $spacing-4;
+    margin-top: -$spacing-2;
+    color: $color-accent-line;
+    pointer-events: none;
+  }
+
+  input {
+    width: 100%;
+    min-height: $spacing-11;
+    padding: $spacing-1 $spacing-2 $spacing-1 $spacing-10;
+    border-radius: $radius-lg;
+    @include field-input;
+    @include main-md($color-text, $font-weight-regular);
+  }
+}
+
+.dropdownList {
+  flex: 1;
+  margin: 0;
+  padding: $spacing-2;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  outline: none;
+}
+
+.dropdownOption {
+  display: flex;
+  align-items: center;
+  gap: $spacing-2;
+  min-height: $spacing-10;
+  padding: $spacing-1 $spacing-2;
+  border: 1px solid transparent;
+  border-radius: $radius-md;
+  cursor: pointer;
+  scroll-margin: $spacing-2;
+
+  > span:not(.dropdownMark) {
+    flex: 1;
+    min-width: 0;
+    line-height: 1.3;
+  }
+
+  &[aria-selected='true'] {
+    color: $color-accent;
+    font-weight: $font-weight-semibold;
+  }
+
+  &[data-active] {
+    background: $accent-overlay-hover;
+    border-color: $color-accent-line;
+  }
+}
+
+.dropdownMark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: $spacing-4;
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+}
+
+.dropdownHint {
+  display: block;
+  @include main-xs($color-text-muted, $font-weight-regular);
+}
+
+.dropdownCount {
+  font-style: normal;
+  @include mono-xs($color-text-muted, $font-weight-regular);
+}
+
+.dropdownEmpty {
+  padding: $spacing-3 $spacing-4 $spacing-4;
+  @include main-sm($color-text-muted, $font-weight-regular);
+}

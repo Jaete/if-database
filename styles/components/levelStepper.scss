@@ -1,0 +1,57 @@
+@use '../../styles/globals' as *;
+
+.levelStepper {
+  display: grid;
+  grid-template-columns: $spacing-11 1fr $spacing-11;
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid $color-border-control;
+  border-radius: $radius-lg;
+  background: $surface;
+}
+
+.levelStepperButton {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  min-height: $spacing-11;
+  border: 0;
+  background: $surface-raised;
+  color: $color-accent;
+  cursor: pointer;
+  @include focus-ring;
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+
+  &:first-child {
+    border-right: 1px solid $color-border;
+  }
+
+  &:last-child {
+    border-left: 1px solid $color-border;
+  }
+
+  &:hover:not(:disabled) {
+    background: $accent-overlay-hover;
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  &:focus-visible {
+    outline-offset: -3px;
+  }
+}
+
+.levelStepperValue {
+  @include main-sm($color-text, $font-weight-regular, 1.2, 0, center);
+
+  b {
+    font-family: 'Consolas', monospace;
+  }
+}

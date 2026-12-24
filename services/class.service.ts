@@ -3,6 +3,8 @@
 import CharacterClassModel from '../db/classes/classes';
 import type ICharacterClass from '../db/classes/class.d';
 import { classSlug } from '../db/l10n/classes';
+import { PUBLIC_CLASS_FILTER, publicClass } from '../lib/classView/visibility';
+import { isClassStaff } from './classViewer';
 import { createEntityService } from './createEntityService';
 import {
   ForumSheetError,
@@ -14,11 +16,20 @@ import { parseClassTopic } from './classTopic.service';
 const service = createEntityService<ICharacterClass>(CharacterClassModel);
 
 export async function getAllClasses() {
-  return service.getAll();
+  const staff = await isClassStaff();
+  const all = await service.getAll();
+  return staff ? all : all.flatMap((klass) => publicClass(klass, false) ?? []);
 }
 
 export async function getClassBySlug(slug: string) {
-  return service.getBySlug(slug);
+  const result = await service.getBySlug(slug);
+  if (!result.success || !result.data) return result;
+  // Plain, so that what a reader may not see can be taken off.
+  const data = publicClass(
+    JSON.parse(JSON.stringify(result.data)) as ICharacterClass,
+    await isClassStaff()
+  );
+  return data ? { success: true, data } : { success: false };
 }
 
 /**
@@ -105,10 +116,11 @@ export async function getClassHolder(klass: {
  * lá a informação interessa, e vem anotada em `takenBy`.
  */
 export async function getClassOptions(holderId?: string) {
+  const staff = await isClassStaff();
   const [classes, holders] = await Promise.all([
-    CharacterClassModel.find()
+    CharacterClassModel.find(staff ? {} : PUBLIC_CLASS_FILTER)
       .select(
-        '_id name slug hitDie isSpellcaster isUnique talentLevels playerCount shortDescription roles image hpAtFirstLevel hpPerLevel proficiencies.armor proficiencies.weapons proficiencies.tools proficiencies.savingThrows proficiencies.skills'
+        '_id edition selectable unavailableReason name slug hitDie isSpellcaster isUnique talentLevels playerCount shortDescription roles image hpAtFirstLevel hpPerLevel proficiencies.armor proficiencies.weapons proficiencies.tools proficiencies.savingThrows proficiencies.skills'
       )
       .sort({ name: 1 })
       .lean<Record<string, unknown>[]>(),
@@ -321,9 +333,11 @@ export async function importClassTopic(
     return { ...summary, parsed: data };
   }
 
-  const existing = await CharacterClassModel.findOne({ slug }).select(
-    '_id aliases createdAt'
-  );
+  const existing = await CharacterClassModel.findOne({ slug })
+    .select(
+      '_id aliases createdAt edition selectable unavailableReason supersededBy kit'
+    )
+    .lean<Partial<ICharacterClass> & { createdAt?: Date }>();
   await CharacterClassModel.findOneAndReplace(
     { slug },
     {
@@ -337,6 +351,12 @@ export async function importClassTopic(
       aliases: existing?.aliases ?? data.aliases ?? [],
       candidate: data.candidate ?? null,
       isUnique: uniqueFromTopic(html),
+      // Também manuais: reimportar não reabre uma classe fechada.
+      edition: existing?.edition,
+      selectable: existing?.selectable,
+      unavailableReason: existing?.unavailableReason,
+      supersededBy: existing?.supersededBy,
+      kit: existing?.kit,
       ...(existing?.createdAt ? { createdAt: existing.createdAt } : {}),
     },
     { upsert: true, returnDocument: 'after', runValidators: true }

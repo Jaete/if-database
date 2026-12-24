@@ -1,5 +1,6 @@
 import sharp, { type OutputInfo } from 'sharp';
 import CharacterClassModel from '../db/classes/classes';
+import ClassDraftModel from '../db/classDrafts/classDrafts';
 import CitizenModel from '../db/citizens/citizens';
 import ImageModel from '../db/images/images';
 import ItemCategoryModel from '../db/itemCategories/itemCategories';
@@ -139,9 +140,15 @@ export async function deleteUnreferencedImages(ids: Iterable<string>) {
       ...(await PortalRevisionModel.find().lean<object[]>()),
     ]);
 
+    const drafts = JSON.stringify(
+      await ClassDraftModel.find().select('kit').lean<object[]>()
+    );
+
     for (const [index, id] of candidates.entries()) {
       const url = urls[index];
-      if (classes.includes(url) || portal.includes(url)) continue;
+      if ([classes, portal, drafts].some((json) => json.includes(url))) {
+        continue;
+      }
       const used = await Promise.all([
         RaceModel.exists({
           $or: [

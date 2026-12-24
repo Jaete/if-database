@@ -4,19 +4,17 @@ import { useState } from 'react';
 import type ICharacterClass from '@/db/classes/class.d';
 import type { CatalogKind } from '@/db/classes/class.d';
 import type { IArchetypeChoice, IClassChoice } from '@/lib/catalogChoice';
+import { viewFromClass } from '@/lib/classView/fromClass';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import { useOptionalAuth } from '@/app/context/AuthContext';
 import ConfirmModal from '../ConfirmModal';
 import withClassEditors from '../ClassFieldEditors';
 import PromptModal from '../PromptModal';
-import TopBar from './TopBar';
+import ClassScreen from '../ClassScreen';
+import type { IScreenEdit, IScreenSheet } from '../ClassScreen/types';
 import ChoiceStrip from './ChoiceStrip';
-import Hero from './Hero';
 import Candidate from './Candidate';
-import Sheet from './Sheet';
 import About from './About';
-import SectionModal from './SectionModal';
-import type { IRemoval, ISectionActions } from './SectionModal/types';
 import DivineCodex from './DivineCodex';
 import RelationCodex from './RelationCodex';
 import CatalogKindPicker from './CatalogKindPicker';
@@ -30,7 +28,6 @@ import {
   relationCatalogFields,
   talentFields,
 } from './fields';
-import { buildSections, CATALOG_PREFIX } from './sections';
 import { effectiveKind } from './catalogKind';
 import { nextLevelNumber, useClassData } from './useClassData';
 import ClassDataHandles from './handles';
@@ -59,18 +56,24 @@ interface IProps {
    * arquétipo a seção de arquétipos já abre, com "Escolher" em cada um.
    */
   choice?: IClassChoice | IArchetypeChoice;
+  /** The reader's own sheets of this class ("Meu <classe>"). */
+  sheets?: IScreenSheet[];
+}
+
+/** What a removal asks before doing it: one click, straight from the list. */
+interface IRemoval {
+  title: string;
+  message: string;
+  confirm: () => void;
 }
 
 /** Índice que abre o modal para um nível novo, como `-1` nos outros editores. */
 const NEW_LEVEL = -1;
 
 /**
- * A página de detalhe da classe: identidade, roda de seções, ficha e
- * descrição, com a progressão, as características, os arquétipos e os
- * talentos no modal das seções.
- *
- * Quem pode editar corrige cada peça onde ela está; o estado de gravação vive
- * em `useClassData`.
+ * The class page over the stored document (edition 1): the screen itself is
+ * `ClassScreen`; this adds the editors, the codices and the choice strip.
+ * Staff fixes each piece where it is; saving lives in `useClassData`.
  */
 const ClassData = ({
   characterClass: initial,
@@ -80,6 +83,7 @@ const ClassData = ({
   onBack,
   takenBy,
   choice,
+  sheets,
 }: IProps) => {
   const handles = useCssHandles(ClassDataHandles);
   // O embed não tem AuthProvider: sem contexto, ninguém edita.
@@ -127,14 +131,8 @@ const ClassData = ({
   const [catalogItemAt, setCatalogItemAt] = useState<[number, number] | null>(
     null
   );
-  const [openNode, setOpenNode] = useState<string | null>(
-    choice?.kind === 'archetype' ? 'arquetipos' : null
-  );
-  // Característica para onde o modal rola ao abrir Características. O `nonce`
-  // faz o mesmo pedido valer duas vezes seguidas.
-  const [focus, setFocus] = useState<{ index: number; nonce: number } | null>(
-    null
-  );
+  const [ordersOpen, setOrdersOpen] = useState(false);
+  const [relationOpen, setRelationOpen] = useState<string | null>(null);
   // Par [índice do arquétipo, índice da característica]; -1 acrescenta.
   const [archFeatureAt, setArchFeatureAt] = useState<[number, number] | null>(
     null
@@ -157,134 +155,148 @@ const ClassData = ({
     ),
   ];
 
-  const nodes = buildSections(k, canEdit);
   const catalogKind = catalogItemAt
     ? effectiveKind(k.catalogs?.[catalogItemAt[0]])
     : undefined;
 
-  const actions: ISectionActions = {
-    canEdit,
-    ask: setRemoving,
-    edit: {
-      level: setLevelAt,
-      feature: setFeatureAt,
-      archetype: setArchetypeAt,
-      archetypeFeature: (archetype, feature) =>
-        setArchFeatureAt([archetype, feature]),
-      catalog: setCatalogAt,
-      catalogItem: (catalog, item) => setCatalogItemAt([catalog, item]),
-      talent: setTalentAt,
-    },
-    remove: {
-      catalog: removeCatalog,
-      level: removeLevel,
-      feature: removeFeature,
-      archetype: removeArchetype,
-      archetypeFeature: removeArchetypeFeature,
-      catalogItem: removeCatalogItem,
-      talent: removeTalent,
-    },
-  };
+  const view = viewFromClass(k);
 
-  const openSection = (id: string) => {
-    setFocus(null);
-    setOpenNode(id);
+  const archetypeIndex = (scope: string) =>
+    (k.archetypes ?? []).findIndex((a) => `a.${a.slug}` === scope);
+  const catalogIndex = (scope: string) =>
+    (k.catalogs ?? []).findIndex((c) => `l.${c.slug}` === scope);
+  const levelIndex = (level: number) =>
+    (k.levels ?? []).findIndex((l) => l.level === level);
+
+  const edit: IScreenEdit = {
+    overview: () => setEditingOverview(true),
+    level: (level) =>
+      setLevelAt(level === null ? NEW_LEVEL : levelIndex(level)),
+    removeLevel: (level) =>
+      setRemoving({
+        title: `Excluir o nível ${level}?`,
+        message:
+          'A linha sai da tabela com tudo o que ela concede. Os outros níveis mantêm a numeração que têm.',
+        confirm: () => removeLevel(levelIndex(level)),
+      }),
+    power: (scope, index) => {
+      if (scope === 'base') setFeatureAt(index);
+      else if (scope === 'tal') setTalentAt(index);
+      else if (scope.startsWith('a.')) {
+        setArchFeatureAt([archetypeIndex(scope), index]);
+      } else setCatalogItemAt([catalogIndex(scope), index]);
+    },
+    removePower: (scope, index) => {
+      if (scope === 'base') {
+        const name = k.features?.[index]?.name;
+        setRemoving({
+          title: `Excluir ${name}?`,
+          message:
+            'A característica sai da classe com a descrição e as tabelas dela. A tabela de progressão continua citando o nome, porque quem concede a característica é o nível.',
+          confirm: () => removeFeature(index),
+        });
+      } else if (scope === 'tal') {
+        setRemoving({
+          title: `Excluir o talento ${k.talents?.[index]?.name}?`,
+          message: 'O talento sai da classe com a descrição e as tabelas dele.',
+          confirm: () => removeTalent(index),
+        });
+      } else if (scope.startsWith('a.')) {
+        const at = archetypeIndex(scope);
+        const archetype = k.archetypes?.[at];
+        setRemoving({
+          title: `Excluir ${archetype?.features?.[index]?.name}?`,
+          message: `A característica sai do arquétipo ${archetype?.name}. O arquétipo em si continua na classe.`,
+          confirm: () => removeArchetypeFeature(at, index),
+        });
+      } else {
+        const at = catalogIndex(scope);
+        const catalog = k.catalogs?.[at];
+        setRemoving({
+          title: `Excluir ${catalog?.items?.[index]?.name}?`,
+          message: `O item sai da lista ${catalog?.name}. A lista em si continua na classe.`,
+          confirm: () => removeCatalogItem(at, index),
+        });
+      }
+    },
+    archetype: setArchetypeAt,
+    removeArchetype: (index) => {
+      const archetype = k.archetypes?.[index];
+      setRemoving({
+        title: `Excluir o arquétipo ${archetype?.name}?`,
+        message: `O arquétipo sai da classe levando junto as ${archetype?.features?.length ?? 0} características que ele concede.`,
+        confirm: () => removeArchetype(index),
+      });
+    },
+    list: (index) => (index < 0 ? setPickingKind(true) : setCatalogAt(index)),
+    removeList: (index) => {
+      const catalog = k.catalogs?.[index];
+      setRemoving({
+        title: `Excluir a lista ${catalog?.name}?`,
+        message: `A lista sai da classe levando junto os ${catalog?.items?.length ?? 0} itens dela.`,
+        confirm: () => removeCatalog(index),
+      });
+    },
   };
 
   return (
-    <div
-      className={`${handles.clsPage}${
-        compact ? ` ${applyModifiers(handles.clsPage, 'compact')}` : ''
-      }`}
-    >
-      <TopBar
+    <div className={handles.clsPage}>
+      <ClassScreen
+        view={view}
+        sheets={sheets}
+        meta={{
+          takenBy,
+          playerCount: k.playerCount ?? 0,
+          isSpellcaster: k.isSpellcaster,
+          sourceUrl: k.sourceUrl,
+          importedAt: k.importedAt ? String(k.importedAt) : undefined,
+          aliases: k.aliases,
+          unparsed: (k.unparsedSections?.length ?? 0) > 0,
+        }}
         basePath={basePath}
+        compact={compact}
         onBack={onBack}
-        onEdit={canEdit ? () => setEditingOverview(true) : undefined}
-      />
-
-      {choice && (
-        <ChoiceStrip
-          characterClass={k}
-          choice={choice}
-          onOpenArchetypes={() => openSection('arquetipos')}
-        />
-      )}
-
-      <Hero
-        characterClass={k}
-        takenBy={takenBy}
-        nodes={nodes}
-        openId={openNode}
-        onOpen={openSection}
-        onEditImage={canEdit ? () => setEditingOverview(true) : undefined}
-        onAddList={canEdit ? () => setPickingKind(true) : undefined}
-      />
-
-      {canEdit && k.candidate && (
-        <Candidate
-          candidate={k.candidate}
-          sourceUrl={k.sourceUrl}
-          onAccept={() => applyCandidate()}
-          onDiscard={() =>
-            setRemoving({
-              title: 'Descartar o texto extraído?',
-              message:
-                'As características, arquétipos e talentos que o importador separou somem. O texto cru do tópico continua guardado, e reimportar a classe gera tudo de novo.',
-              confirm: () => discardCandidate(),
-            })
-          }
-        />
-      )}
-
-      <div className={handles.clsBody}>
-        <Sheet
-          characterClass={k}
-          onEdit={canEdit ? () => setEditingOverview(true) : undefined}
-        />
-        <About
-          characterClass={k}
-          canEdit={canEdit}
-          saving={saving}
-          onSave={saveDescription}
-        />
-      </div>
-
-      <SectionModal
-        characterClass={k}
-        nodes={nodes.filter(
-          (n) =>
-            n.id !== 'dominios' &&
-            !(
-              n.id.startsWith(CATALOG_PREFIX) &&
-              k.catalogs?.find((c) => `${CATALOG_PREFIX}${c.slug}` === n.id)
-                ?.kind === 'relacao'
-            )
-        )}
-        openId={
-          openNode === 'dominios' ||
-          (openNode?.startsWith(CATALOG_PREFIX) &&
-            k.catalogs?.find((c) => `${CATALOG_PREFIX}${c.slug}` === openNode)
-              ?.kind === 'relacao')
-            ? null
-            : openNode
+        edit={canEdit ? edit : undefined}
+        choice={choice}
+        onOpenOrders={() => setOrdersOpen(true)}
+        onOpenRelation={setRelationOpen}
+        strip={
+          choice
+            ? (openArchetypes) => (
+                <ChoiceStrip
+                  characterClass={k}
+                  choice={choice}
+                  onOpenArchetypes={openArchetypes}
+                />
+              )
+            : undefined
         }
-        actions={actions}
-        onClose={() => {
-          setFocus(null);
-          setOpenNode(null);
-        }}
-        onSwitch={openSection}
-        archetypeChoice={choice?.kind === 'archetype' ? choice : undefined}
-        onGoto={(id, featureIndex) => {
-          setOpenNode(id);
-          setFocus(
-            featureIndex === undefined
-              ? null
-              : { index: featureIndex, nonce: Date.now() }
-          );
-        }}
-        focus={focus}
+        about={
+          <About
+            characterClass={k}
+            canEdit={canEdit}
+            saving={saving}
+            onSave={saveDescription}
+          />
+        }
+        candidate={
+          canEdit &&
+          k.candidate && (
+            <Candidate
+              candidate={k.candidate}
+              sourceUrl={k.sourceUrl}
+              onAccept={() => applyCandidate()}
+              onDiscard={() =>
+                setRemoving({
+                  title: 'Descartar o texto extraído?',
+                  message:
+                    'As características, arquétipos e talentos que o importador separou somem. O texto cru do tópico continua guardado, e reimportar a classe gera tudo de novo.',
+                  confirm: () => discardCandidate(),
+                })
+              }
+            />
+          )
+        }
       />
 
       {(saving || error) && (
@@ -542,8 +554,8 @@ const ClassData = ({
 
       {((k.divineOrders?.length ?? 0) > 0 || (k.domains?.length ?? 0) > 0) && (
         <DivineCodex
-          isOpen={openNode === 'dominios'}
-          onClose={() => setOpenNode(null)}
+          isOpen={ordersOpen}
+          onClose={() => setOrdersOpen(false)}
           className={k.name}
           orders={k.divineOrders ?? []}
           domains={k.domains ?? []}
@@ -554,8 +566,8 @@ const ClassData = ({
         catalog.kind === 'relacao' ? (
           <RelationCodex
             key={catalog.slug}
-            isOpen={openNode === `${CATALOG_PREFIX}${catalog.slug}`}
-            onClose={() => setOpenNode(null)}
+            isOpen={relationOpen === catalog.slug}
+            onClose={() => setRelationOpen(null)}
             className={k.name}
             catalogName={catalog.name}
             catalogIcon={catalog.icon}

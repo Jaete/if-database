@@ -10,6 +10,7 @@ const ClassGridHandles = [
   'codexActions',
   'codexAction',
   'codexActionLabel',
+  'codexDrafts',
   'codexFeedback',
   'codexFeedbackError',
   'codexEmbedHead',

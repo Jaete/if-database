@@ -47,7 +47,8 @@ interface IOptions<T> {
   clientError?: (error: unknown) => string | null;
   /**
    * Redige o que a leitura PÚBLICA devolve (GET de lista e de item). Recebe se
-   * quem lê é a staff do app (admin ou editor).
+   * quem lê é a staff do app (admin ou editor). `null` esconde o documento:
+   * sai da lista e o item responde 404.
    */
   redact?: (doc: Record<string, unknown>, isStaff: boolean) => unknown;
   /**
@@ -121,7 +122,9 @@ export function createCollectionHandlers<T>({
         if (!redact) return NextResponse.json(all);
         const staff = await isStaffReader();
         return NextResponse.json(
-          (all as unknown[]).map((doc) => redact(plain(doc), staff))
+          (all as unknown[])
+            .map((doc) => redact(plain(doc), staff))
+            .filter((doc) => doc !== null)
         );
       } catch (error) {
         return serverError(error);
@@ -181,11 +184,11 @@ export function createSlugHandlers<T>({
         const { slug } = await params;
         const result = await service.getBySlug(slug);
         if (!result.success) return notFound();
-        return NextResponse.json(
-          redact
-            ? redact(plain(result.data), await isStaffReader())
-            : result.data
-        );
+        const data = redact
+          ? redact(plain(result.data), await isStaffReader())
+          : result.data;
+        if (data === null) return notFound();
+        return NextResponse.json(data);
       } catch (error) {
         return serverError(error);
       }

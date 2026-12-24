@@ -1,0 +1,47 @@
+{
+  "slug": "tecelao",
+  "expected": {
+    "levels": 2,
+    "techniquePicks": 3,
+    "stances": 1,
+    "archetypes": 1,
+    "reservedArchetypes": 1,
+    "archetypeAbilities": 2,
+    "sharedRules": 1,
+    "generalTechniques": 1,
+    "exclusiveTechniques": 1,
+    "images": 2,
+    "options:fios": 2
+  },
+  "requirements": [
+    {
+      "target": "archetype:bordador",
+      "requirement": {
+        "kind": "race",
+        "mestico": "dominant",
+        "anyOf": [{ "race": "coelhos" }]
+      },
+      "quote": "Coelhos"
+    }
+  ],
+  "powers": [
+    {
+      "ref": "P22",
+      "limits": [{ "max": 1, "per": "combat" }],
+      "quote": "uma vez por combate"
+    }
+  ],
+  "choiceSets": [
+    {
+      "id": "fios",
+      "name": "Fios",
+      "archetypeId": "bordador",
+      "powerRef": "P11",
+      "optionsFromTable": { "ref": "P11", "column": 0 },
+      "quote": "Refaz um nó."
+    }
+  ],
+  "pendings": [
+    { "target": "P11", "text": "Contagem em aberto.", "quote": "contagem" }
+  ]
+}

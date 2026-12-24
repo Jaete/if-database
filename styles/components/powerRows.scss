@@ -1,0 +1,100 @@
+@use '../../styles/globals' as *;
+
+// The ability row used across the class page.
+.csRows {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid $color-border;
+  list-style: none;
+}
+
+.csRow {
+  display: flex;
+  align-items: center;
+  gap: $spacing-2;
+  border-bottom: 1px solid $color-border;
+}
+
+.csRowBtn {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: $spacing-8 minmax(0, 1fr) auto;
+  gap: $spacing-1 $spacing-3;
+  align-items: center;
+  padding: $spacing-2 $spacing-1;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  @include focus-ring;
+
+  &:hover {
+    background: $accent-overlay-hover;
+  }
+
+  &[aria-current] {
+    background: $surface-elevated;
+  }
+}
+
+.csRowLevel {
+  display: inline-grid;
+  place-items: center;
+  width: $spacing-8;
+  height: $spacing-8;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-md;
+  @include mono-sm($color-text-muted, $font-weight-bold, 1);
+
+  &--has {
+    border-color: transparent;
+    background: $color-accent-fill;
+    color: $color-text-on-accent;
+  }
+}
+
+.csRowText {
+  min-width: 0;
+
+  b {
+    @include cinzel-md($color-text, $font-weight-semibold, 1.3);
+  }
+}
+
+.csRowFrom {
+  margin-left: $spacing-2;
+  @include main-xs($color-text-subtle, $font-weight-regular);
+  font-style: normal;
+
+  @container (max-width: 560px) {
+    display: block;
+    margin: 0;
+  }
+}
+
+.csRowLead {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.4);
+
+  @container (max-width: 560px) {
+    -webkit-line-clamp: 2;
+  }
+}
+
+.csRowCost {
+  max-width: 9.5rem;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.35, 0, right);
+
+  @media (max-width: 640px) {
+    max-width: 6.5rem;
+  }
+
+  b {
+    display: block;
+    @include mono-sm($color-accent, $font-weight-semibold, 1.3, 0, right);
+  }
+}

@@ -1,7 +1,9 @@
 'use client';
 
 import { useState } from 'react';
+import { useOptionalAuth } from '@/app/context/AuthContext';
 import { useCssHandles } from '@/hooks/useCssHandles';
+import { closedClassReason } from '@/lib/classView/visibility';
 import type { IClassOption } from '../../ClassGrid/useClassGrid';
 import ClassSelectHandles from './handles';
 
@@ -46,6 +48,7 @@ const ClassSelect = ({ classId, value, holderId, onChange }: IProps) => {
       .catch(() => setOptions([]));
   };
 
+  const isStaff = useOptionalAuth()?.canEdit ?? false;
   const freeText = !classId;
 
   return (
@@ -71,11 +74,19 @@ const ClassSelect = ({ classId, value, holderId, onChange }: IProps) => {
         {/* Sem o catálogo carregado só existe o nome gravado; a lista aparece
             assim que o campo recebe foco. */}
         {classId && !options && <option value={classId}>{value}</option>}
-        {(options ?? []).map((option) => (
-          <option key={String(option._id)} value={String(option._id)}>
-            {option.name}
-          </option>
-        ))}
+        {(options ?? []).map((option) => {
+          const id = String(option._id);
+          const closed = closedClassReason(option);
+          return (
+            <option
+              key={id}
+              value={id}
+              disabled={!!closed && !isStaff && id !== classId}
+            >
+              {closed ? `${option.name} (${closed})` : option.name}
+            </option>
+          );
+        })}
         <option value={FREE_TEXT}>— Outra (texto livre) —</option>
       </select>
 

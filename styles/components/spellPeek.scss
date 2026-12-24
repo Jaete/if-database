@@ -1,0 +1,25 @@
+@use '../../styles/globals' as *;
+
+// Enquanto a magia carrega (ou se não carregar), por cima da lista.
+.clsPeekStatus {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  @include flex-col-center;
+  gap: $spacing-3;
+  background: $overlay;
+}
+
+.clsPeekText {
+  margin: 0;
+  @include cinzel-md($color-text, $font-weight-semibold, 1.4);
+}
+
+.clsPeekLink {
+  padding: $spacing-2 $spacing-4;
+  border-radius: $radius-full;
+  cursor: pointer;
+  @include main-sm($color-text, $font-weight-medium, 1.2);
+  @include btn-secondary;
+  @include focus-ring;
+}

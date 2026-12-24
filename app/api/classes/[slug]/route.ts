@@ -1,5 +1,6 @@
 import CharacterClassModel from '@/db/classes/classes';
 import type ICharacterClass from '@/db/classes/class.d';
+import { publicClass } from '@/lib/classView/visibility';
 import { createEntityService } from '@/services/createEntityService';
 import { createSlugHandlers } from '@/app/api/_entity/handlers';
 
@@ -7,6 +8,8 @@ const handlers = createSlugHandlers({
   service: createEntityService<ICharacterClass>(CharacterClassModel),
   notFoundLabel: 'Classe não encontrada',
   createErrorLabel: 'Falha ao criar classe',
+  // Classe da edição 2 incompleta só a staff vê.
+  redact: publicClass,
 });
 
 export const GET = handlers.GET;

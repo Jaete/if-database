@@ -1,4 +1,5 @@
 import { Document } from 'mongoose';
+import type { IClassKit } from '../classDrafts/classKit.d';
 
 /**
  * Uma linha da tabela de progressão da classe.
@@ -445,6 +446,17 @@ export interface ICharacterClass extends Document {
    * `npx tsx ./scripts/recountClassPlayers.ts`.
    */
   playerCount?: number;
+
+  /** Ausente = edição 1; a edição 2 lê o `kit`. Ver `lib/classView`. */
+  edition?: 1 | 2;
+  /** `false` fecha a classe para fichas novas (a staff não é barrada). */
+  selectable?: boolean;
+  /** Completa "A classe está …". */
+  unavailableReason?: string;
+  /** Slug da classe que substitui esta. */
+  supersededBy?: string;
+  /** O kit da edição 2; incompleto (não `published`), só a staff o vê. */
+  kit?: IClassKit;
 
   sourceUrl?: string;
   importedAt?: Date;

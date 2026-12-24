@@ -1,0 +1,17 @@
+@use '../../styles/globals' as *;
+
+.profileBar {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: $spacing-1;
+  height: $spacing-2;
+}
+
+.profileBarSegment {
+  border-radius: $radius-sm;
+  background: $color-border;
+
+  &--on {
+    background: $color-accent-fill;
+  }
+}

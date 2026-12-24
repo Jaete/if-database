@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type ICharacterClass from '@/db/classes/class.d';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { PencilIcon, PlusIcon } from '../../Icons';
-import Description from '../Description';
+import Description from '../../ClassDescription';
 import ClassDataHandles from '../handles';
 import AboutHandles from './handles';
 

@@ -1,0 +1,130 @@
+@use '../../styles/globals' as *;
+
+// Chapter "Repertório".
+.csRepTools {
+  display: grid;
+  gap: $spacing-3;
+  margin-bottom: $spacing-3;
+}
+
+.csRepLine {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2;
+  align-items: center;
+}
+
+.csRepGroupBy {
+  margin-left: auto;
+
+  @media (max-width: 640px) {
+    width: 100%;
+
+    .segmented {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: 1fr;
+      width: 100%;
+    }
+  }
+}
+
+.csRepFilters {
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+  background: $surface;
+
+  > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: $spacing-2;
+    min-height: $spacing-11;
+    padding: $spacing-2 $spacing-3;
+    list-style: none;
+    cursor: pointer;
+    @include focus-ring;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &::after {
+      content: '▾';
+      color: $color-accent;
+    }
+  }
+
+  &[open] > summary::after {
+    content: '▴';
+  }
+}
+
+.csRepFields {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: $spacing-3;
+  padding: $spacing-1 $spacing-3 $spacing-3;
+
+  @container (max-width: 760px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.csRepCount {
+  @include main-sm($color-text-muted, $font-weight-regular);
+}
+
+.csGroup {
+  margin-top: $spacing-2;
+
+  > summary {
+    display: flex;
+    align-items: center;
+    gap: $spacing-3;
+    min-height: $spacing-11;
+    padding: $spacing-3 $spacing-1;
+    border-bottom: 1px solid $color-border-strong;
+    list-style: none;
+    cursor: pointer;
+    @include focus-ring;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    h3 {
+      @include cinzel-lg($color-text, $font-weight-bold, 1.2);
+    }
+
+    span {
+      @include main-sm($color-text-muted, $font-weight-regular);
+    }
+
+    &::after {
+      content: '▾';
+      margin-left: auto;
+      color: $color-accent;
+    }
+  }
+
+  &[open] > summary::after {
+    content: '▴';
+  }
+
+  > .csRows {
+    border-top: 0;
+  }
+}
+
+.csRepListHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-3;
+  margin-top: $spacing-2;
+
+  h3 {
+    @include cinzel-lg($color-accent, $font-weight-bold, 1.2);
+  }
+}

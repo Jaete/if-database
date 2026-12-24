@@ -21,6 +21,7 @@ import {
   uniqueRaceConflict,
 } from './race.service';
 import { uniqueClassConflict } from './class.service';
+import { closedClassMessage, type IClassAvailability } from '../lib/classView';
 import {
   buildLineage,
   publicAbility,
@@ -758,7 +759,8 @@ export function sanitizeArchetypeBranches(raw: unknown): IArchetypeBranch[] {
  */
 async function prepareClassWrite(
   stored: IStoredSheetLinks | null,
-  update: Record<string, unknown>
+  update: Record<string, unknown>,
+  isStaff: boolean
 ): Promise<void> {
   const next = update.classId;
   if (next === null || next === undefined || next === '') {
@@ -769,9 +771,15 @@ async function prepareClassWrite(
   if (!OBJECT_ID.test(id)) throw new PlayerSheetError('Classe inválida.');
 
   const klass = await CharacterClassModel.findById(id)
-    .select('name')
-    .lean<{ name?: string }>();
+    .select('name edition selectable unavailableReason kit.status')
+    .lean<IClassAvailability & { name?: string; kit?: unknown }>();
   if (!klass) throw new PlayerSheetError('Classe não encontrada no códice.');
+
+  // Só a ESCOLHA é barrada: quem já está na classe salva a ficha normalmente.
+  if (!isStaff && id !== String(stored?.classId ?? '')) {
+    const closed = closedClassMessage(klass);
+    if (closed) throw new PlayerSheetError(closed);
+  }
 
   const conflict = await uniqueClassConflict(id, stored?.slug);
   if (conflict) throw new PlayerSheetError(conflict);
@@ -979,7 +987,9 @@ export async function prepareSheetLinksWrite(
     }
   }
 
-  if ('classId' in update) await prepareClassWrite(stored, update);
+  if ('classId' in update) {
+    await prepareClassWrite(stored, update, options.isStaff === true);
+  }
 
   if ('talentMilestones' in update) {
     update.talentMilestones = sanitizeMilestones(update.talentMilestones);

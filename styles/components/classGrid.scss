@@ -152,6 +152,32 @@
     opacity 0.2s ease;
 }
 
+.codexDrafts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: $spacing-2;
+  margin-bottom: $spacing-3;
+  @include main-sm($color-text-muted, $font-weight-regular);
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-height: $spacing-10;
+    padding: $spacing-1 $spacing-4;
+    border: 1px dashed $color-border-strong;
+    border-radius: $radius-full;
+    color: $color-accent;
+    text-decoration: none;
+    @include focus-ring;
+
+    &:hover {
+      border-color: $color-accent-line;
+    }
+  }
+}
+
 .codexFeedback {
   margin-bottom: $spacing-3;
   padding: $spacing-3;

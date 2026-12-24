@@ -62,3 +62,32 @@
     border-bottom: 0;
   }
 }
+
+.clsDescWide {
+  display: grid;
+  gap: $spacing-1;
+  margin: $spacing-3 0;
+
+  summary {
+    min-height: $spacing-9;
+    cursor: pointer;
+    font-weight: $font-weight-semibold;
+    @include focus-ring;
+  }
+
+  dl {
+    display: grid;
+    gap: $spacing-1;
+    padding: $spacing-1 0 $spacing-3;
+  }
+
+  dl > div {
+    display: grid;
+    grid-template-columns: 6rem minmax(0, 1fr);
+    gap: $spacing-3;
+  }
+
+  dt {
+    color: $color-text-muted;
+  }
+}

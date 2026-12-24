@@ -1,0 +1,286 @@
+import type {
+  IClassKit,
+  IKitArchetype,
+  IKitChoiceSet,
+  IKitPower,
+  IKitRequirement,
+  IKitTable,
+} from '../../db/classDrafts/classKit.d';
+import type {
+  IDraftPending,
+  IDraftReview,
+} from '../../db/classDrafts/classDraft.d';
+import { scrubCodes } from './scrub';
+import type {
+  IClassView,
+  IClassViewArchetype,
+  IClassViewChoice,
+  IClassViewFact,
+  IClassViewPower,
+  IClassViewStaffPiece,
+} from './types';
+import { DEFAULT_UNAVAILABLE_REASON } from './visibility';
+
+export interface IKitViewOptions {
+  isStaff: boolean;
+  source: 'class' | 'draft';
+  selectable: boolean;
+  unavailableReason?: string;
+  isUnique?: boolean;
+  version?: number;
+  supersededBy?: string;
+  pendings?: IDraftPending[];
+  review?: IDraftReview[];
+}
+
+/** Facts that have their own header field. */
+const DEDICATED = ['Dado de Vida', 'Dado de Energia', 'Atributos', 'Funções'];
+
+const tablesOf = (tables?: IKitTable[]) =>
+  (tables ?? []).map(({ head, rows }) => ({ head, rows }));
+
+/**
+ * The kit (edition 2) as a view. Returns null when a reader who is not staff
+ * asks for an unpublished kit.
+ */
+export function viewFromKit(
+  kit: IClassKit,
+  options: IKitViewOptions
+): IClassView | null {
+  const { isStaff, selectable } = options;
+  if (!isStaff && kit.status !== 'published') return null;
+
+  const reason = selectable
+    ? undefined
+    : options.unavailableReason || DEFAULT_UNAVAILABLE_REASON;
+  const visible = <T extends { status: string }>(list: T[]) =>
+    isStaff ? list : list.filter((piece) => piece.status !== 'reserved');
+  const staffOf = (
+    piece: { status: IClassKit['status']; ref?: string; pending: string[] },
+    notes?: string[]
+  ): { staff?: IClassViewStaffPiece } =>
+    isStaff
+      ? {
+          staff: {
+            status: piece.status,
+            ...(piece.ref ? { ref: piece.ref } : {}),
+            pending: piece.pending,
+            ...(notes?.length ? { notes } : {}),
+          },
+        }
+      : {};
+
+  const archetypes = visible(kit.archetypes);
+  const archetypeIds = new Set(archetypes.map((a) => a.id));
+  // Anything hanging on a hidden archetype goes with it.
+  const owned = (id?: string) => !id || archetypeIds.has(id);
+  const powers = visible(kit.powers).filter((p) => owned(p.archetypeId));
+  const byId = new Map(powers.map((p) => [p.id, p]));
+  const nameOfArchetype = (id: string) =>
+    archetypes.find((a) => a.id === id)?.name;
+
+  const requirementText = (r: IKitRequirement): string | undefined => {
+    switch (r.kind) {
+      case 'level':
+        return `Nível ${r.min}`;
+      case 'archetype':
+        return nameOfArchetype(r.id);
+      case 'power':
+        return byId.get(r.id)?.name;
+      case 'text':
+        return r.text;
+      case 'choice':
+        return kit.choiceSets.find((c) => c.id === r.set)?.name;
+      case 'race':
+        return r.anyOf.map((x) => x.subrace ?? x.race).join(' ou ');
+    }
+  };
+
+  const power = (p: IKitPower): IClassViewPower => ({
+    id: p.id,
+    name: p.name,
+    kind:
+      p.origin === 'general' || p.origin === 'exclusive'
+        ? 'technique'
+        : p.origin === 'shared'
+          ? 'rule'
+          : 'ability',
+    origin: p.origin,
+    ...(p.level !== undefined ? { level: p.level } : {}),
+    ...(p.type ? { actionType: p.type } : {}),
+    ...(p.costs.length ? { cost: p.costs.map((c) => c.text).join(' + ') } : {}),
+    tags: p.tags,
+    requirements: (p.requires ?? []).flatMap((r) => requirementText(r) ?? []),
+    ...(p.requires ? { requires: p.requires } : {}),
+    ...(p.summary ? { summary: p.summary } : {}),
+    description: p.description,
+    tables: tablesOf(p.tables),
+    ...(p.limits ? { limits: p.limits } : {}),
+    ...(p.repeatable ? { repeatable: p.repeatable } : {}),
+    improves: (p.improves ?? []).flatMap((id) => {
+      const other = byId.get(id);
+      return other ? [{ id, name: other.name }] : [];
+    }),
+    ...staffOf(p),
+  });
+
+  const choice = (c: IKitChoiceSet): IClassViewChoice => ({
+    id: c.id,
+    name: c.name,
+    ...(c.powerId && byId.has(c.powerId) ? { powerId: c.powerId } : {}),
+    ...(c.picks ? { picks: c.picks } : {}),
+    ...(c.picksFormula ? { picksFormula: c.picksFormula } : {}),
+    options: c.options,
+    ...(c.freeText ? { freeText: true } : {}),
+    ...staffOf(c),
+  });
+
+  const choiceSets = visible(kit.choiceSets).filter((c) =>
+    owned(c.archetypeId)
+  );
+  const where = (origin: IKitPower['origin'], archetypeId?: string) =>
+    powers
+      .filter((p) => p.origin === origin && p.archetypeId === archetypeId)
+      .sort((a, b) => (a.level ?? 0) - (b.level ?? 0))
+      .map(power);
+
+  const archetype = (a: IKitArchetype): IClassViewArchetype => {
+    const text =
+      a.availability && a.availability !== 'Convencional'
+        ? a.availability
+        : a.requires.flatMap((r) => requirementText(r) ?? []).join('; ') ||
+          undefined;
+    const reserved = a.status === 'reserved';
+    return {
+      id: a.id,
+      index: a.index,
+      name: a.name,
+      ...(a.image ? { image: { url: a.image.url, alt: a.image.alt } } : {}),
+      roles: a.roles,
+      ...(a.quote ? { quote: a.quote } : {}),
+      description: a.description,
+      profile: a.profile,
+      ...(a.profileNote ? { profileNote: a.profileNote } : {}),
+      ...(text ? { requirementText: text } : {}),
+      requires: a.requires,
+      eligibility: reserved
+        ? { status: 'closed', reason: 'vaga reservada' }
+        : reason
+          ? { status: 'closed', reason }
+          : a.requires.length
+            ? { status: 'restricted', reason: text }
+            : { status: 'open' },
+      ...(a.dc ? { dc: a.dc } : {}),
+      abilities: where('archetype', a.id),
+      sharedRules: where('shared', a.id),
+      choices: choiceSets.filter((c) => c.archetypeId === a.id).map(choice),
+      techniques: where('exclusive', a.id),
+      ...(reserved ? { reserved: true } : {}),
+      ...staffOf(a, a.notes),
+    };
+  };
+
+  const fact = (i: IClassKit['info'][number]): IClassViewFact => ({
+    label: i.label,
+    value: i.value,
+    ...(isStaff && i.pending.length ? { staff: { pending: i.pending } } : {}),
+  });
+  // A value still to be checked is editorial text, not a fact.
+  const info = kit.info.filter((i) => isStaff || !i.pending.length);
+  const isProficiency = (label: string) => /^profici/i.test(label);
+  const attributes = info.find((i) => i.label === 'Atributos')?.value;
+
+  const base = where('base');
+  const view: IClassView = {
+    edition: 2,
+    source: options.source,
+    header: {
+      slug: kit.slug,
+      name: kit.name,
+      ...(kit.image
+        ? { image: { url: kit.image.url, alt: kit.image.alt } }
+        : {}),
+      roles: kit.roles,
+      ...(kit.identity ? { tagline: kit.identity } : {}),
+      presentation: kit.description,
+      ...(kit.hitDie ? { hitDie: kit.hitDie } : {}),
+      ...(kit.energyDie
+        ? {
+            energy: {
+              die: kit.energyDie,
+              ...(kit.resourceLabel ? { resource: kit.resourceLabel } : {}),
+            },
+          }
+        : {}),
+      ...(attributes ? { attributes } : {}),
+      proficiencies: info.filter((i) => isProficiency(i.label)).map(fact),
+      equipment: [],
+      facts: info
+        .filter((i) => !DEDICATED.includes(i.label) && !isProficiency(i.label))
+        .map(fact),
+      selectable,
+      ...(reason ? { unavailableReason: reason } : {}),
+      isUnique: options.isUnique === true,
+    },
+    ...(kit.archetypeLevel ? { archetypeLevel: kit.archetypeLevel } : {}),
+    progression: kit.progression.map((l) => ({
+      level: l.level,
+      ...(l.proficiencyBonus !== undefined
+        ? { proficiencyBonus: l.proficiencyBonus }
+        : {}),
+      ...(l.baseAbilities && (isStaff || !l.pending.length)
+        ? { summary: l.baseAbilities }
+        : {}),
+      gains: base
+        .filter((p) => p.level === l.level)
+        .map((p) => ({ options: [{ label: p.name, powerId: p.id }] })),
+      techniquePicks: l.techniquePicks,
+      archetypeMilestone: l.archetypeMilestone,
+      abilityScorePoints: l.abilityScorePoints,
+      abilityScoreOrTalent: false,
+      talents: {
+        general: l.generalTalents,
+        classOnly: 0,
+        orArchetype: false,
+      },
+      columns: {},
+      ...staffOf(l),
+    })),
+    stances: visible(kit.stances).map((s) => ({
+      id: s.id,
+      name: s.name,
+      summary: s.summary,
+      ...staffOf(s),
+    })),
+    ...(kit.stanceSwitch ? { stanceSwitch: kit.stanceSwitch } : {}),
+    sharedRules: kit.sharedRules,
+    archetypes: archetypes.map(archetype),
+    abilities: base,
+    rules: where('shared'),
+    techniques: where('general'),
+    talents: [],
+    choices: choiceSets.filter((c) => !c.archetypeId).map(choice),
+    lists: [],
+    orders: [],
+    domains: [],
+    ...(isStaff
+      ? {
+          staff: {
+            status: kit.status,
+            ...(options.version ? { version: options.version } : {}),
+            ...(kit.docVersion ? { docVersion: kit.docVersion } : {}),
+            ...(options.supersededBy
+              ? { supersededBy: options.supersededBy }
+              : {}),
+            pendings: options.pendings ?? [],
+            review: options.review ?? [],
+            notes: kit.notes,
+          },
+        }
+      : {}),
+  };
+
+  if (isStaff) return view;
+  const names = new Map(powers.map((p) => [p.ref ?? '', p.name]));
+  return scrubCodes(view, names);
+}

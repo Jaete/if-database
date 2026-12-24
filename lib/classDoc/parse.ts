@@ -1,0 +1,569 @@
+import type {
+  IClassKit,
+  IKitArchetype,
+  IKitLevel,
+  IKitPower,
+} from '../../db/classDrafts/classKit.d';
+import { clean, fold, slugify } from '../raceDoc/text';
+import { tableOf, type IBlock, type ISection } from './lines';
+import { parseCosts, readPower, typeFromText } from './powers';
+import type { IClassDocIssue } from './types';
+
+const UNSETTLED = /conferir/i;
+
+export interface IParseContext {
+  kit: IClassKit;
+  issues: IClassDocIssue[];
+  used: Set<number>;
+  ignored: Map<number, string>;
+  /** name (folded) → image URL, from the media table. */
+  media: Map<string, string>;
+  /** name (folded) → image URL, from inline images. */
+  inline: Map<string, string>;
+  /** Overview rows, by folded archetype name. */
+  overview: Map<
+    string,
+    { index: string; name: string; roles: string[]; availability: string }
+  >;
+}
+
+export const imageOf = (name: string, url: string) => ({
+  sourceUrl: url,
+  url,
+  alt: name,
+});
+
+const take = (ctx: IParseContext, block: IBlock) =>
+  block.lines.forEach((i) => ctx.used.add(i));
+
+const skip = (ctx: IParseContext, lines: number[], reason: string) =>
+  lines.forEach((i) => ctx.ignored.set(i, reason));
+
+const textOf = (block: IBlock) => clean(block.raw.join(' '));
+
+const error = (
+  ctx: IParseContext,
+  where: string,
+  message: string,
+  line?: number
+) => ctx.issues.push({ level: 'error', where, message, line });
+
+const note = (ctx: IParseContext, section: string, block: IBlock) => {
+  ctx.kit.notes.push({ section, text: textOf(block) });
+  take(ctx, block);
+};
+
+const splitRoles = (text: string) =>
+  text
+    .split('·')
+    .map((role) => role.trim())
+    .filter((role) => role && role !== '—');
+
+// ── Front matter and class header ────────────────────────
+
+function preamble(ctx: IParseContext, section: ISection) {
+  for (const block of section.blocks) {
+    const first = block.raw[0];
+    const version = first.match(/^\*\*Versão:\*\* *(\S+)/);
+    if (version) {
+      ctx.kit.docVersion = version[1];
+      block.lines.slice(0, 1).forEach((i) => ctx.used.add(i));
+      skip(ctx, block.lines.slice(1), 'dados administrativos do documento');
+    } else if (block.kind === 'quote') {
+      const text = clean(
+        block.raw.map((l) => l.replace(/^ *> ?/, '')).join(' ')
+      );
+      ctx.kit.notes.push({ section: 'nota-editorial', text });
+      take(ctx, block);
+    } else if (block.kind === 'image') {
+      const image = first.match(/^!\[([^\]]*)\]\(([^)]+)\)/);
+      if (!image) continue;
+      ctx.inline.set('capa', image[2]);
+      take(ctx, block);
+    } else {
+      skip(ctx, block.lines, 'cabeçalho do documento');
+    }
+  }
+}
+
+function classHeader(ctx: IParseContext, section: ISection) {
+  ctx.kit.name = section.title
+    .toLocaleLowerCase('pt-BR')
+    .replace(/^./, (c) => c.toLocaleUpperCase('pt-BR'));
+  ctx.kit.slug = slugify(section.title);
+  ctx.used.add(section.line);
+  const [head, ...rest] = section.blocks;
+  const parts = head.raw[0].split('|').map((p) => clean(p));
+  ctx.kit.roles = splitRoles(parts[0] ?? '');
+  ctx.kit.classType = parts[1];
+  ctx.kit.resourceLabel = parts[2]?.replace(/^Recurso: */, '');
+  take(ctx, head);
+  for (const block of rest) {
+    if (block.kind !== 'p') continue;
+    const text = textOf(block);
+    if (text.startsWith('Identidade:')) {
+      ctx.kit.identity = text.replace(/^Identidade: */, '');
+    } else {
+      ctx.kit.description.push(text);
+    }
+    take(ctx, block);
+  }
+}
+
+function info(ctx: IParseContext, section: ISection) {
+  for (const block of section.blocks) {
+    if (block.kind !== 'table') {
+      note(ctx, section.title, block);
+      continue;
+    }
+    for (const [label, value] of tableOf(block.raw).rows) {
+      const pending = UNSETTLED.test(value) ? [`${label}: ${value}`] : [];
+      ctx.kit.info.push({ label, value, pending });
+      if (/^Dado de Vida/.test(label)) ctx.kit.hitDie = value;
+      if (/^Dado de Energia/.test(label)) ctx.kit.energyDie = value;
+    }
+    take(ctx, block);
+  }
+}
+
+function progression(ctx: IParseContext, section: ISection) {
+  for (const block of section.blocks) {
+    if (block.kind !== 'table') {
+      note(ctx, section.title, block);
+      continue;
+    }
+    const { head, rows } = tableOf(block.raw);
+    const column = (re: RegExp) => head.findIndex((h) => re.test(fold(h)));
+    const at = {
+      level: column(/^nivel/),
+      proficiency: column(/^proficiencia/),
+      picks: column(/^tecnicas/),
+      archetype: column(/^arquetipo/),
+      universal: column(/^desenvolvimento/),
+      base: column(/^habilidades/),
+    };
+    if (Object.values(at).some((i) => i < 0)) {
+      error(ctx, section.title, 'Colunas da progressão não reconhecidas.');
+      return;
+    }
+    for (const row of rows) {
+      const level = Number(row[at.level]);
+      const universal = row[at.universal];
+      const gains = universal.match(/^\+(\d+) atributos; (\d+) talento$/);
+      const base = row[at.base];
+      const pending: string[] = [];
+      if (universal !== '—' && !gains) {
+        pending.push(`Desenvolvimento universal: ${universal}`);
+      }
+      if (UNSETTLED.test(base)) pending.push(`Habilidades-base: ${base}`);
+      const entry: IKitLevel = {
+        level,
+        techniquePicks: row[at.picks] === '—' ? 0 : Number(row[at.picks]),
+        archetypeMilestone: row[at.archetype] !== '—',
+        abilityScorePoints: gains ? Number(gains[1]) : 0,
+        generalTalents: gains ? Number(gains[2]) : 0,
+        status: pending.length ? 'pending' : 'draft',
+        pending,
+      };
+      const proficiency = row[at.proficiency].match(/^\+(\d+)$/);
+      if (proficiency) entry.proficiencyBonus = Number(proficiency[1]);
+      if (base !== '—') entry.baseAbilities = base;
+      if (!level || Number.isNaN(entry.techniquePicks)) {
+        error(ctx, section.title, `Linha inválida: ${row.join(' | ')}`);
+      }
+      ctx.kit.progression.push(entry);
+    }
+    take(ctx, block);
+  }
+}
+
+function stances(ctx: IParseContext, section: ISection) {
+  const unsettled: string[] = [];
+  for (const block of section.blocks) {
+    if (block.kind === 'table') {
+      for (const [name, summary] of tableOf(block.raw).rows) {
+        ctx.kit.stances.push({
+          id: slugify(name),
+          name,
+          summary,
+          status: 'draft',
+          pending: [],
+        });
+      }
+      take(ctx, block);
+    } else {
+      const text = textOf(block);
+      ctx.kit.stanceSwitch = { text };
+      unsettled.push(
+        ...text.split(/(?<=\.) /).filter((s) => UNSETTLED.test(s))
+      );
+      take(ctx, block);
+    }
+  }
+  if (unsettled.length) {
+    for (const stance of ctx.kit.stances) {
+      stance.pending.push(...unsettled);
+      stance.status = 'pending';
+    }
+  }
+}
+
+function sharedRules(ctx: IParseContext, section: ISection) {
+  for (const block of section.blocks) {
+    if (block.kind === 'bullets') {
+      ctx.kit.sharedRules.push(
+        ...block.raw.map((line) => clean(line.replace(/^ *- /, '')))
+      );
+      take(ctx, block);
+    } else {
+      note(ctx, section.title, block);
+    }
+  }
+}
+
+function fragments(ctx: IParseContext, section: ISection) {
+  for (const block of section.blocks) {
+    if (block.kind !== 'table') {
+      note(ctx, section.title, block);
+      continue;
+    }
+    for (const [ref, text] of tableOf(block.raw).rows) {
+      ctx.kit.fragments.push({ ref, text });
+    }
+    take(ctx, block);
+  }
+}
+
+// ── Archetypes ───────────────────────────────────────────
+
+function overview(ctx: IParseContext, section: ISection) {
+  for (const block of section.blocks) {
+    if (block.kind !== 'table') {
+      note(ctx, 'arquetipos', block);
+      continue;
+    }
+    for (const [index, name, roles, availability] of tableOf(block.raw).rows) {
+      ctx.overview.set(fold(name), {
+        index,
+        name,
+        roles: splitRoles(roles),
+        availability: clean(availability),
+      });
+    }
+    take(ctx, block);
+  }
+}
+
+const PROFILE_KEYS = [
+  'offense',
+  'resistance',
+  'control',
+  'mobility',
+  'protection',
+] as const;
+
+export function newPower(
+  ctx: IParseContext,
+  raw: string[],
+  origin: IKitPower['origin']
+) {
+  const text = readPower(raw);
+  const pending = text.summaryOnly
+    ? ['O documento traz só o resumo; descrição completa a conferir.']
+    : [];
+  const power: IKitPower = {
+    id: slugify(text.name),
+    name: text.name,
+    ref: text.ref,
+    origin,
+    tags: text.tags,
+    costs: [],
+    description: text.description,
+    status: 'draft',
+    pending,
+  };
+  if (text.tables.length) power.tables = text.tables;
+  if (!text.description) {
+    error(ctx, text.ref, 'Habilidade sem texto.');
+  }
+  return power;
+}
+
+function archetype(
+  ctx: IParseContext,
+  section: ISection,
+  index: string,
+  title: string
+) {
+  const reserved = /\(reservado\)$/i.test(title);
+  const name = title.replace(/ *\(reservado\)$/i, '');
+  ctx.used.add(section.line);
+  const id = slugify(name);
+  const entry: IKitArchetype = {
+    id,
+    index,
+    name,
+    roles: [],
+    description: [],
+    profile: null,
+    requires: [],
+    notes: [],
+    status: reserved ? 'reserved' : 'draft',
+    pending: [],
+  };
+  ctx.kit.archetypes.push(entry);
+  const row =
+    ctx.overview.get(fold(name)) ??
+    [...ctx.overview.values()].find((o) => o.index === index);
+  if (!row || row.index !== index) {
+    error(ctx, name, 'Arquétipo não confere com a tabela geral.', section.line);
+  } else {
+    entry.roles = row.roles;
+    entry.availability = row.availability;
+  }
+
+  if (reserved) {
+    for (const block of section.blocks) {
+      if (block.kind === 'power') {
+        error(ctx, name, 'Vaga reservada não pode ter habilidades.');
+      }
+      entry.notes.push(textOf(block));
+      take(ctx, block);
+    }
+    return;
+  }
+
+  const table = new Map<
+    string,
+    { level: number; type: string; cost: string }
+  >();
+  const powers: IKitPower[] = [];
+  for (const block of section.blocks) {
+    const first = block.raw[0];
+    if (block.kind === 'image') {
+      const image = first.match(/^!\[([^\]]*)\]\(([^)]+)\)/);
+      if (!image) continue;
+      ctx.inline.set(fold(name), image[2]);
+      take(ctx, block);
+    } else if (block.kind === 'power') {
+      powers.push(newPower(ctx, block.raw, 'archetype'));
+      take(ctx, block);
+    } else if (block.kind === 'table') {
+      const { head, rows } = tableOf(block.raw);
+      if (fold(head[0]) === 'ofensividade') {
+        const values = (rows[0] ?? []).map((c) => c.split('■').length - 1);
+        if (values.length === 5 && values.every((v) => v >= 1 && v <= 5)) {
+          entry.profile = Object.fromEntries(
+            PROFILE_KEYS.map((key, i) => [key, values[i]])
+          ) as unknown as IKitArchetype['profile'];
+        } else {
+          entry.pending.push('Perfil incompleto.');
+        }
+      } else if (fold(head[0]) === 'nivel') {
+        for (const [level, ability, type, cost] of rows) {
+          table.set(ability, { level: Number(level), type, cost });
+        }
+      } else {
+        continue;
+      }
+      take(ctx, block);
+    } else if (/^\*[^*].*\*$/.test(first.trim()) && !entry.quote) {
+      entry.quote = textOf(block);
+      take(ctx, block);
+    } else if (first.startsWith('**CD:**')) {
+      entry.dc = textOf(block).replace(/^CD: */, '');
+      take(ctx, block);
+    } else if (first.startsWith('**Dependência')) {
+      const text = textOf(block);
+      entry.notes.push(text);
+      entry.pending.push(text);
+      take(ctx, block);
+    } else if (/^Perfil /.test(first)) {
+      entry.profileNote = textOf(block);
+      take(ctx, block);
+    } else if (!table.size) {
+      entry.description.push(textOf(block));
+      take(ctx, block);
+    }
+  }
+  if (!entry.profile) entry.pending.push('Sem perfil.');
+  if (entry.pending.length) entry.status = 'pending';
+
+  const seen = new Set<string>();
+  for (const power of powers) {
+    const line = table.get(power.name);
+    power.archetypeId = id;
+    if (line) {
+      seen.add(power.name);
+      power.level = line.level;
+      power.type = line.type;
+      power.costs = parseCosts(line.cost);
+    } else if (power.tags.length === 0) {
+      power.origin = 'shared';
+    } else {
+      error(ctx, power.ref!, `"${power.name}" não está na tabela de ${name}.`);
+    }
+    ctx.kit.powers.push(power);
+  }
+  for (const ability of table.keys()) {
+    if (!seen.has(ability)) {
+      error(ctx, name, `"${ability}" está na tabela mas não tem texto.`);
+    }
+  }
+}
+
+// ── Techniques ───────────────────────────────────────────
+
+function techniques(
+  ctx: IParseContext,
+  section: ISection,
+  archetypeName?: string
+) {
+  ctx.used.add(section.line);
+  const owner = archetypeName
+    ? ctx.kit.archetypes.find((a) => fold(a.name) === fold(archetypeName))
+    : undefined;
+  if (archetypeName && !owner) {
+    error(ctx, section.title, 'Arquétipo desconhecido.', section.line);
+  }
+  const table = new Map<string, Record<string, string>>();
+  const seen = new Set<string>();
+  for (const block of section.blocks) {
+    if (block.kind === 'table') {
+      const { head, rows } = tableOf(block.raw);
+      if (head[0] !== 'P') continue;
+      for (const row of rows) {
+        table.set(
+          `P${row[0]}`,
+          Object.fromEntries(head.map((h, i) => [fold(h), row[i]]))
+        );
+      }
+      take(ctx, block);
+    } else if (block.kind === 'power') {
+      const power = newPower(
+        ctx,
+        block.raw,
+        archetypeName ? 'exclusive' : 'general'
+      );
+      take(ctx, block);
+      const row = table.get(power.ref!);
+      if (!row) {
+        error(ctx, power.ref!, `"${power.name}" não está na tabela.`);
+        continue;
+      }
+      seen.add(power.ref!);
+      if (row.tecnica !== power.name) {
+        error(
+          ctx,
+          power.ref!,
+          `Nome da tabela ("${row.tecnica}") difere do texto ("${power.name}").`
+        );
+      }
+      power.level = Number(row['nivel min.']);
+      power.costs = parseCosts(row.custo);
+      if (owner) power.archetypeId = owner.id;
+      if (row.tipo !== undefined) {
+        power.type = row.tipo;
+      } else {
+        const type = typeFromText(power.description);
+        if (type) {
+          power.type = type;
+          power.pending.push('Tipo de ação lido do texto, a conferir.');
+        } else {
+          power.pending.push('Tipo de ação não informado no documento.');
+        }
+      }
+      ctx.kit.powers.push(power);
+    } else {
+      note(ctx, section.title, block);
+    }
+  }
+  for (const [ref, row] of table) {
+    if (!seen.has(ref)) {
+      error(ctx, ref, `"${row.tecnica}" está na tabela mas não tem texto.`);
+    }
+  }
+}
+
+// ── Media and checklist ──────────────────────────────────
+
+function media(ctx: IParseContext, section: ISection) {
+  for (const block of section.blocks) {
+    if (block.kind === 'table') {
+      for (const [key, url] of tableOf(block.raw).rows) {
+        ctx.media.set(fold(key), url);
+      }
+      take(ctx, block);
+    } else {
+      note(ctx, section.title, block);
+    }
+  }
+}
+
+/** Routes every section by its heading; unknown ones stay unconsumed. */
+export function parseSections(ctx: IParseContext, sections: ISection[]) {
+  let preambleOpen = true;
+  for (const section of sections) {
+    const { title, depth } = section;
+    const slot = title.match(/^(\d\d)\/\d\d — (.+)$/);
+    const exclusive = title.match(/^Técnicas exclusivas: *(.+)$/);
+    const header = section.blocks[0]?.raw[0] ?? '';
+    const known = () => ctx.used.add(section.line);
+    if (depth === 1 && /Recurso:/.test(header)) {
+      preambleOpen = false;
+      classHeader(ctx, section);
+    } else if (preambleOpen) {
+      if (section.line >= 0) {
+        skip(ctx, [section.line], 'cabeçalho do documento');
+      }
+      preamble(ctx, section);
+    } else if (slot) {
+      archetype(ctx, section, slot[1], slot[2]);
+    } else if (exclusive) {
+      techniques(ctx, section, exclusive[1]);
+    } else if (/^Técnicas gerais/.test(title)) {
+      techniques(ctx, section);
+    } else if (/^Informações fundamentais/.test(title)) {
+      known();
+      info(ctx, section);
+    } else if (/^Progressão$/.test(title)) {
+      known();
+      progression(ctx, section);
+    } else if (/^Posturas/.test(title)) {
+      known();
+      stances(ctx, section);
+    } else if (/^Regras compartilhadas/.test(title)) {
+      known();
+      sharedRules(ctx, section);
+    } else if (/^Registro parcial/.test(title)) {
+      known();
+      fragments(ctx, section);
+    } else if (/^Arquétipos d/.test(title)) {
+      known();
+      overview(ctx, section);
+    } else if (/^Técnicas Marciais/.test(title)) {
+      known();
+      section.blocks.forEach((block) => note(ctx, 'tecnicas', block));
+    } else if (/^Registro de mídia/.test(title)) {
+      known();
+      media(ctx, section);
+    } else if (/^Controle editorial/.test(title)) {
+      known();
+      section.blocks.forEach((block) => {
+        if (block.kind === 'bullets') {
+          for (const line of block.raw) {
+            ctx.kit.notes.push({
+              section: 'controle-editorial',
+              text: clean(line.replace(/^ *- (\[.\] )?/, '')),
+            });
+          }
+          take(ctx, block);
+        } else {
+          skip(ctx, block.lines, 'encerramento do documento');
+        }
+      });
+    } else if (depth <= 2 && !section.blocks.length) {
+      skip(ctx, [section.line], 'título sem conteúdo');
+    }
+  }
+}

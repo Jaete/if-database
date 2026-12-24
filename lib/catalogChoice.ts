@@ -47,6 +47,8 @@ export interface IClassChoice {
   draftId?: string;
   /** `_id` da classe → nome de quem a tem, nas únicas já tomadas. */
   takenUnique: Record<string, string>;
+  /** Staff power on this sheet: may take a closed class. */
+  staff?: boolean;
   onPick: (klass: { _id: string; name: string; slug: string }) => void;
 }
 

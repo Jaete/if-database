@@ -1,0 +1,81 @@
+@use '../../styles/globals' as *;
+
+.searchBox {
+  position: relative;
+  display: block;
+  width: 100%;
+
+  > svg {
+    position: absolute;
+    top: 50%;
+    left: $spacing-3;
+    width: $spacing-4;
+    height: $spacing-4;
+    margin-top: -$spacing-2;
+    color: $color-accent-line;
+    pointer-events: none;
+  }
+
+  &:focus-within > svg {
+    color: $color-accent;
+  }
+}
+
+.searchBoxInput {
+  appearance: none;
+  width: 100%;
+  min-height: $spacing-11;
+  padding: $spacing-2 $spacing-11 $spacing-2 $spacing-10;
+  border-radius: $radius-lg;
+  text-overflow: ellipsis;
+  @include field-input;
+  @include main-md($color-text, $font-weight-regular);
+  @include input-focus-outline;
+
+  &::-webkit-search-cancel-button {
+    display: none;
+  }
+}
+
+.searchBoxKey {
+  position: absolute;
+  top: 50%;
+  right: $spacing-2;
+  translate: 0 -50%;
+  min-width: $spacing-6;
+  padding: $spacing-1 0;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-md;
+  background: $surface-raised;
+  pointer-events: none;
+  @include mono-sm($color-text-muted, $font-weight-semibold, 1.2, 0, center);
+
+  @media (max-width: 640px) {
+    display: none;
+  }
+}
+
+.searchBoxClear {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: $spacing-11;
+  height: 100%;
+  border: 0;
+  border-radius: $radius-lg;
+  background: none;
+  color: $color-text-muted;
+  cursor: pointer;
+  @include focus-ring;
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+
+  &:hover {
+    color: $color-accent;
+  }
+}
