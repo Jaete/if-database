@@ -181,76 +181,51 @@ const asyncTest = (name: string, fn: () => Promise<void>) => {
 };
 const pending: Promise<void>[] = [];
 
-asyncTest('unverified never promotes and does not even read', async () => {
+asyncTest('promotes a viewer who is in the narrator group', async () => {
   const { deps, calls } = makeDeps([5, 3]);
-  assert.equal(await syncNarratorRoleWith(acc(), 'unverified', deps), 'viewer');
-  assert.equal(calls.reads.length, 0);
-  assert.equal(calls.updates.length, 0);
+  assert.equal(await syncNarratorRoleWith(acc(), deps), 'narrator');
+  assert.deepEqual(calls.reads, [9]);
+  assert.deepEqual(calls.updates, [['a1', 'viewer', 'narrator']]);
 });
 
-asyncTest('unverified demotes a narrator using the stored id', async () => {
+asyncTest('demotes a narrator who left the group', async () => {
   const { deps, calls } = makeDeps([5]);
-  const r = await syncNarratorRoleWith(
-    acc({ role: 'narrator' }),
-    'unverified',
-    deps
-  );
+  const r = await syncNarratorRoleWith(acc({ role: 'narrator' }), deps);
   assert.equal(r, 'viewer');
-  assert.deepEqual(calls.reads, [9]);
   assert.deepEqual(calls.updates, [['a1', 'narrator', 'viewer']]);
 });
 
-asyncTest('unverified keeps a narrator who is still in the group', async () => {
+asyncTest('keeps a narrator who is still in the group', async () => {
   const { deps, calls } = makeDeps([5, 3]);
-  const r = await syncNarratorRoleWith(
-    acc({ role: 'narrator' }),
-    'unverified',
-    deps
-  );
+  const r = await syncNarratorRoleWith(acc({ role: 'narrator' }), deps);
   assert.equal(r, 'narrator');
   assert.equal(calls.updates.length, 0);
 });
 
-asyncTest('verified promotes and demotes', async () => {
-  let m = makeDeps([5, 3]);
-  assert.equal(
-    await syncNarratorRoleWith(acc(), 'verified', m.deps),
-    'narrator'
-  );
-  assert.deepEqual(m.calls.updates, [['a1', 'viewer', 'narrator']]);
-  m = makeDeps([5]);
-  assert.equal(
-    await syncNarratorRoleWith(acc({ role: 'narrator' }), 'verified', m.deps),
-    'viewer'
-  );
-});
-
 asyncTest('does not touch admin/editor/password/no forum id', async () => {
-  for (const mode of ['verified', 'unverified'] as const) {
-    for (const over of [
-      { role: 'admin' },
-      { role: 'editor' },
-      { password: 'hash' },
-      { forumUserId: null },
-    ]) {
-      const { deps, calls } = makeDeps([3]);
-      const a = acc(over);
-      assert.equal(await syncNarratorRoleWith(a, mode, deps), a.role);
-      assert.equal(calls.reads.length + calls.updates.length, 0);
-    }
+  for (const over of [
+    { role: 'admin' },
+    { role: 'editor' },
+    { password: 'hash' },
+    { forumUserId: null },
+  ]) {
+    const { deps, calls } = makeDeps([3]);
+    const a = acc(over);
+    assert.equal(await syncNarratorRoleWith(a, deps), a.role);
+    assert.equal(calls.reads.length + calls.updates.length, 0);
   }
 });
 
 asyncTest('role filter: 0 modified keeps the current role', async () => {
   const { deps, calls } = makeDeps([5, 3], 0);
-  assert.equal(await syncNarratorRoleWith(acc(), 'verified', deps), 'viewer');
+  assert.equal(await syncNarratorRoleWith(acc(), deps), 'viewer');
   assert.deepEqual(calls.updates, [['a1', 'viewer', 'narrator']]);
 });
 
 asyncTest('failed read (null) keeps role', async () => {
   const { deps, calls } = makeDeps(null);
   assert.equal(
-    await syncNarratorRoleWith(acc({ role: 'narrator' }), 'verified', deps),
+    await syncNarratorRoleWith(acc({ role: 'narrator' }), deps),
     'narrator'
   );
   assert.equal(calls.updates.length, 0);

@@ -7,14 +7,16 @@ import {
   readForumProfile,
 } from '@/services/forumAuth.service';
 
-// Passive registration: the forum-side script calls this on every page load
-// for a logged-in user it hasn't seen before (tracked via localStorage), so
+// Passive registration: the forum-side script calls this when a logged-in
+// member is new to the browser, their name, avatar or groups change, and once a
+// day (tracked via localStorage), so
 // members get a viewer account here just from using the forum — no SSO
 // ticket, no session cookie, nothing set on this domain. The request is
 // unauthenticated, so only its id is used: name and avatar come from the public
-// profile page, and accounts with a password or a staff role are refused.
+// profile page, and accounts with a password or a staff role are refused. The
+// narrator role is synced from the groups the server itself reads on the forum.
 const WINDOW_MS = 10 * 60_000;
-// The script calls this once per member per browser, so these are generous.
+// The script calls this about once a day per member, so these are generous.
 const perIp = createFixedWindowLimiter(20, WINDOW_MS);
 // Every accepted call reads a forum page; this holds even if the IP is spoofed.
 const overall = createFixedWindowLimiter(300, WINDOW_MS);

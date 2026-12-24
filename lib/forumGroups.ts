@@ -58,13 +58,13 @@ export interface SyncDeps {
 }
 
 /**
- * `verified`: the forum id was proven by nonce, so both directions are allowed.
- * `unverified`: the id came from a forgeable payload; it may only DEMOTE a
- * narrator, and only reading the id already stored on the account.
+ * Toggles viewer <-> narrator from the groups the server reads on the forum for
+ * the account's stored forum id. Nothing from the client takes part in the
+ * decision, so an unproven caller can at most refresh a role to what the forum
+ * already says.
  */
 export async function syncNarratorRoleWith(
   account: SyncAccount,
-  mode: 'verified' | 'unverified',
   deps: SyncDeps
 ): Promise<string> {
   if (
@@ -74,13 +74,9 @@ export async function syncNarratorRoleWith(
   ) {
     return account.role;
   }
-  if (mode === 'unverified' && account.role !== 'narrator') {
-    return account.role;
-  }
   const groups = await deps.readGroups(account.forumUserId);
   const next = syncedRole(account.role, false, groups);
   if (next === account.role) return account.role;
-  if (mode === 'unverified' && next === 'narrator') return account.role;
   const modified = await deps.updateRole(account._id, account.role, next);
   // Someone else changed the role meanwhile (admin promotion, other request).
   return modified > 0 ? next : account.role;

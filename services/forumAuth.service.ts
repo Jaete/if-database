@@ -351,12 +351,9 @@ export async function readForumGroups(
   }
 }
 
-/** See syncNarratorRoleWith for the verified/unverified rules. */
-function syncNarratorRole(
-  account: SyncAccount,
-  mode: 'verified' | 'unverified'
-): Promise<string> {
-  return syncNarratorRoleWith(account, mode, {
+/** See syncNarratorRoleWith. */
+function syncNarratorRole(account: SyncAccount): Promise<string> {
+  return syncNarratorRoleWith(account, {
     readGroups: readForumGroups,
     updateRole: async (id, expectedRole, next) => {
       const res = await User.updateOne(
@@ -413,7 +410,7 @@ export async function resolveForumUser(
         success: true,
         user: {
           username: linked.username,
-          role: await syncNarratorRole(linked, 'unverified'),
+          role: await syncNarratorRole(linked),
         },
       };
     }
@@ -438,7 +435,7 @@ export async function resolveForumUser(
         success: true,
         user: {
           username: byName.username,
-          role: byName.role,
+          role: await syncNarratorRole(byName),
         },
       };
     }
@@ -455,7 +452,7 @@ export async function resolveForumUser(
       success: true,
       user: {
         username: created.username,
-        role: created.role,
+        role: await syncNarratorRole(created),
       },
     };
   } catch (error) {
@@ -509,7 +506,7 @@ export async function resolveVerifiedForumUser(
         success: true,
         user: {
           username: linked.username,
-          role: await syncNarratorRole(linked, 'verified'),
+          role: await syncNarratorRole(linked),
         },
       };
     }
@@ -533,7 +530,7 @@ export async function resolveVerifiedForumUser(
         success: true,
         user: {
           username: byName.username,
-          role: await syncNarratorRole(byName, 'verified'),
+          role: await syncNarratorRole(byName),
         },
       };
     }
@@ -549,7 +546,7 @@ export async function resolveVerifiedForumUser(
       success: true,
       user: {
         username: created.username,
-        role: await syncNarratorRole(created, 'verified'),
+        role: await syncNarratorRole(created),
       },
     };
   } catch (error) {
@@ -570,6 +567,6 @@ export async function resolveProvenForumUser(
   if (!linked) return null;
   return {
     username: linked.username,
-    role: await syncNarratorRole(linked, 'verified'),
+    role: await syncNarratorRole(linked),
   };
 }
