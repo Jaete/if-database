@@ -125,6 +125,26 @@ export async function getPlayerBySlug(slug: string) {
   return service.getBySlug(slug);
 }
 
+// Id and name of each account's sheets, for the "Ver ficha" button on forum
+// posts. Sheets still being filled in are private to their owner and left out.
+export async function getSheetsByForumUsers(forumUserIds: number[]) {
+  const sheets = await PlayerModel.find({
+    ownerForumUserId: { $in: forumUserIds },
+    status: { $nin: ['blank', 'draft'] },
+  })
+    .select('name ownerForumUserId')
+    .lean<{ _id: unknown; name?: string; ownerForumUserId: number }[]>();
+
+  const byOwner: Record<number, { id: string; name: string }[]> = {};
+  for (const sheet of sheets) {
+    (byOwner[sheet.ownerForumUserId] ??= []).push({
+      id: String(sheet._id),
+      name: sheet.name ?? '',
+    });
+  }
+  return byOwner;
+}
+
 // Public projection (whitelist): this feeds the unauthenticated embed.
 // 24 hex chars only: `isValidObjectId` also accepts any 12-character string.
 export async function getPlayerById(id: string) {
