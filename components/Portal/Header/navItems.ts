@@ -12,6 +12,7 @@ import {
   MailOpenIcon,
   PawIcon,
   PowerOffIcon,
+  SearchIcon,
   SlidersIcon,
   UserNurseIcon,
   UserPlusIcon,
@@ -36,9 +37,17 @@ export interface IHeaderItem {
 export const BLANK_AVATAR = 'https://2img.net/i/fa/invision/pp-blank-thumb.png';
 
 // Same links as the forum's top bar (GENERATED_NAV_BAR + the custom menu).
+const SEARCH_ITEM: IHeaderItem = {
+  id: 'procurar',
+  label: 'Procurar',
+  href: '/search',
+  icon: SearchIcon,
+};
+
 export const ACCOUNT_ITEMS: Record<'in' | 'out', IHeaderItem[]> = {
   in: [
     { id: 'inicio', label: 'Início', href: '/', icon: HomeIcon },
+    SEARCH_ITEM,
     {
       id: 'editar',
       label: 'Editar',
@@ -68,6 +77,7 @@ export const ACCOUNT_ITEMS: Record<'in' | 'out', IHeaderItem[]> = {
   ],
   out: [
     { id: 'inicio', label: 'Início', href: '/', icon: HomeIcon },
+    SEARCH_ITEM,
     {
       id: 'registrar',
       label: 'Registrar-se',
