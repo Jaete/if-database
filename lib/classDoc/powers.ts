@@ -3,17 +3,37 @@ import { clean, fold } from '../raceDoc/text';
 import { POWER_HEADER, tableOf } from './lines';
 
 export interface IPowerText {
-  ref: string;
-  number: number;
+  /** Editorial number; newer documents leave some powers without one. */
+  ref?: string;
   name: string;
+  /** Level written in the header ("Name — nível 1"). */
+  level?: number;
   tags: string[];
   /** The document only brought the mechanical summary. */
   summaryOnly: boolean;
+  /** "Resumo:", when a fuller text follows it. */
+  summary?: string;
+  /** The fuller text came under a "Descrição completa:" label. */
+  labelled: boolean;
   description: string;
   tables: IKitTable[];
 }
 
-/** Reads one "**P95 — Name.** [tag] text..." block, literally. */
+const FULL = /^Descrição completa: */;
+
+const upper = (text: string) =>
+  text.replace(/^./, (c) => c.toLocaleUpperCase('pt-BR'));
+
+/** Wrapped lines become one; list items (and what follows one) keep theirs. */
+function paragraph(lines: string[]) {
+  return lines.reduce((out, line, i) => {
+    if (!i) return clean(line);
+    const own = line.startsWith('- ') || lines[i - 1].startsWith('- ');
+    return `${out}${own ? '\n' : ' '}${clean(line)}`;
+  }, '');
+}
+
+/** Reads one power block ("**P95 — Name.** [tag] text..."), literally. */
 export function readPower(raw: string[]): IPowerText {
   const header = raw[0].match(POWER_HEADER)!;
   let rest = [raw[0].slice(header[0].length), ...raw.slice(1)];
@@ -35,7 +55,7 @@ export function readPower(raw: string[]): IPowerText {
   let para: string[] = [];
   let table: string[] = [];
   const flush = () => {
-    if (para.length) parts.push(clean(para.join(' ')));
+    if (para.length) parts.push(paragraph(para));
     if (table.length) {
       parts.push(`[[tabela:${tables.length}]]`);
       tables.push(tableOf(table));
@@ -50,24 +70,38 @@ export function readPower(raw: string[]): IPowerText {
       if (para.length) flush();
       table.push(line);
     } else {
-      if (table.length) flush();
+      if (table.length || FULL.test(line.trim())) flush();
       para.push(line.trim());
     }
   }
   flush();
 
+  let summary: string | undefined;
   let summaryOnly = false;
+  let labelled = false;
   if (parts[0]?.startsWith('Resumo: ')) {
-    summaryOnly = true;
-    parts[0] = parts[0].slice('Resumo: '.length);
+    const first = parts.shift()!.slice('Resumo: '.length);
+    if (parts.length) {
+      summary = upper(first);
+      labelled = FULL.test(parts[0]);
+      if (labelled) parts[0] = upper(parts[0].replace(FULL, ''));
+    } else {
+      summaryOnly = true;
+      parts.push(first);
+    }
   }
 
+  const title = clean(header[2] ?? header[3]).replace(/\.$/, '');
+  const level = title.match(/ — nível (\d+)$/i);
+
   return {
-    ref: `P${header[1]}`,
-    number: Number(header[1]),
-    name: clean(header[2]).replace(/\.$/, ''),
+    ...(header[1] ? { ref: `P${header[1]}` } : {}),
+    name: level ? title.slice(0, level.index) : title,
+    ...(level ? { level: Number(level[1]) } : {}),
     tags,
+    ...(summary ? { summary } : {}),
     summaryOnly,
+    labelled,
     description: parts.join('\n\n'),
     tables,
   };

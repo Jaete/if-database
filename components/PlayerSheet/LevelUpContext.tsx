@@ -3,7 +3,13 @@
 import { createContext, useContext } from 'react';
 import type { ReactNode } from 'react';
 import type { IEventView } from '@/services/levelUp.service';
-import type { ILevelPlan, ISealChoices } from '@/lib/levelUp';
+import type {
+  IKitLevelPlan,
+  IKitSealChoices,
+  ILevelPlan,
+  ISealChoices,
+} from '@/lib/levelUp';
+import type { TRetrainPick } from '@/lib/classRules/retrain';
 import type { IPublicPlayer } from '@/db/players/publicFields';
 import type { IPickAnswers } from '@/services/pendingPicks.service';
 
@@ -15,7 +21,34 @@ import type { IPickAnswers } from '@/services/pendingPicks.service';
  * servidor chega ao pacote do navegador.
  */
 
-export type LevelView = 'sheet' | 'grant' | 'rite' | 'level' | 'sealed';
+export type LevelView =
+  | 'sheet'
+  | 'grant'
+  | 'rite'
+  | 'level'
+  | 'sealed'
+  /** Class 2.0: the archetype taken after its level. */
+  | 'archetype'
+  /** Class 2.0: one choice over the sheet (`pickRequest`). */
+  | 'pick';
+
+export type TPickRequest =
+  /** `slot` is the index of the technique slot on the sheet. */
+  | { kind: 'technique'; slot: number }
+  | { kind: 'archetype' }
+  | { kind: 'choice'; setId: string };
+
+export interface ILateArchetype {
+  archetypeId: string;
+  retrain?: TRetrainPick[];
+  choices: { setId: string; optionId: string }[];
+  updatedAt?: string | Date;
+}
+
+export interface IKitAnswers {
+  techniques?: TRetrainPick[];
+  choices?: { setId: string; optionId: string }[];
+}
 
 export interface IGrantPayload {
   amount: number;
@@ -58,6 +91,18 @@ export interface ILevelUp {
   };
   view: LevelView;
   plan: ILevelPlan | null;
+  /** The plan of a class 2.0; `plan` is null then. */
+  kitPlan: IKitLevelPlan | null;
+  /** Reads the class 2.0 plan again, as seen with `archetype`. */
+  refreshKitPlan: (archetype?: string | null) => Promise<void>;
+  /** The sheet changed while the choices were being made (409). */
+  conflict: boolean;
+  /** The plan cannot be read again: the level is gone from under it. */
+  planLost: boolean;
+  pickRequest: TPickRequest | null;
+  openPick: (request: TPickRequest) => void;
+  openArchetype: () => void;
+  chooseArchetype: (body: ILateArchetype) => Promise<boolean>;
   sealedInfo: ISealedInfo | null;
   busy: boolean;
   error: string;
@@ -70,8 +115,11 @@ export interface ILevelUp {
   startEdit: (level: number) => Promise<void>;
   close: () => void;
   grant: (payload: IGrantPayload) => Promise<boolean>;
-  roll: () => Promise<IHpRollResult | null>;
-  seal: (choices: ISealChoices, reason?: string) => Promise<boolean>;
+  roll: (pool?: 'hp' | 'energy') => Promise<IHpRollResult | null>;
+  seal: (
+    choices: ISealChoices | IKitSealChoices,
+    reason?: string
+  ) => Promise<boolean>;
   reopen: (level: number, reason: string) => Promise<boolean>;
   markSeen: (section: string) => void;
   /**
@@ -79,8 +127,11 @@ export interface ILevelUp {
    * mensagem de erro do servidor, ou `null` se deu certo. Não mexe em `busy` nem
    * em `error`: esses são da subida de nível.
    */
-  answerPicks: (answers: IPickAnswers) => Promise<string | null>;
+  answerPicks: (answers: IPickAnswers | IKitAnswers) => Promise<string | null>;
   clearError: () => void;
+  /** Success of a write that went straight to the sheet. */
+  notice: string;
+  showNotice: (text: string) => void;
   player: IPublicPlayer;
 }
 
@@ -95,6 +146,14 @@ const LevelUpContext = createContext<ILevelUp>({
   progress: { level: 1, earned: 1, pending: 0, pool: 0, into: 0, needed: null },
   view: 'sheet',
   plan: null,
+  kitPlan: null,
+  refreshKitPlan: noop,
+  conflict: false,
+  planLost: false,
+  pickRequest: null,
+  openPick: () => {},
+  openArchetype: () => {},
+  chooseArchetype: async () => false,
   sealedInfo: null,
   busy: false,
   error: '',
@@ -112,6 +171,8 @@ const LevelUpContext = createContext<ILevelUp>({
   markSeen: () => {},
   answerPicks: async () => 'Indisponível.',
   clearError: () => {},
+  notice: '',
+  showNotice: () => {},
   player: {} as IPublicPlayer,
 });
 

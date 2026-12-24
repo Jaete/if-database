@@ -3,6 +3,8 @@
 import PlayerModel from '../db/players/players';
 import IPlayer from '../db/players/player';
 import type ICharacterClass from '../db/classes/class.d';
+import { stripKitLocks } from '../db/players/redact';
+import { buildKitSheet } from '../lib/classRules/sheetView';
 import {
   PLAYER_PUBLIC_FIELDS,
   type IPublicPlayer,
@@ -27,6 +29,7 @@ import {
   getFeaturePickAbilities,
   getChosenClassAbilities,
   getGrantedClassAbilities,
+  getKitClassAbilities,
   mergeClassAbilities,
   stripClassAbilities,
 } from './classFeatures.service';
@@ -48,6 +51,7 @@ import {
   resolveTalents,
   type IStoredSheetLinks,
 } from './playerSheetLinks.service';
+import { applyKitConPools } from './kitConPools';
 
 const service = createEntityService<IPlayer>(PlayerModel);
 
@@ -66,6 +70,7 @@ const PROGRESSION_FIELDS = [
   'catalogPicks',
   'grantPicks',
   'featurePicks',
+  'classPicks',
   'novelties',
   // A criação (estado, rolagens e revisão) só muda por services/creation.service.ts.
   'status',
@@ -84,7 +89,7 @@ function stripProgression<T extends object>(data: T): T {
 
 // O que a escrita de raça e talentos precisa do documento antes da alteração.
 const LINK_FIELDS =
-  '_id slug class race raceId raceChoice classId level talents archetype featureChoices catalogPicks grantPicks featurePicks playerSpellcasting';
+  '_id slug class race raceId raceChoice classId level talents archetype featureChoices catalogPicks grantPicks featurePicks classPicks playerSpellcasting';
 
 export async function createPlayer(incoming: IPlayer, actor?: IAuditActor) {
   // Ficha de jogador nasce pelo app já pronta; o estado de criação só nasce em
@@ -180,7 +185,7 @@ async function loadClass(classId: unknown) {
     await import('../db/classes/classes');
   return CharacterClassModel.findById(id)
     .select(
-      'slug name talents levels features archetypes talentLevels spellcastingAbility'
+      'slug name talents levels features archetypes talentLevels spellcastingAbility edition kit'
     )
     .lean<
       Pick<
@@ -193,6 +198,8 @@ async function loadClass(classId: unknown) {
         | 'archetypes'
         | 'talentLevels'
         | 'spellcastingAbility'
+        | 'edition'
+        | 'kit'
       >
     >();
 }
@@ -238,6 +245,9 @@ async function resolveLinks<T extends IPublicPlayer | null>(
   // A classe é lida uma vez por leitura e passada a cada resolvedor: eram
   // quatro buscas do mesmo documento a cada visita ao embed.
   const klass = await loadClass(player.classId);
+  // Class 2.0: everything comes from the `kit`; the legacy tables of the
+  // document, if any, are ignored.
+  const isKit = klass?.edition === 2;
 
   const granted = await getGrantedClassAbilities(
     player.classId,
@@ -257,13 +267,13 @@ async function resolveLinks<T extends IPublicPlayer | null>(
   // As escolhidas entre opções (subida de nível) entram junto das garantidas.
   const chosen = getChosenClassAbilities(
     (player as { featureChoices?: unknown }).featureChoices,
-    klass
+    isKit ? null : klass
   );
   // As escolhas das listas da classe (Técnicas de Investida…): a lista só é
   // lida quando a ficha tem alguma.
   const picks = (player as { catalogPicks?: unknown }).catalogPicks;
   const catalogs =
-    Array.isArray(picks) && picks.length > 0 && player.classId
+    !isKit && Array.isArray(picks) && picks.length > 0 && player.classId
       ? await loadCatalogs(player.classId)
       : null;
   const fromClass = [
@@ -272,8 +282,9 @@ async function resolveLinks<T extends IPublicPlayer | null>(
     ...getCatalogPickAbilities(picks, catalogs),
     ...getFeaturePickAbilities(
       (player as { featurePicks?: unknown }).featurePicks,
-      klass
+      isKit ? null : klass
     ),
+    ...(isKit ? getKitClassAbilities(player, klass) : []),
     ...archetype.abilities,
   ];
 
@@ -299,7 +310,7 @@ async function resolveLinks<T extends IPublicPlayer | null>(
     casting
       ? applyClassCasting(player.playerSpellcasting, casting)
       : player.playerSpellcasting,
-    klass?.spellcastingAbility,
+    isKit ? undefined : klass?.spellcastingAbility,
     player
   );
 
@@ -307,7 +318,7 @@ async function resolveLinks<T extends IPublicPlayer | null>(
   // As regras de CA da classe saem da classe ligada: no topo, nunca em `combat`,
   // que o cliente reenvia inteiro.
   const acRules = classAcRules(
-    klass?.slug,
+    isKit ? undefined : klass?.slug,
     player.archetype?.slug,
     Number(player.level) || 1
   );
@@ -315,7 +326,7 @@ async function resolveLinks<T extends IPublicPlayer | null>(
   // Características com escolha já ganhas e sem resposta. Em criação quem
   // responde é o assistente (nível 1), então só a ficha aprovada ou antiga.
   const pendingFeaturePicks =
-    !player.status || player.status === 'approved'
+    !isKit && (!player.status || player.status === 'approved')
       ? derivePendingFeaturePicks(
           {
             level: Math.max(1, Math.floor(Number(player.level) || 1)),
@@ -326,8 +337,14 @@ async function resolveLinks<T extends IPublicPlayer | null>(
         )
       : [];
 
-  return {
+  // Read before the raw picks are dropped below.
+  const classSheet = isKit
+    ? buildKitSheet(player, klass, raceLink.lineage?.slug)
+    : undefined;
+
+  const resolved = {
     ...player,
+    ...(classSheet ? { classSheet } : {}),
     ...(pendingFeaturePicks.length > 0 ? { pendingFeaturePicks } : {}),
     ...(acRules.length > 0 ? { acRules } : {}),
     ...(itemsGone.length > 0 ? { itemsGone } : {}),
@@ -367,6 +384,14 @@ async function resolveLinks<T extends IPublicPlayer | null>(
       ? { pendingGrants: talentLink.pendingGrants }
       : {}),
   };
+  // The raw 2.0 picks only feed the abilities above: they hold ids and free
+  // text of pieces that may be unpublished or reserved.
+  delete resolved.classPicks;
+  if (resolved.levelLocks) {
+    resolved.levelLocks = stripKitLocks(resolved.levelLocks);
+  }
+  if (isKit && !archetype.archetype) delete resolved.archetype;
+  return resolved;
 }
 
 /**
@@ -447,6 +472,12 @@ async function updatePlayerWrite(
   // The app editor is a staff edit too: what it changes lifts the creation cut.
   if (isStaff) {
     normalizeStats(updateData as unknown as Record<string, unknown>, stored);
+    if (stored) {
+      await applyKitConPools(
+        stored,
+        updateData as unknown as Record<string, unknown>
+      );
+    }
   }
   // O editor do app lê a ficha crua e não vê as características da classe, mas
   // a limpeza vale pelos dois caminhos de escrita: uma entrada de classe que
@@ -488,6 +519,7 @@ async function updatePlayerWrite(
     'talents' in updateData ||
     'talentMilestones' in updateData ||
     'archetypeOrTalent' in updateData ||
+    'archetype' in updateData ||
     'classId' in updateData ||
     'playerSpellcasting' in updateData ||
     typeof updateData.race === 'string'
@@ -588,6 +620,7 @@ export async function updatePlayerById(
     'talents' in updateData ||
     'talentMilestones' in updateData ||
     'archetypeOrTalent' in updateData ||
+    'archetype' in updateData ||
     'classId' in updateData ||
     typeof updateData.race === 'string'
   ) {

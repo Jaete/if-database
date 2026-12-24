@@ -374,11 +374,15 @@ const Archetypes = ({ screen }: IProps) => {
         {a.choices.map((c) => (
           <details key={c.id} className={shared.csFold}>
             <summary>{c.name}</summary>
-            <ul className={handles.csChoices}>
-              {c.options.map((o) => (
-                <li key={o.id}>{o.name}</li>
-              ))}
-            </ul>
+            {c.options.length > 0 ? (
+              <ul className={handles.csChoices}>
+                {c.options.map((o) => (
+                  <li key={o.id}>{o.name}</li>
+                ))}
+              </ul>
+            ) : (
+              <p className={shared.csNote}>Ainda sem opções cadastradas.</p>
+            )}
           </details>
         ))}
         {exclusive.length > 0 && (

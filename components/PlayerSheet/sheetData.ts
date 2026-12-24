@@ -240,6 +240,7 @@ export type ScreenId =
   | 'status'
   | 'pericias'
   | 'habilidades'
+  | 'tecnicas'
   | 'arquetipo'
   | 'talentos'
   | 'magias'
@@ -257,7 +258,7 @@ export interface IMenuItem {
   disabledReason?: string;
 }
 
-export const countAbilities = (player: IPublicPlayer): number =>
+const abilityLists = (player: IPublicPlayer) =>
   [
     player.abilities,
     player.traits,
@@ -265,11 +266,17 @@ export const countAbilities = (player: IPublicPlayer): number =>
     player.bonusActions,
     player.reactions,
     player.legendaryActions,
-  ].reduce(
-    (sum, list) =>
-      sum + (Array.isArray(list) ? list.filter((a) => a?.name).length : 0),
-    0
-  );
+  ].flatMap((list) => (Array.isArray(list) ? list.filter((a) => a?.name) : []));
+
+export const countAbilities = (player: IPublicPlayer): number =>
+  abilityLists(player).length;
+
+/** What the class and archetype resolvers put into the lists. */
+const countClassGiven = (player: IPublicPlayer): number =>
+  abilityLists(player).filter((a) => {
+    const source = (a as { source?: string }).source;
+    return source === 'class' || source === 'archetype';
+  }).length;
 
 /**
  * O arquétipo da ficha, quando ele já é escolha de verdade.
@@ -471,7 +478,11 @@ export const buildMenu = (
   const proficient = (player.proficiencies?.skills ?? []).filter(
     (s) => s.proficient
   ).length;
-  const abilities = countAbilities(player);
+  // Class 2.0: its abilities come from `classSheet`; the lists keep the rest.
+  const kit = player.classSheet;
+  const abilities = kit
+    ? kit.abilities.length + countAbilities(player) - countClassGiven(player)
+    : countAbilities(player);
   const professions = readProfessions(player).length;
   const archetype = readArchetype(player);
   const talents = talentProgress(
@@ -505,19 +516,35 @@ export const buildMenu = (
     {
       id: 'habilidades',
       label: 'Habilidades',
-      desc: 'Características, ações e reações',
+      desc: kit ? 'Posturas e maestria' : 'Características, ações e reações',
       meta: String(abilities),
+      disabled: false,
+    },
+    kit && {
+      id: 'tecnicas' as const,
+      label: 'Técnicas',
+      desc: 'Vagas de técnica marcial',
+      meta: `${kit.slots.filter((s) => s.state !== 'empty').length} de ${kit.slots.length}`,
       disabled: false,
     },
     // Entra entre Habilidades e Magias, e só para quem já alcançou o nível de
     // escolha da classe. `filter(Boolean)` lá embaixo tira o buraco.
-    archetype && {
-      id: 'arquetipo' as const,
-      label: 'Arquétipo',
-      desc: archetype.name || 'Escolha o arquétipo da classe',
-      meta: `${archetype.chosen}/${archetype.slots}`,
-      disabled: false,
-    },
+    // A class 2.0 always has the screen: the choice may be deferred.
+    kit
+      ? {
+          id: 'arquetipo' as const,
+          label: 'Arquétipo',
+          desc: kit.archetype?.name ?? 'Sem arquétipo',
+          meta: '',
+          disabled: false,
+        }
+      : archetype && {
+          id: 'arquetipo' as const,
+          label: 'Arquétipo',
+          desc: archetype.name || 'Escolha o arquétipo da classe',
+          meta: `${archetype.chosen}/${archetype.slots}`,
+          disabled: false,
+        },
     // Como o Arquétipo: some (em vez de aparecer riscado) para quem só lê uma
     // ficha que ainda não alcançou marco nenhum e não tem talento.
     !talentsHidden && {
@@ -568,6 +595,7 @@ export const tabId = (uid: string, id: ScreenId) => `${uid}-tab-${id}`;
 
 /** Nome de quem mudou, por prefixo do caminho do rascunho, na ordem da ficha. */
 const CHANGE_LABELS: readonly [prefix: string, label: string][] = [
+  ['classPicks', 'Técnicas e escolhas'],
   ['originCity', 'Origem'],
   ['crossEvolution', 'Evolução'],
   ['sex', 'Sexo'],

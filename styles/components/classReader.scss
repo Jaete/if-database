@@ -137,6 +137,10 @@
   .clsDescText + .clsDescText {
     margin-top: $spacing-3;
   }
+
+  > h3 {
+    @include cinzel-sm($color-accent, $font-weight-bold);
+  }
 }
 
 .csReadOptions {

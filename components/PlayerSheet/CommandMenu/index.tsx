@@ -9,6 +9,7 @@ import { DASH, formatNumber, tabId } from '../sheetData';
 import type { IMenuItem } from '../sheetData';
 import { noveltyActive } from '@/lib/levelUp';
 import { useLevelUp } from '../LevelUpContext';
+import { useKitNotes } from '../KitNotesContext';
 import CommandMenuHandles from './handles';
 
 interface IProps {
@@ -52,6 +53,7 @@ const CommandMenu = ({
   const handles = useCssHandles(CommandMenuHandles);
   const { isDirtyUnder } = useEditing();
   const { access } = useLevelUp();
+  const notes = useKitNotes();
   // O losango de novidade é do dono: some ao abrir a seção ou em 7 dias.
   const hasNovelty = (section: string) =>
     access.isOwner &&
@@ -90,6 +92,14 @@ const CommandMenu = ({
           >
             <span className={handles.sheetMenuLabel}>
               {item.label}
+              {notes?.pendings.some((p) => p.to === item.id) && (
+                <i
+                  className={handles.sheetMenuPending}
+                  role="img"
+                  aria-label="escolha pendente"
+                  title="Escolha pendente"
+                />
+              )}
               {hasNovelty(item.id) && (
                 <i
                   className={handles.sheetMenuNovelty}

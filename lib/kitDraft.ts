@@ -1,0 +1,244 @@
+/**
+ * What the class 2.0 screens recompute while choices are still a draft: the
+ * server judges each technique against the stored sheet, so "already taken"
+ * depends on what the draft holds. The server judges everything again on save.
+ */
+
+import type {
+  IKitLevelPlan,
+  IKitPlanPool,
+  IKitTechniqueState,
+  TRollMode,
+} from './levelUp';
+import type { AttributeKey } from './stats';
+import type { IOptionState } from './classRules/types';
+import type { IClassViewPower } from './classView/types';
+
+export interface IDraftPick {
+  powerId: string;
+  option?: string;
+}
+
+export interface ISlotPick extends IDraftPick {
+  slotLevel: number;
+}
+
+/** Reasons of `lib/classRules` that depend on what the sheet holds. */
+const TAKEN = 'Já escolhida em outra vaga.';
+const OPTION_TAKEN = 'Já escolhida.';
+/** Said of a technique when every one of its options is locked. */
+const NO_OPTION_LEFT = [
+  'Todas as opções já foram escolhidas.',
+  'Requer uma técnica ativa iniciante já conhecida.',
+];
+
+export interface IJudged {
+  reasons: string[];
+  options?: IOptionState[];
+}
+
+/**
+ * `others`: the picks of every other slot in the draft. `freed`: stored picks
+ * the draft no longer holds.
+ */
+export function judgeTechnique(
+  state: IKitTechniqueState,
+  power: IClassViewPower,
+  others: readonly ISlotPick[],
+  freed: readonly IDraftPick[] = []
+): IJudged {
+  let reasons = state.reasons.filter((r) => r !== TAKEN);
+  if (!power.repeatable && others.some((o) => o.powerId === power.id)) {
+    reasons.push(TAKEN);
+  }
+  const options = state.options?.map((option): IOptionState => {
+    const used = others.find(
+      (o) => o.powerId === power.id && o.option === option.id
+    );
+    if (used) {
+      return {
+        ...option,
+        locked: true,
+        reason: `Já usada na vaga do nível ${used.slotLevel}.`,
+      };
+    }
+    const wasFreed =
+      option.reason === OPTION_TAKEN &&
+      freed.some((f) => f.powerId === power.id && f.option === option.id);
+    return wasFreed ? { ...option, locked: false, reason: undefined } : option;
+  });
+  // An option the draft gave back makes the technique usable again.
+  if (options?.some((o) => !o.locked)) {
+    reasons = reasons.filter((r) => !NO_OPTION_LEFT.includes(r));
+  }
+  return { reasons, ...(options ? { options } : {}) };
+}
+
+/** A pick is whole once the option its technique asks for is there. */
+export const isWholePick = (
+  pick: IDraftPick | null | undefined,
+  state: IKitTechniqueState | undefined
+): boolean =>
+  !!pick &&
+  (!(state?.options?.length || state?.freeText) || !!pick.option?.trim());
+
+// ── Draft of a level ─────────────────────────────────────
+
+export interface IKitDraft {
+  archetypeId: string | null;
+  defer: boolean;
+  /** Retraining swaps, by index in the techniques the sheet holds. */
+  swaps: Record<number, IDraftPick>;
+  /** New picks, by index in `openSlots`. */
+  picks: Record<number, IDraftPick>;
+  choices: Record<string, string[]>;
+  points: Partial<Record<AttributeKey, number>>;
+  talents: string[];
+  hp: TRollMode | null;
+  energy: TRollMode | null;
+  /** Staff edit: why a locked option was used. */
+  reason: string;
+  /** What `picks` and `swaps` are positions of. */
+  slots: string;
+  /** The sealed level an edit started from. */
+  from: string;
+}
+
+const slotsOf = ({ techniques }: IKitLevelPlan) =>
+  JSON.stringify([
+    techniques.openSlots,
+    techniques.current.map((t) => [t.slotLevel, t.powerId, t.option ?? '']),
+  ]);
+
+const fromOf = (plan: IKitLevelPlan, editing: boolean) =>
+  editing
+    ? JSON.stringify([plan.sealed?.sealedAt, plan.sealed?.editedBy?.at])
+    : '';
+
+/** The swaps a stored retraining list makes over the techniques held. */
+function swapsOf(
+  current: readonly ISlotPick[],
+  retrain: readonly ISlotPick[]
+): Record<number, IDraftPick> {
+  const left = [...retrain];
+  const take = (match: (t: ISlotPick) => boolean) => {
+    const at = left.findIndex(match);
+    return at < 0 ? undefined : left.splice(at, 1)[0];
+  };
+  // What stayed is claimed first: it is no swap.
+  const stayed = current.map((old) =>
+    take(
+      (t) =>
+        t.slotLevel === old.slotLevel &&
+        t.powerId === old.powerId &&
+        (t.option ?? '') === (old.option ?? '')
+    )
+  );
+  const swaps: Record<number, IDraftPick> = {};
+  current.forEach((old, i) => {
+    if (stayed[i]) return;
+    const next = take((t) => t.slotLevel === old.slotLevel);
+    if (next) swaps[i] = { powerId: next.powerId, option: next.option };
+  });
+  return swaps;
+}
+
+/** A sealed level being edited starts from what was sealed. */
+export function initialDraft(plan: IKitLevelPlan, editing: boolean): IKitDraft {
+  const stored = editing ? plan.sealed?.choices.kit : undefined;
+  const choices: Record<string, string[]> = {};
+  for (const { setId, optionId } of stored?.choices ?? []) {
+    choices[setId] = [...(choices[setId] ?? []), optionId];
+  }
+  const picks: Record<number, IDraftPick> = {};
+  const left = [...(stored?.techniques ?? [])];
+  plan.techniques.openSlots.forEach((slot, i) => {
+    const at = left.findIndex((t) => t.slotLevel === slot);
+    if (at < 0) return;
+    const [t] = left.splice(at, 1);
+    picks[i] = { powerId: t.powerId, option: t.option };
+  });
+  return {
+    archetypeId: stored?.archetypeId ?? null,
+    // Past its level, the archetype is only offered again.
+    defer: !stored?.archetypeId && !plan.autoFeatures.length,
+    swaps: swapsOf(plan.techniques.current, stored?.retrain ?? []),
+    picks,
+    choices,
+    points: stored?.attributes ?? {},
+    talents: stored?.talentKeys ?? [],
+    hp: stored?.hp.mode ?? (plan.hp.roll ? 'roll' : null),
+    energy: stored?.energy?.mode ?? (plan.energy?.roll ? 'roll' : null),
+    reason: '',
+    slots: slotsOf(plan),
+    from: fromOf(plan, editing),
+  };
+}
+
+/**
+ * Drops from a kept draft what the plan no longer allows: the sheet may have
+ * changed since. Only existence and position are judged; the server does the
+ * rules.
+ */
+export function reconcileDraft(
+  plan: IKitLevelPlan,
+  draft: IKitDraft,
+  editing: boolean
+): IKitDraft {
+  if (draft.from !== fromOf(plan, editing)) return initialDraft(plan, editing);
+  const moved = draft.slots !== slotsOf(plan);
+  const known = new Set(plan.techniques.powers.map((p) => p.id));
+  // What the sealed level holds stays, even after it left the class.
+  const sealed = editing ? plan.sealed?.choices.kit : undefined;
+  const held = [...(sealed?.techniques ?? []), ...(sealed?.retrain ?? [])];
+  const stays = (p: IDraftPick) =>
+    known.has(p.powerId) ||
+    held.some(
+      (h) => h.powerId === p.powerId && (h.option ?? '') === (p.option ?? '')
+    );
+  const existing = (list: Record<number, IDraftPick>) =>
+    moved
+      ? {}
+      : Object.fromEntries(Object.entries(list).filter(([, p]) => stays(p)));
+  const chosen = plan.archetype?.options.find(
+    (a) => a.id === draft.archetypeId && (editing || a.eligible)
+  );
+  const archetypeId = chosen?.id ?? null;
+  const sets = [...plan.choices, ...(chosen?.choices ?? [])];
+  const choices = Object.fromEntries(
+    Object.entries(draft.choices).map(([setId, values]) => {
+      const set = sets.find((c) => c.setId === setId);
+      if (!set || set.freeText) return [setId, values];
+      const open = set.options.filter(
+        (o) => !set.chosen.includes(o.id) && (editing || !o.locked)
+      );
+      return [
+        setId,
+        values
+          .filter((v) => open.some((o) => o.id === v))
+          .slice(0, set.missing),
+      ];
+    })
+  );
+  const talents = plan.universal?.talentOptions ?? [];
+  const mode = (value: TRollMode | null, pool: IKitPlanPool | null) => {
+    if (value === 'roll' && !pool?.roll) return null;
+    // A die already rolled binds the level, except for the staff.
+    const binds = !editing && !!pool?.roll && pool.roll.die === pool.die;
+    return value === 'fixed' && binds ? null : value;
+  };
+  return {
+    ...draft,
+    archetypeId,
+    swaps: archetypeId && plan.archetype?.retrain ? existing(draft.swaps) : {},
+    picks: existing(draft.picks),
+    choices,
+    points: plan.universal?.attributePoints ? draft.points : {},
+    talents: draft.talents.filter((key) =>
+      talents.some((t) => t.key === key && (editing || t.ok))
+    ),
+    hp: mode(draft.hp, plan.hp),
+    energy: mode(draft.energy, plan.energy),
+    slots: slotsOf(plan),
+  };
+}

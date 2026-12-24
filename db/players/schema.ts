@@ -10,6 +10,7 @@ import {
 import IPlayer from './player';
 import PlayerEvent from '../playerProgress/playerEvents';
 import HpRoll from '../playerProgress/hpRolls';
+import EnergyRoll from '../playerProgress/energyRolls';
 import CreationRoll from '../playerProgress/creationRolls';
 import {
   classIdFromUpdate,
@@ -224,6 +225,9 @@ const PlayerSchema = new Schema<IPlayer>(
     // `featureKey` do nome. Só os serviços de nível escrevem aqui; a leitura as
     // resolve em habilidades.
     featurePicks: { type: Schema.Types.Mixed },
+    // Class 2.0 choices (`IClassPicks`). Only the level and creation services
+    // write here; the read resolves them into abilities.
+    classPicks: { type: Schema.Types.Mixed },
     novelties: { type: Schema.Types.Mixed },
 
     // ── Equipamento (slots + mochila + moedas) ──
@@ -381,7 +385,7 @@ PlayerSchema.pre<PlayerQuery>(UPDATES, async function captureOnUpdate() {
 });
 
 // Cascata como no SQL: apagou a ficha, apagam-se os dados de progresso dela:
-// `playerevents` (histórico de XP e nível), `hprolls` e `creationrolls`. A auditoria da ficha (`sheetaudits`) NÃO entra: ela
+// `playerevents` (histórico de XP e nível), `hprolls`, `energyrolls` e `creationrolls`. A auditoria da ficha (`sheetaudits`) NÃO entra: ela
 // guarda o retrato da exclusão de propósito.
 //
 // O `pre` anota as fichas que a query alcança; o `post` confere quais sumiram de
@@ -410,6 +414,7 @@ async function cascadeProgressOfGone(query: PlayerQuery) {
       await Promise.all([
         PlayerEvent.deleteMany(filter),
         HpRoll.deleteMany(filter),
+        EnergyRoll.deleteMany(filter),
         CreationRoll.deleteMany(filter),
       ]);
     }

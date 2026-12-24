@@ -3,14 +3,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { IPublicPlayer } from '@/db/players/publicFields';
 import type { IEventView } from '@/services/levelUp.service';
-import type { ILevelPlan, ISealChoices } from '@/lib/levelUp';
+import type {
+  IKitLevelPlan,
+  IKitSealChoices,
+  ILevelPlan,
+  ISealChoices,
+} from '@/lib/levelUp';
 import type { IPickAnswers } from '@/services/pendingPicks.service';
 import { xpProgress } from '@/lib/xp';
 import { sheetSounds } from '@/lib/sheetSounds';
 import type {
   IGrantPayload,
   IHpRollResult,
+  IKitAnswers,
+  ILateArchetype,
   ILevelUp,
+  TPickRequest,
   ISealedInfo,
   LevelView,
 } from './LevelUpContext';
@@ -34,9 +42,17 @@ async function send<T>(url: string, body: unknown) {
     body: JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data?.error ?? 'Não foi possível concluir.');
+  if (!res.ok) {
+    throw Object.assign(
+      new Error(data?.error ?? 'Não foi possível concluir.'),
+      { status: res.status }
+    );
+  }
   return data as T;
 }
+
+const isKitPlan = (body: object): body is IKitLevelPlan =>
+  'edition' in body && (body as { edition?: number }).edition === 2;
 
 export const useLevelUpState = (args: {
   player: IPublicPlayer;
@@ -51,11 +67,18 @@ export const useLevelUpState = (args: {
   const [history, setHistory] = useState(initialHistory);
   const [view, setView] = useState<LevelView>('sheet');
   const [plan, setPlan] = useState<ILevelPlan | null>(null);
+  const [kitPlan, setKitPlan] = useState<IKitLevelPlan | null>(null);
+  const [conflict, setConflict] = useState(false);
+  const [planLost, setPlanLost] = useState(false);
+  // Only the answer to the last plan asked for counts.
+  const planSeq = useRef(0);
+  const [pickRequest, setPickRequest] = useState<TPickRequest | null>(null);
   const [sealedInfo, setSealedInfo] = useState<ISealedInfo | null>(null);
   const [grantPrefill, setGrantPrefill] =
     useState<ILevelUp['grantPrefill']>(null);
   const [editingLevel, setEditingLevel] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
 
   const [accessState, setAccessState] = useState<'wait' | 'ok' | 'failed'>(
@@ -135,9 +158,11 @@ export const useLevelUpState = (args: {
     async <T>(fn: () => Promise<T>): Promise<T | null> => {
       setBusy(true);
       setError('');
+      setConflict(false);
       try {
         return await fn();
       } catch (e) {
+        if ((e as { status?: number }).status === 409) setConflict(true);
         setError(e instanceof Error ? e.message : 'Não foi possível concluir.');
         return null;
       } finally {
@@ -148,10 +173,30 @@ export const useLevelUpState = (args: {
   );
 
   const close = useCallback(() => {
+    planSeq.current += 1;
+    setPlanLost(false);
     setView('sheet');
     setPlan(null);
+    setKitPlan(null);
+    setPickRequest(null);
     setEditingLevel(null);
     setError('');
+    setConflict(false);
+  }, []);
+
+  const openPick = useCallback((request: TPickRequest) => {
+    setNotice('');
+    setError('');
+    setConflict(false);
+    setPickRequest(request);
+    setView('pick');
+  }, []);
+
+  const openArchetype = useCallback(() => {
+    setError('');
+    setConflict(false);
+    setView('archetype');
+    sheetSounds.play('unroll');
   }, []);
 
   const openGrant = useCallback((prefill?: Partial<IGrantPayload>) => {
@@ -166,37 +211,79 @@ export const useLevelUpState = (args: {
     sheetSounds.rite();
   }, []);
 
-  const startLevel = useCallback(async () => {
-    const data = await run(async () => {
-      const res = await fetch(api(id, 'level?view=plan'));
+  const fetchPlan = useCallback(
+    async (query: string, fallback: string) => {
+      const res = await fetch(api(id, `level?${query}`));
       const body = await res.json().catch(() => ({}));
-      if (!res.ok)
-        throw new Error(body?.error ?? 'Não foi possível abrir a subida.');
-      return body as ILevelPlan;
-    });
-    if (!data) return;
-    setPlan(data);
-    setEditingLevel(null);
-    setView('level');
-    sheetSounds.play('unroll');
-  }, [id, run]);
+      if (!res.ok) {
+        // Not `status`: `run` would read it as a conflict a refresh can solve.
+        throw Object.assign(new Error(body?.error ?? fallback), {
+          planStatus: res.status,
+        });
+      }
+      return body as ILevelPlan | IKitLevelPlan;
+    },
+    [id]
+  );
 
-  const startEdit = useCallback(
-    async (level: number) => {
-      const data = await run(async () => {
-        const res = await fetch(api(id, `level?view=sealed&level=${level}`));
-        const body = await res.json().catch(() => ({}));
-        if (!res.ok)
-          throw new Error(body?.error ?? 'Não foi possível abrir o nível.');
-        return body as ILevelPlan;
-      });
-      if (!data) return;
-      setPlan(data);
-      setEditingLevel(level);
+  const openPlan = useCallback(
+    (data: ILevelPlan | IKitLevelPlan, editing: number | null) => {
+      planSeq.current += 1;
+      setPlanLost(false);
+      setKitPlan(isKitPlan(data) ? data : null);
+      setPlan(isKitPlan(data) ? null : data);
+      setEditingLevel(editing);
+      setConflict(false);
       setView('level');
       sheetSounds.play('unroll');
     },
-    [id, run]
+    []
+  );
+
+  const startLevel = useCallback(async () => {
+    const data = await run(() =>
+      fetchPlan('view=plan', 'Não foi possível abrir a subida.')
+    );
+    if (data) openPlan(data, null);
+  }, [run, fetchPlan, openPlan]);
+
+  const startEdit = useCallback(
+    async (level: number) => {
+      const data = await run(() =>
+        fetchPlan(
+          `view=sealed&level=${level}`,
+          'Não foi possível abrir o nível.'
+        )
+      );
+      if (data) openPlan(data, level);
+    },
+    [run, fetchPlan, openPlan]
+  );
+
+  const refreshKitPlan = useCallback(
+    async (archetype?: string | null) => {
+      const seq = ++planSeq.current;
+      const data = await run(async () => {
+        try {
+          return await fetchPlan(
+            `${
+              editingLevel ? `view=sealed&level=${editingLevel}` : 'view=plan'
+            }${archetype ? `&archetype=${encodeURIComponent(archetype)}` : ''}`,
+            'Não foi possível atualizar.'
+          );
+        } catch (e) {
+          if (seq !== planSeq.current) return null;
+          // The level cannot be taken or edited any more.
+          const status = (e as { planStatus?: number }).planStatus;
+          if (status === 404 || status === 409) setPlanLost(true);
+          throw e;
+        }
+      });
+      if (!data || seq !== planSeq.current) return;
+      setPlanLost(false);
+      if (isKitPlan(data)) setKitPlan(data);
+    },
+    [run, fetchPlan, editingLevel]
   );
 
   const grant = useCallback(
@@ -223,21 +310,34 @@ export const useLevelUpState = (args: {
     [id, run, absorb]
   );
 
-  const roll = useCallback(async (): Promise<IHpRollResult | null> => {
-    const data = await run(() =>
-      send<IHpRollResult>(api(id, 'level'), { action: 'roll' })
-    );
-    if (data && plan) {
+  const roll = useCallback(
+    async (pool: 'hp' | 'energy' = 'hp'): Promise<IHpRollResult | null> => {
+      const data = await run(() =>
+        send<IHpRollResult>(api(id, 'level'), {
+          action: 'roll',
+          pool,
+          // An edit rolls the die of its own level, never the next one.
+          ...(kitPlan && editingLevel ? { level: editingLevel } : {}),
+        })
+      );
+      if (!data) return null;
       // A rolagem já está gravada no banco: o plano passa a carregá-la.
-      setPlan({ ...plan, hp: { ...plan.hp, roll: { ...data } } });
-    }
-    return data;
-  }, [id, run, plan]);
+      if (plan) setPlan({ ...plan, hp: { ...plan.hp, roll: { ...data } } });
+      setKitPlan((current) => {
+        const target = current?.[pool];
+        return current && target
+          ? { ...current, [pool]: { ...target, roll: { ...data } } }
+          : current;
+      });
+      return data;
+    },
+    [id, run, plan, kitPlan, editingLevel]
+  );
 
   const seal = useCallback(
-    async (choices: ISealChoices, reason?: string) => {
-      if (!plan) return false;
-      const level = plan.level;
+    async (choices: ISealChoices | IKitSealChoices, reason?: string) => {
+      const level = (kitPlan ?? plan)?.level;
+      if (!level) return false;
       const data = await run(() =>
         send<{
           summary: string;
@@ -273,7 +373,23 @@ export const useLevelUpState = (args: {
       setView('sealed');
       return true;
     },
-    [id, plan, editingLevel, run, absorb, close]
+    [id, plan, kitPlan, editingLevel, run, absorb, close]
+  );
+
+  const chooseArchetype = useCallback(
+    async (body: ILateArchetype) => {
+      const data = await run(() =>
+        send<{ player: IPublicPlayer; history: IEventView[] }>(
+          api(id, 'level'),
+          { action: 'archetype', ...body }
+        )
+      );
+      if (!data) return false;
+      absorb(data);
+      sheetSounds.play('seal');
+      return true;
+    },
+    [id, run, absorb]
   );
 
   const reopen = useCallback(
@@ -312,7 +428,7 @@ export const useLevelUpState = (args: {
   );
 
   const answerPicks = useCallback(
-    async (answers: IPickAnswers): Promise<string | null> => {
+    async (answers: IPickAnswers | IKitAnswers): Promise<string | null> => {
       try {
         const data = await send<{ player: IPublicPlayer }>(
           api(id, 'picks'),
@@ -337,6 +453,14 @@ export const useLevelUpState = (args: {
     progress,
     view,
     plan,
+    kitPlan,
+    refreshKitPlan,
+    conflict,
+    planLost,
+    pickRequest,
+    openPick,
+    openArchetype,
+    chooseArchetype,
     sealedInfo,
     busy,
     error,
@@ -353,7 +477,12 @@ export const useLevelUpState = (args: {
     reopen,
     markSeen,
     answerPicks,
-    clearError: () => setError(''),
+    clearError: () => {
+      setError('');
+      setConflict(false);
+    },
+    notice,
+    showNotice: setNotice,
     player,
   };
 };

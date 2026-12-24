@@ -4,7 +4,12 @@ import { isSameOrigin } from '@/lib/embedRequest';
 import { OWN_SHEET_MESSAGE } from '@/lib/sheetAccess';
 import { resolveActor } from '@/services/embedActor.service';
 import { getPlayerById } from '@/services/player.service';
-import { auditActor } from '@/services/levelUp.service';
+import { LevelUpError, auditActor } from '@/services/levelUp.service';
+import {
+  answerKitPicks,
+  getKitPending,
+  getKitStaffOptions,
+} from '@/services/levelUpKit.service';
 import {
   PendingPickError,
   answerOwnerPicks,
@@ -28,7 +33,7 @@ import {
 export const dynamic = 'force-dynamic';
 
 const fail = (error: unknown) => {
-  if (error instanceof PendingPickError) {
+  if (error instanceof PendingPickError || error instanceof LevelUpError) {
     return NextResponse.json(
       { error: error.message },
       { status: error.status }
@@ -38,10 +43,11 @@ const fail = (error: unknown) => {
   return NextResponse.json({ error: 'Erro interno' }, { status: 500 });
 };
 
-// GET → { grants, features }: as opções de cada escolha pendente, com a trava
-// de pré-requisito e o motivo. Para o dono e para a staff da ficha.
+// GET → { grants, features, kit }: as opções de cada escolha pendente, com a
+// trava de pré-requisito e o motivo. Para o dono e para a staff da ficha.
+// `kit` (class 2.0, `null` otherwise) takes `?archetype=<id>` to preview.
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -51,13 +57,25 @@ export async function GET(
     if (!actor || (!actor.isOwner && !actor.isStaff)) {
       return NextResponse.json({ error: 'Não autorizado' }, { status: 403 });
     }
-    return NextResponse.json(await getPendingPicks(id));
+    const archetype = request.nextUrl.searchParams.get('archetype');
+    // `?view=staff`: the whole catalog of a class 2.0, for the staff edit.
+    if (request.nextUrl.searchParams.get('view') === 'staff') {
+      return NextResponse.json({
+        staff: await getKitStaffOptions(id, actor, archetype),
+      });
+    }
+    const picks = await getPendingPicks(id);
+    return NextResponse.json({
+      ...picks,
+      kit: await getKitPending(id, actor, archetype),
+    });
   } catch (error) {
     return fail(error);
   }
 }
 
 // POST { grants: [{ grant, names }], features: [{ feature, value }] } → { player }
+// Class 2.0: POST { techniques: [...], choices: [...] } → { player }
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -85,7 +103,11 @@ export async function POST(
       );
     }
     const body = await request.json().catch(() => ({}));
-    await answerOwnerPicks(id, parseAnswers(body), auditActor(actor));
+    if (body?.techniques || body?.choices) {
+      await answerKitPicks(id, body, actor);
+    } else {
+      await answerOwnerPicks(id, parseAnswers(body), auditActor(actor));
+    }
     return NextResponse.json({ player: await getPlayerById(id) });
   } catch (error) {
     return fail(error);

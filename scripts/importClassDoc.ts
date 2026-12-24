@@ -9,7 +9,12 @@ import ImageModel from '../db/images/images';
 import RaceModel from '../db/races/races';
 import type { IClassDraftData } from '../db/classDrafts/classDraft.d';
 import type { IClassKit, IKitImage } from '../db/classDrafts/classKit.d';
-import { buildClassDoc, diffPaths, type IClassOverlay } from '../lib/classDoc';
+import {
+  buildClassDoc,
+  diffPaths,
+  removedIds,
+  type IClassOverlay,
+} from '../lib/classDoc';
 import { createImage } from '../services/image.service';
 
 /**
@@ -19,6 +24,7 @@ import { createImage } from '../services/image.service';
  *   npx tsx ./scripts/importClassDoc.ts guerreiro            # dry (default)
  *   npx tsx ./scripts/importClassDoc.ts guerreiro --apply
  *   ... --verbose   lists every pending item and ignored line
+ *   ... --allow-removed-ids   lets --apply drop ids the current draft has
  */
 
 const DOCS_DIR =
@@ -103,19 +109,32 @@ async function checkRaces(kit: IClassKit) {
   );
 }
 
+/** Lists of pieces by identity, so that an insertion is not a change. */
+function byIdentity(kit: IClassKit): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(kit).map(([key, value]) => {
+      const pieces = value as { ref?: string; id?: string; level?: number }[];
+      const keyed =
+        Array.isArray(value) &&
+        pieces.every((p) => p?.id ?? p?.ref ?? p?.level);
+      return [
+        key,
+        keyed
+          ? Object.fromEntries(pieces.map((p) => [p.ref ?? p.id ?? p.level, p]))
+          : value,
+      ];
+    })
+  );
+}
+
 /** Pieces of the kit that changed, by their stable identity. */
 function changedPieces(before: IClassKit | undefined, after: IClassKit) {
   if (!before) return ['(novo)'];
   return [
     ...new Set(
-      diffPaths(before, after).map((p) => {
-        const [key, index] = p.split('.');
-        const list = after[key as keyof IClassKit];
-        const item = Array.isArray(list) ? list[Number(index)] : undefined;
-        if (!item || typeof item !== 'object') return key;
-        const piece = item as { ref?: string; id?: string; level?: number };
-        return `${key}:${piece.ref ?? piece.id ?? piece.level ?? index}`;
-      })
+      diffPaths(byIdentity(before), byIdentity(after)).map((p) =>
+        p.split('.').slice(0, 2).join(':')
+      )
     ),
   ];
 }
@@ -124,9 +143,12 @@ async function main() {
   const args = process.argv.slice(2);
   const apply = args.includes('--apply');
   const verbose = args.includes('--verbose');
+  const allowRemoved = args.includes('--allow-removed-ids');
   const slug = args.find((a) => !a.startsWith('--'));
   if (!slug || !/^[a-z0-9-]+$/.test(slug)) {
-    throw new Error('Uso: importClassDoc.ts <classe> [--apply] [--verbose]');
+    throw new Error(
+      'Uso: importClassDoc.ts <classe> [--apply] [--verbose] [--allow-removed-ids]'
+    );
   }
 
   const overlayText = fs.readFileSync(
@@ -143,10 +165,9 @@ async function main() {
   const existing = await ClassDraftModel.findOne({
     slug,
   }).lean<IClassDraftData>();
-  const previousIds = Object.fromEntries(
-    (existing?.kit.powers ?? []).map((p) => [p.ref!, p.id])
-  );
-  const result = buildClassDoc(source, overlay, { previousIds });
+  const result = buildClassDoc(source, overlay, {
+    previous: existing?.kit.powers,
+  });
   const { kit, issues, counts, pendings, review, ignored } = result;
 
   console.log('Contagens:');
@@ -186,6 +207,19 @@ async function main() {
     console.log(`\nRaças inexistentes no banco: ${unknown.join(', ')}`);
     process.exitCode = 1;
     return;
+  }
+
+  const removed = removedIds(existing?.kit, kit);
+  if (removed.length) {
+    console.log(`\nIds do rascunho atual que sumiriam: ${removed.length}`);
+    for (const id of removed) console.log(`  ${id}`);
+    if (apply && !allowRemoved) {
+      console.log(
+        'Nada gravado. Se a remoção ou renomeação é intencional, repita com --allow-removed-ids.'
+      );
+      process.exitCode = 1;
+      return;
+    }
   }
 
   await reuseImages(kit, existing?.kit);

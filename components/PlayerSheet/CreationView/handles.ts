@@ -83,6 +83,14 @@ const CreationViewHandles = [
   'crOver',
   'crEvoLine',
   'crSummaryEvo',
+  'crStats',
+  'crKitBlock',
+  'crMore',
+  'crMini',
+  'crProfs',
+  'crEquip',
+  'crEquipItem',
+  'crEquipHead',
 ] as const;
 
 export default CreationViewHandles;

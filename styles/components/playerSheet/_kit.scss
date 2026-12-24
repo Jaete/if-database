@@ -1,0 +1,482 @@
+// Class 2.0 screens: stances, technique slots, archetype, pendings and staff
+// notes (components/PlayerSheet/Kit*).
+
+@use '../../../styles/globals' as *;
+@use 'vars' as *;
+
+$kit-reader-width: 18.75rem;
+$kit-reader-width-vast: 23.75rem;
+$kit-level-size: 2rem;
+$kit-image-width: 12.5rem;
+// The 936px sheet leaves ~46rem to the panel: list and reading fit side by side.
+$kit-split-min: 40rem;
+
+// ── Pendings (above rail and panel) ─────────────────────────
+.playerSheetBody:has(> .kitPending) {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.kitPending {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-2;
+  padding: $spacing-2 $spacing-5;
+  border-bottom: 1px solid with-alpha($color-accent-line, 0.6);
+  background: $accent-overlay;
+
+  > span {
+    color: $color-accent;
+  }
+
+  p {
+    flex: 1 1 14rem;
+    @include main-sm($color-text, $font-weight-regular, 1.45);
+  }
+}
+
+.kitPendingCount {
+  font-weight: $font-weight-bold;
+}
+
+.sheetMenuPending {
+  display: inline-block;
+  flex: none;
+  width: $spacing-2;
+  height: $spacing-2;
+  margin-left: $spacing-1;
+  border: 1px solid $color-accent;
+  transform: rotate(45deg);
+}
+
+.sheetMenuLabel:has(.sheetMenuPending) {
+  white-space: nowrap;
+}
+
+.kitStaffNote {
+  display: flex;
+  flex: none;
+  gap: $spacing-2;
+  padding: $spacing-3;
+  border: 1px solid $warning-border;
+  border-radius: $radius-lg;
+  background: $warning-bg;
+
+  svg {
+    flex: none;
+    width: $spacing-4;
+    height: $spacing-4;
+    margin-top: $spacing-1;
+    color: $color-warning;
+  }
+
+  p {
+    min-width: 0;
+    @include main-sm($color-text, $font-weight-regular);
+  }
+}
+
+// ── Stances ─────────────────────────────────────────────────
+.kitHeading {
+  @include cinzel-md($color-text, $font-weight-semibold, 1.3);
+
+  small {
+    margin-left: $spacing-2;
+    @include main-sm($color-text-muted, $font-weight-regular);
+  }
+}
+
+.kitStances {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: $spacing-2 0 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-lg;
+}
+
+.kitStance {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-1;
+  min-width: 0;
+  padding: $spacing-3 $spacing-4;
+
+  & + & {
+    border-left: 1px solid $color-border;
+  }
+}
+
+.kitStanceName {
+  @include main-sm($color-text-muted, $font-weight-regular);
+}
+
+.kitStanceValue {
+  @include mono-lg($color-accent, $font-weight-bold, 1.3);
+}
+
+.kitStanceNote {
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+}
+
+// ── List and reading ────────────────────────────────────────
+.kitRead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: $spacing-4;
+  align-items: start;
+}
+
+.kitReadList {
+  min-width: 0;
+}
+
+.kitRows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kitRow {
+  display: flex;
+  align-items: center;
+  gap: $spacing-2;
+  border-bottom: 1px solid $color-border;
+}
+
+.kitRowAct {
+  flex: none;
+}
+
+.kitRowBtn {
+  display: grid;
+  grid-template-columns: $kit-level-size minmax(0, 1fr) auto;
+  gap: $spacing-3;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  min-height: $spacing-14;
+  padding: $spacing-2 $spacing-1;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  @include focus-ring;
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+
+  &:hover,
+  &[aria-current='true'] {
+    background: $accent-overlay;
+  }
+
+  &:disabled {
+    cursor: default;
+    background: none;
+  }
+}
+
+.kitRowLevel {
+  @include flex-center;
+  position: relative;
+  width: $kit-level-size;
+  height: $kit-level-size;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-md;
+  @include mono-sm($color-text-muted, $font-weight-bold, 1);
+
+  &--has {
+    border-color: $color-accent-line;
+    color: $color-accent;
+  }
+}
+
+.kitRowSr {
+  @include sr-only;
+}
+
+.kitRowText {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: $spacing-2;
+  min-width: 0;
+}
+
+.kitRowName {
+  min-width: 0;
+  @include cinzel-md($color-text, $font-weight-semibold, 1.3);
+}
+
+.kitRowBtn[data-off] .kitRowName {
+  color: $color-text-muted;
+}
+
+.kitRowTag {
+  padding: 0 $spacing-2;
+  border: 1px solid $warning-border;
+  border-radius: $radius-full;
+  font-style: normal;
+  @include main-xs($color-warning, $font-weight-semibold);
+}
+
+.kitRowLead {
+  display: -webkit-box;
+  flex-basis: 100%;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.45);
+
+  &--warn {
+    color: $color-warning;
+  }
+}
+
+.kitRowCost {
+  max-width: $spacing-20 * 2;
+  @include mono-xs($color-accent, $font-weight-bold, 1.4, 0, right);
+}
+
+.kitNext {
+  padding-top: $spacing-3;
+  @include main-sm($color-text-muted, $font-weight-regular);
+
+  &:empty {
+    display: none;
+  }
+}
+
+.kitDetail {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-3;
+  min-width: 0;
+  padding: $spacing-4;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-lg;
+  background: $surface-raised;
+  overflow-wrap: break-word;
+}
+
+.kitDetailClose {
+  position: absolute;
+  top: $spacing-1;
+  right: $spacing-1;
+  @include flex-center;
+  width: $spacing-11;
+  height: $spacing-11;
+  border: 0;
+  background: none;
+  color: $color-text-muted;
+  cursor: pointer;
+  @include focus-ring;
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+}
+
+.kitDetailTitle {
+  padding-right: $spacing-10;
+  @include cinzel-lg($color-text, $font-weight-bold, 1.25);
+}
+
+.kitFacts {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-1;
+  margin: 0;
+
+  div {
+    display: flex;
+    gap: $spacing-2;
+  }
+
+  dt {
+    flex: none;
+    @include main-sm($color-text-muted, $font-weight-regular);
+  }
+
+  dd {
+    min-width: 0;
+    margin: 0;
+    @include main-sm($color-text, $font-weight-regular);
+  }
+}
+
+.kitUnusable {
+  display: flex;
+  gap: $spacing-2;
+
+  svg {
+    flex: none;
+    width: $spacing-4;
+    height: $spacing-4;
+    margin-top: $spacing-1;
+    color: $color-warning;
+  }
+
+  span {
+    @include main-sm($color-warning, $font-weight-regular);
+  }
+}
+
+.kitTechNote {
+  @include main-sm($color-text-muted, $font-weight-regular);
+}
+
+// ── Archetype ───────────────────────────────────────────────
+.kitBanner {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: $spacing-3 $spacing-5;
+  align-items: center;
+}
+
+.kitBannerImage {
+  width: $kit-image-width;
+  max-width: 100%;
+  border-radius: $radius-lg;
+}
+
+.kitBannerText {
+  display: flex;
+  flex: 1 1 11rem;
+  flex-direction: column;
+  gap: $spacing-1;
+  min-width: 0;
+}
+
+.kitBannerName {
+  @include cinzel-2xl($color-accent, $font-weight-bold, 1.2);
+}
+
+.kitBannerRoles {
+  @include main-sm($color-text-muted, $font-weight-regular);
+}
+
+.kitChoices {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: $spacing-2 $spacing-8;
+  margin: 0;
+  padding: $spacing-3 0;
+  border-block: 1px solid $color-border;
+
+  div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $spacing-2;
+  }
+
+  dt {
+    @include main-sm($color-text-muted, $font-weight-regular);
+  }
+
+  dd {
+    margin: 0;
+    @include main-sm($color-text, $font-weight-semibold);
+  }
+}
+
+.kitChoiceMissing {
+  margin-left: $spacing-2;
+  font-style: normal;
+  color: $color-warning;
+}
+
+.kitDue {
+  color: $color-warning;
+}
+
+.kitLater {
+  flex: none;
+  border-bottom: 1px solid $color-border;
+
+  summary {
+    min-height: $spacing-11;
+    padding: $spacing-3 $spacing-1;
+    cursor: pointer;
+    @include cinzel-md($color-text, $font-weight-semibold, 1.3);
+    @include focus-ring;
+
+    span {
+      @include main-sm($color-text-muted, $font-weight-regular);
+    }
+  }
+}
+
+.kitLaterList {
+  padding-bottom: $spacing-2;
+}
+
+.kitNoArchetype {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-3;
+  max-width: 32rem;
+  padding-block: $spacing-4;
+
+  h3 {
+    @include cinzel-xl($color-text, $font-weight-semibold, 1.3);
+  }
+
+  p {
+    @include main-md($color-text-muted, $font-weight-regular, 1.55);
+  }
+}
+
+// ── Widths ──────────────────────────────────────────────────
+// Between narrow and wide the reading sits under the list.
+@container sheetPanel (min-width: #{$kit-split-min}) {
+  .kitRead--open {
+    grid-template-columns: minmax(0, 1fr) $kit-reader-width;
+  }
+}
+
+@include panel-vast {
+  .kitRead--open {
+    grid-template-columns: minmax(0, 1fr) $kit-reader-width-vast;
+  }
+}
+
+@include panel-narrow {
+  // The reading takes the place of the list.
+  .kitRead--open .kitReadList {
+    display: none;
+  }
+
+  .kitStances {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .kitStance + .kitStance {
+    border-left: 0;
+    border-top: 1px solid $color-border;
+  }
+
+  .kitRowBtn {
+    grid-template-columns: $kit-level-size minmax(0, 1fr);
+  }
+
+  .kitRowCost {
+    grid-column: 2;
+    max-width: none;
+    text-align: left;
+  }
+
+  .kitBannerImage {
+    width: 100%;
+  }
+}

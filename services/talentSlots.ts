@@ -3,6 +3,7 @@ import type {
   IClassLevel,
   ITalent,
 } from '../db/classes/class.d';
+import type { IKitLevel } from '../db/classDrafts/classKit.d';
 import type { ITalentSlots } from '../db/citizens/citizen.d';
 import { archetypePickOf } from '../db/l10n/classes';
 
@@ -164,13 +165,16 @@ type ClassForSlots = {
   features?: IClassFeature[];
   talents?: ITalent[];
   talentLevels?: number[];
+  edition?: number;
+  /** Class 2.0. A reader without the kit (client side) gets no slots. */
+  kit?: { progression?: IKitLevel[] };
 };
 
 export interface ITalentSchedule {
   general: number[];
   classOnly: number[];
   /** De onde saíram os níveis da classe: útil na conferência e no relatório. */
-  source: 'override' | 'text' | 'table' | 'none';
+  source: 'override' | 'text' | 'table' | 'kit' | 'none';
   /** Vagas "Habilidade de Arquétipo ou Talento". */
   branch: { level: number; scope: 'any' | 'class' }[];
 }
@@ -223,7 +227,21 @@ function classLevelsFromTable(rows: IClassLevel[]): number[] {
   return levels;
 }
 
+/** Class 2.0: general slots only, given alongside the attribute points. */
+function kitSchedule(progression: IKitLevel[]): ITalentSchedule {
+  const general = [...progression]
+    .sort((a, b) => a.level - b.level)
+    .flatMap((row) => Array<number>(row.generalTalents).fill(row.level));
+  return {
+    general,
+    classOnly: [],
+    source: general.length > 0 ? 'kit' : 'none',
+    branch: [],
+  };
+}
+
 export function talentScheduleOf(klass: ClassForSlots): ITalentSchedule {
+  if (klass.edition === 2) return kitSchedule(klass.kit?.progression ?? []);
   const rows = TABLE_ROWS(klass.levels);
   const general = generalLevels(rows);
   const hasList = (klass.talents ?? []).length > 0;

@@ -1,0 +1,546 @@
+/** Pure rules of the classes 2.0. `npx tsx __tests__/classRules.test.ts` */
+import assert from 'node:assert/strict';
+import {
+  type IClassSheet,
+  type TRulesResult,
+  applyConChange,
+  applyPoolChange,
+  archetypeOptions,
+  canCloseLevel,
+  chooseArchetype,
+  dueChoices,
+  fixedHpGain,
+  grantedPowers,
+  hitDieSides,
+  maxHp,
+  maxPool,
+  openSlots,
+  pickChoice,
+  pickTechnique,
+  retrain,
+  sheetPendings,
+  sheetWarnings,
+  slotLevels,
+  techniqueCatalog,
+  universalGains,
+  validateSheet,
+} from '../lib/classRules';
+import { modifierOf } from '../lib/stats';
+import { kit } from './fixtures/classRules/kit';
+
+let passed = 0;
+const test = (name: string, fn: () => void) => {
+  try {
+    fn();
+    passed += 1;
+    console.log(`  ok  ${name}`);
+  } catch (error) {
+    console.error(`FAIL  ${name}\n`, error);
+    process.exitCode = 1;
+  }
+};
+
+const sheet = (level: number, extra: Partial<IClassSheet> = {}) =>
+  ({
+    level,
+    race: { race: 'humanos' },
+    techniques: [],
+    choices: [],
+    ...extra,
+  }) as IClassSheet;
+
+const ok = (result: TRulesResult) => {
+  if (!result.ok) assert.fail(result.errors.join(' | '));
+  return result.sheet;
+};
+const refused = (result: TRulesResult, message: RegExp) => {
+  assert.equal(result.ok, false);
+  if (!result.ok) assert.match(result.errors.join(' | '), message);
+};
+
+/** Fills every open slot with general techniques, in order. */
+const fill = (start: IClassSheet) =>
+  openSlots(kit, start).reduce(
+    (current, slotLevel) =>
+      ok(
+        pickTechnique(kit, current, {
+          slotLevel,
+          powerId: `geral-${current.techniques.length}`,
+        })
+      ),
+    start
+  );
+
+const ids = (list: { id: string }[]) => list.map((p) => p.id);
+const archetypeState = (s: IClassSheet, id: string) =>
+  archetypeOptions(kit, s).find((a) => a.archetype.id === id)!;
+
+test('nove vagas de técnica no nível 20, teto de nível 20', () => {
+  assert.deepEqual(slotLevels(kit, 20), [1, 1, 2, 5, 7, 11, 13, 17, 18]);
+  assert.equal(slotLevels(kit, 35).length, 9);
+  assert.equal(fill(sheet(20)).techniques.length, 9);
+});
+
+test('atributos e talento, os dois, em 4/8/12/16/20', () => {
+  assert.deepEqual(universalGains(kit, 3), {
+    abilityScorePoints: 0,
+    generalTalents: 0,
+  });
+  assert.deepEqual(universalGains(kit, 20), {
+    abilityScorePoints: 10,
+    generalTalents: 5,
+  });
+});
+
+test('arquétipo não antes do nível 3 e adiável', () => {
+  refused(chooseArchetype(kit, sheet(2), 'livre'), /nível 3/);
+  const deferred = fill(sheet(10));
+  assert.ok(canCloseLevel(kit, deferred));
+  assert.equal(sheetPendings(kit, deferred)[0].kind, 'archetype');
+});
+
+test('adiado até o 10: marcos 3, 6 e 10 uma vez, sem os posteriores', () => {
+  const before = sheet(10);
+  assert.deepEqual(ids(grantedPowers(kit, before)), ['base-1', 'base-9']);
+  const after = ok(chooseArchetype(kit, before, 'livre'));
+  assert.deepEqual(
+    ids(grantedPowers(kit, after)).filter((id) => id.startsWith('livre')),
+    ['livre-3', 'livre-6', 'livre-10']
+  );
+  refused(chooseArchetype(kit, after, 'feral'), /troca livre/);
+});
+
+test('retreinamento respeita o nível da vaga e só acontece uma vez', () => {
+  const start = fill(sheet(10));
+  const at = (index: number, powerId: string) =>
+    start.techniques.map((t, i) =>
+      i === index ? { slotLevel: t.slotLevel, powerId } : t
+    );
+  refused(
+    chooseArchetype(kit, start, 'livre', { retrain: at(0, 'exclusiva-7') }),
+    /Requer nível 7/
+  );
+  const done = ok(
+    chooseArchetype(kit, start, 'livre', { retrain: at(4, 'exclusiva-7') })
+  );
+  assert.equal(done.techniques[4].acquiredAtLevel, 7);
+  assert.deepEqual(sheetWarnings(kit, done), []);
+  refused(retrain(kit, done, done.techniques), /não está mais disponível/);
+});
+
+test('vaga 1 ou 2 aceita a exclusiva de nível 3, e só ela', () => {
+  const start = fill(sheet(10));
+  for (const index of [0, 2]) {
+    const done = ok(
+      chooseArchetype(kit, start, 'livre', {
+        retrain: start.techniques.map((t, i) =>
+          i === index ? { slotLevel: t.slotLevel, powerId: 'exclusiva' } : t
+        ),
+      })
+    );
+    assert.equal(
+      done.techniques[index].acquiredAtLevel,
+      done.techniques[index].slotLevel
+    );
+    assert.deepEqual(validateSheet(kit, done), []);
+  }
+  const free = ok(chooseArchetype(kit, sheet(10), 'livre'));
+  refused(
+    pickTechnique(kit, free, { slotLevel: 1, powerId: 'avancada' }),
+    /Requer nível 11/
+  );
+  refused(
+    pickTechnique(kit, sheet(2), { slotLevel: 1, powerId: 'exclusiva' }),
+    /arquétipo livre/
+  );
+  // A higher technique does not count as learned in a low slot.
+  assert.match(
+    validateSheet(kit, {
+      ...free,
+      techniques: [
+        { slotLevel: 1, powerId: 'exclusiva-7', acquiredAtLevel: 10 },
+      ],
+    }).join(),
+    /Requer nível 7/
+  );
+});
+
+test('retreinamento recusado depois de dispensado, e vagas são as mesmas', () => {
+  const start = fill(sheet(5));
+  const kept = ok(chooseArchetype(kit, start, 'livre'));
+  refused(retrain(kit, kept, kept.techniques), /não está mais disponível/);
+  refused(
+    chooseArchetype(kit, start, 'livre', {
+      retrain: start.techniques.slice(1),
+    }),
+    /mesmas vagas/
+  );
+  refused(retrain(kit, start, start.techniques), /escolha do arquétipo/);
+});
+
+test('retreinamento não deixa dependência órfã', () => {
+  let start = sheet(2);
+  for (const [slotLevel, powerId] of [
+    [1, 'geral-0'],
+    [1, 'dependente'],
+    [2, 'geral-1'],
+  ] as const) {
+    start = ok(pickTechnique(kit, start, { slotLevel, powerId }));
+  }
+  const at3 = { ...start, level: 3 };
+  refused(
+    chooseArchetype(kit, at3, 'livre', {
+      retrain: at3.techniques.map((t, i) =>
+        i === 0 ? { ...t, powerId: 'geral-2' } : t
+      ),
+    }),
+    /Requer geral-0/
+  );
+});
+
+test('técnica travada aparece com o motivo', () => {
+  const catalog = techniqueCatalog(kit, sheet(2), 1);
+  const reasons = (id: string) =>
+    catalog.find((c) => c.power.id === id)!.reasons.join(' ');
+  assert.match(reasons('avancada'), /nível 11/);
+  // A shared rule of an archetype is not a technique.
+  assert.ok(!catalog.some((c) => c.power.id === 'regra'));
+  assert.match(reasons('exclusiva'), /arquétipo livre/);
+  assert.match(reasons('dependente'), /Requer geral-0/);
+  refused(
+    pickTechnique(kit, sheet(1), { slotLevel: 2, powerId: 'geral-0' }),
+    /vaga/
+  );
+});
+
+test('mestiço conta apenas o sangue dominante', () => {
+  const mixed = (dominantParent?: string) =>
+    sheet(3, {
+      race: {
+        race: 'mesticos',
+        choice: { parents: ['humanos', 'anoes'], dominantParent },
+      },
+    });
+  refused(chooseArchetype(kit, mixed('humanos'), 'anao'), /Sangue Forte/);
+  refused(chooseArchetype(kit, mixed(), 'anao'), /Requer raça/);
+  ok(chooseArchetype(kit, mixed('anoes'), 'anao'));
+  ok(chooseArchetype(kit, sheet(3, { race: { race: 'anoes' } }), 'anao'));
+});
+
+test('raça mudou: mantém tudo, avisa e não invalida', () => {
+  const dwarf = ok(
+    chooseArchetype(kit, sheet(3, { race: { race: 'anoes' } }), 'anao')
+  );
+  const changed = { ...dwarf, race: { race: 'elfos' } };
+  assert.deepEqual(validateSheet(kit, changed), []);
+  assert.equal(changed.archetype?.id, 'anao');
+  assert.match(sheetWarnings(kit, changed).join(' '), /anao: Requer raça/);
+});
+
+test('raça mudou: técnica mantida avisa, nova é recusada', () => {
+  const racial: typeof kit = {
+    ...kit,
+    powers: kit.powers.map((p) =>
+      p.id === 'geral-0'
+        ? {
+            ...p,
+            requires: [
+              { kind: 'race', mestico: 'dominant', anyOf: [{ race: 'anoes' }] },
+            ],
+          }
+        : p
+    ),
+  };
+  const held = ok(
+    pickTechnique(racial, sheet(1, { race: { race: 'anoes' } }), {
+      slotLevel: 1,
+      powerId: 'geral-0',
+    })
+  );
+  const changed = { ...held, level: 3, race: { race: 'elfos' } };
+  assert.deepEqual(validateSheet(racial, changed), []);
+  assert.match(sheetWarnings(racial, changed).join(), /geral-0: Requer raça/);
+  ok(chooseArchetype(racial, changed, 'livre', { retrain: held.techniques }));
+  const none = { ...changed, techniques: [] };
+  refused(
+    pickTechnique(racial, none, { slotLevel: 1, powerId: 'geral-0' }),
+    /Requer raça/
+  );
+  const other = ok(
+    pickTechnique(racial, none, { slotLevel: 1, powerId: 'geral-1' })
+  );
+  refused(
+    chooseArchetype(racial, other, 'livre', { retrain: held.techniques }),
+    /Requer raça/
+  );
+});
+
+test('requisito textual informa e não trava; sem pet', () => {
+  const state = archetypeState(sheet(3), 'feral');
+  assert.ok(state.eligible);
+  assert.deepEqual(state.notes, ['Parceiro marcial.']);
+});
+
+test('arquétipo sem conteúdo escrito fica travado', () => {
+  assert.match(
+    archetypeState(sheet(3), 'cronista').reasons.join(' '),
+    /Crônicas/
+  );
+});
+
+test('repetível exige opção diferente', () => {
+  const first = ok(
+    pickTechnique(kit, sheet(2), {
+      slotLevel: 1,
+      powerId: 'anatomia',
+      option: 'garras',
+    })
+  );
+  const again = (option?: string) =>
+    pickTechnique(kit, first, { slotLevel: 1, powerId: 'anatomia', option });
+  refused(again('garras'), /já escolhida/);
+  refused(again(), /Escolha uma opção/);
+  const second = ok(again('cauda'));
+  refused(
+    pickTechnique(kit, second, { slotLevel: 2, powerId: 'anatomia' }),
+    /Todas as opções/
+  );
+  refused(
+    pickTechnique(kit, second, {
+      slotLevel: 2,
+      powerId: 'geral-0',
+      option: 'x',
+    }),
+    /não tem opção/
+  );
+});
+
+test('escolhas internas devidas pelo nível viram pendência', () => {
+  assert.deepEqual(dueChoices(kit, sheet(10)), []);
+  let s = ok(chooseArchetype(kit, fill(sheet(10)), 'livre'));
+  assert.equal(dueChoices(kit, s)[0].missing, 3);
+  assert.equal(canCloseLevel(kit, s), false);
+  s = ok(pickChoice(kit, s, 'elementos', 'agua'));
+  refused(pickChoice(kit, s, 'elementos', 'agua'), /já escolhida/);
+  s = ok(pickChoice(kit, s, 'elementos', 'fogo'));
+  s = ok(pickChoice(kit, s, 'elementos', 'terra'));
+  refused(pickChoice(kit, s, 'elementos', 'vento'), /pendente/);
+  assert.ok(canCloseLevel(kit, s));
+});
+
+test('vida: nível 1 cheio, depois rolagem ou metade, com CON', () => {
+  assert.equal(fixedHpGain(10), 5);
+  assert.equal(maxHp(10, [], 2), 12);
+  assert.equal(maxHp(10, [8, null], 2), 12 + 10 + 7);
+});
+
+test('vida: CON retroativa', () => {
+  const max = maxHp(10, Array(9).fill(null), 2);
+  const rolls = Array<null>(9).fill(null);
+  const change = (hp: { current: number; max: number }, a: number, b: number) =>
+    applyConChange(hp, 10, rolls, a, b);
+  assert.deepEqual(change({ current: 40, max }, 2, 3), {
+    max: max + 10,
+    current: 40,
+  });
+  assert.equal(maxHp(10, Array(9).fill(null), 3), max + 10);
+  assert.equal(modifierOf(17) - modifierOf(16), 0);
+  assert.deepEqual(
+    change({ current: 40, max }, modifierOf(16), modifierOf(17)),
+    { max, current: 40 }
+  );
+  assert.deepEqual(change({ current: max, max }, 2, 1), {
+    max: max - 10,
+    current: max - 10,
+  });
+});
+
+test('vida: CON respeita o piso de 1 por nível e o ajuste manual', () => {
+  const rolls = Array<number>(9).fill(1);
+  const low = maxHp(10, rolls, -2);
+  const flat = maxHp(10, rolls, 0);
+  assert.deepEqual(
+    applyConChange({ current: low, max: low }, 10, rolls, -2, 0),
+    { current: low, max: flat }
+  );
+  assert.deepEqual(
+    applyConChange({ current: flat, max: flat }, 10, rolls, 0, -2),
+    { current: low, max: low }
+  );
+  assert.equal(
+    applyConChange({ current: 9, max: flat + 5 }, 10, rolls, 0, -2).max,
+    low + 5
+  );
+  assert.equal(applyConChange({ current: 0, max: 1 }, 10, rolls, 0, -2).max, 0);
+});
+
+test('vida: rolagens impossíveis são recusadas', () => {
+  for (const bad of [[0], [11], [2.5], [NaN], ['5'], Array(20).fill(5)]) {
+    assert.throws(() => maxHp(10, bad as number[], 0), RangeError);
+  }
+  assert.equal(maxHp(10, Array(19).fill(10), 0), 200);
+});
+
+test('Chi: d8 e CON, retroativo, sem recuperar gasto', () => {
+  const chi = {
+    die: hitDieSides('d8 (Chi)')!,
+    attribute: 'con',
+    label: 'Chi',
+  } as const;
+  const rolls = [null, 6];
+  const max = maxPool(chi, rolls, { con: 14 });
+  assert.equal(max, 10 + 6 + 8);
+  const change = (before: number, after: number) =>
+    applyPoolChange(
+      { current: 5, max },
+      chi,
+      rolls,
+      { con: before },
+      { con: after }
+    );
+  assert.deepEqual(change(14, 16), { max: max + 3, current: 5 });
+  assert.deepEqual(change(14, 6), { max: max - 12, current: 5 });
+  assert.throws(
+    () => maxPool(chi, [9], { con: 10 }),
+    /Chi inválida para um d8/
+  );
+});
+
+test('ficha inteira: rejeita o que não vale', () => {
+  const rejects = (s: IClassSheet, message: RegExp) =>
+    assert.match(validateSheet(kit, s).join(' | '), message);
+  const free = ok(chooseArchetype(kit, sheet(6), 'livre'));
+  const pick = (setId: string, ...options: string[]) => ({
+    ...free,
+    choices: options.map((optionId) => ({ setId, optionId })),
+  });
+  assert.deepEqual(validateSheet(kit, pick('elementos', 'agua', 'fogo')), []);
+  rejects(pick('elementos', 'lava'), /inexistente/);
+  rejects(pick('elementos', 'agua', 'agua'), /repetida/);
+  rejects(pick('elementos', 'agua', 'fogo', 'terra', 'vento'), /cota/);
+  rejects(pick('nada', 'x'), /não existe/);
+  rejects(pick('anatomias', 'garras'), /própria técnica/);
+  rejects(
+    sheet(6, { choices: [{ setId: 'elementos', optionId: 'agua' }] }),
+    /não escolhido/
+  );
+  const chosen = (level: number, id: string) =>
+    sheet(level, { archetype: { id, chosenAtLevel: level } });
+  rejects(chosen(2, 'livre'), /nível 3/);
+  rejects(chosen(3, 'cronista'), /Crônicas/);
+  rejects(chosen(3, 'sumido'), /não existe mais/);
+  assert.match(sheetWarnings(kit, chosen(2, 'livre')).join(), /nível 3/);
+  rejects(
+    sheet(2, {
+      techniques: [{ slotLevel: 1, powerId: 'avancada', acquiredAtLevel: 20 }],
+    }),
+    /acima do nível/
+  );
+});
+
+test('anatomia: opções avisam que o narrador confirma', () => {
+  const state = techniqueCatalog(kit, sheet(1), 1).find(
+    (c) => c.power.id === 'anatomia'
+  )!;
+  assert.match(state.options![0].note!, /narrador/);
+});
+
+test('Técnica Lapidada escolhe uma iniciante ativa já conhecida', () => {
+  const lapidada = (s: IClassSheet, option?: string) =>
+    pickTechnique(kit, s, { slotLevel: 1, powerId: 'lapidada', option });
+  refused(lapidada(sheet(1), 'geral-0'), /já conhecida/);
+  const knows = ok(
+    pickTechnique(kit, sheet(1), { slotLevel: 1, powerId: 'geral-0' })
+  );
+  refused(lapidada(knows), /Escolha uma opção/);
+  refused(lapidada(knows, 'geral-1'), /não conhecida/);
+  refused(lapidada(knows, 'avancada'), /inexistente/);
+  const done = ok(lapidada(knows, 'geral-0'));
+  assert.deepEqual(validateSheet(kit, done), []);
+  assert.match(
+    validateSheet(kit, { ...done, techniques: [done.techniques[1]] }).join(),
+    /já conhecida/
+  );
+});
+
+test('conjunto esgotado não trava o nível', () => {
+  let s = ok(chooseArchetype(kit, sheet(15), 'livre'));
+  for (const option of ['agua', 'fogo', 'terra']) {
+    s = ok(pickChoice(kit, s, 'elementos', option));
+  }
+  const taught = {
+    ...s,
+    techniques: [
+      {
+        slotLevel: 1,
+        powerId: 'estudioso',
+        option: 'vento',
+        acquiredAtLevel: 15,
+      },
+    ],
+  };
+  assert.equal(dueChoices(kit, taught)[0].missing, 0);
+  assert.ok(!sheetPendings(kit, taught).some((p) => p.kind === 'choice'));
+});
+
+test('tipo errado é recusado com mensagem, sem lançar', () => {
+  const bad = (value: unknown) => value as never;
+  refused(
+    pickTechnique(kit, sheet(1), {
+      slotLevel: 1,
+      powerId: 'anatomia',
+      option: bad(5),
+    }),
+    /inválida/
+  );
+  refused(pickTechnique(kit, sheet(1), bad(null)), /inválida/);
+  const open = {
+    ...fill(sheet(3)),
+    archetype: { id: 'livre', chosenAtLevel: 3 },
+  };
+  refused(retrain(kit, open, bad([null, null, null])), /inválida/);
+  refused(retrain(kit, open, bad({})), /inválida/);
+  refused(
+    chooseArchetype(kit, fill(sheet(3)), 'livre', { retrain: bad(null) }),
+    /inválida/
+  );
+  const s = ok(chooseArchetype(kit, sheet(3), 'livre'));
+  refused(pickChoice(kit, s, 'elementos', bad(1)), /inválida/);
+  assert.match(
+    validateSheet(kit, { ...s, techniques: bad([null]) }).join(),
+    /técnicas inválida/
+  );
+  assert.match(validateSheet(kit, bad(null)).join(), /Ficha inválida/);
+  refused(
+    pickTechnique(kit, sheet(1), {
+      slotLevel: 1,
+      powerId: 'livre-texto',
+      option: 'a'.repeat(61),
+    }),
+    /60 caracteres/
+  );
+});
+
+test('retreinamento: pré-requisito muda de vaga sem derrubar a dependente', () => {
+  let start = sheet(2);
+  for (const [slotLevel, powerId] of [
+    [1, 'geral-0'],
+    [1, 'dependente'],
+    [2, 'geral-1'],
+  ] as const) {
+    start = ok(pickTechnique(kit, start, { slotLevel, powerId }));
+  }
+  const done = ok(
+    chooseArchetype(kit, { ...start, level: 3 }, 'livre', {
+      retrain: [
+        { slotLevel: 2, powerId: 'geral-0' },
+        { slotLevel: 1, powerId: 'dependente' },
+        { slotLevel: 1, powerId: 'geral-1' },
+      ],
+    })
+  );
+  assert.equal(done.techniques[0].acquiredAtLevel, 1);
+  assert.deepEqual(validateSheet(kit, done), []);
+});
+
+console.log(`\n${passed} testes passaram`);

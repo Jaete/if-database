@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { IPublicPlayer } from '@/db/players/publicFields';
+import type { ICreationKit } from '@/db/players/player.d';
 import type { IDraftBody } from '@/services/creation.service';
 import { sheetSounds } from '@/lib/sheetSounds';
 import type {
@@ -60,6 +61,21 @@ async function call<T>(
   return data as T;
 }
 
+/** The server merges `creation.kit` key by key, and the equipment per item. */
+const mergeKit = (
+  a: ICreationKit | undefined,
+  b: ICreationKit | undefined
+): ICreationKit | undefined => {
+  if (!a || !b) return b ?? a;
+  return {
+    ...a,
+    ...b,
+    ...(a.equipment || b.equipment
+      ? { equipment: { ...a.equipment, ...b.equipment } }
+      : {}),
+  };
+};
+
 /** Aplica um corpo de rascunho sobre o que a tela já mostra (otimista). */
 function applyBody(data: CreationPayload, body: IDraftBody): CreationPayload {
   const player = { ...(data.player ?? {}) } as Record<string, unknown>;
@@ -81,7 +97,9 @@ function applyBody(data: CreationPayload, body: IDraftBody): CreationPayload {
       player[key] = value;
     }
   }
+  const kit = mergeKit(creation.kit as ICreationKit, body.creation?.kit);
   Object.assign(creation, body.creation ?? {});
+  if (kit) creation.kit = kit;
   if (body.skills) creation.classSkills = body.skills;
   if (body.staffSkills) {
     creation.staffSkills = body.staffSkills as typeof creation.staffSkills;
@@ -99,15 +117,26 @@ function applyBody(data: CreationPayload, body: IDraftBody): CreationPayload {
   };
 }
 
-const mergeBodies = (a: IDraftBody, b: IDraftBody): IDraftBody => ({
-  fields: { ...a.fields, ...b.fields },
-  creation: { ...a.creation, ...b.creation },
-  ...((b.skills ?? a.skills) ? { skills: b.skills ?? a.skills } : {}),
-  ...(a.grants || b.grants ? { grants: { ...a.grants, ...b.grants } } : {}),
-  ...((b.staffSkills ?? a.staffSkills)
-    ? { staffSkills: b.staffSkills ?? a.staffSkills }
-    : {}),
-});
+const mergeBodies = (a: IDraftBody, b: IDraftBody): IDraftBody => {
+  const { kit: waiting, ...creation } = a.creation ?? {};
+  // Picks of the previous class would have the whole body refused.
+  const kit = b.fields && 'classId' in b.fields ? undefined : waiting;
+  return {
+    fields: { ...a.fields, ...b.fields },
+    creation: {
+      ...creation,
+      ...b.creation,
+      ...(kit || b.creation?.kit
+        ? { kit: mergeKit(kit, b.creation?.kit) }
+        : {}),
+    },
+    ...((b.skills ?? a.skills) ? { skills: b.skills ?? a.skills } : {}),
+    ...(a.grants || b.grants ? { grants: { ...a.grants, ...b.grants } } : {}),
+    ...((b.staffSkills ?? a.staffSkills)
+      ? { staffSkills: b.staffSkills ?? a.staffSkills }
+      : {}),
+  };
+};
 
 // ── Cópia local do que ainda não chegou ao servidor ──────────
 //

@@ -14,6 +14,7 @@
 @use 'playerSheet/progression';
 @use 'playerSheet/items';
 @use 'playerSheet/combatLine';
+@use 'playerSheet/kit';
 // Last on purpose: the wider bands override base rules from every file above.
 @use 'playerSheet/wide';
 @use 'playerSheet/panelBands';

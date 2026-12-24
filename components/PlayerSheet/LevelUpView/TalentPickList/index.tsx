@@ -13,6 +13,8 @@ interface IProps {
   label: string;
   onHover: (key: string) => void;
   onSelect: (key: string) => void;
+  /** The staff justified it: locked ones can be taken. */
+  overridable?: boolean;
 }
 
 /** A lista de talentos para escolher um: os travados aparecem com o motivo. */
@@ -23,6 +25,7 @@ const TalentPickList = ({
   label,
   onHover,
   onSelect,
+  overridable,
 }: IProps) => {
   const handles = useCssHandles(LevelUpViewHandles);
   return (
@@ -40,7 +43,7 @@ const TalentPickList = ({
             name={t.name}
             description={t.description}
             selected={selectedKey === t.key}
-            locked={!t.ok}
+            locked={!t.ok && !overridable}
             tags={
               <LevelUpPill tone={t.scope === 'general' ? 'muted' : 'gold'}>
                 {t.scope === 'general' ? 'geral' : className.toLowerCase()}

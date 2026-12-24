@@ -5,9 +5,14 @@ import { useCssHandles } from '@/hooks/useCssHandles';
 import GrantXpLayer from '../GrantXpLayer';
 import LevelUpRite from '../LevelUpRite';
 import LevelUpView from '../LevelUpView';
+import KitLevelUp from '../KitLevelUp';
+import KitLateArchetype from '../KitLateArchetype';
+import KitPickLayer from '../KitPickLayer';
 import SealedCelebration from '../SealedCelebration';
 import { useLevelUp } from '../LevelUpContext';
+import InlineNotice from '../../InlineNotice';
 import LevelUpLayerHostHandles from './handles';
+import '@/styles/components/kitFlow.scss';
 
 /**
  * Monta a tela aberta (conceder XP, cerimônia, subida ou carimbo) por cima da
@@ -16,7 +21,7 @@ import LevelUpLayerHostHandles from './handles';
  */
 const LevelUpLayerHost = () => {
   const handles = useCssHandles(LevelUpLayerHostHandles);
-  const { view } = useLevelUp();
+  const { view, kitPlan, notice, showNotice } = useLevelUp();
   const rootRef = useRef<HTMLDivElement>(null);
   const open = view !== 'sheet';
 
@@ -40,13 +45,23 @@ const LevelUpLayerHost = () => {
     };
   }, [open]);
 
-  if (!open) return null;
+  if (!open) {
+    return notice ? (
+      <div className={handles.luToast}>
+        <InlineNotice tone="success" onDismiss={() => showNotice('')}>
+          {notice}
+        </InlineNotice>
+      </div>
+    ) : null;
+  }
   return (
     // `data-inner-open`: o EmbedCloseBridge não fecha o modal do fórum com o Esc.
     <div ref={rootRef} className={handles.luHost} data-inner-open>
       {view === 'grant' && <GrantXpLayer />}
       {view === 'rite' && <LevelUpRite />}
-      {view === 'level' && <LevelUpView />}
+      {view === 'level' && (kitPlan ? <KitLevelUp /> : <LevelUpView />)}
+      {view === 'archetype' && <KitLateArchetype />}
+      {view === 'pick' && <KitPickLayer />}
       {view === 'sealed' && <SealedCelebration />}
     </div>
   );

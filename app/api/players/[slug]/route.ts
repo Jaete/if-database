@@ -9,6 +9,7 @@ import type IPlayer from '@/db/players/player';
 import { createEntityService } from '@/services/createEntityService';
 import { createSlugHandlers } from '@/app/api/_entity/handlers';
 import { uniqueClassConflict } from '@/services/class.service';
+import { getReservedArchetypeIds } from '@/services/classArchetypes.service';
 import { uniqueRaceConflict } from '@/services/race.service';
 import { getAuthorizedSession } from '@/services/auth.service';
 import { deletePlayer, updatePlayer } from '@/services/player.service';
@@ -57,7 +58,9 @@ const handlers = createSlugHandlers({
   service: createEntityService<IPlayer>(PlayerModel),
   notFoundLabel: 'Jogador não encontrado',
   // Rascunho e estado de criação não saem na leitura pública.
-  redact: (doc, isStaff) => redactPlayer(doc, isStaff),
+  redact: (doc, isStaff, reserved) =>
+    redactPlayer(doc, isStaff, reserved as Set<string> | undefined),
+  redactContext: getReservedArchetypeIds,
   validate,
   // Quem é dono da ficha não a edita nem apaga como staff: outro membro da staff
   // precisa fazê-lo (lib/sheetAccess.ts).

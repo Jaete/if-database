@@ -30,6 +30,16 @@ import ReviewStep from './ReviewStep';
 import SkillsStep from './SkillsStep';
 import SpellsStep from './SpellsStep';
 import SubmitDialog from './SubmitDialog';
+import KitLocked from './KitLocked';
+import KitTechniqueStep from './KitTechniqueStep';
+import {
+  chosenItem,
+  heldTechniques,
+  kitRows,
+  kitViewOf,
+  skipsSpells,
+  techniqueName,
+} from './kit';
 import { derive } from './derive';
 import CreationViewHandles from './handles';
 import '@/styles/components/levelUp.scss';
@@ -102,9 +112,14 @@ const CreationView = () => {
       ? recalculating.race
       : step === 'classe'
         ? recalculating.klass
-        : ['atributos', 'nivel1', 'pericias', 'magias', 'revisao'].includes(
-            step
-          ) && linked;
+        : [
+            'atributos',
+            'nivel1',
+            'tecnicas',
+            'pericias',
+            'magias',
+            'revisao',
+          ].includes(step) && linked;
   const staleText = !stale
     ? ''
     : creation.unsaved
@@ -134,6 +149,26 @@ const CreationView = () => {
     setRacePart(part);
     sheetSounds.play('pageTurn');
   };
+
+  // Class 2.0: its own technique step, fixed equipment and no Gil roll.
+  const is2 = !!k?.kit;
+  const kit = kitViewOf(k);
+  const kitPicks = data.creation.kit;
+  const techniques = kit ? heldTechniques(kit, kitPicks) : [];
+  const techniquesOpen = data.issues.some((i) => i.part === 'tecnicas');
+  const level1Open = data.issues.some(
+    (i) => i.step === 'nivel1' && !i.part && i.kind === 'required'
+  );
+  const items = kit
+    ? kit.equipment.grants.filter((g) => chosenItem(kit, kitPicks, g.id)).length
+    : 0;
+  const level1Text = kit
+    ? kitRows(kit, kitPicks)
+        .filter((r) => r.step === 'nivel1')
+        .map((r) => r.value)
+        .filter(Boolean)
+        .join(' · ')
+    : '';
 
   const skills = d.classSkills.length;
   const spells = (player.playerSpellcasting?.spellLevels ?? []).flatMap((l) =>
@@ -200,11 +235,27 @@ const CreationView = () => {
       title: 'Nível 1',
       desc: !k
         ? 'Depende da classe'
-        : d.hp !== null
-          ? `${d.hp} de vida`
-          : 'Vida e características',
-      done: !!k && !hasIssue(data, 'nivel1') && d.hp !== null,
+        : is2
+          ? level1Text || 'Maestria e salvaguarda'
+          : d.hp !== null
+            ? `${d.hp} de vida`
+            : 'Vida e características',
+      done:
+        !!k && !(is2 ? level1Open : hasIssue(data, 'nivel1')) && d.hp !== null,
     },
+    ...(is2
+      ? [
+          {
+            id: 'tecnicas' as const,
+            title: 'Técnicas',
+            desc:
+              (kit &&
+                techniques.map((t) => techniqueName(kit, t)).join(', ')) ||
+              'Escolher',
+            done: !!kit && !techniquesOpen,
+          },
+        ]
+      : []),
     {
       id: 'pericias',
       title: 'Perícias',
@@ -229,11 +280,17 @@ const CreationView = () => {
     {
       id: 'equipamento',
       title: 'Equipamento',
-      desc: String(player.equipment?.backpack ?? '').trim()
-        ? 'Descrito'
-        : 'Texto livre e gil',
-      done: !!String(player.equipment?.backpack ?? '').trim(),
-      soft: true,
+      desc: is2
+        ? kit
+          ? `${items} de ${kit.equipment.grants.length} itens`
+          : 'Depende da classe'
+        : String(player.equipment?.backpack ?? '').trim()
+          ? 'Descrito'
+          : 'Texto livre e gil',
+      done: is2
+        ? !!kit && !hasIssue(data, 'equipamento')
+        : !!String(player.equipment?.backpack ?? '').trim(),
+      soft: !is2,
     },
     {
       id: 'historia',
@@ -253,6 +310,10 @@ const CreationView = () => {
       done: !data.issues.some((i) => i.kind === 'required'),
     },
   ];
+  if (skipsSpells(k)) {
+    const spellsAt = steps.findIndex((s) => s.id === 'magias');
+    steps.splice(spellsAt, 1);
+  }
   const at = Math.max(
     0,
     steps.findIndex((s) => s.id === step)
@@ -296,6 +357,14 @@ const CreationView = () => {
         );
       case 'nivel1':
         return <Level1Step />;
+      case 'tecnicas':
+        // The class may have changed while this step was the current one.
+        if (kit) return <KitTechniqueStep view={kit} />;
+        return k?.kit?.locked ? (
+          <KitLocked className={k.name} />
+        ) : (
+          <ClassStep />
+        );
       case 'pericias':
         return <SkillsStep />;
       case 'magias':

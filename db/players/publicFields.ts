@@ -1,3 +1,4 @@
+import type { IKitSheetView } from '../../lib/classRules/sheetView';
 import { stripUnsafeKeys } from '@/lib/sanitize';
 import type IPlayer from './player';
 
@@ -62,6 +63,8 @@ export const PLAYER_PUBLIC_FIELDS = [
   'catalogPicks',
   'grantPicks',
   'featurePicks',
+  // Projected to resolve the abilities; the raw value is never returned.
+  'classPicks',
   'novelties',
   'equipment',
   'professions',
@@ -93,7 +96,10 @@ export type IPublicPlayer = Pick<
     | 'itemsGone'
     | 'acRules'
     | 'evolution'
-  >;
+  > & {
+    /** Class 2.0: derived at read time, never stored or written. */
+    classSheet?: IKitSheetView;
+  };
 
 // Campos que a edição embutida pode gravar: a projeção pública menos as chaves
 // e a trilha de procedência. `_id` e `slug` identificam o documento, e o bloco
@@ -117,6 +123,7 @@ export const PLAYER_WRITABLE_FIELDS = PLAYER_PUBLIC_FIELDS.filter(
       'catalogPicks',
       'grantPicks',
       'featurePicks',
+      'classPicks',
       'novelties',
       // Rolled or granted: only the creation services and the staff edit.
       'originCity',

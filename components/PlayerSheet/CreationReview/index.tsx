@@ -14,6 +14,7 @@ import LevelUpPill from '../LevelUpPill';
 import LevelUpViewHandles from '../LevelUpView/handles';
 import SoundButton from '../SoundButton';
 import CreationViewHandles from '../CreationView/handles';
+import { kitRows, kitViewOf, skipsSpells } from '../CreationView/kit';
 import { derive } from '../CreationView/derive';
 import { useCreation } from '../CreationContext';
 import { useCatalogRequest } from '../CatalogLayerContext';
@@ -76,6 +77,7 @@ const CreationReview = () => {
   const gilRolls = data.rolls.filter((r) => r.kind === 'gil');
   const gil = gilRolls.find((r) => r.classSlug === d.klass?.slug);
   const attr = data.rolls.find((r) => r.kind === 'attributes');
+  const kit = kitViewOf(d.klass);
   const { origin } = data;
   const sheet = player as { sex?: string; kingdom?: string };
   const sexName = (sex?: string | null) =>
@@ -103,9 +105,11 @@ const CreationReview = () => {
           ['Reino', sheet.kingdom ?? ''],
         ]
       : [];
-  const steps = origin.required
-    ? [STEPS[0], ['origem', 'Origem'] as const, ...STEPS.slice(1)]
-    : STEPS;
+  const steps = (
+    origin.required
+      ? [STEPS[0], ['origem', 'Origem'] as const, ...STEPS.slice(1)]
+      : [...STEPS]
+  ).filter(([id]) => id !== 'magias' || !skipsSpells(data.context.klass));
 
   const spells = (player.playerSpellcasting?.spellLevels ?? []).flatMap((l) =>
     (l.spells ?? []).map(
@@ -138,6 +142,11 @@ const CreationReview = () => {
     ...originFields,
     ['Raça', String(player.race ?? '')],
     ['Classe', String(player.class ?? '')],
+    ...(kit
+      ? kitRows(kit, data.creation.kit)
+          .filter((r) => r.step !== 'equipamento')
+          .map((r): [string, string] => [r.label, r.value])
+      : []),
     [
       'Atributos',
       d.placed
@@ -180,9 +189,16 @@ const CreationReview = () => {
     ]),
     ['Perícias', skills.join(', ')],
     ['Idiomas', ((player.languages ?? []) as string[]).join(', ')],
-    ['Magias', spells.join(', ')],
+    ...(skipsSpells(d.klass)
+      ? []
+      : [['Magias', spells.join(', ')] as [string, string]]),
+    ...(kit
+      ? kitRows(kit, data.creation.kit)
+          .filter((r) => r.step === 'equipamento')
+          .map((r): [string, string] => [r.label, r.value])
+      : []),
     ['Equipamento', String(player.equipment?.backpack ?? '')],
-    ['Gil', gil ? String(player.equipment?.gil ?? '') : ''],
+    ['Gil', gil || kit ? String(player.equipment?.gil ?? '') : ''],
     ['Aparência', String(player.appearance ?? '')],
     ['História', String(player.backstory ?? '')],
     ['Narração', String(player.narrationStyle ?? '')],

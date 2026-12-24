@@ -47,6 +47,7 @@ import {
   spellNeed,
   type IFeatureChoiceRecord,
   type IFeaturePick,
+  type IKitLevelPlan,
   type ILevelLock,
   type ILevelPlan,
   type INovelty,
@@ -72,6 +73,23 @@ import {
   checkGrantNames,
   cleanFeatureName as cleanName,
 } from '../lib/pendingPicks';
+
+/**
+ * A class 2.0 answers an `IKitLevelPlan`. The plan only travels as JSON to a
+ * client that tells them apart by `edition`, so the declared type stays.
+ */
+const kitPlan = (plan: IKitLevelPlan) => plan as unknown as ILevelPlan;
+
+/** Class 2.0 has its own level-up; imported late, it imports this module. */
+const kitLevelUp = () => import('./levelUpKit.service');
+
+const isKitSheet = async (player: IPlayerDoc) =>
+  !!player.classId &&
+  (
+    await CharacterClassModel.findById(player.classId)
+      .select('edition')
+      .lean<{ edition?: number }>()
+  )?.edition === 2;
 
 /**
  * Experiência e subida de nível da ficha.
@@ -136,7 +154,7 @@ interface IPlayerDoc extends Doc {
   updatedAt?: Date;
 }
 
-async function loadPlayer(
+export async function loadPlayer(
   id: string,
   options: { allowCreation?: boolean } = {}
 ): Promise<IPlayerDoc> {
@@ -153,7 +171,7 @@ async function loadPlayer(
 
 type ClassDoc = ICharacterClass & Doc;
 
-async function loadClass(player: IPlayerDoc): Promise<ClassDoc> {
+export async function loadClass(player: IPlayerDoc): Promise<ClassDoc> {
   if (!player.classId) {
     throw new LevelUpError('Esta ficha não tem classe ligada ao códice.', 409);
   }
@@ -187,7 +205,7 @@ export async function getAccess(
   return sheetFlags(session.role, isOwner);
 }
 
-function assertLevelPermission(actor: IActor) {
+export function assertLevelPermission(actor: IActor) {
   if (!actor.isStaff && !actor.isOwner) {
     throw new LevelUpError(
       'Só o dono da ficha ou a staff pode subir de nível.',
@@ -1110,9 +1128,19 @@ interface IPlanSpellDoc {
 }
 
 /** O nível da subida em andamento: o próximo do selado, se a XP já o alcançou. */
-export async function getLevelPlan(playerId: string, actor: IActor) {
+export async function getLevelPlan(
+  playerId: string,
+  actor: IActor,
+  /** Class 2.0: the archetype being considered. */
+  archetype?: string | null
+) {
   assertLevelPermission(actor);
   const player = await loadPlayer(playerId);
+  if (await isKitSheet(player)) {
+    const kit = await kitLevelUp();
+    const klass = await loadClass(player);
+    return kitPlan(await kit.getKitLevelPlan(player, klass, actor, archetype));
+  }
   const snap = snapshotOf(player);
   const target = snap.level + 1;
   if (earnedLevel(snap.level, snap.pool) < target) {
@@ -1125,10 +1153,19 @@ export async function getLevelPlan(playerId: string, actor: IActor) {
 export async function getSealedPlan(
   playerId: string,
   level: number,
-  actor: IActor
+  actor: IActor,
+  /** Class 2.0: the archetype being considered. */
+  archetype?: string | null
 ) {
   assertAdmin(actor);
   const player = await loadPlayer(playerId);
+  if (await isKitSheet(player)) {
+    const kit = await kitLevelUp();
+    const klass = await loadClass(player);
+    return kitPlan(
+      await kit.getKitSealedPlan(player, klass, level, actor, archetype)
+    );
+  }
   const snap = snapshotOf(player);
   const lock = snap.levelLocks.find(
     (l) => l.level === level && l.status === 'sealed'
@@ -1149,9 +1186,24 @@ export async function getSealedPlan(
  * nível): chamar de novo devolve a gravada, então recarregar a página ou
  * abrir duas abas não sorteia outra vez.
  */
-export async function rollHp(playerId: string, actor: IActor) {
+export async function rollHp(
+  playerId: string,
+  actor: IActor,
+  /** Class 2.0: the sealed level being edited. */
+  sealed?: number
+) {
   assertLevelPermission(actor);
   const player = await loadPlayer(playerId);
+  if (await isKitSheet(player)) {
+    const kit = await kitLevelUp();
+    return kit.rollKitPool(
+      player,
+      await loadClass(player),
+      'hp',
+      actor,
+      sealed
+    );
+  }
   const snap = snapshotOf(player);
   const level = snap.level + 1;
   if (earnedLevel(snap.level, snap.pool) < level) {
@@ -1207,6 +1259,28 @@ export async function rollHp(playerId: string, actor: IActor) {
     }
     throw error;
   }
+}
+
+/** The energy die (Chi), which only a class 2.0 has. */
+export async function rollEnergy(
+  playerId: string,
+  actor: IActor,
+  /** Class 2.0: the sealed level being edited. */
+  sealed?: number
+) {
+  assertLevelPermission(actor);
+  const player = await loadPlayer(playerId);
+  if (!(await isKitSheet(player))) {
+    throw new LevelUpError('Esta classe não tem dado de Chi.', 409);
+  }
+  const kit = await kitLevelUp();
+  return kit.rollKitPool(
+    player,
+    await loadClass(player),
+    'energy',
+    actor,
+    sealed
+  );
 }
 
 // ── Validação das escolhas ───────────────────────────────
@@ -1953,7 +2027,7 @@ const guardOf = (player: IPlayerDoc, snap: ISnapshot) => ({
  * no histórico sem ter acontecido. O oposto (ficha mudada sem registro) não
  * pode ocorrer, porque a ficha só é escrita depois do evento existir.
  */
-async function withEvent<T>(
+export async function withEvent<T>(
   playerId: Types.ObjectId,
   kind: PlayerEventKind,
   actor: IActor,
@@ -2063,6 +2137,10 @@ export async function sealLevel(
 ) {
   assertLevelPermission(actor);
   const player = await loadPlayer(playerId);
+  if (await isKitSheet(player)) {
+    const kit = await kitLevelUp();
+    return kit.sealKit(player, await loadClass(player), choices, actor);
+  }
   const snap = snapshotOf(player);
   const level = snap.level + 1;
   if (earnedLevel(snap.level, snap.pool) < level || level > MAX_LEVEL) {
@@ -2134,6 +2212,11 @@ export async function reopenLevel(
     .slice(0, 300);
   if (!why) throw new LevelUpError('Escreva o motivo da reabertura.');
   const player = await loadPlayer(playerId);
+  if (await isKitSheet(player)) {
+    const kit = await kitLevelUp();
+    const klass = await loadClass(player);
+    return kit.reopenKit(player, klass, level, why, actor);
+  }
   const snap = snapshotOf(player);
   const lock = snap.levelLocks.find(
     (l) => l.level === level && l.status === 'sealed'
@@ -2189,6 +2272,11 @@ export async function editSealedLevel(
     .slice(0, 300);
   if (!why) throw new LevelUpError('Escreva o motivo da edição.');
   const player = await loadPlayer(playerId);
+  if (await isKitSheet(player)) {
+    const kit = await kitLevelUp();
+    const klass = await loadClass(player);
+    return kit.editKitLevel(player, klass, level, choices, why, actor);
+  }
   const snap = snapshotOf(player);
   const lock = snap.levelLocks.find(
     (l) => l.level === level && l.status === 'sealed'

@@ -18,6 +18,8 @@ interface IProps {
   searchLabel?: string;
   /** Shows the label above the trigger (otherwise only to screen readers). */
   showLabel?: boolean;
+  /** Panel as wide as the field and no taller than about five options. */
+  fit?: boolean;
 }
 
 /** Custom select: popover on desktop, bottom sheet on the phone. */
@@ -28,6 +30,7 @@ const Dropdown = ({
   onChange,
   searchLabel,
   showLabel,
+  fit,
 }: IProps) => {
   const handles = useCssHandles(DropdownHandles);
   const id = useId();
@@ -46,7 +49,7 @@ const Dropdown = ({
     panelRef,
     onPanelKeyDown,
     onTriggerKeyDown,
-  } = useDropdown(options, value, onChange, sheet);
+  } = useDropdown(options, value, onChange, sheet, fit);
 
   const current = options.find((o) => o.value === value) ?? options[0];
   const activeId = list[active] ? `${id}-${active}` : undefined;
@@ -106,7 +109,7 @@ const Dropdown = ({
             ref={panelRef}
             className={`${handles.dropdownPanel}${
               sheet ? ` ${applyModifiers(handles.dropdownPanel, 'sheet')}` : ''
-            }`}
+            }${fit ? ` ${applyModifiers(handles.dropdownPanel, 'fit')}` : ''}`}
             onKeyDown={onPanelKeyDown}
             {...(sheet && {
               role: 'dialog',
@@ -161,6 +164,7 @@ const Dropdown = ({
                   role="option"
                   className={handles.dropdownOption}
                   aria-selected={option.value === value}
+                  aria-disabled={option.disabled || undefined}
                   data-active={i === active ? '' : undefined}
                   onPointerMove={() => i !== active && setActive(i)}
                   onClick={() => pick(option)}
@@ -180,6 +184,11 @@ const Dropdown = ({
                   )}
                   <span>
                     {option.label}
+                    {option.reason && (
+                      <small className={handles.dropdownHint}>
+                        {option.reason}
+                      </small>
+                    )}
                     {option.hint && (
                       <small className={handles.dropdownHint}>
                         {option.hint}

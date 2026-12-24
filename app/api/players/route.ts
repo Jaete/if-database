@@ -5,6 +5,7 @@ import type IPlayer from '@/db/players/player';
 import { createEntityService } from '@/services/createEntityService';
 import { createCollectionHandlers } from '@/app/api/_entity/handlers';
 import { uniqueClassConflict } from '@/services/class.service';
+import { getReservedArchetypeIds } from '@/services/classArchetypes.service';
 import { uniqueRaceConflict } from '@/services/race.service';
 import { getAuthorizedSession } from '@/services/auth.service';
 import { createPlayer } from '@/services/player.service';
@@ -30,7 +31,9 @@ const handlers = createCollectionHandlers({
   service: createEntityService<IPlayer>(PlayerModel),
   notFoundLabel: 'Jogador não encontrado',
   // Rascunho e estado de criação não saem na leitura pública.
-  redact: (doc, isStaff) => redactPlayer(doc, isStaff),
+  redact: (doc, isStaff, reserved) =>
+    redactPlayer(doc, isStaff, reserved as Set<string> | undefined),
+  redactContext: getReservedArchetypeIds,
   validate,
   // Passa pela mesma limpeza e conferência da edição (raça, classe, talentos).
   create: async (body) => {

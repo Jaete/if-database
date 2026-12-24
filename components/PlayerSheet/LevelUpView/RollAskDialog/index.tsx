@@ -11,6 +11,8 @@ import { useDialogFocus } from '../useDialogFocus';
 interface IProps {
   level: number;
   die: number;
+  /** Class 2.0 energy: the pool being rolled, instead of life. */
+  pool?: { name: string; of: string; half: boolean };
   conMod: number;
   fixed: number;
   onFixed: () => void;
@@ -25,6 +27,7 @@ interface IProps {
 const RollAskDialog = ({
   level,
   die,
+  pool,
   conMod,
   fixed,
   onFixed,
@@ -63,15 +66,16 @@ const RollAskDialog = ({
         <div className={handles.luWax} data-roll>
           <D10Icon />
         </div>
-        <h3 id="lu-roll-title">Rolar o dado de vida?</h3>
+        <h3 id="lu-roll-title">Rolar o dado de {pool?.name ?? 'vida'}?</h3>
         <p id="lu-roll-desc">
           Você rola 1d{die} e soma CON {formatModifier(conMod)}. O resultado
-          vale para a vida do nível {level}.
+          vale para {pool?.of ?? 'a vida'} do nível {level}.
         </p>
         <ul className={handles.luWarnList}>
           <li>
             <b>Não dá para voltar.</b> Se sair 1, o nível {level} dá só +{low}{' '}
-            de vida. Não há segunda rolagem nem troca para o valor fixo depois.
+            de {pool?.name ?? 'vida'}. Não há segunda rolagem nem troca para{' '}
+            {pool?.half ? 'a metade' : 'o valor fixo'} depois.
           </li>
           <li>
             <b>A rolagem fica gravada no banco:</b> valor, data, hora e quem
@@ -88,7 +92,8 @@ const RollAskDialog = ({
         </label>
         <div className={handles.luDialogActs}>
           <LevelUpButton onClick={onFixed}>
-            Usar o valor fixo (+{Math.max(1, fixed + conMod)})
+            Usar {pool?.half ? 'a metade' : 'o valor fixo'} (+
+            {Math.max(1, fixed + conMod)})
           </LevelUpButton>
           <LevelUpButton
             variant="primary"

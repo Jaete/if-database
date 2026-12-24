@@ -16,6 +16,7 @@ import LevelUpPill from '../../LevelUpPill';
 import LevelUpViewHandles from '../../LevelUpView/handles';
 import CreationViewHandles from '../handles';
 import { useStep } from '../useStep';
+import KitLocked from '../KitLocked';
 
 const COMMON_LANGUAGES = [
   'Comum',
@@ -55,6 +56,7 @@ const SkillsStep = () => {
       </div>
     );
   }
+  if (k.kit?.locked) return <KitLocked className={k.name} />;
   const chosen = d.classSkills;
   const g = d.grants;
   // Mestiço: the traits grant extra picks, some from a closed list.

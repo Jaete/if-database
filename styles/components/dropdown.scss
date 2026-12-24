@@ -94,6 +94,14 @@
   @include main-sm($color-text, $font-weight-regular);
   @include fade-in(0.14s);
 
+  &--fit .dropdownSearch input {
+    min-height: $spacing-9;
+
+    @include mobile {
+      min-height: $spacing-11;
+    }
+  }
+
   &--sheet {
     inset: auto 0 0;
     max-height: 78dvh;
@@ -193,6 +201,11 @@
   &[data-active] {
     background: $accent-overlay-hover;
     border-color: $color-accent-line;
+  }
+
+  &[aria-disabled='true'] {
+    color: $color-text-muted;
+    cursor: not-allowed;
   }
 }
 

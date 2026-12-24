@@ -9,6 +9,7 @@ import {
   buildClassDoc,
   diffPaths,
   parseCosts,
+  removedIds,
   typeFromText,
   type IClassOverlay,
 } from '../lib/classDoc';
@@ -44,14 +45,16 @@ const result = buildClassDoc(DOC, OVERLAY);
 const kit = result.kit!;
 const power = (ref: string) => kit.powers.find((p) => p.ref === ref)!;
 
-test('valid document: no issues', () => {
-  assert.deepEqual(result.issues, []);
+test('valid document: no errors, unused numbers only warn', () => {
+  assert.deepEqual(
+    result.issues.map((i) => `${i.level}:${i.where}`),
+    ['warning:Numeração']
+  );
 });
 
 test('unsettled values are pending, never zero or empty', () => {
   const first = kit.progression[0];
-  assert.equal(first.status, 'pending');
-  assert.equal(first.baseAbilities, 'Base a conferir');
+  assert.equal(first.baseAbilities, 'Posturas do Tear; Olho de Agulha');
   assert.equal(kit.progression[1].baseAbilities, undefined);
   assert.equal(kit.progression[1].abilityScorePoints, 2);
   assert.ok(result.pendings.some((p) => p.text.includes('Proficiências')));
@@ -102,16 +105,85 @@ test('reserved slot, editorial review and missing P numbers', () => {
     ['P11']
   );
   assert.ok(power('P11').description.includes('Confirmar'));
-  assert.ok(result.pendings.some((p) => p.target === 'P21'));
+  assert.match(result.issues[0].message, /P21/);
 });
 
 test('a renamed power keeps its id', () => {
   const next = buildClassDoc(DOC.replaceAll('Mão Firme', 'Mão Leve'), OVERLAY, {
-    previousIds: { P20: 'mao-firme' },
+    previous: [{ id: 'mao-firme', ref: 'P20', name: 'Mão Firme' }],
   });
   const renamed = next.kit!.powers.find((p) => p.ref === 'P20')!;
   assert.equal(renamed.name, 'Mão Leve');
   assert.equal(renamed.id, 'mao-firme');
+});
+
+const named = (name: string) => kit.powers.find((p) => p.name === name)!;
+
+test('unnumbered powers: summary, full text, ids by current name', () => {
+  const quick = named('Laço Rápido');
+  assert.equal(quick.ref, undefined);
+  assert.equal(quick.origin, 'general');
+  assert.equal(quick.summary, 'Laça na hora.');
+  assert.equal(quick.description, 'O laço sai antes do aviso.');
+  assert.deepEqual(quick.limits, [{ max: 1, per: 'turn' }]);
+  const next = buildClassDoc(DOC, OVERLAY, {
+    previous: [{ id: 'antigo', ref: 'P99', name: 'Laço Rápido' }],
+  });
+  assert.equal(
+    next.kit!.powers.find((p) => p.name === quick.name)!.id,
+    'antigo'
+  );
+  const gone = buildClassDoc(DOC, OVERLAY, {
+    previous: [{ id: 'sumido', name: 'Outro' }],
+  });
+  assert.ok(gone.issues.some((i) => /sumiu/.test(i.message)));
+});
+
+test('stance cost: the second number replaces the first', () => {
+  // "PL" is not a resource the importer knows: add one that is.
+  const doc = DOC.replace('3 PL; Calma 2', '3 PC; Calma 2');
+  const costs = buildClassDoc(doc, OVERLAY).kit!.powers.find(
+    (p) => p.name === 'Laço Rápido'
+  )!.costs;
+  assert.deepEqual(costs, [
+    {
+      text: '3 PC (2 PC em postura Calma)',
+      resource: 'pc',
+      amount: 3,
+      stance: { id: 'calma', amount: 2 },
+    },
+  ]);
+  // Not a stance: literal, and pending.
+  const slow = named('Laço Lento');
+  assert.deepEqual(slow.costs, [{ text: '3 PL; Pressa 2' }]);
+  assert.ok(slow.pending.some((p) => p.includes('Pressa 2')));
+});
+
+test('base abilities and stances', () => {
+  assert.equal(named('Posturas do Tear').level, 1);
+  assert.equal(named('Posturas do Tear').type, 'Escolha');
+  assert.equal(named('Olho de Agulha').origin, 'base');
+  assert.equal(
+    kit.stances[0].summary,
+    'Níveis 1: Esperar. Níveis 2: Esperar mais.'
+  );
+  assert.equal(kit.stanceSwitch?.text, 'A troca custa um respiro.');
+  assert.match(
+    messages(edit('|     1 | Olho de Agulha  |', '|     1 | Olho Cego |')),
+    /não tem texto/
+  );
+});
+
+test('list items and the closing paragraph of an archetype', () => {
+  assert.equal(
+    named('Arremate').description,
+    'Escolha um fim:\n- Cortar: solta o fio.\n- Atar: prende o fio.\nVale um só.'
+  );
+  assert.equal(
+    kit.archetypes[0].description.at(-1),
+    'O Bordador guarda as sobras. Os benefícios do arquétipo não se acumulam.'
+  );
+  assert.ok(kit.notes.some((n) => n.text === 'E1 — Linha — Uma por vez'));
 });
 
 test('unread lines fail the import', () => {
@@ -123,11 +195,11 @@ test('unread lines fail the import', () => {
 
 test('table and text names must agree', () => {
   assert.match(
-    messages(edit('| 20 | Mão Firme |', '| 20 | Mão Fraca |')),
+    messages(edit('|  20 | Mão Firme |', '|  20 | Mão Fraca |')),
     /difere do texto/
   );
   assert.match(
-    messages(edit('| 6 | Ponto Atrás |', '| 6 | Ponto Adiante |')),
+    messages(edit('|     6 | Ponto Atrás |', '|     6 | Ponto Adiante |')),
     /não tem texto/
   );
 });
@@ -150,6 +222,63 @@ test('counts and requirements are mandatory', () => {
 test('diffPaths points at what changed', () => {
   assert.deepEqual(diffPaths({ a: [{ b: 1 }] }, { a: [{ b: 2 }] }), ['a.0.b']);
   assert.deepEqual(diffPaths(kit, structuredClone(kit)), []);
+});
+
+test('prose the player must read is a visible rule, literally', () => {
+  const doc = edit(
+    '## Progressão\n',
+    '## Progressão\n\nPode adiar o arquétipo.\n\n- PV no máximo.\n\nNota editorial: só a equipe.\n'
+  );
+  const read = buildClassDoc(doc, OVERLAY).kit!;
+  assert.deepEqual(read.sharedRules, [
+    'Pode adiar o arquétipo.',
+    'PV no máximo.',
+    'Fios não cortam aliados.',
+  ]);
+  assert.ok(read.notes.some((n) => n.text === 'Nota editorial: só a equipe.'));
+  assert.ok(!kit.sharedRules.some((r) => /tear/i.test(r)));
+});
+
+test('an editorial sentence stays public and is listed for review', () => {
+  const sentence =
+    'Aplicar a regra de Agarrão vigente, sem criar uma regra substituta.';
+  const read = buildClassDoc(
+    edit('Refaz um nó.', `Refaz um nó. ${sentence}`),
+    OVERLAY
+  );
+  assert.ok(read.review.some((r) => r.excerpt === sentence));
+  const found = read.kit!.powers.find((p) => p.ref === 'P11')!;
+  assert.ok(found.description.includes(sentence));
+});
+
+test('an unrecognised closing paragraph stays in the ability and warns', () => {
+  const doc = edit(' Os benefícios do arquétipo não se acumulam.', '');
+  const read = buildClassDoc(doc, OVERLAY);
+  const last = read.kit!.powers.find((p) => p.name === 'Arremate')!;
+  assert.ok(last.description.endsWith('\n\nO Bordador guarda as sobras.'));
+  assert.ok(!read.kit!.archetypes[0].description.join().includes('sobras'));
+  assert.ok(
+    read.issues.some((i) => i.level === 'warning' && i.where === 'Arremate')
+  );
+});
+
+test('ids that would disappear are listed, renames included', () => {
+  assert.deepEqual(removedIds(undefined, kit), []);
+  assert.deepEqual(removedIds(kit, structuredClone(kit)), []);
+  const renamed = buildClassDoc(DOC.replaceAll('Laço Lento', 'Laço Manso'), {
+    ...OVERLAY,
+  }).kit!;
+  assert.deepEqual(removedIds(kit, renamed), [
+    'power:laco-lento ("Laço Lento")',
+  ]);
+});
+
+test('a power entry must quote that power, not just the document', () => {
+  const overlay: IClassOverlay = {
+    ...OVERLAY,
+    powers: [{ ref: 'P22', quote: 'o laço sai antes do aviso' }],
+  };
+  assert.match(messages(DOC, overlay), /não está em "Nó Duplo"/);
 });
 
 console.log(`\n${passed} testes passaram.`);

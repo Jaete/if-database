@@ -440,10 +440,12 @@ export type CreationStep =
   | 'equipamento'
   | 'historia';
 
-export type WizardStepId = CreationStep | 'revisao';
+export type WizardStepId = CreationStep | 'tecnicas' | 'revisao';
 
 export interface IIssue {
   step: CreationStep;
+  /** Wizard page of a `nivel1` issue that has one of its own (class 2.0). */
+  part?: 'tecnicas';
   kind: 'required' | 'recommended';
   message: string;
 }

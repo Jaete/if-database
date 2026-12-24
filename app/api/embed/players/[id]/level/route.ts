@@ -11,9 +11,11 @@ import {
   getSealedPlan,
   markSeen,
   reopenLevel,
+  rollEnergy,
   rollHp,
   sealLevel,
 } from '@/services/levelUp.service';
+import { chooseLateArchetype } from '@/services/levelUpKit.service';
 import type { ISealChoices } from '@/lib/levelUp';
 
 /**
@@ -43,6 +45,7 @@ const fail = (error: unknown) => {
 // GET ?view=access            → { isStaff, isOwner }
 // GET ?view=plan              → o plano do próximo nível (dono ou admin)
 // GET ?view=sealed&level=N    → o plano de um nível selado (admin)
+// Class 2.0: both plans are `IKitLevelPlan` and take `&archetype=<id>`.
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -61,11 +64,14 @@ export async function GET(
     if (!actor) {
       return NextResponse.json({ error: 'Não autorizado' }, { status: 403 });
     }
+    const archetype = request.nextUrl.searchParams.get('archetype');
     if (view === 'plan')
-      return NextResponse.json(await getLevelPlan(id, actor));
+      return NextResponse.json(await getLevelPlan(id, actor, archetype));
     if (view === 'sealed') {
       const level = Number(request.nextUrl.searchParams.get('level'));
-      return NextResponse.json(await getSealedPlan(id, level, actor));
+      return NextResponse.json(
+        await getSealedPlan(id, level, actor, archetype)
+      );
     }
     return NextResponse.json({ error: 'Pedido inválido' }, { status: 400 });
   } catch (error) {
@@ -92,9 +98,20 @@ export async function POST(
 
     let result: Record<string, unknown> = {};
     switch (body?.action) {
-      case 'roll':
+      case 'roll': {
         // A rolagem não devolve a ficha: só o resultado gravado.
-        return NextResponse.json(await rollHp(id, actor));
+        // Class 2.0: `level` is the sealed level being edited.
+        const sealed = body.level === undefined ? undefined : level;
+        return NextResponse.json(
+          body.pool === 'energy'
+            ? await rollEnergy(id, actor, sealed)
+            : await rollHp(id, actor, sealed)
+        );
+      }
+      // Class 2.0: the archetype taken after its level.
+      case 'archetype':
+        result = await chooseLateArchetype(id, body, actor);
+        break;
       case 'seal':
         result = await sealLevel(id, body.choices as ISealChoices, actor);
         break;

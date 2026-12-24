@@ -9,8 +9,14 @@ import {
   checkStaffPicks,
   writeStaffPicks,
 } from './pendingPicks.service';
+import { applyKitConPools } from './kitConPools';
 import { planStaffSpeed } from './sheetSpeed.service';
 import { planStaffOrigin } from './crossEvolution.service';
+import CharacterClassModel from '../db/classes/classes';
+import type { IClassKit } from '../db/classDrafts/classKit.d';
+import type { IClassPicks } from '../db/players/player.d';
+import { KitRuleError } from '../lib/levelUpKit';
+import { staffClassPicks } from './levelUpKit.service';
 import { normalizeStats } from '../lib/staffStats';
 import { attributeKeyOf, modifierOf, spellSaveDC } from '../lib/stats';
 
@@ -86,6 +92,38 @@ export class SheetEditError extends Error {
   }
 }
 
+/** What to store for the `classPicks` of a staff draft (class 2.0). */
+async function planStaffClassPicks(
+  before: Record<string, unknown>,
+  data: Record<string, unknown>,
+  raw: unknown
+): Promise<{ classPicks?: IClassPicks | null }> {
+  const classId = String(before.classId ?? '');
+  if ('classId' in data && String(data.classId ?? '') !== classId) {
+    throw new SheetEditError('Salve a troca de classe antes das escolhas.');
+  }
+  const klass = /^[0-9a-f]{24}$/i.test(classId)
+    ? await CharacterClassModel.findById(classId)
+        .select('edition kit')
+        .lean<{ edition?: number; kit?: IClassKit }>()
+    : null;
+  if (klass?.edition !== 2 || !klass.kit) {
+    throw new SheetEditError('A classe da ficha não tem escolhas deste tipo.');
+  }
+  try {
+    return {
+      classPicks: staffClassPicks(
+        klass.kit,
+        raw,
+        before.classPicks as IClassPicks | undefined
+      ),
+    };
+  } catch (error) {
+    if (error instanceof KitRuleError) throw new SheetEditError(error.message);
+    throw error;
+  }
+}
+
 /**
  * A edição livre da ficha pela staff (o PUT do embed): grava os campos
  * graváveis, confere raça, classe, magias e talentos, e audita o antes → depois.
@@ -112,11 +150,14 @@ export async function staffEditSheet(
   // `originCity` and `crossEvolution` are not writable fields either.
   const hasOrigin = 'originCity' in fields || 'crossEvolution' in fields;
   normalizeSkills(data);
+  // Class 2.0 picks: not a writable field either.
+  const hasClassPicks = 'classPicks' in fields;
   if (
     Object.keys(data).length === 0 &&
     Object.keys(picksIn).length === 0 &&
     !hasSpeed &&
-    !hasOrigin
+    !hasOrigin &&
+    !hasClassPicks
   ) {
     throw new SheetEditError('Nada para salvar', 400);
   }
@@ -164,12 +205,18 @@ export async function staffEditSheet(
   let updated;
   let speed: Awaited<ReturnType<typeof planStaffSpeed>> = null;
   try {
+    // Before the speed plan, which merges into `data.combat` when there is one.
+    if (before) await applyKitConPools(before, data);
     if (hasSpeed && before) {
       speed = await planStaffSpeed(before, data, fields.staffSpeed);
     }
     const origin =
       hasOrigin && before ? await planStaffOrigin(before, fields) : null;
-    const set = { ...speed?.set, ...origin?.set };
+    const classPicks =
+      hasClassPicks && before
+        ? await planStaffClassPicks(before, data, fields.classPicks)
+        : {};
+    const set = { ...speed?.set, ...origin?.set, ...classPicks };
     const unset = { ...speed?.unset, ...origin?.unset };
     updated =
       Object.keys(data).length > 0 ||
@@ -192,8 +239,15 @@ export async function staffEditSheet(
     throw error;
   }
   if (!updated) throw new SheetEditError('Ficha não encontrada', 404);
+  // Why the staff used a locked option of a class 2.0.
+  const kitReason = String(
+    (fields.classPicks as { reason?: unknown } | null)?.reason ?? ''
+  )
+    .trim()
+    .slice(0, 300);
+  const reason = [picks?.reason, kitReason].filter(Boolean).join(' · ');
   await recordAudit(id, before, () => rawSheet(id), actor, 'embed-edit', {
-    ...(picks?.reason ? { reason: picks.reason } : {}),
+    ...(reason ? { reason } : {}),
     ...(speed ? { extra: [speed.change] } : {}),
   });
   return updated;

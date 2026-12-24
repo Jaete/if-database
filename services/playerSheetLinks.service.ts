@@ -288,6 +288,8 @@ export type ClassForTalents = Pick<
   | 'levels'
   | 'features'
   | 'talentLevels'
+  | 'edition'
+  | 'kit'
 > &
   // Só a leitura da ficha carrega os arquétipos (as concessões deles).
   Partial<Pick<ICharacterClass, 'archetypes'>>;
@@ -357,7 +359,9 @@ export async function deriveGrantsFor(
   raceBook?: IRaceBook
 ): Promise<IDerivedGrants> {
   const empty: IDerivedGrants = { granted: [], pending: [] };
-  let klass = initialClass;
+  // A class 2.0 grants no talent; its slug must not reach the definitions of
+  // the class it replaces.
+  let klass = initialClass?.edition === 2 ? null : initialClass;
   const talents = readStoredTalents(source.talents);
   const hasRace = OBJECT_ID.test(String(source.raceId ?? ''));
   if (!klass && talents.length === 0 && !hasRace) return empty;
@@ -458,6 +462,8 @@ export async function loadClassForTalents(classId: unknown) {
         talents: 1,
         levels: 1,
         talentLevels: 1,
+        edition: 1,
+        'kit.progression': 1,
         features: {
           $filter: {
             input: { $ifNull: ['$features', []] },
@@ -765,14 +771,22 @@ async function prepareClassWrite(
   const next = update.classId;
   if (next === null || next === undefined || next === '') {
     update.classId = null;
+    await resetClassChoices(stored, update, isStaff, null);
     return;
   }
   const id = String(next);
   if (!OBJECT_ID.test(id)) throw new PlayerSheetError('Classe inválida.');
 
   const klass = await CharacterClassModel.findById(id)
-    .select('name edition selectable unavailableReason kit.status')
-    .lean<IClassAvailability & { name?: string; kit?: unknown }>();
+    .select(
+      'name edition selectable unavailableReason kit.status kit.archetypes.id'
+    )
+    .lean<
+      IClassAvailability & {
+        name?: string;
+        kit?: { status?: string; archetypes?: { id: string }[] };
+      }
+    >();
   if (!klass) throw new PlayerSheetError('Classe não encontrada no códice.');
 
   // Só a ESCOLHA é barrada: quem já está na classe salva a ficha normalmente.
@@ -786,6 +800,69 @@ async function prepareClassWrite(
 
   update.classId = id;
   update.class = klass.name;
+  if (id !== String(stored?.classId ?? '')) {
+    await resetClassChoices(stored, update, isStaff, klass);
+  }
+}
+
+const classEdition = async (classId: unknown) => {
+  const id = String(classId ?? '');
+  if (!OBJECT_ID.test(id)) return undefined;
+  const klass = await CharacterClassModel.findById(id)
+    .select('edition')
+    .lean<{ edition?: number }>();
+  return klass?.edition;
+};
+
+const archetypeSlug = (value: unknown): string | undefined =>
+  isRecord(value) && typeof value.slug === 'string' && value.slug
+    ? value.slug
+    : undefined;
+
+/**
+ * The class changed: the 2.0 picks belong to the old one. `archetype.slug`
+ * holds a kit id, so it goes too when either side is a class 2.0, even one
+ * stored without a class. A staff edit is final: the archetype sent in the same
+ * write stays if it belongs to the new kit or, leaving a 2.0 class for an old
+ * one, if it differs from the stored id.
+ */
+async function resetClassChoices(
+  stored: IStoredSheetLinks | null,
+  update: Record<string, unknown>,
+  isStaff: boolean,
+  next: { edition?: number; kit?: { archetypes?: { id: string }[] } } | null
+): Promise<void> {
+  if (stored?.classPicks) update.classPicks = null;
+  if (!stored?.archetype && !('archetype' in update)) return;
+  const toKit = next?.edition === 2;
+  if (!toKit && (await classEdition(stored?.classId)) !== 2) return;
+  const slug = archetypeSlug(update.archetype);
+  const keeps =
+    isStaff &&
+    !!slug &&
+    (toKit
+      ? !!next?.kit?.archetypes?.some((a) => a.id === slug)
+      : slug !== archetypeSlug(stored?.archetype));
+  if (!keeps) update.archetype = null;
+}
+
+/**
+ * The staff swapped or removed the archetype of a class 2.0: the previous
+ * choice is undone, so its level and the spent retraining go with it. Otherwise
+ * the slots holding exclusives of the old archetype could never be refilled.
+ */
+async function reopenArchetypeChoice(
+  stored: IStoredSheetLinks | null,
+  update: Record<string, unknown>
+): Promise<void> {
+  if ('classPicks' in update || !isRecord(stored?.classPicks)) return;
+  const before = archetypeSlug(stored.archetype);
+  if (!before || before === archetypeSlug(update.archetype)) return;
+  if ((await classEdition(stored.classId)) !== 2) return;
+  const picks = { ...stored.classPicks };
+  delete picks.archetypeChosenAtLevel;
+  delete picks.retrainClosed;
+  update.classPicks = picks;
 }
 
 // ── Escrita ──────────────────────────────────────────────
@@ -804,6 +881,7 @@ export interface IStoredSheetLinks {
   featureChoices?: unknown;
   catalogPicks?: unknown;
   grantPicks?: unknown;
+  classPicks?: unknown;
   playerSpellcasting?: { spellRefs?: unknown };
 }
 
@@ -987,8 +1065,20 @@ export async function prepareSheetLinksWrite(
     }
   }
 
+  // Class 2.0: the archetype is a rules-checked choice (level, race, one-time
+  // retraining), never a generic field the player writes. Judged before a
+  // class change below, on the class the sheet ends up with.
+  if ('archetype' in update && !options.isStaff) {
+    const classId = 'classId' in update ? update.classId : stored?.classId;
+    if ((await classEdition(classId)) === 2) delete update.archetype;
+  }
+
   if ('classId' in update) {
     await prepareClassWrite(stored, update, options.isStaff === true);
+  }
+
+  if ('archetype' in update && options.isStaff) {
+    await reopenArchetypeChoice(stored, update);
   }
 
   if ('talentMilestones' in update) {
@@ -1247,6 +1337,7 @@ export async function prepareSheetLinksCreate(
     'talents' in data ||
     'talentMilestones' in data ||
     'archetypeOrTalent' in data ||
+    'archetype' in data ||
     'classId' in data
   ) {
     await prepareSheetLinksWrite(null, data, options);

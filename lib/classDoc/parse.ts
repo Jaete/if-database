@@ -3,10 +3,11 @@ import type {
   IKitArchetype,
   IKitLevel,
   IKitPower,
+  IKitTable,
 } from '../../db/classDrafts/classKit.d';
 import { clean, fold, slugify } from '../raceDoc/text';
 import { tableOf, type IBlock, type ISection } from './lines';
-import { parseCosts, readPower, typeFromText } from './powers';
+import { parseCosts, readPower, typeFromText, type IPowerText } from './powers';
 import type { IClassDocIssue } from './types';
 
 const UNSETTLED = /conferir/i;
@@ -48,8 +49,29 @@ const error = (
   line?: number
 ) => ctx.issues.push({ level: 'error', where, message, line });
 
+/** Staff only: editorial control, never a rule of the game. */
 const note = (ctx: IParseContext, section: string, block: IBlock) => {
   ctx.kit.notes.push({ section, text: textOf(block) });
+  take(ctx, block);
+};
+
+const EDITORIAL_ONLY = /não publicar|nota editorial/i;
+
+/**
+ * Loose prose of a public section is something the player has to read: it goes
+ * to the visible class rules, literally. Anything else stays with the staff.
+ */
+const rule = (ctx: IParseContext, section: string, block: IBlock) => {
+  const prose = block.kind === 'p' || block.kind === 'bullets';
+  if (!prose || EDITORIAL_ONLY.test(textOf(block))) {
+    note(ctx, section, block);
+    return;
+  }
+  ctx.kit.sharedRules.push(
+    ...(block.kind === 'bullets'
+      ? block.raw.map((line) => clean(line.replace(/^ *- /, '')))
+      : [textOf(block)])
+  );
   take(ctx, block);
 };
 
@@ -113,7 +135,7 @@ function classHeader(ctx: IParseContext, section: ISection) {
 function info(ctx: IParseContext, section: ISection) {
   for (const block of section.blocks) {
     if (block.kind !== 'table') {
-      note(ctx, section.title, block);
+      rule(ctx, section.title, block);
       continue;
     }
     for (const [label, value] of tableOf(block.raw).rows) {
@@ -129,7 +151,7 @@ function info(ctx: IParseContext, section: ISection) {
 function progression(ctx: IParseContext, section: ISection) {
   for (const block of section.blocks) {
     if (block.kind !== 'table') {
-      note(ctx, section.title, block);
+      rule(ctx, section.title, block);
       continue;
     }
     const { head, rows } = tableOf(block.raw);
@@ -179,27 +201,44 @@ function progression(ctx: IParseContext, section: ISection) {
 
 function stances(ctx: IParseContext, section: ISection) {
   const unsettled: string[] = [];
+  const prose: string[] = [];
+  const add = ({ head, rows }: IKitTable) => {
+    for (const [name, ...cells] of rows) {
+      ctx.kit.stances.push({
+        id: slugify(name),
+        name,
+        // One column per level range: each keeps its heading.
+        summary:
+          cells.length > 1
+            ? cells.map((cell, i) => `${head[i + 1]}: ${cell}`).join(' ')
+            : cells[0],
+        status: 'draft',
+        pending: [],
+      });
+    }
+  };
   for (const block of section.blocks) {
     if (block.kind === 'table') {
-      for (const [name, summary] of tableOf(block.raw).rows) {
-        ctx.kit.stances.push({
-          id: slugify(name),
-          name,
-          summary,
-          status: 'draft',
-          pending: [],
-        });
-      }
-      take(ctx, block);
-    } else {
-      const text = textOf(block);
-      ctx.kit.stanceSwitch = { text };
-      unsettled.push(
-        ...text.split(/(?<=\.) /).filter((s) => UNSETTLED.test(s))
+      add(tableOf(block.raw));
+    } else if (block.kind === 'power') {
+      // The stances are also a base ability, with this section as its text.
+      const power = newPower(ctx, readPower(block.raw), 'base');
+      ctx.kit.powers.push(power);
+      power.tables?.forEach(add);
+      prose.push(
+        ...power.description
+          .split('\n\n')
+          .filter((p) => !p.startsWith('[[tabela:'))
       );
-      take(ctx, block);
+    } else {
+      prose.push(textOf(block));
     }
+    take(ctx, block);
   }
+  const switching = prose.filter((p) => /altern|troca/i.test(p));
+  const text = (switching.length ? switching : prose).join(' ');
+  if (text) ctx.kit.stanceSwitch = { text };
+  unsettled.push(...text.split(/(?<=\.) /).filter((s) => UNSETTLED.test(s)));
   if (unsettled.length) {
     for (const stance of ctx.kit.stances) {
       stance.pending.push(...unsettled);
@@ -208,17 +247,59 @@ function stances(ctx: IParseContext, section: ISection) {
   }
 }
 
-function sharedRules(ctx: IParseContext, section: ISection) {
+// ── Base abilities ───────────────────────────────────────
+
+type TBaseRows = Map<string, { level: number; type: string; cost: string }>;
+
+function baseAbilities(
+  ctx: IParseContext,
+  section: ISection,
+  table: TBaseRows
+) {
+  ctx.used.add(section.line);
   for (const block of section.blocks) {
-    if (block.kind === 'bullets') {
-      ctx.kit.sharedRules.push(
-        ...block.raw.map((line) => clean(line.replace(/^ *- /, '')))
-      );
+    if (block.kind === 'table') {
+      const { head, rows } = tableOf(block.raw);
+      if (fold(head[0]) !== 'nivel') continue;
+      for (const [level, ability, type, cost] of rows) {
+        table.set(ability, { level: Number(level), type, cost });
+      }
+      take(ctx, block);
+    } else if (block.kind === 'power') {
+      const power = newPower(ctx, readPower(block.raw), 'base');
+      ctx.kit.powers.push(power);
       take(ctx, block);
     } else {
-      note(ctx, section.title, block);
+      rule(ctx, section.title, block);
     }
   }
+}
+
+/** The base table gives level, type and cost, whichever section has the text. */
+function placeBaseAbilities(ctx: IParseContext, table: TBaseRows) {
+  const base = ctx.kit.powers.filter((p) => p.origin === 'base');
+  for (const power of base) {
+    const row = table.get(power.name);
+    if (!row) {
+      error(ctx, power.name, 'Não está na tabela de habilidades-base.');
+      continue;
+    }
+    if (power.level && power.level !== row.level) {
+      error(ctx, power.name, 'Nível do título difere do nível da tabela.');
+    }
+    power.level = row.level;
+    power.type = row.type;
+    setCosts(ctx, power, row.cost);
+  }
+  for (const name of table.keys()) {
+    if (!base.some((p) => p.name === name)) {
+      error(ctx, name, 'Está na tabela de habilidades-base mas não tem texto.');
+    }
+  }
+}
+
+function sharedRules(ctx: IParseContext, section: ISection) {
+  for (const block of section.blocks) rule(ctx, section.title, block);
 }
 
 function fragments(ctx: IParseContext, section: ISection) {
@@ -239,7 +320,7 @@ function fragments(ctx: IParseContext, section: ISection) {
 function overview(ctx: IParseContext, section: ISection) {
   for (const block of section.blocks) {
     if (block.kind !== 'table') {
-      note(ctx, 'arquetipos', block);
+      rule(ctx, 'arquetipos', block);
       continue;
     }
     for (const [index, name, roles, availability] of tableOf(block.raw).rows) {
@@ -264,29 +345,83 @@ const PROFILE_KEYS = [
 
 export function newPower(
   ctx: IParseContext,
-  raw: string[],
+  text: IPowerText,
   origin: IKitPower['origin']
 ) {
-  const text = readPower(raw);
   const pending = text.summaryOnly
     ? ['O documento traz só o resumo; descrição completa a conferir.']
     : [];
   const power: IKitPower = {
     id: slugify(text.name),
     name: text.name,
-    ref: text.ref,
+    ...(text.ref ? { ref: text.ref } : {}),
     origin,
+    ...(text.level ? { level: text.level } : {}),
     tags: text.tags,
     costs: [],
+    ...(text.summary ? { summary: text.summary } : {}),
     description: text.description,
     status: 'draft',
     pending,
   };
   if (text.tables.length) power.tables = text.tables;
   if (!text.description) {
-    error(ctx, text.ref, 'Habilidade sem texto.');
+    error(ctx, text.ref ?? text.name, 'Habilidade sem texto.');
   }
   return power;
+}
+
+/**
+ * A "Custo" cell. "3 PC; Ofensiva 2" is the usual cost and the one that
+ * replaces it in that stance. Anything else after a ";" stays literal and open.
+ */
+function setCosts(ctx: IParseContext, power: IKitPower, cell: string) {
+  const text = clean(cell);
+  const dual = text.match(/^(\d+) (\p{L}+); (\p{L}+) (\d+)$/u);
+  const stance =
+    dual && ctx.kit.stances.find((s) => fold(s.name) === fold(dual[3]));
+  if (dual && stance) {
+    const [, amount, unit, , reduced] = dual;
+    const [usual] = parseCosts(`${amount} ${unit}`);
+    power.costs = [
+      {
+        ...usual,
+        text: `${usual.text} (${reduced} ${unit} em postura ${stance.name})`,
+        stance: { id: stance.id, amount: Number(reduced) },
+      },
+    ];
+    return;
+  }
+  power.costs = parseCosts(text);
+  const [, ...rest] = text.split(';');
+  if (rest.length) {
+    power.pending.push(
+      `Custo com anotação que o documento não explica: "${rest.join(';').trim()}".`
+    );
+  }
+}
+
+/** A closing paragraph that names itself as about the whole archetype. */
+const ABOUT_ARCHETYPE =
+  /\b(os benefícios|as habilidades|as regras) (do|deste) arquétipo\b|^(este|o) arquétipo\b/i;
+
+/**
+ * The last power block swallows what follows it. Only closing paragraphs that
+ * are clearly about the archetype leave it; any other stays and is reported.
+ */
+function moveAside(ctx: IParseContext, power: IKitPower, entry: IKitArchetype) {
+  const parts = power.description.split('\n\n');
+  let end = parts.length;
+  while (end > 1 && ABOUT_ARCHETYPE.test(parts[end - 1])) end--;
+  entry.description.push(...parts.slice(end));
+  power.description = parts.slice(0, end).join('\n\n');
+  const kept = parts.slice(1, end).filter((p) => !p.startsWith('[[tabela:'));
+  if (!kept.length) return;
+  ctx.issues.push({
+    level: 'warning',
+    where: power.ref ?? power.name,
+    message: `Parágrafo depois da "Descrição completa:" mantido na habilidade; conferir se é do arquétipo: "${kept[0].slice(0, 60)}".`,
+  });
 }
 
 function archetype(
@@ -338,6 +473,8 @@ function archetype(
     { level: number; type: string; cost: string }
   >();
   const powers: IKitPower[] = [];
+  /** Whether the last power closed with a "Descrição completa:" paragraph. */
+  let labelled = false;
   for (const block of section.blocks) {
     const first = block.raw[0];
     if (block.kind === 'image') {
@@ -346,7 +483,9 @@ function archetype(
       ctx.inline.set(fold(name), image[2]);
       take(ctx, block);
     } else if (block.kind === 'power') {
-      powers.push(newPower(ctx, block.raw, 'archetype'));
+      const text = readPower(block.raw);
+      labelled = text.labelled;
+      powers.push(newPower(ctx, text, 'archetype'));
       take(ctx, block);
     } else if (block.kind === 'table') {
       const { head, rows } = tableOf(block.raw);
@@ -389,6 +528,9 @@ function archetype(
   if (!entry.profile) entry.pending.push('Sem perfil.');
   if (entry.pending.length) entry.status = 'pending';
 
+  const last = powers.at(-1);
+  if (last && labelled) moveAside(ctx, last, entry);
+
   const seen = new Set<string>();
   for (const power of powers) {
     const line = table.get(power.name);
@@ -397,11 +539,15 @@ function archetype(
       seen.add(power.name);
       power.level = line.level;
       power.type = line.type;
-      power.costs = parseCosts(line.cost);
+      setCosts(ctx, power, line.cost);
     } else if (power.tags.length === 0) {
       power.origin = 'shared';
     } else {
-      error(ctx, power.ref!, `"${power.name}" não está na tabela de ${name}.`);
+      error(
+        ctx,
+        power.ref ?? power.name,
+        `"${power.name}" não está na tabela de ${name}.`
+      );
     }
     ctx.kit.powers.push(power);
   }
@@ -431,36 +577,36 @@ function techniques(
   for (const block of section.blocks) {
     if (block.kind === 'table') {
       const { head, rows } = tableOf(block.raw);
-      if (head[0] !== 'P') continue;
-      for (const row of rows) {
-        table.set(
-          `P${row[0]}`,
-          Object.fromEntries(head.map((h, i) => [fold(h), row[i]]))
-        );
+      if (!head.some((h) => fold(h) === 'tecnica')) continue;
+      for (const cells of rows) {
+        const row = Object.fromEntries(head.map((h, i) => [fold(h), cells[i]]));
+        // Unnumbered rows ("—", or no "P" column) are matched by name.
+        table.set(/^\d+$/.test(row.p) ? `P${row.p}` : row.tecnica, row);
       }
       take(ctx, block);
     } else if (block.kind === 'power') {
       const power = newPower(
         ctx,
-        block.raw,
+        readPower(block.raw),
         archetypeName ? 'exclusive' : 'general'
       );
       take(ctx, block);
-      const row = table.get(power.ref!);
+      const key = power.ref ?? power.name;
+      const row = table.get(key);
       if (!row) {
-        error(ctx, power.ref!, `"${power.name}" não está na tabela.`);
+        error(ctx, key, `"${power.name}" não está na tabela.`);
         continue;
       }
-      seen.add(power.ref!);
+      seen.add(key);
       if (row.tecnica !== power.name) {
         error(
           ctx,
-          power.ref!,
+          key,
           `Nome da tabela ("${row.tecnica}") difere do texto ("${power.name}").`
         );
       }
       power.level = Number(row['nivel min.']);
-      power.costs = parseCosts(row.custo);
+      setCosts(ctx, power, row.custo);
       if (owner) power.archetypeId = owner.id;
       if (row.tipo !== undefined) {
         power.type = row.tipo;
@@ -475,7 +621,7 @@ function techniques(
       }
       ctx.kit.powers.push(power);
     } else {
-      note(ctx, section.title, block);
+      rule(ctx, section.title, block);
     }
   }
   for (const [ref, row] of table) {
@@ -503,7 +649,20 @@ function media(ctx: IParseContext, section: ISection) {
 /** Routes every section by its heading; unknown ones stay unconsumed. */
 export function parseSections(ctx: IParseContext, sections: ISection[]) {
   let preambleOpen = true;
-  for (const section of sections) {
+  const base: TBaseRows = new Map();
+  let next = 0;
+  /** The section with its subsections ("### Iniciantes") folded in. */
+  const whole = (section: ISection): ISection => {
+    const blocks = [...section.blocks];
+    while (sections[next]?.depth > section.depth) {
+      const child = sections[next++];
+      ctx.used.add(child.line);
+      blocks.push(...child.blocks);
+    }
+    return { ...section, blocks };
+  };
+  while (next < sections.length) {
+    const section = sections[next++];
     const { title, depth } = section;
     const slot = title.match(/^(\d\d)\/\d\d — (.+)$/);
     const exclusive = title.match(/^Técnicas exclusivas: *(.+)$/);
@@ -520,9 +679,11 @@ export function parseSections(ctx: IParseContext, sections: ISection[]) {
     } else if (slot) {
       archetype(ctx, section, slot[1], slot[2]);
     } else if (exclusive) {
-      techniques(ctx, section, exclusive[1]);
+      techniques(ctx, whole(section), exclusive[1]);
     } else if (/^Técnicas gerais/.test(title)) {
-      techniques(ctx, section);
+      techniques(ctx, whole(section));
+    } else if (/^Habilidades-base/.test(title)) {
+      baseAbilities(ctx, whole(section), base);
     } else if (/^Informações fundamentais/.test(title)) {
       known();
       info(ctx, section);
@@ -543,7 +704,7 @@ export function parseSections(ctx: IParseContext, sections: ISection[]) {
       overview(ctx, section);
     } else if (/^Técnicas Marciais/.test(title)) {
       known();
-      section.blocks.forEach((block) => note(ctx, 'tecnicas', block));
+      section.blocks.forEach((block) => rule(ctx, 'tecnicas', block));
     } else if (/^Registro de mídia/.test(title)) {
       known();
       media(ctx, section);
@@ -558,6 +719,14 @@ export function parseSections(ctx: IParseContext, sections: ISection[]) {
             });
           }
           take(ctx, block);
+        } else if (block.kind === 'table') {
+          for (const row of tableOf(block.raw).rows) {
+            ctx.kit.notes.push({
+              section: 'controle-editorial',
+              text: clean(row.join(' — ')),
+            });
+          }
+          take(ctx, block);
         } else {
           skip(ctx, block.lines, 'encerramento do documento');
         }
@@ -566,4 +735,5 @@ export function parseSections(ctx: IParseContext, sections: ISection[]) {
       skip(ctx, [section.line], 'título sem conteúdo');
     }
   }
+  placeBaseAbilities(ctx, base);
 }

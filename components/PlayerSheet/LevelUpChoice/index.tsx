@@ -10,6 +10,8 @@ interface IProps {
   locked?: boolean;
   tags?: ReactNode;
   requirement?: string;
+  /** Said as written, in place of "Requer ...". */
+  reason?: string;
   onSelect: () => void;
   onHover: () => void;
 }
@@ -22,6 +24,7 @@ const LevelUpChoice = ({
   locked,
   tags,
   requirement,
+  reason,
   onSelect,
   onHover,
 }: IProps) => {
@@ -45,8 +48,10 @@ const LevelUpChoice = ({
         {description || 'Sem descrição no catálogo.'}
       </span>
       {tags && <span className={handles.luChoiceTags}>{tags}</span>}
-      {requirement && (
-        <span className={handles.luChoiceReq}>Requer {requirement}</span>
+      {(requirement || reason) && (
+        <span className={handles.luChoiceReq}>
+          {reason ?? `Requer ${requirement}`}
+        </span>
       )}
       <span className={handles.luChoiceTick} aria-hidden="true" />
     </button>

@@ -1,8 +1,22 @@
 import type { ICitizenAbility } from '../db/citizens/citizen';
 import type ICharacterClass from '../db/classes/class.d';
 import type { IClassFeature, IFeatureTable } from '../db/classes/class.d';
+import type { IClassKit } from '../db/classDrafts/classKit.d';
 import CharacterClassModel from '../db/classes/classes';
 import { archetypePickOf, featureKey } from '../db/l10n/classes';
+import {
+  toClassSheet,
+  type IPlayerClassSource,
+} from '../lib/classRules/fromPlayer';
+import { optionSetOf } from '../lib/classRules/options';
+import { readerView } from '../lib/classRules/readerView';
+import {
+  grantedPowers,
+  isTechnique,
+  slotLevels,
+} from '../lib/classRules/slots';
+import type { IClassViewPower } from '../lib/classView/types';
+import { isPublicClass } from '../lib/classView/visibility';
 
 /**
  * As características que a classe ligada concede, prontas para a ficha.
@@ -65,7 +79,7 @@ export async function getGrantedClassAbilities(
   level: number | undefined,
   // A leitura da ficha carrega a classe uma vez e a passa a todos os
   // resolvedores; `undefined` = buscar aqui.
-  preloaded?: Pick<ICharacterClass, 'levels' | 'features'> | null
+  preloaded?: Pick<ICharacterClass, 'edition' | 'levels' | 'features'> | null
 ): Promise<ICitizenAbility[]> {
   if (!classId || !/^[0-9a-f]{24}$/i.test(String(classId))) return [];
   const upTo = Number(level);
@@ -74,10 +88,11 @@ export async function getGrantedClassAbilities(
   const klass =
     preloaded === undefined
       ? await CharacterClassModel.findById(classId)
-          .select('levels features')
-          .lean<Pick<ICharacterClass, 'levels' | 'features'>>()
+          .select('edition levels features')
+          .lean<Pick<ICharacterClass, 'edition' | 'levels' | 'features'>>()
       : preloaded;
-  if (!klass) return [];
+  // Class 2.0 is resolved by `getKitClassAbilities`.
+  if (!klass || klass.edition === 2) return [];
 
   const described = describeBy(klass.features);
   const granted: ICitizenAbility[] = [];
@@ -212,6 +227,110 @@ export function getFeaturePickAbilities(
       description: `Escolha feita em ${feature.name}.`,
       source: 'class',
       level: Number(pick?.level) || undefined,
+    });
+  }
+  return out;
+}
+
+/**
+ * Class 2.0 (`edition === 2`): what the kit grants at the sheet's level plus
+ * the stored picks. An unpublished class gives names and levels only.
+ */
+export function getKitClassAbilities(
+  player: IPlayerClassSource,
+  klass: { edition?: number; kit?: IClassKit }
+): ICitizenAbility[] {
+  const { kit } = klass;
+  if (klass.edition !== 2 || !kit) return [];
+  const published = isPublicClass(klass);
+  const view = readerView(kit);
+  const sheet = toClassSheet(kit, player);
+  // A hidden archetype (reserved slot) grants nothing.
+  const archetype = view.archetypes.find((a) => a.id === sheet.archetype?.id);
+  if (!archetype) delete sheet.archetype;
+
+  const shown = new Map<string, IClassViewPower>(
+    [
+      ...view.abilities,
+      ...view.techniques,
+      ...view.archetypes.flatMap((a) => [...a.abilities, ...a.techniques]),
+    ].map((p) => [p.id, p])
+  );
+  const sets = new Map(
+    [...view.choices, ...view.archetypes.flatMap((a) => a.choices)].map((c) => [
+      c.id,
+      c,
+    ])
+  );
+  const describe = (power: IClassViewPower) =>
+    published
+      ? {
+          description: flattenTables(
+            power.description,
+            power.tables.map((t) => ({ headers: t.head, rows: t.rows }))
+          ),
+        }
+      : {};
+
+  const out: ICitizenAbility[] = grantedPowers(kit, sheet).flatMap((p) => {
+    const power = shown.get(p.id);
+    return power
+      ? [
+          {
+            name: power.name,
+            ...describe(power),
+            source:
+              p.origin === 'archetype'
+                ? ('archetype' as const)
+                : ('class' as const),
+            level: p.level ?? 1,
+          },
+        ]
+      : [];
+  });
+
+  // One pick per open slot: a sheet that lost levels keeps the rest stored.
+  const free = slotLevels(kit, sheet.level);
+  // What belongs to another archetype stays stored but is not shown.
+  const ofOther = (id?: string) => !!id && id !== archetype?.id;
+  for (const pick of sheet.techniques) {
+    const slot = free.indexOf(pick.slotLevel);
+    const raw = kit.powers.find((p) => p.id === pick.powerId);
+    const power = shown.get(pick.powerId);
+    if (slot < 0 || !raw || !power || !isTechnique(raw)) continue;
+    if (raw.origin === 'exclusive' && ofOther(raw.archetypeId)) continue;
+    free.splice(slot, 1);
+    const set = optionSetOf(kit, raw);
+    const option =
+      published && set && pick.option
+        ? set.freeText
+          ? pick.option
+          : (sets.get(set.id)?.options.find((o) => o.id === pick.option)
+              ?.name ?? shown.get(pick.option)?.name)
+        : undefined;
+    out.push({
+      // The option is part of the name: a repeatable technique stays distinct.
+      name: option ? `${power.name} (${option})` : power.name,
+      ...describe(power),
+      source: 'class',
+      level: pick.slotLevel,
+    });
+  }
+
+  if (!published) return out;
+  for (const { setId, optionId } of sheet.choices) {
+    const set = sets.get(setId);
+    const option = set?.freeText
+      ? optionId.trim()
+      : set?.options.find((o) => o.id === optionId)?.name;
+    if (!set || !option) continue;
+    if (ofOther(kit.choiceSets.find((c) => c.id === setId)?.archetypeId)) {
+      continue;
+    }
+    out.push({
+      name: `${set.name}: ${option}`,
+      description: 'Escolha de classe.',
+      source: 'class',
     });
   }
   return out;

@@ -17,7 +17,7 @@ const Pendings = ({ screen }: IProps) => {
   const staff = view.staff;
   if (!staff) return null;
 
-  /** "nivel:3", "archetype:x", "stance:x", "classe" or an editorial code. */
+  /** "nivel:3", "archetype:x", "stance:x", "power:x", "classe" or a code. */
   const target = (id: string): [string, (() => void) | undefined] => {
     const [kind, value] = id.split(':');
     if (kind === 'nivel') {
@@ -38,7 +38,9 @@ const Pendings = ({ screen }: IProps) => {
       return [`Postura ${stance?.name ?? value}`, () => screen.go('classe')];
     }
     if (kind === 'classe') return ['Classe', () => screen.go('classe')];
-    const item = items.find((i) => i.power.staff?.ref === id);
+    const item = items.find((i) =>
+      kind === 'power' ? i.power.id === value : i.power.staff?.ref === id
+    );
     return [
       item?.power.name ?? id,
       item ? () => screen.go(`h-${item.key}`) : undefined,

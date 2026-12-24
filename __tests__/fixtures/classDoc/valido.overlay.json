@@ -6,12 +6,13 @@
     "stances": 1,
     "archetypes": 1,
     "reservedArchetypes": 1,
-    "archetypeAbilities": 2,
+    "archetypeAbilities": 3,
     "sharedRules": 1,
-    "generalTechniques": 1,
+    "generalTechniques": 3,
     "exclusiveTechniques": 1,
     "images": 2,
-    "options:fios": 2
+    "options:fios": 2,
+    "baseAbilities": 2
   },
   "requirements": [
     {
@@ -19,7 +20,11 @@
       "requirement": {
         "kind": "race",
         "mestico": "dominant",
-        "anyOf": [{ "race": "coelhos" }]
+        "anyOf": [
+          {
+            "race": "coelhos"
+          }
+        ]
       },
       "quote": "Coelhos"
     }
@@ -27,8 +32,23 @@
   "powers": [
     {
       "ref": "P22",
-      "limits": [{ "max": 1, "per": "combat" }],
+      "limits": [
+        {
+          "max": 1,
+          "per": "combat"
+        }
+      ],
       "quote": "uma vez por combate"
+    },
+    {
+      "ref": "power:laco-rapido",
+      "limits": [
+        {
+          "max": 1,
+          "per": "turn"
+        }
+      ],
+      "quote": "o laço sai antes do aviso"
     }
   ],
   "choiceSets": [
@@ -37,11 +57,18 @@
       "name": "Fios",
       "archetypeId": "bordador",
       "powerRef": "P11",
-      "optionsFromTable": { "ref": "P11", "column": 0 },
+      "optionsFromTable": {
+        "ref": "P11",
+        "column": 0
+      },
       "quote": "Refaz um nó."
     }
   ],
   "pendings": [
-    { "target": "P11", "text": "Contagem em aberto.", "quote": "contagem" }
+    {
+      "target": "P11",
+      "text": "Contagem em aberto.",
+      "quote": "contagem"
+    }
   ]
 }

@@ -42,7 +42,7 @@ export interface IClassCasting {
 export async function getClassCasting(
   classId: string | undefined,
   level: number | undefined,
-  preloaded?: Pick<ICharacterClass, 'levels'> | null
+  preloaded?: Pick<ICharacterClass, 'edition' | 'levels'> | null
 ): Promise<IClassCasting | null> {
   if (!classId || !/^[0-9a-f]{24}$/i.test(String(classId))) return null;
   const at = Number(level);
@@ -51,10 +51,11 @@ export async function getClassCasting(
   const klass =
     preloaded === undefined
       ? await CharacterClassModel.findById(classId)
-          .select('levels')
-          .lean<Pick<ICharacterClass, 'levels'>>()
+          .select('edition levels')
+          .lean<Pick<ICharacterClass, 'edition' | 'levels'>>()
       : preloaded;
-  if (!klass) return null;
+  // Class 2.0 has no casting table.
+  if (!klass || klass.edition === 2) return null;
 
   const row = (klass.levels ?? [])
     .filter((l) => l.level <= at)

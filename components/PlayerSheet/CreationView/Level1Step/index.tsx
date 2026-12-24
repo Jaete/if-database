@@ -20,6 +20,9 @@ import LevelUpPill from '../../LevelUpPill';
 import LevelUpViewHandles from '../../LevelUpView/handles';
 import CreationViewHandles from '../handles';
 import { useStep } from '../useStep';
+import KitLevel1 from '../KitLevel1';
+import KitLocked from '../KitLocked';
+import { kitViewOf } from '../kit';
 
 /**
  * Nível 1: a vida é automática (o máximo do dado de vida mais o modificador de
@@ -59,6 +62,8 @@ const Level1Step = () => {
       </div>
     );
   }
+  if (k.kit?.locked) return <KitLocked className={k.name} />;
+  const kit = kitViewOf(k);
   const con = d.totals.con;
   const picks = data.creation.featureChoices ?? [];
   const options = k.featureChoices.flatMap((g) => g.options);
@@ -82,7 +87,10 @@ const Level1Step = () => {
     .sort(
       (a, b) => Number(a.reasons.length > 0) - Number(b.reasons.length > 0)
     );
-  const focus = hover ?? picks.find(Boolean) ?? options[0] ?? k.autoFeatures[0];
+  // A class 2.0 reads its features inside the pane: only the talent is left.
+  const focus = kit
+    ? hover
+    : (hover ?? picks.find(Boolean) ?? options[0] ?? k.autoFeatures[0]);
 
   // Escolhas de característica (Armeiro) e de concessão de talento (Estilo do
   // Atirador): gravadas no mesmo formato do selo da subida, sem o nível.
@@ -123,79 +131,89 @@ const Level1Step = () => {
     : undefined;
 
   return (
-    <div className={lu.luContent}>
+    <div
+      className={`${lu.luContent}${
+        kit && !focus ? ` ${lu.luContent}--single` : ''
+      }`}
+    >
       <div className={lu.luPane}>
-        <div className={lu.luPaneHead}>
-          <h3>Vida e características</h3>
-          <p>
-            No 1º nível a vida é o <b>máximo do dado</b> mais o modificador de
-            CON. Sem rolagem e sem escolha.
-          </p>
-        </div>
-        <div className={lu.luHpReveal}>
-          <div>
-            <span>Vida máxima</span>
-            <div>
-              <s>0</s> →{' '}
-              <b>{d.hp !== null ? d.hp : k.hitDie ? '?' : 'a definir'}</b>
+        {kit ? (
+          <KitLevel1 view={kit} />
+        ) : (
+          <>
+            <div className={lu.luPaneHead}>
+              <h3>Vida e características</h3>
+              <p>
+                No 1º nível a vida é o <b>máximo do dado</b> mais o modificador
+                de CON. Sem rolagem e sem escolha.
+              </p>
             </div>
-          </div>
-          <div className={lu.luHpMath}>
-            {k.hitDie ? (
-              d.placed ? (
-                <>
-                  {k.hitDie} (d{k.hitDie} máximo) +{' '}
-                  <b>{modifierOf(con.total)}</b> CON ({formatModifier(con.mod)})
-                  = <b>{d.hp}</b>
-                </>
-              ) : (
-                <>
-                  {k.hitDie} (d{k.hitDie} máximo) + CON. Atribua os atributos
-                  para ver o total.
-                </>
-              )
-            ) : (
-              'Esta classe não tem dado de vida: a staff define a vida na revisão.'
+            <div className={lu.luHpReveal}>
+              <div>
+                <span>Vida máxima</span>
+                <div>
+                  <s>0</s> →{' '}
+                  <b>{d.hp !== null ? d.hp : k.hitDie ? '?' : 'a definir'}</b>
+                </div>
+              </div>
+              <div className={lu.luHpMath}>
+                {k.hitDie ? (
+                  d.placed ? (
+                    <>
+                      {k.hitDie} (d{k.hitDie} máximo) +{' '}
+                      <b>{modifierOf(con.total)}</b> CON (
+                      {formatModifier(con.mod)}) = <b>{d.hp}</b>
+                    </>
+                  ) : (
+                    <>
+                      {k.hitDie} (d{k.hitDie} máximo) + CON. Atribua os
+                      atributos para ver o total.
+                    </>
+                  )
+                ) : (
+                  'Esta classe não tem dado de vida: a staff define a vida na revisão.'
+                )}
+              </div>
+            </div>
+            {k.hpAtFirstLevel && (
+              <small className={handles.crHint}>
+                O tópico da classe diz &ldquo;{k.hpAtFirstLevel}&rdquo;; vale o
+                máximo do dado.
+              </small>
             )}
-          </div>
-        </div>
-        {k.hpAtFirstLevel && (
-          <small className={handles.crHint}>
-            O tópico da classe diz &ldquo;{k.hpAtFirstLevel}&rdquo;; vale o
-            máximo do dado.
-          </small>
-        )}
-        {k.autoFeatures.length > 0 && (
-          <div className={lu.luGains}>
-            {k.autoFeatures.map((name) => {
-              const text = k.featureText[name] ?? '';
-              return (
-                <button
-                  key={name}
-                  type="button"
-                  className={lu.luGain}
-                  aria-pressed={focus === name}
-                  onClick={() => {
-                    setHover(name);
-                    sheetSounds.play('paperSlide');
-                  }}
-                  onMouseEnter={() => setHover(name)}
-                  onFocus={() => setHover(name)}
-                >
-                  <span className={lu.luGainGlyph} aria-hidden="true">
-                    {name.charAt(0)}
-                  </span>
-                  <span className={lu.luGainKey}>Característica</span>
-                  <span className={lu.luGainValue}>{name}</span>
-                  <p>
-                    {text
-                      ? `${text.slice(0, 110)}${text.length > 110 ? '…' : ''}`
-                      : 'O tópico da classe não trouxe o texto desta característica.'}
-                  </p>
-                </button>
-              );
-            })}
-          </div>
+            {k.autoFeatures.length > 0 && (
+              <div className={lu.luGains}>
+                {k.autoFeatures.map((name) => {
+                  const text = k.featureText[name] ?? '';
+                  return (
+                    <button
+                      key={name}
+                      type="button"
+                      className={lu.luGain}
+                      aria-pressed={focus === name}
+                      onClick={() => {
+                        setHover(name);
+                        sheetSounds.play('paperSlide');
+                      }}
+                      onMouseEnter={() => setHover(name)}
+                      onFocus={() => setHover(name)}
+                    >
+                      <span className={lu.luGainGlyph} aria-hidden="true">
+                        {name.charAt(0)}
+                      </span>
+                      <span className={lu.luGainKey}>Característica</span>
+                      <span className={lu.luGainValue}>{name}</span>
+                      <p>
+                        {text
+                          ? `${text.slice(0, 110)}${text.length > 110 ? '…' : ''}`
+                          : 'O tópico da classe não trouxe o texto desta característica.'}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </>
         )}
         {k.featureChoices.map((group, gi) => (
           <div key={gi} className={lu.luPane}>

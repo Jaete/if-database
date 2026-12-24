@@ -12,7 +12,31 @@ import type { IRaceCatalogEntry } from '../db/races/race.d';
 import type { ICitizenRaceChoice } from '../db/citizens/citizen.d';
 import type { ICreationState, IReviewEntry } from '../db/players/player.d';
 import type { PlayerEventKind } from '../db/playerProgress/playerProgress';
+import type { IClassKit } from '../db/classDrafts/classKit.d';
+import type { ICreationKit } from '../db/players/player.d';
 import { stripUnsafeKeys } from '../lib/sanitize';
+import { hitDieSides, maxHp } from '../lib/classRules';
+import { readerView } from '../lib/classRules/readerView';
+import { KitRuleError, poolDie } from '../lib/levelUpKit';
+import {
+  applyStartingKit,
+  backpackWith,
+  creationSheetOf,
+  eligibleTechniques,
+  grantOptions,
+  kitCreationIssues,
+  mergeKitDraft,
+  startingKitChanged,
+  usableKitPicks,
+  type IStartingDesired,
+} from '../lib/creationKit';
+import {
+  kitCreationView,
+  loadCreationKit,
+  type IKitCreationView,
+  type IKitLoaded,
+} from './kitCreation.service';
+import { loadSnapshots } from './sheetEquipment';
 import { MAX_PROFICIENCY, setStaffLevel, skillTotal } from '../lib/skills';
 import { OWN_SHEET_MESSAGE } from '../lib/sheetAccess';
 import { isImageUrl, isUploadedImageUrl } from '../lib/imageUrl';
@@ -315,6 +339,8 @@ export interface IClassInfo {
   preparedLimit: number;
   maxCircle: number;
   caster: boolean;
+  /** Class 2.0 only. `locked` = unfinished, and the reader is not staff. */
+  kit?: Partial<IKitCreationView> & { locked?: boolean };
 }
 
 export interface ICreationContext {
@@ -328,12 +354,13 @@ export interface ICreationContext {
 /** The server's context: `engine` carries the matrix and never leaves. */
 interface IServerContext extends ICreationContext {
   engine?: IHybridEval;
+  kit?: IKitLoaded;
 }
 
 const EMPTY_BOOK: IHybridBook = { races: new Map(), rows: [] };
 
 const CLASS_FIELDS =
-  'name slug hitDie hpAtFirstLevel hpPerLevel startingGil spellcastingAbility proficiencies levels features isSpellcaster';
+  'name slug hitDie hpAtFirstLevel hpPerLevel startingGil spellcastingAbility proficiencies levels features isSpellcaster edition kit';
 
 const cleanName = (raw: string) =>
   raw.replace(/\s*\((?:escolha|escolher)[^)]*\)/i, '').trim();
@@ -467,6 +494,53 @@ async function loadLevel1Picks(
   return { featurePicks, grantPicks };
 }
 
+/** A class 2.0: everything comes from the `kit`, the legacy tables do not. */
+function kitClassInfo(
+  id: string,
+  klass: ICharacterClass & Doc,
+  kit: IClassKit
+): IClassInfo {
+  const creation = kit.creation;
+  const base = readerView(kit).abilities.filter((p) =>
+    kit.powers.some(
+      (k) => k.id === p.id && k.origin === 'base' && (k.level ?? 1) === 1
+    )
+  );
+  return {
+    id,
+    slug: klass.slug,
+    name: klass.name,
+    hitDie: hitDieSides(kit.hitDie),
+    skills: creation
+      ? { n: creation.skills.count, list: creation.skills.list }
+      : { n: null, list: [] },
+    savingThrows: creation?.savingThrows.fixed ?? [],
+    proficiencyBonus:
+      kit.progression.find((l) => l.level === 1)?.proficiencyBonus ?? 2,
+    featureChoices: [],
+    autoFeatures: base.map((p) => p.name),
+    featureText: Object.fromEntries(base.map((p) => [p.name, p.description])),
+    featurePicks: [],
+    grantPicks: [],
+    cantripsKnown: 0,
+    slots: [],
+    preparedLimit: 0,
+    maxCircle: 0,
+    caster: false,
+  };
+}
+
+/** Nothing of an unfinished class for who is not staff. */
+const lockedClassInfo = (info: IClassInfo): IClassInfo => ({
+  ...info,
+  hitDie: null,
+  skills: { n: null, list: [] },
+  savingThrows: [],
+  autoFeatures: [],
+  featureText: {},
+  kit: { locked: true },
+});
+
 export async function loadClassInfo(
   classId: unknown
 ): Promise<IClassInfo | null> {
@@ -476,6 +550,9 @@ export async function loadClassInfo(
     .select(CLASS_FIELDS)
     .lean<ICharacterClass & Doc>();
   if (!klass) return null;
+  if (klass.edition === 2 && klass.kit) {
+    return kitClassInfo(id, klass, klass.kit);
+  }
   const row = (klass.levels ?? []).find((l) => l.level === 1);
   const casting = await getClassCasting(id, 1, klass);
   const die = parseHitDie(klass.hpPerLevel, klass.hitDie);
@@ -530,10 +607,15 @@ async function loadContext(sheet: ISheet): Promise<IServerContext> {
       : [];
   const choice = sheet.raceChoice as ICitizenRaceChoice | undefined;
   const engine = await loadHybrid(race, choice);
+  const klass = await loadClassInfo(sheet.classId);
+  const kit = klass
+    ? await loadCreationKit(sheet.classId, sheet.raceId, sheet.raceChoice)
+    : null;
   return {
     race: race ?? null,
     parents,
-    klass: await loadClassInfo(sheet.classId),
+    klass,
+    ...(kit ? { kit } : {}),
     ...(engine
       ? {
           engine,
@@ -614,9 +696,24 @@ function pendingTraitOptionsOf(ctx: ICreationContext, sheet: ISheet): string[] {
     .map((issue) => issue.message);
 }
 
-/** O que falta, no servidor, com as MESMAS regras que a tela usa. */
-export async function evaluateSheet(sheet: ISheet, ctx?: IServerContext) {
+/** An unfinished class 2.0 is the staff's alone. */
+const lockedFor = (ctx: IServerContext, viewer?: Pick<IActor, 'isStaff'>) =>
+  !!ctx.kit && !ctx.kit.published && viewer?.isStaff === false;
+
+const unavailableMessage = (name?: string) =>
+  `${name ?? 'Esta classe'} está em reformulação: escolha outra classe.`;
+
+/**
+ * O que falta, no servidor, com as MESMAS regras que a tela usa. `viewer` só
+ * importa numa classe 2.0 não publicada: sem ele, avalia como a staff.
+ */
+export async function evaluateSheet(
+  sheet: ISheet,
+  ctx?: IServerContext,
+  viewer?: Pick<IActor, 'isStaff'>
+) {
   const context = ctx ?? (await loadContext(sheet));
+  const locked = lockedFor(context, viewer);
   const creation = sheet.creation ?? {};
   const counts = await spellCounts(sheet.playerSpellcasting?.spellRefs ?? []);
   const g = grantsOf(context, sheet);
@@ -647,7 +744,9 @@ export async function evaluateSheet(sheet: ISheet, ctx?: IServerContext) {
       : pendingTraitOptionsOf(context, sheet),
     klass: context.klass
       ? {
-          skills: context.klass.skills,
+          skills: locked
+            ? { n: classSkillsOf(sheet).length, list: [] }
+            : context.klass.skills,
           featureChoiceCount: context.klass.featureChoices.length,
           featurePicks: context.klass.featurePicks,
           grantPicks: context.klass.grantPicks,
@@ -677,6 +776,16 @@ export async function evaluateSheet(sheet: ISheet, ctx?: IServerContext) {
     },
   };
   const issues = creationIssues(input);
+  if (locked) {
+    issues.push({
+      step: 'classe',
+      kind: 'required',
+      message: unavailableMessage(context.klass?.name),
+    });
+  } else if (context.kit && sheet.status !== 'approved') {
+    const { kit, race, items } = context.kit;
+    issues.push(...kitCreationIssues(kit, race, creation.kit, items));
+  }
   // Fontes de proficiência: sem repetir na mesma lista e no máximo duas
   // aplicações por perícia (o servidor já recusa ao salvar; aqui é o envio).
   const managed = !!context.race?.managed;
@@ -777,7 +886,18 @@ const lacksSpeed = (ctx: IServerContext, sheet: ISheet) => {
  * chamada depois de cada escrita, então o documento nunca guarda um número que
  * não bate com as escolhas ao lado dele.
  */
+/** A save racing this one changes what was read: derive again from the start. */
 async function recompute(id: string) {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    if (await recomputeOnce(id)) return;
+  }
+  throw new CreationError(
+    'A ficha mudou enquanto você editava. Tente de novo.',
+    409
+  );
+}
+
+async function recomputeOnce(id: string): Promise<boolean> {
   const sheet = await loadSheet(id);
   const ctx = await loadContext(sheet);
   const creation = sheet.creation ?? {};
@@ -842,7 +962,15 @@ async function recompute(id: string) {
   }
 
   if (ctx.klass) {
-    set['proficiencies.savingThrows'] = ctx.klass.savingThrows.map((k) => ({
+    const saves = [...ctx.klass.savingThrows];
+    const chosenSave = creation.kit?.saveChoice;
+    if (
+      chosenSave &&
+      ctx.kit?.kit.creation?.savingThrows.choose.includes(chosenSave)
+    ) {
+      saves.push(chosenSave);
+    }
+    set['proficiencies.savingThrows'] = saves.map((k) => ({
       attribute: ATTRIBUTE_LABELS[k][1],
       value: totals[k].mod + pb,
     }));
@@ -917,7 +1045,12 @@ async function recompute(id: string) {
   const speed = speedOf(ctx, sheet);
   if (Object.keys(speed).length > 0) set['combat.speed'] = speed;
   else unsetGil['combat.speed'] = '';
-  if (ctx.klass) {
+  const kitGil = ctx.kit?.kit.creation?.gil;
+  if (kitGil !== undefined) {
+    // Fixed by the class: never rolled.
+    set['equipment.gil'] = kitGil;
+    set['creation.startingGil'] = kitGil;
+  } else if (ctx.klass) {
     const gil = await CreationRollModel.findOne({
       playerId: sheet._id,
       kind: 'gil',
@@ -974,13 +1107,99 @@ async function recompute(id: string) {
     set.talents = [];
   }
 
-  await PlayerModel.updateOne(
-    { _id: id },
+  await recomputeKit(sheet, ctx, complete ? totals.con.total : null, {
+    set,
+    unset: unsetGil,
+  });
+
+  // The write only lands over the class and the granted record it was derived
+  // from; otherwise a copy could end up on the sheet outside the record.
+  const read = (value: unknown) => value ?? { $exists: false };
+  const written = await PlayerModel.updateOne(
+    {
+      _id: id,
+      classId: sheet.classId ?? null,
+      'creation.kit.equipment': read(sheet.creation?.kit?.equipment),
+      'creation.kit.granted': read(sheet.creation?.kit?.granted),
+    },
     {
       $set: set,
       ...(Object.keys(unsetGil).length ? { $unset: unsetGil } : {}),
     }
   );
+  return written.matchedCount > 0;
+}
+
+/**
+ * The part of the derivation only a class 2.0 has: picks, Chi and the starting
+ * equipment. Also takes it all back from a sheet that left such a class.
+ */
+async function recomputeKit(
+  sheet: ISheet,
+  ctx: IServerContext,
+  conTotal: number | null,
+  out: { set: Doc; unset: Doc }
+) {
+  const { set, unset } = out;
+  const picks = sheet.creation?.kit;
+  const loaded = ctx.kit;
+  if (!loaded && !picks) return;
+
+  if (loaded) {
+    if (picks?.techniques || picks?.choices) {
+      const { techniques, choices } = creationSheetOf(
+        loaded.race,
+        usableKitPicks(loaded.kit, picks)
+      );
+      set.classPicks = { techniques, choices };
+    }
+    const die = poolDie(loaded.kit, 'energy');
+    // The class it came from may have had Chi.
+    if (!die) unset.chi = '';
+    else if (conTotal !== null) {
+      const max = maxHp(die, [], modifierOf(conTotal), 'Chi');
+      set.chi = { current: max, max };
+    }
+  } else {
+    unset.chi = '';
+  }
+
+  const grants = loaded?.kit.creation?.equipment.grants ?? [];
+  const desired: IStartingDesired[] = grants.flatMap((grant) => {
+    const itemId = picks?.equipment?.[grant.id];
+    const kept = picks?.granted?.items.some(
+      (g) => g.grant === grant.id && g.itemId === itemId
+    );
+    return itemId &&
+      (kept ||
+        grantOptions(grant, loaded!.items).some((i) => i.itemId === itemId))
+      ? [{ grant, itemId }]
+      : [];
+  });
+  const extras = loaded?.kit.creation?.equipment.extras ?? [];
+  const granted = picks?.granted;
+  const equipment = (sheet.equipment ?? {}) as Doc;
+
+  let items = granted?.items ?? [];
+  if (startingKitChanged(granted, desired)) {
+    const snapshots = await loadSnapshots(desired.map((d) => d.itemId));
+    const next = applyStartingKit(equipment, granted, desired, snapshots);
+    items = next.items;
+    for (const key of ['hand', 'offhand', 'torso', 'inventory'] as const) {
+      if (
+        JSON.stringify(next.equipment[key]) === JSON.stringify(equipment[key])
+      )
+        continue;
+      if (next.equipment[key] === undefined) unset[`equipment.${key}`] = '';
+      else set[`equipment.${key}`] = next.equipment[key];
+    }
+  }
+  const backpack = String(equipment.backpack ?? '');
+  const bag = backpackWith(backpack, granted?.extras ?? [], extras);
+  if (bag.text !== backpack) set['equipment.backpack'] = bag.text;
+
+  if (loaded) set['creation.kit.granted'] = { items, extras: bag.extras };
+  else unset['creation.kit'] = '';
 }
 
 // ── Eventos ──────────────────────────────────────────────
@@ -1162,6 +1381,28 @@ export async function getOrigin(id: string, actor: IActor) {
   return originViewOf(await loadSheet(id), actor);
 }
 
+/** The picks without what the class no longer has; an approved sheet is as is. */
+function usableCreation(
+  ctx: IServerContext,
+  sheet: ISheet
+): ICreationState | undefined {
+  const picks = sheet.creation?.kit;
+  if (!ctx.kit || !picks || sheet.status === 'approved') return sheet.creation;
+  return { ...sheet.creation, kit: usableKitPicks(ctx.kit.kit, picks) };
+}
+
+/** The class as this reader may have it, with what a class 2.0 offers. */
+function classForReader(
+  ctx: IServerContext,
+  sheet: ISheet,
+  actor: IActor
+): IClassInfo | null {
+  if (!ctx.klass || !ctx.kit) return ctx.klass;
+  if (lockedFor(ctx, actor)) return lockedClassInfo(ctx.klass);
+  const view = kitCreationView(ctx.kit, usableCreation(ctx, sheet)?.kit);
+  return view ? { ...ctx.klass, kit: view } : ctx.klass;
+}
+
 export async function getCreation(id: string, actor: IActor) {
   const sheet = await loadSheet(id);
   assertInCreation(sheet);
@@ -1173,17 +1414,20 @@ export async function getCreation(id: string, actor: IActor) {
   const rolls = await CreationRollModel.find({ playerId: sheet._id }).lean();
   return {
     status: sheet.status as PlayerStatus,
-    creation: sheet.creation ?? {},
+    // The picks name pieces of the class: not for a locked one.
+    creation: lockedFor(ctx, actor)
+      ? { ...sheet.creation, kit: undefined }
+      : (usableCreation(ctx, sheet) ?? {}),
     review: sheet.review ?? [],
     context: {
       race: ctx.race,
       parents: ctx.parents,
-      klass: ctx.klass,
+      klass: classForReader(ctx, sheet, actor),
       ...(ctx.hybrid ? { hybrid: ctx.hybrid } : {}),
     },
     rolls: rolls.map(rollView),
     origin: await originViewOf(sheet, actor),
-    issues: await evaluateSheet(sheet, ctx),
+    issues: await evaluateSheet(sheet, ctx, actor),
     // A ficha como a leitura a resolve (raça, classe e magias já ligadas).
     player: await getPlayerById(id),
   };
@@ -1366,6 +1610,8 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
     classId: sheet.classId,
     level: 1,
     talents: sheet.talents,
+    archetype: sheet.archetype,
+    classPicks: sheet.classPicks,
     playerSpellcasting: sheet.playerSpellcasting,
   };
   const prev = {
@@ -1472,6 +1718,67 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
     update['creation.grantPicks'] = [];
     creation.classSkills = [];
     update['creation.classSkills'] = [];
+  }
+
+  // ── Classe 2.0: travada para quem não é staff até ser publicada ──
+  const kitTouched = 'kit' in incoming || Array.isArray(body?.skills);
+  const kitCtx =
+    kitTouched || classChanged || raceChanged || 'raceChoice' in link
+      ? await loadCreationKit(
+          nextClass,
+          nextRace,
+          update.raceChoice ?? sheet.raceChoice
+        )
+      : null;
+  if (kitTouched && kitCtx && !kitCtx.published && !actor.isStaff) {
+    throw new CreationError(
+      unavailableMessage((await loadClassInfo(nextClass))?.name),
+      409
+    );
+  }
+  if ('kit' in incoming && !kitCtx) {
+    throw new CreationError('Esta classe não tem essas escolhas.');
+  }
+  const storedKit: ICreationKit = sheet.creation?.kit ?? {};
+  // A new class keeps only the record of what to take back from the sheet.
+  let nextKit: ICreationKit = classChanged
+    ? storedKit.granted
+      ? { granted: storedKit.granted }
+      : {}
+    : storedKit;
+  if (kitCtx && !classChanged && !actor.isStaff && nextKit.techniques) {
+    if (raceChanged || 'raceChoice' in link) {
+      const kept = eligibleTechniques(kitCtx.kit, kitCtx.race, nextKit);
+      if (kept.length !== nextKit.techniques.length) {
+        nextKit = { ...nextKit, techniques: kept };
+      }
+    }
+  }
+  if ('kit' in incoming && kitCtx) {
+    try {
+      nextKit = mergeKitDraft(
+        { ...kitCtx, isStaff: actor.isStaff },
+        nextKit,
+        incoming.kit
+      );
+    } catch (error) {
+      if (error instanceof KitRuleError) {
+        throw new CreationError(error.message);
+      }
+      throw error;
+    }
+  }
+  // Key by key: the record of the granted items is the derivation's to write.
+  for (const key of [
+    'saveChoice',
+    'techniques',
+    'choices',
+    'equipment',
+  ] as const) {
+    if (JSON.stringify(nextKit[key]) === JSON.stringify(storedKit[key]))
+      continue;
+    if (nextKit[key] === undefined) unset[`creation.kit.${key}`] = '';
+    else update[`creation.kit.${key}`] = nextKit[key];
   }
 
   if ('method' in incoming) {
@@ -2257,7 +2564,7 @@ const REASON_RETURN = 'Ficha devolvida';
 export async function submitSheet(id: string, actor: IActor) {
   const sheet = await loadSheet(id);
   assertWritable(actor, sheet);
-  const issues = await evaluateSheet(sheet);
+  const issues = await evaluateSheet(sheet, undefined, actor);
   if (issues.some((i) => i.kind === 'required')) {
     throw new CreationError('Ainda falta o que é obrigatório.', 422, issues);
   }

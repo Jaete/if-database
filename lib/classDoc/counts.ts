@@ -33,6 +33,7 @@ export function countKit(kit: IClassKit): Record<string, number> {
     ).length,
     archetypeAbilities: of('archetype').length,
     abilitiesPerArchetype: perArchetype('archetype'),
+    baseAbilities: of('base').length,
     sharedRules: of('shared').length,
     generalTechniques: of('general').length,
     exclusiveTechniques: of('exclusive').length,

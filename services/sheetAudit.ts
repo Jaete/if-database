@@ -13,6 +13,7 @@ import {
   type IChange,
 } from '../lib/sheetDiff';
 import { PLAYER_PUBLIC_FIELDS } from '../db/players/publicFields';
+import { getReservedArchetypeIds } from './classArchetypes.service';
 
 /**
  * Auditoria da ficha: TUDO o que muda nela, por quem, por onde, e o que era
@@ -200,8 +201,9 @@ export interface IAuditViewer {
 // O que um visitante pode ver de campo: a whitelist pública da ficha, mais as
 // rolagens da criação e o aviso de observações. Dona e staff veem o resto.
 // `ownerForumUserId` e `creation` não saem para ninguém.
+// `classPicks` is raw ids and free text: the owner and the staff only.
 const PUBLIC_ROOTS = new Set<string>([
-  ...PLAYER_PUBLIC_FIELDS,
+  ...PLAYER_PUBLIC_FIELDS.filter((field) => field !== 'classPicks'),
   'roll',
   'review',
 ]);
@@ -213,6 +215,22 @@ function withoutRefusal(change: IAuditChange): IAuditChange[] {
   const clean = (v: unknown) => (v === REFUSED_EVOLUTION ? null : v);
   const before = clean(change.before);
   const after = clean(change.after);
+  return before === after ? [] : [{ ...change, before, after }];
+}
+
+/** A reserved archetype id reads as "nothing" in the public audit. */
+function withoutReserved(
+  change: IAuditChange,
+  reserved: ReadonlySet<string>
+): IAuditChange[] {
+  if (rootOf(change.path) !== 'archetype') return [change];
+  const clean = (v: unknown) => {
+    const slug = (v as { slug?: unknown } | null)?.slug ?? v;
+    return typeof slug === 'string' && reserved.has(slug) ? null : v;
+  };
+  const before = clean(change.before);
+  const after = clean(change.after);
+  if (before === change.before && after === change.after) return [change];
   return before === after ? [] : [{ ...change, before, after }];
 }
 
@@ -261,6 +279,13 @@ export async function listAudit(
       typeof viewer.forumUserId === 'number' &&
       rows.some((r) => r.sheetOwnerId === viewer.forumUserId));
   const privileged = owner || viewer.isStaff;
+  const touchesArchetype = page.some((r) =>
+    (r.changes ?? []).some((c) => rootOf(c.path) === 'archetype')
+  );
+  const reserved =
+    !privileged && touchesArchetype
+      ? await getReservedArchetypeIds()
+      : new Set<string>();
   // Ficha em branco/rascunho: tudo é da fase de rascunho. Ficha excluída: só o
   // que a entrada marcou como fase de rascunho (sem marca, vale como privada).
   const hidden = (r: { draftPhase?: boolean }) =>
@@ -289,7 +314,7 @@ export async function listAudit(
                 label: c.label,
                 before: c.before,
                 after: c.after,
-              })
+              }).flatMap((change) => withoutReserved(change, reserved))
         )
         .filter(
           (c) =>

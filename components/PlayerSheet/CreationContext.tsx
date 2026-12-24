@@ -19,7 +19,7 @@ export type CreationPayload = Awaited<ReturnType<typeof getCreation>>;
 export type AttributeRoll = Awaited<ReturnType<typeof rollAttributes>>;
 
 export type CreationView = 'sheet' | 'rite' | 'wizard' | 'review';
-export type WizardStep = CreationStep | 'revisao';
+export type WizardStep = CreationStep | 'tecnicas' | 'revisao';
 
 export interface ICreation {
   status?: PlayerStatus;

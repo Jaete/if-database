@@ -7,6 +7,7 @@ import LevelUpButton from '@/components/LevelUpButton';
 import Spinner from '@/components/Spinner';
 import { useCreation } from '../CreationContext';
 import CreationViewHandles from '../CreationView/handles';
+import { skipsSpells } from '../CreationView/kit';
 import '@/styles/components/creation.scss';
 
 const STEPS = [
@@ -39,9 +40,11 @@ const CreationFrame = () => {
   // do aviso.
   const issues = data?.issues ?? [];
   const hasClass = !!data?.context.klass;
-  const steps = data?.origin.required
-    ? [STEPS[0], ['origem', 'Origem'] as const, ...STEPS.slice(1)]
-    : STEPS;
+  const steps = (
+    data?.origin.required
+      ? [STEPS[0], ['origem', 'Origem'] as const, ...STEPS.slice(1)]
+      : [...STEPS]
+  ).filter(([id]) => id !== 'magias' || !skipsSpells(data?.context.klass));
   const isDone = (step: string) =>
     ['nivel1', 'pericias', 'magias'].includes(step) && !hasClass
       ? false

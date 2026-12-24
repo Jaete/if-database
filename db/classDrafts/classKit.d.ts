@@ -1,3 +1,5 @@
+import type { AttributeKey } from '../../lib/stats';
+
 /**
  * The class "kit" (classes 2.0): everything a class grants, structured. Generic
  * on purpose; nothing here is specific to one class. A value the source did not
@@ -52,6 +54,8 @@ export interface IKitCost {
   resource?: string;
   /** Absent when the amount is variable or only the text says it. */
   amount?: number;
+  /** While in this stance, this amount replaces `amount`. */
+  stance?: { id: string; amount: number };
 }
 
 export interface IKitLimit {
@@ -160,6 +164,36 @@ export interface IKitResource extends IKitPiece {
   maxFormula?: string;
 }
 
+/** One free item of the starting equipment: what may be taken and where it goes. */
+export interface IKitStartingGrant {
+  id: string;
+  label: string;
+  slot: 'hand' | 'offhand' | 'torso';
+  tier: string;
+  /** Any of these: an item kind of the catalog, narrowed by category slugs. */
+  from: {
+    kind: 'weapon' | 'shield' | 'armor';
+    categories?: string[];
+    /** Accepted values of the catalog's weapon "Categoria" column. */
+    training?: string[];
+  }[];
+  /** Catalog item names left out. */
+  except?: string[];
+}
+
+/** What a level 1 sheet of the class receives and picks at creation. */
+export interface IKitCreation {
+  savingThrows: { fixed: AttributeKey[]; choose: AttributeKey[] };
+  skills: { count: number; list: string[] };
+  equipment: {
+    grants: IKitStartingGrant[];
+    /** Granted things with no catalog entry, written on the sheet by name. */
+    extras: string[];
+  };
+  /** Fixed starting Gil, never rolled. */
+  gil: number;
+}
+
 export interface IKitNote {
   section: string;
   text: string;
@@ -179,6 +213,7 @@ export interface IClassKit {
   hitDie?: string;
   energyDie?: string;
   info: { label: string; value: string; pending: string[] }[];
+  creation?: IKitCreation;
   /** First level at which an archetype may be chosen. */
   archetypeLevel?: number;
   progression: IKitLevel[];

@@ -116,12 +116,16 @@ const Reader = ({ screen, item }: IProps) => {
     const tables = power.tables.map((t) =>
       [t.head, ...t.rows].map((r) => r.join(' | ')).join('\n')
     );
+    const summary =
+      power.summary && power.description ? `${power.summary}\n\n` : '';
     const text = power.description
       .replace(/\[\[tabela:(\d+)\]\]/g, (_, n) => tables[Number(n)] ?? '')
       .trim();
     try {
       await navigator.clipboard.writeText(
-        `${power.name}${head ? ` (${head})` : ''}\n${text || plainText(power)}`
+        `${power.name}${head ? ` (${head})` : ''}\n${summary}${
+          text || power.summary || plainText(power)
+        }`
       );
       screen.notify('Copiado.');
     } catch {
@@ -212,6 +216,13 @@ const Reader = ({ screen, item }: IProps) => {
       )}
 
       <div className={handles.csReadBody}>
+        {power.summary && power.description && (
+          <>
+            <h3>Resumo mecânico</h3>
+            <ClassDescription text={power.summary} renderText={linkify} />
+            <h3>Descrição completa</h3>
+          </>
+        )}
         <ClassDescription
           text={power.description || power.summary}
           tables={power.tables.map((t) => ({ headers: t.head, rows: t.rows }))}
@@ -223,12 +234,16 @@ const Reader = ({ screen, item }: IProps) => {
         {choices.map((c) => (
           <div key={c.id} className={handles.csReadOptions}>
             <h3>{c.name}</h3>
-            <ul>
-              {c.options.map((o) => (
-                <li key={o.id}>{o.name}</li>
-              ))}
-              {c.freeText && <li>Outra, escrita por você</li>}
-            </ul>
+            {c.options.length > 0 || c.freeText ? (
+              <ul>
+                {c.options.map((o) => (
+                  <li key={o.id}>{o.name}</li>
+                ))}
+                {c.freeText && <li>Outra, escrita por você</li>}
+              </ul>
+            ) : (
+              <p className={shared.csNote}>Ainda sem opções cadastradas.</p>
+            )}
           </div>
         ))}
       </div>

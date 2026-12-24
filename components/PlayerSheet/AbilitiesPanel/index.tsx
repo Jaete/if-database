@@ -79,9 +79,14 @@ const RACE_GROUP = 'Raça';
 
 type Editing = { path: string; at: number; entry: IAbility } | null;
 
-// Sem props: tudo o que a tela mostra vem do contexto de edição, que já
+interface IProps {
+  /** Class 2.0: `KitAbilities` shows the class ones above this list. */
+  withoutClass?: boolean;
+}
+
+// Fora isso, tudo o que a tela mostra vem do contexto de edição, que já
 // sobrepõe o rascunho aos dados do jogador.
-const AbilitiesPanel = () => {
+const AbilitiesPanel = ({ withoutClass }: IProps) => {
   const handles = useCssHandles(AbilitiesPanelHandles);
   const reader = useSideReader<IEntry>();
   const [editing, setEditing] = useState<Editing>(null);
@@ -109,6 +114,7 @@ const AbilitiesPanel = () => {
     listOf(path)
       .map((a, at): IEntry => ({ ...a, name: a?.name ?? '', group, path, at }))
       .filter((a) => a.name && a.source !== 'archetype' && a.source !== 'race')
+      .filter((a) => !(withoutClass && a.source === 'class'))
   );
   // The evolution's traits have a group of their own and are never edited here.
   const entries = listed.filter((a) => a.source !== 'evolution');
@@ -157,6 +163,8 @@ const AbilitiesPanel = () => {
 
   const pendingShown = picks.canAnswer ? pendingFeatures : [];
   if (everyEntry.length === 0 && !editable && pendingShown.length === 0) {
+    // With the class list above, an empty rest says nothing.
+    if (withoutClass) return null;
     return <p className={handles.sheetEmpty}>Nenhuma habilidade registrada.</p>;
   }
 

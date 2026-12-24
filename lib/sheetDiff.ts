@@ -71,6 +71,7 @@ export const FIELD_LABELS: Record<string, string> = {
   catalogPicks: 'Escolhas de listas da classe',
   grantPicks: 'Escolhas de talentos concedidos',
   featurePicks: 'Escolhas de características',
+  classPicks: 'Escolhas da classe',
   equipment: 'Equipamento e gil',
   professions: 'Profissões',
   appearance: 'Aparência',

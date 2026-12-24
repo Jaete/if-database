@@ -16,6 +16,10 @@ export interface IDropdownOption {
   hint?: string;
   count?: number;
   image?: string;
+  /** Shown, but not to be picked. */
+  disabled?: boolean;
+  /** Why, under the label. */
+  reason?: string;
 }
 
 /**
@@ -26,7 +30,8 @@ export function useDropdown(
   options: readonly IDropdownOption[],
   value: string,
   onChange: (next: string) => void,
-  sheet: boolean
+  sheet: boolean,
+  fit = false
 ) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -56,7 +61,7 @@ export function useDropdown(
   };
 
   const pick = (option?: IDropdownOption) => {
-    if (!option) return;
+    if (!option || option.disabled) return;
     close(true);
     onChange(option.value);
   };
@@ -80,20 +85,26 @@ export function useDropdown(
       panel.style.bottom = 'auto';
       const origin = panel.getBoundingClientRect();
       const r = trigger.getBoundingClientRect();
+      // `fit`: the field's own width and a short list.
       const width = Math.min(
-        Math.max(r.width, options.some((o) => o.image) ? 300 : 240),
+        fit
+          ? r.width
+          : Math.max(r.width, options.some((o) => o.image) ? 300 : 240),
         window.innerWidth - 16
       );
+      const cap = !fit ? 400 : window.innerWidth < 750 ? 300 : 280;
+      const gap = fit ? 4 : 6;
       const below = window.innerHeight - r.bottom - 14;
       const above = r.top - 14;
       const flip = below < 260 && above > below;
-      const height = Math.min(400, flip ? above : below);
+      const room = Math.min(cap, flip ? above : below);
+      const height = fit ? Math.max(140, room) : room;
       panel.style.width = `${width}px`;
       panel.style.maxHeight = `${height}px`;
       const left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8));
       const top = flip
-        ? r.top - 6 - Math.min(height, panel.offsetHeight)
-        : r.bottom + 6;
+        ? r.top - gap - Math.min(height, panel.offsetHeight)
+        : r.bottom + gap;
       panel.style.left = `${left - origin.left}px`;
       panel.style.top = `${top - origin.top}px`;
     };
@@ -104,7 +115,7 @@ export function useDropdown(
       window.removeEventListener('scroll', place, { capture: true });
       window.removeEventListener('resize', place);
     };
-  }, [open, sheet, list.length, options]);
+  }, [open, sheet, list.length, options, fit]);
 
   // Focus goes to the search field or the list.
   useEffect(() => {

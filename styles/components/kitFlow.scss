@@ -1,0 +1,760 @@
+@use '../../styles/globals' as *;
+
+// Class 2.0 flows over the sheet (components/PlayerSheet/Kit*): technique and
+// archetype pickers, internal choices, retraining and pools. The frame itself
+// is the level-up one (`levelUp.scss`). Every name starts with `kf`.
+
+$kf-roster: 20rem;
+$kf-thumb: 4.5rem;
+$kf-pick: $spacing-11;
+
+.kfLayerBody {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.kfCenter {
+  display: grid;
+  gap: $spacing-4;
+  place-content: center;
+  justify-items: center;
+  height: 100%;
+  padding: $spacing-6;
+}
+
+.kfConflict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-3;
+  padding: $spacing-2 $spacing-5;
+  border-bottom: 1px solid $color-border-strong;
+  background: $surface;
+}
+
+.kfMuted {
+  @include main-sm($color-text-muted, $font-weight-regular);
+}
+
+.kfEmpty {
+  padding: $spacing-3 $spacing-1;
+  list-style: none;
+  @include main-sm($color-text-muted, $font-weight-regular);
+}
+
+.kfReason {
+  display: flex;
+  gap: $spacing-2;
+  align-items: flex-start;
+
+  svg {
+    flex: none;
+    width: $spacing-4;
+    height: $spacing-4;
+    margin-top: $spacing-1;
+    color: $color-warning;
+  }
+
+  span {
+    @include main-sm($color-warning, $font-weight-regular);
+  }
+}
+
+.kfReasonField {
+  display: grid;
+  gap: $spacing-1;
+  @include main-xs($color-text-muted, $font-weight-regular);
+
+  input {
+    width: 100%;
+    min-height: $spacing-11;
+    padding: $spacing-1 $spacing-3;
+    border-radius: $radius-lg;
+    @include field-input;
+    @include main-md($color-text, $font-weight-regular);
+  }
+}
+
+.kfLink {
+  display: inline-flex;
+  gap: $spacing-2;
+  align-items: center;
+  min-height: $spacing-10;
+  padding: $spacing-1;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  @include main-sm($color-accent, $font-weight-regular);
+  @include focus-ring;
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+}
+
+.kfNarrow {
+  width: min(22rem, 100%);
+}
+
+.kfBlock {
+  display: grid;
+  gap: $spacing-3;
+}
+
+.kfActs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2;
+  align-items: center;
+}
+
+// ── Slots, search and rows ───────────────────────────────
+
+.kfSlots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: $spacing-2;
+}
+
+.kfSlot {
+  display: grid;
+  gap: $spacing-1;
+  min-height: $spacing-13;
+  padding: $spacing-2 $spacing-3;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-lg;
+  background: $surface;
+  text-align: left;
+  cursor: pointer;
+  @include focus-ring;
+
+  small {
+    @include main-xs($color-text-muted, $font-weight-regular);
+  }
+
+  b {
+    @include cinzel-sm($color-text, $font-weight-semibold, 1.3);
+  }
+
+  &[aria-current='true'] {
+    border-color: $color-accent-line;
+    background: $surface-elevated;
+  }
+}
+
+.kfTools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2 $spacing-4;
+  align-items: center;
+
+  > :first-child {
+    flex: 1 1 14rem;
+  }
+}
+
+.kfFilters {
+  display: grid;
+  gap: $spacing-3;
+  justify-items: start;
+  padding: $spacing-3;
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+  background: $surface;
+}
+
+.kfGroup {
+  border-bottom: 1px solid $color-border;
+
+  > summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $spacing-1 $spacing-3;
+    align-items: baseline;
+    min-height: $spacing-11;
+    padding: $spacing-3 $spacing-1;
+    cursor: pointer;
+    @include focus-ring;
+
+    b {
+      @include cinzel-sm($color-text, $font-weight-semibold, 1.3);
+    }
+
+    span {
+      @include main-xs($color-text-muted, $font-weight-regular);
+    }
+
+    small {
+      margin-left: auto;
+      @include main-xs($color-text-muted, $font-weight-regular);
+    }
+  }
+}
+
+.kfRows,
+.kfRoster {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kfRow {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid $color-border;
+
+  &[data-on] {
+    background: $accent-overlay;
+  }
+
+  &[data-locked] .kfRowText b {
+    color: $color-text-muted;
+  }
+
+  &[data-locked] .kfRowLead {
+    color: $color-warning;
+  }
+}
+
+.kfRowBtn {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: $spacing-8 minmax(0, 1fr) auto;
+  gap: $spacing-3;
+  align-items: center;
+  min-height: $spacing-14;
+  padding: $spacing-2 $spacing-1;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  @include focus-ring;
+
+  &:hover,
+  &[aria-current='true'] {
+    background: $accent-overlay;
+  }
+}
+
+.kfRowLevel {
+  display: grid;
+  place-items: center;
+  width: $spacing-8;
+  height: $spacing-8;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-md;
+  @include mono-sm($color-text-muted, $font-weight-bold, 1);
+}
+
+.kfRowText {
+  display: grid;
+  gap: $spacing-1;
+  min-width: 0;
+
+  b {
+    @include cinzel-sm($color-text, $font-weight-semibold, 1.3);
+  }
+}
+
+.kfRowFrom {
+  font-style: normal;
+  @include main-xs($color-accent, $font-weight-regular);
+}
+
+.kfRowLead {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  @include main-xs($color-text-muted, $font-weight-regular);
+}
+
+.kfRowCost {
+  max-width: 8rem;
+  text-align: right;
+  @include main-xs($color-text, $font-weight-semibold);
+}
+
+.kfPick {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: $kf-pick;
+  height: $kf-pick;
+  border: 0;
+  background: none;
+  color: $color-text-subtle;
+  @include focus-ring;
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+
+  i {
+    width: $spacing-3;
+    height: $spacing-3;
+    border: 1px solid $color-border-control;
+    transform: rotate(45deg);
+  }
+}
+
+button.kfPick {
+  color: $color-accent;
+  cursor: pointer;
+
+  &:hover i {
+    border-color: $color-accent;
+    background: $accent-overlay-hover;
+  }
+
+  &[aria-pressed='true'] svg {
+    width: $spacing-6;
+    height: $spacing-6;
+    padding: $spacing-1;
+    border-radius: $radius-md;
+    background: $color-accent-fill;
+    color: $color-text-on-accent;
+  }
+}
+
+// ── Reading ──────────────────────────────────────────────
+
+.kfFacts {
+  display: grid;
+  gap: $spacing-1;
+
+  // Outweighs the two column `dl` of the detail pane it sits in.
+  .luDetail & {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  > div {
+    display: grid;
+    grid-template-columns: 5rem minmax(0, 1fr);
+    gap: $spacing-3;
+  }
+}
+
+.kfDetailClose {
+  display: none;
+  place-items: center;
+  position: absolute;
+  top: $spacing-1;
+  right: $spacing-1;
+  width: $spacing-11;
+  height: $spacing-11;
+  border: 0;
+  background: none;
+  color: $color-text-muted;
+  cursor: pointer;
+  @include focus-ring;
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+}
+
+.kfOpts {
+  display: grid;
+  gap: $spacing-1;
+
+  > b {
+    @include cinzel-sm($color-text, $font-weight-semibold, 1.3);
+  }
+}
+
+.kfOpt {
+  display: grid;
+  gap: $spacing-1;
+  align-content: center;
+  min-height: $spacing-10;
+  padding: $spacing-2 $spacing-3;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  @include main-sm($color-text, $font-weight-regular);
+  @include focus-ring;
+
+  &:hover {
+    border-color: $color-accent-line;
+  }
+
+  &[aria-checked='true'] {
+    border-color: $color-accent-line;
+    background: $accent-overlay;
+    color: $color-accent;
+    font-weight: $font-weight-semibold;
+  }
+
+  &[aria-disabled] {
+    color: $color-text-muted;
+    cursor: not-allowed;
+  }
+
+  small {
+    @include main-xs($color-warning, $font-weight-regular);
+  }
+}
+
+// ── Archetypes ───────────────────────────────────────────
+
+.kfArc {
+  display: grid;
+  grid-template-columns: $kf-roster minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+
+.kfArcList,
+.kfStage {
+  display: grid;
+  gap: $spacing-3;
+  align-content: start;
+  min-width: 0;
+  overflow-y: auto;
+  padding: $spacing-4;
+}
+
+.kfArcList {
+  border-right: 1px solid $color-border-strong;
+}
+
+.kfStage {
+  padding-inline: $spacing-5;
+
+  h3 {
+    @include cinzel-2xl($color-accent, $font-weight-bold, 1.2);
+  }
+
+  h4 {
+    @include cinzel-md($color-text, $font-weight-semibold, 1.3);
+  }
+
+  > p,
+  > q {
+    @include main-md($color-text, $font-weight-regular, 1.55);
+  }
+}
+
+.kfStageBack {
+  display: none;
+  justify-self: start;
+}
+
+.kfStageImage {
+  width: 100%;
+  height: auto;
+  max-height: 18rem;
+  object-fit: cover;
+  object-position: 50% 30%;
+  border-radius: $radius-lg;
+}
+
+.kfStageHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2 $spacing-4;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.kfDefer {
+  display: grid;
+  grid-template-columns: $spacing-6 minmax(0, 1fr);
+  gap: $spacing-3;
+  padding: $spacing-3;
+  border: 1px dashed $color-border-control;
+  border-radius: $radius-lg;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  @include focus-ring;
+
+  i {
+    display: grid;
+    place-items: center;
+    width: $spacing-6;
+    height: $spacing-6;
+    border: 1px solid $color-border-control;
+    border-radius: $radius-full;
+  }
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+    color: $color-accent;
+  }
+
+  b {
+    display: block;
+    @include cinzel-sm($color-text, $font-weight-semibold, 1.3);
+  }
+
+  small {
+    display: block;
+    @include main-xs($color-text-muted, $font-weight-regular);
+  }
+
+  &[aria-checked='true'] {
+    border-style: solid;
+    border-color: $color-accent-line;
+    background: $accent-overlay;
+  }
+}
+
+.kfRosterBtn {
+  display: grid;
+  grid-template-columns: $kf-thumb minmax(0, 1fr) $spacing-5;
+  gap: $spacing-3;
+  align-items: center;
+  width: 100%;
+  padding: $spacing-2 $spacing-1;
+  border: 0;
+  border-bottom: 1px solid $color-border;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  @include focus-ring;
+
+  &[aria-current='true'] {
+    background: $accent-overlay-hover;
+  }
+
+  > svg {
+    width: $spacing-4;
+    height: $spacing-4;
+    color: $color-accent;
+  }
+
+  &[data-locked] {
+    b {
+      color: $color-text-muted;
+    }
+
+    img {
+      filter: grayscale(1);
+      opacity: 0.55;
+    }
+  }
+}
+
+.kfRosterThumb {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  width: $kf-thumb;
+  aspect-ratio: 16 / 9;
+  border-radius: $radius-md;
+  background: $surface-elevated;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.kfMini {
+  border-bottom: 1px solid $color-border;
+
+  summary {
+    display: grid;
+    grid-template-columns: $spacing-8 minmax(0, 1fr) auto;
+    gap: $spacing-3;
+    align-items: center;
+    min-height: $spacing-12;
+    padding: $spacing-2 $spacing-1;
+    cursor: pointer;
+    list-style: none;
+    @include focus-ring;
+
+    b {
+      @include cinzel-sm($color-text, $font-weight-semibold, 1.3);
+    }
+
+    small {
+      max-width: 8rem;
+      text-align: right;
+      @include main-xs($color-text-muted, $font-weight-regular);
+    }
+  }
+}
+
+// ── Pools and retraining ─────────────────────────────────
+
+.kfPools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: $spacing-6;
+  align-items: start;
+}
+
+.kfPoolHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: $spacing-3;
+
+  h4 {
+    @include cinzel-lg($color-text, $font-weight-semibold, 1.3);
+  }
+}
+
+.kfPoolSum {
+  @include main-sm($color-text-muted, $font-weight-regular);
+
+  b {
+    @include mono-2xl($color-accent, $font-weight-bold, 1);
+  }
+
+  small {
+    display: block;
+    @include main-xs($color-text-muted, $font-weight-regular);
+  }
+}
+
+.kfSwap {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid $color-border;
+
+  li {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+    gap: $spacing-3;
+    align-items: center;
+    min-height: $spacing-14;
+    padding: $spacing-2 $spacing-1;
+    border-bottom: 1px solid $color-border;
+
+    &[data-new] {
+      background: $accent-overlay;
+    }
+
+    b {
+      display: block;
+      @include cinzel-sm($color-text, $font-weight-semibold, 1.3);
+    }
+
+    s {
+      display: block;
+      @include main-xs($color-text-muted, $font-weight-regular);
+    }
+  }
+}
+
+.kfCrumb {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-1 $spacing-4;
+  align-items: center;
+  @include main-sm($color-text-muted, $font-weight-regular);
+}
+
+// Success of a pick, over the foot of the sheet.
+.luToast {
+  position: absolute;
+  inset: auto $spacing-4 $spacing-4;
+  z-index: 25;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  border-radius: $radius-lg;
+  background: $surface-float;
+  @include elevation(3);
+}
+
+@include mobile {
+  .kfArc {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .kfArcList {
+    border-right: 0;
+  }
+
+  .kfStage {
+    display: none;
+    padding-inline: $spacing-4;
+  }
+
+  .kfArc--open {
+    .kfArcList {
+      display: none;
+    }
+
+    .kfStage {
+      display: grid;
+    }
+  }
+
+  .kfStageBack {
+    display: inline-flex;
+  }
+
+  .kfPools {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .kfRowBtn {
+    grid-template-columns: $spacing-8 minmax(0, 1fr);
+  }
+
+  .kfRowCost {
+    grid-column: 2;
+    max-width: none;
+    text-align: left;
+  }
+
+  .kfGroup > summary small {
+    margin-left: 0;
+    flex-basis: 100%;
+  }
+
+  // The reading is a sheet over the list, only once a row is opened.
+  .luContent {
+    position: relative;
+  }
+
+  .luDetail.kfDetail {
+    display: none;
+
+    &--open {
+      display: grid;
+      position: absolute;
+      inset: auto 0 0;
+      z-index: 8;
+      max-height: 88%;
+      padding: $spacing-5 $spacing-12 $spacing-5 $spacing-4;
+      background: $surface-raised;
+      @include elevation(4);
+    }
+  }
+
+  .kfDetailClose {
+    display: grid;
+  }
+
+  .kfSwap li {
+    grid-template-columns: minmax(0, 1fr) auto;
+
+    > :first-child {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+// A flex heading would push the level number to a line of its own on phones.
+.luViewHead h2.kfTitle {
+  display: block;
+}

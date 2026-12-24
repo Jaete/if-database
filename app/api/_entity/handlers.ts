@@ -50,7 +50,13 @@ interface IOptions<T> {
    * quem lê é a staff do app (admin ou editor). `null` esconde o documento:
    * sai da lista e o item responde 404.
    */
-  redact?: (doc: Record<string, unknown>, isStaff: boolean) => unknown;
+  redact?: (
+    doc: Record<string, unknown>,
+    isStaff: boolean,
+    context?: unknown
+  ) => unknown;
+  /** What `redact` needs from the database, loaded once per public read. */
+  redactContext?: () => Promise<unknown>;
   /**
    * Barra a escrita (PUT e DELETE por slug) por uma regra da entidade: recebe o
    * slug e a sessão; devolver uma mensagem recusa com 403.
@@ -113,6 +119,7 @@ export function createCollectionHandlers<T>({
   create,
   clientError,
   redact,
+  redactContext,
 }: IOptions<T>) {
   return {
     async GET() {
@@ -121,9 +128,10 @@ export function createCollectionHandlers<T>({
         const all = await service.getAll();
         if (!redact) return NextResponse.json(all);
         const staff = await isStaffReader();
+        const context = staff ? undefined : await redactContext?.();
         return NextResponse.json(
           (all as unknown[])
-            .map((doc) => redact(plain(doc), staff))
+            .map((doc) => redact(plain(doc), staff, context))
             .filter((doc) => doc !== null)
         );
       } catch (error) {
@@ -171,6 +179,7 @@ export function createSlugHandlers<T>({
   update,
   clientError,
   redact,
+  redactContext,
   guardWrite,
   remove,
 }: IOptions<T>) {
@@ -184,9 +193,12 @@ export function createSlugHandlers<T>({
         const { slug } = await params;
         const result = await service.getBySlug(slug);
         if (!result.success) return notFound();
-        const data = redact
-          ? redact(plain(result.data), await isStaffReader())
-          : result.data;
+        let data: unknown = result.data;
+        if (redact) {
+          const staff = await isStaffReader();
+          const context = staff ? undefined : await redactContext?.();
+          data = redact(plain(result.data), staff, context);
+        }
         if (data === null) return notFound();
         return NextResponse.json(data);
       } catch (error) {

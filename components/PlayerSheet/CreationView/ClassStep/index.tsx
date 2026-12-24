@@ -42,7 +42,11 @@ const ClassStep = () => {
             {k && (
               <span className={handles.crChips}>
                 <span className={handles.crChip}>
-                  {k.hitDie ? `dado de vida d${k.hitDie}` : 'sem dado de vida'}
+                  {k.kit?.locked
+                    ? 'em reformulação'
+                    : k.hitDie
+                      ? `dado de vida d${k.hitDie}`
+                      : 'sem dado de vida'}
                 </span>
                 {k.savingThrows.map((s) => (
                   <span key={s} className={handles.crChip}>
@@ -122,6 +126,9 @@ const ClassStep = () => {
               ? [
                   k.hpAtFirstLevel && `Vida no 1º nível: ${k.hpAtFirstLevel}.`,
                   k.startingGil && `Gil inicial: ${k.startingGil}.`,
+                  k.kit?.gil && `Gil inicial: ${k.kit.gil}, fixo.`,
+                  k.kit?.locked &&
+                    'Em reformulação: escolha outra classe para continuar.',
                 ]
                   .filter(Boolean)
                   .join('\n')

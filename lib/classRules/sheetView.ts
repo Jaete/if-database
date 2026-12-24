@@ -1,0 +1,415 @@
+/**
+ * The class 2.0 screens of the sheet, derived from the kit and the stored
+ * picks. It travels in the public read: an unpublished class gives names and
+ * levels only, and nothing here depends on who is looking.
+ */
+
+import type {
+  IClassKit,
+  IKitChoiceSet,
+  IKitPower,
+} from '../../db/classDrafts/classKit.d';
+import { leadOf, limitsText } from '../classView/screen';
+import type { IClassViewPower, IClassViewTable } from '../classView/types';
+import { isPublicClass } from '../classView/visibility';
+import { ATTRIBUTE_LABELS } from '../levelUp';
+import type { AttributeKey } from '../stats';
+import { dueChoices } from './choices';
+import { raceWarnings } from './eligibility';
+import { toClassSheet, type IPlayerClassSource } from './fromPlayer';
+import { optionSetOf } from './options';
+import { readerView } from './readerView';
+import { grantedPowers, isTechnique, proficiencyAt, slotLevels } from './slots';
+import type { IClassSheet, ISheetTechnique } from './types';
+
+export interface IKitSheetEntry {
+  /** Unique inside its list. */
+  key: string;
+  level: number;
+  name: string;
+  lead?: string;
+  cost?: string;
+  actionType?: string;
+  limit?: string;
+  requirements?: string;
+  description?: string;
+  tables?: IClassViewTable[];
+  dc?: string;
+  /** The current race lacks what the ability uses. */
+  unusable?: string;
+}
+
+export interface IKitSheetSlot {
+  key: string;
+  slotLevel: number;
+  /**
+   * `gone`: the stored technique left the class. `foreign`: it belongs to
+   * another archetype.
+   */
+  state: 'filled' | 'empty' | 'gone' | 'foreign';
+  entry?: IKitSheetEntry;
+}
+
+export interface IKitSheetStance {
+  id: string;
+  name: string;
+  value?: string;
+  note?: string;
+}
+
+export interface IKitSheetArchetype {
+  id: string;
+  name: string;
+  roles: string[];
+  image?: { url: string; alt: string };
+  dc?: string;
+  /** The set that picks the attribute of the DC, when there is one. */
+  dcSetId?: string;
+  /** Internal choices due or made, by set (element, patron...). */
+  sets: { id: string; name: string; values: string[] }[];
+  abilities: IKitSheetEntry[];
+  later: IKitSheetEntry[];
+}
+
+export interface IKitSheetView {
+  level: number;
+  stances: IKitSheetStance[];
+  abilities: IKitSheetEntry[];
+  nextAbilities: { name: string; level: number }[];
+  slots: IKitSheetSlot[];
+  nextSlotLevel?: number;
+  archetypeLevel?: number;
+  archetype?: IKitSheetArchetype;
+  /** Level choices of the class itself (weapon family), made or due. */
+  levelSets?: { id: string; name: string; values: string[] }[];
+}
+
+export const BROKEN_TEXT =
+  'Inutilizável: a raça atual não tem a anatomia que ela usa.';
+
+const ANATOMY_TAGS = ['anatomia', 'armas naturais'];
+
+/** The option of an ability's set is an attribute: it sets the save DC. */
+const isAttributeSet = (set: IKitChoiceSet) =>
+  !!set.options.length &&
+  set.options.every((o) =>
+    Object.values(ATTRIBUTE_LABELS).some(([abbr]) => abbr === o.name)
+  );
+
+/** The "type; cost." opening line repeats what the reading already shows. */
+export function withoutPreamble(text: string): string {
+  const out = text.replace(/^[^.\n]*;\s*custo [^.\n]*\.\s*/i, '');
+  return out ? out[0].toUpperCase() + out.slice(1) : '';
+}
+
+// ── Stances ──────────────────────────────────────────────
+
+const RANGE = /N[íi]veis\s+(\d+)\s*[–-]\s*(\d+)\s*(?:\([^)]*\))?\s*:\s*/g;
+
+/** The part of the summary that applies at `level`; all of it if unranged. */
+export function stanceTextAt(summary: string, level: number): string {
+  const marks = [...summary.matchAll(RANGE)];
+  if (!marks.length) return summary.trim();
+  const i = marks.findIndex(
+    (m) => level >= Number(m[1]) && level <= Number(m[2])
+  );
+  if (i < 0) return '';
+  const start = marks[i].index + marks[i][0].length;
+  return summary.slice(start, marks[i + 1]?.index).trim();
+}
+
+/**
+ * The figure of a stance line ("+metade da proficiência +1" → "+3"), only for
+ * the wordings that add up safely; otherwise the text speaks alone.
+ */
+export function stanceValue(
+  text: string,
+  proficiency: number | undefined
+): string | undefined {
+  if (/\d+d\d+|\bd\d+\b|\bn[ãa]o\b/i.test(text)) return undefined;
+  const half = /metade da (?:sua )?profici[êe]ncia/i;
+  const hasHalf = half.test(text);
+  const hasFull = /profici[êe]ncia/i.test(text.replace(half, ''));
+  if ((hasHalf || hasFull) && proficiency === undefined) return undefined;
+  const flat = [...text.matchAll(/\+(\d+)/g)].reduce(
+    (sum, m) => sum + Number(m[1]),
+    0
+  );
+  const total =
+    flat +
+    (hasHalf ? Math.ceil((proficiency ?? 0) / 2) : 0) +
+    (hasFull ? (proficiency ?? 0) : 0);
+  if (!total) return undefined;
+  const unit = /\bCA\b/.test(text)
+    ? ' CA'
+    : /\bdano\b/i.test(text)
+      ? ' de dano'
+      : '';
+  return `+${total}${unit}`;
+}
+
+// ── Slots ────────────────────────────────────────────────
+
+/** One entry per open slot, with the stored pick that fills it. */
+export function assignSlots(
+  kit: IClassKit,
+  sheet: IClassSheet
+): { slotLevel: number; pick?: ISheetTechnique }[] {
+  const left = [...sheet.techniques];
+  return slotLevels(kit, sheet.level).map((slotLevel) => {
+    const i = left.findIndex((t) => t.slotLevel === slotLevel);
+    return i < 0 ? { slotLevel } : { slotLevel, pick: left.splice(i, 1)[0] };
+  });
+}
+
+/** Powers whose anatomy or race the sheet no longer has. */
+function unusableIds(kit: IClassKit, sheet: IClassSheet): Set<string> {
+  const fails = (power: IKitPower) =>
+    !!power.requires?.some((r) => r.kind === 'race') &&
+    raceWarnings(kit, {
+      ...sheet,
+      archetype: undefined,
+      techniques: [{ slotLevel: 1, powerId: power.id, acquiredAtLevel: 1 }],
+    }).some((w) => w.startsWith(`${power.name}:`));
+  const archetype = kit.archetypes.find((a) => a.id === sheet.archetype?.id);
+  const lostArchetype =
+    !!archetype &&
+    raceWarnings(kit, sheet).some((w) => w.startsWith(`${archetype.name}:`));
+  return new Set(
+    kit.powers
+      .filter(
+        (p) =>
+          fails(p) ||
+          (lostArchetype &&
+            p.archetypeId === archetype.id &&
+            p.tags.some((t) => ANATOMY_TAGS.includes(t.toLowerCase())))
+      )
+      .map((p) => p.id)
+  );
+}
+
+// ── Build ────────────────────────────────────────────────
+
+export interface IKitSheetSource extends IPlayerClassSource {
+  playerStats?: Partial<Record<AttributeKey, { modifier?: number }>>;
+}
+
+export function buildKitSheet(
+  player: IKitSheetSource,
+  klass: { edition?: number; kit?: IClassKit },
+  raceSlug?: string
+): IKitSheetView | undefined {
+  const { kit } = klass;
+  if (klass.edition !== 2 || !kit) return undefined;
+  const published = isPublicClass(klass);
+  const view = readerView(kit);
+  const sheet = toClassSheet(kit, player, raceSlug);
+  const chosen = view.archetypes.find((a) => a.id === sheet.archetype?.id);
+  if (!chosen) delete sheet.archetype;
+
+  const shown = new Map<string, IClassViewPower>(
+    [
+      ...view.abilities,
+      ...view.techniques,
+      ...view.archetypes.flatMap((a) => [...a.abilities, ...a.techniques]),
+    ].map((p) => [p.id, p])
+  );
+  const choiceViews = new Map(
+    [...view.choices, ...view.archetypes.flatMap((a) => a.choices)].map((c) => [
+      c.id,
+      c,
+    ])
+  );
+  const optionName = (set: IKitChoiceSet, optionId: string) =>
+    set.freeText
+      ? optionId.trim()
+      : choiceViews.get(set.id)?.options.find((o) => o.id === optionId)?.name;
+  const chosenIn = (set: IKitChoiceSet) =>
+    sheet.choices
+      .filter((c) => c.setId === set.id)
+      .flatMap((c) => optionName(set, c.optionId) || []);
+
+  const unusable = unusableIds(kit, sheet);
+  const entry = (
+    power: IClassViewPower,
+    key: string,
+    level: number,
+    name = power.name
+  ): IKitSheetEntry => {
+    if (!published) return { key, level, name };
+    const limit = limitsText(power);
+    const needsDc = /falha|\bCD\b|resistência/i.test(power.description);
+    return {
+      key,
+      level,
+      name,
+      lead: withoutPreamble(leadOf(power)),
+      description: withoutPreamble(power.description || power.summary || ''),
+      tables: power.tables,
+      ...(power.cost ? { cost: power.cost } : {}),
+      ...(power.actionType ? { actionType: power.actionType } : {}),
+      ...(limit ? { limit } : {}),
+      ...(power.requirements.length
+        ? { requirements: power.requirements.join('; ') }
+        : {}),
+      ...(needsDc && chosen?.dc && power.origin !== 'base'
+        ? { dc: chosen.dc }
+        : {}),
+      ...(unusable.has(power.id) ? { unusable: BROKEN_TEXT } : {}),
+    };
+  };
+
+  const granted = grantedPowers(kit, sheet).filter((p) => shown.has(p.id));
+  const abilities = granted
+    .filter((p) => p.origin === 'base')
+    .map((p) => {
+      const values = published
+        ? kit.choiceSets
+            .filter((s) => s.powerId === p.id && !isTechnique(p))
+            .flatMap(chosenIn)
+        : [];
+      const { name } = shown.get(p.id)!;
+      return entry(
+        shown.get(p.id)!,
+        p.id,
+        p.level ?? 1,
+        values.length ? `${name}: ${values.join(', ')}` : name
+      );
+    });
+
+  const slots = assignSlots(kit, sheet).map(
+    ({ slotLevel, pick }, i): IKitSheetSlot => {
+      const key = `v${i}`;
+      if (!pick) return { key, slotLevel, state: 'empty' };
+      const raw = kit.powers.find((p) => p.id === pick.powerId);
+      const power = shown.get(pick.powerId);
+      if (!raw || !power || !isTechnique(raw)) {
+        return { key, slotLevel, state: 'gone' };
+      }
+      if (raw.origin === 'exclusive' && raw.archetypeId !== chosen?.id) {
+        return { key, slotLevel, state: 'foreign' };
+      }
+      const set = optionSetOf(kit, raw);
+      const option =
+        published && set && pick.option
+          ? (optionName(set, pick.option) ?? shown.get(pick.option)?.name)
+          : undefined;
+      return {
+        key,
+        slotLevel,
+        state: 'filled',
+        entry: entry(
+          power,
+          key,
+          slotLevel,
+          option ? `${power.name}: ${option}` : power.name
+        ),
+      };
+    }
+  );
+
+  const pb = proficiencyAt(kit, sheet.level);
+
+  const archetypeView = (): IKitSheetArchetype | undefined => {
+    if (!chosen) return undefined;
+    const own = chosen.abilities.map((p) => entry(p, p.id, p.level ?? 1));
+    const sets = kit.choiceSets.filter((s) => s.archetypeId === chosen.id);
+    const dc = () => {
+      if (!chosen.dc || pb === undefined) return undefined;
+      const set = sets.find(isAttributeSet);
+      const written = Object.values(ATTRIBUTE_LABELS).filter(([abbr]) =>
+        new RegExp(`\\b${abbr}\\b`).test(chosen.dc!)
+      );
+      const abbr = set
+        ? chosenIn(set)[0]
+        : written.length === 1
+          ? written[0][0]
+          : undefined;
+      const found = (Object.keys(ATTRIBUTE_LABELS) as AttributeKey[]).find(
+        (k) => ATTRIBUTE_LABELS[k][0] === abbr
+      );
+      const modifier = found && player.playerStats?.[found]?.modifier;
+      return found && typeof modifier === 'number'
+        ? `${8 + pb + modifier}, com ${ATTRIBUTE_LABELS[found][1]}`
+        : chosen.dc;
+    };
+    const value = published ? dc() : undefined;
+    const dcSetId = sets.find(isAttributeSet)?.id;
+    const due = new Set(dueChoices(kit, sheet).map((c) => c.set.id));
+    return {
+      id: chosen.id,
+      name: chosen.name,
+      roles: published ? chosen.roles : [],
+      ...(published && chosen.image ? { image: chosen.image } : {}),
+      ...(value ? { dc: value } : {}),
+      ...(value && dcSetId ? { dcSetId } : {}),
+      sets: published
+        ? sets
+            .filter((s) => {
+              const power = kit.powers.find((p) => p.id === s.powerId);
+              // Reserved sets are not in the reader view.
+              return (
+                choiceViews.has(s.id) &&
+                !isAttributeSet(s) &&
+                !(power && isTechnique(power))
+              );
+            })
+            .flatMap((s) => {
+              const values = chosenIn(s);
+              return values.length || due.has(s.id)
+                ? [{ id: s.id, name: s.name, values }]
+                : [];
+            })
+        : [],
+      abilities: own.filter((e) => e.level <= sheet.level),
+      // What is not earned yet stays hidden while the class is unfinished.
+      later: published ? own.filter((e) => e.level > sheet.level) : [],
+    };
+  };
+  const archetype = archetypeView();
+
+  const dueSets = new Set(dueChoices(kit, sheet).map((c) => c.set.id));
+  const levelSets = kit.choiceSets.flatMap((set) => {
+    const power = kit.powers.find((p) => p.id === set.powerId);
+    // A technique asks for its own; reserved sets are not in the reader view.
+    if (set.archetypeId || (power && isTechnique(power))) return [];
+    if (!choiceViews.has(set.id)) return [];
+    const values = chosenIn(set);
+    return values.length || dueSets.has(set.id)
+      ? [{ id: set.id, name: set.name, values: published ? values : [] }]
+      : [];
+  });
+
+  const nextSlot = kit.progression.find(
+    (r) => r.level > sheet.level && r.techniquePicks > 0
+  );
+
+  return {
+    level: sheet.level,
+    stances: published
+      ? view.stances.map((s) => {
+          const note = stanceTextAt(s.summary, sheet.level);
+          const value = stanceValue(note, pb);
+          return {
+            id: s.id,
+            name: s.name,
+            ...(value ? { value } : {}),
+            ...(note ? { note } : {}),
+          };
+        })
+      : [],
+    abilities,
+    nextAbilities: published
+      ? view.abilities
+          .filter((p) => (p.level ?? 1) > sheet.level)
+          .map((p) => ({ name: p.name, level: p.level! }))
+      : [],
+    slots,
+    ...(nextSlot ? { nextSlotLevel: nextSlot.level } : {}),
+    ...(kit.archetypeLevel !== undefined
+      ? { archetypeLevel: kit.archetypeLevel }
+      : {}),
+    ...(archetype ? { archetype } : {}),
+    ...(levelSets.length ? { levelSets } : {}),
+  };
+}

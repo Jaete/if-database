@@ -1,5 +1,6 @@
 import type {
   IClassKit,
+  IKitCreation,
   IKitLimit,
   IKitRequirement,
 } from '../../db/classDrafts/classKit.d';
@@ -26,8 +27,15 @@ export interface IClassOverlay {
   expected?: Record<string, number>;
   archetypeLevel?: { level: number; quote: string };
   stanceSwitch?: { type: string; quote: string };
+  /** The level 1 sheet: each part with the line of the document it reads. */
+  creation?: {
+    savingThrows: IKitCreation['savingThrows'] & { quote: string };
+    skills: IKitCreation['skills'] & { quote: string };
+    equipment: IKitCreation['equipment'] & { quotes: string[] };
+    gil: { amount: number; quote: string };
+  };
   requirements?: {
-    /** "archetype:<id>" or a power ref ("P101"). */
+    /** "archetype:<id>", a power ref ("P101") or "power:<id>". */
     target: string;
     requirement: IKitRequirement;
     quote: string;

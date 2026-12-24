@@ -168,7 +168,8 @@ async function loadPending(playerId: string): Promise<IPendingState> {
   const klass = await CharacterClassModel.findById(player.classId).lean<
     ICharacterClass & { _id: unknown }
   >();
-  if (!klass) return empty;
+  // A class 2.0 has its own pendings (services/levelUpKit.service.ts).
+  if (!klass || klass.edition === 2) return empty;
 
   const talents = asArray<{ key: string; level: number; name: string }>(
     player.talents

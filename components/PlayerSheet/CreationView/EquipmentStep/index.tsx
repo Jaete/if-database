@@ -11,12 +11,15 @@ import LevelUpViewHandles from '../../LevelUpView/handles';
 import CreationViewHandles from '../handles';
 import { GilRollAsk } from '../RollDialog';
 import { useStep } from '../useStep';
+import KitEquipmentStep from '../KitEquipmentStep';
+import KitLocked from '../KitLocked';
+import { kitViewOf } from '../kit';
 
 /**
  * Equipamento (texto livre, recomendado) e o gil inicial: rolado no servidor,
  * uma vez, com a fórmula da classe. Depois de rolado não há volta.
  */
-const EquipmentStep = () => {
+const GilEquipmentStep = () => {
   const lu = useCssHandles(LevelUpViewHandles);
   const handles = useCssHandles(CreationViewHandles);
   const { creation, data, player, d } = useStep();
@@ -122,6 +125,15 @@ const EquipmentStep = () => {
       />
     </div>
   );
+};
+
+/** A class 2.0 gets its equipment and Gil from the class, with no roll. */
+const EquipmentStep = () => {
+  const { d } = useStep();
+  const k = d.klass;
+  if (k?.kit?.locked) return <KitLocked className={k.name} />;
+  const kit = kitViewOf(k);
+  return kit ? <KitEquipmentStep view={kit} /> : <GilEquipmentStep />;
 };
 
 export default EquipmentStep;

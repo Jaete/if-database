@@ -8,6 +8,7 @@ import LevelUpDetail from '../../LevelUpDetail';
 import LevelUpViewHandles from '../../LevelUpView/handles';
 import CreationViewHandles from '../handles';
 import { useStep } from '../useStep';
+import { kitRows, kitViewOf, skipsSpells } from '../kit';
 
 interface IProps {
   onGo: (step: WizardStepId) => void;
@@ -20,6 +21,7 @@ const STEP_TITLE: Record<string, string> = {
   classe: 'Classe',
   atributos: 'Atributos',
   nivel1: 'Nível 1',
+  tecnicas: 'Técnicas',
   pericias: 'Perícias',
   magias: 'Magias',
   equipamento: 'Equipamento',
@@ -30,7 +32,19 @@ const STEP_TITLE: Record<string, string> = {
 const ReviewStep = ({ onGo }: IProps) => {
   const lu = useCssHandles(LevelUpViewHandles);
   const handles = useCssHandles(CreationViewHandles);
-  const { data, creation } = useStep();
+  const { data, creation, d } = useStep();
+  const kit = kitViewOf(d.klass);
+  const rows = kit
+    ? [
+        ...kitRows(kit, data.creation.kit),
+        {
+          label: 'Perícias',
+          value: d.classSkills.join(', '),
+          step: 'pericias' as const,
+        },
+        { label: 'Gil', value: String(kit.gil), step: 'equipamento' as const },
+      ].filter((r) => r.value)
+    : [];
   const required = data.issues.filter((i) => i.kind === 'required');
   const soft = data.issues.filter((i) => i.kind === 'recommended');
   const lastReturn = [...data.review]
@@ -66,8 +80,8 @@ const ReviewStep = ({ onGo }: IProps) => {
           {required.map((i, n) => (
             <li key={`r${n}`} className={handles.crIssue} data-kind="required">
               <span>{i.message}</span>
-              <button type="button" onClick={() => onGo(i.step)}>
-                {STEP_TITLE[i.step]}
+              <button type="button" onClick={() => onGo(i.part ?? i.step)}>
+                {STEP_TITLE[i.part ?? i.step]}
               </button>
             </li>
           ))}
@@ -78,12 +92,29 @@ const ReviewStep = ({ onGo }: IProps) => {
               data-kind="recommended"
             >
               <span>{i.message} (recomendado)</span>
-              <button type="button" onClick={() => onGo(i.step)}>
-                {STEP_TITLE[i.step]}
+              <button type="button" onClick={() => onGo(i.part ?? i.step)}>
+                {STEP_TITLE[i.part ?? i.step]}
               </button>
             </li>
           ))}
         </ul>
+        {rows.length > 0 && (
+          <div className={lu.luReview}>
+            {rows.map((r) => (
+              <div key={r.label} className={lu.luReviewRow}>
+                <span data-k>{r.label}</span>
+                <span data-v>{r.value}</span>
+                <button
+                  type="button"
+                  onClick={() => onGo(r.step)}
+                  aria-label={`Mudar ${r.label}`}
+                >
+                  Mudar
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
       <LevelUpDetail
         kind="Envio"
@@ -94,7 +125,9 @@ const ReviewStep = ({ onGo }: IProps) => {
             : ''
         }raça (e sub-raça quando a raça pede), classe, atributos completos${
           data.origin.required ? ' e até 20' : ''
-        }, escolhas do nível 1, perícias e magias. Recomendados: equipamento, história, retrato e idioma extra.`}
+        }, escolhas do nível 1, ${
+          skipsSpells(d.klass) ? 'e perícias' : 'perícias e magias'
+        }. Recomendados: equipamento, história, retrato e idioma extra.`}
       />
     </div>
   );

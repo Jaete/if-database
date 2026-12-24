@@ -8,6 +8,7 @@ import type { IArchetype, IClassLevel } from '../db/classes/class.d';
 import CharacterClassModel from '../db/classes/classes';
 import { archetypeFeatureLevel } from '../lib/archetypeFeatureLevel';
 import { archetypePickOf, featureKey } from '../db/l10n/classes';
+import { readerView } from '../lib/classRules/readerView';
 import { archetypeBranchOf } from './talentSlots';
 
 /**
@@ -168,9 +169,11 @@ export async function getArchetypeCatalog(
   if (!classId || !/^[0-9a-f]{24}$/i.test(String(classId))) return empty;
 
   const klass = await CharacterClassModel.findById(classId)
-    .select('levels archetypes')
-    .lean<Pick<ICharacterClass, 'levels' | 'archetypes'>>();
-  if (!klass) return empty;
+    .select('edition levels archetypes')
+    .lean<Pick<ICharacterClass, 'edition' | 'levels' | 'archetypes'>>();
+  // Class 2.0: the archetype is never picked through this generic selector,
+  // which would skip the level and race requirements.
+  if (!klass || klass.edition === 2) return empty;
 
   return {
     ...scanLevels(klass.levels),
@@ -204,7 +207,10 @@ export async function resolveArchetype(
   classId: string | undefined,
   level: number | undefined,
   stored: ICitizenArchetype | undefined,
-  preloaded?: Pick<ICharacterClass, 'levels' | 'archetypes'> | null,
+  preloaded?: Pick<
+    ICharacterClass,
+    'edition' | 'kit' | 'levels' | 'archetypes'
+  > | null,
   branches?: IArchetypeBranch[]
 ): Promise<{
   archetype?: ICitizenArchetype;
@@ -217,10 +223,13 @@ export async function resolveArchetype(
   const klass =
     preloaded === undefined
       ? await CharacterClassModel.findById(classId)
-          .select('levels archetypes')
-          .lean<Pick<ICharacterClass, 'levels' | 'archetypes'>>()
+          .select('edition kit levels archetypes')
+          .lean<
+            Pick<ICharacterClass, 'edition' | 'kit' | 'levels' | 'archetypes'>
+          >()
       : preloaded;
   if (!klass) return { abilities: [] };
+  if (klass.edition === 2) return resolveKitArchetype(klass.kit, stored);
 
   const { pickLevel: openedAt } = scanLevels(klass.levels);
   if (openedAt === null) return { abilities: [] };
@@ -273,6 +282,47 @@ export async function resolveArchetype(
       branchLevels,
     },
     abilities,
+  };
+}
+
+/** Kit archetype ids of reserved slots, which only the staff may see. */
+export async function getReservedArchetypeIds(): Promise<Set<string>> {
+  const classes = await CharacterClassModel.find({ edition: 2 })
+    .select('kit.archetypes.id kit.archetypes.status')
+    .lean<Pick<ICharacterClass, 'kit'>[]>();
+  return new Set(
+    classes.flatMap((c) =>
+      (c.kit?.archetypes ?? [])
+        .filter((a) => a.status === 'reserved')
+        .map((a) => a.id)
+    )
+  );
+}
+
+/**
+ * Class 2.0: `slug` holds the kit archetype id. Only the name is resolved; the
+ * abilities come with the class ones (`getKitClassAbilities`).
+ */
+function resolveKitArchetype(
+  kit: ICharacterClass['kit'],
+  stored: ICitizenArchetype | undefined
+): { archetype?: ICitizenArchetype; abilities: ICitizenAbility[] } {
+  const chosen =
+    kit && stored?.slug
+      ? readerView(kit).archetypes.find((a) => a.id === stored.slug)
+      : undefined;
+  if (!kit || !chosen) return { abilities: [] };
+  return {
+    archetype: {
+      slug: chosen.id,
+      name: chosen.name,
+      features: [],
+      pickLevel: kit.archetypeLevel,
+      featureSlots: 0,
+      fixedSlots: 0,
+      branchLevels: [],
+    },
+    abilities: [],
   };
 }
 

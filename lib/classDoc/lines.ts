@@ -19,7 +19,9 @@ export interface ISection {
   blocks: IBlock[];
 }
 
-export const POWER_HEADER = /^\*\*P(\d+) — (.+?)\*\*/;
+/** "**P12 — Name.**", or, unnumbered, "**Name.** [tag]". */
+export const POWER_HEADER =
+  /^\*\*(?:P(\d+) — (.+?)\*\*|([^*]+?[.!])\*\*(?= *\[))/;
 
 const kindOf = (line: string): IBlock['kind'] => {
   const text = line.trimStart();
@@ -31,7 +33,7 @@ const kindOf = (line: string): IBlock['kind'] => {
 };
 
 /**
- * Splits into heading sections. A power ("**P12 — Name.**") swallows everything
+ * Splits into heading sections. A power (see POWER_HEADER) swallows everything
  * up to the next power, heading, rule or "**Dependência".
  */
 export function sectionsOf(lines: string[]): ISection[] {

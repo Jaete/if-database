@@ -1,3 +1,3 @@
-const LevelUpLayerHostHandles = ['luHost'] as const;
+const LevelUpLayerHostHandles = ['luHost', 'luToast'] as const;
 
 export default LevelUpLayerHostHandles;

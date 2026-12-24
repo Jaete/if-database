@@ -1,6 +1,13 @@
 // Tipos e regras PURAS da subida de nível: o servidor valida com elas e a tela
 // de subida usa os mesmos tipos. Sem banco, sem React.
 
+import type { IClassViewPower, IClassViewImage } from './classView/types';
+import type { TRetrainPick } from './classRules/retrain';
+import type {
+  IOptionState,
+  ISheetChoice,
+  ISheetTechnique,
+} from './classRules/types';
 import { FREE_TEXT_MAX } from './catalogPicks';
 import { modifierOf, type AttributeKey } from './stats';
 
@@ -66,6 +73,42 @@ export interface ISealChoices {
   /** Truques novos do nível (opcional: selos antigos não têm). */
   cantripIds?: string[];
   hp: { mode: HpMode; manual?: number };
+  /** Class 2.0: the choices of the level; the fields above stay empty. */
+  kit?: IKitSealChoices;
+}
+
+// ── Class 2.0 (`edition === 2`) ──────────────────────────
+
+export type TRollMode = 'fixed' | 'roll';
+
+/** What the client sends to seal a level of a class 2.0. */
+export interface IKitSealChoices {
+  /** New picks, one per open technique slot. */
+  techniques?: TRetrainPick[];
+  /** Only when the archetype is taken in this seal. */
+  archetypeId?: string;
+  /** Full technique list over the slots already filled; with `archetypeId`. */
+  retrain?: TRetrainPick[];
+  choices?: ISheetChoice[];
+  /** Attribute points of the level (4, 8, 12, 16, 20). */
+  attributes?: Partial<Record<AttributeKey, number>>;
+  /** General talents of the level. */
+  talentKeys?: string[];
+  hp: { mode: TRollMode };
+  /** Only for a class with an energy die. */
+  energy?: { mode: TRollMode };
+}
+
+/** What one seal (and a late archetype at that level) changed. */
+export interface IKitUndo {
+  added: ISheetTechnique[];
+  removed: ISheetTechnique[];
+  choices: ISheetChoice[];
+  archetype?: {
+    id: string;
+    chosenAtBefore?: number;
+    retrainClosedBefore?: boolean;
+  };
 }
 
 export interface ILevelLock {
@@ -86,6 +129,15 @@ export interface ILevelLock {
     rollId?: string;
     rolledAt?: string;
   };
+  /** Class 2.0 energy pool (Chi): its own die and roll. */
+  energy?: {
+    mode: TRollMode;
+    base: number;
+    /** What the level itself added, retroactive attribute aside. */
+    levelGain: number;
+    rollId?: string;
+    rolledAt?: string;
+  };
   /** O que o selo mudou, para a reabertura poder desfazer exatamente isso. */
   undo: {
     proficiencyBefore?: number;
@@ -94,11 +146,14 @@ export interface ILevelLock {
     attributePoints: Partial<Record<AttributeKey, number>>;
     spellIds: string[];
     archetypeFeatures: string[];
+    kit?: IKitUndo;
   };
   reopened?: {
     byUsername: string;
     at: string;
     reason: string;
+    /** Class 2.0: spent Chi the reopening could not take back. */
+    chiDebt?: number;
   };
   editedBy?: { byUsername: string; at: string };
 }
@@ -323,6 +378,100 @@ export interface ILevelPlan {
     };
   };
   /** Escolhas gravadas do nível, quando ele já foi selado (edição do admin). */
+  sealed: ILevelLock | null;
+}
+
+export interface IKitPlanChoice {
+  setId: string;
+  name: string;
+  /** Set of an archetype: asked together with it. */
+  archetypeId?: string;
+  due: number;
+  missing: number;
+  chosen: string[];
+  options: IOptionState[];
+  /** The answer is written, not picked. */
+  freeText: boolean;
+  /** Ability that asks for the choice. */
+  powerId?: string;
+}
+
+export interface IKitTechniqueState {
+  powerId: string;
+  eligible: boolean;
+  reasons: string[];
+  notes: string[];
+  /** Internal option the technique asks for. */
+  options?: IOptionState[];
+  freeText: boolean;
+  /** Archetype of an exclusive technique. */
+  archetypeId?: string;
+  archetypeName?: string;
+}
+
+export interface IKitArchetypeOption {
+  id: string;
+  name: string;
+  eligible: boolean;
+  reasons: string[];
+  notes: string[];
+  choices: IKitPlanChoice[];
+  abilities: IClassViewPower[];
+  /** Exclusive techniques it opens. */
+  techniques: IClassViewPower[];
+  image?: IClassViewImage;
+  roles: string[];
+  quote?: string;
+  description: string[];
+}
+
+/** What a class 2.0 sheet may pick, in a level-up or for a pending. */
+export interface IKitPicksView {
+  /** Archetype of the sheet, or the one being previewed. */
+  archetypeId: string | null;
+  techniques: {
+    /** Open slots, one entry each. */
+    openSlots: number[];
+    /** What the sheet holds, to rebuild on retraining. */
+    current: ISheetTechnique[];
+    /** Every visible technique, locked or not. */
+    powers: IClassViewPower[];
+    bySlot: Record<number, IKitTechniqueState[]>;
+  };
+  choices: IKitPlanChoice[];
+  /** `null` when there is no archetype to choose. */
+  archetype: null | {
+    retrain: boolean;
+    options: IKitArchetypeOption[];
+  };
+}
+
+export interface IKitPlanPool {
+  die: number;
+  fixed: number;
+  conMod: number;
+  /** Maximum on the sheet now. */
+  max: number;
+  roll: ILevelPlan['hp']['roll'];
+}
+
+export interface IKitLevelPlan extends IKitPicksView {
+  edition: 2;
+  level: number;
+  earned: number;
+  className: string;
+  playerName: string;
+  proficiency: { from: number | null; to: number | null };
+  /** Abilities the level grants on its own. */
+  autoFeatures: IClassViewPower[];
+  universal: null | {
+    attributePoints: number;
+    generalTalents: number;
+    talentOptions: IPlanTalent[];
+  };
+  attributes: Record<AttributeKey, { total: number; base: number }>;
+  hp: IKitPlanPool;
+  energy: null | (IKitPlanPool & { label: string });
   sealed: ILevelLock | null;
 }
 

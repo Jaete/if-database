@@ -1,4 +1,4 @@
-import type { IClassKit } from '../../db/classDrafts/classKit.d';
+import type { IClassKit, IKitPower } from '../../db/classDrafts/classKit.d';
 import type {
   IDraftPending,
   IDraftReview,
@@ -11,13 +11,47 @@ import { imageOf, parseSections, type IParseContext } from './parse';
 import type { IClassDocResult, IClassOverlay } from './types';
 
 export interface IClassDocOptions {
-  /** ref → id of the previous draft: a renamed power keeps its id. */
-  previousIds?: Record<string, string>;
+  /** Powers of the previous draft: the ones found again keep their id. */
+  previous?: IPreviousPower[];
+}
+
+export interface IPreviousPower {
+  id: string;
+  name: string;
+  ref?: string;
+  archetypeId?: string;
+}
+
+/** How pendings, reviews and the overlay address a power. */
+export const targetOf = (power: IKitPower) => power.ref ?? `power:${power.id}`;
+
+/**
+ * Matched by editorial number, else by current name (within the archetype
+ * first): a renamed numbered power and a power that lost its number keep ids.
+ */
+function keepIds(kit: IClassKit, previous: IPreviousPower[]) {
+  const free = new Set(previous);
+  const passes: ((a: IKitPower, b: IPreviousPower) => boolean)[] = [
+    (a, b) => !!a.ref && a.ref === b.ref,
+    (a, b) => fold(a.name) === fold(b.name) && a.archetypeId === b.archetypeId,
+    (a, b) => fold(a.name) === fold(b.name),
+  ];
+  const pending = new Set(kit.powers);
+  for (const same of passes) {
+    for (const power of pending) {
+      const found = [...free].find((old) => same(power, old));
+      if (!found) continue;
+      power.id = found.id;
+      free.delete(found);
+      pending.delete(power);
+    }
+  }
+  return [...free];
 }
 
 /** Editorial remarks that slipped into public texts. */
 const EDITORIAL =
-  /\bconfirmar\b|posteriormente|sem inventar|oportunidade futura|a conferir|conferir redação|desenvolvimento futuro|serão (desenvolvid|registrad)|em atualização/i;
+  /\bconfirmar (a|o|se|no|na)\b|(serão|será) \S+ posteriormente|identidade futura|do futuro\b|futuro bestiário|redução aprovada|não restaurar|gatilho aprovado|inicial registrada|oportunidade futura|sem inventar|a conferir|conferir redação|desenvolvimento futuro|serão (desenvolvid|registrad)|em atualização|regra substituta|sem criar (uma |a )?(nova )?regra|regra [^.]*\bvigente\b|versão visual|referência editorial|atualização posterior/i;
 
 const sentences = (text: string) => text.split(/(?<=[.;]) +(?=\p{Lu})|\n+/u);
 
@@ -34,7 +68,10 @@ function reviewOf(kit: IClassKit): IDraftReview[] {
           t,
         ])
       ),
-    ...kit.powers.map((p): [string, string] => [p.ref!, p.description]),
+    ...kit.powers.flatMap((p): [string, string][] => [
+      [targetOf(p), p.summary ?? ''],
+      [targetOf(p), p.description],
+    ]),
   ];
   return texts.flatMap(([target, text]) =>
     sentences(text ?? '')
@@ -85,7 +122,9 @@ function linkPowers(kit: IClassKit) {
 
 /** Holes in the P numbering: powers the documents mention but do not bring. */
 function missingRefs(kit: IClassKit): IDraftPending[] {
-  const numbers = new Set(kit.powers.map((p) => Number(p.ref!.slice(1))));
+  const numbers = new Set(
+    kit.powers.flatMap((p) => (p.ref ? [Number(p.ref.slice(1))] : []))
+  );
   if (!numbers.size) return [];
   const out: IDraftPending[] = [];
   for (let n = Math.min(...numbers); n < Math.max(...numbers); n++) {
@@ -107,7 +146,7 @@ function pendingsOf(kit: IClassKit): IDraftPending[] {
   kit.progression.forEach((l) => add(`nivel:${l.level}`, l.pending));
   kit.stances.forEach((s) => add(`stance:${s.id}`, s.pending));
   kit.archetypes.forEach((a) => add(`archetype:${a.id}`, a.pending));
-  kit.powers.forEach((p) => add(p.ref!, p.pending));
+  kit.powers.forEach((p) => add(targetOf(p), p.pending));
   kit.choiceSets.forEach((c) => add(`escolha:${c.id}`, c.pending));
   kit.resources.forEach((r) => add(`recurso:${r.id}`, r.pending));
   return out;
@@ -186,17 +225,41 @@ export function buildClassDoc(
     fail('Arquétipos', 'A tabela geral e as seções não têm o mesmo total.');
   }
 
-  for (const power of kit.powers) {
-    const previous = options.previousIds?.[power.ref!];
-    if (previous) power.id = previous;
+  const gone = keepIds(kit, options.previous ?? []);
+  for (const power of gone) {
+    ctx.issues.push({
+      level: 'warning',
+      where: power.ref ?? power.name,
+      message: `"${power.name}" (${power.id}) estava no rascunho e sumiu.`,
+    });
   }
   const ids = new Set<string>();
   const refs = new Set<string>();
   for (const power of kit.powers) {
-    if (ids.has(power.id)) fail(power.ref!, `Id repetido: ${power.id}.`);
-    if (refs.has(power.ref!)) fail(power.ref!, 'Referência repetida.');
+    if (ids.has(power.id)) fail(power.name, `Id repetido: ${power.id}.`);
     ids.add(power.id);
-    refs.add(power.ref!);
+    if (!power.ref) continue;
+    if (refs.has(power.ref)) fail(power.ref, 'Referência repetida.');
+    refs.add(power.ref);
+  }
+
+  // The progression table and the base abilities must tell the same story.
+  const base = kit.powers.filter((p) => p.origin === 'base');
+  for (const level of base.length ? kit.progression : []) {
+    const named = (level.baseAbilities ?? '')
+      .split(';')
+      .map((name) => fold(name.trim()))
+      .filter((name) => name && !name.startsWith('sem '));
+    const granted = base
+      .filter((p) => p.level === level.level)
+      .map((p) => fold(p.name));
+    if (named.sort().join() !== granted.sort().join()) {
+      ctx.issues.push({
+        level: 'warning',
+        where: `nivel:${level.level}`,
+        message: 'Progressão e tabela de habilidades-base divergem.',
+      });
+    }
   }
 
   linkPowers(kit);
@@ -228,9 +291,20 @@ export function buildClassDoc(
     }
   }
 
+  // Holes only mean something while every power is numbered.
+  const holes = missingRefs(kit);
+  const numbered = kit.powers.every((p) => p.ref);
+  if (!numbered && holes.length) {
+    ctx.issues.push({
+      level: 'warning',
+      where: 'Numeração',
+      message: `Sem uso: ${holes.map((h) => h.target).join(', ')}.`,
+    });
+  }
+
   return {
     kit: kit.name ? kit : null,
-    pendings: [...pendingsOf(kit), ...missingRefs(kit), ...loose],
+    pendings: [...pendingsOf(kit), ...(numbered ? holes : []), ...loose],
     review: reviewOf(kit),
     issues: ctx.issues,
     ignored: [...ctx.ignored]

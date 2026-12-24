@@ -1,6 +1,9 @@
+import type { AttributeKey } from '../../lib/stats';
+import type { ItemSlot } from '../items/item.d';
 import ICitizen from '../citizens/citizen';
 import type { ICatalogPick } from '../../lib/catalogPicks';
 import type { IGrantPick } from '../../lib/grantedTalents';
+import type { ISheetChoice, ISheetTechnique } from '../../lib/classRules/types';
 import type {
   AttributeMethod,
   Base,
@@ -20,8 +23,23 @@ import type {
   INovelty,
 } from '../../lib/levelUp';
 
+/** Creation of a class 2.0 (`edition === 2`): the picks of level 1. */
+export interface ICreationKit {
+  saveChoice?: AttributeKey;
+  techniques?: { powerId: string; option?: string }[];
+  choices?: ISheetChoice[];
+  /** Starting grant id → catalog item id. */
+  equipment?: Record<string, string>;
+  /** What the class put on the sheet, so that changing it takes it back. */
+  granted?: {
+    items: { grant: string; itemId: string; at: ItemSlot | 'inventory' }[];
+    extras: string[];
+  };
+}
+
 /** O que a dona escolheu na criação e que a ficha pronta não mostra sozinha. */
 export interface ICreationState {
+  kit?: ICreationKit;
   /** This sheet rolls its origin city (set on new and marked sheets). */
   originRoll?: boolean;
   /** The staff removed a rolled origin: the roll never restores it. */
@@ -76,6 +94,18 @@ export interface IReviewEntry {
 }
 
 /**
+ * The CHOICES of a class 2.0 (`edition === 2`). The archetype id lives in
+ * `archetype.slug`; granted abilities are never stored.
+ */
+export interface IClassPicks {
+  techniques?: ISheetTechnique[];
+  choices?: ISheetChoice[];
+  archetypeChosenAtLevel?: number;
+  /** The one-time retraining of the archetype choice is gone. */
+  retrainClosed?: boolean;
+}
+
+/**
  * Personagem de jogador. Em dados é um cidadão com dono e procedência.
  *
  * "Jogador" aqui é a pessoa — uma conta do fórum que já existe em `db/users`.
@@ -105,5 +135,6 @@ export default interface IPlayer extends ICitizen {
   catalogPicks?: ICatalogPick[];
   grantPicks?: IGrantPick[];
   featurePicks?: IFeaturePick[];
+  classPicks?: IClassPicks | null;
   novelties?: INovelty[];
 }

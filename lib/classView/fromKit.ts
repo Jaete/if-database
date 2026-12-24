@@ -191,6 +191,11 @@ export function viewFromKit(
   const attributes = info.find((i) => i.label === 'Atributos')?.value;
 
   const base = where('base');
+  /** The level's text adds nothing when it only names what is listed below. */
+  const listed = (level: number, text: string) => {
+    const names = base.filter((p) => p.level === level).map((p) => p.name);
+    return text.split(';').every((part) => names.includes(part.trim()));
+  };
   const view: IClassView = {
     edition: 2,
     source: options.source,
@@ -228,7 +233,9 @@ export function viewFromKit(
       ...(l.proficiencyBonus !== undefined
         ? { proficiencyBonus: l.proficiencyBonus }
         : {}),
-      ...(l.baseAbilities && (isStaff || !l.pending.length)
+      ...(l.baseAbilities &&
+      !listed(l.level, l.baseAbilities) &&
+      (isStaff || !l.pending.length)
         ? { summary: l.baseAbilities }
         : {}),
       gains: base

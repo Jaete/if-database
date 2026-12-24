@@ -15,6 +15,8 @@ interface IProps {
   hpFrom: number;
   rolledAt?: string;
   rollId?: string;
+  /** Unit and noun of the pool; life when absent. */
+  pool?: { unit: string; noun: string };
   onContinue: () => void;
 }
 
@@ -31,6 +33,7 @@ const RollStage = ({
   hpFrom,
   rolledAt,
   rollId,
+  pool = { unit: 'PV', noun: 'vida' },
   onContinue,
 }: IProps) => {
   const handles = useCssHandles(LevelUpViewHandles);
@@ -92,9 +95,11 @@ const RollStage = ({
         </div>
       </div>
       <div className={handles.luRollShadow} />
-      <div className={handles.luRollGain}>+{gain} PV</div>
+      <div className={handles.luRollGain}>
+        +{gain} {pool.unit}
+      </div>
       <p className={handles.luRollCap}>
-        <b>{value}</b> no dado + <b>{conMod}</b> de CON · vida {hpFrom} →{' '}
+        <b>{value}</b> no dado + <b>{conMod}</b> de CON · {pool.noun} {hpFrom} →{' '}
         <b>{hpFrom + gain}</b>
       </p>
       {rolledAt && (
