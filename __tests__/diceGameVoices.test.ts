@@ -140,8 +140,9 @@ finish();
 director.cue({ type: 'say', moments: ['sentar'] });
 assert.deepEqual(heard, ['s1', 's2'], 'not the last take again');
 director.cue({ type: 'say', moments: ['vitoria'] });
-assert.deepEqual(stopped, ['s2'], 'the end of the match cuts in');
-assert.equal(heard.at(-1), 'v1');
+assert.deepEqual([stopped, heard.at(-1)], [[], 's2'], 'nothing is cut');
+finish();
+assert.equal(heard.at(-1), 'v1', 'the end of the match waits its turn');
 finish();
 
 heard = [];
@@ -279,7 +280,7 @@ assert.equal(
 );
 assert.equal(riskMoment('opp', 350, 3, even), null);
 
-// Who cuts whom.
+// Who waits for whom, and who is dropped.
 director.seat({
   lines: {
     arriscar: { 1: 'arriscar' },
@@ -298,6 +299,11 @@ const sequence = (...moments: TVoiceMoment[]) => {
   heard = [];
   for (const moment of moments) {
     director.cue({ type: 'say', moments: [moment] });
+  }
+  // Lets every line end, so what was waiting is heard too.
+  for (let count = 0; count < heard.length; ) {
+    count = heard.length;
+    finish();
   }
   return heard;
 };
@@ -337,6 +343,99 @@ director.cue({ type: 'say', moments: ['um-dado-ganhando'] });
 assert.deepEqual(heard, ['risco'], 'the dare is never left to chance');
 director.cue({ type: 'reset' });
 
+// The two cases from the table: nothing is cut, each line with its balloon.
+const tableLines = {
+  lines: {
+    'jogada-alta': { 1: 'alta' },
+    'um-dado-ganhando': { 1: 'risco' },
+    'voce-um-dado-ganhando': { 1: 'doido' },
+    'voce-um-dado-acertou': { 1: 'acertou' },
+    seis: { 1: 'seis' },
+    estouro: { 1: 'estouro' },
+    arriscar: { 1: 'arriscar' },
+    vitoria: { 1: 'vitoria' },
+  },
+};
+const tableTexts = {
+  'jogada-alta': [written('Alta!')],
+  'voce-um-dado-ganhando': [written('Doido?')],
+  'voce-um-dado-acertou': [written('Acertou!')],
+  seis: [written('Seis!')],
+  vitoria: [written('Venci!')],
+};
+director.seat(tableLines, tableTexts);
+roll = 0;
+const tell = (moment: TVoiceMoment) =>
+  director.cue({ type: 'say', moments: [moment] });
+/** The recording ends, then the balloon's tail. */
+const over = () => {
+  finish();
+  elapse();
+};
+for (const [first, then, texts] of [
+  ['jogada-alta', 'vitoria', ['Alta!', 'Venci!']],
+  ['voce-um-dado-ganhando', 'voce-um-dado-acertou', ['Doido?', 'Acertou!']],
+] as const) {
+  director.cue({ type: 'reset' });
+  heard = [];
+  stopped = [];
+  tell(first);
+  tell(then);
+  tell('arriscar');
+  assert.deepEqual([heard.length, shown, stopped], [1, [texts[0]], []]);
+  over();
+  assert.deepEqual([heard.length, shown], [2, [texts[1]]]);
+  over();
+  assert.deepEqual([heard.length, shown, waiting], [2, [], []]);
+}
+
+// Leaving, a rematch or another opponent drop what was waiting.
+for (const leave of [
+  () => director.cue({ type: 'reset' }),
+  () => director.hush(),
+  () => director.seat(undefined),
+]) {
+  director.seat(tableLines, tableTexts);
+  director.cue({ type: 'reset' });
+  heard = [];
+  stopped = [];
+  tell('jogada-alta');
+  tell('vitoria');
+  leave();
+  assert.deepEqual(
+    [heard, stopped, shown, waiting],
+    [['alta'], ['alta'], [], []]
+  );
+}
+
+// A dare still waiting when the dice land is never said.
+director.seat(tableLines, tableTexts);
+director.cue({ type: 'reset' });
+heard = [];
+tell('jogada-alta');
+tell('um-dado-ganhando');
+director.cue({ type: 'thrown' });
+over();
+assert.deepEqual(heard, ['alta']);
+
+// Voice off: the sound stops, the balloons still come one after the other.
+director.cue({ type: 'reset' });
+tell('jogada-alta');
+tell('vitoria');
+director.muteLines();
+assert.deepEqual(shown, ['Alta!']);
+elapse();
+assert.deepEqual(shown, ['Venci!']);
+director.cue({ type: 'reset' });
+
+// A sound that never ends does not hold the line behind it.
+heard = [];
+tell('jogada-alta');
+tell('vitoria');
+elapse();
+assert.deepEqual([heard, shown], [['alta', 'vitoria'], ['Venci!']]);
+director.cue({ type: 'reset' });
+
 // The six dice are always remarked, over the lesser talk.
 director.seat({
   lines: {
@@ -373,6 +472,7 @@ director.cue({ type: 'reset' });
 heard = [];
 director.cue({ type: 'say', moments: ['voce-seis'] });
 director.cue({ type: 'say', moments: sixBust });
+finish();
 assert.deepEqual(heard, ['voce-seis', 'benzer']);
 director.seat({ lines: { 'voce-estouro': { 1: 'estouro' } } });
 heard = [];
@@ -392,6 +492,7 @@ director.cue({ type: 'reset' });
 heard = [];
 director.cue({ type: 'say', moments: ['seis'] });
 director.cue({ type: 'say', moments: herSixBust });
+finish();
 assert.deepEqual(heard, ['seis', 'seis-dados']);
 director.seat({ lines: { estouro: { 1: 'estouro' } } });
 heard = [];
@@ -688,7 +789,8 @@ const main = async () => {
     { type: 'turn', side: 'opp' },
     { type: 'say', moments: ['chacoalhando'] },
   ]);
-  assert.deepEqual(cues[4], {
+  assert.deepEqual(cues[4], { type: 'thrown' });
+  assert.deepEqual(cues[5], {
     type: 'say',
     moments: ['estouro-seis', 'estouro'],
   });

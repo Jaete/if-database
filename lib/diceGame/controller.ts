@@ -271,6 +271,7 @@ export const createController = ({
     );
     const next = throwDice(state.match, landed || values);
     set({ match: next });
+    voice({ type: 'thrown' });
     lastDieHit = thrown.length === 1 && next.phase !== 'bust';
     if (lastDieHit) {
       say(side === 'you' ? 'voce-um-dado-acertou' : 'um-dado-acertou');

@@ -50,6 +50,8 @@ export type TDiceVoices = Record<string, IVoiceSet>;
 export type TVoiceCue =
   | { type: 'reset' }
   | { type: 'turn'; side: TSide }
+  /** The dice are on the felt: the dares about that throw are old news. */
+  | { type: 'thrown' }
   | { type: 'say'; moments: TVoiceMoment[] };
 
 export const MAX_TAKES = 6;
@@ -64,7 +66,10 @@ export const VOICE_CHANCE: Partial<Record<TVoiceMoment, number>> = {
 };
 /** Turn points that make a throw with few dice a thing to talk about. */
 export const RISK_POINTS = 300;
-/** A line cuts the one being said when it ranks higher. */
+/**
+ * A line never interrupts another: one that ranks higher than what is ahead of
+ * it waits for its turn, the rest is dropped.
+ */
 const RANK: Partial<Record<TVoiceMoment, number>> = {
   vitoria: 3,
   derrota: 3,
@@ -90,11 +95,13 @@ const LEAD_UP: readonly TVoiceMoment[] = [
   'arriscar',
   'chacoalhando',
 ];
-/** The top rank cuts even itself. */
-const cuts = (next: TVoiceMoment, current: TVoiceMoment) =>
+/** How many lines may be waiting; past it, the oldest is given up. */
+const QUEUE_LIMIT = 3;
+/** The top rank waits even behind itself. */
+const queues = (next: TVoiceMoment, ahead: TVoiceMoment) =>
   RANK[next] === 3 ||
-  (RANK[next] ?? 0) > (RANK[current] ?? 0) ||
-  (BUSTS.includes(next) && LEAD_UP.includes(current));
+  (RANK[next] ?? 0) > (RANK[ahead] ?? 0) ||
+  (BUSTS.includes(next) && LEAD_UP.includes(ahead));
 const ONCE: Partial<Record<TVoiceMoment, 'turn' | 'match'>> = {
   'jogada-alta': 'turn',
   'voce-jogada-alta': 'turn',
@@ -232,15 +239,26 @@ export const createVoiceDirector = (
   let texts: TDiceLines | undefined;
   let speaking: ISpeech | null = null;
   let stopEffect: (() => void) | null = null;
+  /** Lines waiting for the one being said, in the order things happened. */
+  let queue: TVoiceMoment[] = [];
   const saidTurn = new Set<TVoiceMoment>();
   const saidMatch = new Set<TVoiceMoment>();
   const lastTake = new Map<TVoiceMoment, number>();
+
+  /** Every take that has a recording, a text or both. */
+  const takesOf = (moment: TVoiceMoment) => {
+    const recorded = Object.keys(voices?.lines[moment] ?? {}).map(Number);
+    const written = (texts?.[moment] ?? []).map((_, i) => i + 1);
+    return [...new Set([...recorded, ...written])].sort((x, y) => x - y);
+  };
 
   const finish = (speech: ISpeech) => {
     speech.heard?.();
     speech.stopWait?.();
     speech.hide?.();
-    if (speaking === speech) speaking = null;
+    if (speaking !== speech) return;
+    speaking = null;
+    while (queue.length && !speaking) speak(queue.shift()!);
   };
 
   const cutSpeech = () => {
@@ -250,6 +268,7 @@ export const createVoiceDirector = (
   };
 
   const hush = () => {
+    queue = [];
     cutSpeech();
     stopEffect?.();
     stopEffect = null;
@@ -261,7 +280,12 @@ export const createVoiceDirector = (
     saidMatch.clear();
   };
 
-  const speak = (moment: TVoiceMoment, take: number) => {
+  /** false when the take drawn can be neither heard nor read. */
+  const speak = (moment: TVoiceMoment): boolean => {
+    const takes = takesOf(moment);
+    const others = takes.filter((take) => take !== lastTake.get(moment));
+    const pool = others.length ? others : takes;
+    const take = pool[Math.floor(random() * pool.length)];
     const url = voices?.lines[moment]?.[take];
     const line = texts?.[moment]?.[take - 1];
     const speech: ISpeech = {
@@ -306,13 +330,6 @@ export const createVoiceDirector = (
     return true;
   };
 
-  /** Every take that has a recording, a text or both. */
-  const takesOf = (moment: TVoiceMoment) => {
-    const recorded = Object.keys(voices?.lines[moment] ?? {}).map(Number);
-    const written = (texts?.[moment] ?? []).map((_, i) => i + 1);
-    return [...new Set([...recorded, ...written])].sort((x, y) => x - y);
-  };
-
   /**
    * Returns, for the shaking line when it can be heard, a promise of its end:
    * the throw waits for that one alone.
@@ -320,19 +337,19 @@ export const createVoiceDirector = (
   const say = (moments: TVoiceMoment[]): Promise<void> | undefined => {
     for (const moment of VOICE_MOMENTS) {
       if (!moments.includes(moment)) continue;
-      const takes = takesOf(moment);
-      if (!takes.length || saidTurn.has(moment) || saidMatch.has(moment)) {
-        continue;
-      }
-      // Nothing waits in line: a late remark would be about an old throw.
-      if (speaking && !cuts(moment, speaking.moment)) continue;
+      if (!takesOf(moment).length) continue;
+      if (saidTurn.has(moment) || saidMatch.has(moment)) continue;
+      // Measured against the last in line, which is what it would follow.
+      const ahead = queue.at(-1) ?? speaking?.moment;
+      if (ahead && !queues(moment, ahead)) continue;
       const chance = VOICE_CHANCE[moment];
       if (chance !== undefined && random() >= chance) continue;
-      cutSpeech();
-      const others = takes.filter((take) => take !== lastTake.get(moment));
-      const pool = others.length ? others : takes;
-      if (!speak(moment, pool[Math.floor(random() * pool.length)])) continue;
-      const speech = speaking;
+      if (speaking) {
+        queue = [...queue, moment].slice(-QUEUE_LIMIT);
+        return;
+      }
+      if (!speak(moment)) continue;
+      const speech = speaking as ISpeech | null;
       if (moment !== 'chacoalhando' || !speech?.stopSound) return;
       return new Promise<void>((done) => {
         speech.heard = done;
@@ -368,7 +385,9 @@ export const createVoiceDirector = (
     cue: (cue: TVoiceCue): Promise<void> | undefined => {
       if (cue.type === 'reset') forget();
       else if (cue.type === 'say') return say(cue.moments);
-      else {
+      else if (cue.type === 'thrown') {
+        queue = queue.filter((moment) => !LEAD_UP.includes(moment));
+      } else {
         saidTurn.clear();
         if (cue.side === 'opp' && voices?.punch) {
           stopEffect = output.effect(voices.punch);
@@ -376,7 +395,7 @@ export const createVoiceDirector = (
       }
       return undefined;
     },
-    /** Drops whatever is being said, balloon included. */
+    /** Drops whatever is being said or waiting, balloon included. */
     hush,
     muteLines,
     /** Silences every sound, the effect included. */
