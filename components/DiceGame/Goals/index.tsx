@@ -7,6 +7,8 @@ import type { IOpponent } from '@/lib/diceGame/opponents';
 import { formatPoints } from '@/lib/diceGame/text';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import { ArrowLeftIcon, BookBookmarkIcon } from '../../Icons';
+import MusicBox from '../../MusicBox';
+import VoiceSwitch from '../../VoiceSwitch';
 import PhysicsSwitch from '../PhysicsSwitch';
 import { GOALS, USUAL } from '../goals';
 import GoalsHandles from './handles';
@@ -141,6 +143,8 @@ const Goals = (props: IProps) => {
           onChange={onPhysicsChange}
           onAsk={onPhysicsAsk}
         />
+        <VoiceSwitch />
+        <MusicBox />
       </div>
     </div>
   );

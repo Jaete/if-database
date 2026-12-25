@@ -1,11 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import {
-  musicEnabled,
-  SFX_FALLBACK,
-  sfxFor,
-  toAudioManifest,
-} from '../lib/cardGame/audio';
+import { SFX_FALLBACK, sfxFor, toAudioManifest } from '../lib/cardGame/audio';
 import type { TEvent } from '../lib/cardGame/types';
 import { SOUNDS } from '../lib/sheetSounds';
 
@@ -56,23 +51,10 @@ test('turn and result effects depend on who the human is', () => {
 });
 
 test('only files on disk get a URL', () => {
-  assert.deepEqual(toAudioManifest(['.gitkeep'], ['.gitkeep']), {
-    music: null,
-    sfx: {},
+  assert.deepEqual(toAudioManifest(['.gitkeep']), { sfx: {} });
+  assert.deepEqual(toAudioManifest(['dano.mp3', 'outro.mp3', 'cura.wav']), {
+    sfx: { dano: '/taverna/audio/sfx/dano.mp3' },
   });
-  assert.deepEqual(
-    toAudioManifest(['musica.mp3'], ['dano.mp3', 'outro.mp3', 'cura.wav']),
-    {
-      music: '/taverna/audio/musica.mp3',
-      sfx: { dano: '/taverna/audio/sfx/dano.mp3' },
-    }
-  );
-});
-
-test('music stays on until switched off', () => {
-  assert.equal(musicEnabled(null), true);
-  assert.equal(musicEnabled('on'), true);
-  assert.equal(musicEnabled('off'), false);
 });
 
 test('both audio folders are kept in git', () => {

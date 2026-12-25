@@ -8,11 +8,18 @@ import { selection } from '@/lib/diceGame/engine';
 import { HOODED, theFoe } from '@/lib/diceGame/opponents';
 import type { IOpponent } from '@/lib/diceGame/opponents';
 import type { TRuleKey } from '@/lib/diceGame/rules';
+import { seatDiceVoice } from '@/lib/diceGame/voiceAudio';
+import { DICE_LINES } from '@/lib/diceGame/voiceLines';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useTavern } from '@/hooks/useTavern';
+import { useTavernMatch } from '@/hooks/useTavernMusic';
+import { tavernMusic } from '@/lib/tavernMusic';
 import { ArrowLeftIcon, BookBookmarkIcon } from '../Icons';
+import MusicBox from '../MusicBox';
+import VoiceSwitch from '../VoiceSwitch';
 import AskLeave from './AskLeave';
+import Balloon from './Balloon';
 import Bill from './Bill';
 import Goals from './Goals';
 import { HANDHELD, TOUCH } from './handheld';
@@ -109,10 +116,12 @@ const DiceGame = ({ player, rivals }: IProps) => {
 
   const { match, screen, bill, foe } = snapshot;
   const playing = screen === 'play';
+  useEffect(() => seatDiceVoice(foe.slug), [foe.slug]);
   const over = match.phase === 'over';
   // The painted rooms (rival, then goal) hide the table until the match.
   const covered = hall !== null || !playing;
   const bust = match.phase === 'bust';
+  useTavernMatch('dados', playing);
   const drink = GOALS.find((g) => g.goal === match.goal) ?? GOALS[1];
 
   const hits = new Set<TRuleKey>(
@@ -176,10 +185,12 @@ const DiceGame = ({ player, rivals }: IProps) => {
   const startMatch = (goal: number) => {
     setAsking(false);
     start(goal);
+    tavernMusic.setMatch('dados');
   };
   const rematch = () => {
     setAsking(false);
     controller.rematch();
+    tavernMusic.setMatch('dados');
   };
   const changeGoal = () => {
     setAsking(false);
@@ -302,6 +313,8 @@ const DiceGame = ({ player, rivals }: IProps) => {
             Regras
           </button>
 
+          <VoiceSwitch />
+          <MusicBox />
           <RulesBook ref={bookRef} hits={hits} onOpen={() => setLedger(true)} />
 
           {playing && <Race snapshot={snapshot} />}
@@ -330,6 +343,20 @@ const DiceGame = ({ player, rivals }: IProps) => {
               <b key={snapshot.ribbon}>Os seis pontuaram!</b>
             )}
           </div>
+
+          {bill && DICE_LINES[foe.slug] && (
+            <div className={handles.dicePeek} aria-hidden="true">
+              <Image
+                src={foe.art ?? HOODED.art!}
+                alt=""
+                width={1008}
+                height={1536}
+                unoptimized
+                draggable={false}
+              />
+            </div>
+          )}
+          <Balloon name={foe.name} table="wide" ended={bill} />
 
           {ledger && (
             <Ledger

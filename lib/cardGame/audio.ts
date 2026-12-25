@@ -1,11 +1,8 @@
 // The table's optional audio files. Pure: the names, what each one stands in
 // for, and which of them are actually on disk.
 import type { SoundId } from '../sheetSounds';
+import { AUDIO_URL } from '../tavernMusic';
 import type { TEvent, TPlayerId } from './types';
-
-export const AUDIO_URL = '/taverna/audio';
-export const MUSIC_FILE = 'musica.mp3';
-export const MUSIC_PREF_KEY = 'ifdb-taverna-musica';
 
 /** `sfx/<name>.mp3` → the synthesized sound used while the file is missing. */
 export const SFX_FALLBACK = {
@@ -28,17 +25,14 @@ export const SFX_FALLBACK = {
 export type TSfxName = keyof typeof SFX_FALLBACK;
 
 export interface IAudioManifest {
-  /** URL of the background music, or null without the file. */
-  music: string | null;
   /** URL of each custom effect that exists. */
   sfx: Partial<Record<TSfxName, string>>;
 }
 
-export const NO_AUDIO: IAudioManifest = { music: null, sfx: {} };
+export const NO_AUDIO: IAudioManifest = { sfx: {} };
 
-/** Built from the folder listings, so a missing file is never requested. */
+/** Built from the folder listing, so a missing file is never requested. */
 export const toAudioManifest = (
-  rootFiles: readonly string[],
   sfxFiles: readonly string[]
 ): IAudioManifest => {
   const present = new Set(sfxFiles);
@@ -46,10 +40,7 @@ export const toAudioManifest = (
   for (const name of Object.keys(SFX_FALLBACK) as TSfxName[]) {
     if (present.has(`${name}.mp3`)) sfx[name] = `${AUDIO_URL}/sfx/${name}.mp3`;
   }
-  return {
-    music: rootFiles.includes(MUSIC_FILE) ? `${AUDIO_URL}/${MUSIC_FILE}` : null,
-    sfx,
-  };
+  return { sfx };
 };
 
 export const sfxFor = (event: TEvent, human: TPlayerId): TSfxName | null => {
@@ -86,7 +77,3 @@ export const sfxFor = (event: TEvent, human: TPlayerId): TSfxName | null => {
       return null;
   }
 };
-
-/** Music is on unless the person turned it off. */
-export const musicEnabled = (stored: string | null): boolean =>
-  stored !== 'off';

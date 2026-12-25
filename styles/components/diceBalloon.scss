@@ -1,0 +1,342 @@
+@use '../../styles/globals' as *;
+@use './dicePalette' as *;
+
+// The speech balloon of the dice table. Always the parchment one, whatever the
+// theme. Its place and size are set by the component.
+
+$hand: '.diceRoom.diceRoom--hand';
+$pop: cubic-bezier(0.2, 1.5, 0.4, 1);
+
+@mixin balloon-ink($paper, $paper-end, $line, $text) {
+  color: $text;
+
+  stop:first-child {
+    stop-color: $paper;
+  }
+
+  stop:last-child {
+    stop-color: $paper-end;
+  }
+
+  path {
+    stroke: $line;
+  }
+}
+
+.diceBalloon {
+  position: absolute;
+  z-index: 155;
+  pointer-events: none;
+  filter: drop-shadow(0 5px 8px rgba($night, 0.65));
+  @include balloon-ink($paper-hi, $paper-2, $rust-400, $ink);
+}
+
+.diceBalloonShape {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+
+  path {
+    stroke-width: 2.4;
+    stroke-linejoin: round;
+  }
+}
+
+.diceBalloonText {
+  position: relative;
+  width: max-content;
+  margin: 0;
+  font-family: $hand-font;
+  font-style: italic;
+  line-height: 1.22;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.diceBalloon--hand .diceBalloonShape path {
+  stroke-width: 1.6;
+}
+
+.diceBalloon--grito {
+  @include balloon-ink($wax, $rust, $seal-ink, $paper-hi);
+
+  .diceBalloonText {
+    font-family: 'Cinzel', $hand-font;
+    font-style: normal;
+    font-weight: $font-weight-bold;
+    line-height: 1.08;
+    text-transform: uppercase;
+  }
+
+  .diceBalloonShape path {
+    stroke-width: 3;
+  }
+
+  &.diceBalloon--hand .diceBalloonShape path {
+    stroke-width: 2;
+  }
+}
+
+.diceBalloon--sussurro {
+  @include balloon-ink($parchment-bg, $paper-2, $ink-subtle-light, $ink-2);
+
+  .diceBalloonShape path {
+    stroke-dasharray: 5 4;
+  }
+}
+
+.diceBalloon--end {
+  z-index: 410;
+}
+
+.diceBalloon--open {
+  animation: diceBalloonPop 0.34s $pop;
+
+  &.diceBalloon--grito {
+    animation: diceBalloonBurst 0.42s $pop;
+
+    .diceBalloonText {
+      animation: diceBalloonShake 0.4s 0.1s linear;
+    }
+  }
+
+  &.diceBalloon--sussurro {
+    animation: diceBalloonFade 0.4s ease-out;
+  }
+}
+
+.diceBalloon--shut {
+  visibility: hidden;
+  opacity: 0;
+  scale: 0.7;
+  transition:
+    opacity 0.16s,
+    scale 0.16s ease-in,
+    visibility 0s 0.16s;
+}
+
+// For screen readers only.
+.diceBalloonSaid {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+// --- the speaker lights up and the name plate gives way ---
+
+.diceRoom .diceStage:has(.diceBalloon--open),
+#{$hand} .diceHand:has(.diceBalloon--open) {
+  .diceRivalWindow {
+    filter: brightness(1.12) drop-shadow(0 0 16px rgba(255, 180, 80, 0.55));
+  }
+
+  .diceRivalName {
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+}
+
+@media (orientation: portrait) {
+  #{$hand} .diceHand .diceHandRoom .diceRivalWindow {
+    transition:
+      filter 0.25s,
+      translate 0.35s $out;
+  }
+
+  #{$hand} .diceHand:has(.diceBalloon--open) .diceHandRoom .diceRivalWindow {
+    translate: calc(-50% + var(--dice-shift, 30px));
+  }
+}
+
+// --- the end of the match: they peek from behind the bill ---
+
+// Wide table.
+.dicePeek {
+  position: absolute;
+  top: 118px;
+  left: 236px;
+  z-index: 399;
+  width: 470px;
+  height: 400px;
+  overflow: hidden;
+  pointer-events: none;
+  mask-image: linear-gradient($night 50%, transparent 82%);
+  filter: drop-shadow(0 0 18px rgba(255, 180, 80, 0.4));
+  animation: diceBalloonPeek 0.55s $out backwards;
+
+  img {
+    display: block;
+    width: 100%;
+    max-width: none;
+    height: auto;
+  }
+}
+
+// Phone: the lit painting again, above the dark.
+#{$hand} .diceHandRoom.diceHandPeek {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 205;
+  height: calc(env(safe-area-inset-top, 0px) + clamp(62px, 14.5cqh, 126px));
+  margin: 0;
+  pointer-events: none;
+  mask-image: linear-gradient($night 80%, transparent);
+
+  &::after,
+  .diceRivalDusk,
+  .diceRivalName {
+    display: none;
+  }
+
+  @media (orientation: landscape) {
+    top: -28px;
+    right: auto;
+    width: 255px;
+    height: 228px;
+    mask-image: none;
+  }
+}
+
+// The bill starts below them.
+#{$hand} .diceHand:has(.diceHandPeek) {
+  --dice-strip: calc(
+    env(safe-area-inset-top, 0px) + clamp(62px, 14.5cqh, 126px)
+  );
+
+  .diceBill {
+    top: var(--dice-strip);
+    max-height: calc(
+      100% - var(--dice-strip) - env(safe-area-inset-bottom, 0px) -
+        #{$spacing-1}
+    );
+  }
+
+  .diceBill--on {
+    transform: translate(-50%, 0) rotate(-1.2deg);
+  }
+
+  .dicePurse {
+    top: calc(var(--dice-strip) + 370px);
+  }
+
+  @media (orientation: portrait) {
+    @container diceHand (max-height: 690px) {
+      .diceBill {
+        padding-top: $spacing-3;
+        padding-bottom: $spacing-4;
+      }
+
+      .diceBillTitle {
+        font-size: 1.875rem;
+      }
+
+      .diceBillSub {
+        margin-bottom: $spacing-2;
+      }
+
+      .diceBillRow {
+        padding: $spacing-1 0;
+      }
+
+      .diceBillSeal {
+        width: 100px;
+        margin-top: $spacing-2;
+      }
+
+      .dicePurse {
+        top: calc(var(--dice-strip) + 280px);
+      }
+    }
+  }
+
+  @media (orientation: landscape) {
+    --dice-strip: calc(env(safe-area-inset-top, 0px) + 58px);
+
+    .dicePurse {
+      top: calc(var(--dice-strip) + 210px);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .diceBalloon.diceBalloon--open,
+  .diceBalloon.diceBalloon--open .diceBalloonText,
+  .dicePeek {
+    animation: none;
+  }
+
+  .diceBalloon--shut {
+    scale: none;
+  }
+
+  #{$hand} .diceHand .diceHandRoom .diceRivalWindow {
+    transition: none;
+  }
+}
+
+@keyframes diceBalloonPop {
+  from {
+    scale: 0.15;
+    opacity: 0;
+  }
+
+  40% {
+    opacity: 1;
+  }
+}
+
+@keyframes diceBalloonBurst {
+  from {
+    scale: 0.1;
+    rotate: -9deg;
+    opacity: 0;
+  }
+
+  30% {
+    opacity: 1;
+  }
+
+  55% {
+    scale: 1.13;
+    rotate: 3deg;
+  }
+}
+
+@keyframes diceBalloonFade {
+  from {
+    scale: 0.8;
+    opacity: 0;
+  }
+}
+
+@keyframes diceBalloonShake {
+  20% {
+    translate: -3px 1px;
+  }
+
+  40% {
+    translate: 3px -1px;
+  }
+
+  60% {
+    translate: -2px;
+  }
+
+  80% {
+    translate: 2px 1px;
+  }
+}
+
+@keyframes diceBalloonPeek {
+  from {
+    translate: 190px 20px;
+    opacity: 0;
+  }
+}

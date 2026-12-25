@@ -15,7 +15,7 @@ import Foe from '../Foe';
 import MatchEnd from '../MatchEnd';
 import MatchLog from '../MatchLog';
 import Mulligan from '../Mulligan';
-import MusicBox from '../MusicBox';
+import MusicBox from '../../MusicBox';
 import Seat from '../Seat';
 import Thread, { type ICord } from '../Thread';
 import TurnControls from '../TurnControls';
@@ -41,8 +41,6 @@ interface IProps {
   onRematch: () => void;
   onLeave: () => void;
   playSfx: (name: TSfxName) => void;
-  /** Absent when there is no music file. */
-  music?: { playing: boolean; onToggle: () => void };
 }
 
 /** Peg hole for what is happening. */
@@ -68,7 +66,6 @@ const Table = ({
   onRematch,
   onLeave,
   playSfx,
-  music,
 }: IProps) => {
   const handles = useCssHandles(TableHandles);
   const [conceding, setConceding] = useState(false);
@@ -213,7 +210,7 @@ const Table = ({
           }`}
         />
 
-        {music && <MusicBox {...music} />}
+        <MusicBox />
 
         <TurnControls
           phase={phaseOf(snapshot, selection.attackMode)}

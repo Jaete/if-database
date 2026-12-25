@@ -122,3 +122,4 @@ export { default as PinIcon } from './PinIcon';
 export { default as DeckBoxIcon } from './DeckBoxIcon';
 export { default as ExpandIcon } from './ExpandIcon';
 export { default as CompressIcon } from './CompressIcon';
+export { default as VoiceHornIcon } from './VoiceHornIcon';

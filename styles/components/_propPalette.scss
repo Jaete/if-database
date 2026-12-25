@@ -1,0 +1,12 @@
+@use '../../styles/globals' as *;
+
+// Painted wooden props of the tavern: the same by day and by night.
+@mixin box-props {
+  --prop-brass: #c4965a;
+  --prop-brass-hi: #{$brass-100};
+  --prop-leather: #{$rust-100};
+  --prop-wood: #6d4d31;
+  --prop-wood-lo: #3a2616;
+  --prop-shadow: #{$slate-code};
+  --prop-wick: #2a1a10;
+}

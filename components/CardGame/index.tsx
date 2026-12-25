@@ -7,12 +7,15 @@ import type { IAudioManifest } from '@/lib/cardGame/audio';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { useDeck } from '@/hooks/useDeck';
 import { useTavern } from '@/hooks/useTavern';
+import { useTavernMatch } from '@/hooks/useTavernMusic';
 import { DECK } from '@/lib/cardGame/cards/placeholder';
 import { deckSizeOf } from '@/lib/cardGame/deck/validate';
 import type { IDeckEntry } from '@/lib/cardGame/types';
+import { tavernMusic } from '@/lib/tavernMusic';
 import { newSeed, useCardGame } from './useCardGame';
 import { useStageScale } from './useStageScale';
 import { useTavernAudio } from './useTavernAudio';
+import MusicBox from '../MusicBox';
 import DeckBuilder from './DeckBuilder';
 import Lobby from './Lobby';
 import Table from './Table';
@@ -37,9 +40,12 @@ const CardGame = ({ art, families, audio }: IProps) => {
   // null until the player has been to the builder once.
   const [building, setBuilding] = useState<boolean | null>(null);
   const draft = deck.status === 'ready' && !deck.savedValidation.playable;
+  useTavernMatch('cartas', !!snapshot);
   const play = (humanDeck: IDeckEntry[]) => {
     start(humanDeck);
     sound.start();
+    // Inside the click: some browsers only start a track from the gesture.
+    tavernMusic.setMatch('cartas');
   };
   const leave = () => {
     sound.stop();
@@ -63,14 +69,12 @@ const CardGame = ({ art, families, audio }: IProps) => {
             controller={controller}
             snapshot={snapshot}
             toStage={toStage}
-            onRematch={() => controller.rematch(newSeed())}
+            onRematch={() => {
+              controller.rematch(newSeed());
+              tavernMusic.setMatch('cartas');
+            }}
             onLeave={leave}
             playSfx={sound.playSfx}
-            music={
-              sound.hasMusic
-                ? { playing: sound.musicOn, onToggle: sound.toggleMusic }
-                : undefined
-            }
           />
         ) : building ? (
           <DeckBuilder
@@ -81,29 +85,32 @@ const CardGame = ({ art, families, audio }: IProps) => {
             onBack={() => setBuilding(false)}
           />
         ) : (
-          <Lobby
-            deckStatus={deck.status}
-            savedSize={deckSizeOf(deck.saved)}
-            returning={building === false}
-            onBuild={() => {
-              if (deck.status === 'guest') identify?.();
-              else if (deck.status === 'error') deck.reload();
-              else setBuilding(true);
-            }}
-            canPlay={deck.status === 'ready' && !draft}
-            problem={
-              draft
-                ? `Seu baralho é um rascunho. ${deck.savedValidation.issues[0].message}`
-                : deck.loadError
-            }
-            onPlay={() => play(deck.saved)}
-            onPlayHouse={
-              draft || deck.status === 'error' || deck.status === 'guest'
-                ? () => play(DECK)
-                : undefined
-            }
-            onLeave={leave}
-          />
+          <>
+            <MusicBox />
+            <Lobby
+              deckStatus={deck.status}
+              savedSize={deckSizeOf(deck.saved)}
+              returning={building === false}
+              onBuild={() => {
+                if (deck.status === 'guest') identify?.();
+                else if (deck.status === 'error') deck.reload();
+                else setBuilding(true);
+              }}
+              canPlay={deck.status === 'ready' && !draft}
+              problem={
+                draft
+                  ? `Seu baralho é um rascunho. ${deck.savedValidation.issues[0].message}`
+                  : deck.loadError
+              }
+              onPlay={() => play(deck.saved)}
+              onPlayHouse={
+                draft || deck.status === 'error' || deck.status === 'guest'
+                  ? () => play(DECK)
+                  : undefined
+              }
+              onLeave={leave}
+            />
+          </>
         )}
       </div>
     </div>

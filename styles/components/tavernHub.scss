@@ -12,6 +12,7 @@ $hub-fade: 0.45s ease;
 
 .tavernHub {
   @include theme-scope(dark);
+  position: relative;
   display: grid;
   place-items: center;
   height: 100dvh;

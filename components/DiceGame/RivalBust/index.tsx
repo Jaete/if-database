@@ -34,7 +34,7 @@ const RivalBust = (props: IProps) => {
   return (
     <figure className={classes.filter(Boolean).join(' ')}>
       <div className={handles.diceRivalDusk} aria-hidden="true" />
-      <div className={handles.diceRivalWindow}>
+      <div className={handles.diceRivalWindow} data-slot="window">
         <Image
           src={painted ?? HOODED.art!}
           alt={label}

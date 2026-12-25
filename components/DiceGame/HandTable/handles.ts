@@ -2,6 +2,7 @@ const HandTableHandles = [
   'diceHand',
   'diceHandMesa',
   'diceHandRoom',
+  'diceHandPeek',
   'diceHandCupOpp',
   'diceHandExit',
   'diceHandHidden',

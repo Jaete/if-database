@@ -5,11 +5,15 @@ import type { ReactNode } from 'react';
 import Image from 'next/image';
 import type { ISnapshot } from '@/lib/diceGame/controller';
 import { theFoe } from '@/lib/diceGame/opponents';
+import { DICE_LINES } from '@/lib/diceGame/voiceLines';
 import { formatPoints } from '@/lib/diceGame/text';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { ArrowLeftIcon, BookBookmarkIcon, DiceCupIcon } from '../../Icons';
+import MusicBox from '../../MusicBox';
+import VoiceSwitch from '../../VoiceSwitch';
 import { animate } from '../animate';
+import Balloon from '../Balloon';
 import Die from '../Die';
 import { createHandGeometry, WIDE } from '../geometry';
 import { TOUCH } from '../handheld';
@@ -153,7 +157,7 @@ const HandTable = (props: IProps) => {
           if (id !== null) onToggle(id);
         }}
       >
-        <div className={handles.diceHandRoom}>
+        <div className={handles.diceHandRoom} data-slot="rival">
           <RivalBust
             name={foe.name}
             art={foe.art}
@@ -168,10 +172,17 @@ const HandTable = (props: IProps) => {
           aria-hidden="true"
         />
 
-        <button type="button" className={handles.diceHandExit} onClick={onExit}>
+        <button
+          type="button"
+          className={handles.diceHandExit}
+          data-slot="exit"
+          onClick={onExit}
+        >
           <ArrowLeftIcon width={20} height={20} />
           <span className={handles.diceHandHidden}>Voltar à Taverna</span>
         </button>
+        <VoiceSwitch />
+        <MusicBox />
         <PhysicsSwitch
           on={physics}
           onChange={props.onPhysicsChange}
@@ -352,6 +363,17 @@ const HandTable = (props: IProps) => {
       <div className={handles.diceRibbon} role="status">
         {snapshot.ribbon > 0 && <b key={snapshot.ribbon}>Os seis pontuaram!</b>}
       </div>
+      {/* The bill covers them: they light up above it to have the last word. */}
+      {bill && DICE_LINES[foe.slug] && (
+        <div
+          className={`${handles.diceHandRoom} ${handles.diceHandPeek}`}
+          data-slot="peek"
+          aria-hidden="true"
+        >
+          <RivalBust name={foe.name} art={foe.art} label="" state="on" />
+        </div>
+      )}
+      <Balloon name={foe.name} table="hand" ended={bill} />
       {children}
     </div>
   );

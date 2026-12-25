@@ -5,6 +5,7 @@ import Link from 'next/link';
 import type { ITavernGame } from '@/lib/tavernGames';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { useTavern } from '@/hooks/useTavern';
+import MusicBox from '../MusicBox';
 import TavernHubHandles from './handles';
 import '@/styles/components/tavernHub.scss';
 
@@ -28,6 +29,7 @@ const TavernHub = ({ games }: IProps) => {
 
   return (
     <section className={handles.tavernHub}>
+      <MusicBox />
       <div className={handles.tavernHubScene}>
         <Image
           src="/taverna/hub/salao.webp"

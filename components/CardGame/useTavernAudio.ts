@@ -1,9 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import {
-  musicEnabled,
-  MUSIC_PREF_KEY,
   SFX_FALLBACK,
   type IAudioManifest,
   type TSfxName,
@@ -16,20 +14,10 @@ import {
   soundGroupOf,
 } from '@/lib/sheetSounds';
 
-const MUSIC_VOLUME = 0.35;
-
 interface IDeck {
   ctx: AudioContext;
   buffers: Map<TSfxName, AudioBuffer>;
 }
-
-const storedPref = (): string | null => {
-  try {
-    return localStorage.getItem(MUSIC_PREF_KEY);
-  } catch {
-    return null;
-  }
-};
 
 /** Decodes the custom effects; one that fails keeps its synthesized stand-in. */
 const loadDeck = (sfx: IAudioManifest['sfx']): IDeck | null => {
@@ -54,36 +42,13 @@ const loadDeck = (sfx: IAudioManifest['sfx']): IDeck | null => {
 };
 
 /**
- * Background music and effects of the table. `start` must run inside the
+ * Effects of the table (the music is the tavern's). `start` must run inside the
  * "Jogar" click, or the browser refuses to play.
  */
 export const useTavernAudio = (manifest: IAudioManifest) => {
   const deck = useRef<IDeck | null>(null);
-  const music = useRef<HTMLAudioElement | null>(null);
-  const [musicOn, setMusicOn] = useState(true);
-  const [musicBroken, setMusicBroken] = useState(false);
-
-  const playMusic = useCallback(() => {
-    if (!manifest.music) return;
-    if (!music.current) {
-      const element = new Audio(manifest.music);
-      element.loop = true;
-      element.volume = MUSIC_VOLUME;
-      element.onerror = () => setMusicBroken(true);
-      music.current = element;
-    }
-    music.current.play().catch(() => {});
-  }, [manifest]);
 
   const stop = useCallback(() => {
-    const element = music.current;
-    if (element) {
-      element.onerror = null;
-      element.pause();
-      element.removeAttribute('src');
-      element.load();
-      music.current = null;
-    }
     deck.current?.ctx.close().catch(() => {});
     deck.current = null;
   }, []);
@@ -93,22 +58,7 @@ export const useTavernAudio = (manifest: IAudioManifest) => {
   const start = useCallback(() => {
     deck.current ??= loadDeck(manifest.sfx);
     deck.current?.ctx.resume().catch(() => {});
-    const on = musicEnabled(storedPref());
-    setMusicOn(on);
-    if (on) playMusic();
-  }, [manifest, playMusic]);
-
-  const toggleMusic = useCallback(() => {
-    const on = !musicOn;
-    setMusicOn(on);
-    try {
-      localStorage.setItem(MUSIC_PREF_KEY, on ? 'on' : 'off');
-    } catch {
-      // The choice still holds for this visit.
-    }
-    if (on) playMusic();
-    else music.current?.pause();
-  }, [musicOn, playMusic]);
+  }, [manifest]);
 
   const playSfx = useCallback((name: TSfxName) => {
     const fallback = SFX_FALLBACK[name];
@@ -131,12 +81,5 @@ export const useTavernAudio = (manifest: IAudioManifest) => {
     source.start();
   }, []);
 
-  return {
-    hasMusic: !!manifest.music && !musicBroken,
-    musicOn,
-    toggleMusic,
-    start,
-    stop,
-    playSfx,
-  };
+  return { start, stop, playSfx };
 };

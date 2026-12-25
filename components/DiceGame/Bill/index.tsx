@@ -61,7 +61,7 @@ const Bill = ({ snapshot, onRematch, onChangeGoal }: IProps) => {
             <p className={handles.diceBillSub}>
               {won
                 ? `${theOpponent} empurra a bolsa para o seu lado.`
-                : `${theOpponent} recolhe os dados sem dizer nada.`}
+                : `${theOpponent} recolhe os dados.`}
             </p>
             <dl className={handles.diceBillList}>
               {lines.map(([term, value]) => (

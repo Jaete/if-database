@@ -1,0 +1,511 @@
+{
+  "brunna-punho-de-ferro": {
+    "sentar": [
+      {
+        "text": "Bora, que eu não tenho a noite toda."
+      },
+      {
+        "text": "Outra vítima! Puxa o banco."
+      },
+      {
+        "text": "Trouxe dinheiro? Ótimo. Vou encher meu bolso."
+      }
+    ],
+    "sequencia": [
+      {
+        "text": "Olha a fileira! Um atrás do outro!"
+      },
+      {
+        "text": "Em ordem, que nem soldado!"
+      },
+      {
+        "text": "Sequência. Pode chorar."
+      }
+    ],
+    "jogada-alta": [
+      {
+        "text": "É disso que a orc gosta!",
+        "tone": "grito"
+      },
+      {
+        "text": "Conta isso aí, se você souber contar isso tudo."
+      },
+      {
+        "text": "Hoje a mesa é minha!"
+      }
+    ],
+    "seis": [
+      {
+        "text": "Os seis! Todos os seis!",
+        "tone": "grito"
+      },
+      {
+        "text": "Mesa limpa! Me dá tudo de volta que eu quero mais."
+      },
+      {
+        "text": "Até os dados me obedecem."
+      }
+    ],
+    "arriscar": [
+      {
+        "text": "Parar? Pra quê?"
+      },
+      {
+        "text": "Mais uma. Sempre mais uma."
+      },
+      {
+        "text": "Quem guarda cedo é covarde."
+      }
+    ],
+    "guardar": [
+      {
+        "text": "Tá, vou guardar. Só dessa vez."
+      },
+      {
+        "text": "Isso já é meu."
+      },
+      {
+        "text": "Guardado. Sua vez, se tiver coragem."
+      }
+    ],
+    "estouro": [
+      {
+        "text": "Ah, dados malditos!"
+      },
+      {
+        "text": "Não! Essa mesa tá torta!",
+        "tone": "grito"
+      },
+      {
+        "text": "Quem mexeu nesses dados?"
+      }
+    ],
+    "estouro-seis": [
+      {
+        "text": "SEIS DADOS! E NADA?! NADA?!?!?!?!?!",
+        "tone": "grito"
+      },
+      {
+        "text": "Fizeram macumba pra mim. Foi você?"
+      },
+      {
+        "text": "Ninguém viu isso. Entendeu? Ninguém."
+      }
+    ],
+    "voce-estouro": [
+      {
+        "text": "Nada! Nadinha!"
+      },
+      {
+        "text": "Ahh, que pena. Mentira, adorei."
+      },
+      {
+        "text": "Bela jogada. Faz de novo?"
+      }
+    ],
+    "voce-estouro-seis": [
+      {
+        "text": "Meu deus, vai se benzer!",
+        "tone": "grito"
+      },
+      {
+        "text": "Seis dados e NADA? Isso é maldição. Já procurou um clérigo?"
+      },
+      {
+        "text": "Sai de perto de mim, que isso pega."
+      }
+    ],
+    "voce-jogada-alta": [
+      {
+        "text": "Sorte de principiante."
+      },
+      {
+        "text": "Deixa eu ver esses dados."
+      },
+      {
+        "text": "Hum. Não se acostuma."
+      }
+    ],
+    "quase-ganhando": [
+      {
+        "text": "Tá sentindo o cheiro? É a sua derrota."
+      },
+      {
+        "text": "Falta pouco. Vai contando as moedas."
+      },
+      {
+        "text": "Mais um empurrãozinho.",
+        "tone": "sussurro"
+      }
+    ],
+    "vitoria": [
+      {
+        "text": "Paga e não me fode, hein? Passa!"
+      },
+      {
+        "text": "Volta quando aprender a jogar."
+      },
+      {
+        "text": "Uma rodada pra mim! Você paga.",
+        "tone": "grito"
+      }
+    ],
+    "derrota": [
+      {
+        "text": "Isso foi sorte e você sabe!"
+      },
+      {
+        "text": "Tá bom, tá bom. Leva. E não sorri."
+      },
+      {
+        "text": "Amanhã. Mesma mesa. Não foge."
+      }
+    ],
+    "voce-um-dado-ganhando": [
+      {
+        "text": "Você bebeu ácido de slime por acaso?!",
+        "tone": "grito"
+      },
+      {
+        "text": "Tá ganhando e vai jogar isso fora?"
+      },
+      {
+        "text": "Um dado só? Bebeu antes de mim."
+      }
+    ],
+    "voce-um-dado-perdendo": [
+      {
+        "text": "Ihh, bateu o desespero."
+      },
+      {
+        "text": "É tudo ou nada agora, né? Eu gosto. Manda ver."
+      },
+      {
+        "text": "Reza, que só reza te salva."
+      }
+    ],
+    "um-dado-ganhando": [
+      {
+        "text": "Eu sei. Vou rolar mesmo assim."
+      },
+      {
+        "text": "Juízo? Deixei lá fora."
+      },
+      {
+        "text": "Olha e aprende como se faz loucura."
+      }
+    ],
+    "um-dado-perdendo": [
+      {
+        "text": "Ou vai ou racha."
+      },
+      {
+        "text": "Vamos, dadinho. Não me faz passar vergonha.",
+        "tone": "sussurro"
+      },
+      {
+        "text": "Perder por pouco eu não aceito!"
+      }
+    ],
+    "chacoalhando": [
+      {
+        "text": "Vem, vem, vem...",
+        "tone": "sussurro"
+      },
+      {
+        "text": "Escuta esse barulho. É dinheiro no meu bolso."
+      },
+      {
+        "text": "Agora vai. CONFIA!"
+      }
+    ],
+    "um-dado-acertou": [
+      {
+        "text": "NO ÚLTIMO DADO! Viu isso?!",
+        "tone": "grito"
+      },
+      {
+        "text": "Um dado só! Eu nasci pra isso.",
+        "tone": "grito"
+      },
+      {
+        "text": "Falaram que não dava. Os seis, na sua cara.",
+        "tone": "grito"
+      }
+    ],
+    "voce-um-dado-acertou": [
+      {
+        "text": "Não. Não é possível!",
+        "tone": "grito"
+      },
+      {
+        "text": "Os seis? Com UM dado? Deixa eu ver isso!"
+      },
+      {
+        "text": "Tá. Essa até eu respeito."
+      }
+    ],
+    "voce-seis": [
+      {
+        "text": "Os seis?! Tá de sacanagem!",
+        "tone": "grito"
+      },
+      {
+        "text": "Todos pontuaram? Que mão é essa?"
+      },
+      {
+        "text": "Aproveita, que isso não acontece duas vezes."
+      }
+    ]
+  },
+  "mirela-dois-vinteins": {
+    "sentar": [
+      {
+        "text": "Senta, meu bem. Sem pressa."
+      },
+      {
+        "text": "Vamos jogar? Mas devagarinho."
+      },
+      {
+        "text": "Contei minhas moedas. Vê se conta as suas."
+      }
+    ],
+    "sequencia": [
+      {
+        "text": "Olha só, todos em fila. Que mimo."
+      },
+      {
+        "text": "Um atrás do outro, do jeito que eu gosto."
+      },
+      {
+        "text": "Arrumadinho, igual minha gaveta."
+      }
+    ],
+    "jogada-alta": [
+      {
+        "text": "Minha nossa! Tudo isso?"
+      },
+      {
+        "text": "Quanto ponto! Nem sei onde guardar."
+      },
+      {
+        "text": "Ai, meu coração. Deixa eu contar de novo."
+      }
+    ],
+    "seis": [
+      {
+        "text": "Os seis! Pelas minhas economias!",
+        "tone": "grito"
+      },
+      {
+        "text": "Todos renderam. Nada de desperdício."
+      },
+      {
+        "text": "Hoje acordei com sorte, viu?"
+      }
+    ],
+    "arriscar": [
+      {
+        "text": "Só mais uma. Ai, ai."
+      },
+      {
+        "text": "Não gosto disso, mas vamos."
+      },
+      {
+        "text": "Se eu perder, a culpa é sua."
+      }
+    ],
+    "guardar": [
+      {
+        "text": "Guardadinho. Assim que se faz."
+      },
+      {
+        "text": "De grão em grão, meu bem."
+      },
+      {
+        "text": "Guardado, ninguém me tira."
+      }
+    ],
+    "estouro": [
+      {
+        "text": "Ai, que desperdício."
+      },
+      {
+        "text": "Devia ter guardado. Eu sabia!"
+      },
+      {
+        "text": "Lá se vão meus pontinhos."
+      }
+    ],
+    "estouro-seis": [
+      {
+        "text": "Cruz credo, sou eu que tô precisando de benzedeira."
+      },
+      {
+        "text": "Seis dados e nenhum quis me ajudar."
+      },
+      {
+        "text": "Ai, hoje não era dia de sair de casa."
+      }
+    ],
+    "voce-estouro": [
+      {
+        "text": "Pressa dá nisso."
+      },
+      {
+        "text": "Ô, meu bem. Faltou juízo."
+      },
+      {
+        "text": "Quem tudo quer, nada leva."
+      }
+    ],
+    "voce-estouro-seis": [
+      {
+        "text": "Cruz credo! Vai se benzer, meu bem."
+      },
+      {
+        "text": "Seis dados e nadinha? Que urucubaca."
+      },
+      {
+        "text": "Vou acender uma vela pra você. Uhum. Você precisa."
+      }
+    ],
+    "voce-jogada-alta": [
+      {
+        "text": "Olha, mandou bem."
+      },
+      {
+        "text": "Guarda isso, meu bem. Guarda logo."
+      },
+      {
+        "text": "Assim você me deixa sem nada."
+      }
+    ],
+    "quase-ganhando": [
+      {
+        "text": "Falta um tiquinho só."
+      },
+      {
+        "text": "Já vou separando o saquinho."
+      },
+      {
+        "text": "Mais um pouco, só mais um pouco.",
+        "tone": "sussurro"
+      }
+    ],
+    "vitoria": [
+      {
+        "text": "Obrigada pelas moedas, meu bem."
+      },
+      {
+        "text": "Devagar e sempre. Eu avisei."
+      },
+      {
+        "text": "Volta sempre, viu? Traz mais."
+      }
+    ],
+    "derrota": [
+      {
+        "text": "Tá certo. Conta comigo, um por um."
+      },
+      {
+        "text": "Essas moedas tinham nome, sabia?"
+      },
+      {
+        "text": "Cuida bem delas."
+      }
+    ],
+    "voce-um-dado-ganhando": [
+      {
+        "text": "Meu bem, você perdeu o juízo?!"
+      },
+      {
+        "text": "Ganhando e arriscando? Que aflição."
+      },
+      {
+        "text": "Guarda isso, pelo amor dos deuses."
+      }
+    ],
+    "voce-um-dado-perdendo": [
+      {
+        "text": "Ah, o desespero. Conheço bem."
+      },
+      {
+        "text": "Vai, meu bem. Às vezes só resta isso."
+      },
+      {
+        "text": "Eu também faria. Tremendo, mas faria."
+      }
+    ],
+    "um-dado-ganhando": [
+      {
+        "text": "O que é que eu tô fazendo? A idade me deixou sem juizo?"
+      },
+      {
+        "text": "Não contem pra minha irmã."
+      },
+      {
+        "text": "Me deu uma coceira de apostar."
+      }
+    ],
+    "um-dado-perdendo": [
+      {
+        "text": "Perdido por um, perdido por dois."
+      },
+      {
+        "text": "Vai, pedrinha. A velha precisa.",
+        "tone": "sussurro"
+      },
+      {
+        "text": "Hoje eu não volto de bolso vazio."
+      }
+    ],
+    "chacoalhando": [
+      {
+        "text": "Com calma, com calma...",
+        "tone": "sussurro"
+      },
+      {
+        "text": "Seja bonzinho comigo.",
+        "tone": "sussurro"
+      },
+      {
+        "text": "Deixa eu balançar bem isso aqui."
+      }
+    ],
+    "um-dado-acertou": [
+      {
+        "text": "Saiu! Saiu o danado! Porra! Opa! Desculpa!",
+        "tone": "grito"
+      },
+      {
+        "text": "Um dado só! Quem diria, na minha idade!"
+      },
+      {
+        "text": "Ai, quase morri. Mas pontuou."
+      }
+    ],
+    "voce-um-dado-acertou": [
+      {
+        "text": "Não acredito no que eu vi."
+      },
+      {
+        "text": "Com um dado só?! Você tem pacto?!"
+      },
+      {
+        "text": "Coragem paga, né? Que raiva."
+      }
+    ],
+    "voce-seis": [
+      {
+        "text": "Todos eles? Ai, minha bolsa."
+      },
+      {
+        "text": "Que mão boa. Me empresta um pouco."
+      },
+      {
+        "text": "Lá vou eu contar o prejuízo."
+      }
+    ]
+  }
+}

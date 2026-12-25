@@ -1,4 +1,5 @@
 @use '../../styles/globals' as *;
+@use './propPalette' as *;
 
 // The tavern table: a fixed 1600x900 scene scaled to the window, so the px
 // here are places on that canvas. Text sizes above the scale use rem.
@@ -50,17 +51,13 @@ $hand-font: (Georgia, 'Times New Roman', serif);
   --grain: 0.5;
 
   // Props are physical objects: the same by day and by night.
+  @include box-props;
   --prop-steel: #c9cfcb;
   --prop-steel-lo: #7f8a87;
   --prop-steel-hi: #eef2ef;
-  --prop-brass: #c4965a;
   --prop-brass-lo: #7d5730;
-  --prop-brass-hi: #{$brass-100};
-  --prop-leather: #{$rust-100};
   --prop-leather-lo: #552c22;
   --prop-leather-hi: #8f5341;
-  --prop-wood: #6d4d31;
-  --prop-wood-lo: #3a2616;
   --prop-cloak: #33261f;
   --prop-cloak-lo: #241a15;
   --prop-hood: #4b382c;
@@ -73,10 +70,8 @@ $hand-font: (Georgia, 'Times New Roman', serif);
   --prop-tin: #8c8f86;
   --prop-tin-hi: #9da097;
   --prop-foam: #f3e6c8;
-  --prop-shadow: #{$slate-code};
   --prop-fire: #f29a3e;
   --prop-fire-hi: #ffe9a8;
-  --prop-wick: #2a1a10;
 
   position: relative;
   height: 100dvh;
@@ -380,55 +375,6 @@ $hand-font: (Georgia, 'Times New Roman', serif);
   box-shadow: 0 5px 5px rgba($slate-code, 0.55);
   transition: transform 0.55s $out;
   pointer-events: none;
-}
-
-// ── Music box ───────────────────────────────────────────────
-.cardGame .cardGameMusicBox {
-  position: absolute;
-  top: 168px;
-  left: 1268px;
-  width: 108px;
-  height: 90px;
-  transition: transform 0.3s $out;
-
-  &:hover {
-    transform: translateY(-4px);
-  }
-
-  [data-part='lid'] {
-    transform-box: fill-box;
-    transform-origin: 50% 100%;
-    transform: scaleY(0.25);
-    transition: transform 0.3s $out;
-  }
-
-  [data-part='notes'] {
-    opacity: 0;
-    transition: opacity 0.3s;
-  }
-}
-
-.cardGame .cardGameMusicBox--playing {
-  [data-part='lid'] {
-    transform: none;
-  }
-
-  [data-part='notes'] {
-    opacity: 1;
-    animation: cardGameNotes 2.4s ease-in-out infinite;
-  }
-}
-
-.cardGameMusicBoxArt {
-  width: 100%;
-  height: 100%;
-  filter: drop-shadow(0 6px 5px rgba(var(--tavern-shadow), 0.5));
-}
-
-@keyframes cardGameNotes {
-  50% {
-    transform: translateY(-5px);
-  }
 }
 
 // ── Dagger and bell ─────────────────────────────────────────

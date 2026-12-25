@@ -6,6 +6,8 @@ import { HOODED, theFoe } from '@/lib/diceGame/opponents';
 import type { IOpponent } from '@/lib/diceGame/opponents';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import { ArrowLeftIcon } from '../../Icons';
+import MusicBox from '../../MusicBox';
+import VoiceSwitch from '../../VoiceSwitch';
 import RivalCarouselHandles from './handles';
 import '@/styles/components/diceCarousel.scss';
 
@@ -90,6 +92,8 @@ const RivalCarousel = (props: IProps) => {
           <ArrowLeftIcon width={20} height={20} />
           Voltar à Taverna
         </button>
+        <VoiceSwitch />
+        <MusicBox />
       </div>
       <h1 className={handles.diceCarouselTitle}>Com quem você se senta?</h1>
 

@@ -2,8 +2,14 @@
  * Everything that moves on the table: the 3D dice and the cup. Writes styles
  * straight to the elements, frame by frame, so React never touches them.
  */
-import { playImpact, primeDiceAudio } from '@/lib/diceGame/audio';
+import {
+  hasDiceSfx,
+  playDiceSfx,
+  playImpact,
+  primeDiceAudio,
+} from '@/lib/diceGame/audio';
 import type { IDirector, TDiceSound } from '@/lib/diceGame/controller';
+import type { TDiceSfx } from '@/lib/diceGame/sfxFiles';
 import type { IMatch, TSide } from '@/lib/diceGame/engine';
 import { FACE_NORMALS, topFace } from '@/lib/diceGame/faces';
 import type { IImpact } from '@/lib/diceGame/physics';
@@ -54,8 +60,39 @@ const SOUND: Record<Exclude<TDiceSound, 'pour'>, SoundId> = {
   bank: 'smallBell',
   bust: 'unpick',
   win: 'dieBell',
+  lose: 'unpick',
+  six: 'dieBell',
   turn: 'pick',
   nope: 'unpick',
+};
+
+/** The file that stands in for each cue, when it exists. */
+const SFX_FILE: Partial<Record<TDiceSound, TDiceSfx>> = {
+  pour: 'virar',
+  select: 'separar',
+  bank: 'sino',
+  bust: 'estouro',
+  six: 'seis',
+  win: 'vitoria',
+  lose: 'derrota',
+};
+
+/** How far a repeated recording drifts in pitch and volume, either way. */
+const JITTER: Partial<Record<TDiceSfx, number>> = {
+  chacoalhar: 0.1,
+  separar: 0.04,
+};
+
+/** False without the file. */
+const playFile = (name: TDiceSfx, gain = 1) => {
+  const by = JITTER[name] ?? 0;
+  const vary = () => 1 + (Math.random() * 2 - 1) * by;
+  return playDiceSfx(name, gain * vary(), vary());
+};
+
+/** The dice rattling in the cup: the file, or the impacts that make it up. */
+const rattle = (strength: number, synth: () => void) => {
+  if (!playFile('chacoalhar', Math.min(1, strength))) synth();
 };
 
 const eo = (u: number) => 1 - (1 - u) ** 3;
@@ -376,6 +413,8 @@ export const createStage = () => {
       rate = next;
     },
     sound(name) {
+      const file = SFX_FILE[name];
+      if (file && playFile(file)) return;
       if (name !== 'pour') sheetSounds.play(SOUND[name]);
     },
     select(id, on) {
@@ -421,11 +460,15 @@ export const createStage = () => {
         })
       );
     },
-    shake(side) {
+    shake(side, until) {
       if (still()) {
         physics = null;
-        return sleep(0);
+        return sleep(0).then(() => until);
       }
+      let talking = !!until;
+      void until?.then(() => {
+        talking = false;
+      });
       physics = wanted ? library : null;
       const { at, sc: grown, hold: under } = table.shake(side);
       const edge = table.die();
@@ -498,12 +541,16 @@ export const createStage = () => {
           });
           if (swung) {
             shaker.jolt();
-            playImpact('clack', 0.35 * amp + 0.2);
+            rattle(0.35 * amp + 0.45, () =>
+              playImpact('clack', 0.35 * amp + 0.2)
+            );
           }
           pending += dt / rate;
           for (let n = 0; pending >= physics!.STEP && n < 6; n++) {
             pending -= physics!.STEP;
-            hear(shaker.step(ax, ay), 0.7);
+            const hits = shaker.step(ax, ay);
+            // A recorded rattle already holds the hits inside the cup.
+            if (!hasDiceSfx('chacoalhar')) hear(hits, 0.7);
           }
           peeks.forEach(({ el }, i) => {
             if (i >= inCup) return;
@@ -517,11 +564,13 @@ export const createStage = () => {
             );
           });
         } else if (swung) {
-          playImpact('clack', 0.3 + 0.35 * amp);
-          playImpact('knock', 0.12 * amp);
+          rattle(0.35 * amp + 0.45, () => {
+            playImpact('clack', 0.3 + 0.35 * amp);
+            playImpact('knock', 0.12 * amp);
+          });
         }
 
-        if (elapsed >= min && !free) {
+        if (elapsed >= min && !free && !talking) {
           cup.x += dx;
           cup.y += dy;
           return true;
@@ -766,7 +815,7 @@ export const createStage = () => {
       flag('held', true);
       // The dice are heard the moment the hand takes the cup.
       primeDiceAudio();
-      playImpact('clack', 0.7);
+      rattle(0.7, () => playImpact('clack', 0.7));
     },
     release: () => {
       hold.down = false;

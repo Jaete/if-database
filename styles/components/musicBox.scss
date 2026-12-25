@@ -1,0 +1,132 @@
+@use '../../styles/globals' as *;
+@use './propPalette' as *;
+
+$out: cubic-bezier(0.16, 1, 0.3, 1);
+$sat: env(safe-area-inset-top, 0px);
+$sal: env(safe-area-inset-left, 0px);
+$hand: '.diceRoom.diceRoom--hand';
+
+.musicBox {
+  @include box-props;
+  position: absolute;
+  z-index: 160;
+  width: 56px;
+  height: 48px;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  transition: transform 0.3s $out;
+  @include focus-ring;
+
+  &:hover {
+    transform: translateY(-4px);
+  }
+
+  [data-part='lid'] {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    transform: scaleY(0.25);
+    transition: transform 0.3s $out;
+  }
+
+  [data-part='notes'] {
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+}
+
+.musicBox--playing {
+  [data-part='lid'] {
+    transform: none;
+  }
+
+  [data-part='notes'] {
+    opacity: 1;
+    animation: musicBoxNotes 2.4s ease-in-out infinite;
+  }
+}
+
+.musicBoxArt {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 6px 5px rgba(var(--tavern-shadow, 0, 0, 0), 0.5));
+}
+
+@keyframes musicBoxNotes {
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .musicBox,
+  .musicBox [data-part] {
+    transition: none;
+  }
+
+  .musicBox--playing [data-part='notes'] {
+    animation: none;
+  }
+}
+
+// --- where it stands on each screen ---
+
+.tavernHub .musicBox,
+.diceHall .musicBox {
+  top: calc(#{$sat} + #{$spacing-3});
+  right: $spacing-3;
+}
+
+// Card table and lobby share the spot on the wood.
+.cardGameStage .musicBox {
+  top: 168px;
+  left: 1268px;
+  width: 108px;
+  height: 90px;
+}
+
+.diceStage .musicBox {
+  top: 22px;
+  right: 36px;
+  width: 72px;
+  height: 60px;
+}
+
+.diceCarouselTop .musicBox {
+  position: relative;
+  flex: none;
+  margin-left: auto;
+  margin-right: $spacing-3;
+}
+
+// Under "Trocar de rival" and the latch.
+.diceGoalsScene .musicBox {
+  top: calc(#{$spacing-3} + #{$spacing-12} + #{$spacing-12});
+  right: 2%;
+}
+
+#{$hand} .diceGoalsScene .musicBox {
+  position: relative;
+  top: auto;
+  right: auto;
+  grid-row: 3;
+  grid-column: 5 / -1;
+  align-self: start;
+  justify-self: end;
+
+  @media (orientation: landscape) {
+    grid-row: 2;
+    grid-column: -2 / -1;
+    align-self: end;
+  }
+}
+
+// Beside the way out, clear of the latch on the other side.
+#{$hand} .diceHandMesa .musicBox {
+  top: calc(#{$sat} + #{$spacing-2});
+  left: calc(#{$sal} + 112px);
+  width: 46px;
+  height: 44px;
+}

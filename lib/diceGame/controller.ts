@@ -22,6 +22,8 @@ import type { IOpponent } from './opponents';
 import { botBanks, botPick } from './rules';
 import type { TDiceStyle } from './rules';
 import { formatPoints, groupList } from './text';
+import { asideMoments, bankMoments, riskMoment } from './voices';
+import type { TVoiceCue, TVoiceMoment } from './voices';
 
 export interface IClock {
   now: () => number;
@@ -43,6 +45,9 @@ export type TDiceSound =
   | 'bank'
   | 'bust'
   | 'win'
+  | 'lose'
+  /** All six dice scored. */
+  | 'six'
   | 'turn'
   | 'nope';
 
@@ -56,8 +61,11 @@ export interface IDirector {
   /** `match` already holds the new rail; `moved` just left the felt. */
   aside: (match: IMatch, moved: number[]) => Promise<void>;
   gather: (side: TSide, ids: number[]) => Promise<void>;
-  /** Resolves when the cup may be turned over. */
-  shake: (side: TSide) => Promise<void>;
+  /**
+   * Resolves when the cup may be turned over; keeps shaking while `until` is
+   * pending.
+   */
+  shake: (side: TSide, until?: Promise<void>) => Promise<void>;
   /**
    * Resolves with the faces that ended up when the table itself decides them
    * (simulated dice); with nothing when it only showed the given values.
@@ -101,6 +109,11 @@ export interface IControllerOptions {
   style?: TDiceStyle;
   /** 0 to 1; varies the decisions of a styled opponent. */
   random?: () => number;
+  /**
+   * What the opponent may comment on. A returned promise holds the throw
+   * until it settles; nothing else is ever awaited.
+   */
+  voice?: (cue: TVoiceCue) => Promise<void> | void;
 }
 
 export type IController = ReturnType<typeof createController>;
@@ -115,12 +128,17 @@ export const createController = ({
   pace = () => 1,
   style,
   random = Math.random,
+  voice = () => {},
 }: IControllerOptions) => {
   let foe: IOpponent = { ...HOODED, style };
   let run = 0;
   let rate = 1;
   let serial = 0;
   let fullShown = false;
+  /** The last throw was a single die, and it scored. */
+  let lastDieHit = false;
+  /** The six dice of this throw were already commented. */
+  let sixSaid = false;
   const timers = new Set<ITimer>();
   const listeners = new Set<() => void>();
   // While true, no timer runs: the opponent waits at its next pause point.
@@ -187,17 +205,30 @@ export const createController = ({
     }
   };
 
+  const say = (...moments: TVoiceMoment[]) =>
+    moments.length ? voice({ type: 'say', moments }) : undefined;
+
   const ribbon = () => {
     const id = ++serial;
-    director.sound('win');
+    director.sound('six');
     set({ ribbon: id });
     later(1950, () => state.ribbon === id && set({ ribbon: 0 }));
   };
 
-  const commit = async () => {
+  /** `rolling`: the rest is about to be thrown, not banked. */
+  const commit = async (rolling = false) => {
     const moved = state.match.selected;
+    const picked = selection(state.match);
     const match = setAside(state.match);
     if (match === state.match) return;
+    // The opponent's own picks are commented as they are announced.
+    if (match.active === 'you') {
+      const left = feltDice(match).length;
+      // The dare about to be said is worth more than this remark.
+      if (!rolling || !riskMoment('you', match.turn, left, match.score)) {
+        say(...asideMoments('you', picked, left));
+      }
+    }
     director.sound('select');
     set({ match });
     await guard(director.aside(match, moved));
@@ -207,8 +238,9 @@ export const createController = ({
   const roll = async (): Promise<boolean> => {
     const side = state.match.active;
     fullShown = false;
+    sixSaid = false;
     set({ ribbon: 0, note: side === 'you' ? null : state.note });
-    if (state.match.selected.length) await commit();
+    if (state.match.selected.length) await commit(true);
 
     const back = state.match.dice.filter((d) => d.where !== 'cup');
     const match = gatherDice(state.match);
@@ -217,7 +249,15 @@ export const createController = ({
       .map((d) => d.id);
     set({ match });
     await guard(director.gather(side, ids));
-    await guard(director.shake(side));
+    const { turn, score, dice } = state.match;
+    const inCup = dice.filter((d) => d.where === 'cup').length;
+    const risk = riskMoment(side, turn, inCup, score);
+    const talk = say(
+      ...(risk ? [risk] : []),
+      ...(side === 'opp' ? (['chacoalhando'] as const) : [])
+    );
+    await guard(director.shake(side, talk || undefined));
+    if (talk) await guard(talk);
 
     // Drawn only now, as the cup turns: shaking changes nothing.
     const thrown = state.match.dice.filter((d) => d.where === 'cup');
@@ -231,12 +271,16 @@ export const createController = ({
     );
     const next = throwDice(state.match, landed || values);
     set({ match: next });
+    lastDieHit = thrown.length === 1 && next.phase !== 'bust';
+    if (lastDieHit) {
+      say(side === 'you' ? 'voce-um-dado-acertou' : 'um-dado-acertou');
+    }
     if (next.phase !== 'bust') return true;
-    await bust();
+    await bust(thrown.length);
     return false;
   };
 
-  const bust = async () => {
+  const bust = async (thrown: number) => {
     const { active, lost } = state.match;
     const points = formatPoints(lost);
     const note =
@@ -248,6 +292,9 @@ export const createController = ({
           ? `Nada pontua. ${capitalize(theFoe(foe))} perde ${points} pontos.`
           : `Nada pontua para ${theFoe(foe)}.`;
     director.sound('bust');
+    const line = active === 'you' ? 'voce-estouro' : 'estouro';
+    if (thrown < 6) say(line);
+    else say(`${line}-seis`, line);
     set({ note });
     await sleep(2500);
     set({ match: closeTurn(state.match) });
@@ -277,7 +324,10 @@ export const createController = ({
     await guard(director.cupHome(match.active));
     set({ note: null });
     if (match.active === 'opp') await foeTurn();
-    else director.sound('turn');
+    else {
+      voice({ type: 'turn', side: 'you' });
+      director.sound('turn');
+    }
   };
 
   const bank = async () => {
@@ -294,10 +344,14 @@ export const createController = ({
       note: `${side === 'you' ? 'Você' : capitalize(theFoe(foe))} guardou ${formatPoints(points)} pontos.`,
     });
     later(1500, () => state.gain?.id === id && set({ gain: null }));
+    if (match.phase !== 'over') {
+      say(...bankMoments(side, points, match.score[side], match.goal));
+    }
     await sleep(1150);
     if (match.phase !== 'over') return pass();
     await sleep(300);
-    director.sound(match.winner === 'you' ? 'win' : 'bust');
+    director.sound(match.winner === 'you' ? 'win' : 'lose');
+    say(match.winner === 'you' ? 'derrota' : 'vitoria');
     set({ bill: true });
   };
 
@@ -313,6 +367,7 @@ export const createController = ({
   };
 
   const foeTurn = async () => {
+    voice({ type: 'turn', side: 'opp' });
     await sleep(450);
     for (;;) {
       set({
@@ -342,6 +397,9 @@ export const createController = ({
         note: `${capitalize(theFoe(foe))} separa ${groupList(pick.groups)}: ${formatPoints(pick.points)} pontos.`,
       });
       const left = felt.length - pick.indexes.length;
+      const remarks = asideMoments('opp', pick, left);
+      // The single die that completed the six was already celebrated.
+      say(...remarks.filter((m) => !lastDieHit || m !== 'seis'));
       if (!left) ribbon();
       await sleep(left ? 1250 : 1900);
       const { turn, score, goal } = state.match;
@@ -355,6 +413,8 @@ export const createController = ({
         random
       );
       if (banks) return bank();
+      // With few dice left, the throw has its own line.
+      if (!riskMoment('opp', turn + pick.points, left, score)) say('arriscar');
     }
   };
 
@@ -372,6 +432,7 @@ export const createController = ({
     director.cancel();
     director.setRate(rate);
     director.reset(match);
+    voice({ type: 'reset' });
     set(idle(screen, match));
   };
 
@@ -391,6 +452,7 @@ export const createController = ({
     },
     start: (goal: number, first: TSide = 'you') => {
       reset('play', createMatch(goal, first));
+      say('sentar');
       if (first === 'opp') void act(foeTurn);
     },
     toGoal: () => reset('goal', createMatch(DEFAULT_GOAL)),
@@ -399,6 +461,7 @@ export const createController = ({
       const { goal, winner } = state.match;
       const first = winner === 'you' ? 'opp' : 'you';
       reset('play', createMatch(goal, first));
+      say('sentar');
       if (first === 'opp') void act(foeTurn);
     },
     toggle: (id: number) => {
@@ -408,6 +471,9 @@ export const createController = ({
       if (ok && all && !fullShown) {
         fullShown = true;
         ribbon();
+        // The single die that completed the six was already celebrated.
+        if (!sixSaid && !lastDieHit) say('voce-seis');
+        sixSaid = true;
       }
     },
     /** Whether `roll` would be accepted right now. Changes nothing. */
@@ -452,6 +518,7 @@ export const createController = ({
       run++;
       cancelTimers();
       director.cancel();
+      voice({ type: 'reset' });
     },
   };
 };

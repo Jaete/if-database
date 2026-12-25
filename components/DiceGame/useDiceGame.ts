@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { createController } from '@/lib/diceGame/controller';
 import { primeDiceAudio } from '@/lib/diceGame/audio';
+import { cueDiceVoice } from '@/lib/diceGame/voiceBus';
 import { armSounds } from '@/lib/sheetSounds';
 import {
   getPhysicsPref,
@@ -30,6 +31,7 @@ const createGame = () => {
       clearTimeout: (handle) => window.clearTimeout(handle as number),
     },
     rollDie,
+    voice: cueDiceVoice,
     pace: () =>
       window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.7 : 1,
   });

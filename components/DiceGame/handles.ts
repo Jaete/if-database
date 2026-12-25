@@ -7,6 +7,7 @@ const DiceGameHandles = [
   'diceRules',
   'diceGloom',
   'diceRibbon',
+  'dicePeek',
 ] as const;
 
 export default DiceGameHandles;

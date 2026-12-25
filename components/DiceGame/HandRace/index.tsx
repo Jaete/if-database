@@ -36,6 +36,7 @@ const HandRace = ({ snapshot, playerImage }: IProps) => {
   return (
     <section
       className={handles.diceLanes}
+      data-slot="lanes"
       aria-label={`Placar: você ${formatPoints(match.score.you)}, ${theFoe(foe)} ${formatPoints(match.score.opp)}, meta ${formatPoints(match.goal)}`}
     >
       {(['opp', 'you'] as const).map((side) => {
