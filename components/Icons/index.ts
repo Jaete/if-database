@@ -118,6 +118,7 @@ export { default as MusicBoxIcon } from './MusicBoxIcon';
 export { default as DiceFaceIcon } from './DiceFaceIcon';
 export { default as DiceCupIcon } from './DiceCupIcon';
 export { default as DiceSealIcon } from './DiceSealIcon';
+export { default as PinIcon } from './PinIcon';
 export { default as DeckBoxIcon } from './DeckBoxIcon';
 export { default as ExpandIcon } from './ExpandIcon';
 export { default as CompressIcon } from './CompressIcon';

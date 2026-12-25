@@ -12,6 +12,7 @@ import CombatLine from './CombatLine';
 import CopyEditor from './CopyEditor';
 import Inventory from './Inventory';
 import Notes from './Notes';
+import ShopStrip from './ShopStrip';
 import SlotPlate from './SlotPlate';
 import SlotReader from './SlotReader';
 import { useEquipmentPanel } from './useEquipmentPanel';
@@ -160,6 +161,7 @@ const EquipmentPanel = ({ player }: IProps) => {
 
       <div className={handles.sheetEquipBag}>
         <Block title="Bolsa">
+          <ShopStrip player={player} />
           <div className={handles.sheetPurse}>
             <div className={handles.sheetGil}>
               <span className={handles.sheetCaption}>Gil</span>

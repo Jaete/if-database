@@ -9,6 +9,8 @@ interface IProps {
   /** `id` do texto "Escolhendo para…", que nomeia o diálogo. */
   labelId: string;
   playerName: string;
+  /** What the layer is doing for the character. */
+  verb?: string;
   /** "Raça", "Classe"… */
   title: string;
   stack: ICatalogScreen[];
@@ -21,6 +23,7 @@ interface IProps {
 const ChoiceBar = ({
   labelId,
   playerName,
+  verb = 'Escolhendo para',
   title,
   stack,
   onBack,
@@ -39,7 +42,7 @@ const ChoiceBar = ({
         <span>{stack.length > 1 ? 'Voltar' : 'Voltar à ficha'}</span>
       </button>
       <p id={labelId} className={handles.sheetCodexFor}>
-        Escolhendo para <b>{playerName || 'o personagem'}</b> · {title}
+        {verb} <b>{playerName || 'o personagem'}</b> · {title}
       </p>
       <nav aria-label="Trilha" className={handles.sheetCodexCrumb}>
         {stack.map((screen, i) => (

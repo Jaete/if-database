@@ -13,6 +13,7 @@ import { applyKitConPools } from './kitConPools';
 import { planStaffSpeed } from './sheetSpeed.service';
 import { planStaffOrigin } from './crossEvolution.service';
 import CharacterClassModel from '../db/classes/classes';
+import PlayerModel from '../db/players/players';
 import type { IClassKit } from '../db/classDrafts/classKit.d';
 import type { IClassPicks } from '../db/players/player.d';
 import { KitRuleError } from '../lib/levelUpKit';
@@ -38,16 +39,19 @@ export function normalizeSpellDC(
   stored: Record<string, unknown> | null
 ) {
   const casting = (data.playerSpellcasting ?? stored?.playerSpellcasting) as
-    Record<string, unknown> | undefined;
+    | Record<string, unknown>
+    | undefined;
   if (!casting || typeof casting !== 'object') return;
 
   const key = attributeKeyOf(String(casting.ability ?? ''));
   if (!key) return;
 
   const playerStats = (data.playerStats ?? stored?.playerStats) as
-    Record<string, { modifier?: number } | undefined> | undefined;
+    | Record<string, { modifier?: number } | undefined>
+    | undefined;
   const flat = (data.stats ?? stored?.stats) as
-    Record<string, number | undefined> | undefined;
+    | Record<string, number | undefined>
+    | undefined;
 
   const modifier =
     typeof playerStats?.[key]?.modifier === 'number'
@@ -182,6 +186,13 @@ export async function staffEditSheet(
     if (storedAt && storedAt !== new Date(String(body.updatedAt)).getTime()) {
       throw new SheetEditError('Esta ficha foi alterada em outro lugar.', 409);
     }
+  } else if ('equipment' in data && current.updatedAt) {
+    // Equipment holds the gil: without the loaded version, a stale form would
+    // undo a purchase.
+    throw new SheetEditError(
+      'Recarregue a página antes de salvar o equipamento.',
+      409
+    );
   }
 
   normalizeStats(data, current as unknown as Record<string, unknown>);
@@ -222,8 +233,24 @@ export async function staffEditSheet(
       Object.keys(data).length > 0 ||
       Object.keys(set).length > 0 ||
       Object.keys(unset).length > 0
-        ? await updatePlayerById(id, data, { isStaff: true, set, unset })
+        ? await updatePlayerById(id, data, {
+            isStaff: true,
+            set,
+            unset,
+            // A purchase between the read above and this write must win.
+            ...(current.updatedAt
+              ? { where: { updatedAt: current.updatedAt } }
+              : {}),
+          })
         : current;
+    // With no `updatedAt` there was no condition: nothing matched means gone.
+    if (
+      !updated &&
+      current.updatedAt &&
+      (await PlayerModel.exists({ _id: id }))
+    ) {
+      throw new SheetEditError('Esta ficha foi alterada em outro lugar.', 409);
+    }
     if (picks) {
       await writeStaffPicks(id, picks);
       // A ficha devolvida tem de trazer as escolhas já derivadas.

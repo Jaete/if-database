@@ -25,6 +25,7 @@ export const PlayerEventSchema = new Schema<IPlayerEvent>(
         'approve',
         'return',
         'loot',
+        'purchase',
       ],
       required: true,
     },
@@ -37,9 +38,17 @@ export const PlayerEventSchema = new Schema<IPlayerEvent>(
         itemId: { type: Schema.Types.ObjectId, required: true },
         name: { type: String, required: true },
         qty: { type: Number, required: true },
+        // Shop purchase only: packs bought and price of one pack.
+        packs: { type: Number },
+        price: { type: Number },
       },
     ],
     gil: { type: Number },
+    requestId: { type: String },
+    total: { type: Number },
+    gilBefore: { type: Number },
+    gilAfter: { type: Number },
+    location: { type: String },
     reversalOf: { type: Schema.Types.ObjectId },
     level: { type: Number },
     earnedAfter: { type: Number },
@@ -56,6 +65,16 @@ PlayerEventSchema.index(
   { playerId: 1, adventureId: 1 },
   { partialFilterExpression: { adventureId: { $exists: true } } }
 );
+
+// One purchase per request: a retry (or a double click) never charges twice.
+export const PURCHASE_INDEX = {
+  keys: { playerId: 1, requestId: 1 } as const,
+  options: {
+    unique: true,
+    partialFilterExpression: { requestId: { $exists: true } },
+  },
+};
+PlayerEventSchema.index(PURCHASE_INDEX.keys, PURCHASE_INDEX.options);
 
 export const HpRollSchema = new Schema<IHpRoll>(
   {

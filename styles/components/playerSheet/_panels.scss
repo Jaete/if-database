@@ -1036,3 +1036,48 @@
     background: $info-bg;
   }
 }
+
+// ── Current location (first line of Identity) ──
+.sheetLocation {
+  grid-column: 1 / -1;
+}
+
+.sheetLocationValue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-1 $spacing-2;
+
+  > svg {
+    flex: none;
+    color: $color-accent;
+  }
+}
+
+.sheetLocationText {
+  flex: 0 1 auto;
+  min-width: 0;
+  @include main-md($color-text, $font-weight-semibold, 1.4);
+
+  &:has(input) {
+    flex: 1 1 12rem;
+  }
+}
+
+.sheetLocationNone {
+  font-style: italic;
+  @include main-sm($color-text-muted, $font-weight-regular);
+}
+
+.sheetLocationNote {
+  @include main-xs($color-text-muted, $font-weight-regular, 1.45);
+}
+
+.sheetLocationFill {
+  margin-left: auto;
+  padding: $spacing-1 $spacing-3;
+  border-radius: $radius-md;
+  cursor: pointer;
+  @include btn-secondary;
+  @include main-xs($color-text, $font-weight-semibold, 1.3);
+}

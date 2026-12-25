@@ -1,4 +1,4 @@
-import { Types } from 'mongoose';
+import { Types, type ClientSession } from 'mongoose';
 import ItemModel from '../db/items/items';
 import ItemCategoryModel from '../db/itemCategories/itemCategories';
 import ItemEffectModel from '../db/itemEffects/itemEffects';
@@ -31,17 +31,21 @@ type Raw = Record<string, unknown>;
 
 /** Retratos dos itens do catálogo, por `_id`. Quem não existe fica de fora. */
 export async function loadSnapshots(
-  ids: string[]
+  ids: string[],
+  /** Reads inside a transaction (services/sheetPurchase.service.ts). */
+  session: ClientSession | null = null
 ): Promise<Map<string, IItemSnapshot>> {
   const valid = ids.filter((id) => Types.ObjectId.isValid(id));
   if (valid.length === 0) return new Map();
   const items = await ItemModel.find({ _id: { $in: valid } })
     .select('-__v')
+    .session(session)
     .lean<IItemDoc[]>();
 
   const categoryIds = [...new Set(items.map((i) => String(i.categoryId)))];
   const categories = await ItemCategoryModel.find({ _id: { $in: categoryIds } })
     .select('banner')
+    .session(session)
     .lean<{ _id: unknown; banner?: string | null }[]>();
   const banners = new Map(
     categories.map((c) => [String(c._id), c.banner ?? null])
@@ -59,6 +63,7 @@ export async function loadSnapshots(
   const defs = keys.length
     ? await ItemEffectModel.find({ key: { $in: keys } })
         .select('key scope name description mechanics')
+        .session(session)
         .lean<IItemEffectDef[]>()
     : [];
   const byKey = new Map(defs.map((d) => [d.key, d]));

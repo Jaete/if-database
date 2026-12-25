@@ -119,6 +119,8 @@ export default interface IPlayer extends ICitizen {
   // Tópico do fórum de onde a ficha veio, quando importada.
   forumTopicUrl?: string;
   importedAt?: Date;
+  /** Free text, set by the staff only. A map location id may join it later. */
+  location?: string;
   /**
    * Onde a ficha está no caminho da criação. Ausente = ficha antiga, já aceita.
    * Só os serviços de criação escrevem aqui (services/creation.service.ts).

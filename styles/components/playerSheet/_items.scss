@@ -977,3 +977,90 @@
   @include item-btn;
   @include item-btn-variants;
 }
+
+// ── The way into the shop, on top of the bag ──
+.sheetShop {
+  display: flex;
+  align-items: center;
+  gap: $spacing-3;
+  min-width: 0;
+  padding: $spacing-3;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-md;
+  background: $surface-raised;
+
+  > svg {
+    flex: none;
+    width: $spacing-4;
+    height: $spacing-4;
+    color: $color-accent;
+  }
+
+  // Who cannot buy only reads where the sheet is.
+  &--read {
+    padding: 0;
+    border: 0;
+    background: none;
+
+    > svg {
+      color: $color-text-muted;
+    }
+
+    .sheetShopText {
+      @include main-sm($color-text, $font-weight-regular, 1.4);
+    }
+  }
+
+  @include panel-narrow {
+    flex-wrap: wrap;
+
+    &:not(.sheetShop--read) .sheetShopText {
+      flex-basis: calc(100% - #{$spacing-10});
+    }
+  }
+}
+
+.sheetShopText {
+  flex: 1;
+  min-width: 0;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.45);
+
+  b {
+    color: $color-text;
+    font-weight: $font-weight-semibold;
+  }
+}
+
+.sheetShopKey {
+  margin-right: $spacing-2;
+  text-transform: uppercase;
+  @include caption($color-text-muted, $font-weight-semibold);
+}
+
+.sheetShopBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: $spacing-2;
+  flex: none;
+  min-height: $spacing-10;
+  padding: $spacing-2 $spacing-5;
+  border-radius: $radius-md;
+  cursor: pointer;
+  @include btn-primary;
+  @include main-sm($color-text-on-accent, $font-weight-semibold, 1.2);
+
+  &[aria-disabled='true'] {
+    cursor: not-allowed;
+    opacity: 0.55;
+    box-shadow: none;
+
+    &:hover {
+      background: $accent-fill-gradient;
+    }
+  }
+
+  @include panel-narrow {
+    width: 100%;
+  }
+}

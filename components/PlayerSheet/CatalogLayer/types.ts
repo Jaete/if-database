@@ -2,10 +2,14 @@ import type { ItemSlot } from '@/db/items/item.d';
 
 /** Os pedidos de item: um espaço do equipamento, ou o inventário. */
 export type ItemRequest =
-  { kind: 'item-slot'; slot: ItemSlot } | { kind: 'inventory' };
+  | { kind: 'item-slot'; slot: ItemSlot }
+  | { kind: 'inventory' };
+
+/** The owner buying from the shop straight into the sheet. */
+export type BuyRequest = { kind: 'buy' };
 
 /** O que a ficha pede ao abrir a camada de escolha. */
-export type CatalogRequest = ClassicRequest | ItemRequest;
+export type CatalogRequest = ClassicRequest | ItemRequest | BuyRequest;
 
 export const isItemRequest = (
   request: CatalogRequest

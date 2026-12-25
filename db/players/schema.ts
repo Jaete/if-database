@@ -8,6 +8,7 @@ import {
   type Query,
 } from 'mongoose';
 import IPlayer from './player';
+import { LOCATION_MAX } from '../../lib/sheetLocation';
 import PlayerEvent from '../playerProgress/playerEvents';
 import HpRoll from '../playerProgress/hpRolls';
 import EnergyRoll from '../playerProgress/energyRolls';
@@ -260,6 +261,9 @@ const PlayerSchema = new Schema<IPlayer>(
     // Preferências de narração da pessoa, em texto livre. Ver ICitizen.
     narrationStyle: { type: String },
 
+    // Current location as free text; only the staff writes it (lib/sheetLocation).
+    location: { type: String, maxlength: LOCATION_MAX },
+
     // ── Vínculo com o jogador (a pessoa) e procedência da ficha ──
     ownerForumUserId: { type: Number, index: true },
     ownerUsername: { type: String, index: true },
@@ -293,7 +297,8 @@ function stripLinkedSpells(update: Record<string, unknown> | undefined) {
   if (!update) return;
   const target = (update.$set ?? update) as Record<string, unknown>;
   const casting = target.playerSpellcasting as
-    { spellLevels?: { spells?: { spellId?: string }[] }[] } | undefined;
+    | { spellLevels?: { spells?: { spellId?: string }[] }[] }
+    | undefined;
   if (!casting?.spellLevels) return;
 
   casting.spellLevels = casting.spellLevels.map((level) => ({

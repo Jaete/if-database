@@ -100,6 +100,7 @@ const PlayerSheet = ({
     dirtyPaths,
     save,
     cancel,
+    notifySaved,
   } = useSheetEditing(initialPlayer, forumOrigin);
 
   const levelUp = useLevelUpState({
@@ -427,7 +428,7 @@ const PlayerSheet = ({
                           </div>
                         </div>
                         <Hints message={status || message} />
-                        <CatalogLayerHost />
+                        <CatalogLayerHost onSaved={notifySaved} />
                         <LevelUpLayerHost />
                         <CreationLayerHost />
                         <SaveBar

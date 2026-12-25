@@ -364,6 +364,18 @@ export const useSheetEditing = (
     });
   }, []);
 
+  // A mesma ficha pode estar aberta duas vezes no fórum: no post e no modal
+  // de visualização ampliada. Avisar o fórum é o que permite à cópia do post
+  // recarregar quando o modal fecha, em vez de mostrar a versão antiga.
+  const notifySaved = useCallback(() => {
+    if (window.parent !== window && forumOrigin) {
+      window.parent.postMessage(
+        { source: MSG_SOURCE, type: 'sheet:saved', id: player._id },
+        forumOrigin
+      );
+    }
+  }, [forumOrigin, player._id]);
+
   /**
    * `approve`: "Aprovar com ajustes". Salvar vira aprovar (a rota de aprovação
    * grava os campos e muda o estado numa escrita só). Quem sabe se há ajuste
@@ -417,12 +429,7 @@ export const useSheetEditing = (
 
         if (approveMode) {
           // Aprovada: todos passam a ver a ficha como ela ficou.
-          if (window.parent !== window && forumOrigin) {
-            window.parent.postMessage(
-              { source: MSG_SOURCE, type: 'sheet:saved', id: player._id },
-              forumOrigin
-            );
-          }
+          notifySaved();
           window.location.reload();
           return;
         }
@@ -430,23 +437,14 @@ export const useSheetEditing = (
         setDraft({});
         setError('');
         setStatus('Alterações salvas.');
-        // A mesma ficha pode estar aberta duas vezes no fórum: no post e no
-        // modal de visualização ampliada. Avisar o fórum é o que permite à cópia
-        // do post recarregar quando o modal fecha, em vez de mostrar a versão
-        // de antes da edição.
-        if (window.parent !== window && forumOrigin) {
-          window.parent.postMessage(
-            { source: MSG_SOURCE, type: 'sheet:saved', id: player._id },
-            forumOrigin
-          );
-        }
+        notifySaved();
       } catch {
         setError('Não foi possível salvar. Verifique a conexão.');
       } finally {
         setIsSaving(false);
       }
     },
-    [draft, forumOrigin, isDirty, isSaving, player]
+    [draft, isDirty, isSaving, notifySaved, player]
   );
 
   return {
@@ -473,5 +471,6 @@ export const useSheetEditing = (
     isFieldDirty,
     save,
     cancel,
+    notifySaved,
   };
 };

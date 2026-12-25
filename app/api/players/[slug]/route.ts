@@ -1,6 +1,7 @@
 import {
   isSheetStaff,
   OWN_SHEET_EDIT_MESSAGE,
+  UNLINKED_EDIT_MESSAGE,
   SELF_OWNER_MESSAGE,
 } from '@/lib/sheetAccess';
 import PlayerModel from '@/db/players/players';
@@ -63,9 +64,10 @@ const handlers = createSlugHandlers({
   redactContext: getReservedArchetypeIds,
   validate,
   // Quem é dono da ficha não a edita nem apaga como staff: outro membro da staff
-  // precisa fazê-lo (lib/sheetAccess.ts).
+  // precisa fazê-lo (lib/sheetAccess.ts). Sem conta do fórum vinculada não há
+  // como saber de quem é a ficha, então a edição é recusada.
   guardWrite: async (slug, session) => {
-    if (typeof session.forumUserId !== 'number') return null;
+    if (typeof session.forumUserId !== 'number') return UNLINKED_EDIT_MESSAGE;
     const sheet = await PlayerModel.findOne({ slug })
       .select('ownerForumUserId')
       .lean<{ ownerForumUserId?: number }>();

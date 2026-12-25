@@ -232,9 +232,20 @@ export interface IEventView {
   amount?: number;
   reason: string;
   lines?: IXpLine[];
-  /** Adventure loot (kind 'loot'). */
+  /** 'loot' and 'purchase'; `gil` is negative for a purchase. */
   gil?: number;
-  items?: { itemId: string; name: string; qty: number }[];
+  items?: {
+    itemId: string;
+    name: string;
+    qty: number;
+    packs?: number;
+    price?: number;
+  }[];
+  /** Shop purchase (kind 'purchase'). */
+  total?: number;
+  gilBefore?: number;
+  gilAfter?: number;
+  location?: string;
   level?: number;
   earnedAfter?: number;
   byUsername: string;
@@ -269,33 +280,44 @@ export async function getHistory(
     .select('reversalOf')
     .lean<{ reversalOf: Types.ObjectId }[]>();
   const reversed = new Set(reversal.map((e) => String(e.reversalOf)));
-  return events.map((e): IEventView => ({
-    id: String(e._id),
-    kind: e.kind,
-    amount: e.amount,
-    reason: e.reason,
-    lines: e.lines,
-    ...(e.kind === 'loot'
-      ? {
-          ...(e.gil !== undefined ? { gil: e.gil } : {}),
-          ...(e.items?.length
-            ? {
-                items: e.items.map((i) => ({
-                  itemId: String(i.itemId),
-                  name: i.name,
-                  qty: i.qty,
-                })),
-              }
-            : {}),
-        }
-      : {}),
-    level: e.level,
-    earnedAfter: e.earnedAfter,
-    byUsername: e.byUsername,
-    at: new Date(e.at).toISOString(),
-    reversed: reversed.has(String(e._id)),
-    ...(e.reversalOf ? { reversalOf: String(e.reversalOf) } : {}),
-  }));
+  return events.map(
+    (e): IEventView => ({
+      id: String(e._id),
+      kind: e.kind,
+      amount: e.amount,
+      reason: e.reason,
+      lines: e.lines,
+      ...(e.kind === 'purchase'
+        ? {
+            total: e.total,
+            gilBefore: e.gilBefore,
+            gilAfter: e.gilAfter,
+            location: e.location,
+          }
+        : {}),
+      ...(e.kind === 'loot' || e.kind === 'purchase'
+        ? {
+            ...(e.gil !== undefined ? { gil: e.gil } : {}),
+            ...(e.items?.length
+              ? {
+                  items: e.items.map((i) => ({
+                    itemId: String(i.itemId),
+                    name: i.name,
+                    qty: i.qty,
+                    ...(i.packs ? { packs: i.packs, price: i.price } : {}),
+                  })),
+                }
+              : {}),
+          }
+        : {}),
+      level: e.level,
+      earnedAfter: e.earnedAfter,
+      byUsername: e.byUsername,
+      at: new Date(e.at).toISOString(),
+      reversed: reversed.has(String(e._id)),
+      ...(e.reversalOf ? { reversalOf: String(e.reversalOf) } : {}),
+    })
+  );
 }
 
 /** Largest single XP entry `grantXp` accepts. */

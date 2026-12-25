@@ -124,6 +124,9 @@ async function main() {
         {
           subtitle: 'Nova frase',
           equipment: { gil: 25, backpack: 'Corda' },
+          updatedAt: (await Player.findById(id).lean<{
+            updatedAt: Date;
+          }>())!.updatedAt.toISOString(),
         } as never,
         staff
       );
@@ -157,7 +160,12 @@ async function main() {
       const { id } = await make({ equipment: { gil: 1 } });
       const updated = await edit.staffEditSheet(
         id,
-        { fields: { backstory: 'Uma história.', equipment: { gil: 77 } } },
+        {
+          fields: { backstory: 'Uma história.', equipment: { gil: 77 } },
+          updatedAt: (await Player.findById(id).lean<{
+            updatedAt: Date;
+          }>())!.updatedAt.toISOString(),
+        },
         staff
       );
       assert.ok(updated);

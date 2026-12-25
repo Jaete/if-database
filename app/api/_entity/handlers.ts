@@ -73,9 +73,11 @@ interface IOptions<T> {
   ) => ReturnType<IEntityService<T>['create']>;
 }
 
-// Classe ou raça única tomada por outra ficha ao mesmo tempo: 409, não 400.
-const isUniqueConflict = (error: unknown): error is Error =>
-  error instanceof Error && error.name === 'UniqueConflictError';
+// Classe ou raça única tomada por outra ficha ao mesmo tempo, ou ficha alterada
+// depois de carregada no editor: 409, não 400.
+const isConflict = (error: unknown): error is Error =>
+  error instanceof Error &&
+  ['UniqueConflictError', 'SheetConflictError'].includes(error.name);
 
 type SlugContext = { params: Promise<{ slug: string }> };
 
@@ -158,7 +160,7 @@ export function createCollectionHandlers<T>({
         if (!result.success) throw new Error(createErrorLabel);
         return NextResponse.json(result.data);
       } catch (error) {
-        if (isUniqueConflict(error)) {
+        if (isConflict(error)) {
           return NextResponse.json({ error: error.message }, { status: 409 });
         }
         const refused = clientError?.(error);
@@ -228,7 +230,7 @@ export function createSlugHandlers<T>({
         if (!result.success) return notFound();
         return NextResponse.json(result.data);
       } catch (error) {
-        if (isUniqueConflict(error)) {
+        if (isConflict(error)) {
           return NextResponse.json({ error: error.message }, { status: 409 });
         }
         const refused = clientError?.(error);

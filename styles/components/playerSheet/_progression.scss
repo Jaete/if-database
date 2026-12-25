@@ -759,3 +759,51 @@
     }
   }
 }
+
+// ── A shop purchase in the log ──
+.sheetXpLogItem--gil {
+  grid-template-columns: minmax(4.6rem, auto) minmax(0, 1fr) auto;
+
+  .sheetXpLogAmount {
+    white-space: nowrap;
+  }
+
+  @include compact {
+    grid-template-columns: minmax(4rem, auto) minmax(0, 1fr);
+  }
+}
+
+.sheetXpLogItems {
+  display: grid;
+  gap: $spacing-1;
+  max-width: 26rem;
+  margin-top: $spacing-2;
+}
+
+.sheetXpLogBought {
+  display: flex;
+  justify-content: space-between;
+  gap: $spacing-4;
+  @include main-xs($color-text, $font-weight-regular, 1.4);
+
+  b {
+    font-weight: $font-weight-semibold;
+  }
+
+  > span:last-child {
+    white-space: nowrap;
+    @include mono-xs($color-text-muted, $font-weight-regular);
+  }
+}
+
+.sheetXpLogAll {
+  justify-self: start;
+  padding: $spacing-1 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: $spacing-1;
+  @include main-xs($color-accent, $font-weight-regular);
+  @include focus-ring;
+}

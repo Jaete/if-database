@@ -94,8 +94,16 @@ async function main() {
     (await Player.findById(id).lean()) as unknown as {
       equipment?: Record<string, unknown>;
     };
-  const put = (id: string, equipment: Record<string, unknown>) =>
-    edit.staffEditSheet(id, { fields: { equipment } }, staff);
+  const loadedAt = async (id: string) =>
+    (await Player.findById(id).lean<{
+      updatedAt: Date;
+    }>())!.updatedAt.toISOString();
+  const put = async (id: string, equipment: Record<string, unknown>) =>
+    edit.staffEditSheet(
+      id,
+      { fields: { equipment }, updatedAt: await loadedAt(id) },
+      staff
+    );
   const refused = async (p: Promise<unknown>, pattern: RegExp) =>
     assert.rejects(p, (error) => {
       assert.equal((error as { name?: string }).name, 'SheetEditError');
@@ -398,14 +406,20 @@ async function main() {
       const bad = await ps
         .updatePlayer(
           slug,
-          { equipment: { head: { itemId: sword.id } } } as never,
+          {
+            equipment: { head: { itemId: sword.id } },
+            updatedAt: await loadedAt(id),
+          } as never,
           staff
         )
         .catch((error) => error);
       assert.match(String((bad as Error).message), /não cabe em Cabeça/);
       const good = await ps.updatePlayer(
         slug,
-        { equipment: { hand: { itemId: sword.id, refine: 1 } } } as never,
+        {
+          equipment: { hand: { itemId: sword.id, refine: 1 } },
+          updatedAt: await loadedAt(id),
+        } as never,
         staff
       );
       assert.equal(good.success, true);

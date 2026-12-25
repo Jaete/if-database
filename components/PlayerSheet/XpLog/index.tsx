@@ -1,9 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { useCssHandles } from '@/hooks/useCssHandles';
+import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import { formatXp } from '@/lib/xp';
+import { formatNumber } from '../sheetData';
 import { useLevelUp } from '../LevelUpContext';
+import BoughtItems from './BoughtItems';
 import XpLogHandles from './handles';
 
 const KIND_LABEL: Record<string, string> = {
@@ -16,6 +18,7 @@ const KIND_LABEL: Record<string, string> = {
   approve: 'aprovação',
   return: 'devolução',
   loot: 'itens',
+  purchase: 'compra',
 };
 
 const when = (iso: string) =>
@@ -72,21 +75,30 @@ const XpLog = () => {
             : '';
         const amount = e.amount;
         return (
-          <li key={e.id} className={handles.sheetXpLogItem}>
+          <li
+            key={e.id}
+            className={`${handles.sheetXpLogItem}${
+              e.gil ? ` ${applyModifiers(handles.sheetXpLogItem, 'gil')}` : ''
+            }`}
+          >
             <span
               className={`${handles.sheetXpLogAmount}${
-                amount !== undefined && amount < 0
+                (amount ?? e.gil ?? 0) < 0
                   ? ` ${handles.sheetXpLogAmount}--negative`
                   : ''
               }`}
             >
               {amount === undefined
                 ? e.gil
-                  ? `+${e.gil} gil`
+                  ? `${e.gil < 0 ? '−' : '+'}${formatNumber(Math.abs(e.gil))} gil`
                   : '—'
                 : `${amount < 0 ? '−' : '+'}${formatXp(Math.abs(amount))}`}
             </span>
-            <span className={handles.sheetXpLogWhy}>{e.reason}</span>
+            <span className={handles.sheetXpLogWhy}>
+              {/* The reason of a purchase lists the items, shown below. */}
+              {e.kind === 'purchase' ? `Compra em ${e.location}` : e.reason}
+              {e.kind === 'purchase' && <BoughtItems items={e.items ?? []} />}
+            </span>
             {reached || KIND_LABEL[e.kind] ? (
               <span className={handles.sheetXpLogTag}>
                 {reached || KIND_LABEL[e.kind]}
@@ -114,6 +126,8 @@ const XpLog = () => {
             )}
             <span className={handles.sheetXpLogMeta}>
               {when(e.at)} ·{' '}
+              {e.kind === 'purchase' &&
+                `gil ${formatNumber(e.gilBefore ?? 0)} → ${formatNumber(e.gilAfter ?? 0)} · `}
               {e.kind === 'grant' || e.kind === 'correction'
                 ? 'concedido'
                 : 'feito'}{' '}

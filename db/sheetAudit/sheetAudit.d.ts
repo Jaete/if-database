@@ -18,7 +18,8 @@ export type AuditVia =
   | 'pending-pick'
   | 'xp'
   | 'adventure-loot'
-  | 'legacy-items-convert';
+  | 'legacy-items-convert'
+  | 'shop-purchase';
 
 export interface IAuditActor {
   username: string;

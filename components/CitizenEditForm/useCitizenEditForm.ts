@@ -926,6 +926,12 @@ export const useCitizenEditForm = ({
             ownerUsername: formData.ownerUsername || undefined,
             ownerForumUserId: formData.ownerForumUserId ?? undefined,
             forumTopicUrl: formData.forumTopicUrl || undefined,
+            // The version this form loaded: the server refuses a stale save.
+            ...(isCreate
+              ? {}
+              : {
+                  updatedAt: (formData as { updatedAt?: Date }).updatedAt,
+                }),
           }
         : {}),
     } as ICitizen;

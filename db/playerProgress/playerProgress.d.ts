@@ -16,7 +16,8 @@ export type PlayerEventKind =
   | 'submit'
   | 'approve'
   | 'return'
-  | 'loot';
+  | 'loot'
+  | 'purchase';
 
 /**
  * O histórico da ficha: só inclusão. Uma correção é um lançamento novo
@@ -29,10 +30,23 @@ export interface IPlayerEvent {
   amount?: number;
   reason: string;
   lines?: IXpLine[];
-  /** Items delivered by an adventure loot event (kind 'loot'). */
-  items?: { itemId: Types.ObjectId; name: string; qty: number }[];
-  /** Gil delivered by an adventure loot event (kind 'loot'). */
+  /** Items delivered by a 'loot' or 'purchase' event. */
+  items?: {
+    itemId: Types.ObjectId;
+    name: string;
+    qty: number;
+    /** 'purchase' only: packs bought and price of one pack. */
+    packs?: number;
+    price?: number;
+  }[];
+  /** Change in the sheet's gil: positive for 'loot', negative for 'purchase'. */
   gil?: number;
+  /** 'purchase' only, from here to `location`. */
+  requestId?: string;
+  total?: number;
+  gilBefore?: number;
+  gilAfter?: number;
+  location?: string;
   /** Concessão que este lançamento estorna. */
   reversalOf?: Types.ObjectId;
   /** Nível a que o lançamento se refere (selo, reabertura, edição). */

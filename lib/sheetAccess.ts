@@ -52,3 +52,7 @@ export const OWN_SHEET_EDIT_MESSAGE =
  */
 export const SELF_OWNER_MESSAGE =
   'Você não pode se pôr como dono de uma ficha. Crie uma ficha vazia para você e peça a outro membro da staff para aprovar.';
+
+/** Without a linked forum account the app cannot tell whose sheet it is. */
+export const UNLINKED_EDIT_MESSAGE =
+  'Vincule a sua conta do fórum para editar ou excluir fichas.';

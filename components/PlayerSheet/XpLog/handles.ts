@@ -1,6 +1,9 @@
 const XpLogHandles = [
   'sheetXpLog',
   'sheetXpLogItem',
+  'sheetXpLogItems',
+  'sheetXpLogBought',
+  'sheetXpLogAll',
   'sheetXpLogAmount',
   'sheetXpLogWhy',
   'sheetXpLogMeta',

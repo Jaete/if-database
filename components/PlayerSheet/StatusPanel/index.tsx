@@ -24,6 +24,7 @@ import { useEditing } from '../EditingContext';
 import EditableText from '../EditableText';
 import EditableTagList from '../EditableTagList';
 import { useCrossEvolutions, useEvolutionDraft } from '../useCrossEvolutions';
+import LocationRow from './LocationRow';
 import OriginRow from './OriginRow';
 import StatusPanelHandles from './handles';
 
@@ -131,32 +132,31 @@ const StatusPanel = ({ player, onOpenScreen }: IProps) => {
         <LineagePlate onOpenAbilities={() => onOpenScreen('habilidades')} />
       </div>
 
-      {identity.length > 0 && (
-        <div className={handles.sheetStatusIdent}>
-          <Block title="Identidade">
-            <dl className={handles.sheetIdentity}>
-              {identity.map(({ path, label }) =>
-                path === 'originCity' ? (
-                  <OriginRow key={path} player={player} />
-                ) : (
-                  <div key={path} className={handles.sheetIdentityItem}>
-                    <dt className={handles.sheetIdentityTerm}>{label}</dt>
-                    <dd className={handles.sheetIdentityValue}>
-                      <EditableText
-                        path={path}
-                        label={label}
-                        options={path === 'sex' ? SEX_OPTIONS : undefined}
-                      >
-                        {value(path)}
-                      </EditableText>
-                    </dd>
-                  </div>
-                )
-              )}
-            </dl>
-          </Block>
-        </div>
-      )}
+      <div className={handles.sheetStatusIdent}>
+        <Block title="Identidade">
+          <dl className={handles.sheetIdentity}>
+            <LocationRow />
+            {identity.map(({ path, label }) =>
+              path === 'originCity' ? (
+                <OriginRow key={path} player={player} />
+              ) : (
+                <div key={path} className={handles.sheetIdentityItem}>
+                  <dt className={handles.sheetIdentityTerm}>{label}</dt>
+                  <dd className={handles.sheetIdentityValue}>
+                    <EditableText
+                      path={path}
+                      label={label}
+                      options={path === 'sex' ? SEX_OPTIONS : undefined}
+                    >
+                      {value(path)}
+                    </EditableText>
+                  </dd>
+                </div>
+              )
+            )}
+          </dl>
+        </Block>
+      </div>
 
       {hasAttributes && (
         <div className={handles.sheetStatusAttrs}>

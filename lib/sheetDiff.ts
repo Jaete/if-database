@@ -77,6 +77,7 @@ export const FIELD_LABELS: Record<string, string> = {
   appearance: 'Aparência',
   backstory: 'História',
   narrationStyle: 'Narração',
+  location: 'Localização',
   originCity: 'Origem',
   crossEvolution: 'Evolução racial',
   status: 'Estado da ficha',

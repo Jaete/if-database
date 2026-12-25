@@ -30,8 +30,8 @@ import {
 export const MAX_REFINE = 9;
 export const MAX_CUSTOM_NAME = 40;
 // Teto de sanidade, não regra de jogo: não há limite de pilha.
-const MAX_QTY = 999_999;
-const MAX_LINES = 300;
+export const MAX_QTY = 999_999;
+export const MAX_LINES = 300;
 
 /** Os 8 espaços na ordem do boneco (esquerda, direita, linha a linha). */
 export const SHEET_SLOTS: readonly { key: ItemSlot; label: string }[] = [
@@ -535,7 +535,12 @@ export function setLineQty(
 }
 
 export type InventoryGroup =
-  'copy' | 'consumable' | 'ammo' | 'gear' | 'book' | 'other';
+  | 'copy'
+  | 'consumable'
+  | 'ammo'
+  | 'gear'
+  | 'book'
+  | 'other';
 
 export const INVENTORY_GROUPS: readonly {
   key: InventoryGroup;

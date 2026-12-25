@@ -29,6 +29,7 @@ const VIA: Record<string, string> = {
   xp: 'experiência',
   'adventure-loot': 'saque da aventura',
   'legacy-items-convert': 'conversão de itens das fichas antigas',
+  'shop-purchase': 'compra na loja',
 };
 
 const LIMIT = 140;

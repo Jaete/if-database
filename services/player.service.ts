@@ -19,6 +19,7 @@ import { rawSheet, recordAudit } from './sheetAudit';
 import { createEntityService } from './createEntityService';
 import { findCrossEvolution } from './crossEvolution.service';
 import { hideRefusal } from '../lib/crossEvolution';
+import { cleanLocation } from '../lib/sheetLocation';
 import { originBySlug } from '../lib/originCities';
 import { normalizeStats } from '../lib/staffStats';
 import { resolveSpellRefs } from './spellLink.service';
@@ -87,6 +88,41 @@ function stripProgression<T extends object>(data: T): T {
   return copy as T;
 }
 
+function cleanLocationWrite(data: object) {
+  const body = data as Record<string, unknown>;
+  if ('location' in body) body.location = cleanLocation(body.location);
+}
+
+/** The sheet changed after the editor loaded it: nothing was written (409). */
+class SheetConflictError extends Error {
+  constructor() {
+    super(
+      'Esta ficha foi alterada em outro lugar. Recarregue a página e edite de novo.'
+    );
+    this.name = 'SheetConflictError';
+  }
+}
+
+/**
+ * `service.update` with the loaded `updatedAt` as a condition of the write
+ * itself, so a stale form never overwrites what changed meanwhile.
+ */
+async function writeBySlug(
+  slug: string,
+  data: Partial<IPlayer>,
+  loadedAt: Date | null
+) {
+  if (!loadedAt) return service.update(slug, data);
+  const doc = await PlayerModel.findOneAndUpdate(
+    { slug, updatedAt: loadedAt },
+    data,
+    { returnDocument: 'after', runValidators: true }
+  );
+  if (doc) return { success: true, data: doc as unknown as IPlayer };
+  if (await PlayerModel.exists({ slug })) throw new SheetConflictError();
+  return { success: false };
+}
+
 // O que a escrita de raça e talentos precisa do documento antes da alteração.
 const LINK_FIELDS =
   '_id slug class race raceId raceChoice classId level talents archetype featureChoices catalogPicks grantPicks featurePicks classPicks playerSpellcasting';
@@ -96,6 +132,7 @@ export async function createPlayer(incoming: IPlayer, actor?: IAuditActor) {
   // `createBlankSheet`.
   const data = stripProgression(incoming) as IPlayer;
   const body = data as unknown as Record<string, unknown>;
+  cleanLocationWrite(body);
   await prepareSheetLinksCreate(body, { isStaff: actor?.isStaff });
   await prepareEquipmentWrite(null, body, { creating: true });
   prepareCombatWrite(null, body);
@@ -489,6 +526,19 @@ async function updatePlayerWrite(
   stored: Record<string, unknown> | null = null
 ) {
   const updateData = stripProgression(incoming);
+  // `updatedAt` is the version the form loaded: a condition, never a value.
+  const sent = (updateData as { updatedAt?: unknown }).updatedAt;
+  delete (updateData as { updatedAt?: unknown }).updatedAt;
+  const loadedAt = sent ? new Date(String(sent)) : null;
+  if (loadedAt && Number.isNaN(loadedAt.getTime())) {
+    throw new SheetConflictError();
+  }
+  // Equipment holds the gil: without the loaded version, a stale form would
+  // undo a purchase.
+  if (!loadedAt && 'equipment' in updateData && stored?.updatedAt) {
+    throw new SheetConflictError();
+  }
+  cleanLocationWrite(updateData);
   // The app editor is a staff edit too: what it changes lifts the creation cut.
   if (isStaff) {
     normalizeStats(updateData as unknown as Record<string, unknown>, stored);
@@ -555,7 +605,8 @@ async function updatePlayerWrite(
       }
     );
     const casting = updateData.playerSpellcasting as
-      { spellRefs?: unknown } | undefined;
+      | { spellRefs?: unknown }
+      | undefined;
     if (casting && 'spellRefs' in casting) {
       await assertSpellLimits({
         classId: 'classId' in updateData ? updateData.classId : stored?.classId,
@@ -564,14 +615,14 @@ async function updatePlayerWrite(
         storedRefs: stored?.playerSpellcasting?.spellRefs,
       });
     }
-    const result = await service.update(slug, updateData);
+    const result = await writeBySlug(slug, updateData, loadedAt);
     const saved = result.data as unknown as { _id?: unknown } | undefined;
     if (saved?._id && (updateData.classId || updateData.raceId)) {
       await guardUniqueAfterWrite(String(saved._id), stored, updateData);
     }
     return result;
   }
-  return service.update(slug, updateData);
+  return writeBySlug(slug, updateData, loadedAt);
 }
 
 // A ficha embutida no fórum só conhece o `_id` (é o que a tag [ficha] carrega),
@@ -603,6 +654,7 @@ export async function updatePlayerById(
 ) {
   if (!/^[0-9a-f]{24}$/i.test(id)) return null;
   const updateData = stripProgression(incoming);
+  cleanLocationWrite(updateData);
   // Escolher a classe grava `classId` e `class` juntos; o texto bate por
   // construção e não há vínculo a desligar.
   if (!('classId' in updateData)) await unlinkClassIfRenamed(id, updateData);

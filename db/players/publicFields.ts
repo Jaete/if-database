@@ -71,6 +71,8 @@ export const PLAYER_PUBLIC_FIELDS = [
   'appearance',
   'backstory',
   'narrationStyle',
+  // Written by the staff only (the free edit and the approval).
+  'location',
   'ownerUsername',
   'forumTopicUrl',
   'importedAt',

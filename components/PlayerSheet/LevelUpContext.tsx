@@ -129,6 +129,8 @@ export interface ILevelUp {
    */
   answerPicks: (answers: IPickAnswers | IKitAnswers) => Promise<string | null>;
   clearError: () => void;
+  /** Takes what a write made outside the draft gave back. */
+  absorb: (data: { player?: IPublicPlayer; history?: IEventView[] }) => void;
   /** Success of a write that went straight to the sheet. */
   notice: string;
   showNotice: (text: string) => void;
@@ -171,6 +173,7 @@ const LevelUpContext = createContext<ILevelUp>({
   markSeen: () => {},
   answerPicks: async () => 'Indisponível.',
   clearError: () => {},
+  absorb: () => {},
   notice: '',
   showNotice: () => {},
   player: {} as IPublicPlayer,

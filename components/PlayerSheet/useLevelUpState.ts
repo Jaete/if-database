@@ -477,6 +477,7 @@ export const useLevelUpState = (args: {
     reopen,
     markSeen,
     answerPicks,
+    absorb,
     clearError: () => {
       setError('');
       setConflict(false);
