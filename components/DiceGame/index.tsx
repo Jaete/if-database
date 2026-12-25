@@ -1,38 +1,54 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { selection } from '@/lib/diceGame/engine';
+import { HOODED, theFoe } from '@/lib/diceGame/opponents';
+import type { IOpponent } from '@/lib/diceGame/opponents';
 import type { TRuleKey } from '@/lib/diceGame/rules';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
-import {
-  ArrowLeftIcon,
-  DiceLampIcon,
-  DiceMugIcon,
-  DiceStakesIcon,
-} from '../Icons';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useTavern } from '@/hooks/useTavern';
+import { ArrowLeftIcon, BookBookmarkIcon } from '../Icons';
 import AskLeave from './AskLeave';
 import Bill from './Bill';
 import Goals from './Goals';
+import { HANDHELD, TOUCH } from './handheld';
+import HandTable from './HandTable';
 import Ledger from './Ledger';
+import PhysicsAsk from './PhysicsAsk';
 import PhysicsSwitch from './PhysicsSwitch';
 import PlayerPortrait from './PlayerPortrait';
 import Race from './Race';
+import RivalBust from './RivalBust';
+import RivalCarousel from './RivalCarousel';
+import Rivals from './Rivals';
 import RulesBook from './RulesBook';
+import RulesBooklet from './RulesBooklet';
+import RulesSheet from './RulesSheet';
+import type { TSheetTab } from './RulesSheet';
 import Table from './Table';
+import { useBackGuard } from './useBackGuard';
 import { useDiceGame } from './useDiceGame';
 import { useStageScale } from './useStageScale';
+import { GOALS } from './goals';
 import DiceGameHandles from './handles';
 import '@/styles/components/diceGame.scss';
 
 interface IProps {
   player: { name: string; image?: string };
+  /** The city's NPCs; the hooded one sits in every city. */
+  rivals: IOpponent[];
 }
 
-const DiceGame = ({ player }: IProps) => {
+const DiceGame = ({ player, rivals }: IProps) => {
   const handles = useCssHandles(DiceGameHandles);
   const router = useRouter();
+  const { base, embed } = useTavern();
   const {
+    stage,
     attachTable,
     attachCup,
     attachDie,
@@ -50,13 +66,54 @@ const DiceGame = ({ player }: IProps) => {
   const { roomRef, scale } = useStageScale();
   const [ledger, setLedger] = useState(false);
   const [asking, setAsking] = useState(false);
+  // The note shown before the simulated dice, and the latch that opened it.
+  const [note, setNote] = useState(false);
+  const latchRef = useRef<HTMLElement | null>(null);
+  // The opponents' room covers the table; 'back' returns focus to the chair left.
+  const [hall, setHall] = useState<'first' | 'back' | null>('first');
+  const [booklet, setBooklet] = useState(false);
+  // The handheld book, open on one of its pages.
+  const [sheet, setSheet] = useState<TSheetTab | null>(null);
+  const hand = useMediaQuery(HANDHELD);
+  const touch = useMediaQuery(TOUCH);
+  const wasHand = useRef(false);
   const bookRef = useRef<HTMLButtonElement>(null);
   const exitRef = useRef<HTMLButtonElement>(null);
 
-  const { match, screen, bill } = snapshot;
+  // The match waits while the rules are open; closing (any way) resumes it.
+  // On a phone the leave question covers the table, so it waits there too.
+  const waiting = booklet || (hand && (sheet !== null || asking || note));
+  useEffect(() => {
+    if (!waiting) return;
+    controller.pause();
+    return () => controller.resume();
+  }, [waiting, controller]);
+
+  // Back on the wide table: what rested goes back to its places, and what was
+  // still moving once it stops.
+  const unsettled = useRef(false);
+  useLayoutEffect(() => {
+    if (!hand && wasHand.current) {
+      const now = controller.getSnapshot();
+      unsettled.current = now.busy;
+      stage.relayout(now.match);
+    }
+    wasHand.current = hand;
+  }, [hand, stage, controller]);
+  // The phase too: after a bust the dice rest while the match is still busy.
+  useEffect(() => {
+    if (hand || !unsettled.current) return;
+    unsettled.current = snapshot.busy;
+    stage.relayout(controller.getSnapshot().match);
+  }, [hand, snapshot.busy, snapshot.match.phase, stage, controller]);
+
+  const { match, screen, bill, foe } = snapshot;
   const playing = screen === 'play';
   const over = match.phase === 'over';
+  // The painted rooms (rival, then goal) hide the table until the match.
+  const covered = hall !== null || !playing;
   const bust = match.phase === 'bust';
+  const drink = GOALS.find((g) => g.goal === match.goal) ?? GOALS[1];
 
   const hits = new Set<TRuleKey>(
     !playing
@@ -70,14 +127,38 @@ const DiceGame = ({ player }: IProps) => {
 
   const seatState = (side: 'you' | 'opp') =>
     !playing || over ? 'idle' : match.active === side ? 'on' : 'off';
-  const light = (side: 'you' | 'opp') => ({
-    opacity: `calc(${!playing || match.active === side ? 1 : 0.45} * var(--glow-k))`,
-  });
 
-  const leave = () => router.push('/taverna');
+  const untouched = !match.history.length && match.phase === 'ready';
+  const atStake = playing && !over && !untouched;
+  const askPhysics = (latch: HTMLElement) => {
+    latchRef.current = latch;
+    setNote(true);
+  };
+  const closeNote = () => {
+    setNote(false);
+    latchRef.current?.focus({ preventScroll: true });
+  };
+  // Never inside the forum's iframe: the history there is the forum page's too,
+  // and the guard's extra entries and `back()` would move it.
+  const guarded = !embed && (hand || touch) && (note || (atStake && !hall));
+  const leaveNow = useBackGuard(guarded, () => {
+    // Back closes the note first, and only that.
+    if (note) {
+      closeNote();
+      return;
+    }
+    setSheet(null);
+    setLedger(false);
+    setBooklet(false);
+    setAsking((open) => !open);
+  });
+  const leave = () =>
+    leaveNow(() => {
+      if (embed) router.replace(base, { scroll: false });
+      else router.push(base);
+    });
   const exit = () => {
-    const untouched = !match.history.length && match.phase === 'ready';
-    if (!playing || over || untouched) leave();
+    if (!atStake) leave();
     else setAsking(true);
   };
   const closeLedger = () => {
@@ -88,6 +169,9 @@ const DiceGame = ({ player }: IProps) => {
     setAsking(false);
     exitRef.current?.focus();
   };
+  const ask = asking && playing && !over && (
+    <AskLeave onStay={stay} onLeave={leave} />
+  );
   // A new match never opens with the leave question still pending.
   const startMatch = (goal: number) => {
     setAsking(false);
@@ -100,12 +184,17 @@ const DiceGame = ({ player }: IProps) => {
   const changeGoal = () => {
     setAsking(false);
     controller.toGoal();
+    setHall('back');
+  };
+  const sit = (opponent: IOpponent) => {
+    controller.sit(opponent);
+    setHall(null);
   };
 
   return (
     <div
       ref={roomRef}
-      className={handles.diceRoom}
+      className={`${handles.diceRoom}${hand ? ` ${applyModifiers(handles.diceRoom, 'hand')}` : ''}`}
       // A click anywhere else on the table shuts the ledger.
       onClick={(e) => {
         const target = e.target as Node;
@@ -114,67 +203,15 @@ const DiceGame = ({ player }: IProps) => {
         setLedger(false);
       }}
     >
-      <div className={handles.diceShade} aria-hidden="true" />
-      <div
-        ref={attachTable}
-        className={handles.diceStage}
-        style={{ transform: `scale(${scale})` }}
-      >
-        <div
-          className={`${handles.diceLight} ${applyModifiers(handles.diceLight, 'you')}`}
-          style={light('you')}
-        />
-        <div
-          className={`${handles.diceLight} ${applyModifiers(handles.diceLight, 'opp')}`}
-          style={light('opp')}
-        />
-        <PlayerPortrait
-          seat="opp"
-          name="Encapuzado"
-          state={seatState('opp')}
-          leaning={playing && match.active === 'opp'}
-          hurt={bust && match.active === 'opp'}
-        />
-        <PlayerPortrait
-          seat="you"
-          name={player.name}
-          image={player.image}
-          state={seatState('you')}
-        />
-        <div className={handles.diceLamp} aria-hidden="true">
-          <DiceLampIcon />
-        </div>
-        <div className={handles.diceMug} aria-hidden="true">
-          <DiceMugIcon />
-        </div>
-        {playing && (
-          <div className={handles.diceStakes} aria-hidden="true">
-            <DiceStakesIcon />
-          </div>
-        )}
-
-        <button
-          ref={exitRef}
-          type="button"
-          className={handles.diceExit}
-          onClick={exit}
-        >
-          <ArrowLeftIcon width={30} height={30} />
-          <span>
-            Voltar
-            <br />à Taverna
-          </span>
-        </button>
-
-        <PhysicsSwitch on={physics} onChange={setPhysics} />
-
-        {!playing && <Goals onPick={startMatch} />}
-
-        <RulesBook ref={bookRef} hits={hits} onOpen={() => setLedger(true)} />
-
-        {playing && <Race snapshot={snapshot} />}
-        <Table
+      {hand ? (
+        <HandTable
           snapshot={snapshot}
+          stage={stage}
+          playerImage={player.image}
+          covered={covered}
+          physics={physics}
+          onPhysicsChange={setPhysics}
+          onPhysicsAsk={askPhysics}
           attachCup={attachCup}
           attachDie={attachDie}
           cupCount={cupCount}
@@ -184,27 +221,182 @@ const DiceGame = ({ player }: IProps) => {
           onRoll={roll}
           onBank={bank}
           onHurry={controller.hurry}
-        />
-
+          onExit={exit}
+          onRules={() => setSheet('points')}
+        >
+          {ask}
+          <Bill
+            snapshot={snapshot}
+            onRematch={rematch}
+            onChangeGoal={changeGoal}
+          />
+        </HandTable>
+      ) : (
         <div
-          className={`${handles.diceGloom}${bust || bill ? ` ${applyModifiers(handles.diceGloom, 'on')}` : ''}`}
-        />
-        <div className={handles.diceRibbon} role="status">
-          {snapshot.ribbon > 0 && (
-            <b key={snapshot.ribbon}>Os seis pontuaram!</b>
+          ref={attachTable}
+          className={handles.diceStage}
+          style={{
+            transform: `scale(${scale})`,
+            visibility: covered ? 'hidden' : undefined,
+          }}
+          inert={covered}
+        >
+          <RivalBust
+            name={foe.name}
+            art={foe.art}
+            label={`Retrato d${theFoe(foe)}`}
+            state={seatState('opp')}
+            hurt={bust && match.active === 'opp'}
+          />
+          <PlayerPortrait
+            name={player.name}
+            image={player.image}
+            state={seatState('you')}
+          />
+          <Image
+            src={drink.art.src}
+            alt=""
+            width={drink.art.width}
+            height={drink.art.height}
+            unoptimized
+            loading="eager"
+            draggable={false}
+            className={`${handles.diceTankard} ${applyModifiers(handles.diceTankard, String(drink.goal))}`}
+          />
+          {/* The bet leaves the table with whoever wins it. */}
+          {playing && !(bill && match.winner === 'you') && (
+            <Image
+              src="/taverna/mesa/moedas.webp"
+              alt=""
+              width={418}
+              height={480}
+              unoptimized
+              loading="eager"
+              draggable={false}
+              className={handles.diceStakes}
+            />
           )}
-        </div>
 
-        {ledger && <Ledger history={match.history} onClose={closeLedger} />}
-        {asking && playing && !over && (
-          <AskLeave onStay={stay} onLeave={leave} />
-        )}
-        <Bill
-          snapshot={snapshot}
-          onRematch={rematch}
-          onChangeGoal={changeGoal}
+          <button
+            ref={exitRef}
+            type="button"
+            className={handles.diceExit}
+            onClick={exit}
+          >
+            <ArrowLeftIcon width={20} height={20} />
+            Voltar à Taverna
+          </button>
+
+          <PhysicsSwitch
+            on={physics}
+            onChange={setPhysics}
+            onAsk={askPhysics}
+          />
+
+          <button
+            type="button"
+            className={handles.diceRules}
+            onClick={() => setBooklet(true)}
+          >
+            <BookBookmarkIcon width={15} height={17} />
+            Regras
+          </button>
+
+          <RulesBook ref={bookRef} hits={hits} onOpen={() => setLedger(true)} />
+
+          {playing && <Race snapshot={snapshot} />}
+          <Table
+            snapshot={snapshot}
+            attachCup={attachCup}
+            attachDie={attachDie}
+            cupCount={cupCount}
+            held={held}
+            refusals={refusals}
+            onToggle={controller.toggle}
+            onRoll={roll}
+            onBank={bank}
+            onHurry={controller.hurry}
+          />
+
+          <div
+            className={[
+              handles.diceGloom,
+              bust || bill ? applyModifiers(handles.diceGloom, 'on') : '',
+              bill ? applyModifiers(handles.diceGloom, 'over') : '',
+            ].join(' ')}
+          />
+          <div className={handles.diceRibbon} role="status">
+            {snapshot.ribbon > 0 && (
+              <b key={snapshot.ribbon}>Os seis pontuaram!</b>
+            )}
+          </div>
+
+          {ledger && (
+            <Ledger
+              history={match.history}
+              foeName={foe.name}
+              onClose={closeLedger}
+            />
+          )}
+          {ask}
+          <Bill
+            snapshot={snapshot}
+            onRematch={rematch}
+            onChangeGoal={changeGoal}
+          />
+        </div>
+      )}
+      {!hall && !playing && (
+        <Goals
+          key={foe.slug}
+          foe={foe}
+          physics={physics}
+          onPhysicsChange={setPhysics}
+          onPhysicsAsk={askPhysics}
+          onPick={startMatch}
+          onSwap={() => setHall('back')}
+          onRules={() => (hand ? setSheet('how') : setBooklet(true))}
+          onLeave={leave}
         />
-      </div>
+      )}
+      {hall &&
+        (hand ? (
+          <RivalCarousel
+            options={[...rivals, HOODED]}
+            focusSlug={hall === 'back' ? foe.slug : undefined}
+            onPick={sit}
+            onLeave={leave}
+          />
+        ) : (
+          <Rivals
+            options={[...rivals, HOODED]}
+            focusSlug={hall === 'back' ? foe.slug : undefined}
+            onPick={sit}
+            onLeave={leave}
+          />
+        ))}
+      {note &&
+        createPortal(
+          <PhysicsAsk
+            foe={foe}
+            onStay={closeNote}
+            onOn={() => {
+              setPhysics(true);
+              closeNote();
+            }}
+          />,
+          document.body
+        )}
+      {booklet && <RulesBooklet onClose={() => setBooklet(false)} />}
+      {hand && sheet && (
+        <RulesSheet
+          initial={sheet}
+          hits={hits}
+          history={playing ? match.history : []}
+          foeName={foe.name}
+          onClose={() => setSheet(null)}
+        />
+      )}
     </div>
   );
 };

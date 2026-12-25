@@ -6,16 +6,18 @@ import { formatPoints } from '@/lib/diceGame/text';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { useEscapeLayer } from '@/hooks/useEscapeLayer';
 import { DiceFaceIcon } from '../../Icons';
+import { historyRows } from '../history';
 import { RULES_TABLE } from '../rulesTable';
 import LedgerHandles from './handles';
 
 interface IProps {
   history: IHistory[];
+  foeName: string;
   onClose: () => void;
 }
 
 /** The rules and the match accounts, enlarged. */
-const Ledger = ({ history, onClose }: IProps) => {
+const Ledger = ({ history, foeName, onClose }: IProps) => {
   const handles = useCssHandles(LedgerHandles);
   const shutRef = useRef<HTMLButtonElement>(null);
   useEscapeLayer(true, onClose);
@@ -24,11 +26,7 @@ const Ledger = ({ history, onClose }: IProps) => {
     shutRef.current?.focus({ preventScroll: true });
   }, []);
 
-  const totals = { you: 0, opp: 0 };
-  const rows = history.map((entry, i) => {
-    totals[entry.side] += entry.points;
-    return { ...entry, turn: i + 1, total: totals[entry.side] };
-  });
+  const rows = historyRows(history);
 
   return (
     <section
@@ -62,7 +60,7 @@ const Ledger = ({ history, onClose }: IProps) => {
               <li key={row.turn}>
                 <span>{row.turn}</span>
                 <span>
-                  {row.side === 'you' ? 'Você' : 'Encapuzado'}
+                  {row.side === 'you' ? 'Você' : foeName}
                   {!row.points && (
                     <>
                       {' '}

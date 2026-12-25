@@ -3,44 +3,28 @@
 import { useState } from 'react';
 import Image from 'next/image';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
-import { DiceHoodedPortraitIcon, PortraitPlaceholderIcon } from '../../Icons';
+import { PortraitPlaceholderIcon } from '../../Icons';
 import PlayerPortraitHandles from './handles';
 
 interface IProps {
-  seat: 'you' | 'opp';
   name: string;
   image?: string;
   /** Lit when it has the turn, dimmed when the other has it. */
   state: 'on' | 'off' | 'idle';
-  leaning?: boolean;
-  /** The opponent squints after a bust. */
-  hurt?: boolean;
 }
 
+/** The player's framed portrait, at their side of the table. */
 const PlayerPortrait = (props: IProps) => {
-  const { seat, name, image, state, leaning, hurt } = props;
+  const { name, image, state } = props;
   const handles = useCssHandles(PlayerPortraitHandles);
   const [failed, setFailed] = useState<string | null>(null);
   const block = handles.dicePortrait;
-  const classes = [
-    block,
-    applyModifiers(block, seat),
-    applyModifiers(block, state),
-    leaning && applyModifiers(block, 'lean'),
-    hurt && applyModifiers(block, 'hurt'),
-  ];
 
   return (
-    <figure className={classes.filter(Boolean).join(' ')}>
+    <figure className={`${block} ${applyModifiers(block, state)}`}>
       <div className={handles.dicePortraitFrame}>
         <div className={handles.dicePortraitArt}>
-          {seat === 'opp' ? (
-            <DiceHoodedPortraitIcon
-              role="img"
-              aria-hidden={false}
-              aria-label="Retrato do Encapuzado"
-            />
-          ) : image && failed !== image ? (
+          {image && failed !== image ? (
             <Image
               className={handles.dicePortraitImage}
               src={image}

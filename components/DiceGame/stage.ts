@@ -8,12 +8,12 @@ import type { IMatch, TSide } from '@/lib/diceGame/engine';
 import { FACE_NORMALS, topFace } from '@/lib/diceGame/faces';
 import type { IImpact } from '@/lib/diceGame/physics';
 import { sheetSounds, type SoundId } from '@/lib/sheetSounds';
-import { CUP_REST, STAGE, railLayout, type TPoint } from './layout';
+import { DIE_SIZE as SIZE, WIDE, type IGeometry, type TArea } from './geometry';
+import type { TPoint } from './layout';
 
 type TVec = [number, number, number];
 type TMat = number[][];
 
-const SIZE = 74;
 const TILT = 0.38;
 const H = Math.PI / 2;
 
@@ -76,12 +76,14 @@ interface IBody {
 
 type TPose = Partial<Pick<IBody, 'x' | 'y' | 'z' | 'sc' | 'yaw'>>;
 
-const paint = (d: IBody) => {
+/** `d.z` is in die-sized units of 74, whatever the size on the table. */
+const paint = (d: IBody, table: IGeometry) => {
   const { el, R } = d;
   if (!el) return;
   const M = mul(TILTED, R);
-  el.style.transform = `translate(${d.x}px,${d.y - d.z * 0.55}px) scale(${d.sc * (1 + d.z / 800)})`;
-  el.style.zIndex = String(Math.round(d.y / 8));
+  const k = table.die() / SIZE;
+  el.style.transform = `translate(${d.x}px,${d.y - d.z * 0.55 * k}px) scale(${d.sc * k * (1 + d.z / 800)})`;
+  el.style.zIndex = String(table.zBase + Math.round(d.y / 8));
   const cube = el.querySelector<HTMLElement>('[data-part="cube"]');
   if (cube) {
     const cells = [0, 1, 2].map(
@@ -146,46 +148,20 @@ const hear = (impacts: IImpact[], level: number) =>
     playImpact(kind === 'die' ? 'clack' : 'knock', (speed / 12) * level)
   );
 
-/** Far apart spots on the felt. */
-const spots = (n: number) => {
-  const out: TPoint[] = [];
-  for (let i = 0; i < n; i++) {
-    let best: TPoint = [800, 400];
-    let bestGap = -1;
-    for (let k = 0; k < 60; k++) {
-      const p: TPoint = [rnd(462, 1138), rnd(308, 488)];
-      const gap = Math.min(
-        999,
-        ...out.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1]))
-      );
-      if (gap > bestGap) {
-        bestGap = gap;
-        best = p;
-      }
-      if (gap > 118 && k > 4) break;
-    }
-    out.push(best);
-  }
-  return out;
-};
-
 /** A die rolls without slipping to a known face: angle left = distance left. */
 const plan = (
   d: IBody,
+  table: IGeometry,
   from: TPoint,
   to: TPoint,
-  side: number,
+  side: TSide,
+  dir: number,
   index: number
 ) => {
   const dist = Math.hypot(to[0] - from[0], to[1] - from[1]);
-  const wall: TPoint = [
-    side > 0 ? rnd(430, 452) : rnd(1148, 1170),
-    lerp(from[1], to[1], 0.5) + rnd(-50, 50),
-  ];
+  const { wall, short, chance, pace } = table.bounce(from, to, side, dir);
   const points =
-    dist < 330 || Math.random() < 0.2
-      ? [from, [wall[0], Math.max(300, Math.min(500, wall[1]))] as TPoint, to]
-      : [from, to];
+    dist < short || Math.random() < chance ? [from, wall, to] : [from, to];
   const segments = points.slice(1).map((b, k) => {
     const a = points[k];
     const l = Math.max(1, Math.hypot(b[0] - a[0], b[1] - a[1]));
@@ -200,11 +176,12 @@ const plan = (
     rnd(-0.42, 0.42);
   const final = mul(rot(Z, d.yaw), TOP[d.value]);
   const axis = (s: (typeof segments)[number]): TVec => [-s.d[1], s.d[0], 0];
-  const k = H / SIZE;
+  const edge = table.die();
+  const k = H / edge;
   const spin = rnd(-1.2, 1.2);
 
   return {
-    duration: 780 + length * 0.95 + rnd(0, 160),
+    duration: 780 + length * pace + rnd(0, 160),
     wait: index * 48,
     /** Share of the roll at which the die reaches the rim, if it does. */
     wall: bounced ? 1 - (end.l / length) ** (1 / 1.75) : null,
@@ -217,9 +194,9 @@ const plan = (
       let at: number[];
       if (rest <= end.l || segments.length === 1) {
         let a = rest;
-        if (a < SIZE) {
-          const q = a / SIZE;
-          a = SIZE * lerp(q, q * q * (3 - 2 * q), 0.9);
+        if (a < edge) {
+          const q = a / edge;
+          a = edge * lerp(q, q * q * (3 - 2 * q), 0.9);
         }
         at = [end.b[0] - end.d[0] * rest, end.b[1] - end.d[1] * rest];
         R = mul(rot(axis(end), -a * k), final);
@@ -238,7 +215,7 @@ const plan = (
       const tallness =
         Math.abs(d.R[2][0]) + Math.abs(d.R[2][1]) + Math.abs(d.R[2][2]);
       d.z = z + (SIZE / 2) * (tallness - 1);
-      paint(d);
+      paint(d, table);
     },
   };
 };
@@ -258,6 +235,9 @@ export const createStage = () => {
   const hold = { down: false, x: 800, y: 700 };
   let cupEl: HTMLElement | null = null;
   let tableEl: HTMLElement | null = null;
+  let table: IGeometry = WIDE;
+  /** Felt area the resting dice were placed on. */
+  let placed: TArea = WIDE.area();
   let inCup = 6;
   let run = 0;
   let rate = 1;
@@ -330,7 +310,7 @@ export const createStage = () => {
       }
       if (arc) d.z = lerp(from.z, to.z ?? 0, k) + Math.sin(u * Math.PI) * arc;
       settle(d);
-      paint(d);
+      paint(d, table);
     });
   };
 
@@ -359,8 +339,10 @@ export const createStage = () => {
     });
   };
 
-  const home = (side: TSide, ms: number) =>
-    cupTo(CUP_REST[side][0], CUP_REST[side][1], 0, CUP_REST[side][2], ms);
+  const home = (side: TSide, ms: number) => {
+    const [x, y, sc] = table.rest(side);
+    return cupTo(x, y, 0, sc, ms);
+  };
 
   const flag = (name: 'moving' | 'held', on: boolean) =>
     cupEl?.toggleAttribute(`data-${name}`, on);
@@ -372,7 +354,7 @@ export const createStage = () => {
 
   const director: IDirector = {
     reset(match: IMatch) {
-      const [x, y, sc] = CUP_REST[match.active];
+      const [x, y, sc] = table.rest(match.active);
       Object.assign(cup, { x, y, r: 0, sc });
       hold.down = false;
       flag('moving', false);
@@ -381,7 +363,7 @@ export const createStage = () => {
       dice.forEach((d) => {
         Object.assign(d, { value: 1, x: 800, y: 780, z: 0, sc: 1, yaw: 0 });
         settle(d);
-        paint(d);
+        paint(d, table);
         show(d, false);
       });
       count(match.dice.length);
@@ -401,7 +383,7 @@ export const createStage = () => {
       slide(dice[id], { z: on ? 20 : 0 }, 140, 0, eo).catch(() => {});
     },
     async aside(match, moved) {
-      const places = railLayout(match.kept, match.active).dice;
+      const places = table.rail(match.kept, match.active).dice;
       await Promise.all(
         match.kept
           .flatMap((group) => group.ids)
@@ -410,7 +392,7 @@ export const createStage = () => {
             const yaw = Math.round(d.yaw / H) * H;
             return slide(
               d,
-              { ...places[id], z: 0, sc: 0.54, yaw },
+              { ...places[id], z: 0, sc: table.railScale(), yaw },
               380,
               moved.includes(id) ? 46 : 0
             );
@@ -420,15 +402,15 @@ export const createStage = () => {
     async gather(side, ids) {
       flag('moving', true);
       if (!ids.length) return;
-      const y = side === 'you' ? 566 : 262;
-      await cupTo(800, y, 0, 0.92, 240);
+      const { x, y, sc, spread, lift } = table.gather(side);
+      await cupTo(x, y, 0, sc, 240);
       await Promise.all(
         ids.map(async (id, i) => {
           await sleep(i * 42);
           const d = dice[id];
           await slide(
             d,
-            { x: 800 + ((i % 3) - 1) * 18, y: y - 64, sc: 0.42, z: 0 },
+            { x: x + ((i % 3) - 1) * spread, y: y - lift, sc: 0.42, z: 0 },
             250,
             70,
             (u) => u * u
@@ -445,7 +427,11 @@ export const createStage = () => {
         return sleep(0);
       }
       physics = wanted ? library : null;
-      const at = side === 'you' ? [800, 640] : [960, 250];
+      const { at, sc: grown, hold: under } = table.shake(side);
+      const edge = table.die();
+      // Swings and speeds are measured against a die of 74.
+      const f = edge / SIZE;
+      const startSc = cup.sc;
       const min = (side === 'you' ? 620 : 820) * rate;
       restPeeks();
       const shaker = physics?.createShaker(inCup, secure);
@@ -465,20 +451,23 @@ export const createStage = () => {
       return loop((dt, elapsed) => {
         // While the button is held, the cup follows the hand.
         const free = side === 'you' && hold.down;
-        const tx = free ? hold.x : at[0];
-        const ty = free ? Math.max(150, hold.y) : at[1];
+        const [tx, ty] = free ? under(hold.x, hold.y) : at;
         cup.x += (tx - cup.x) * 0.3;
         cup.y += (ty - cup.y) * 0.3;
-        const vx = cup.x - last;
+        if (grown !== undefined) {
+          cup.sc = lerp(startSc, grown, Math.min(1, elapsed / 200));
+          cup.r = 0;
+        }
+        const vx = (cup.x - last) / f;
         last = cup.x;
         big = big * 0.9 + Math.abs(vx);
-        lift = lift * 0.85 + (cup.y - lastY) * 0.15;
+        lift = lift * 0.85 + ((cup.y - lastY) / f) * 0.15;
         lastY = cup.y;
         const amp =
           Math.min(1.5, 0.75 + big / 120) * Math.min(1, elapsed / 160);
         const w = elapsed * 0.034;
-        const dx = Math.sin(w) * 15 * amp;
-        const dy = Math.cos(w * 1.9) * 9 * amp;
+        const dx = Math.sin(w) * 15 * amp * f;
+        const dy = Math.cos(w * 1.9) * 9 * amp * f;
         paintCup(
           dx,
           dy,
@@ -495,10 +484,10 @@ export const createStage = () => {
         const swung = turn !== swing || elapsed === 0;
         swing = turn;
         if (shaker) {
-          const px = (cup.x + dx) / SIZE;
-          const py = (cup.y + dy) / SIZE;
-          const nvx = elapsed ? (px - was.x / SIZE) / dt : 0;
-          const nvy = elapsed ? (py - was.y / SIZE) / dt : 0;
+          const px = (cup.x + dx) / edge;
+          const py = (cup.y + dy) / edge;
+          const nvx = elapsed ? (px - was.x / edge) / dt : 0;
+          const nvy = elapsed ? (py - was.y / edge) / dt : 0;
           const ax = elapsed ? clamp((nvx - was.vx) / dt, -90, 90) : 0;
           const ay = elapsed ? clamp((nvy - was.vy) / dt, -90, 90) : 0;
           Object.assign(was, {
@@ -519,12 +508,12 @@ export const createStage = () => {
           peeks.forEach(({ el }, i) => {
             if (i >= inCup) return;
             const s = shaker.die(i);
-            const x = 75 + s.x * 40;
-            const y = 40 - s.z * 17 + s.y * 9;
+            const x = 74 + s.x * 40;
+            const y = 31 - s.z * 13 + s.y * 9;
             const angle = (Math.atan2(s.m[1][0], s.m[0][0]) * 180) / Math.PI;
             el.setAttribute(
               'transform',
-              `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${angle.toFixed(1)}) scale(.27) translate(-50 -50)`
+              `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${angle.toFixed(1)}) scale(.31) translate(-50 -50)`
             );
           });
         } else if (swung) {
@@ -542,32 +531,33 @@ export const createStage = () => {
     },
     async pour(side, thrown) {
       flag('held', false);
-      const dir =
-        side === 'you' ? (cup.x >= 800 ? 1 : -1) : Math.random() < 0.5 ? 1 : -1;
-      const cx = 800 + dir * 318;
-      const cy = side === 'you' ? 440 : 350;
-      await cupTo(cx, cy - 46, dir * 16, 0.96, 190, eo);
+      const way = table.pour(side, cup.x);
+      const { dir } = way;
+      const edge = table.die();
+      await cupTo(way.above[0], way.above[1], dir * 16, way.sc, 190, eo);
       const engine = still() ? null : physics;
-      const targets = spots(thrown.length);
+      const targets = table.spots(thrown.length);
       const tip = cupTo(
-        cx - dir * 26,
-        cy,
+        way.tip[0],
+        way.tip[1],
         -dir * 108,
-        0.96,
+        way.sc,
         210,
         (u) => u * u * (2.4 * u - 1.4)
       );
       // Still awaited below; the catch only keeps a cancel mid-pour quiet.
       tip.catch(() => {});
       await sleep(120);
-      const from: TPoint = [cx - dir * 92, cy + 18];
+      const { from } = way;
       if (engine) {
         const sim = engine.createThrow({
           count: thrown.length,
-          from: [from[0] / SIZE, from[1] / SIZE],
+          from: [from[0] / edge, from[1] / edge],
           dir,
+          felt: way.felt,
+          toward: way.toward,
           // A hand that did not move (keyboard, the bot) still varies.
-          power: hand.power + secure() * 0.2,
+          power: (hand.power + secure() * 0.2) * way.power,
           aim: hand.aim,
           random: secure,
         });
@@ -585,13 +575,13 @@ export const createStage = () => {
             if (!s) return;
             const d = dice[id];
             d.R = s.m;
-            d.x = s.x * SIZE;
-            d.y = s.y * SIZE;
+            d.x = s.x * edge;
+            d.y = s.y * edge;
             d.z = Math.max(0, s.z * SIZE);
             d.sc = 1;
             d.yaw = yawOf(s.m, topFace(s.m).value);
             show(d, true);
-            paint(d);
+            paint(d, table);
           });
           return sim.done;
         });
@@ -607,7 +597,7 @@ export const createStage = () => {
           d.value = values[i];
           d.z = 0;
           settle(d);
-          paint(d);
+          paint(d, table);
         });
         flag('moving', false);
         return values;
@@ -616,10 +606,13 @@ export const createStage = () => {
       const rolls = thrown.map(async ({ id, value }, i) => {
         const d = dice[id];
         d.value = value;
+        const [jx, jy] = way.jitter;
         const path = plan(
           d,
-          [from[0] + rnd(-10, 10), from[1] + rnd(-24, 24)],
+          table,
+          [from[0] + rnd(-jx, jx), from[1] + rnd(-jy, jy)],
           targets[i],
+          side,
           dir,
           i
         );
@@ -641,7 +634,7 @@ export const createStage = () => {
         d.z = 0;
         d.sc = 1;
         settle(d);
-        paint(d);
+        paint(d, table);
       });
       rolls.forEach((roll) => roll.catch(() => {}));
       await tip;
@@ -657,12 +650,59 @@ export const createStage = () => {
     },
   };
 
+  const onTable = (clientX: number, clientY: number): TPoint | null => {
+    if (!tableEl) return null;
+    const rect = tableEl.getBoundingClientRect();
+    const k = table.unit(tableEl);
+    return [(clientX - rect.left) / k, (clientY - rect.top) / k];
+  };
+
   const toTable = (clientX: number, clientY: number) => {
-    const rect = tableEl?.getBoundingClientRect();
-    if (!rect) return;
-    const k = rect.width / STAGE.width;
-    hold.x = (clientX - rect.left) / k;
-    hold.y = (clientY - rect.top) / k;
+    const at = onTable(clientX, clientY);
+    if (at) [hold.x, hold.y] = at;
+  };
+
+  /**
+   * Puts whatever rests back in place: after a resize, a rotation or a change
+   * of table. Dice still in flight are left to their own movement.
+   */
+  const relayout = (match: IMatch) => {
+    if (cupEl && !cupEl.hasAttribute('data-moving')) {
+      const [x, y, sc] = table.rest(match.active);
+      Object.assign(cup, { x, y, sc, r: 0 });
+      paintCup();
+    }
+    const rail = table.rail(match.kept, match.active).dice;
+    const [l, t, r, b] = table.area();
+    const [ol, ot, or, ob] = placed;
+    const onFelt = dice.filter((_, i) => match.dice[i].where === 'felt');
+    onFelt.forEach((d) => {
+      d.z = match.selected.includes(dice.indexOf(d)) ? 20 : 0;
+      d.x = clamp(lerp(l, r, (d.x - ol) / (or - ol || 1)), l, r);
+      d.y = clamp(lerp(t, b, (d.y - ot) / (ob - ot || 1)), t, b);
+    });
+    // A felt of another shape may have pushed dice onto each other.
+    const crowded = onFelt.some((d, i) =>
+      onFelt.some(
+        (o, j) => j < i && Math.hypot(d.x - o.x, d.y - o.y) < table.die()
+      )
+    );
+    if (crowded && !cupEl?.hasAttribute('data-moving')) {
+      table.spots(onFelt.length).forEach(([x, y], i) => {
+        Object.assign(onFelt[i], { x, y });
+      });
+    }
+    placed = [l, t, r, b];
+    dice.forEach((d, i) => {
+      const { where } = match.dice[i];
+      if (where === 'cup') return;
+      if (where === 'rail') {
+        Object.assign(d, rail[i], { sc: table.railScale(), z: 0 });
+      }
+      settle(d);
+      paint(d, table);
+      show(d, true);
+    });
   };
 
   return {
@@ -690,6 +730,34 @@ export const createStage = () => {
         // Without the engine the plain draw goes on.
         () => {}
       );
+    },
+    relayout,
+    setTable: (next: IGeometry) => {
+      if (next === table) return;
+      placed = table.area();
+      table = next;
+    },
+    /** Centre of each set-aside group, and the height of the rail. */
+    railCenters: (match: IMatch) => {
+      const { centers, dice: places } = table.rail(match.kept, match.active);
+      const first = match.kept[0]?.ids[0];
+      return { centers, y: first === undefined ? 0 : places[first].y };
+    },
+    /** The felt die closest to a touch, when one is close enough. */
+    nearest: (clientX: number, clientY: number, match: IMatch) => {
+      const at = onTable(clientX, clientY);
+      if (!at) return null;
+      let best: number | null = null;
+      let gap = table.die() * 0.7;
+      match.dice.forEach(({ id, where }) => {
+        if (where !== 'felt') return;
+        const away = Math.hypot(dice[id].x - at[0], dice[id].y - at[1]);
+        if (away < gap) {
+          gap = away;
+          best = id;
+        }
+      });
+      return best as number | null;
     },
     move: toTable,
     /** The hand grabs the cup: it follows until released. */

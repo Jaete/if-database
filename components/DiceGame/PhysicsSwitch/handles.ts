@@ -1,7 +1,3 @@
-const PhysicsSwitchHandles = [
-  'dicePhysics',
-  'dicePhysicsLever',
-  'dicePhysicsState',
-] as const;
+const PhysicsSwitchHandles = ['dicePhysics', 'dicePhysicsLever'] as const;
 
 export default PhysicsSwitchHandles;

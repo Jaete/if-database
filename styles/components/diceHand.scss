@@ -1,0 +1,1343 @@
+@use '../../styles/globals' as *;
+@use './dicePalette' as *;
+
+// The phone: the same painted table, laid out to the screen instead of the
+// scaled 1600x900 scene. Everything here hangs from `.diceRoom--hand`, so the
+// wide table is never touched. Sizes follow the approved drawing.
+
+$felt-art: url('/taverna/mesa/feltro.webp');
+$board-art: url('/taverna/mesa/tabuas.webp');
+$slate-art: url('/taverna/mesa/lousa.webp');
+$pegs-art: url('/taverna/mesa/placar.webp');
+$room-art: url('/taverna/hub/salao.webp');
+$sat: env(safe-area-inset-top, 0px);
+$sab: env(safe-area-inset-bottom, 0px);
+$sal: env(safe-area-inset-left, 0px);
+$sar: env(safe-area-inset-right, 0px);
+$hand: '.diceRoom.diceRoom--hand';
+
+@mixin plate-label($size) {
+  @include action-plate($size);
+  display: grid;
+  place-content: center;
+  width: 100%;
+  min-height: 46px;
+  padding: 5px 6px;
+  text-align: center;
+  text-wrap: balance;
+  white-space: normal;
+  line-height: 1.2;
+}
+
+@mixin shadowed {
+  text-shadow:
+    0 1px 3px $night,
+    0 0 6px $night;
+}
+
+// The page holds still, and nothing pulls it down to reload.
+html:has(.diceRoom--hand),
+html:has(.diceRoom--hand) body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+// The app's menu button, clear of the notch and in line with ours.
+body:has(.diceRoom--hand) .navToggle {
+  top: calc(#{$sat} + #{$spacing-2});
+  left: calc(#{$sal} + 10px);
+}
+
+#{$hand} {
+  @include theme-scope(dark);
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  @include main-md($cream, $font-weight-regular);
+
+  &::before {
+    display: none;
+  }
+
+  button {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  img {
+    -webkit-user-drag: none;
+  }
+}
+
+.diceHand {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  container: diceHand / size;
+}
+
+.diceHandMesa {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  display: grid;
+  grid-template:
+    'rival' calc(#{$sat} + clamp(62px, 14.5cqh, 126px))
+    'lanes' auto
+    'felt' minmax(0, 1fr)
+    'rail' clamp(48px, 7.2cqh, 60px)
+    'slate' clamp(58px, 9cqh, 72px)
+    'hand' clamp(126px, 21.5cqh, 172px)
+    / minmax(0, 1fr);
+  row-gap: clamp(4px, 0.9cqh, 8px);
+  padding: 0 calc(10px + #{$sar}) calc(10px + #{$sab}) calc(10px + #{$sal});
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background:
+      linear-gradient(rgba($night, 0.35), transparent 40%, rgba($night, 0.5)),
+      $board-art center / cover;
+  }
+}
+
+.diceHandHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+// --- the rival across the table ---
+
+.diceHandRoom {
+  position: relative;
+  grid-area: rival;
+  margin: 0 calc(-10px - #{$sar}) 0 calc(-10px - #{$sal});
+  overflow: hidden;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 14px;
+    background: linear-gradient(transparent, rgba($night, 0.85));
+  }
+}
+
+#{$hand} .diceHandRoom {
+  .diceRival {
+    position: absolute;
+    inset: 0;
+  }
+
+  .diceRivalDusk {
+    inset: -6px;
+    width: auto;
+    height: auto;
+    background:
+      radial-gradient(
+        ellipse 60% 100% at 50% 100%,
+        rgba($night, 0.1),
+        rgba($night, 0.6)
+      ),
+      $room-art 50% 40% / cover;
+    filter: blur(2px) brightness(0.7);
+  }
+
+  .diceRivalWindow {
+    top: calc(#{$sat} * 0.6);
+    bottom: 0;
+    left: 50%;
+    width: auto;
+    height: auto;
+    aspect-ratio: 1.55;
+    overflow: visible;
+    translate: -50%;
+  }
+
+  .diceRivalArt {
+    top: 2%;
+    left: -10.5%;
+    width: 112%;
+    transform: none;
+  }
+
+  .diceRival--on .diceRivalArt {
+    transform: scale(1.05);
+  }
+
+  .diceRival--hurt .diceRivalArt {
+    transform: translateY(5px) scale(0.97);
+  }
+
+  .diceRivalName {
+    top: auto;
+    bottom: 4px;
+    left: 50%;
+    padding: 1px $spacing-3;
+    font-size: 0.8125rem;
+  }
+}
+
+// Where the rival's cup rests.
+.diceHandCupOpp {
+  grid-area: rival;
+  align-self: end;
+  justify-self: end;
+  width: 60px;
+  height: clamp(52px, 10cqh, 82px);
+  margin-right: 16%;
+}
+
+#{$hand} .diceHandExit,
+#{$hand} .diceHandMesa .dicePhysics {
+  position: absolute;
+  top: calc(#{$sat} + #{$spacing-2});
+  z-index: 140;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  height: 44px;
+  @include plate;
+  @include display($gold, 0.8125rem, $font-weight-semibold, 1);
+}
+
+#{$hand} .diceHandExit {
+  left: calc(#{$sal} + 60px);
+}
+
+#{$hand} .diceHandMesa .dicePhysics {
+  right: calc(#{$sar} + 10px);
+  gap: $spacing-2;
+  padding: 0 10px;
+}
+
+// --- the peg board ---
+
+.diceLanes {
+  position: relative;
+  grid-area: lanes;
+  display: grid;
+  grid-template-columns: 34px minmax(66px, auto) minmax(0, 1fr) auto;
+  column-gap: $spacing-2;
+  padding: $spacing-2 14px;
+  border-radius: 5px;
+  background: $pegs-art center / 150% 330%;
+  box-shadow:
+    0 5px 12px rgba($night, 0.6),
+    inset 0 1px 0 rgba(255, 205, 130, 0.35);
+  isolation: isolate;
+
+  // The carved frame of the painted board.
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    z-index: -1;
+    border: 16px solid transparent;
+    border-image: $pegs-art 190 / 16px stretch;
+  }
+}
+
+// Subgrid: both tracks start at the same point, whatever the names.
+.diceLane {
+  grid-column: 1 / 4;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  height: 38px;
+}
+
+.diceLaneFace {
+  position: relative;
+  width: 34px;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 2px solid #b98a43;
+  border-radius: 5px;
+  background: #14100c;
+  filter: brightness(0.62) saturate(0.7);
+  transition:
+    box-shadow 0.4s,
+    filter 0.4s;
+
+  > svg {
+    width: 100%;
+    height: 100%;
+    color: $wire;
+  }
+}
+
+.diceLaneFaceRival {
+  position: absolute;
+  top: -6%;
+  left: -128%;
+  width: 330%;
+  max-width: none;
+  height: auto;
+}
+
+.diceLaneFaceMine {
+  object-fit: cover;
+  object-position: 50% 12%;
+}
+
+.diceLaneWho {
+  position: relative;
+  line-height: 1;
+}
+
+.diceLaneName {
+  display: block;
+  @include display(#f7e6c4, 0.75rem);
+  white-space: nowrap;
+  @include shadowed;
+}
+
+.diceLaneScore {
+  display: block;
+  @include display(#fff1cf, 1.125rem, $font-weight-bold, 1.05);
+  font-variant-numeric: tabular-nums;
+  @include shadowed;
+}
+
+.diceLaneGain {
+  position: absolute;
+  top: -2px;
+  left: 100%;
+  z-index: 3;
+  margin-left: $spacing-1;
+  @include display(#ffe9a8, 1.5rem, $font-weight-bold, 1);
+  font-style: normal;
+  white-space: nowrap;
+  animation: diceGain 1.5s forwards;
+  @include shadowed;
+}
+
+.diceLane--on {
+  .diceLaneFace {
+    border-color: $gold;
+    box-shadow: 0 0 14px 3px rgba(255, 190, 90, 0.7);
+    filter: none;
+  }
+
+  .diceLaneName::before {
+    content: '◆' / '';
+    margin-right: $spacing-1;
+    color: $gold;
+    font-size: 0.75em;
+  }
+}
+
+.diceLaneHoles {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 12px;
+  margin: 0 5px;
+
+  > i {
+    flex: none;
+    width: 4px;
+    height: 4px;
+    margin: 0 -2px;
+    border-radius: 50%;
+    background: #120a05;
+    box-shadow: 0 1px 0 rgba(255, 220, 160, 0.35);
+  }
+
+  > .diceLaneHoles--big {
+    width: 7px;
+    height: 7px;
+    margin: 0 -3.5px;
+  }
+
+  > .diceLaneHoles--may {
+    background: $gold;
+    box-shadow: 0 0 6px $gold;
+  }
+
+  > .diceLanePeg {
+    position: absolute;
+    top: -1px;
+    width: 14px;
+    height: 14px;
+    margin: 0 -7px;
+    background: radial-gradient(
+      circle at 35% 30%,
+      #ffe9b0,
+      #cf9a3f 45%,
+      #6b4313
+    );
+    box-shadow: 0 3px 4px rgba($night, 0.7);
+    transition: left 0.7s $out;
+  }
+}
+
+.diceLane--opp .diceLaneHoles > .diceLanePeg {
+  background: radial-gradient(circle at 35% 30%, #e08a72, #9a2f1e 48%, #48120a);
+}
+
+.diceLaneGoal {
+  grid-column: 4;
+  grid-row: 1 / 3;
+  align-self: center;
+  color: #fff1cf;
+  text-align: center;
+  @include shadowed;
+
+  img {
+    display: block;
+    width: auto;
+    height: 34px;
+    margin: 0 auto 1px;
+    filter: drop-shadow(0 3px 3px rgba($night, 0.7));
+  }
+
+  span {
+    display: block;
+    @include display(#fff1cf, 0.6875rem, $font-weight-semibold, 1.1);
+  }
+
+  b {
+    display: block;
+    @include display(#fff1cf, 0.9375rem, $font-weight-bold, 1.1);
+  }
+}
+
+// --- felt, rail, slate ---
+
+.diceHandFelt {
+  grid-area: felt;
+  border: 13px solid transparent;
+  border-image: $felt-art 34 fill / 13px stretch;
+  filter: drop-shadow(0 6px 9px rgba($night, 0.6));
+}
+
+.diceHandRail {
+  grid-area: rail;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: linear-gradient(rgba(10, 5, 2, 0.84), rgba(10, 5, 2, 0.7));
+  box-shadow:
+    inset 0 6px 12px rgba($night, 0.85),
+    0 0 0 1.5px $wire;
+
+  span {
+    @include display($carved, 0.8125rem, $font-weight-semibold, 1);
+  }
+}
+
+.diceHandSum {
+  position: absolute;
+  z-index: 19;
+  translate: -50%;
+  @include display(#f0d9ae, 0.75rem, $font-weight-semibold, 1);
+  white-space: nowrap;
+  text-shadow: 0 1px 3px $night;
+}
+
+.diceHandSlate {
+  grid-area: slate;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: $spacing-2;
+  align-items: center;
+  min-height: 0;
+  padding: 0 5px 0 $spacing-3;
+  border: 7px solid transparent;
+  border-image: $slate-art 129 fill / 9px stretch;
+  color: $chalk;
+  filter: drop-shadow(0 5px 6px rgba($night, 0.5));
+}
+
+.diceHandTally {
+  min-width: 88px;
+  text-align: center;
+
+  h2 {
+    margin: 0;
+    @include display(#e0d5bc, 0.75rem, $font-weight-semibold, 1.15);
+    white-space: nowrap;
+  }
+
+  output {
+    position: relative;
+    display: inline-block;
+    @include display($chalk, 1.75rem, $font-weight-bold, 1);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.diceHandSlate--lost {
+  h2 {
+    color: $danger-rim;
+  }
+
+  output {
+    color: #a9a18f;
+
+    &::after {
+      content: '';
+      position: absolute;
+      top: 44%;
+      right: -6px;
+      left: -6px;
+      height: 3px;
+      rotate: -6deg;
+      background: $strike;
+      animation: diceStrike 0.4s 0.15s backwards;
+    }
+  }
+}
+
+.diceHandSlip {
+  align-self: center;
+  max-height: 100%;
+  margin: 0;
+  padding: 6px 10px;
+  rotate: -0.6deg;
+  background: linear-gradient(180deg, $paper-hi, $paper-2);
+  @include hand($ink, 0.84375rem, 1.25);
+  text-align: center;
+  text-wrap: balance;
+  box-shadow: 0 2px 5px rgba($night, 0.6);
+}
+
+.diceHandSlip--bad {
+  color: $wax;
+  font-weight: $font-weight-bold;
+}
+
+// --- the player's side: book, cup, bell ---
+
+.diceHandHand {
+  grid-area: hand;
+  display: grid;
+  grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.16fr) minmax(0, 1.16fr);
+  gap: $spacing-2;
+  min-height: 0;
+}
+
+.diceHandPlace {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-width: 0;
+  min-height: 0;
+}
+
+.diceHandCupSpot {
+  flex: 1;
+  width: 70%;
+  margin: 0 auto $spacing-1;
+}
+
+.diceHandBook,
+.diceHandBell {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.diceHandCover,
+.diceHandBellArt {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 0;
+  margin-bottom: $spacing-1;
+}
+
+.diceHandCover {
+  &::before {
+    content: '';
+    grid-area: 1 / 1;
+    height: min(100%, 78px);
+    aspect-ratio: 0.78;
+    rotate: -5deg;
+    border-radius: 4px 8px 8px 4px;
+    background:
+      linear-gradient(90deg, #2a1409 0 9%, transparent 9%),
+      linear-gradient(120deg, #7a4422, #3f200f);
+    box-shadow:
+      inset 0 0 0 1px #9a6a35,
+      3px 3px 0 #d8c596,
+      5px 6px 10px rgba($night, 0.7);
+  }
+
+  svg {
+    z-index: 1;
+    grid-area: 1 / 1;
+    rotate: -5deg;
+    color: $gold;
+  }
+}
+
+.diceHandBellArt {
+  position: relative;
+  transform-origin: 72% 6%;
+
+  img {
+    position: absolute;
+    bottom: -4%;
+    width: auto;
+    height: 112%;
+    filter: drop-shadow(0 6px 5px rgba($night, 0.7));
+    transition: filter 0.3s;
+  }
+}
+
+.diceHandBell--no .diceHandBellArt img {
+  filter: brightness(0.6) saturate(0.8);
+}
+
+.diceHandBellArt--ring {
+  animation: diceRing 0.9s;
+}
+
+#{$hand} .diceHandPlate {
+  @include plate-label(0.875rem);
+}
+
+#{$hand} .diceHandBook .diceHandPlate {
+  font-size: 0.78125rem;
+  font-weight: $font-weight-semibold;
+}
+
+#{$hand} .diceHandPlate--go {
+  border-color: $gold;
+}
+
+#{$hand} .diceHandPlate--no {
+  @include plate-off;
+  box-shadow: none;
+}
+
+// --- dice and cup: the stage places them ---
+
+#{$hand} .diceDie {
+  outline-offset: 6px;
+
+  &:not(.diceDie--live) {
+    pointer-events: none;
+  }
+
+  .diceDieRing {
+    inset: -17px;
+    border-width: 4px;
+  }
+
+  .diceDieWhy {
+    scale: var(--dice-why, 1);
+    top: 86px;
+    padding: 2px 9px;
+    font-size: 1.0625rem;
+  }
+}
+
+#{$hand} .diceCup {
+  z-index: 120;
+  -webkit-user-select: none;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -10px -18px;
+  }
+}
+
+// --- over the table ---
+
+#{$hand} .diceGloom {
+  inset: 0;
+  z-index: 130;
+  background: radial-gradient(
+    ellipse 95% 44% at 50% 56%,
+    rgba($night, 0.05) 40%,
+    rgba($night, 0.72)
+  );
+}
+
+#{$hand} .diceGloom--over {
+  z-index: 200;
+  background: rgba($night, 0.72);
+}
+
+#{$hand} .diceRibbon {
+  top: 45%;
+  left: 0;
+  width: 100%;
+  margin: 0;
+
+  b {
+    padding: 13px 30px;
+    font-size: 1.375rem;
+    white-space: nowrap;
+  }
+}
+
+// --- the bill ---
+
+#{$hand} .diceBill {
+  top: 50%;
+  left: 50%;
+  width: min(100% - #{$spacing-8}, 350px);
+  height: auto;
+  max-height: calc(100% - #{$sat} - #{$sab} - #{$spacing-4});
+  padding: clamp(16px, 3.4cqh, 30px) 28px $spacing-6;
+  overflow-y: auto;
+  transform: translate(-50%, -200%) rotate(9deg);
+}
+
+#{$hand} .diceBill--on {
+  transform: translate(-50%, -50%) rotate(-1.2deg);
+}
+
+#{$hand} .diceBillTitle {
+  font-size: 2.375rem;
+}
+
+#{$hand} .diceBillSub {
+  margin: $spacing-1 0 $spacing-3;
+  font-size: 1rem;
+}
+
+#{$hand} .diceBillRow {
+  gap: $spacing-3;
+  padding: 6px 0;
+  font-size: 0.9375rem;
+
+  dd {
+    font-size: 1.0625rem;
+  }
+}
+
+#{$hand} .diceBillSeal {
+  width: clamp(112px, 19cqh, 138px);
+  height: auto;
+  aspect-ratio: 1;
+  margin-top: $spacing-3;
+  font-size: 1rem;
+}
+
+#{$hand} .diceBillAlt {
+  min-height: 44px;
+}
+
+#{$hand} .dicePurse {
+  top: calc(50% + 110px);
+  // Over the paper, beside the seal.
+  z-index: 401;
+  right: max(8px, calc(50% - 178px));
+  left: auto;
+  width: 86px;
+}
+
+// --- questions, as sheets from the bottom ---
+
+@mixin ask-sheet {
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  width: auto;
+  max-width: none;
+  transform: none;
+  border-radius: 0;
+  background: rgba($night, 0.66);
+  box-shadow: none;
+}
+
+@mixin ask-paper {
+  width: 100%;
+  max-width: 620px;
+  max-height: calc(100% - #{$sat} - #{$spacing-10});
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: $spacing-5 calc(#{$spacing-4} + #{$sar}) calc(14px + #{$sab})
+    calc(#{$spacing-4} + #{$sal});
+  border-radius: 12px 12px 0 0;
+  box-shadow:
+    0 -4px 0 $plank-lo,
+    0 -16px 40px rgba($night, 0.7);
+  animation: diceSheetUp 0.35s $out;
+}
+
+// Stay in reach when the note has to scroll.
+@mixin ask-buttons {
+  position: sticky;
+  bottom: calc(-14px - #{$sab});
+  flex-direction: column;
+  margin-bottom: calc(-14px - #{$sab});
+  padding: $spacing-2 0 calc(14px + #{$sab});
+  background: $paper-2;
+
+  button {
+    min-height: 48px;
+  }
+
+  @media (orientation: landscape) {
+    flex-direction: row;
+
+    button {
+      flex: 1;
+    }
+  }
+}
+
+#{$hand} .diceAsk {
+  @include ask-sheet;
+}
+
+#{$hand} .diceAskPaper {
+  @include ask-paper;
+}
+
+#{$hand} .diceAskButtons {
+  @include ask-buttons;
+}
+
+// Portaled to body, so it is reached from there.
+body:has(.diceRoom--hand) {
+  .dicePhysicsAsk {
+    @include ask-sheet;
+    z-index: 510;
+  }
+
+  .dicePhysicsAskPaper {
+    @include ask-paper;
+  }
+
+  .dicePhysicsAskButtons {
+    @include ask-buttons;
+  }
+}
+
+@keyframes diceSheetUp {
+  from {
+    translate: 0 60%;
+  }
+}
+
+// --- short upright phones ---
+
+@media (orientation: portrait) {
+  @container diceHand (max-height: 690px) {
+    .diceLane {
+      height: 32px;
+    }
+
+    .diceLanes {
+      grid-template-columns: 30px minmax(64px, auto) minmax(0, 1fr) auto;
+      padding: 6px 14px;
+    }
+
+    .diceLaneFace {
+      width: 30px;
+    }
+
+    .diceLaneScore {
+      font-size: 1rem;
+    }
+
+    .diceLaneGoal img {
+      height: 26px;
+    }
+
+    .diceHandTally output {
+      font-size: 1.5625rem;
+    }
+  }
+}
+
+// --- lying down: rival and board, felt, hand ---
+
+@media (orientation: landscape) {
+  .diceHandMesa {
+    grid-template:
+      'rival felt hand' minmax(0, 1fr)
+      'lanes felt hand' auto
+      'slate rail hand' clamp(60px, 20cqh, 72px)
+      // The side columns give way on a narrow phone, so the felt keeps room.
+      / clamp(180px, 29cqw, 250px) minmax(0, 1fr) clamp(172px, 25cqw, 212px);
+    column-gap: 10px;
+    padding-top: calc(#{$sat} + #{$spacing-2});
+  }
+
+  .diceHandRoom {
+    margin: -8px 0 0 calc(-10px - #{$sal});
+  }
+
+  #{$hand} .diceHandRoom {
+    .diceRivalWindow {
+      left: 66%;
+    }
+
+    .diceRivalName {
+      left: 66%;
+    }
+  }
+
+  .diceHandCupOpp {
+    height: 64px;
+    margin-right: 2%;
+  }
+
+  .diceHandSlate {
+    gap: 6px;
+    padding: 0 2px 0 $spacing-2;
+  }
+
+  .diceHandTally {
+    min-width: 74px;
+
+    h2 {
+      font-size: 0.6875rem;
+    }
+
+    output {
+      font-size: 1.375rem;
+    }
+  }
+
+  .diceHandSlip {
+    padding: 3px 5px;
+    font-size: 0.75rem;
+    line-height: 1.12;
+  }
+
+  .diceLanes {
+    grid-template-columns: 28px minmax(62px, auto) minmax(0, 1fr) auto;
+    column-gap: 6px;
+    padding: 6px 10px;
+  }
+
+  .diceLane {
+    height: 32px;
+  }
+
+  .diceLaneFace {
+    width: 28px;
+  }
+
+  .diceLaneName {
+    font-size: 0.6875rem;
+  }
+
+  .diceLaneScore {
+    font-size: 0.9375rem;
+  }
+
+  .diceLaneGoal img {
+    height: 24px;
+  }
+
+  .diceHandHand {
+    grid-template:
+      'book book' 44px
+      'cup bell' minmax(0, 1fr)
+      / 1fr 1fr;
+    padding-top: 52px;
+  }
+
+  .diceHandPlace {
+    &:nth-child(1) {
+      grid-area: book;
+    }
+
+    &:nth-child(2) {
+      grid-area: cup;
+    }
+
+    &:nth-child(3) {
+      grid-area: bell;
+    }
+  }
+
+  .diceHandCover {
+    display: none;
+  }
+
+  #{$hand} .diceHandPlate {
+    font-size: 0.78125rem;
+  }
+
+  #{$hand} .diceHandBook .diceHandPlate {
+    min-height: 44px;
+  }
+
+  .diceHandBell,
+  .diceHandCupSpot {
+    flex: none;
+  }
+
+  .diceHandBellArt {
+    flex: none;
+    height: 96px;
+  }
+
+  .diceHandCupSpot {
+    height: 104px;
+  }
+
+  #{$hand} .diceGloom {
+    background: radial-gradient(
+      ellipse 50% 90% at 50% 50%,
+      rgba($night, 0.05) 40%,
+      rgba($night, 0.72)
+    );
+  }
+
+  #{$hand} .diceGloom--over {
+    background: rgba($night, 0.72);
+  }
+
+  #{$hand} .diceBill {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-content: center;
+    column-gap: 26px;
+    width: min(100% - #{$spacing-8}, 640px);
+    padding: $spacing-3 28px $spacing-5;
+
+    > :not(.diceBillSheet) {
+      grid-column: 1;
+    }
+
+    .diceBillList {
+      grid-column: 2;
+      grid-row: 1 / 5;
+      align-self: center;
+    }
+  }
+
+  #{$hand} .diceBillSeal {
+    justify-self: center;
+    width: 100px;
+    margin-top: 0;
+  }
+
+  #{$hand} .dicePurse {
+    top: calc(50% + 40px);
+    right: auto;
+    left: calc(50% - 100px);
+    width: 66px;
+  }
+}
+
+// Narrow lying down: the side column is under 200px.
+@media (orientation: landscape) {
+  @container diceHand (max-width: 700px) {
+    .diceLanes {
+      grid-template-columns: 24px minmax(46px, auto) minmax(0, 1fr) auto;
+      column-gap: $spacing-1;
+      padding: 6px $spacing-2;
+    }
+
+    .diceLaneFace {
+      width: 24px;
+    }
+
+    .diceLaneHoles {
+      margin: 0 3px;
+    }
+
+    .diceLaneGoal img {
+      display: none;
+    }
+
+    .diceHandTally {
+      min-width: 56px;
+    }
+
+    .diceHandSlip {
+      font-size: 0.6875rem;
+    }
+  }
+}
+
+// --- the goal screen on a phone ---
+
+#{$hand} {
+  .diceGoalsScene {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+    column-gap: $spacing-1;
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+    padding: calc(#{$sat} + #{$spacing-2}) calc(#{$spacing-2} + #{$sar})
+      calc(#{$spacing-3} + #{$sab}) calc(#{$spacing-2} + #{$sal});
+  }
+
+  .diceGoalsRival {
+    position: relative;
+    grid-row: 3;
+    grid-column: 1 / -1;
+    height: auto;
+    // Their lower half goes behind the near table.
+    margin-bottom: -110px;
+  }
+
+  .diceGoalsFigure {
+    top: 0;
+    height: 200%;
+  }
+
+  .diceGoalsTable {
+    height: calc(clamp(172px, 31dvh, 250px) + 92px + #{$sab});
+    object-fit: cover;
+  }
+
+  .diceSign {
+    position: relative;
+    grid-row: 2;
+    grid-column: 1 / -1;
+    top: 0;
+    margin-top: $spacing-2;
+  }
+
+  .diceSignTitle {
+    font-size: 1.5rem;
+  }
+
+  .diceSignText {
+    font-size: 0.875rem;
+    text-wrap: balance;
+  }
+
+  .diceCorner {
+    position: relative;
+    top: auto;
+    right: auto;
+    bottom: auto;
+    left: auto;
+    justify-content: center;
+    min-height: 44px;
+  }
+
+  .diceCorner--leave {
+    grid-row: 1;
+    grid-column: 1 / 5;
+    justify-self: start;
+    margin-left: 52px;
+  }
+
+  .diceCorner--swap {
+    grid-row: 1;
+    grid-column: 4 / 7;
+    justify-self: end;
+  }
+
+  .diceDrink {
+    position: relative;
+    grid-row: 4;
+    bottom: auto;
+    left: auto;
+    align-self: end;
+    width: 100%;
+    height: clamp(172px, 31dvh, 250px);
+    gap: $spacing-1;
+    transform: none;
+  }
+
+  .diceDrink--0 {
+    grid-column: 1 / 3;
+  }
+
+  .diceDrink--1 {
+    grid-column: 3 / 5;
+  }
+
+  .diceDrink--2 {
+    grid-column: 5 / 7;
+  }
+
+  .diceDrink .diceDrinkArt {
+    flex: 0 1 auto;
+    max-width: 82%;
+    max-height: 62%;
+  }
+
+  .diceDrink--0 .diceDrinkArt {
+    width: 52%;
+  }
+
+  .diceDrink--1 .diceDrinkArt,
+  .diceDrink--2 .diceDrinkArt {
+    width: 82%;
+  }
+
+  .diceDrinkText {
+    width: 100%;
+    padding: $spacing-2 $spacing-1;
+  }
+
+  .diceDrinkPoints {
+    font-size: 1.25rem;
+  }
+
+  .diceDrinkName {
+    font-size: 0.8125rem;
+  }
+
+  .diceDrinkTurns {
+    font-size: 0.75rem;
+    text-wrap: balance;
+  }
+
+  .diceDrinkTag {
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+
+  .diceCorner--rules {
+    grid-row: 5;
+    grid-column: 1 / 3;
+    justify-self: start;
+    margin-top: $spacing-3;
+  }
+
+  .diceGoalsScene .dicePhysics {
+    position: relative;
+    grid-row: 5;
+    grid-column: 3 / 7;
+    justify-self: end;
+    top: auto;
+    right: auto;
+    bottom: auto;
+    min-height: 44px;
+    margin-top: $spacing-3;
+  }
+
+  @media (orientation: landscape) {
+    .diceGoalsScene {
+      grid-template-columns: 250px repeat(6, minmax(0, 1fr));
+      grid-template-rows: auto minmax(0, 1fr) auto auto;
+    }
+
+    .diceGoalsRival {
+      grid-row: 2 / -1;
+      grid-column: 1;
+      align-self: stretch;
+      margin-bottom: calc(-1 * (#{$spacing-3} + #{$sab}));
+    }
+
+    .diceGoalsFigure {
+      height: 100%;
+    }
+
+    .diceGoalsArt {
+      object-fit: cover;
+    }
+
+    .diceGoalsTable {
+      left: calc(250px + #{$sal});
+      width: calc(100% - 250px - #{$sal});
+      height: calc(176px + 68px + #{$sab});
+      border-radius: 8px 0 0;
+    }
+
+    // Out of the grid, so `top` is measured from the screen.
+    .diceSign {
+      position: absolute;
+      grid-area: auto;
+      top: calc(#{$sat} + 10px);
+      margin: 0;
+      padding: 0 220px 0 250px;
+    }
+
+    .diceSignTitle {
+      font-size: 1.25rem;
+    }
+
+    .diceSignText {
+      font-size: 0.8125rem;
+    }
+
+    .diceCorner--leave {
+      grid-row: 1;
+      grid-column: 1;
+    }
+
+    .diceCorner--swap {
+      grid-row: 1;
+      grid-column: 5 / -1;
+    }
+
+    .diceDrink {
+      grid-row: 3;
+      height: 176px;
+    }
+
+    .diceDrink--0 {
+      grid-column: 2 / 4;
+    }
+
+    .diceDrink--1 {
+      grid-column: 4 / 6;
+    }
+
+    .diceDrink--2 {
+      grid-column: 6 / 8;
+    }
+
+    .diceDrink .diceDrinkArt {
+      max-height: 52%;
+    }
+
+    .diceCorner--rules {
+      grid-row: 4;
+      grid-column: 2 / 4;
+      margin-top: $spacing-2;
+    }
+
+    .diceGoalsScene .dicePhysics {
+      grid-row: 4;
+      grid-column: 4 / -1;
+      margin-top: $spacing-2;
+    }
+  }
+}
+
+// Narrow lying down: the sign goes under the corner buttons, not between them.
+@media (orientation: landscape) and (max-width: 700px) {
+  #{$hand} {
+    .diceGoalsScene {
+      grid-template-columns: 180px repeat(6, minmax(0, 1fr));
+    }
+
+    .diceSign {
+      top: calc(#{$sat} + #{$spacing-16});
+      padding: 0 $spacing-2 0 calc(180px + #{$sal});
+    }
+
+    .diceSignText {
+      font-size: 0.75rem;
+    }
+
+    .diceCorner--leave {
+      grid-column: 1 / 4;
+    }
+
+    .diceGoalsTable {
+      left: calc(180px + #{$sal});
+      width: calc(100% - 180px - #{$sal});
+      height: calc(150px + 68px + #{$sab});
+    }
+
+    .diceDrink {
+      height: 150px;
+    }
+  }
+}

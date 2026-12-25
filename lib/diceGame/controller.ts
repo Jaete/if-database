@@ -17,12 +17,24 @@ import {
   toggleDie,
 } from './engine';
 import type { IMatch, TSide } from './engine';
+import { capitalize, HOODED, theFoe } from './opponents';
+import type { IOpponent } from './opponents';
 import { botBanks, botPick } from './rules';
+import type { TDiceStyle } from './rules';
 import { formatPoints, groupList } from './text';
 
 export interface IClock {
+  now: () => number;
   setTimeout: (fn: () => void, ms: number) => unknown;
   clearTimeout: (handle: unknown) => void;
+}
+
+interface ITimer {
+  fn: () => void;
+  /** Milliseconds still to wait; updated when the match pauses. */
+  left: number;
+  due: number;
+  handle: unknown;
 }
 
 export type TDiceSound =
@@ -61,6 +73,8 @@ export interface IDirector {
 export interface ISnapshot {
   screen: 'goal' | 'play';
   match: IMatch;
+  /** Who sits across the table. */
+  foe: IOpponent;
   busy: boolean;
   /** Overrides the hint on the slip. */
   note: string | null;
@@ -83,6 +97,10 @@ export interface IControllerOptions {
   rollDie: () => number;
   /** Multiplies every pause (reduced motion). */
   pace?: () => number;
+  /** How the opponent takes risks; the house way when absent. */
+  style?: TDiceStyle;
+  /** 0 to 1; varies the decisions of a styled opponent. */
+  random?: () => number;
 }
 
 export type IController = ReturnType<typeof createController>;
@@ -95,17 +113,23 @@ export const createController = ({
   clock,
   rollDie,
   pace = () => 1,
+  style,
+  random = Math.random,
 }: IControllerOptions) => {
+  let foe: IOpponent = { ...HOODED, style };
   let run = 0;
   let rate = 1;
   let serial = 0;
   let fullShown = false;
-  const timers = new Set<unknown>();
+  const timers = new Set<ITimer>();
   const listeners = new Set<() => void>();
+  // While true, no timer runs: the opponent waits at its next pause point.
+  let paused = false;
 
   const idle = (screen: ISnapshot['screen'], match: IMatch): ISnapshot => ({
     screen,
     match,
+    foe,
     busy: false,
     note: null,
     hurried: false,
@@ -122,13 +146,22 @@ export const createController = ({
     listeners.forEach((listener) => listener());
   };
 
-  const later = (ms: number, fn: () => void) => {
-    const handle = clock.setTimeout(() => {
-      timers.delete(handle);
-      fn();
-    }, ms);
-    timers.add(handle);
+  const arm = (timer: ITimer) => {
+    timer.due = clock.now() + timer.left;
+    timer.handle = clock.setTimeout(() => {
+      timers.delete(timer);
+      timer.fn();
+    }, timer.left);
   };
+
+  const later = (ms: number, fn: () => void) => {
+    const timer: ITimer = { fn, left: ms, due: 0, handle: undefined };
+    timers.add(timer);
+    if (!paused) arm(timer);
+  };
+
+  /** Only a live match has something to hold: no match, no pause. */
+  const live = () => state.screen === 'play' && !state.bill;
 
   /** Waits for `promise`, abandoning the flow if the match changed. */
   const guard = async <T>(promise: Promise<T>) => {
@@ -212,8 +245,8 @@ export const createController = ({
           ? `Nada pontua. Você perde os ${points} pontos do turno.`
           : 'Nada pontua. A vez passa.'
         : lost
-          ? `Nada pontua. O Encapuzado perde ${points} pontos.`
-          : 'Nada pontua para o Encapuzado.';
+          ? `Nada pontua. ${capitalize(theFoe(foe))} perde ${points} pontos.`
+          : `Nada pontua para ${theFoe(foe)}.`;
     director.sound('bust');
     set({ note });
     await sleep(2500);
@@ -229,7 +262,7 @@ export const createController = ({
       hurried: false,
       note:
         side === 'you'
-          ? 'O copo vai para o Encapuzado.'
+          ? `O copo vai para ${theFoe(foe)}.`
           : 'O copo volta para você.',
     });
     const out = state.match.dice.filter((d) => d.where !== 'cup');
@@ -258,7 +291,7 @@ export const createController = ({
     set({
       match,
       gain: { id, side, points },
-      note: `${side === 'you' ? 'Você guardou' : 'O Encapuzado guardou'} ${formatPoints(points)} pontos.`,
+      note: `${side === 'you' ? 'Você' : capitalize(theFoe(foe))} guardou ${formatPoints(points)} pontos.`,
     });
     later(1500, () => state.gain?.id === id && set({ gain: null }));
     await sleep(1150);
@@ -284,39 +317,58 @@ export const createController = ({
     for (;;) {
       set({
         note: state.match.selected.length
-          ? 'O Encapuzado arrisca o resto…'
-          : 'O Encapuzado chacoalha o copo…',
+          ? `${capitalize(theFoe(foe))} arrisca o resto…`
+          : `${capitalize(theFoe(foe))} chacoalha o copo…`,
       });
       if (!(await roll())) return;
       await sleep(450);
       const felt = feltDice(state.match);
+      const table = state.match;
       const pick = botPick(
         felt.map((d) => d.value),
-        state.match.turn
+        table.turn,
+        {
+          style: foe.style,
+          mine: table.score.opp,
+          theirs: table.score.you,
+          goal: table.goal,
+        }
       )!;
       for (const index of pick.indexes) {
         select(felt[index].id);
         await sleep(230);
       }
       set({
-        note: `O Encapuzado separa ${groupList(pick.groups)}: ${formatPoints(pick.points)} pontos.`,
+        note: `${capitalize(theFoe(foe))} separa ${groupList(pick.groups)}: ${formatPoints(pick.points)} pontos.`,
       });
       const left = felt.length - pick.indexes.length;
       if (!left) ribbon();
       await sleep(left ? 1250 : 1900);
       const { turn, score, goal } = state.match;
-      if (botBanks(turn + pick.points, left, score.opp, score.you, goal)) {
-        return bank();
-      }
+      const banks = botBanks(
+        turn + pick.points,
+        left,
+        score.opp,
+        score.you,
+        goal,
+        foe.style,
+        random
+      );
+      if (banks) return bank();
     }
+  };
+
+  const cancelTimers = () => {
+    timers.forEach((timer) => clock.clearTimeout(timer.handle));
+    timers.clear();
+    paused = false;
   };
 
   const reset = (screen: ISnapshot['screen'], match: IMatch) => {
     run++;
     rate = 1;
     fullShown = false;
-    timers.forEach((handle) => clock.clearTimeout(handle));
-    timers.clear();
+    cancelTimers();
     director.cancel();
     director.setRate(rate);
     director.reset(match);
@@ -331,6 +383,12 @@ export const createController = ({
       return () => void listeners.delete(listener);
     },
     getSnapshot: () => state,
+    /** Changes the opponent; only between matches, on the goal screen. */
+    sit: (next: IOpponent) => {
+      if (state.screen !== 'goal') return;
+      foe = next;
+      set({ foe });
+    },
     start: (goal: number, first: TSide = 'you') => {
       reset('play', createMatch(goal, first));
       if (first === 'opp') void act(foeTurn);
@@ -371,10 +429,28 @@ export const createController = ({
       director.setRate(rate);
       set({ hurried: true });
     },
+    /**
+     * Holds every pending timer, e.g. while the rules are open. A throw
+     * already in flight still lands; the flow stops at its next timer.
+     * Idempotent, and nothing happens outside a live match.
+     */
+    pause: () => {
+      if (paused || !live()) return;
+      paused = true;
+      timers.forEach((timer) => {
+        clock.clearTimeout(timer.handle);
+        timer.left = Math.max(0, timer.due - clock.now());
+      });
+    },
+    /** Lets the held timers run for the time they had left. Idempotent. */
+    resume: () => {
+      if (!paused) return;
+      paused = false;
+      timers.forEach(arm);
+    },
     dispose: () => {
       run++;
-      timers.forEach((handle) => clock.clearTimeout(handle));
-      timers.clear();
+      cancelTimers();
       director.cancel();
     },
   };

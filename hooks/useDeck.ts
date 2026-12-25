@@ -12,8 +12,11 @@ import {
 import { validateDeck } from '@/lib/cardGame/deck/validate';
 import { CARDS } from '@/lib/cardGame/cards/placeholder';
 import type { IDeckEntry } from '@/lib/cardGame/types';
+import { tavernAccountHeaders } from '@/lib/tavernAccount';
+import { useTavern } from './useTavern';
 
-export type TDeckStatus = 'loading' | 'ready' | 'error';
+/** `guest`: the embed has no forum account, so there is no deck to open. */
+export type TDeckStatus = 'loading' | 'ready' | 'error' | 'guest';
 
 /** `error` is pt-BR, ready to show. */
 export type TDeckResult =
@@ -23,6 +26,8 @@ export type TDeckResult =
 const URL = '/api/taverna/deck';
 const LOAD_ERROR = 'Não foi possível abrir o seu baralho.';
 const SAVE_ERROR = 'Não foi possível guardar o baralho.';
+const GUEST_NOTE =
+  'Você está como convidado: entre no fórum (e libere os cookies de terceiros) para montar e guardar o seu baralho.';
 
 interface IServerState {
   status: TDeckStatus;
@@ -42,7 +47,12 @@ const LOADING: IServerState = {
 };
 
 export const useDeck = () => {
-  const [server, setServer] = useState<IServerState>(LOADING);
+  const { embed, forumUserId } = useTavern();
+  // Never asked as a guest: the request could reach another session.
+  const guest = embed && !forumUserId;
+  const [server, setServer] = useState<IServerState>(
+    guest ? { ...LOADING, status: 'guest' } : LOADING
+  );
   const [editor, dispatch] = useReducer(editorReducer, EMPTY_EDITOR);
   const [saving, setSaving] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -50,13 +60,20 @@ export const useDeck = () => {
   const { saved, deck, past } = editor;
 
   useEffect(() => {
+    if (guest) return;
     const abort = new AbortController();
     const load = async () => {
       try {
         const response = await fetch(URL, {
           cache: 'no-store',
+          headers: tavernAccountHeaders(forumUserId),
           signal: abort.signal,
         });
+        // The forum account is known but its cookie did not stick.
+        if (embed && response.status === 401) {
+          setServer({ ...LOADING, status: 'guest' });
+          return;
+        }
         if (!response.ok) throw new Error(String(response.status));
         const data = await response.json();
         dispatch({ type: 'load', deck: data.deck });
@@ -75,7 +92,7 @@ export const useDeck = () => {
     };
     void load();
     return () => abort.abort();
-  }, [attempt]);
+  }, [attempt, embed, forumUserId, guest]);
 
   const reload = useCallback(() => {
     setServer(LOADING);
@@ -113,7 +130,10 @@ export const useDeck = () => {
     try {
       const response = await fetch(URL, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...tavernAccountHeaders(forumUserId),
+        },
         body: JSON.stringify({ deck, owner }),
       });
       const data = await response.json().catch(() => null);
@@ -136,11 +156,12 @@ export const useDeck = () => {
     } finally {
       setSaving(false);
     }
-  }, [status, deck, owner]);
+  }, [status, deck, owner, forumUserId]);
 
   return {
     status,
-    loadError: status === 'error' ? LOAD_ERROR : null,
+    loadError:
+      status === 'error' ? LOAD_ERROR : status === 'guest' ? GUEST_NOTE : null,
     reload,
     collection,
     /** Working copy. */

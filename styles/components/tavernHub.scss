@@ -1,48 +1,225 @@
 @use '../../styles/globals' as *;
 
+// The tavern is a painting: it looks the same by day and by night, so the whole
+// scene is scoped to the dark tokens.
+
+$hub-glow: rgba($brass-100, 0.4);
+$hub-fade: 0.45s ease;
+
+@mixin hub-dimmed {
+  filter: brightness(0.22) grayscale(0.9);
+}
+
 .tavernHub {
-  @include flex-col-start;
-  align-items: center;
-  gap: $spacing-3;
-  padding: $spacing-20 $spacing-4 $spacing-10;
+  @include theme-scope(dark);
+  display: grid;
+  place-items: center;
+  height: 100dvh;
+  // `clip`, not `hidden`: focusing a table must never scroll the scene.
+  overflow: clip;
+  background: $art-shade;
+}
+
+.tavernHubScene {
+  position: relative;
+  width: min(100%, 177.78dvh);
+  aspect-ratio: 16 / 9;
+  container-type: inline-size;
+  overflow: clip;
+
+  @media (orientation: portrait) {
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+  }
+}
+
+.tavernHubBackdrop {
+  object-fit: cover;
+  transition: filter $hub-fade;
 }
 
 .tavernHubTitle {
+  position: absolute;
+  top: 3%;
+  width: 100%;
   margin: 0;
   @include cinzel-3xl($color-accent, $font-weight-bold, 1.2, 0, center);
-  @include gold-decorative-line;
+  font-size: clamp(1.375rem, 3.4cqw, 3rem);
+  text-shadow:
+    0 2px 12px rgb(#{$shadow-ink}),
+    0 0 4px rgb(#{$shadow-ink});
+  pointer-events: none;
+  transition: filter $hub-fade;
 }
 
-.tavernHubLead {
-  margin: $spacing-3 0 $spacing-4;
-  @include main-md($color-text-muted, $font-weight-regular, 1.5, 0, center);
-}
-
-.tavernHubList {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-  gap: $spacing-4;
-  width: 100%;
-  max-width: 42rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.tavernHubGame {
-  @include premium-card($spacing-5);
-  @include focus-ring;
-  display: flex;
-  flex-direction: column;
-  gap: $spacing-2;
-  height: 100%;
+.tavernHubTable {
+  position: absolute;
+  bottom: 4%;
+  width: 44%;
+  aspect-ratio: 3 / 2;
+  color: inherit;
   text-decoration: none;
+  outline: none;
+  pointer-events: none;
+
+  &--left {
+    left: 3.5%;
+  }
+
+  &--right {
+    right: 3.5%;
+  }
+
+  @media (orientation: portrait) {
+    width: 96%;
+
+    &.tavernHubTable--left {
+      left: 2%;
+      bottom: 48%;
+    }
+
+    &.tavernHubTable--right {
+      left: 2%;
+      right: auto;
+      bottom: 6%;
+    }
+  }
+}
+
+.tavernHubArt {
+  object-fit: contain;
+  object-position: bottom;
+  transition: filter $hub-fade;
+}
+
+.tavernHubShadow {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  bottom: -3%;
+  height: 22%;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    rgba(#{$shadow-ink}, 0.75),
+    transparent
+  );
+  transition: filter $hub-fade;
+}
+
+// Clickable silhouette, so the empty corners of the cut-out do not react.
+.tavernHubTarget {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  cursor: pointer;
+  clip-path: polygon(
+    0 100%,
+    0 20%,
+    18% 2%,
+    34% 6%,
+    40% 2%,
+    66% 6%,
+    80% 2%,
+    96% 18%,
+    100% 100%
+  );
+}
+
+.tavernHubPlaque {
+  display: block;
+  padding: 0.7cqw 1.8cqw;
+  text-align: center;
+  background: rgba($art-shade, 0.9);
+  border: 1px solid $color-accent-line;
+  border-radius: $radius-lg;
+  box-shadow: 0 6px 24px rgba(#{$shadow-ink}, 0.6);
+}
+
+.tavernHubTable .tavernHubPlaque {
+  position: absolute;
+  left: 50%;
+  bottom: 2%;
+  width: max-content;
+  max-width: 90%;
+  opacity: 0;
+  transform: translate(-50%, $spacing-2);
+  transition:
+    opacity 0.35s ease,
+    transform 0.35s ease;
+
+  // No pointer to reveal it with: the sign stays up.
+  @media (hover: none), (orientation: portrait) {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
 }
 
 .tavernHubName {
-  @include cinzel-xl($color-accent, $font-weight-semibold, 1.2);
+  display: block;
+  @include cinzel-xl($color-accent, $font-weight-bold, 1.3, 0, center);
+  font-size: clamp(0.9375rem, 1.9cqw, 1.75rem);
 }
 
 .tavernHubDescription {
-  @include main-sm($color-text-muted, $font-weight-regular);
+  display: block;
+  @include main-sm($color-text, $font-weight-regular, 1.4, 0, center);
+  font-size: clamp(0.6875rem, 1cqw, 0.9375rem);
+}
+
+.tavernHubExtras {
+  position: absolute;
+  top: 14%;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: $spacing-3;
+  margin: 0;
+  padding: 0 $spacing-4;
+  list-style: none;
+
+  a {
+    display: block;
+    text-decoration: none;
+    border-radius: $radius-lg;
+    @include focus-ring;
+  }
+}
+
+// Pointing at a table puts the rest of the room out.
+.tavernHubScene:has(.tavernHubTable:hover, .tavernHubTable:focus-visible) {
+  :is(.tavernHubBackdrop, .tavernHubTitle),
+  .tavernHubTable:not(:hover, :focus-visible)
+    :is(.tavernHubArt, .tavernHubShadow) {
+    @include hub-dimmed;
+  }
+}
+
+.tavernHubTable:is(:hover, :focus-visible) {
+  .tavernHubArt {
+    filter: drop-shadow(0 0 18px $hub-glow);
+  }
+
+  .tavernHubPlaque {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.tavernHubTable:focus-visible .tavernHubPlaque {
+  outline: 2px solid $color-focus;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tavernHubBackdrop,
+  .tavernHubTitle,
+  .tavernHubArt,
+  .tavernHubShadow,
+  .tavernHubTable .tavernHubPlaque {
+    transition: none;
+  }
 }

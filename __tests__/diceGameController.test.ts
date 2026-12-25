@@ -24,6 +24,7 @@ const fakeClock = () => {
   let now = 0;
   const timers = new Map<number, { at: number; fn: () => void }>();
   return {
+    now: () => now,
     setTimeout: (fn: () => void, ms: number) => {
       timers.set(++next, { at: now + ms, fn });
       return next;
@@ -40,6 +41,13 @@ const fakeClock = () => {
       first[1].fn();
     },
   };
+};
+
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+const cycle = (faces: number[]) => {
+  let at = 0;
+  return () => faces[at++ % faces.length];
 };
 
 const seeded = (seed: number) => () => {
@@ -137,6 +145,63 @@ const main = async () => {
   );
   assert.equal(table.getSnapshot().match.phase, 'bust');
   table.dispose();
+
+  // Pause mid throw: the cup is still in the air when the rules open.
+  let land = () => {};
+  const airborne = new Promise<void>((done) => (land = done));
+  let holdFirst = true;
+  const hold = fakeClock();
+  const held = createController({
+    director: {
+      ...director,
+      gather: () => {
+        if (!holdFirst) return done();
+        holdFirst = false;
+        return airborne;
+      },
+    },
+    clock: hold,
+    // Faces that score nothing together, so the throw busts.
+    rollDie: cycle([2, 3, 4, 6, 2, 3]),
+  });
+  held.start(4000, 'opp');
+  await hold.step();
+  await flush();
+  assert.equal(held.getSnapshot().busy, true);
+  held.pause();
+  held.pause();
+  assert.equal(hold.pending(), 0, 'pause holds the timers');
+
+  land();
+  await flush();
+  assert.equal(held.getSnapshot().match.active, 'opp');
+  assert.match(held.getSnapshot().note ?? '', /Nada pontua/);
+  assert.equal(hold.pending(), 0, 'the throw landed, the next beat waits');
+
+  held.resume();
+  held.resume();
+  assert.equal(hold.pending(), 1, 'resume re-arms the held beat once');
+  await hold.step();
+  await flush();
+  assert.equal(held.getSnapshot().match.active, 'you', 'the turn went on');
+  assert.equal(hold.pending(), 0);
+  held.dispose();
+
+  // Outside a live match the pause does nothing; a reset clears a pause.
+  const idle = fakeClock();
+  const goal = createController({ director, clock: idle, rollDie: () => 1 });
+  goal.pause();
+  goal.resume();
+  assert.equal(idle.pending(), 0);
+  goal.start(4000, 'opp');
+  assert.equal(idle.pending(), 1);
+  goal.pause();
+  assert.equal(idle.pending(), 0);
+  goal.toGoal();
+  goal.start(4000, 'opp');
+  assert.equal(idle.pending(), 1, 'a new match is never held');
+  goal.dispose();
+  assert.equal(idle.pending(), 0);
 
   console.log('diceGameController ok');
 };

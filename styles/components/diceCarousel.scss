@@ -1,0 +1,273 @@
+@use '../../styles/globals' as *;
+@use './dicePalette' as *;
+
+// Choosing a rival on a phone: one chair at a time, over the painted room.
+
+$room-art: url('/taverna/hub/salao.webp');
+$sat: env(safe-area-inset-top, 0px);
+$sab: env(safe-area-inset-bottom, 0px);
+$sal: env(safe-area-inset-left, 0px);
+$sar: env(safe-area-inset-right, 0px);
+
+.diceCarousel {
+  @include theme-scope(dark);
+  position: absolute;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  padding: calc(#{$sat} + #{$spacing-2}) 0 calc(#{$spacing-3} + #{$sab});
+  overflow: clip;
+  container-type: inline-size;
+  background: $night;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -8px;
+    background:
+      linear-gradient(
+        rgba($night, 0.45),
+        transparent 30%,
+        transparent 70%,
+        rgba($night, 0.7)
+      ),
+      $room-art 47% 50% / cover;
+    filter: brightness(0.8);
+  }
+
+  > * {
+    position: relative;
+  }
+}
+
+.diceCarouselTop {
+  display: flex;
+  // Clear of the app's menu button.
+  padding-left: calc(#{$sal} + 62px);
+}
+
+.diceRoom .diceCarouselBack {
+  display: flex;
+  align-items: center;
+  gap: $spacing-2;
+  min-height: 44px;
+  padding: 0 $spacing-3;
+  @include plate;
+  @include display($gold, 0.8125rem, $font-weight-semibold, 1);
+}
+
+.diceCarouselTitle {
+  margin: clamp(8px, 2dvh, 20px) $spacing-4 0;
+  @include display(#f0cf9c, 1.5rem, $font-weight-bold, 1.15);
+  text-align: center;
+  text-shadow:
+    0 2px 12px $night,
+    0 0 4px $night;
+}
+
+.diceCarouselTrack {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  padding: 6px 20cqw;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  touch-action: pan-x;
+  @include focus-ring;
+  outline-offset: -3px;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.diceCarouselChair {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  width: 60cqw;
+  min-height: 0;
+  cursor: pointer;
+  scroll-snap-align: center;
+}
+
+.diceCarouselArt {
+  flex: 1;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  max-width: 125%;
+  object-fit: contain;
+  object-position: bottom;
+  scale: 0.88;
+  transform-origin: 50% 100%;
+  filter: brightness(0.25) grayscale(0.8);
+  transition:
+    filter 0.45s,
+    scale 0.45s $out;
+}
+
+.diceCarouselSign {
+  z-index: 1;
+  width: 80cqw;
+  margin-top: -22px;
+  padding: 9px $spacing-3;
+  @include plate;
+  text-align: center;
+  opacity: 0;
+  transition: opacity 0.3s;
+
+  strong {
+    display: block;
+    @include display($gold, 1.125rem, $font-weight-bold, 1.2);
+  }
+
+  em {
+    display: block;
+    @include main-sm($gold, $font-weight-semibold, 1.4, 0, center);
+    font-style: normal;
+  }
+
+  span {
+    display: block;
+    @include main-sm($cream, $font-weight-regular, 1.3, 0, center);
+    text-wrap: balance;
+  }
+}
+
+.diceCarouselChair--on {
+  .diceCarouselArt {
+    scale: 1;
+    filter: drop-shadow(0 0 16px rgba($gold, 0.4));
+  }
+
+  .diceCarouselSign {
+    opacity: 1;
+  }
+}
+
+.diceCarouselArt--shape {
+  filter: brightness(0.12);
+}
+
+.diceCarouselChair--on .diceCarouselArt--shape {
+  filter: brightness(0.25) drop-shadow(0 0 16px rgba($gold, 0.4));
+}
+
+.diceCarouselFoot {
+  display: grid;
+  gap: 10px;
+  padding: 10px calc(#{$spacing-4} + #{$sar}) 0 calc(#{$spacing-4} + #{$sal});
+}
+
+.diceCarouselFaces {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+.diceRoom .diceCarouselFace {
+  flex: none;
+  width: 52px;
+
+  > span {
+    position: relative;
+    display: block;
+    aspect-ratio: 1;
+    overflow: hidden;
+    border: 2px solid #b98a43;
+    border-radius: 5px;
+    background: #14100c;
+    filter: brightness(0.5) saturate(0.6);
+    transition:
+      filter 0.3s,
+      box-shadow 0.3s;
+  }
+
+  &[aria-pressed='true'] > span {
+    border-color: $gold;
+    box-shadow: 0 0 14px 2px rgba(255, 190, 90, 0.6);
+    filter: none;
+  }
+}
+
+.diceCarouselFaceArt {
+  position: absolute;
+  top: -6%;
+  left: -128%;
+  width: 330%;
+  max-width: none;
+  height: auto;
+}
+
+.diceRoom .diceCarouselSit {
+  @include action-plate(1rem);
+  min-height: 52px;
+  text-align: center;
+  white-space: normal;
+}
+
+@media (orientation: landscape) {
+  .diceCarousel {
+    padding-top: calc(#{$sat} + #{$spacing-2});
+  }
+
+  .diceCarouselTitle {
+    position: absolute;
+    top: calc(#{$sat} + 10px);
+    right: 0;
+    left: 0;
+    margin: 0 230px;
+    font-size: 1.25rem;
+  }
+
+  .diceCarouselTrack {
+    padding: $spacing-1 27cqw;
+  }
+
+  .diceCarouselChair {
+    flex-direction: row;
+    justify-content: center;
+    width: 46cqw;
+  }
+
+  .diceCarouselArt {
+    flex: none;
+    height: 100%;
+    max-width: 52%;
+  }
+
+  .diceCarouselSign {
+    flex: none;
+    width: auto;
+    max-width: 60%;
+    margin: 0 0 0 (-$spacing-2);
+
+    strong {
+      font-size: 1rem;
+    }
+  }
+
+  .diceCarouselFoot {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding-top: 6px;
+  }
+
+  .diceRoom .diceCarouselFace {
+    width: 46px;
+  }
+}
+
+// Narrow lying down: the title takes what the back button leaves.
+@media (orientation: landscape) and (max-width: 700px) {
+  .diceCarouselTitle {
+    margin: 0 $spacing-2 0 calc(#{$sal} + 215px);
+    font-size: 1rem;
+  }
+}

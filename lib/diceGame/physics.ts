@@ -20,8 +20,15 @@ import { FACE_NORMALS, topFace } from './faces';
 
 export const STEP = 1 / 90;
 
-/** Inner faces of the rim of the felt. */
-export const FELT = {
+export interface IFelt {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+/** Inner faces of the rim of the felt on the wide table. */
+export const FELT: IFelt = {
   left: 400 / 74,
   right: 1200 / 74,
   top: 270 / 74,
@@ -119,6 +126,10 @@ interface IThrow {
   from: [number, number];
   /** 1: the dice fly to the left. -1: to the right. */
   dir: number;
+  /** Felt of another shape than `FELT`; dice then start inside it. */
+  felt?: IFelt;
+  /** Where the dice fly, any length; straight along `dir` when absent. */
+  toward?: [number, number];
   /** Strength of the hand, around 1. */
   power: number;
   /** Sideways speed given by the hand. */
@@ -128,12 +139,21 @@ interface IThrow {
 
 export const createThrow = (options: IThrow) => {
   const { count, from, dir, power, aim, random } = options;
+  const felt = options.felt ?? FELT;
+  const [tx, ty] = options.toward ?? [-dir, 0];
+  const length = Math.hypot(tx, ty) || 1;
+  const way = [tx / length, ty / length];
+  // Across the throw, always pointing down (or right) the table.
+  const flip = way[0] < 0 || (way[0] === 0 && way[1] > 0) ? -1 : 1;
+  const side = [-way[1] * flip, way[0] * flip];
+  const inside = (v: number, low: number, high: number) =>
+    options.felt ? Math.max(low + 0.6, Math.min(high - 0.6, v)) : v;
   const { world, die, table, wall, plane } = createWorld(60);
   plane(table, new Vec3(0, 0, 0), new Vec3(0, 0, 1));
-  plane(wall, new Vec3(FELT.left, 0, 0), new Vec3(1, 0, 0));
-  plane(wall, new Vec3(FELT.right, 0, 0), new Vec3(-1, 0, 0));
-  plane(wall, new Vec3(0, FELT.top, 0), new Vec3(0, 1, 0));
-  plane(wall, new Vec3(0, FELT.bottom, 0), new Vec3(0, -1, 0));
+  plane(wall, new Vec3(felt.left, 0, 0), new Vec3(1, 0, 0));
+  plane(wall, new Vec3(felt.right, 0, 0), new Vec3(-1, 0, 0));
+  plane(wall, new Vec3(0, felt.top, 0), new Vec3(0, 1, 0));
+  plane(wall, new Vec3(0, felt.bottom, 0), new Vec3(0, -1, 0));
 
   const impacts: IImpact[] = [];
   const dice = Array.from(
@@ -159,14 +179,18 @@ export const createThrow = (options: IThrow) => {
   };
 
   const launch = (body: Body, i: number) => {
+    const spread = ((i % 3) - 1) * 1.1;
+    const x = from[0] + between(random, -0.2, 0.2) + side[0] * spread;
     body.position.set(
-      from[0] + between(random, -0.2, 0.2),
-      from[1] + ((i % 3) - 1) * 1.1,
+      inside(x, felt.left, felt.right),
+      inside(from[1] + side[1] * spread, felt.top, felt.bottom),
       1.2 + Math.floor(i / 3) * 1.1
     );
+    const speed = between(random, 4, 11) * power;
+    const drift = aim + between(random, -4, 4);
     body.velocity.set(
-      -dir * between(random, 4, 11) * power,
-      aim + between(random, -4, 4),
+      way[0] * speed + side[0] * drift,
+      way[1] * speed + side[1] * drift,
       between(random, -1, 3)
     );
     spin(body, 16);
@@ -178,11 +202,11 @@ export const createThrow = (options: IThrow) => {
 
   /** The spot on the felt with the most room around it. */
   const room = (body: Body) => {
-    let best: [number, number] = [FELT.left + 1, FELT.top + 1];
+    let best: [number, number] = [felt.left + 1, felt.top + 1];
     let gap = -1;
     for (let i = 0; i < 24; i++) {
-      const x = between(random, FELT.left + 1, FELT.right - 1);
-      const y = between(random, FELT.top + 0.8, FELT.bottom - 0.8);
+      const x = between(random, felt.left + 1, felt.right - 1);
+      const y = between(random, felt.top + 0.8, felt.bottom - 0.8);
       const near = Math.min(
         ...dice.map((b) =>
           b === body ? 99 : Math.hypot(b.position.x - x, b.position.y - y)
@@ -211,10 +235,44 @@ export const createThrow = (options: IThrow) => {
     body.wakeUp();
   };
 
+  /**
+   * The roomiest spot there is, looked for all over: a die laid by hand cannot
+   * roll off another.
+   */
+  const roomiest = (body: Body) => {
+    let best: [number, number] = [felt.left + 1, felt.top + 1];
+    let gap = -1;
+    for (let x = felt.left + 0.75; x <= felt.right - 0.75; x += 0.1) {
+      for (let y = felt.top + 0.75; y <= felt.bottom - 0.75; y += 0.1) {
+        let near = 99;
+        for (const b of dice) {
+          if (b === body) continue;
+          near = Math.min(near, Math.hypot(b.position.x - x, b.position.y - y));
+        }
+        if (near > gap) {
+          gap = near;
+          best = [x, y];
+        }
+      }
+    }
+    return best;
+  };
+
+  /** Close enough for two flat dice to reach into each other. */
+  const crowded = (body: Body) =>
+    dice.some(
+      (b) =>
+        b !== body &&
+        Math.hypot(
+          b.position.x - body.position.x,
+          b.position.y - body.position.y
+        ) < Math.SQRT2
+    );
+
   /** Last resort, after far longer than any real throw: lay the die down. */
   const lay = (body: Body) => {
     const { value } = topFace(matrixOf(body.quaternion));
-    const [x, y] = room(body);
+    const [x, y] = roomiest(body);
     body.position.set(x, y, 0.5);
     body.quaternion.copy(FLAT_UP[value - 1]);
   };
@@ -256,7 +314,10 @@ export const createThrow = (options: IThrow) => {
         }
       });
       if (resting || late) {
-        dice.filter((b) => !flat(b)).forEach(lay);
+        // Out of time, one may still be against another: that one is laid too.
+        dice.forEach((b) => {
+          if (!flat(b) || (late && crowded(b))) lay(b);
+        });
         done = true;
       }
       return impacts;

@@ -1,0 +1,308 @@
+@use '../../styles/globals' as *;
+
+// "Até quanto?": the rival across a painted table, a drink for each goal. Over
+// artwork, so dark in both themes, with the lights-out of diceHall.scss.
+
+$goals-glow: rgba($brass-100, 0.55);
+$goals-fade: 0.4s ease;
+
+@mixin goals-plate {
+  border: 1px solid $color-accent-line;
+  border-radius: $radius-lg;
+  background: rgba($art-shade, 0.9);
+}
+
+.diceGoals {
+  @include theme-scope(dark);
+  position: absolute;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  // `clip`, not `hidden`: focusing something must never scroll the scene.
+  overflow: clip;
+  background: $art-shade;
+}
+
+.diceGoalsScene {
+  position: relative;
+  width: min(100%, 177.78dvh);
+  aspect-ratio: 16 / 9;
+  container-type: inline-size;
+  overflow: clip;
+
+  @media (orientation: portrait) {
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+  }
+}
+
+.diceGoalsBackdrop {
+  object-fit: cover;
+  scale: 1.02;
+  filter: blur(3px) brightness(0.55);
+  transition: filter $goals-fade;
+}
+
+.diceGoalsRival {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 57%;
+  overflow: clip;
+  transition: filter $goals-fade;
+}
+
+.diceGoalsFigure {
+  position: absolute;
+  top: 24.5%;
+  right: 0;
+  left: 0;
+  height: 157%;
+
+  @media (orientation: portrait) {
+    top: 40%;
+    height: 120%;
+  }
+}
+
+.diceGoalsArt {
+  object-fit: contain;
+  object-position: top;
+}
+
+.diceGoalsArt--shape {
+  filter: brightness(0.12);
+}
+
+.diceGoalsTable {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 76%;
+  filter: drop-shadow(0 -10px 18px rgba(#{$shadow-ink}, 0.6));
+  transition: filter $goals-fade;
+
+  @media (orientation: portrait) {
+    height: 58%;
+    object-fit: cover;
+  }
+}
+
+.diceSign {
+  position: absolute;
+  top: 3%;
+  width: 100%;
+  padding: 0 $spacing-4;
+  text-align: center;
+  text-shadow:
+    0 2px 12px rgb(#{$shadow-ink}),
+    0 0 4px rgb(#{$shadow-ink});
+  pointer-events: none;
+  transition: filter $goals-fade;
+
+  @media (orientation: portrait) {
+    top: $spacing-20;
+  }
+}
+
+.diceSignTitle {
+  margin: 0;
+  @include cinzel-3xl($color-accent, $font-weight-bold, 1.2, 0, center);
+  font-size: clamp(1.375rem, 3.4cqw, 3rem);
+}
+
+.diceSignText {
+  margin: 0;
+  @include main-md($color-text, $font-weight-regular, 1.4, 0, center);
+  font-size: clamp(0.75rem, 1.15cqw, 1.0625rem);
+}
+
+.diceRoom .diceCorner {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: $spacing-2;
+  padding: $spacing-2 $spacing-3;
+  @include goals-plate;
+  @include cinzel-sm($color-accent, $font-weight-semibold, 1.3);
+}
+
+.diceRoom .diceCorner--leave {
+  top: $spacing-3;
+  // Clear of the app's menu button, which sits outside a narrower scene.
+  left: max(#{$spacing-3}, calc(#{$spacing-20} - (100dvw - 100cqw) / 2));
+}
+
+.diceRoom .diceCorner--swap {
+  top: $spacing-3;
+  right: 2%;
+}
+
+.diceRoom .diceCorner--rules {
+  bottom: 4%;
+  left: 2%;
+
+  @media (orientation: portrait) {
+    bottom: $spacing-3;
+    left: $spacing-3;
+  }
+}
+
+.diceRoom .diceGoalsScene .dicePhysics {
+  // Under "Trocar de rival": the corners below are the barrel's.
+  top: calc(#{$spacing-3} + #{$spacing-12});
+  right: 2%;
+
+  @media (orientation: portrait) {
+    top: auto;
+    right: $spacing-3;
+    bottom: $spacing-3;
+  }
+}
+
+.diceRoom .diceDrink {
+  position: absolute;
+  bottom: 5%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.8cqw;
+  width: 22%;
+  height: 40%;
+  transform: translateX(-50%);
+  outline: none;
+  transition: filter $goals-fade;
+
+  @media (orientation: portrait) {
+    bottom: 14%;
+    gap: $spacing-2;
+    width: 31%;
+    height: 34%;
+  }
+}
+
+.diceRoom .diceDrink--0 {
+  left: 22%;
+
+  @media (orientation: portrait) {
+    left: 17%;
+  }
+
+  .diceDrinkArt {
+    width: 36%;
+  }
+}
+
+.diceRoom .diceDrink--1 {
+  left: 50%;
+
+  .diceDrinkArt {
+    width: 64%;
+  }
+}
+
+.diceRoom .diceDrink--2 {
+  left: 78%;
+
+  @media (orientation: portrait) {
+    left: 83%;
+  }
+
+  .diceDrinkArt {
+    width: 62%;
+  }
+}
+
+.diceDrinkArt {
+  height: auto;
+  min-height: 0;
+  object-fit: contain;
+  object-position: bottom;
+  filter: drop-shadow(0 12px 8px rgba(#{$shadow-ink}, 0.7));
+  transition:
+    filter $goals-fade,
+    transform $goals-fade;
+}
+
+.diceDrinkText {
+  display: block;
+  flex: none;
+  min-width: 70%;
+  padding: 0.5cqw 1.4cqw;
+  text-align: center;
+  @include goals-plate;
+
+  @media (orientation: portrait) {
+    width: 100%;
+    padding: $spacing-2 $spacing-1;
+  }
+}
+
+.diceDrinkPoints {
+  display: block;
+  @include cinzel-2xl($color-accent, $font-weight-bold, 1.2, 0, center);
+  font-size: clamp(0.9375rem, 2cqw, 1.875rem);
+}
+
+.diceDrinkName {
+  display: block;
+  @include cinzel-md($color-text, $font-weight-semibold, 1.3, 0, center);
+  font-size: clamp(0.6875rem, 1.05cqw, 1rem);
+}
+
+.diceDrinkTurns {
+  display: block;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.35, 0, center);
+  font-size: clamp(0.625rem, 0.85cqw, 0.8125rem);
+}
+
+.diceDrinkTag {
+  flex: none;
+  padding: 0.15cqw 0.8cqw;
+  border-radius: $radius-full;
+  background: $color-accent-fill;
+  @include main-xs(
+    $color-text-on-accent,
+    $font-weight-bold,
+    1.4,
+    0.12em,
+    center
+  );
+  font-size: clamp(0.5625rem, 0.75cqw, 0.75rem);
+  text-transform: uppercase;
+}
+
+// Pointing at a drink puts the rest of the room out.
+.diceGoalsScene:has(.diceDrink:hover, .diceDrink:focus-visible) {
+  .diceGoalsBackdrop {
+    filter: blur(3px) brightness(0.18) grayscale(0.9);
+  }
+
+  :is(.diceGoalsRival, .diceGoalsTable, .diceSign) {
+    filter: brightness(0.4) grayscale(0.7);
+  }
+
+  .diceDrink:not(:hover, :focus-visible) {
+    filter: brightness(0.3) grayscale(0.9);
+  }
+}
+
+.diceRoom .diceDrink:is(:hover, :focus-visible) .diceDrinkArt {
+  filter: drop-shadow(0 0 20px $goals-glow);
+  transform: translateY(-1.2cqw) scale(1.06);
+
+  @media (prefers-reduced-motion: reduce) {
+    transform: none;
+  }
+}
+
+.diceRoom .diceDrink:focus-visible .diceDrinkText {
+  outline: 2px solid $color-focus;
+  outline-offset: 2px;
+}

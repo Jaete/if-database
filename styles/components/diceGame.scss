@@ -1,141 +1,24 @@
 @use '../../styles/globals' as *;
+@use './dicePalette' as *;
 
 // The dice table: a fixed 1600x900 scene scaled to the window, so the px here
 // are places on that canvas.
 
-// Physical props: the same by day and by night.
-$paper: #f8efde;
-$paper-2: #eee0cb;
-$paper-hi: #fbf6ec;
-$paper-line: #c5ad84;
-$page-gutter: #d8c8a8;
-$ink: #292a25;
-$ink-2: #514d42;
-$rust: #794333;
-$wax: #8c2f22;
-$ox: #63372f;
-$on-ox: #f2d6a1;
-$brass: #a98557;
-$brass-lo: #6e5b3b;
-$brass-hi: #e4bd83;
-$brass-lit: #fbe3b4;
-$plank: #75543a;
-$plank-lo: #4d3420;
-$wood: #5a3d26;
-$wood-lit: #7a583b;
-$wood-dark: #3a2616;
-$groove: #23170f;
-$carved: #c9b08a;
-$chalk-board: #232b2b;
-$chalk: #f1ead9;
-$sign-ink: #fff0d2;
-$danger-rim: #c4553f;
-$strike: #d9705c;
-$off: #4a3a30;
-$off-ink: #d8c9ae;
-$out: cubic-bezier(0.16, 1, 0.3, 1);
-$hand-font: (Georgia, 'Times New Roman', serif);
-
-@mixin display($color, $size, $weight: $font-weight-semibold, $line: 1.2) {
-  @include cinzel-md($color, $weight, $line);
-  font-size: $size;
-  text-align: inherit;
-}
-
-@mixin hand($color, $size, $line: 1.35) {
-  color: $color;
-  font: italic #{$font-weight-regular} #{$size}/#{$line} $hand-font;
-}
-
-@mixin plank {
-  border-radius: 12px;
-  background: linear-gradient(180deg, $plank, $wood 60%, $plank-lo);
-  box-shadow:
-    0 9px 18px rgba(var(--dice-shadow), 0.55),
-    inset 0 2px 0 rgba($brass-hi, 0.4),
-    inset 0 -3px 0 rgba($groove, 0.35);
-}
-
-@mixin wax-label($size: 1.0625rem) {
-  @include display($on-ox, $size);
-  padding: $spacing-2 $spacing-4;
-  border-radius: 3px;
-  background: $ox;
-  white-space: nowrap;
-  box-shadow:
-    0 3px 5px rgba(var(--dice-shadow), 0.5),
-    inset 0 0 0 1px rgba($on-ox, 0.35);
-}
-
-@mixin label-off {
-  background: $off;
-  color: $off-ink;
-  cursor: default;
-}
-
 .diceRoom {
-  --dice-wood-a: #35271d;
-  --dice-wood-b: #2b1f17;
-  --dice-wood-c: #3e2e22;
-  --dice-seam: #17100b;
-  --dice-mat: #{$slate-surface};
-  --dice-mat-2: #223029;
-  --dice-mat-line: #{$brass};
-  --dice-shade: 10, 14, 13;
-  --dice-shadow: 0, 0, 0;
-  --dice-vignette: 0.72;
-  --glow-k: 1;
-  --grain: 0.5;
-
   position: relative;
   height: 100dvh;
   // `clip`, not `hidden`: focusing something must never scroll the scene.
   overflow: clip;
   user-select: none;
-  background:
-    repeating-linear-gradient(
-      180deg,
-      transparent 0 147px,
-      var(--dice-seam) 147px 150px
-    ),
-    linear-gradient(
-      90deg,
-      transparent 0 23%,
-      var(--dice-seam) 23% 23.15%,
-      transparent 23.15% 71%,
-      var(--dice-seam) 71% 71.15%,
-      transparent 71.15%
-    ),
-    repeating-linear-gradient(
-      180deg,
-      var(--dice-wood-a) 0 150px,
-      var(--dice-wood-b) 150px 300px,
-      var(--dice-wood-c) 300px 450px
-    );
+  background: #0d0805;
 
-  @include light {
-    --dice-wood-a: #b58a5e;
-    --dice-wood-b: #a97e53;
-    --dice-wood-c: #bf966a;
-    --dice-seam: #7d5836;
-    --dice-mat: #cdbd98;
-    --dice-mat-2: #d6c7a5;
-    --dice-mat-line: #896440;
-    --dice-shade: 81, 53, 28;
-    --dice-shadow: 81, 53, 28;
-    --dice-vignette: 0.28;
-    --glow-k: 0.35;
-    --grain: 0.35;
-  }
-
-  // Wood grain.
+  // The same table, blurred, fills what a 16:9 stage leaves over.
   &::before {
     content: '';
     position: absolute;
-    inset: 0;
-    opacity: var(--grain);
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='450'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.004 .21' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .06 0 0 0 0 .035 0 0 0 0 .02 1.5 0 0 0 -.55'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
-    pointer-events: none;
+    inset: -30px;
+    background: $table-art center / cover;
+    filter: blur(14px) brightness(0.45);
   }
 }
 
@@ -156,130 +39,146 @@ $hand-font: (Georgia, 'Times New Roman', serif);
   display: block;
 }
 
-.diceShade {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(
-    ellipse at 50% 52%,
-    transparent 45%,
-    rgba(var(--dice-shade), var(--dice-vignette))
-  );
-}
-
 .diceStage {
+  @include theme-scope(dark);
   position: absolute;
   top: 50%;
   left: 50%;
   width: 1600px;
   height: 900px;
   margin: -450px 0 0 -800px;
-  @include main-md($chalk, $font-weight-regular);
+  @include main-md($cream, $font-weight-regular);
+  background: $table-art 0 0 / 1600px 900px;
 }
 
-.diceLight {
+// --- the rival across the table ---
+
+.diceRival {
+  margin: 0;
+}
+
+.diceRivalDusk {
   position: absolute;
-  width: 1500px;
-  height: 1100px;
-  margin: -550px 0 0 -750px;
-  border-radius: 50%;
-  pointer-events: none;
-  transition: opacity 0.9s;
+  top: 0;
+  left: 340px;
+  width: 920px;
+  height: 150px;
   background: radial-gradient(
-    closest-side,
-    rgba(228, 170, 96, 0.42),
-    rgba(200, 130, 70, 0.15) 45%,
+    ellipse 50% 100% at 50% 0,
+    rgba($night, 0.82) 30%,
+    rgba($night, 0.45) 68%,
     transparent
   );
 }
 
-.diceLight--you {
-  top: 720px;
-  left: 180px;
-}
-
-.diceLight--opp {
-  top: 90px;
-  left: 1420px;
-}
-
-.diceMug,
-.diceLamp,
-.diceStakes {
+.diceRivalWindow {
   position: absolute;
+  top: 0;
+  left: 560px;
+  width: 480px;
+  height: 144px;
+  overflow: hidden;
+  transition: filter 0.5s;
 }
 
-.diceMug {
+// One crop for every rival: head and shoulders of the seat painting.
+.diceRivalArt {
+  position: absolute;
   top: 4px;
-  left: 372px;
-  width: 112px;
+  left: 240px;
+  width: 404px;
+  max-width: none;
+  height: auto;
+  transform: translateX(-54%);
+  transform-origin: 54% 0;
+  transition:
+    transform 0.6s $out,
+    filter 0.4s;
 }
 
-.diceLamp {
-  top: 676px;
-  left: 22px;
-  width: 150px;
+.diceRivalArt--shape {
+  filter: brightness(0.3);
+}
 
-  [data-part='flame'] {
-    transform-box: fill-box;
-    transform-origin: 50% 100%;
-    animation: diceFlame 2.6s infinite ease-in-out;
+.diceRivalName {
+  @include name-plate;
+  top: 108px;
+  left: 616px;
+}
+
+.diceRival--on {
+  .diceRivalWindow {
+    filter: brightness(1.12) drop-shadow(0 0 16px rgba(255, 180, 80, 0.55));
+  }
+
+  .diceRivalArt {
+    transform: translateX(-54%) scale(1.04);
+  }
+
+  .diceRivalName {
+    @include name-plate-on;
   }
 }
 
-.diceStakes {
-  top: 706px;
-  left: 1296px;
-  width: 220px;
+.diceRival--off .diceRivalWindow {
+  filter: brightness(0.72) saturate(0.75);
 }
 
-// --- portraits: whoever has the turn is lit, the other sits in the dark ---
+// A bust: they flinch back and the light leaves them.
+.diceRival--hurt {
+  .diceRivalWindow {
+    filter: brightness(0.6) saturate(0.55);
+  }
+
+  .diceRivalArt {
+    transform: translateX(-54%) translateY(-5px) scale(0.98);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .diceRivalArt {
+      transform: translateX(-54%);
+    }
+  }
+}
+
+// --- the player: lit on their turn, in the dark on the rival's ---
 
 .dicePortrait {
-  --size: 156px;
   position: absolute;
-  width: var(--size);
-  margin: 0;
-  z-index: 2;
-  transition: transform 0.6s $out;
-}
-
-.dicePortrait--you {
   top: 704px;
   left: 186px;
-}
-
-.dicePortrait--opp {
-  --size: 130px;
-  top: 3px;
-  left: 735px;
-  transform-origin: 50% 0;
-}
-
-.dicePortrait--lean {
-  transform: scale(1.04);
+  width: 156px;
+  height: 156px;
+  margin: 0;
+  z-index: 2;
 }
 
 .dicePortraitFrame {
-  position: relative;
-  width: var(--size);
-  height: var(--size);
-  padding: 6px;
-  border-radius: 10px;
-  background: linear-gradient(160deg, #c4965a, #7d5730 55%, $brass);
+  width: 100%;
+  height: 100%;
+  padding: 7px;
+  border-radius: 8px;
+  background: linear-gradient(
+    150deg,
+    #d9b066,
+    #7a531f 45%,
+    #b98a43 75%,
+    #5d3d16
+  );
   box-shadow:
-    0 7px 12px rgba(var(--dice-shadow), 0.6),
-    inset 0 1px 0 rgba($brass-lit, 0.66);
-  transition: box-shadow 0.5s;
+    0 10px 16px rgba($night, 0.7),
+    inset 0 1px 0 rgba(255, 235, 180, 0.6);
+  transition:
+    box-shadow 0.5s,
+    filter 0.5s;
 }
 
 .dicePortraitArt {
   position: relative;
   height: 100%;
   overflow: hidden;
-  border-radius: 5px;
-  background: #1a2222;
-  transition: filter 0.5s;
+  border-radius: 4px;
+  background: #14100c;
 
   > svg {
     width: 100%;
@@ -290,217 +189,144 @@ $hand-font: (Georgia, 'Times New Roman', serif);
     content: '';
     position: absolute;
     inset: 0;
-    border-radius: 5px;
+    border-radius: 4px;
     box-shadow:
       inset 0 0 0 1px #17100b,
-      inset 0 3px 9px rgba($groove, 0.66);
+      inset 0 0 22px rgba(20, 8, 0, 0.75);
   }
-
-  [data-part='eyes'] {
-    transform-box: fill-box;
-    transform-origin: center;
-    transition: transform 0.3s;
-    animation: diceBlink 6s infinite;
-  }
-}
-
-.dicePortrait--hurt [data-part='eyes'] {
-  animation: none;
-  transform: scaleY(0.35);
 }
 
 .dicePortraitImage {
   object-fit: cover;
-  object-position: 50% 15%;
+  object-position: 50% 12%;
 }
 
 .dicePortraitNone {
-  color: $brass;
-  background: radial-gradient(
-    ellipse at 50% 35%,
-    rgba($brass, 0.18),
-    transparent 70%
-  );
+  color: $wire;
 }
 
 .dicePortraitName {
-  position: absolute;
-  bottom: -13px;
-  left: 50%;
-  max-width: calc(var(--size) + 14px);
-  overflow: hidden;
-  padding: $spacing-1 $spacing-3;
-  transform: translateX(-50%);
-  border-radius: 3px;
-  @include display($off-ink, 0.9375rem);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  background: $wood-dark;
-  box-shadow:
-    0 2px 5px rgba(var(--dice-shadow), 0.6),
-    inset 0 0 0 1px $brass-lo;
-  transition:
-    background-color 0.4s,
-    color 0.4s;
+  @include name-plate;
+  top: 144px;
+  left: 78px;
 }
 
 .dicePortrait--on {
   .dicePortraitFrame {
-    background: #f0cf95;
     box-shadow:
       0 0 0 2px #6e4c28,
-      0 0 34px 8px rgba(240, 190, 110, 0.55),
-      0 7px 12px rgba(var(--dice-shadow), 0.6);
+      0 0 34px 6px rgba(255, 180, 80, 0.5),
+      0 10px 16px rgba($night, 0.7);
   }
 
   .dicePortraitName {
-    background: $brass-hi;
-    color: $slate-ink;
-    font-weight: $font-weight-bold;
-
-    &::before {
-      content: '◆' / '';
-      margin-right: $spacing-2;
-      font-size: 0.7em;
-    }
+    @include name-plate-on;
   }
 }
 
 .dicePortrait--off {
-  .dicePortraitFrame {
-    background: $brass-lo;
-  }
-
-  .dicePortraitArt {
-    filter: brightness(0.62) saturate(0.6);
+  .dicePortraitFrame,
+  .dicePortraitName {
+    filter: brightness(0.62) saturate(0.7);
   }
 }
 
-// --- way out ---
+// --- things on the table ---
 
-.diceExit {
+.diceTankard {
   position: absolute;
-  top: 32px;
-  left: 84px;
+  bottom: 42px;
+  left: 16px;
+  width: 156px;
+  height: auto;
+  transform: rotate(-2deg);
+  filter: drop-shadow(0 12px 9px rgba($night, 0.75));
+  pointer-events: none;
+}
+
+.diceTankard--2000 {
+  left: 30px;
+  width: 128px;
+}
+
+.diceStakes {
+  position: absolute;
+  top: 695px;
+  left: 1339px;
+  width: 202px;
+  height: auto;
+  filter: drop-shadow(0 9px 6px rgba($night, 0.7));
+  pointer-events: none;
+}
+
+// --- corner plates ---
+
+@mixin corner {
+  position: absolute;
+  top: 30px;
   z-index: 160;
   display: flex;
   align-items: center;
-  gap: $spacing-3;
-  height: 96px;
-  transition: transform 0.3s $out;
+  gap: 9px;
+  height: 44px;
+  padding: 0 $spacing-4;
+  @include plate;
+  @include display($gold, 1rem, $font-weight-semibold, 1);
+  white-space: nowrap;
+  transition:
+    background-color 0.3s,
+    border-color 0.3s;
 
   &:hover {
-    transform: rotate(-1.5deg) translateY(-2px);
+    border-color: $gold;
+    background: #2a1a0d;
   }
 }
 
 .diceRoom .diceExit {
-  padding: 0 $spacing-6 0 $spacing-5;
-  border-radius: 6px;
-  @include display($sign-ink, 1.125rem);
-  background: linear-gradient(180deg, $wood-lit, $wood);
-  box-shadow:
-    0 6px 10px rgba(var(--dice-shadow), 0.55),
-    inset 0 1px 0 rgba($brass-hi, 0.45),
-    inset 0 0 0 5px $wood,
-    inset 0 0 0 6px $brass;
+  @include corner;
+  left: 222px;
 }
 
-// --- goal ---
-
-.diceSign {
-  position: absolute;
-  top: 178px;
-  left: 800px;
-  padding: $spacing-3 $spacing-12 $spacing-5;
-  transform: translateX(-50%);
-  border-radius: 8px;
-  text-align: center;
-  white-space: nowrap;
-  color: $sign-ink;
-  background: linear-gradient(180deg, $wood-lit, $wood);
-  box-shadow:
-    0 8px 14px rgba(var(--dice-shadow), 0.55),
-    inset 0 1px 0 rgba($brass-hi, 0.45),
-    inset 0 0 0 6px $wood,
-    inset 0 0 0 7px $brass;
+.diceRoom .diceRules {
+  @include corner;
+  left: 444px;
 }
 
-.diceSignTitle {
-  margin: 0;
-  @include display($sign-ink, 2.75rem, $font-weight-bold, 1.1);
+// The latch: simulated dice or the plain draw.
+.diceRoom .dicePhysics {
+  @include corner;
+  right: 200px;
+  outline-offset: 4px;
+  @include focus-ring;
 }
 
-.diceSignText {
-  margin: $spacing-1 0 0;
-  @include hand(#f3e3c2, 1.1875rem);
-}
+.dicePhysicsLever {
+  position: relative;
+  width: 42px;
+  height: 20px;
+  border-radius: $radius-full;
+  background: $groove;
+  box-shadow: inset 0 0 0 1px $wire;
 
-.diceDrink {
-  position: absolute;
-  top: 310px;
-  width: 270px;
-  height: 470px;
-  text-align: center;
-  transition: transform 0.35s $out;
-
-  &:hover {
-    transform: translateY(-8px);
+  &::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: $brass-lo;
+    transition:
+      transform 0.2s $out,
+      background-color 0.2s;
   }
 }
 
-.diceDrinkArt {
-  position: absolute;
-  bottom: 160px;
-  left: 0;
-  width: 270px;
-  height: 290px;
-  overflow: visible;
-}
-
-.diceDrinkText {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 150px;
-  padding: $spacing-5 $spacing-3;
-  border-radius: 3px;
-  background: $paper;
-  color: $ink;
-  box-shadow: 0 7px 12px rgba(var(--dice-shadow), 0.5);
-}
-
-.diceDrink--usual .diceDrinkText {
-  box-shadow:
-    0 0 0 4px $brass-hi,
-    0 7px 12px rgba(var(--dice-shadow), 0.5);
-}
-
-.diceDrinkPoints {
-  display: block;
-  @include display($rust, 2.875rem, $font-weight-bold, 1);
-}
-
-.diceDrinkName {
-  display: block;
-  margin-top: $spacing-2;
-  @include display($ink, 1.125rem);
-}
-
-.diceDrinkTurns {
-  display: block;
-  margin-top: $spacing-2;
-  @include main-md($ink, $font-weight-regular, 1.35, 0, center);
-}
-
-.diceDrinkTag {
-  position: absolute;
-  bottom: 136px;
-  left: 50%;
-  z-index: 1;
-  transform: translateX(-50%);
-  @include wax-label(0.9375rem);
+.dicePhysics[aria-checked='true'] .dicePhysicsLever::after {
+  transform: translateX(22px);
+  background: $gold;
 }
 
 // --- house table (always open) ---
@@ -519,27 +345,29 @@ $hand-font: (Georgia, 'Times New Roman', serif);
   }
 }
 
-.diceBookCover {
-  position: absolute;
-  inset: 0 -7px -7px 0;
-  border-radius: 5px;
-  background: $ox;
-  box-shadow: 0 5px 12px rgba(var(--dice-shadow), 0.55);
+.diceRoom .diceBook {
+  border-radius: 8px;
+  background: linear-gradient(120deg, #5c3219, #3b1e0f);
+  box-shadow:
+    0 12px 20px rgba($night, 0.7),
+    inset 0 0 0 1px #75471f;
 }
 
 .diceBookPage {
   position: absolute;
-  inset: 8px 0 0 10px;
+  inset: 9px 10px 11px 9px;
   display: flex;
   flex-direction: column;
-  padding: $spacing-3 $spacing-3 $spacing-2 $spacing-6;
-  border-radius: 2px 5px 5px 2px;
-  background: linear-gradient(90deg, $page-gutter, $paper 9%, $paper);
+  padding: $spacing-3 $spacing-3 $spacing-2 22px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, $paper-line, $paper 9% 88%, $paper-2);
   color: $ink;
+  box-shadow:
+    2px 2px 0 #d2bf92,
+    4px 4px 0 #a58c5c;
 }
 
 .diceBookTitle {
-  margin-bottom: $spacing-1;
   padding-bottom: $spacing-2;
   border-bottom: 1px solid $paper-line;
   @include display($rust, 1.1875rem, $font-weight-bold);
@@ -550,31 +378,31 @@ $hand-font: (Georgia, 'Times New Roman', serif);
   flex: 1;
   align-items: center;
   gap: $spacing-2;
-  padding: 0 $spacing-2;
-  border-bottom: 1px solid rgba($paper-line, 0.5);
+  padding: 0 6px;
+  border-bottom: 1px dotted $dotted;
   border-radius: 3px;
   @include main-md($ink, $font-weight-regular, 1.2);
   font-size: 0.9375rem;
 
   b {
     margin-left: auto;
-    @include display($ink, 1.0625rem, $font-weight-bold, 1);
+    @include display($ink, 1rem, $font-weight-bold, 1);
     white-space: nowrap;
   }
 }
 
 .diceBookRow--hit {
   background: $rust;
-  color: $paper-hi;
+  color: #fbf1d8;
 
   b {
-    color: $paper-hi;
+    color: #fbf1d8;
   }
 }
 
 .diceBookMore {
   padding-top: $spacing-2;
-  @include hand($ink-2, 0.9375rem, 1.3);
+  @include hand($ink, 0.9375rem, 1.3);
   text-align: center;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -591,10 +419,11 @@ $hand-font: (Georgia, 'Times New Roman', serif);
   grid-template-columns: 1.18fr 1fr;
   width: 1100px;
   height: 690px;
-  padding: 10px;
-  border-radius: 8px;
-  background: $ox;
-  box-shadow: 0 20px 40px rgba(var(--dice-shadow), 0.6);
+  padding: 14px;
+  border-radius: 10px;
+  background: $plank-lo;
+  color: $ink;
+  box-shadow: 0 20px 60px $night;
   animation: diceRise 0.35s $out;
 }
 
@@ -602,24 +431,16 @@ $hand-font: (Georgia, 'Times New Roman', serif);
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: $spacing-6 $spacing-8 $spacing-5;
-  border-radius: 2px 5px 5px 2px;
-  background: linear-gradient(90deg, $page-gutter, $paper 9%, $paper);
-  color: $ink;
+  padding: 26px $spacing-8 $spacing-5;
+  background: linear-gradient(90deg, $paper-2, $paper 85%, $paper-line);
 
   & + & {
-    background: linear-gradient(
-      270deg,
-      #e6d7ba,
-      $paper 9%,
-      $paper 94%,
-      $page-gutter
-    );
+    background: linear-gradient(270deg, $paper-2, $paper 85%, $paper-line);
   }
 }
 
 .diceLedgerTitle {
-  margin: 0 0 $spacing-1;
+  margin: 0;
   padding-bottom: $spacing-2;
   border-bottom: 1px solid $paper-line;
   @include display($rust, 1.5625rem, $font-weight-bold);
@@ -629,15 +450,15 @@ $hand-font: (Georgia, 'Times New Roman', serif);
   display: flex;
   flex: 1;
   align-items: center;
-  gap: $spacing-3;
-  padding: 0 $spacing-2;
-  border-bottom: 1px solid rgba($paper-line, 0.5);
+  gap: $spacing-2;
+  padding: 0 6px;
+  border-bottom: 1px dotted $dotted;
   @include main-md($ink, $font-weight-regular, 1.2);
   font-size: 1.0625rem;
 
   b {
     margin-left: auto;
-    @include display($ink, 1.3125rem, $font-weight-bold, 1);
+    @include display($ink, 1.25rem, $font-weight-bold, 1);
     white-space: nowrap;
   }
 }
@@ -664,10 +485,10 @@ $hand-font: (Georgia, 'Times New Roman', serif);
 
   li {
     display: grid;
-    grid-template-columns: 34px 1fr auto auto;
+    grid-template-columns: 30px 1fr auto 74px;
     gap: $spacing-3;
     padding: $spacing-2 $spacing-1;
-    border-bottom: 1px solid rgba($paper-line, 0.5);
+    border-bottom: 1px dotted $dotted;
   }
 
   li:only-child:not(:has(b)) {
@@ -676,7 +497,6 @@ $hand-font: (Georgia, 'Times New Roman', serif);
   }
 
   b {
-    min-width: 74px;
     @include display($ink, 1.125rem, $font-weight-bold, 1.4);
     text-align: right;
   }
@@ -689,64 +509,112 @@ $hand-font: (Georgia, 'Times New Roman', serif);
 
 .diceRoom .diceLedgerShut {
   position: absolute;
-  top: 24px;
-  right: 26px;
-  padding: $spacing-2 $spacing-3;
+  top: $spacing-8;
+  right: 34px;
   @include display($rust, 1rem);
   text-decoration: underline;
   text-underline-offset: 4px;
 }
 
-// --- the latch: simulated dice or the plain draw ---
+// --- booklet: how to play, a modal over the whole window ---
 
-.diceRoom .dicePhysics {
-  position: absolute;
-  top: 40px;
-  right: 84px;
-  z-index: 160;
-  display: flex;
-  align-items: center;
-  gap: $spacing-3;
-  border-radius: 6px;
-  outline-offset: 4px;
-  @include wax-label(1rem);
-  @include focus-ring;
-  background: $wood-dark;
-  text-align: left;
-}
+.diceBooklet {
+  margin: auto;
+  width: min(92vw, 53.75rem);
+  max-height: 92dvh;
+  padding: $spacing-3;
+  border: 0;
+  border-radius: $radius-xl;
+  background: $plank-lo;
+  color: $ink;
+  box-shadow: 0 20px 60px rgba($groove, 0.8);
 
-.dicePhysicsState {
-  display: block;
-  font-size: 0.875rem;
-  opacity: 0.8;
-}
+  &[open] {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-3;
+  }
 
-.dicePhysicsLever {
-  position: relative;
-  width: 46px;
-  height: 22px;
-  border-radius: 12px;
-  background: $groove;
-  box-shadow: inset 0 0 0 1px $brass-lo;
-
-  &::after {
-    content: '';
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: $brass-lo;
-    transition:
-      transform 0.2s $out,
-      background-color 0.2s;
+  &::backdrop {
+    background: rgba($groove, 0.8);
   }
 }
 
-.dicePhysics[aria-checked='true'] .dicePhysicsLever::after {
-  transform: translateX(24px);
-  background: $brass-lit;
+.diceBookletPages {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 0;
+  overflow-y: auto;
+  border-radius: $radius-md;
+  background: linear-gradient(
+    90deg,
+    $paper-2,
+    $paper 46%,
+    $paper-line 50%,
+    $paper 54%,
+    $paper-2
+  );
+
+  @include mobile {
+    grid-template-columns: 1fr;
+    background: $paper;
+  }
+}
+
+.diceBookletPage {
+  padding: $spacing-6 $spacing-8;
+  @include main-md($ink, $font-weight-regular, 1.5);
+
+  @include mobile {
+    padding: $spacing-4;
+    font-size: 0.875rem;
+  }
+}
+
+.diceBookletTitle {
+  margin: 0 0 $spacing-3;
+  @include cinzel-xl($rust, $font-weight-bold, 1.3, 0, center);
+}
+
+.diceBookletSteps {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-2;
+  margin: 0;
+  padding-left: $spacing-5;
+}
+
+.diceBookletScores {
+  width: 100%;
+  border-collapse: collapse;
+
+  td {
+    padding: $spacing-1 0;
+    border-bottom: 1px dotted $brass-lo;
+  }
+
+  td + td {
+    font-weight: $font-weight-bold;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  small {
+    display: block;
+    color: $ink-2;
+  }
+}
+
+.diceBookletNote {
+  margin: $spacing-4 0 0;
+  @include hand($ink, 1rem, 1.4);
+  text-align: center;
+}
+
+.diceRoom .diceBookletShut {
+  align-self: center;
+  flex: none;
+  @include action-plate(1rem);
 }
 
 // --- board, felt and dice ---
@@ -757,19 +625,89 @@ $hand-font: (Georgia, 'Times New Roman', serif);
   left: 370px;
   width: 860px;
   height: 524px;
-  @include plank;
+  border-radius: 10px;
+  box-shadow: 0 14px 26px rgba($night, 0.75);
+
+  > * {
+    position: absolute;
+  }
+}
+
+// The felt is the painted table itself; this only shades it.
+.diceFelt {
+  top: 106px;
+  right: 14px;
+  left: 14px;
+  height: 312px;
+  background: radial-gradient(
+    ellipse at 50% 45%,
+    rgba(255, 205, 120, 0.16),
+    transparent 65%
+  );
+  box-shadow:
+    inset 0 9px 20px rgba($night, 0.6),
+    inset 0 0 60px rgba($night, 0.35);
+}
+
+// The frame of the tray, cut from the dark boards of the table art.
+.diceRim {
+  background: $table-art 50% 100% / 1700px auto;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 205, 130, 0.35),
+    inset 0 -2px 3px rgba($night, 0.6);
+}
+
+.diceRim--top,
+.diceRim--bottom {
+  right: 0;
+  left: 0;
+  height: 106px;
+}
+
+.diceRim--top {
+  top: 0;
+  border-radius: 10px 10px 0 0;
+}
+
+.diceRim--bottom {
+  bottom: 0;
+  border-radius: 0 0 10px 10px;
+}
+
+.diceRim--left,
+.diceRim--right {
+  top: 106px;
+  bottom: 106px;
+  width: 14px;
+  box-shadow:
+    inset 1px 0 0 rgba(255, 205, 130, 0.3),
+    inset -1px 0 2px rgba($night, 0.6);
+}
+
+.diceRim--left {
+  left: 0;
+}
+
+.diceRim--right {
+  right: 0;
+}
+
+.diceRim--left,
+.diceRim--right {
+  background-position: 100% 50%;
 }
 
 .diceGroove {
-  position: absolute;
   right: 14px;
   left: 14px;
   height: 82px;
   border-radius: 8px;
-  background: $groove;
+  background:
+    linear-gradient(rgba(10, 5, 2, 0.82), rgba(10, 5, 2, 0.66)),
+    $table-art 50% 100% / 1700px auto;
   box-shadow:
-    inset 0 4px 9px rgba($groove, 0.75),
-    0 1px 0 rgba($brass-hi, 0.3);
+    inset 0 7px 13px rgba($night, 0.85),
+    0 1px 0 rgba(255, 205, 130, 0.3);
   transition: box-shadow 0.4s;
 
   span {
@@ -777,7 +715,7 @@ $hand-font: (Georgia, 'Times New Roman', serif);
     inset: 0;
     display: grid;
     place-items: center;
-    @include display($carved, 1rem);
+    @include display($carved, 1rem, $font-weight-semibold, 1);
     transition: opacity 0.25s;
   }
 }
@@ -792,51 +730,13 @@ $hand-font: (Georgia, 'Times New Roman', serif);
 
 .diceGroove--on {
   box-shadow:
-    inset 0 4px 9px rgba($groove, 0.75),
-    0 0 0 2px $brass;
+    inset 0 7px 13px rgba($night, 0.85),
+    0 0 0 2px $wire,
+    0 0 16px rgba(255, 180, 80, 0.25);
 }
 
 .diceGroove--filled span {
   opacity: 0;
-}
-
-.diceFelt {
-  position: absolute;
-  top: 106px;
-  right: 14px;
-  left: 14px;
-  height: 312px;
-  border-radius: 8px;
-  background: linear-gradient(
-    180deg,
-    var(--dice-mat),
-    var(--dice-mat-2) 50%,
-    var(--dice-mat)
-  );
-  box-shadow:
-    inset 0 5px 14px rgba($groove, 0.5),
-    0 1px 0 rgba($brass-hi, 0.3);
-
-  &::before {
-    content: '';
-    position: absolute;
-    inset: 10px;
-    border: 1px solid var(--dice-mat-line);
-    border-radius: 4px;
-    opacity: 0.6;
-  }
-
-  &::after {
-    content: '◆' / '';
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    color: var(--dice-mat-line);
-    font-size: 5.75rem;
-    line-height: 1;
-    opacity: 0.13;
-  }
 }
 
 .diceGroupLabel {
@@ -844,6 +744,7 @@ $hand-font: (Georgia, 'Times New Roman', serif);
   transform: translateX(-50%);
   @include display(#f0d9ae, 0.875rem, $font-weight-semibold, 1);
   white-space: nowrap;
+  text-shadow: 0 1px 3px $night;
   animation: fadeIn 0.3s;
 }
 
@@ -890,50 +791,56 @@ $hand-font: (Georgia, 'Times New Roman', serif);
 
 .diceDieCore {
   inset: 3px;
-  background: #b79d70;
+  background: #9c7f50;
 }
 
 .diceDieShadow {
   position: absolute;
-  inset: 4px;
+  inset: 3px;
   border-radius: 16px;
-  background: rgba($groove, 0.7);
-  filter: blur(5px);
+  background: rgba($night, 0.75);
+  filter: blur(6px);
 }
 
 .diceDieRing {
   position: absolute;
-  inset: -17px;
+  inset: -19px;
   border: 3px solid transparent;
   border-radius: 50%;
   transition:
-    border-color 0.15s,
-    background-color 0.15s;
+    border-color 0.2s,
+    background-color 0.2s;
 }
 
 .diceDie--live:hover .diceDieRing {
-  border-color: color-mix(in srgb, var(--dice-mat-line) 60%, transparent);
+  border-color: rgba($gold, 0.55);
 }
 
 .diceDie--selected .diceDieRing {
-  border-color: var(--dice-mat-line);
-  background: color-mix(in srgb, var(--dice-mat-line) 28%, transparent);
+  border-color: $gold;
+  background: radial-gradient(
+    closest-side,
+    rgba(255, 190, 90, 0.7),
+    rgba(255, 180, 80, 0.22)
+  );
+  box-shadow: 0 0 18px rgba(255, 180, 80, 0.55);
 }
 
 .diceDie--selected.diceDie--bad .diceDieRing {
   border: 3px dashed $danger-rim;
-  background: rgba($wax, 0.25);
+  background: rgba(140, 47, 34, 0.35);
+  box-shadow: none;
 }
 
 .diceDieWhy {
   position: absolute;
-  top: 86px;
+  top: 84px;
   left: 50%;
   z-index: 2;
   display: none;
-  padding: 0 $spacing-2;
+  padding: 1px $spacing-2;
   transform: translateX(-50%);
-  border-radius: 2px;
+  border-radius: $radius-md;
   background: $wax;
   @include main-sm(#fff3e0, $font-weight-semibold, 1.4);
   white-space: nowrap;
@@ -944,7 +851,7 @@ $hand-font: (Georgia, 'Times New Roman', serif);
 }
 
 .diceDie--dead {
-  filter: brightness(0.55) saturate(0.6);
+  filter: brightness(0.5) saturate(0.5);
 }
 
 // --- cup, bell, slip ---
@@ -961,27 +868,47 @@ $hand-font: (Georgia, 'Times New Roman', serif);
   outline-offset: 6px;
   touch-action: none;
   cursor: grab;
+}
 
-  svg {
-    width: 150px;
-    height: 170px;
-    overflow: visible;
-    transition:
-      filter 0.3s,
-      opacity 0.3s;
-  }
+.diceCupArt {
+  position: absolute;
+  top: -10px;
+  left: -13px;
+  width: 176px;
+  max-width: none;
+  height: auto;
+  transition: filter 0.3s;
+  pointer-events: none;
+}
+
+.diceCupMouth {
+  position: absolute;
+  top: -8px;
+  left: 18px;
+  width: 112px;
+  height: 57px;
+  overflow: hidden;
+  border-radius: 50%;
+  filter: brightness(0.82);
+  transition: filter 0.3s;
 }
 
 .diceRoom .diceCup--off {
   cursor: default;
 
-  &:not([data-moving]) svg {
-    opacity: 0.72;
+  &:not([data-moving]) {
+    .diceCupArt {
+      filter: brightness(0.62) saturate(0.8);
+    }
+
+    .diceCupMouth {
+      filter: brightness(0.5) saturate(0.8);
+    }
   }
 }
 
-.diceCup:not(.diceCup--off):not([data-moving]):hover svg {
-  filter: brightness(1.12);
+.diceCup:not(.diceCup--off):not([data-moving]):hover .diceCupArt {
+  filter: drop-shadow(0 0 16px rgba(255, 180, 80, 0.7)) brightness(1.08);
 }
 
 .diceRoom .diceCup[data-held] {
@@ -990,107 +917,109 @@ $hand-font: (Georgia, 'Times New Roman', serif);
 
 .diceCoaster {
   position: absolute;
-  top: 768px;
-  left: 706px;
-  width: 188px;
-  height: 84px;
-  border: 7px solid rgba(var(--dice-shade), 0.32);
+  top: 806px;
+  left: 712px;
+  width: 176px;
+  height: 66px;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 2px rgba(var(--dice-shade), 0.15);
+  background: radial-gradient(closest-side, rgba($night, 0.75), transparent);
 }
 
 .diceRoom .diceCupLabel {
   position: absolute;
-  top: 851px;
+  top: 853px;
   left: 800px;
   z-index: 210;
   transform: translateX(-50%);
-  @include wax-label;
+  @include action-plate;
+
+  &:hover {
+    @include plate-hover;
+  }
 }
 
 .diceRoom .diceCupLabel--no {
-  @include label-off;
+  &,
+  &:hover {
+    @include plate;
+    @include plate-off;
+  }
 }
 
 .diceBell {
   position: absolute;
-  top: 700px;
+  top: 664px;
   left: 1010px;
   width: 210px;
-  height: 190px;
+  height: 226px;
+}
+
+.diceRoom .diceBell--no {
+  cursor: default;
 }
 
 .diceBellArt {
   position: absolute;
   top: 0;
-  left: 0;
-  transition: transform 0.3s $out;
+  left: 39px;
+  width: 142px;
+  transform-origin: 72% 6%;
+  filter: drop-shadow(0 10px 8px rgba($night, 0.7));
+  transition:
+    transform 0.35s $out,
+    filter 0.35s;
 
-  svg {
-    width: 210px;
-    height: 160px;
-    filter: drop-shadow(0 6px 5px rgba(var(--dice-shadow), 0.5));
-  }
-
-  [data-part='dome'] {
-    transform-origin: 50% 90%;
+  img {
+    width: 100%;
+    height: auto;
   }
 }
 
 .diceBell:not(.diceBell--no):hover .diceBellArt {
   transform: translateY(-4px);
+  filter: drop-shadow(0 0 18px rgba(255, 180, 80, 0.75));
 }
 
 .diceBell--no .diceBellArt {
-  opacity: 0.6;
-}
-
-.diceBellWave {
-  position: absolute;
-  top: 72px;
-  left: 105px;
-  width: 120px;
-  height: 120px;
-  margin: -60px;
-  border: 2px solid $brass-hi;
-  border-radius: 50%;
-  opacity: 0;
+  filter: brightness(0.5) saturate(0.7)
+    drop-shadow(0 10px 8px rgba($night, 0.7));
 }
 
 .diceBellArt--ring {
-  [data-part='dome'] {
-    animation: diceRing 0.8s;
-  }
-
-  .diceBellWave {
-    animation: diceWave 0.9s ease-out;
-  }
+  animation: diceRing 0.8s;
 }
 
 .diceBellLabel {
   position: absolute;
-  top: 151px;
+  top: 189px;
   left: 50%;
   transform: translateX(-50%);
-  @include wax-label;
+  @include action-plate;
+}
+
+.diceBell:not(.diceBell--no):hover .diceBellLabel {
+  @include plate-hover;
 }
 
 .diceBell--no .diceBellLabel {
-  @include label-off;
+  @include plate-off;
 }
 
+// Grows upwards when it wraps, so it never slides down over the slate.
 .diceSlip {
   position: absolute;
-  top: 669px;
+  bottom: 196px;
   left: 800px;
   z-index: 170;
+  width: max-content;
   min-width: 320px;
-  padding: $spacing-2 $spacing-6;
+  max-width: 640px;
+  padding: 7px 26px;
   transform: translateX(-50%) rotate(-0.4deg);
-  background: $paper-2;
+  background: linear-gradient(90deg, $paper-2, $paper 30% 70%, $paper-2);
   @include hand($ink, 1.0625rem);
   text-align: center;
-  white-space: nowrap;
+  text-wrap: balance;
   pointer-events: none;
   clip-path: polygon(
     0 8%,
@@ -1116,46 +1045,37 @@ $hand-font: (Georgia, 'Times New Roman', serif);
 
 .diceSlate {
   position: absolute;
-  top: 706px;
-  left: 372px;
-  width: 286px;
-  height: 180px;
-  padding: 11px;
+  top: 698px;
+  left: 360px;
+  width: 312px;
+  height: 204px;
+  border: solid transparent;
+  border-width: 38px 32px 46px 46px;
+  border-image: url('/taverna/mesa/lousa.webp') 134 112 176 168 fill / 38px 32px
+    46px 46px stretch;
   transform: rotate(-1.2deg);
-  border-radius: 6px;
-  background: linear-gradient(180deg, #6d4d31, $wood);
-  box-shadow:
-    0 6px 12px rgba(var(--dice-shadow), 0.55),
-    inset 0 1px 0 rgba($brass-hi, 0.4);
-}
-
-.diceSlateInner {
-  position: relative;
-  height: 100%;
-  padding: $spacing-2 $spacing-2 0;
-  border-radius: 3px;
-  background: $chalk-board;
-  box-shadow: inset 0 2px 8px rgba($groove, 0.66);
   color: $chalk;
   text-align: center;
+  filter: drop-shadow(0 9px 9px rgba($night, 0.65));
 }
 
 .diceSlateTitle {
-  margin: 0;
-  @include display(#d9ceb4, 1rem);
+  margin: -2px 0 0;
+  @include display(#e0d5bc, 1rem);
 }
 
 .diceSlateTotal {
   position: relative;
   display: inline-block;
-  margin-top: $spacing-1;
-  @include display($chalk, 3.75rem, $font-weight-bold, 1.1);
+  @include display($chalk, 3.375rem, $font-weight-bold, 1.1);
   font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 6px rgba($chalk, 0.35);
 }
 
 .diceSlateNote {
-  margin: $spacing-1 0 0;
-  @include hand(#e1d8c3, 1rem, 1.3);
+  margin: 0 (-$spacing-2);
+  @include hand(#e1d8c3, 0.9375rem, 1.2);
+  white-space: nowrap;
 }
 
 .diceSlate--lost {
@@ -1167,7 +1087,7 @@ $hand-font: (Georgia, 'Times New Roman', serif);
     &::after {
       content: '';
       position: absolute;
-      top: 52%;
+      top: 50%;
       right: -14px;
       left: -14px;
       height: 6px;
@@ -1188,23 +1108,30 @@ $hand-font: (Georgia, 'Times New Roman', serif);
   width: 302px;
   height: 524px;
   color: #f3e3c2;
-  @include plank;
+  filter: drop-shadow(0 12px 14px rgba($night, 0.65));
+}
+
+// The painting spills past the board's box.
+.diceRaceBoard {
+  position: absolute;
+  top: -41px;
+  left: -81px;
+  width: 454px;
+  max-width: none;
+  height: 639px;
+  pointer-events: none;
 }
 
 .diceRaceGoal {
   position: absolute;
-  top: 16px;
-  right: 51px;
-  left: 51px;
+  top: 4px;
+  right: 61px;
+  left: 61px;
   display: grid;
   place-items: center;
   height: 44px;
-  border-radius: 4px;
-  background: $brass-hi;
-  @include display($slate-ink, 1.3125rem, $font-weight-bold, 1);
-  box-shadow:
-    0 2px 4px rgba($groove, 0.6),
-    inset 0 0 0 1px $brass-lo;
+  @include plate;
+  @include display($gold, 1.3125rem, $font-weight-bold, 1);
 }
 
 .diceRaceHole {
@@ -1213,10 +1140,10 @@ $hand-font: (Georgia, 'Times New Roman', serif);
   height: 12px;
   margin: -6px;
   border-radius: 50%;
-  background: #1b110a;
+  background: #140b05;
   box-shadow:
-    inset 0 2px 2px $groove,
-    0 1px 0 rgba($brass-hi, 0.35);
+    inset 0 2px 3px $night,
+    0 1px 0 rgba(255, 215, 150, 0.45);
   transition:
     background-color 0.3s,
     box-shadow 0.3s;
@@ -1229,15 +1156,18 @@ $hand-font: (Georgia, 'Times New Roman', serif);
 }
 
 .diceRaceHole--may {
-  background: #c98a45;
-  box-shadow: 0 0 0 2px #f0cf95;
+  background: #ffcf73;
+  box-shadow: 0 0 9px 2px rgba(255, 190, 90, 0.75);
 }
 
 .diceRaceTick {
   position: absolute;
   left: 151px;
   transform: translate(-50%, -50%);
-  @include display(#e6cfa3, 0.9375rem, $font-weight-semibold, 1);
+  @include display(#ffe9bd, 0.9375rem, $font-weight-bold, 1);
+  text-shadow:
+    0 1px 3px $night,
+    0 0 5px $night;
 }
 
 .diceRacePeg {
@@ -1249,55 +1179,76 @@ $hand-font: (Georgia, 'Times New Roman', serif);
   height: 28px;
   margin: -14px;
   border-radius: 50%;
-  box-shadow: 0 6px 6px rgba($groove, 0.7);
+  box-shadow:
+    4px 9px 7px rgba($night, 0.65),
+    inset -3px -4px 6px rgba(40, 15, 0, 0.6);
   transition: transform 1s $out;
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 5px;
+    left: 7px;
+    width: 9px;
+    height: 6px;
+    border-radius: 50%;
+    background: rgba(255, 248, 220, 0.75);
+    filter: blur(1px);
+  }
 }
 
 .diceRacePeg--you {
-  background: radial-gradient(
-    circle at 36% 30%,
-    $brass-lit,
-    #c4965a 45%,
-    #6e4c28
-  );
+  background: radial-gradient(circle at 36% 30%, #ffe9b0, #cf9a3f 45%, #6b4313);
 }
 
 .diceRacePeg--opp {
-  background: radial-gradient(circle at 36% 30%, #d98a78, $wax 48%, #4b150e);
+  background: radial-gradient(circle at 36% 30%, #e08a72, #9a2f1e 48%, #48120a);
 }
 
 .diceRaceWho {
   position: absolute;
-  bottom: 12px;
-  width: 140px;
-  padding: $spacing-2 0;
-  border-radius: 6px;
+  bottom: 2px;
+  width: 124px;
+  padding: 5px 0;
+  border: 1px solid transparent;
+  border-radius: $radius-lg;
+  background: rgba(18, 11, 6, 0.62);
   text-align: center;
-  transition: background-color 0.3s;
+  transition:
+    background-color 0.3s,
+    border-color 0.3s;
 }
 
 .diceRaceWho--you {
-  left: 8px;
+  left: 22px;
 }
 
 .diceRaceWho--opp {
-  right: 8px;
-}
-
-.diceRaceWho--on {
-  background: #2a1a10;
-  box-shadow: inset 0 0 0 1px $brass;
+  right: 22px;
 }
 
 .diceRaceName {
   display: block;
+  overflow: hidden;
+  padding: 0 $spacing-1;
   @include display(#ecd9b4, 0.9375rem);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .diceRaceScore {
   display: block;
-  @include display(#f3e3c2, 2.125rem, $font-weight-bold, 1.1);
+  @include display(#f6e7c6, 2rem, $font-weight-bold, 1.1);
   font-variant-numeric: tabular-nums;
+}
+
+.diceRaceWho--on {
+  border-color: $gold;
+  background: $plate;
+
+  .diceRaceScore {
+    color: $gold;
+  }
 }
 
 .diceRaceGain {
@@ -1306,9 +1257,8 @@ $hand-font: (Georgia, 'Times New Roman', serif);
   z-index: 5;
   padding: $spacing-2 $spacing-3;
   transform: translateX(-50%);
-  border-radius: 3px;
-  background: $ox;
-  @include display(#fff3d6, 1.875rem, $font-weight-bold, 1);
+  @include plate;
+  @include display($gold, 1.875rem, $font-weight-bold, 1);
   white-space: nowrap;
   animation: diceGain 1.5s forwards;
 }
@@ -1317,23 +1267,24 @@ $hand-font: (Georgia, 'Times New Roman', serif);
 
 .diceGloom {
   position: absolute;
-  top: -200px;
-  right: -60%;
-  bottom: -200px;
-  left: -60%;
+  inset: -300px -900px;
   z-index: 150;
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.8s;
   background: radial-gradient(
-    ellipse at 50% 45%,
-    rgba(var(--dice-shade), 0.15) 12%,
-    rgba(var(--dice-shade), 0.86) 48%
+    ellipse 1700px 900px at 50% 46%,
+    rgba($night, 0.1) 18%,
+    rgba($night, 0.86) 55%
   );
 }
 
 .diceGloom--on {
   opacity: 1;
+}
+
+.diceGloom--over {
+  background: rgba($night, 0.74);
 }
 
 .diceRibbon {
@@ -1349,7 +1300,7 @@ $hand-font: (Georgia, 'Times New Roman', serif);
   b {
     display: inline-block;
     padding: $spacing-4 $spacing-8;
-    background: $ox;
+    background: $rust;
     @include display(#ffe9bd, 2.25rem, $font-weight-bold, 1.1);
     clip-path: polygon(0 0, 100% 0, 96% 50%, 100% 100%, 0 100%, 4% 50%);
     animation: diceRibbon 1.9s forwards;
@@ -1364,12 +1315,12 @@ $hand-font: (Georgia, 'Times New Roman', serif);
   width: 480px;
   transform: rotate(-0.8deg);
   border-radius: 3px;
-  box-shadow: 0 20px 40px rgba(var(--dice-shadow), 0.65);
+  box-shadow: 0 20px 40px rgba($night, 0.7);
 }
 
 .diceAskPaper {
   padding: $spacing-8 $spacing-10;
-  background: linear-gradient(180deg, $paper-hi, $paper 30%, $paper-2);
+  background: linear-gradient(180deg, $paper-hi, $paper 35%, $paper-2);
   color: $ink;
   text-align: center;
 }
@@ -1391,14 +1342,72 @@ $hand-font: (Georgia, 'Times New Roman', serif);
 }
 
 .diceRoom .diceAskStay {
-  @include wax-label;
+  @include action-plate;
 }
 
 .diceRoom .diceAskGo {
-  @include wax-label;
+  @include action-plate;
+  border-color: $rust;
   background: transparent;
   color: $rust;
-  box-shadow: inset 0 0 0 1px $rust;
+  box-shadow: none;
+}
+
+// The note before the simulated dice switch on. Portaled to body, so it is
+// fixed to the viewport and outside the scaled table.
+.dicePhysicsAsk {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 430;
+  width: 480px;
+  max-width: calc(100vw - $spacing-8);
+  transform: translate(-50%, -50%) rotate(-0.8deg);
+  border-radius: 3px;
+  box-shadow: 0 20px 40px rgba($night, 0.7);
+}
+
+.dicePhysicsAskPaper {
+  padding: $spacing-8 $spacing-10;
+  background: linear-gradient(180deg, $paper-hi, $paper 35%, $paper-2);
+  color: $ink;
+  text-align: center;
+}
+
+.dicePhysicsAskTitle {
+  margin: 0 0 $spacing-3;
+  @include display($rust, 1.75rem, $font-weight-bold, 1.15);
+}
+
+.dicePhysicsAskText {
+  margin: 0 0 $spacing-3;
+  @include hand($ink, 1.0625rem, 1.45);
+}
+
+.dicePhysicsAskNote {
+  margin: 0 0 $spacing-5;
+  @include hand($rust, 1rem, 1.45);
+}
+
+.dicePhysicsAskButtons {
+  display: flex;
+  justify-content: center;
+  gap: $spacing-3;
+}
+
+.dicePhysicsAskStay {
+  @include action-plate;
+  // Portaled out of the room, so it brings its own ring.
+  @include focus-ring($rust);
+  border-color: $rust;
+  background: transparent;
+  color: $rust;
+  box-shadow: none;
+}
+
+.dicePhysicsAskOn {
+  @include action-plate;
+  @include focus-ring($rust);
 }
 
 // --- the bill: end of the match ---
@@ -1410,7 +1419,7 @@ $hand-font: (Georgia, 'Times New Roman', serif);
   z-index: 400;
   width: 460px;
   height: 690px;
-  padding: $spacing-10 $spacing-12 0;
+  padding: 38px $spacing-12 0;
   transform: translateY(-1000px) rotate(9deg);
   color: $ink;
   text-align: center;
@@ -1427,28 +1436,40 @@ $hand-font: (Georgia, 'Times New Roman', serif);
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(180deg, $paper-hi, $paper 30%, $paper-2);
-  filter: drop-shadow(0 6px 5px rgba(var(--dice-shadow), 0.5));
-  clip-path: polygon(
-    0 0,
-    100% 0,
-    100% 97%,
-    95% 99%,
-    90% 97%,
-    84% 100%,
-    77% 98%,
-    70% 100%,
-    62% 97%,
-    55% 99%,
-    47% 97%,
-    40% 100%,
-    32% 98%,
-    25% 100%,
-    17% 97%,
-    10% 99%,
-    4% 97%,
-    0 99%
-  );
+  filter: drop-shadow(0 18px 22px rgba($night, 0.75));
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(
+        ellipse at 50% 40%,
+        transparent 55%,
+        rgba(122, 78, 30, 0.35)
+      ),
+      linear-gradient(180deg, $paper-hi, $paper 35%, $paper-2);
+    clip-path: polygon(
+      0 0,
+      100% 0,
+      100% 97%,
+      95% 99%,
+      90% 97%,
+      84% 100%,
+      77% 98%,
+      70% 100%,
+      62% 97%,
+      55% 99%,
+      47% 97%,
+      40% 100%,
+      32% 98%,
+      25% 100%,
+      17% 97%,
+      10% 99%,
+      4% 97%,
+      0 99%
+    );
+  }
 }
 
 .diceBillTitle {
@@ -1471,7 +1492,7 @@ $hand-font: (Georgia, 'Times New Roman', serif);
   display: flex;
   justify-content: space-between;
   padding: $spacing-2 0;
-  border-bottom: 1px solid $paper-line;
+  border-bottom: 1px dotted $dotted;
   font-size: 1.0625rem;
 
   dd {
@@ -1488,13 +1509,15 @@ $hand-font: (Georgia, 'Times New Roman', serif);
   height: 150px;
   margin: $spacing-4 auto $spacing-1;
   border-radius: 50%;
-  @include display(#f8e3b8, 1.25rem, $font-weight-bold, 1);
+  @include display(#fbe7bd, 1.1875rem, $font-weight-bold, 1);
+  text-shadow: 0 1px 3px #3b0d05;
   transition: transform 0.2s $out;
 
   svg {
     position: absolute;
     inset: 0;
     z-index: -1;
+    filter: drop-shadow(0 5px 5px rgba(60, 20, 5, 0.6));
   }
 
   &:hover {
@@ -1507,58 +1530,31 @@ $hand-font: (Georgia, 'Times New Roman', serif);
 }
 
 .diceRoom .diceBillAlt {
-  padding: $spacing-2 $spacing-3;
+  padding: 6px $spacing-3;
   @include hand($ink, 1.0625rem);
   text-decoration: underline;
   text-underline-offset: 4px;
 }
 
+// Waits by the coins, then grows where the winner's purse lands.
 .dicePurse {
   position: absolute;
-  top: 470px;
-  left: 1040px;
+  top: 467px;
+  left: 1084px;
   z-index: 399;
-  width: 250px;
-  transform: translate(420px, -800px);
+  width: 221px;
+  height: auto;
+  transform: translate(280px, 250px) scale(0.8);
   visibility: hidden;
-  filter: drop-shadow(0 6px 5px rgba(var(--dice-shadow), 0.5));
+  pointer-events: none;
+  filter: drop-shadow(0 0 22px rgba(255, 180, 80, 0.5))
+    drop-shadow(0 10px 6px rgba($night, 0.7));
   transition: transform 0.9s 0.25s $out;
 }
 
 .dicePurse--on {
   transform: none;
   visibility: visible;
-}
-
-@keyframes diceFlame {
-  0%,
-  100% {
-    transform: scale(1) skewX(0);
-  }
-
-  22% {
-    transform: scale(0.94, 1.07) skewX(3deg);
-  }
-
-  48% {
-    transform: scale(1.05, 0.95) skewX(-3deg);
-  }
-
-  73% {
-    transform: scale(0.97, 1.04) skewX(1.5deg);
-  }
-}
-
-@keyframes diceBlink {
-  0%,
-  95%,
-  100% {
-    transform: scaleY(1);
-  }
-
-  97% {
-    transform: scaleY(0.08);
-  }
 }
 
 @keyframes diceRing {
@@ -1580,18 +1576,6 @@ $hand-font: (Georgia, 'Times New Roman', serif);
 
   78% {
     transform: rotate(-2deg);
-  }
-}
-
-@keyframes diceWave {
-  from {
-    transform: scale(0.6);
-    opacity: 0.8;
-  }
-
-  to {
-    transform: scale(2.4);
-    opacity: 0;
   }
 }
 

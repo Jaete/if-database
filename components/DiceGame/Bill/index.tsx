@@ -1,10 +1,12 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import Image from 'next/image';
 import type { ISnapshot } from '@/lib/diceGame/controller';
+import { capitalize, theFoe } from '@/lib/diceGame/opponents';
 import { formatPoints } from '@/lib/diceGame/text';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
-import { DicePurseIcon, DiceSealIcon } from '../../Icons';
+import { DiceSealIcon } from '../../Icons';
 import BillHandles from './handles';
 
 interface IProps {
@@ -17,7 +19,8 @@ interface IProps {
 const Bill = ({ snapshot, onRematch, onChangeGoal }: IProps) => {
   const handles = useCssHandles(BillHandles);
   const sealRef = useRef<HTMLButtonElement>(null);
-  const { bill, match } = snapshot;
+  const { bill, match, foe } = snapshot;
+  const theOpponent = capitalize(theFoe(foe));
   const won = match.winner === 'you';
 
   useEffect(() => {
@@ -26,7 +29,7 @@ const Bill = ({ snapshot, onRematch, onChangeGoal }: IProps) => {
 
   const lines = [
     ['Você', formatPoints(match.score.you)],
-    ['O Encapuzado', formatPoints(match.score.opp)],
+    [theOpponent, formatPoints(match.score.opp)],
     ['Meta', formatPoints(match.goal)],
     ['Seus turnos', match.history.filter((h) => h.side === 'you').length],
     ['Seu melhor turno', formatPoints(match.best)],
@@ -35,12 +38,16 @@ const Bill = ({ snapshot, onRematch, onChangeGoal }: IProps) => {
 
   return (
     <>
-      <div
+      <Image
+        src="/taverna/mesa/bolsa.webp"
+        alt=""
+        width={342}
+        height={480}
+        unoptimized
+        loading="eager"
+        draggable={false}
         className={`${handles.dicePurse}${bill && won ? ` ${applyModifiers(handles.dicePurse, 'on')}` : ''}`}
-        aria-hidden="true"
-      >
-        <DicePurseIcon />
-      </div>
+      />
       <section
         className={`${handles.diceBill}${bill ? ` ${applyModifiers(handles.diceBill, 'on')}` : ''}`}
         aria-live="polite"
@@ -53,8 +60,8 @@ const Bill = ({ snapshot, onRematch, onChangeGoal }: IProps) => {
             </h2>
             <p className={handles.diceBillSub}>
               {won
-                ? 'O Encapuzado empurra a bolsa para o seu lado.'
-                : 'O Encapuzado recolhe os dados sem dizer nada.'}
+                ? `${theOpponent} empurra a bolsa para o seu lado.`
+                : `${theOpponent} recolhe os dados sem dizer nada.`}
             </p>
             <dl className={handles.diceBillList}>
               {lines.map(([term, value]) => (
@@ -78,7 +85,7 @@ const Bill = ({ snapshot, onRematch, onChangeGoal }: IProps) => {
               className={handles.diceBillAlt}
               onClick={onChangeGoal}
             >
-              Trocar a meta
+              Trocar meta ou rival
             </button>
           </>
         )}

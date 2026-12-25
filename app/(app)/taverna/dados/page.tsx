@@ -1,8 +1,9 @@
-import type { Metadata } from 'next';
-import { connectDB } from '@/lib/db';
-import { isImageUrl } from '@/lib/imageUrl';
-import PlayerModel from '@/db/players/players';
+import type { Metadata, Viewport } from 'next';
 import { getAuthorizedSession } from '@/services/auth.service';
+import {
+  loadDiceRivals,
+  loadTavernPlayer,
+} from '@/services/tavernPlayer.service';
 import DiceGame from '@/components/DiceGame';
 
 export const dynamic = 'force-dynamic';
@@ -12,37 +13,19 @@ export const metadata: Metadata = {
   description: 'Um jogo de dados na mesa da taverna.',
 };
 
-/** Name and photo of the account's latest sheet. Read only. */
-async function loadPlayer(): Promise<{ name: string; image?: string }> {
-  const fallback = { name: 'Você' };
-  try {
-    await connectDB();
-    const session = await getAuthorizedSession();
-    // Never query with an undefined owner: it would match ownerless sheets.
-    if (typeof session?.forumUserId !== 'number') return fallback;
-    const sheet = await PlayerModel.findOne({
-      ownerForumUserId: session.forumUserId,
-    })
-      .select('name image')
-      .sort({ updatedAt: -1 })
-      .lean<{ name?: string; image?: string } | null>();
-    if (!sheet?.name) return fallback;
-    // Without a usable photo the portrait shows the silhouette, name kept.
-    const image =
-      sheet.image && isImageUrl(sheet.image) ? sheet.image : undefined;
-    return image ? { name: sheet.name, image } : { name: sheet.name };
-  } catch (error) {
-    console.error('Failed to load the dice player:', error);
-    return fallback;
-  }
-}
+// Lets the table reach the edges of a notched phone; it pads itself.
+export const viewport: Viewport = {
+  colorScheme: 'dark light',
+  viewportFit: 'cover',
+};
 
 export default async function TavernaDadosPage() {
-  const player = await loadPlayer();
+  const { player, city } = await loadTavernPlayer(getAuthorizedSession);
+  const rivals = await loadDiceRivals(city);
 
   return (
     <main>
-      <DiceGame player={player} />
+      <DiceGame player={player} rivals={rivals} />
     </main>
   );
 }

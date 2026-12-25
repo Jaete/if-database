@@ -1,12 +1,10 @@
 const DiceGameHandles = [
   'diceRoom',
-  'diceShade',
   'diceStage',
-  'diceLight',
-  'diceMug',
-  'diceLamp',
+  'diceTankard',
   'diceStakes',
   'diceExit',
+  'diceRules',
   'diceGloom',
   'diceRibbon',
 ] as const;

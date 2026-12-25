@@ -1,6 +1,8 @@
 /** Table texts (pt-BR). */
 import { feltDice, selection } from './engine';
 import type { IMatch } from './engine';
+import { capitalize, HOODED, theFoe } from './opponents';
+import type { IFoe } from './opponents';
 import type { IGroup } from './rules';
 
 export const formatPoints = (n: number) => n.toLocaleString('pt-BR');
@@ -21,18 +23,26 @@ const phrase = (groups: IGroup[]) => {
 };
 
 /** What the paper slip says while nothing else was announced. */
-export const hint = (match: IMatch, busy: boolean, held: boolean): string => {
+export const hint = (
+  match: IMatch,
+  busy: boolean,
+  held: boolean,
+  foe: IFoe = HOODED,
+  /** Fingers instead of a mouse. */
+  touch = false
+): string => {
+  const press = touch ? 'Toque' : 'Clique';
   if (busy && held) return 'Chacoalhe à vontade e solte para virar o copo.';
   if (busy || match.phase === 'over') {
     return match.active === 'you'
       ? 'Os dados correm pela mesa…'
-      : 'O Encapuzado pega o copo…';
+      : `${capitalize(theFoe(foe))} pega o copo…`;
   }
   if (match.phase === 'ready') {
-    return 'Sua vez. Clique no copo, ou segure para chacoalhar e solte.';
+    return `Sua vez. ${press} no copo, ou segure para chacoalhar e solte.`;
   }
   if (!match.selected.length) {
-    return 'Clique nos dados que quer separar. Ao menos um precisa pontuar.';
+    return `${press} nos dados que quer separar. Ao menos um precisa pontuar.`;
   }
   const { bad, groups, points } = selection(match);
   if (bad.length) {

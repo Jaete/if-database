@@ -1,6 +1,5 @@
 const RulesBookHandles = [
   'diceBook',
-  'diceBookCover',
   'diceBookPage',
   'diceBookTitle',
   'diceBookRow',

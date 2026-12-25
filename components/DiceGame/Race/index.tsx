@@ -1,7 +1,9 @@
 'use client';
 
+import Image from 'next/image';
 import type { ISnapshot } from '@/lib/diceGame/controller';
 import { selection } from '@/lib/diceGame/engine';
+import { theFoe } from '@/lib/diceGame/opponents';
 import { formatPoints } from '@/lib/diceGame/text';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import RaceHandles from './handles';
@@ -18,7 +20,7 @@ const holeTop = (i: number) => BASE - i * HOLE_STEP;
 
 const Race = ({ snapshot }: IProps) => {
   const handles = useCssHandles(RaceHandles);
-  const { match, gain } = snapshot;
+  const { match, gain, foe } = snapshot;
   const step = match.goal / HOLES;
   const current = selection(match);
   const atRisk = match.turn + (current.bad.length ? 0 : current.points);
@@ -27,8 +29,18 @@ const Race = ({ snapshot }: IProps) => {
   return (
     <section
       className={handles.diceRace}
-      aria-label={`Placar: você ${formatPoints(match.score.you)}, o Encapuzado ${formatPoints(match.score.opp)}, meta ${formatPoints(match.goal)}`}
+      aria-label={`Placar: você ${formatPoints(match.score.you)}, ${theFoe(foe)} ${formatPoints(match.score.opp)}, meta ${formatPoints(match.goal)}`}
     >
+      <Image
+        src="/taverna/mesa/placar.webp"
+        alt=""
+        width={1000}
+        height={1533}
+        unoptimized
+        loading="eager"
+        draggable={false}
+        className={handles.diceRaceBoard}
+      />
       <div className={handles.diceRaceGoal}>
         Meta {formatPoints(match.goal)}
       </div>
@@ -74,7 +86,7 @@ const Race = ({ snapshot }: IProps) => {
               className={`${handles.diceRaceWho} ${applyModifiers(handles.diceRaceWho, side)}${on ? ` ${applyModifiers(handles.diceRaceWho, 'on')}` : ''}`}
             >
               <span className={handles.diceRaceName}>
-                {side === 'you' ? 'Você' : 'Encapuzado'}
+                {side === 'you' ? 'Você' : foe.name}
               </span>
               <b className={handles.diceRaceScore}>{formatPoints(score)}</b>
             </div>

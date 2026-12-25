@@ -25,7 +25,6 @@ const RulesBook = ({ ref, hits, onOpen }: IProps) => {
       aria-label="Tabela de combinações: abrir em tamanho grande"
       onClick={onOpen}
     >
-      <span className={handles.diceBookCover} />
       <span className={handles.diceBookPage}>
         <span className={handles.diceBookTitle}>O que vale ponto</span>
         {RULES_TABLE.map((row) => (

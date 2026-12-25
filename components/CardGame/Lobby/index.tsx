@@ -28,6 +28,7 @@ interface IProps {
 const boxNote = (status: TDeckStatus, size: number) => {
   if (status === 'loading') return 'Abrindo a caixa...';
   if (status === 'error') return 'Não abriu. Tentar de novo';
+  if (status === 'guest') return 'Sem conta. Identificar de novo';
   const missing = RULES.deckSize - size;
   if (!missing) return `Selado, ${size} cartas`;
   const count = Math.abs(missing);
@@ -53,6 +54,7 @@ const Lobby = ({
   const boxRef = useRef<HTMLButtonElement>(null);
   const bad =
     deckStatus === 'error' ||
+    deckStatus === 'guest' ||
     (deckStatus === 'ready' && savedSize !== RULES.deckSize);
 
   useEffect(() => {

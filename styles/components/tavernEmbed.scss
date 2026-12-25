@@ -1,0 +1,56 @@
+@use '../../styles/globals' as *;
+
+// The frame of the embedded tavern. The games' rooms are painted and dark in
+// both themes, so the whole frame keeps the dark tokens.
+
+// The games own the bottom of the screen, so the embed has no theme switch (it
+// follows the OS or `?tema=`) and its only button sits in the top left corner.
+body:has(.tavernHub, .diceRoom, .cardGame, .tavernEmbedWait) .embedThemeToggle {
+  display: none;
+}
+
+.tavernEmbedFull {
+  @include theme-scope(dark);
+  @include flex-center();
+  position: fixed;
+  top: calc(#{$spacing-2} + env(safe-area-inset-top, 0px));
+  left: calc(#{$spacing-2} + env(safe-area-inset-left, 0px));
+  z-index: 960;
+  width: $spacing-8;
+  height: $spacing-8;
+  padding: 0;
+  border: 1px solid $color-border-control;
+  border-radius: $radius-full;
+  background-color: with-alpha($surface-raised, 0.85);
+  color: $color-text-muted;
+  cursor: pointer;
+  opacity: 0.6;
+  @include elevation(1);
+  @include focus-ring;
+
+  @include mobile {
+    width: $spacing-11;
+    height: $spacing-11;
+  }
+
+  &:hover,
+  &:focus-visible {
+    opacity: 1;
+    color: $color-accent;
+    border-color: $color-accent-line;
+  }
+}
+
+.tavernEmbedFullIcon {
+  width: $spacing-4;
+  height: $spacing-4;
+}
+
+.tavernEmbedWait {
+  @include theme-scope(dark);
+  @include flex-center();
+  height: 100dvh;
+  margin: 0;
+  background: $surface;
+  @include cinzel-md($color-accent, $font-weight-semibold);
+}

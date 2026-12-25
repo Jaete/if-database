@@ -1,13 +1,18 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import Image from 'next/image';
 import type { ISnapshot } from '@/lib/diceGame/controller';
-import { canRoll, feltDice, selection } from '@/lib/diceGame/engine';
-import { formatPoints, hint } from '@/lib/diceGame/text';
+import { theFoe } from '@/lib/diceGame/opponents';
+import { formatPoints } from '@/lib/diceGame/text';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
-import { DiceBellIcon, DiceCupIcon } from '../../Icons';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { DiceCupIcon } from '../../Icons';
+import { animate } from '../animate';
 import Die from '../Die';
+import { TOUCH } from '../handheld';
 import { railLayout } from '../layout';
+import { tableView } from '../tableView';
 import TableHandles from './handles';
 
 interface IProps {
@@ -24,15 +29,6 @@ interface IProps {
   onHurry: () => void;
 }
 
-const animate = (el: Element | null, frames: Keyframe[], duration: number) => {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  el?.animate(frames, {
-    duration,
-    easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
-    composite: 'add',
-  });
-};
-
 const Table = (props: IProps) => {
   const { snapshot, attachCup, attachDie, cupCount, held, refusals } = props;
   const { onToggle, onRoll, onBank, onHurry } = props;
@@ -40,56 +36,13 @@ const Table = (props: IProps) => {
   const cupRef = useRef<HTMLButtonElement | null>(null);
   const slipRef = useRef<HTMLDivElement>(null);
 
-  const { match, busy, screen, hurried, bill } = snapshot;
-  const me = match.active === 'you';
-  const over = match.phase === 'over';
-  const bust = match.phase === 'bust';
-  const current = selection(match);
-  const bad = current.bad.length > 0;
-  const felt = feltDice(match).length;
-  const left = felt - match.selected.length;
-  const total = match.turn + (bad ? 0 : current.points);
-  const live = me && match.phase === 'choose' && !busy;
-  const ready = me && match.phase === 'ready' && !busy;
-  const mayRoll = ready || (live && canRoll(match));
-  const mayBank = live && current.ok;
+  const { match, screen, hurried, bill, foe } = snapshot;
+  const touch = useMediaQuery(TOUCH);
+  const view = tableView(snapshot, held, touch);
+  const { me, over, bust, current, bad, total, live, slip } = view;
+  const { mayRoll, mayBank, rollLabel, bankLabel, slateNote } = view;
 
-  const rollLabel = !me
-    ? hurried
-      ? 'Apressado'
-      : 'Apressar a vez dele'
-    : ready
-      ? 'Rolar os 6 dados'
-      : live && current.ok
-        ? left
-          ? left === 1
-            ? 'Rolar o que resta'
-            : `Rolar os ${left} que restam`
-          : 'Rolar os 6 de novo'
-        : match.phase === 'roll'
-          ? 'Rolando…'
-          : 'Rolar o resto';
-
-  const bankLabel = mayBank
-    ? match.score.you + total >= match.goal
-      ? `Guardar ${formatPoints(total)} e vencer`
-      : `Guardar ${formatPoints(total)} e passar`
-    : 'Guardar e passar';
-
-  const slip = over ? '' : (snapshot.note ?? hint(match, busy, held));
   const rail = railLayout(match.kept, match.active);
-
-  const slateNote = bust
-    ? 'pontos perdidos'
-    : bad
-      ? 'há dado que não pontua'
-      : match.turn && current.points
-        ? `${formatPoints(match.turn)} separados + ${formatPoints(current.points)} agora`
-        : total
-          ? me
-            ? 'em jogo, ainda não guardados'
-            : 'em jogo'
-          : 'nada em jogo ainda';
 
   const playing = screen === 'play' && !bill;
   useEffect(() => {
@@ -122,6 +75,12 @@ const Table = (props: IProps) => {
     <div className={handles.dicePlay} hidden={screen !== 'play'}>
       <div className={handles.diceBoard}>
         <div className={handles.diceFelt} />
+        {['top', 'bottom', 'left', 'right'].map((edge) => (
+          <div
+            key={edge}
+            className={`${handles.diceRim} ${applyModifiers(handles.diceRim, edge)}`}
+          />
+        ))}
         {(['opp', 'you'] as const).map((side) => (
           <div
             key={side}
@@ -139,7 +98,7 @@ const Table = (props: IProps) => {
             <span>
               {side === 'you'
                 ? 'Dados que você separou'
-                : 'Dados que o Encapuzado separou'}
+                : `Dados que ${theFoe(foe)} separou`}
             </span>
           </div>
         ))}
@@ -150,7 +109,7 @@ const Table = (props: IProps) => {
       >
         <div className={handles.diceSlateInner}>
           <h2 className={handles.diceSlateTitle}>
-            {bust ? 'Estourou' : me ? 'Seu turno' : 'Turno do Encapuzado'}
+            {bust ? 'Estourou' : me ? 'Seu turno' : `Turno d${theFoe(foe)}`}
           </h2>
           <output className={handles.diceSlateTotal}>
             {formatPoints(bust ? match.lost : total)}
@@ -159,7 +118,10 @@ const Table = (props: IProps) => {
         </div>
       </div>
 
-      <div className={handles.diceCoaster} />
+      <div
+        className={handles.diceCoaster}
+        style={{ visibility: me || over ? undefined : 'hidden' }}
+      />
 
       {match.kept.map((group, i) => (
         <span
@@ -199,8 +161,15 @@ const Table = (props: IProps) => {
           key={snapshot.bell}
           className={`${handles.diceBellArt}${snapshot.bell ? ` ${applyModifiers(handles.diceBellArt, 'ring')}` : ''}`}
         >
-          <span className={handles.diceBellWave} />
-          <DiceBellIcon />
+          <Image
+            src="/taverna/mesa/sino.webp"
+            alt=""
+            width={703}
+            height={944}
+            unoptimized
+            loading="eager"
+            draggable={false}
+          />
         </span>
         <span className={handles.diceBellLabel}>{bankLabel}</span>
       </button>
@@ -228,7 +197,17 @@ const Table = (props: IProps) => {
         // Clicks with no pointer behind them (assistive tech).
         onClick={(e) => e.detail === 0 && onRoll()}
       >
-        <DiceCupIcon count={cupCount} />
+        <Image
+          src="/taverna/mesa/copo.webp"
+          alt=""
+          width={929}
+          height={1004}
+          unoptimized
+          loading="eager"
+          draggable={false}
+          className={handles.diceCupArt}
+        />
+        <DiceCupIcon count={cupCount} className={handles.diceCupMouth} />
       </button>
 
       {!over && !bust && (

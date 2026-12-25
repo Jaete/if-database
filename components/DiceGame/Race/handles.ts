@@ -1,5 +1,6 @@
 const RaceHandles = [
   'diceRace',
+  'diceRaceBoard',
   'diceRaceGoal',
   'diceRaceHole',
   'diceRaceTick',

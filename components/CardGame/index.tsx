@@ -6,6 +6,7 @@ import type { TCardArtMap } from '@/lib/cardArt';
 import type { IAudioManifest } from '@/lib/cardGame/audio';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { useDeck } from '@/hooks/useDeck';
+import { useTavern } from '@/hooks/useTavern';
 import { DECK } from '@/lib/cardGame/cards/placeholder';
 import { deckSizeOf } from '@/lib/cardGame/deck/validate';
 import type { IDeckEntry } from '@/lib/cardGame/types';
@@ -28,6 +29,7 @@ interface IProps {
 const CardGame = ({ art, families, audio }: IProps) => {
   const handles = useCssHandles(CardGameHandles);
   const router = useRouter();
+  const { base, embed, identify } = useTavern();
   const { controller, snapshot, start } = useCardGame();
   const { roomRef, stageRef, scale, toStage } = useStageScale();
   const sound = useTavernAudio(audio);
@@ -41,7 +43,9 @@ const CardGame = ({ art, families, audio }: IProps) => {
   };
   const leave = () => {
     sound.stop();
-    router.push('/taverna');
+    // The embed adds no history entries: they would be the forum page's too.
+    if (embed) router.replace(base, { scroll: false });
+    else router.push(base);
   };
 
   return (
@@ -81,9 +85,11 @@ const CardGame = ({ art, families, audio }: IProps) => {
             deckStatus={deck.status}
             savedSize={deckSizeOf(deck.saved)}
             returning={building === false}
-            onBuild={() =>
-              deck.status === 'error' ? deck.reload() : setBuilding(true)
-            }
+            onBuild={() => {
+              if (deck.status === 'guest') identify?.();
+              else if (deck.status === 'error') deck.reload();
+              else setBuilding(true);
+            }}
             canPlay={deck.status === 'ready' && !draft}
             problem={
               draft
@@ -92,7 +98,9 @@ const CardGame = ({ art, families, audio }: IProps) => {
             }
             onPlay={() => play(deck.saved)}
             onPlayHouse={
-              draft || deck.status === 'error' ? () => play(DECK) : undefined
+              draft || deck.status === 'error' || deck.status === 'guest'
+                ? () => play(DECK)
+                : undefined
             }
             onLeave={leave}
           />

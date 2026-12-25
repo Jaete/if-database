@@ -25,6 +25,7 @@ const createGame = () => {
   const controller = createController({
     director: stage.director,
     clock: {
+      now: () => performance.now(),
       setTimeout: (fn, ms) => window.setTimeout(fn, ms),
       clearTimeout: (handle) => window.clearTimeout(handle as number),
     },
@@ -109,6 +110,7 @@ export const useDiceGame = () => {
   };
 
   return {
+    stage,
     attachTable: stage.attachTable,
     attachCup: stage.attachCup,
     attachDie: stage.attachDie,

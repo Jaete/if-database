@@ -1,5 +1,6 @@
 // The caller's own deck. The account always comes from the session, never from
-// the request, so nobody can name somebody else's deck.
+// the request, so nobody can name somebody else's deck. The forum embed uses
+// its own session, and names the account it expects that session to be.
 import { NextResponse } from 'next/server';
 import { isSameOrigin } from '@/lib/embedRequest';
 import { createFixedWindowLimiter } from '@/lib/fixedWindowLimiter';
@@ -10,6 +11,10 @@ import {
   getAccountDeck,
   saveAccountDeck,
 } from '@/services/cardDeck.service';
+import {
+  getTavernEmbedAccount,
+  isTavernEmbedRequest,
+} from '@/services/tavernEmbed.service';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,7 +29,11 @@ const json = (body: unknown, status = 200) =>
 
 const unauthorized = () => json({ error: 'Não autenticado' }, 401);
 
-const accountId = async () => {
+const accountId = async (request: Request) => {
+  // An embed request never falls back to the app session.
+  if (isTavernEmbedRequest(request)) {
+    return (await getTavernEmbedAccount(request))?.userId ?? null;
+  }
   const session = await getAuthorizedSession();
   return session ? findAccountId(session.username) : null;
 };
@@ -35,9 +44,9 @@ const failure = (label: string, error: unknown) => {
 };
 
 // GET → { deck, saved, collection, dropped, owner }
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const userId = await accountId();
+    const userId = await accountId(request);
     return userId ? json(await getAccountDeck(userId)) : unauthorized();
   } catch (error) {
     return failure('GET', error);
@@ -48,7 +57,7 @@ export async function GET() {
 export async function PUT(request: Request) {
   try {
     if (!isSameOrigin(request)) return json({ error: 'Origem inválida' }, 403);
-    const userId = await accountId();
+    const userId = await accountId(request);
     if (!userId) return unauthorized();
     if (!writeLimit.hit(String(userId))) {
       return json({ error: 'Muitas tentativas. Aguarde um pouco.' }, 429);

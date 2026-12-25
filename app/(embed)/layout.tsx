@@ -16,8 +16,9 @@ export const viewport: Viewport = {
 };
 
 // Order: ?tema= on the URL, then the stored choice, then the OS (no attribute).
-// The shop embed ignores the stored choice and has no switch: it follows the OS.
-const THEME_SCRIPT = `try{var d=document.documentElement,t=new URLSearchParams(location.search).get('tema');if(t==='claro')d.dataset.theme='light';else if(t==='escuro')d.dataset.theme='dark';else if(location.pathname.indexOf('/embed/loja')!==0){var s=localStorage.getItem('ifdb-theme');if(s==='light'||s==='dark')d.dataset.theme=s}}catch(e){}`;
+// The shop and tavern embeds ignore the stored choice and have no switch: they
+// follow the OS.
+const THEME_SCRIPT = `try{var d=document.documentElement,t=new URLSearchParams(location.search).get('tema');if(t==='claro')d.dataset.theme='light';else if(t==='escuro')d.dataset.theme='dark';else if(!/^\\/embed\\/(loja|taverna)/.test(location.pathname)){var s=localStorage.getItem('ifdb-theme');if(s==='light'||s==='dark')d.dataset.theme=s}}catch(e){}`;
 
 export default function EmbedLayout({
   children,
