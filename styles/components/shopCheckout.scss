@@ -1,0 +1,232 @@
+@use '../../styles/globals' as *;
+@use 'playerSheet/vars' as *;
+
+// The cart, the confirmation and the receipt of a shop purchase
+// (components/ShopCheckout), over the frame of sheetCodex.scss.
+
+// ── Cart ──────────────────────────────────────────────────────────────────
+.sheetBuyTray {
+  align-items: center;
+
+  .sheetCodexTrayBtn {
+    min-height: $spacing-10;
+    text-align: center;
+  }
+
+  @include compact {
+    padding: $spacing-3 $spacing-4;
+    max-height: none;
+
+    .sheetCodexTrayMain {
+      flex-basis: 100%;
+    }
+
+    .sheetCodexTrayActs {
+      width: 100%;
+      flex-wrap: nowrap;
+    }
+
+    .sheetCodexTrayBtn {
+      flex: 1 1 auto;
+      padding-inline: $spacing-2;
+    }
+  }
+}
+
+.sheetBuySums {
+  display: flex;
+  align-items: stretch;
+  margin: 0;
+
+  @include compact {
+    width: 100%;
+  }
+}
+
+.sheetBuySum {
+  display: grid;
+  align-content: start;
+  gap: $spacing-1;
+  padding: 0 $spacing-5;
+  border-left: 1px solid $color-border-strong;
+
+  &:first-child {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  dt {
+    white-space: nowrap;
+    text-transform: uppercase;
+    @include caption($color-text-muted, $font-weight-semibold, 1.3);
+  }
+
+  dd {
+    margin: 0;
+    white-space: nowrap;
+    @include mono-lg($color-text, $font-weight-bold, 1.2);
+  }
+
+  &--left dd {
+    color: $color-accent;
+  }
+
+  &--short dd {
+    color: $color-error;
+  }
+
+  @include compact {
+    flex: 1;
+    padding: 0 $spacing-3;
+
+    dd {
+      @include mono-md($color-text, $font-weight-bold, 1.2);
+    }
+
+    &--left dd {
+      color: $color-accent;
+    }
+
+    &--short dd {
+      color: $color-error;
+    }
+  }
+}
+
+.sheetBuyCart {
+  @include main-xs($color-text-muted, $font-weight-regular, 1.45);
+
+  b {
+    color: $color-text;
+    font-weight: $font-weight-semibold;
+  }
+}
+
+// ── Confirmation and receipt ──────────────────────────────────────────────
+.sheetBuyPaper {
+  display: grid;
+  gap: $spacing-4;
+  align-content: start;
+  width: 100%;
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: $spacing-6 $spacing-5 $spacing-8;
+
+  h3 {
+    outline: none;
+    @include cinzel-xl($color-text, $font-weight-bold, 1.2);
+  }
+
+  @include compact {
+    padding: $spacing-4;
+  }
+}
+
+.sheetBuyLead {
+  margin-top: $spacing-1;
+  @include main-sm($color-text-muted, $font-weight-regular);
+}
+
+.sheetBuyLines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  background: $surface;
+}
+
+.sheetBuyLine {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto 5.5rem;
+  align-items: center;
+  gap: $spacing-2 $spacing-3;
+  padding: $spacing-3;
+  border-bottom: 1px solid $color-border;
+
+  &:last-child {
+    border-bottom: 0;
+  }
+
+  &--gone {
+    background: $color-sunk;
+
+    .sheetBuyLineName b {
+      text-decoration: line-through;
+      color: $color-text-muted;
+    }
+  }
+
+  @include compact {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+
+    .sheetBuyLineMid {
+      grid-column: 2;
+      grid-row: 2;
+      justify-self: start;
+    }
+
+    .sheetBuyLineSum {
+      grid-row: 1;
+      grid-column: 3;
+    }
+
+    .sheetStepBtn {
+      min-height: $spacing-9;
+    }
+  }
+}
+
+.sheetBuyLineName {
+  display: grid;
+  gap: $spacing-1;
+  min-width: 0;
+
+  b {
+    @include cinzel-sm($color-text, $font-weight-bold, 1.25);
+  }
+
+  small {
+    @include main-xs($color-text-muted, $font-weight-regular, 1.35);
+  }
+}
+
+.sheetBuyLineSum {
+  white-space: nowrap;
+  text-align: right;
+  @include mono-sm($color-text, $font-weight-bold, 1.3, 0, right);
+}
+
+.sheetBuyOld {
+  text-decoration: line-through;
+}
+
+.sheetBuyNew {
+  color: $color-warning;
+  font-weight: $font-weight-semibold;
+}
+
+.sheetBuyTotal {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: $spacing-3;
+  padding: 0 $spacing-3;
+  @include main-sm($color-text-muted, $font-weight-regular);
+
+  b {
+    white-space: nowrap;
+    @include mono-lg($color-text, $font-weight-bold, 1.2);
+  }
+}
+
+.sheetBuyFinal {
+  padding-top: $spacing-4;
+  border-top: 1px solid $color-border-strong;
+  @include main-sm($color-text, $font-weight-regular, 1.55);
+}
+
+.sheetBuySeal {
+  color: $color-accent-line;
+  margin-right: $spacing-2;
+}

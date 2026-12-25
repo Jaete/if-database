@@ -4,9 +4,10 @@ import type { RefObject } from 'react';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import type { IPurchaseDone } from '@/hooks/useShopPurchase';
 import type { ICatalog } from '@/lib/itemCatalog';
+import { receiptDate } from '@/lib/shopCart';
 import { readInventory } from '@/lib/sheetItems';
-import ItemIcon from '../../../ItemIcon';
-import { formatNumber } from '../../sheetData';
+import ItemIcon from '../../ItemIcon';
+import { formatNumber } from '../../PlayerSheet/sheetData';
 // The receipt is the confirmation's paper, printed: same lines, same styles.
 import ConfirmHandles from '../Confirm/handles';
 
@@ -18,7 +19,7 @@ interface IProps {
 
 const Receipt = ({ catalog, done, headingRef }: IProps) => {
   const handles = useCssHandles(ConfirmHandles);
-  const { purchase, player } = done;
+  const { purchase, player, replayed } = done;
   const at = new Date(purchase.at);
   const inventory = readInventory(
     (player.equipment as { inventory?: unknown } | undefined)?.inventory
@@ -31,21 +32,12 @@ const Receipt = ({ catalog, done, headingRef }: IProps) => {
           <span className={handles.sheetBuySeal} aria-hidden="true">
             ◆
           </span>
-          Compra registrada
+          {replayed ? 'Compra já registrada' : 'Compra registrada'}
         </h3>
         <p className={handles.sheetBuyLead}>
-          {purchase.location},{' '}
-          {at.toLocaleDateString('pt-BR', {
-            day: '2-digit',
-            month: '2-digit',
-            year: 'numeric',
-          })}{' '}
-          às{' '}
-          {at.toLocaleTimeString('pt-BR', {
-            hour: '2-digit',
-            minute: '2-digit',
-          })}
-          . Os itens já estão no inventário.
+          {replayed
+            ? `Essa compra já tinha sido registrada em ${receiptDate(at)}. Nada foi cobrado agora. Para comprar de novo, monte o carrinho outra vez.`
+            : `${purchase.location}, ${receiptDate(at)}. Os itens já estão no inventário.`}
         </p>
       </div>
       <ul className={handles.sheetBuyLines}>
@@ -72,7 +64,11 @@ const Receipt = ({ catalog, done, headingRef }: IProps) => {
                   {line.name} ×{line.qty}
                 </b>
                 <small>
-                  {had ? `na ficha: ${had} → ${now}` : 'novo na ficha'}
+                  {replayed
+                    ? `na ficha: ${now}`
+                    : had
+                      ? `na ficha: ${had} → ${now}`
+                      : 'novo na ficha'}
                 </small>
               </span>
               <span />
@@ -84,7 +80,8 @@ const Receipt = ({ catalog, done, headingRef }: IProps) => {
         })}
       </ul>
       <p className={handles.sheetBuyTotal}>
-        Total pago <b>{formatNumber(purchase.total)} gil</b>
+        {replayed ? 'Total daquela compra' : 'Total pago'}{' '}
+        <b>{formatNumber(purchase.total)} gil</b>
       </p>
       <p className={handles.sheetBuyFinal}>Para equipar, fale com a staff.</p>
     </div>

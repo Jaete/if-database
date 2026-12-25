@@ -1,0 +1,26 @@
+const ShopCartHandles = [
+  'shopCart',
+  'shopCartBuyer',
+  'shopCartBuyerName',
+  'shopCartBuyerPlace',
+  'shopCartPurse',
+  'shopCartBody',
+  'shopCartLead',
+  'shopCartLines',
+  'shopCartLine',
+  'shopCartName',
+  'shopCartCtl',
+  'shopCartSum',
+  'shopCartOld',
+  'shopCartNew',
+  'shopCartTrash',
+  'shopCartFinal',
+  'shopCartEmpty',
+  'shopCartFoot',
+  'shopCartSums',
+  'shopCartSumCell',
+  'shopCartActs',
+  'shopCartBtn',
+] as const;
+
+export default ShopCartHandles;

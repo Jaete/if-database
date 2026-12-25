@@ -4,6 +4,9 @@ import { useState } from 'react';
 import { postToHost } from '@/lib/embedHost';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { useEmbedAutoHeight } from '@/hooks/useEmbedAutoHeight';
+import { useShopBridge } from '@/hooks/useShopBridge';
+import { lockReason } from '@/lib/shopCart';
+import { packOf } from '@/lib/sheetItems';
 import { isImageUrl } from '@/lib/imageUrl';
 import { buildItemDetailModel } from '@/lib/itemDetailModel';
 import {
@@ -11,11 +14,13 @@ import {
   shopIdOf,
   shopOf,
   type ICatalog,
+  type IItemView,
 } from '@/lib/itemCatalog';
 import ItemProps from '../ItemProps';
 import Cards from '../ItemCatalog/Category/Cards';
 import Detail from '../ItemCatalog/Detail';
 import EmbedCloseBridge from '../EmbedCloseBridge';
+import BuyStrip from './BuyStrip';
 import ShopEmbedHandles from './handles';
 import '@/styles/components/itemCatalog.scss';
 import '@/styles/components/shopEmbed.scss';
@@ -43,6 +48,8 @@ const ShopEmbed = ({
   const handles = useCssHandles(ShopEmbedHandles);
   const [open, setOpen] = useState<string | null>(null);
   useEmbedAutoHeight(forumOrigin);
+  // The enlarged view (`local`) sells nothing.
+  const { canBuy, cart, setPacks } = useShopBridge(forumOrigin, !local);
 
   const category = catalog.categories.find((c) => c._id === categoryId);
   if (!category) return null;
@@ -52,6 +59,24 @@ const ShopEmbed = ({
     category.banner && isImageUrl(category.banner) ? category.banner : null;
   const effectByKey = new Map(catalog.effects.map((e) => [e.key, e]));
 
+  const shopId = shopIdOf(category, catalog.shops);
+  const buyOf = (card: IItemView) => {
+    const lock = lockReason(card, shopId);
+    const packs = lock ? 0 : (cart[card._id] ?? 0);
+    return {
+      state: lock ? ('lock' as const) : packs ? ('in' as const) : ('' as const),
+      strip: (
+        <BuyStrip
+          name={card.name}
+          pack={packOf(card)}
+          packs={packs}
+          lock={lock}
+          onChange={(next) => setPacks(card._id, next)}
+        />
+      ),
+    };
+  };
+
   // No post do fórum o detalhe abre no modal do fórum, fora deste iframe.
   const openItem = (slug: string) => {
     if (local || window.parent === window) {
@@ -60,6 +85,17 @@ const ShopEmbed = ({
     }
     const picked = items.find((i) => i.slug === slug);
     if (!picked) return;
+    // The modal's buy bar belongs to the cart script: it goes before the detail.
+    postToHost(forumOrigin, {
+      type: 'embed:shop-item',
+      buy: {
+        id: picked._id,
+        name: picked.name,
+        price: Number(picked.price) || 0,
+        pack: packOf(picked),
+        lock: lockReason(picked, shopId),
+      },
+    });
     // O fórum desenha o modal sozinho, com o detalhe já montado (sem iframe).
     postToHost(forumOrigin, {
       type: 'embed:open-item',
@@ -96,6 +132,7 @@ const ShopEmbed = ({
         checked={[]}
         onToggleChecked={noop}
         onOpen={openItem}
+        buyOf={canBuy ? buyOf : undefined}
       />
       {item && (
         <Detail

@@ -73,7 +73,7 @@ export interface IPurchaseLine extends ICartLine {
 }
 
 const OBJECT_ID = /^[0-9a-f]{24}$/i;
-const REQUEST_ID = /^[A-Za-z0-9_-]{8,64}$/;
+export const REQUEST_ID = /^[A-Za-z0-9_-]{8,64}$/;
 
 const bad = (message: string) => new PurchaseError('bad-request', message, 400);
 

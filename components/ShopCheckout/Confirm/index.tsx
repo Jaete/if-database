@@ -5,13 +5,13 @@ import { useCssHandles, applyModifiers } from '@/hooks/useCssHandles';
 import type { TShopPurchase } from '@/hooks/useShopPurchase';
 import type { ICatalog } from '@/lib/itemCatalog';
 import { plural } from '@/lib/plural';
-import { TrashIcon } from '../../../Icons';
-import InlineNotice from '../../../InlineNotice';
-import ItemIcon from '../../../ItemIcon';
-import QtyStepper from '../../QtyStepper';
-import { formatNumber } from '../../sheetData';
+import { TrashIcon } from '../../Icons';
+import InlineNotice from '../../InlineNotice';
+import ItemIcon from '../../ItemIcon';
+import QtyStepper from '../../PlayerSheet/QtyStepper';
+import { formatNumber } from '../../PlayerSheet/sheetData';
 import ConfirmHandles from './handles';
-import ItemLayerHandles from '../../ItemLayer/handles';
+import ItemLayerHandles from '../../PlayerSheet/ItemLayer/handles';
 
 interface IProps {
   catalog: ICatalog;

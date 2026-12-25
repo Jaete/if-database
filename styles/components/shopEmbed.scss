@@ -72,3 +72,122 @@ body:has(.shopEmbed) {
 body:has(.shopEmbed) .embedThemeToggle {
   display: none;
 }
+
+// ── Buying strip ──────────────────────────────────────────────────────────
+// With it the card is the list item, and the strip sits outside its button.
+.shopEmbed .itemCardItem--buy {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  background: linear-gradient(180deg, $surface-raised, $surface);
+  transition:
+    transform 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+
+  .itemCard {
+    flex: 1;
+    align-content: start;
+    height: auto;
+    border: 0;
+    background: none;
+
+    &:hover,
+    &:focus-visible,
+    &:active {
+      transform: none;
+      background: none;
+      box-shadow: none;
+    }
+  }
+
+  &:has(.itemCard:hover),
+  &:has(.itemCard:focus-visible) {
+    transform: translateY(-3px);
+    border-color: $color-accent-line;
+    @include elevation(3);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+
+    &:has(.itemCard:hover),
+    &:has(.itemCard:focus-visible) {
+      transform: none;
+    }
+  }
+}
+
+.shopEmbed .itemCardItem--in {
+  border-color: $color-accent-line;
+
+  .shopStrip {
+    border-top-color: with-alpha($color-accent-line, 0.45);
+    background: $accent-overlay-hover;
+  }
+}
+
+.shopEmbed .itemCardItem--lock {
+  background: $color-bg;
+
+  .itemCardName {
+    color: $color-text-muted;
+  }
+
+  .itemIcon {
+    opacity: 0.5;
+  }
+}
+
+.shopStrip {
+  display: flex;
+  align-items: center;
+  gap: $spacing-2;
+  min-height: $spacing-11;
+  padding: 0 $spacing-3;
+  border-top: 1px solid $color-border;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+
+  &:has(.shopStripText) {
+    justify-content: space-between;
+    padding-right: $spacing-1;
+  }
+
+  &:has(.shopStripAdd) {
+    align-items: stretch;
+    padding: 0;
+  }
+
+  @include mobile {
+    min-height: $spacing-12;
+  }
+}
+
+.shopStripText {
+  color: $color-text;
+  font-weight: $font-weight-semibold;
+}
+
+.shopStripAdd {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: $spacing-2;
+  border: 0;
+  border-radius: 0 0 $radius-md $radius-md;
+  background: none;
+  cursor: pointer;
+  @include main-xs($color-accent, $font-weight-semibold, 1.4);
+  @include focus-ring();
+
+  &:focus-visible {
+    outline-offset: -3px;
+  }
+
+  &:hover {
+    background: $color-accent-fill;
+    color: $color-text-on-accent;
+  }
+}

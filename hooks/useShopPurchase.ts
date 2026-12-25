@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { IPublicPlayer } from '@/db/players/publicFields';
 import type { IEventView } from '@/services/levelUp.service';
 import type { IPurchaseReceipt } from '@/services/sheetPurchase.service';
@@ -11,11 +11,14 @@ import {
   type PurchaseCode,
 } from '@/lib/sheetPurchase';
 import { cartRows, type TCart } from '@/lib/shopCart';
+import { cleanCart, shopStore } from '@/lib/shopStorage';
 
 export interface IPurchaseDone {
   purchase: IPurchaseReceipt;
   player: IPublicPlayer;
   history: IEventView[];
+  /** The server had already registered this request: nothing was charged now. */
+  replayed: boolean;
 }
 
 export interface ISheetRefresh {
@@ -32,6 +35,17 @@ interface IArgs {
   /** The server knows a gil, a sheet or a history the screen does not have. */
   onGil: (gil: number) => void;
   onRefresh: (data: ISheetRefresh) => void;
+  /** Said when the sheet left the shop, where the caller has a way out. */
+  movedNotice?: string;
+  /** A payment was refused for lack of a session: identify the buyer again. */
+  onSignedOut?: () => void;
+  /** Read on mount only; wins over a stored cart. */
+  initialCart?: TCart;
+  /**
+   * Keeps the cart in the tab, by account and sheet. Read on mount only: give
+   * the component a `key` when the account or the sheet can change.
+   */
+  persist?: { forumUserId: number };
 }
 
 interface IFailure {
@@ -40,10 +54,6 @@ interface IFailure {
   /** Names of what left the shop. */
   gone?: string;
 }
-
-// The id of a purchase whose answer never came, by sheet: it is sent again,
-// even from a reopened shop, so the sheet is never charged twice.
-const unanswered = new Map<string, string>();
 
 const gilText = (n: number) => n.toLocaleString('pt-BR');
 
@@ -58,8 +68,19 @@ export const useShopPurchase = ({
   onBought,
   onGil,
   onRefresh,
+  onSignedOut,
+  movedNotice = 'A ficha não está mais na Torre Amarela. Nada foi cobrado.',
+  initialCart,
+  persist,
 }: IArgs) => {
-  const [cart, setCart] = useState<TCart>({});
+  const accountId = persist?.forumUserId;
+  const [cart, setCart] = useState<TCart>(() => {
+    if (initialCart) return cleanCart(initialCart);
+    return accountId ? shopStore.loadCart(accountId, playerId) : {};
+  });
+  useEffect(() => {
+    if (accountId) shopStore.saveCart(accountId, playerId, cart);
+  }, [accountId, playerId, cart]);
   const [prices, setPrices] = useState<Record<string, number>>({});
   const [gone, setGone] = useState<string[]>([]);
   const [failure, setFailure] = useState<IFailure | null>(null);
@@ -81,6 +102,8 @@ export const useShopPurchase = ({
     }));
 
   const empty = () => {
+    // Now, not in the effect: emptying may be followed by the unmount.
+    if (accountId) shopStore.saveCart(accountId, playerId, {});
     setCart({});
     setFailure(null);
   };
@@ -99,9 +122,12 @@ export const useShopPurchase = ({
       case 'item-unavailable':
         return `${failure.gone || 'Um item'} saiu da loja. Nada foi cobrado: você pode pagar pelo resto.`;
       case 'not-in-shop':
-        return 'A ficha não está mais na Torre Amarela. Nada foi cobrado: volte à ficha para ver a localização atual.';
+        return movedNotice;
       case 'sheet-changed':
         return 'A ficha mudou enquanto você comprava. Nada foi cobrado: confira a conta e pague de novo.';
+      case 'unauthenticated':
+        if (!onSignedOut) return failure.message;
+        return 'A sessão tinha expirado. Nada foi cobrado: confira a conta e pague de novo.';
       case 'net':
         return 'O servidor não respondeu. Tente de novo: se a compra já tiver passado, você não paga duas vezes.';
       case undefined:
@@ -154,7 +180,7 @@ export const useShopPurchase = ({
         .map((row) => row.item.name)
         .join(', ');
     }
-    if (code === 'request-reused') unanswered.delete(playerId);
+    if (code === 'request-reused') shopStore.forgetRequest(playerId);
     if (body.player || body.history) {
       onRefresh({ player: body.player, history: body.history });
     }
@@ -167,8 +193,9 @@ export const useShopPurchase = ({
     busy.current = true;
     setPaying(true);
     setFailure(null);
-    const requestId = unanswered.get(playerId) ?? crypto.randomUUID();
-    unanswered.set(playerId, requestId);
+    // Kept until the server answers, even if this frame is destroyed: the same
+    // id is sent again, so the sheet is never charged twice.
+    const requestId = shopStore.requestId(playerId, () => crypto.randomUUID());
     try {
       const res = await fetch(`/api/embed/players/${playerId}/purchase`, {
         method: 'POST',
@@ -185,10 +212,14 @@ export const useShopPurchase = ({
       const body = await res.json();
       if (!res.ok) {
         refused(body);
+        // The cart and the request id are kept for the next attempt.
+        if (res.status === 401) onSignedOut?.();
         return null;
       }
       const done = body as IPurchaseDone;
-      unanswered.delete(playerId);
+      // Now, not in the effect: the frame may go away before it runs.
+      if (accountId) shopStore.saveCart(accountId, playerId, {});
+      shopStore.forgetRequest(playerId);
       setCart({});
       setPrices({});
       setGone([]);

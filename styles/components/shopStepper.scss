@@ -1,0 +1,48 @@
+@use '../../styles/globals' as *;
+
+.shopStep {
+  display: inline-flex;
+  flex: none;
+  overflow: hidden;
+  border: 1px solid $color-border-control;
+  border-radius: $radius-md;
+  background: $surface;
+}
+
+.shopStepBtn {
+  width: $spacing-8;
+  height: $spacing-8;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  @include main-md($color-text-muted, $font-weight-semibold, 1, 0, center);
+  @include focus-ring();
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+
+  &:hover:not(:disabled) {
+    color: $color-accent;
+    background: $accent-overlay-hover;
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  @include mobile {
+    width: $spacing-10;
+    height: $spacing-9;
+  }
+}
+
+.shopStepValue {
+  display: grid;
+  place-items: center;
+  min-width: $spacing-10;
+  padding: 0 $spacing-1;
+  border-inline: 1px solid $color-border;
+  @include mono-sm($color-text, $font-weight-bold, 1, 0, center);
+}

@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { stripBbcode } from '@/lib/bbcodeText';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import {
@@ -27,6 +28,8 @@ interface IProps {
   checked: string[];
   onToggleChecked: (slugs: string[], on: boolean) => void;
   onOpen: (slug: string) => void;
+  /** Forum shop only: what goes under each card, and how the card then reads. */
+  buyOf?: (item: IItemView) => { strip: ReactNode; state: '' | 'in' | 'lock' };
 }
 
 /** A linha de resumo do cartão: o que o item faz, em uma ou duas linhas. */
@@ -72,6 +75,7 @@ const Cards = ({
   checked,
   onToggleChecked,
   onOpen,
+  buyOf,
 }: IProps) => {
   const handles = useCssHandles(ItemCardsHandles);
   return (
@@ -85,8 +89,18 @@ const Cards = ({
         const line = summary(item, category);
         const showTier = !isRoleHidden(category, 'tier');
         const showPrice = !isRoleHidden(category, 'price');
+        const buy = buyOf?.(item);
         return (
-          <li key={item.slug} className={handles.itemCardItem}>
+          <li
+            key={item.slug}
+            className={[
+              handles.itemCardItem,
+              buy && applyModifiers(handles.itemCardItem, 'buy'),
+              buy?.state && applyModifiers(handles.itemCardItem, buy.state),
+            ]
+              .filter(Boolean)
+              .join(' ')}
+          >
             {canEdit && (
               <input
                 type="checkbox"
@@ -147,6 +161,7 @@ const Cards = ({
                 )}
               </span>
             </button>
+            {buy?.strip}
           </li>
         );
       })}

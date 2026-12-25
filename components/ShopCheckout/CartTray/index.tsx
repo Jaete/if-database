@@ -6,21 +6,26 @@ import { useCssHandles, applyModifiers } from '@/hooks/useCssHandles';
 import type { TShopPurchase } from '@/hooks/useShopPurchase';
 import type { IPurchaseReceipt } from '@/services/sheetPurchase.service';
 import { plural } from '@/lib/plural';
-import Spinner from '../../../Spinner';
-import { formatNumber } from '../../sheetData';
-import type { TBuyStep } from '../useBuyLayer';
+import Spinner from '../../Spinner';
+import { formatNumber } from '../../PlayerSheet/sheetData';
+import type { ICheckoutTexts, TBuyStep } from '../useShopCheckout';
 import CartTrayHandles from './handles';
-import TrayHandles from '../../Tray/handles';
+import TrayHandles from '../../PlayerSheet/Tray/handles';
 
 interface IProps {
   step: TBuyStep;
   gil: number;
   purchase: TShopPurchase;
   receipt: IPurchaseReceipt | null;
+  /** The receipt is of a purchase made before: nothing was charged now. */
+  replayed: boolean;
   /** Asking whether to drop the cart on the way out. */
   leaving: boolean;
+  texts: ICheckoutTexts;
   onStay: () => void;
   onLeave: () => void;
+  /** Leave and drop the cart. */
+  onDrop: () => void;
   onBack: () => void;
   onGo: (step: TBuyStep) => void;
   onPay: () => void;
@@ -38,9 +43,12 @@ const CartTray = ({
   gil,
   purchase,
   receipt,
+  replayed,
   leaving,
+  texts,
   onStay,
   onLeave,
+  onDrop,
   onBack,
   onGo,
   onPay,
@@ -106,6 +114,14 @@ const CartTray = ({
     </button>
   );
 
+  // The pay button is gone and took the focus with it.
+  useEffect(() => {
+    if (!blocked) return;
+    actsRef.current
+      ?.querySelector<HTMLButtonElement>('button:not(:disabled)')
+      ?.focus();
+  }, [blocked]);
+
   const main = () => {
     if (leaving) {
       return (
@@ -115,6 +131,12 @@ const CartTray = ({
       );
     }
     if (step === 'receipt' && receipt) {
+      if (replayed) {
+        return sums([
+          ['Cobrado agora', '0'],
+          ['Seu gil', formatNumber(gil)],
+        ]);
+      }
       return sums([
         ['Tinha', formatNumber(receipt.gilBefore)],
         ['Pagou', `−${formatNumber(receipt.total)}`],
@@ -158,7 +180,7 @@ const CartTray = ({
       return (
         <>
           {button('stay', 'Continuar comprando', onStay, 'ghost')}
-          {button('drop', 'Esvaziar e sair', onLeave, 'danger')}
+          {button('drop', texts.drop, onDrop, 'danger')}
         </>
       );
     }
@@ -166,7 +188,7 @@ const CartTray = ({
       return (
         <>
           {button('more', 'Comprar mais', () => onGo('shop'), 'ghost')}
-          {button('sheet', 'Voltar à ficha', onLeave, 'primary')}
+          {button('sheet', texts.leave, onLeave, 'primary')}
         </>
       );
     }
@@ -181,7 +203,7 @@ const CartTray = ({
             paying || blocked
           )}
           {blocked
-            ? button('sheet', 'Voltar à ficha', onLeave, 'primary')
+            ? button('sheet', texts.leave, onLeave, 'primary')
             : button(
                 'pay',
                 paying ? (

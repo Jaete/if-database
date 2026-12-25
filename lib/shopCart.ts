@@ -26,7 +26,8 @@ export const cartRows = (
 ): ICartRow[] =>
   Object.entries(cart).flatMap(([id, packs]) => {
     const item = items.find((i) => i._id === id);
-    if (!item || packs <= 0) return [];
+    // A restored cart may hold what has left the shop or lost its price.
+    if (!item || packs <= 0 || !isPurchasable(item)) return [];
     const pack = packOf(item);
     const price = prices[id] ?? Number(item.price);
     return [
@@ -43,3 +44,14 @@ export function lockReason(item: IItemView, shopId: string): string {
   if (!isPurchasable(item)) return 'Sem preço: a staff ainda não definiu';
   return '';
 }
+
+/** `25/12/2026 às 15:42`, as the receipt prints when the purchase was made. */
+export const receiptDate = (at: Date) =>
+  `${at.toLocaleDateString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  })} às ${at.toLocaleTimeString('pt-BR', {
+    hour: '2-digit',
+    minute: '2-digit',
+  })}`;
