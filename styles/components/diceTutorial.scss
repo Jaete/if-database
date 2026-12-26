@@ -1,0 +1,281 @@
+@use '../../styles/globals' as *;
+@use './dicePalette' as *;
+
+// The guided match and the sign that opens it. As in diceGame.scss, the px of
+// the wide table are places on its 1600x900 canvas.
+
+$tutor: '.diceRoom.diceRoom--tutor';
+$hand: '.diceRoom.diceRoom--hand';
+$hand-tutor: '.diceRoom.diceRoom--hand.diceRoom--tutor';
+
+// --- the sign in the room of chairs ---
+
+.diceRoom .diceTutorEntry {
+  position: absolute;
+  top: 11.5%;
+  left: 50%;
+  z-index: 210;
+  min-height: 44px;
+  translate: -50%;
+  @include action-plate(1rem);
+
+  &:hover {
+    @include plate-hover;
+  }
+}
+
+.diceRoom .diceTutorEntry--first {
+  border-color: $gold;
+  box-shadow:
+    0 0 18px 2px rgba(255, 190, 90, 0.45),
+    0 5px 12px rgba($night, 0.6);
+}
+
+#{$hand} .diceTutorEntry {
+  top: auto;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 144px);
+}
+
+// Upright, the sign gets a row of its own above the faces.
+#{$hand}:has(.diceTutorEntry) .diceCarouselTrack {
+  margin-bottom: 52px;
+}
+
+@media (orientation: landscape) {
+  #{$hand} .diceTutorEntry {
+    right: calc(env(safe-area-inset-right, 0px) + #{$spacing-3});
+    bottom: calc(env(safe-area-inset-bottom, 0px) + #{$spacing-3});
+    left: auto;
+    min-height: 52px;
+    translate: none;
+    font-size: 0.875rem;
+  }
+
+  #{$hand}:has(.diceTutorEntry) .diceCarouselTrack {
+    margin-bottom: 0;
+  }
+
+  #{$hand}:has(.diceTutorEntry) .diceCarouselFoot {
+    justify-content: flex-start;
+    padding-right: calc(env(safe-area-inset-right, 0px) + 202px);
+  }
+}
+
+// --- the dim around the step ---
+
+.diceTutorSpot {
+  position: absolute;
+  inset: 0;
+  z-index: 215;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.diceTutorSpot--on {
+  opacity: 1;
+}
+
+.diceTutorSpotShade {
+  fill: $night;
+  opacity: 0.62;
+}
+
+.diceTutorSpotRing {
+  fill: none;
+  stroke: $gold;
+  stroke-width: 3.5;
+  animation: diceTutorPulse 1.4s ease-in-out infinite;
+}
+
+#{$hand} .diceTutorSpotRing {
+  stroke-width: 2.5;
+}
+
+// --- what stays above the dim ---
+
+#{$tutor} {
+  .diceBalloon {
+    z-index: 220;
+  }
+
+  .diceBalloon--end {
+    z-index: 410;
+  }
+
+  .diceTutorTitle {
+    z-index: 230;
+    pointer-events: none;
+  }
+
+  .diceExit,
+  .diceStage .voiceSwitch,
+  .diceStage .musicBox {
+    z-index: 225;
+  }
+}
+
+.diceRoom.diceRoom--done {
+  .diceTutorAgain,
+  .diceTutorCount,
+  .diceTutorTitle,
+  .diceExit,
+  .diceHandExit {
+    visibility: hidden;
+  }
+}
+
+.diceRoom.diceRoom--asking .diceCupLabel {
+  visibility: hidden;
+}
+
+// --- the tutorial's own pieces, wide table ---
+
+#{$tutor} .diceTutorAgain {
+  position: absolute;
+  top: 30px;
+  left: 444px;
+  z-index: 225;
+  height: 44px;
+  padding: 0 $spacing-4;
+  @include plate;
+  @include display($gold, 1rem, $font-weight-semibold, 1);
+  white-space: nowrap;
+
+  &:hover {
+    border-color: $gold;
+    background: #2a1a0d;
+  }
+}
+
+.diceTutorCount {
+  position: absolute;
+  top: 26px;
+  right: 214px;
+  z-index: 225;
+  margin: 0;
+  @include display($gold, 1.0625rem, $font-weight-bold, 1.3);
+  text-align: right;
+  text-shadow:
+    0 1px 3px $night,
+    0 0 8px $night;
+
+  span {
+    display: block;
+    @include display($cream, 0.9375rem, $font-weight-semibold, 1.3);
+    text-align: right;
+  }
+}
+
+#{$tutor} .diceTutorNext {
+  position: absolute;
+  top: 853px;
+  left: 800px;
+  z-index: 226;
+  translate: -50%;
+  @include action-plate;
+  border-color: $gold;
+  text-align: center;
+
+  &:hover {
+    @include plate-hover;
+  }
+}
+
+.diceBillTitle.diceTutorDone {
+  font-size: 2.25rem;
+}
+
+// --- phones ---
+
+#{$hand-tutor} {
+  .diceHandExit {
+    z-index: 225;
+    padding: 0 $spacing-3;
+  }
+
+  .diceHandExit,
+  .voiceSwitch {
+    opacity: 1;
+  }
+
+  // "Pular" is wider than the arrow it replaces: its neighbours make room.
+  .diceHandMesa .musicBox {
+    left: calc(env(safe-area-inset-left, 0px) + 132px);
+  }
+
+  .diceHandMesa .voiceSwitch {
+    left: calc(env(safe-area-inset-left, 0px) + 132px + 46px + #{$spacing-1});
+  }
+
+  .diceTutorAgain {
+    top: calc(env(safe-area-inset-top, 0px) + #{$spacing-2});
+    right: calc(env(safe-area-inset-right, 0px) + 10px);
+    left: auto;
+    padding: 0 $spacing-3;
+    font-size: 0.8125rem;
+  }
+
+  .diceTutorCount {
+    top: calc(env(safe-area-inset-top, 0px) + 56px);
+    right: calc(env(safe-area-inset-right, 0px) + #{$spacing-3});
+    font-size: 0.75rem;
+  }
+
+  .diceRivalName {
+    font-size: 0.75rem;
+  }
+
+  .diceTutorNext {
+    min-height: 0;
+    padding: 0;
+    translate: none;
+    font-size: 0.9375rem;
+  }
+
+  .diceTutorDone {
+    font-size: 1.75rem;
+  }
+
+  &.diceRoom--asking {
+    .diceGloom {
+      opacity: 0;
+    }
+
+    .diceHandPlace:nth-child(2) .diceHandPlate {
+      visibility: hidden;
+    }
+  }
+}
+
+@media (orientation: landscape) {
+  #{$hand-tutor} {
+    .diceTutorCount {
+      top: calc(env(safe-area-inset-top, 0px) + #{$spacing-2});
+      right: calc(env(safe-area-inset-right, 0px) + 98px);
+      line-height: 44px;
+    }
+
+    .diceTutorNext {
+      font-size: 0.8125rem;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .diceTutorSpot {
+    transition: none;
+  }
+
+  .diceTutorSpotRing {
+    animation: none !important;
+  }
+}
+
+@keyframes diceTutorPulse {
+  50% {
+    stroke-opacity: 0.35;
+  }
+}

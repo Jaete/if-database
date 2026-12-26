@@ -42,6 +42,8 @@ export interface IVoiceSet {
   lines: Partial<Record<TVoiceMoment, Record<number, string>>>;
   /** Effect before the opponent's throw, not a line. */
   punch?: string;
+  /** The tutorial's narration by line number; heard only there. */
+  tutorial?: Record<number, string>;
 }
 
 /** By opponent slug. */
@@ -136,7 +138,15 @@ export const toDiceVoices = (
     }
     const punch = find('soco');
     if (punch) set.punch = punch;
-    if (punch || Object.keys(set.lines).length) voices[slug] = set;
+    for (const file of files) {
+      const number = /^tutorial-(\d{2})\.(wav|mp3)$/.exec(file)?.[1];
+      if (!number) continue;
+      set.tutorial ??= {};
+      set.tutorial[Number(number)] = find(`tutorial-${number}`)!;
+    }
+    if (punch || set.tutorial || Object.keys(set.lines).length) {
+      voices[slug] = set;
+    }
   }
   return voices;
 };

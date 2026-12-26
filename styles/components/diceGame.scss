@@ -1648,8 +1648,10 @@
   .diceRoom *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    transition-delay: 0s !important;
+    // `none`, not a tiny duration: that one would give every element a
+    // transition (the property defaults to `all`), and whatever measures
+    // right after writing a size would read the old one (speech balloon).
+    transition: none !important;
   }
 
   // These end invisible, so they would vanish at once: hold them still.

@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
+import { primeDiceAudio } from '@/lib/diceGame/audio';
 import { selection } from '@/lib/diceGame/engine';
 import { HOODED, theFoe } from '@/lib/diceGame/opponents';
 import type { IOpponent } from '@/lib/diceGame/opponents';
@@ -14,6 +15,7 @@ import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useTavern } from '@/hooks/useTavern';
 import { useTavernMatch } from '@/hooks/useTavernMusic';
+import { armSounds } from '@/lib/sheetSounds';
 import { tavernMusic } from '@/lib/tavernMusic';
 import { ArrowLeftIcon, BookBookmarkIcon } from '../Icons';
 import MusicBox from '../MusicBox';
@@ -38,8 +40,16 @@ import RulesSheet from './RulesSheet';
 import type { TSheetTab } from './RulesSheet';
 import Table from './Table';
 import { useBackGuard } from './useBackGuard';
+import Tutorial from './Tutorial';
+import {
+  getServerTutorialSeen,
+  getTutorialSeen,
+  setTutorialSeen,
+  subscribeTutorialSeen,
+} from './tutorialPref';
 import { useDiceGame } from './useDiceGame';
 import { useStageScale } from './useStageScale';
+import { useWideRelayout } from './useWideRelayout';
 import { GOALS } from './goals';
 import DiceGameHandles from './handles';
 import '@/styles/components/diceGame.scss';
@@ -50,7 +60,17 @@ interface IProps {
   rivals: IOpponent[];
 }
 
-const DiceGame = ({ player, rivals }: IProps) => {
+interface IMatchProps extends IProps {
+  onLearn: () => void;
+}
+
+/** The room and its real matches. */
+const DiceMatch = ({ player, rivals, onLearn }: IMatchProps) => {
+  const learnt = useSyncExternalStore(
+    subscribeTutorialSeen,
+    getTutorialSeen,
+    getServerTutorialSeen
+  );
   const handles = useCssHandles(DiceGameHandles);
   const router = useRouter();
   const { base, embed } = useTavern();
@@ -83,7 +103,6 @@ const DiceGame = ({ player, rivals }: IProps) => {
   const [sheet, setSheet] = useState<TSheetTab | null>(null);
   const hand = useMediaQuery(HANDHELD);
   const touch = useMediaQuery(TOUCH);
-  const wasHand = useRef(false);
   const bookRef = useRef<HTMLButtonElement>(null);
   const exitRef = useRef<HTMLButtonElement>(null);
 
@@ -96,23 +115,7 @@ const DiceGame = ({ player, rivals }: IProps) => {
     return () => controller.resume();
   }, [waiting, controller]);
 
-  // Back on the wide table: what rested goes back to its places, and what was
-  // still moving once it stops.
-  const unsettled = useRef(false);
-  useLayoutEffect(() => {
-    if (!hand && wasHand.current) {
-      const now = controller.getSnapshot();
-      unsettled.current = now.busy;
-      stage.relayout(now.match);
-    }
-    wasHand.current = hand;
-  }, [hand, stage, controller]);
-  // The phase too: after a bust the dice rest while the match is still busy.
-  useEffect(() => {
-    if (hand || !unsettled.current) return;
-    unsettled.current = snapshot.busy;
-    stage.relayout(controller.getSnapshot().match);
-  }, [hand, snapshot.busy, snapshot.match.phase, stage, controller]);
+  useWideRelayout(hand, stage, controller, snapshot);
 
   const { match, screen, bill, foe } = snapshot;
   const playing = screen === 'play';
@@ -402,6 +405,22 @@ const DiceGame = ({ player, rivals }: IProps) => {
             onLeave={leave}
           />
         ))}
+      {hall && (
+        <button
+          type="button"
+          className={`${handles.diceTutorEntry}${learnt ? '' : ` ${applyModifiers(handles.diceTutorEntry, 'first')}`}`}
+          onClick={onLearn}
+        >
+          {learnt ? (
+            'Rever o tutorial'
+          ) : (
+            <>
+              {!hand && 'Primeira vez? '}
+              Aprender a jogar
+            </>
+          )}
+        </button>
+      )}
       {note &&
         createPortal(
           <PhysicsAsk
@@ -425,6 +444,29 @@ const DiceGame = ({ player, rivals }: IProps) => {
         />
       )}
     </div>
+  );
+};
+
+/** The tutorial takes the whole room; leaving it comes back to the chairs. */
+const DiceGame = (props: IProps) => {
+  const [learning, setLearning] = useState(false);
+
+  if (learning) {
+    return (
+      <Tutorial player={props.player} onLeave={() => setLearning(false)} />
+    );
+  }
+  return (
+    <DiceMatch
+      {...props}
+      onLearn={() => {
+        // Inside the click, so the first line can already be heard.
+        armSounds();
+        primeDiceAudio();
+        setTutorialSeen();
+        setLearning(true);
+      }}
+    />
   );
 };
 

@@ -1,0 +1,111 @@
+{
+  "lessons": [
+    "Rolar e guardar",
+    "A vez do outro",
+    "Trinca e estouro",
+    "Sequência",
+    "Os seis e a meta"
+  ],
+  "steps": [
+    {
+      "text": "Sente-se. Os dados ensinam. Eu só traduzo.",
+      "slip": "{press} no copo. Ou segure, chacoalhe e solte."
+    },
+    {
+      "text": "O 1 vale 100. O 5 vale 50. Mesmo sozinhos.",
+      "slip": "Separe o 1 e o 5."
+    },
+    {
+      "text": "Agora tente o 4.",
+      "slip": "Separe também o 4."
+    },
+    {
+      "text": "Viu? Sozinho, não vale nada. Solte-o.",
+      "slip": "Com ele separado, você não rola nem guarda. Solte o 4."
+    },
+    {
+      "text": "São 150. Você pode guardar ou arriscar. Arrisque.",
+      "slip": "Role os 4 que restam. Os separados ficam."
+    },
+    {
+      "text": "Mais um 1. Já são 250 em jogo.",
+      "slip": "Toda jogada pede ao menos um dado separado. Separe o 1."
+    },
+    {
+      "text": "Três dados são poucos. Não abuse. Toque o sino.",
+      "slip": "Guarde os 250. A vez passa."
+    },
+    {
+      "text": "Minha vez. Observe."
+    },
+    {
+      "text": "Três 6 numa só jogada. Trinca: 600 pontos."
+    },
+    {
+      "text": "Sua vez. Role.",
+      "slip": "Role os seis dados."
+    },
+    {
+      "text": "Trinca: o número vezes 100. Só a de 1 vale 1.000.",
+      "slip": "Separe os três 2: 200 pontos."
+    },
+    {
+      "text": "Continue. Quero lhe mostrar uma coisa.",
+      "slip": "Role os 3 que restam."
+    },
+    {
+      "text": "Outro 2. Tarde demais: só junta na mesma jogada.",
+      "slip": "O que já foi separado não cresce. Separe o 5."
+    },
+    {
+      "text": "Dois dados. Um tolo rolaria. Seja tolo.",
+      "slip": "Role os 2 que restam. São 250 em jogo."
+    },
+    {
+      "text": "Nada pontua. Estourou. O turno inteiro se perde."
+    },
+    {
+      "text": "O que foi guardado antes, ninguém tira."
+    },
+    {
+      "text": "Minha vez. Aprenda com quem não tem pressa."
+    },
+    {
+      "text": "Cinco em fila, de 1 a 5. Sequência: 500."
+    },
+    {
+      "text": "Eu tenho 1.100. Você, 250. Interessante.",
+      "slip": "Sua vez. Role os seis dados."
+    },
+    {
+      "text": "Cada igual a mais dobra. Quatro 4 valem 800.",
+      "slip": "Separe os seis: os quatro 4 e os dois 1."
+    },
+    {
+      "text": "Os seis pontuaram. Pegue todos e role de novo.",
+      "slip": "São 1.000 em jogo. O copo volta cheio."
+    },
+    {
+      "text": "De 2 a 6, 750. De 1 a 6, seriam 1.500.",
+      "slip": "Separe a sequência: 2, 3, 4, 5 e 6."
+    },
+    {
+      "text": "Quem guarda 2.000 primeiro vence. Toque o sino.",
+      "slip": "250 guardados + 1.750 em jogo = 2.000."
+    },
+    {
+      "text": "Você já sabe o que eu sei. Quase tudo.",
+      "tone": "sussurro"
+    }
+  ],
+  "end": {
+    "title": "Lição aprendida",
+    "sub": "O resto se aprende jogando.",
+    "rows": [
+      ["Guardar", "a vez passa"],
+      ["Rolar de novo", "o turno em risco"],
+      ["Os seis pontuaram", "copo cheio"],
+      ["Esqueceu um valor?", "está no livro"]
+    ]
+  }
+}

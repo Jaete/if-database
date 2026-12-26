@@ -457,6 +457,14 @@ export const createController = ({
       if (first === 'opp') void act(foeTurn);
     },
     toGoal: () => reset('goal', createMatch(DEFAULT_GOAL)),
+    /**
+     * Puts a prepared match on the table (the tutorial's lessons). The
+     * opponent starts at once when it is their turn.
+     */
+    load: (match: IMatch) => {
+      reset('play', match);
+      if (match.active === 'opp' && match.phase === 'ready') void act(foeTurn);
+    },
     /** The loser opens the next match. */
     rematch: () => {
       const { goal, winner } = state.match;

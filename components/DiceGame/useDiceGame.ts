@@ -21,7 +21,14 @@ const rollDie = () => {
   return (buffer[0] % 6) + 1;
 };
 
-const createGame = () => {
+/** What a scripted table (the tutorial) replaces. */
+export interface IGameScript {
+  rollDie: () => number;
+  random: () => number;
+}
+
+/** A script also brings silent rivals and switches the physics off. */
+const createGame = (script?: IGameScript) => {
   const stage = createStage();
   const controller = createController({
     director: stage.director,
@@ -30,16 +37,17 @@ const createGame = () => {
       setTimeout: (fn, ms) => window.setTimeout(fn, ms),
       clearTimeout: (handle) => window.clearTimeout(handle as number),
     },
-    rollDie,
-    voice: cueDiceVoice,
+    rollDie: script?.rollDie ?? rollDie,
+    random: script?.random,
+    voice: script ? undefined : cueDiceVoice,
     pace: () =>
       window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.7 : 1,
   });
   return { stage, controller };
 };
 
-export const useDiceGame = () => {
-  const [{ stage, controller }] = useState(createGame);
+export const useDiceGame = (script?: IGameScript) => {
+  const [{ stage, controller }] = useState(() => createGame(script));
   const snapshot = useSyncExternalStore(
     controller.subscribe,
     controller.getSnapshot,
@@ -74,15 +82,22 @@ export const useDiceGame = () => {
     };
   }, [stage, controller]);
 
+  // A script decides the faces, so the preference is left alone and unused.
+  const scripted = !!script;
   useEffect(() => {
-    stage.setPhysics(physics);
-  }, [stage, physics]);
+    stage.setPhysics(physics && !scripted);
+  }, [stage, physics, scripted]);
+
+  /** The slip shakes. */
+  const nudge = () => {
+    stage.director.sound('nope');
+    setRefusals((n) => n + 1);
+  };
 
   const refuse = () => {
     const { busy, match } = controller.getSnapshot();
     if (busy || match.active !== 'you') return;
-    stage.director.sound('nope');
-    setRefusals((n) => n + 1);
+    nudge();
   };
 
   const start = (goal: number) => {
@@ -121,6 +136,7 @@ export const useDiceGame = () => {
     cupCount,
     held,
     refusals,
+    nudge,
     start,
     roll,
     bank,

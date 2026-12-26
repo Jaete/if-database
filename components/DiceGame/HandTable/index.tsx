@@ -46,6 +46,8 @@ interface IProps {
   onHurry: () => void;
   onExit: () => void;
   onRules: () => void;
+  /** The tutorial's table: "Pular", no physics latch, the rival peeks. */
+  tutor?: boolean;
   /** The bill and whatever else lies over the table. */
   children?: ReactNode;
 }
@@ -54,7 +56,7 @@ interface IProps {
 const HandTable = (props: IProps) => {
   const { snapshot, stage, covered, cupCount, held, refusals } = props;
   const { attachCup, attachDie, playerImage, physics, children } = props;
-  const { onToggle, onRoll, onBank, onHurry, onExit, onRules } = props;
+  const { onToggle, onRoll, onBank, onHurry, onExit, onRules, tutor } = props;
   const handles = useCssHandles(HandTableHandles);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const cupRef = useRef<HTMLButtonElement | null>(null);
@@ -177,18 +179,27 @@ const HandTable = (props: IProps) => {
           className={handles.diceHandExit}
           data-slot="exit"
           onClick={onExit}
+          aria-label={tutor ? 'Pular o tutorial' : undefined}
         >
-          <ArrowLeftIcon width={20} height={20} />
-          <span className={handles.diceHandHidden}>Voltar à Taverna</span>
+          {tutor ? (
+            'Pular'
+          ) : (
+            <>
+              <ArrowLeftIcon width={20} height={20} />
+              <span className={handles.diceHandHidden}>Voltar à Taverna</span>
+            </>
+          )}
         </button>
         <VoiceSwitch />
         <MusicBox />
-        <PhysicsSwitch
-          on={physics}
-          onChange={props.onPhysicsChange}
-          onAsk={props.onPhysicsAsk}
-          label="Física"
-        />
+        {!tutor && (
+          <PhysicsSwitch
+            on={physics}
+            onChange={props.onPhysicsChange}
+            onAsk={props.onPhysicsAsk}
+            label="Física"
+          />
+        )}
 
         <HandRace snapshot={snapshot} playerImage={playerImage} />
 
@@ -364,7 +375,7 @@ const HandTable = (props: IProps) => {
         {snapshot.ribbon > 0 && <b key={snapshot.ribbon}>Os seis pontuaram!</b>}
       </div>
       {/* The bill covers them: they light up above it to have the last word. */}
-      {bill && DICE_LINES[foe.slug] && (
+      {bill && (tutor || DICE_LINES[foe.slug]) && (
         <div
           className={`${handles.diceHandRoom} ${handles.diceHandPeek}`}
           data-slot="peek"
