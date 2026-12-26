@@ -13,6 +13,7 @@ import {
   reopenLevel,
   rollEnergy,
   rollHp,
+  rollMana,
   sealLevel,
 } from '@/services/levelUp.service';
 import { chooseLateArchetype } from '@/services/levelUpKit.service';
@@ -102,9 +103,17 @@ export async function POST(
         // A rolagem não devolve a ficha: só o resultado gravado.
         // Class 2.0: `level` is the sealed level being edited.
         const sealed = body.level === undefined ? undefined : level;
+        const archetypeId =
+          typeof body.archetypeId === 'string' ? body.archetypeId : undefined;
+        const roll =
+          body.pool === 'mana'
+            ? rollMana
+            : body.pool === 'energy'
+              ? rollEnergy
+              : null;
         return NextResponse.json(
-          body.pool === 'energy'
-            ? await rollEnergy(id, actor, sealed)
+          roll
+            ? await roll(id, actor, sealed, archetypeId)
             : await rollHp(id, actor, sealed)
         );
       }

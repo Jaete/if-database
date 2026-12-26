@@ -134,6 +134,24 @@ export const grimoireSpellFields = (spell?: Partial<ISpell>) => [
     placeholder: '0 para truques',
   },
   {
+    name: 'mpCost',
+    label: 'Custo em MP',
+    type: 'number' as const,
+    required: false,
+    initialValue: typeof spell?.mpCost === 'number' ? String(spell.mpCost) : '',
+    placeholder: 'ex.: 3',
+  },
+  {
+    name: 'protection',
+    label: 'Classificação',
+    required: false,
+    initialValue: spell?.protection ? 'protection' : '',
+    options: [
+      { value: '', label: 'Sem classificação' },
+      { value: 'protection', label: 'Proteção' },
+    ],
+  },
+  {
     name: 'image',
     label: 'Imagem (URL)',
     required: false,
@@ -166,6 +184,11 @@ export const grimoireSpellFromPrompt = (
     circle: Number(values.circle) || 0,
     // Sempre escrita, mesmo vazia: é assim que a arte é removida.
     image: values.image ?? '',
+    // Same reason: an empty field has to clear what was stored.
+    mpCost: values.mpCost
+      ? Math.max(0, Math.floor(Number(values.mpCost) || 0))
+      : null,
+    protection: values.protection === 'protection',
   };
   for (const key of [
     ...SPELL_FIELDS.map((f) => f.name as string),

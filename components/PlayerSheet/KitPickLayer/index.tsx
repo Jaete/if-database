@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import {
   judgeTechnique,
@@ -11,11 +11,10 @@ import type { IKitPlanChoice } from '@/lib/levelUp';
 import InlineNotice from '../../InlineNotice';
 import LevelUpButton from '../../LevelUpButton';
 import Spinner from '../../Spinner';
-import { ArrowLeftIcon } from '../../Icons';
 import KitTechniquePicker from '../KitTechniquePicker';
 import KitArchetypePicker from '../KitArchetypePicker';
 import KitChoiceSets from '../KitChoiceSets';
-import GrantXpLayerHandles from '../GrantXpLayer/handles';
+import Frame from '../KitLayerFrame';
 import LevelUpViewHandles from '../LevelUpView/handles';
 import { useEditing } from '../EditingContext';
 import { useLevelUp, type TPickRequest } from '../LevelUpContext';
@@ -28,55 +27,6 @@ import {
 import KitFlowHandles from './handles';
 import '@/styles/components/levelUp.scss';
 import '@/styles/components/kitFlow.scss';
-
-/** The bar and the body every one of these layers has. */
-const Frame = ({
-  title,
-  children,
-}: {
-  title: string;
-  children: React.ReactNode;
-}) => {
-  const bar = useCssHandles(GrantXpLayerHandles);
-  const handles = useCssHandles(KitFlowHandles);
-  const { close } = useLevelUp();
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return;
-      event.preventDefault();
-      close();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [close]);
-
-  return (
-    <div
-      className={bar.luLayer}
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
-      tabIndex={-1}
-      ref={(node) => {
-        if (node && !node.contains(document.activeElement)) {
-          node.focus({ preventScroll: true });
-        }
-      }}
-    >
-      <div className={bar.luLayerBar}>
-        <button type="button" className={bar.luLayerBack} onClick={close}>
-          <ArrowLeftIcon />
-          <span>Voltar à ficha</span>
-        </button>
-        <span className={bar.luLayerFor}>
-          <b>{title}</b>
-        </span>
-      </div>
-      <div className={handles.kfLayerBody}>{children}</div>
-    </div>
-  );
-};
 
 const Waiting = ({ error, reload }: { error: string; reload: () => void }) => {
   const handles = useCssHandles(KitFlowHandles);
@@ -96,8 +46,11 @@ const Waiting = ({ error, reload }: { error: string; reload: () => void }) => {
   );
 };
 
+/** The spell requests belong to KitSpellLayer. */
+type TSheetPick = Exclude<TPickRequest, { kind: 'spells' | 'writeSpell' }>;
+
 /** The owner fills what is open; it is written at once. */
-const OwnerPick = ({ request }: { request: TPickRequest }) => {
+const OwnerPick = ({ request }: { request: TSheetPick }) => {
   const { player, answerPicks, showNotice, close } = useLevelUp();
   const handles = useCssHandles(KitFlowHandles);
   const lu = useCssHandles(LevelUpViewHandles);
@@ -217,7 +170,7 @@ const OwnerPick = ({ request }: { request: TPickRequest }) => {
 };
 
 /** The staff changes anything; it goes to the draft, saved with the sheet. */
-const StaffPick = ({ request }: { request: TPickRequest }) => {
+const StaffPick = ({ request }: { request: TSheetPick }) => {
   const { player, close } = useLevelUp();
   const { read, setField } = useEditing();
   const lu = useCssHandles(LevelUpViewHandles);
@@ -387,7 +340,13 @@ const StaffPick = ({ request }: { request: TPickRequest }) => {
 const KitPickLayer = () => {
   const { pickRequest } = useLevelUp();
   const { editable } = useEditing();
-  if (!pickRequest) return null;
+  if (
+    !pickRequest ||
+    pickRequest.kind === 'spells' ||
+    pickRequest.kind === 'writeSpell'
+  ) {
+    return null;
+  }
   return editable ? (
     <StaffPick request={pickRequest} />
   ) : (

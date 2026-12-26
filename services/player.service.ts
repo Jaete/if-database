@@ -3,7 +3,7 @@
 import PlayerModel from '../db/players/players';
 import IPlayer from '../db/players/player';
 import type ICharacterClass from '../db/classes/class.d';
-import { stripKitLocks } from '../db/players/redact';
+import { stripHiddenArchetype, stripKitLocks } from '../db/players/redact';
 import { buildKitSheet } from '../lib/classRules/sheetView';
 import {
   PLAYER_PUBLIC_FIELDS,
@@ -447,7 +447,12 @@ async function resolveLinks<T extends IPublicPlayer | null>(
   if (resolved.levelLocks) {
     resolved.levelLocks = stripKitLocks(resolved.levelLocks);
   }
-  if (isKit && !archetype.archetype) delete resolved.archetype;
+  if (isKit && !archetype.archetype) {
+    // A stored choice that does not resolve is a hidden one; without a choice,
+    // a reserve was given by hand and stays.
+    if (player.archetype?.slug) stripHiddenArchetype(resolved);
+    else delete resolved.archetype;
+  }
   return resolved;
 }
 
@@ -724,8 +729,13 @@ export async function updatePlayerById(
     }
     // `classId` pode ter acabado de ser desligado acima; o que vale é o estado
     // final, porque é ele que diz de quem são os círculos.
+    // Class 2.0 has no casting table: its circles and hand-written spells
+    // are the sheet's own.
     const linked =
-      updateData.classId === null ? false : Boolean(stored?.classId);
+      updateData.classId === null || !stored?.classId
+        ? false
+        : (await loadClass(updateData.classId ?? stored.classId))?.edition !==
+          2;
 
     updateData.playerSpellcasting =
       clean && linked

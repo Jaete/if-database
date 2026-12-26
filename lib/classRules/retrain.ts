@@ -2,7 +2,11 @@
 
 import type { IClassKit } from '../../db/classDrafts/classKit.d';
 import { slotErrors, techniqueErrors } from './choices';
-import { archetypeEligibility, techniqueEligibility } from './eligibility';
+import {
+  archetypeEligibility,
+  retrainedAt,
+  techniqueEligibility,
+} from './eligibility';
 import { isTechniquePick } from './shape';
 import { clampLevel } from './slots';
 import type { IClassSheet, ISheetTechnique, TRulesResult } from './types';
@@ -22,7 +26,8 @@ const sameTechnique = (a: TRetrainPick, b: TRetrainPick) =>
  * closes the window even when nothing is changed: it is free, optional and
  * offered only then.
  *
- * Each slot keeps its level for what it accepts (see `techniqueEligibility`).
+ * Each slot keeps its level for what it accepts (see `techniqueEligibility`),
+ * except for a power marked `retrainByLevel` (see `retrainedAt`).
  */
 export function retrain(
   kit: IClassKit,
@@ -66,13 +71,29 @@ export function retrain(
     claim((t) => t.slotLevel === pick.slotLevel && sameTechnique(t, pick))
   );
   const added: number[] = [];
+  const powerOf = (pick: TRetrainPick) =>
+    kit.powers.find((p) => p.id === pick.powerId);
+  const learnedAt = (pick: TRetrainPick, otherwise: number) => {
+    const power = powerOf(pick);
+    return power
+      ? retrainedAt(power, pick.slotLevel, clampLevel(sheet.level), otherwise)
+      : otherwise;
+  };
   const techniques = picks.map((pick, i): ISheetTechnique => {
-    const known = stayed[i] ?? claim((t) => sameTechnique(t, pick));
+    const kept = stayed[i];
+    // Learned by the character level: staying put does not move it to the slot.
+    if (kept && powerOf(pick)?.retrainByLevel) {
+      return { ...kept, slotLevel: pick.slotLevel };
+    }
+    const known = kept ?? claim((t) => sameTechnique(t, pick));
     if (known) {
       return {
         ...known,
         slotLevel: pick.slotLevel,
-        acquiredAtLevel: Math.min(known.acquiredAtLevel, pick.slotLevel),
+        acquiredAtLevel: learnedAt(
+          pick,
+          Math.min(known.acquiredAtLevel, pick.slotLevel)
+        ),
       };
     }
     added.push(i);
@@ -80,7 +101,7 @@ export function retrain(
       slotLevel: pick.slotLevel,
       powerId: pick.powerId,
       ...(pick.option ? { option: pick.option.trim() } : {}),
-      acquiredAtLevel: pick.slotLevel,
+      acquiredAtLevel: learnedAt(pick, pick.slotLevel),
     };
   });
   const next: IClassSheet = { ...sheet, techniques, retrainClosed: true };

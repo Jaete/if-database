@@ -10,6 +10,7 @@ import ItemCategoryModel from '../db/itemCategories/itemCategories';
 import ItemModel from '../db/items/items';
 import PlayerModel from '../db/players/players';
 import RaceModel from '../db/races/races';
+import SpellModel from '../db/spells/spells';
 import SheetAuditModel from '../db/sheetAudit/sheetAudits';
 import CreationRollModel from '../db/playerProgress/creationRolls';
 import TalentModel from '../db/talents/talents';
@@ -407,6 +408,7 @@ let sheet: Record<string, unknown> = {};
 const query = (value: unknown) => {
   const q = {
     select: () => q,
+    session: () => q,
     sort: () => q,
     lean: async () => structuredClone(value),
     then: (ok: (v: unknown) => unknown) =>
@@ -508,6 +510,7 @@ fake(CreationRollModel, 'findOne', () => query(null));
 fake(CreationRollModel, 'find', () => query([]));
 fake(CreationRollModel, 'exists', async () => null);
 fake(TalentModel, 'find', () => query([]));
+fake(SpellModel, 'find', () => query([]));
 fake(SheetAuditModel, 'create', async () => ({}));
 fake(SheetAuditModel, 'findOne', () => query(null));
 
@@ -585,6 +588,30 @@ test('service: the sheet is derived from the picks', async () => {
   assert.equal(after.chi, undefined);
   assert.equal(after.classPicks, null);
   assert.equal((after.creation as { kit?: unknown }).kit, undefined);
+});
+
+test('service: a player cannot write spells on a 2.0 sheet', async () => {
+  blank();
+  await saveDraft(SHEET_ID, { fields: { classId: CLASS_ID } }, owner);
+  const refs = () =>
+    (
+      (sheet as Record<string, unknown>).playerSpellcasting as
+        | { spellRefs?: { spellId: string }[] }
+        | undefined
+    )?.spellRefs?.map((r) => r.spellId);
+  const send = (spellId: string, actor: typeof owner) =>
+    saveDraft(
+      SHEET_ID,
+      { fields: { playerSpellcasting: { spellRefs: [{ spellId }] } } },
+      actor
+    );
+  await send('1'.repeat(24), owner);
+  // Taking the class cleared the list; nothing of the player's enters it.
+  assert.deepEqual(refs(), []);
+  await send('2'.repeat(24), staff);
+  assert.deepEqual(refs(), ['2'.repeat(24)]);
+  await send('1'.repeat(24), owner);
+  assert.deepEqual(refs(), ['2'.repeat(24)]);
 });
 
 const draftClass = () =>

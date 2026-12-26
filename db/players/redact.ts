@@ -15,6 +15,42 @@ export const stripKitLocks = <T>(locks: T): T =>
     : locks) as T;
 
 /**
+ * Removes what would give away an archetype the reader may not see: the choice,
+ * the Mana that comes from it and, in the locks, the pool records (their dice
+ * are the archetype's). No public screen reads those records.
+ */
+export function stripHiddenArchetype(sheet: object): void {
+  const doc = sheet as Record<string, unknown>;
+  delete doc.archetype;
+  delete doc.mana;
+  // Known spells come from the archetype too.
+  delete doc.playerSpellcasting;
+  if (Array.isArray(doc.levelLocks)) {
+    doc.levelLocks = doc.levelLocks.map((lock) => {
+      const copy = { ...lock };
+      delete copy.energy;
+      delete copy.mana;
+      delete copy.manaOwed;
+      // The seal summary names what the archetype brought.
+      if (copy.summary) copy.summary = '';
+      if (copy.reopened) {
+        copy.reopened = { ...copy.reopened };
+        if (copy.reopened.summary) copy.reopened.summary = '';
+        delete copy.reopened.chiDebt;
+        delete copy.reopened.manaDebt;
+      }
+      return copy;
+    });
+  }
+  if (Array.isArray(doc.novelties)) {
+    // `arch:` and `tec:` are labelled with the piece's name.
+    doc.novelties = doc.novelties.filter(
+      (n) => n?.key !== 'mana' && !/^(arch|tec):/.test(String(n?.key))
+    );
+  }
+}
+
+/**
  * O que a leitura pública de uma ficha pode devolver.
  *
  * `creation` (método, rolagens) e `review` (observações da staff) nunca saem
@@ -45,7 +81,7 @@ export function redactPlayer<T extends object>(
   delete copy.classPicks;
   if (copy.levelLocks) copy.levelLocks = stripKitLocks(copy.levelLocks);
   const slug = (copy.archetype as { slug?: string } | undefined)?.slug;
-  if (slug && reservedArchetypes?.has(slug)) delete copy.archetype;
+  if (slug && reservedArchetypes?.has(slug)) stripHiddenArchetype(copy);
   return hideRefusal(copy) as T;
 }
 

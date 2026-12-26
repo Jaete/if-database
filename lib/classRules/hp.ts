@@ -3,6 +3,7 @@
  * rule, each with its own die and attribute.
  */
 
+import type { IClassKit } from '../../db/classDrafts/classKit.d';
 import { hpGainOf } from '../levelUp';
 import { type AttributeKey, modifierOf } from '../stats';
 import { MAX_LEVEL } from '../xp';
@@ -57,9 +58,101 @@ export function applyConChange(
   oldMod: number,
   newMod: number
 ): { current: number; max: number } {
-  const delta = maxHp(die, rolls, newMod) - maxHp(die, rolls, oldMod);
-  const max = Math.max(0, hp.max + delta);
-  return { max, current: Math.min(hp.current, max) };
+  return shiftPool(hp, maxHp(die, rolls, newMod) - maxHp(die, rolls, oldMod));
+}
+
+/**
+ * The Chi die in force at `level` with the archetype: the archetype's own from
+ * its `fromLevel` on, whenever it was taken, else the class die. Level 1 is
+ * always the class die.
+ */
+export function energyDieAt(
+  kit: Pick<IClassKit, 'archetypes'>,
+  classDie: number,
+  archetypeId: string | null | undefined,
+  level: number
+): number {
+  if (level <= 1) return classDie;
+  const rule = kit.archetypes
+    .find((a) => a.id === archetypeId)
+    ?.energy?.filter((e) => e.pool === 'chi' && e.fromLevel <= level)
+    .sort((a, b) => b.fromLevel - a.fromLevel)[0];
+  return hitDieSides(rule?.die) ?? classDie;
+}
+
+/** An archetype's Mana reserve: its die, attribute and first eligible level. */
+export interface IManaRule {
+  die: number;
+  attribute: AttributeKey;
+  fromLevel: number;
+}
+
+/** `null` when the archetype gives no Mana. */
+export function manaRuleOf(
+  kit: Pick<IClassKit, 'archetypes'>,
+  archetypeId: string | null | undefined
+): IManaRule | null {
+  const rule = kit.archetypes
+    .find((a) => a.id === archetypeId)
+    ?.energy?.find((e) => e.pool === 'mana');
+  const die = hitDieSides(rule?.die);
+  return rule && die
+    ? { die, attribute: rule.attribute, fromLevel: rule.fromLevel }
+    : null;
+}
+
+/**
+ * A level gain recorded on `recordedDie`, as worth on `die`: moved by the
+ * difference of the fixed values, never above what the die itself gives, floor
+ * 1. Derived every time, never stored.
+ */
+export const convertedGain = (
+  gain: number,
+  recordedDie: number,
+  die: number,
+  conMod: number
+) =>
+  Math.max(
+    1,
+    Math.min(die + conMod, gain + fixedHpGain(die) - fixedHpGain(recordedDie))
+  );
+
+/** What a level recorded: the die it used and the roll (`null` = fixed). */
+export interface IEnergyRecord {
+  die: number;
+  roll: number | null;
+}
+
+/**
+ * Maximum energy. `records` are levels 2 onwards (`null` = no record, which is
+ * the fixed value of the die in force). CON is retroactive as in `maxHp`.
+ */
+export function maxEnergy(
+  classDie: number,
+  records: readonly (IEnergyRecord | null)[],
+  dieAt: (level: number) => number,
+  conMod: number
+): number {
+  return records.reduce(
+    (sum, record, i) => {
+      const die = dieAt(i + 2);
+      if (!record) return sum + hpGainOf(fixedHpGain(die), conMod);
+      const base = record.roll ?? fixedHpGain(record.die);
+      return (
+        sum + convertedGain(hpGainOf(base, conMod), record.die, die, conMod)
+      );
+    },
+    hpGainOf(classDie, conMod)
+  );
+}
+
+/** A new maximum by difference: current never goes up, max never below 0. */
+export function shiftPool(
+  pool: { current: number; max: number },
+  delta: number
+): { current: number; max: number } {
+  const max = Math.max(0, pool.max + delta);
+  return { max, current: Math.min(pool.current, max) };
 }
 
 /** A pool of a class: the die and the attribute that feed it. */

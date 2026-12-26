@@ -10,6 +10,7 @@ import KitFlow, { type IKitStep } from '../KitFlow';
 import KitArchetypePicker from '../KitArchetypePicker';
 import KitInnerStep from '../KitInnerStep';
 import KitRetrain, { pickName } from '../KitRetrain';
+import Changes from './Changes';
 import LevelUpViewHandles from '../LevelUpView/handles';
 import { useKitPicks, type IKitPending } from '../KitPickLayer/useKitPicks';
 import { useLevelUp } from '../LevelUpContext';
@@ -186,6 +187,11 @@ const KitLateArchetype = () => {
         chosen && (
           <>
             {row('Arquétipo', chosen.name, () => go('arc'))}
+            <Changes
+              option={chosen}
+              level={data.level}
+              givesMana={options.some((o) => o.mana)}
+            />
             {row(
               'Entra agora',
               chosen.abilities

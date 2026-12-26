@@ -26,6 +26,7 @@ import SaveBar from './SaveBar';
 import KitAbilities from './KitAbilities';
 import KitArchetype from './KitArchetype';
 import KitPendingStrip from './KitPendingStrip';
+import KitSpells from './KitSpells';
 import KitStaffNotes from './KitStaffNotes';
 import KitTechniques from './KitTechniques';
 import { KitNotesProvider } from './KitNotesContext';
@@ -291,6 +292,13 @@ const PlayerSheet = ({
         };
       }
       case 'magias':
+        if (classSheet?.archetype?.casting) {
+          return {
+            title: 'Magias',
+            sub: undefined,
+            body: <KitSpells casting={classSheet.archetype.casting} />,
+          };
+        }
         return {
           title: 'Magias',
           sub: `${preparedSpells} preparadas · losango cheio = espaço livre`,

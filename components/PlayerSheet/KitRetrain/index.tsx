@@ -46,7 +46,7 @@ const KitRetrain = ({
   const lu = useCssHandles(LevelUpViewHandles);
   const [editing, setEditing] = useState<number | null>(null);
   useEscapeLayer(editing !== null, () => setEditing(null));
-  const { current, powers, bySlot } = view.techniques;
+  const { current, powers, bySlot, retrainBySlot } = view.techniques;
   const effective: ISlotPick[] = current.map((t, i) =>
     swaps[i] ? { slotLevel: t.slotLevel, ...swaps[i] } : t
   );
@@ -57,7 +57,7 @@ const KitRetrain = ({
       <KitTechniquePicker
         key={editing}
         slotLevel={slotLevel}
-        catalog={bySlot[slotLevel] ?? []}
+        catalog={(retrainBySlot ?? bySlot)[slotLevel] ?? []}
         powers={powers}
         value={effective[editing]}
         others={[...effective.filter((_, i) => i !== editing), ...extra]}

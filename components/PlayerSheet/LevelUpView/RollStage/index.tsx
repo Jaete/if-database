@@ -12,6 +12,8 @@ interface IProps {
   die: number;
   result?: number;
   conMod: number;
+  /** Attribute of `conMod`. */
+  attr?: string;
   hpFrom: number;
   rolledAt?: string;
   rollId?: string;
@@ -30,6 +32,7 @@ const RollStage = ({
   die,
   result,
   conMod,
+  attr = 'CON',
   hpFrom,
   rolledAt,
   rollId,
@@ -99,8 +102,8 @@ const RollStage = ({
         +{gain} {pool.unit}
       </div>
       <p className={handles.luRollCap}>
-        <b>{value}</b> no dado + <b>{conMod}</b> de CON · {pool.noun} {hpFrom} →{' '}
-        <b>{hpFrom + gain}</b>
+        <b>{value}</b> no dado + <b>{conMod}</b> de {attr} · {pool.noun}{' '}
+        {hpFrom} → <b>{hpFrom + gain}</b>
       </p>
       {rolledAt && (
         <span className={handles.luAudit}>

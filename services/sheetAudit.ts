@@ -218,6 +218,50 @@ function withoutRefusal(change: IAuditChange): IAuditChange[] {
   return before === after ? [] : [{ ...change, before, after }];
 }
 
+/** What an archetype gives, hidden along with a reserved one. */
+const ARCHETYPE_ROOTS = new Set(['mana', 'playerSpellcasting']);
+
+const archetypeSlugOf = (v: unknown) =>
+  (v as { slug?: unknown } | null)?.slug ?? v;
+
+const namesReserved = (
+  change: IAuditChange,
+  reserved: ReadonlySet<string>
+): boolean =>
+  rootOf(change.path) === 'archetype' &&
+  [change.before, change.after].some((v) =>
+    reserved.has(String(archetypeSlugOf(v)))
+  );
+
+/**
+ * Whether the public audit of this sheet must keep the archetype's trail to
+ * itself: it has, or once had, a reserved one.
+ */
+async function hidesArchetypeTrail(
+  playerId: string,
+  slug: string | undefined,
+  page: { changes?: IAuditChange[]; reason?: string }[],
+  reserved: ReadonlySet<string>
+): Promise<boolean> {
+  if (slug && reserved.has(slug)) return true;
+  const sensitive = page.some(
+    (r) =>
+      r.reason ||
+      (r.changes ?? []).some((c) => ARCHETYPE_ROOTS.has(rootOf(c.path)))
+  );
+  if (!sensitive) return false;
+  // The entry that took it may be on another page.
+  const history = await SheetAuditModel.find({
+    playerId,
+    'changes.path': { $in: ['archetype', 'archetype.slug'] },
+  })
+    .select('changes')
+    .lean<{ changes?: IAuditChange[] }[]>();
+  return history.some((r) =>
+    (r.changes ?? []).some((c) => namesReserved(c, reserved))
+  );
+}
+
 /** A reserved archetype id reads as "nothing" in the public audit. */
 function withoutReserved(
   change: IAuditChange,
@@ -225,7 +269,7 @@ function withoutReserved(
 ): IAuditChange[] {
   if (rootOf(change.path) !== 'archetype') return [change];
   const clean = (v: unknown) => {
-    const slug = (v as { slug?: unknown } | null)?.slug ?? v;
+    const slug = archetypeSlugOf(v);
     return typeof slug === 'string' && reserved.has(slug) ? null : v;
   };
   const before = clean(change.before);
@@ -260,8 +304,8 @@ export async function listAudit(
 ): Promise<{ entries: IAuditEntryView[]; hasMore: boolean; next?: string }> {
   if (!/^[0-9a-f]{24}$/i.test(playerId)) return { entries: [], hasMore: false };
   const sheet = await PlayerModel.findById(playerId)
-    .select('status')
-    .lean<{ status?: string }>();
+    .select('status archetype')
+    .lean<{ status?: string; archetype?: { slug?: string } }>();
   const cursor = before ? new Date(before) : null;
   const rows = await SheetAuditModel.find({
     playerId,
@@ -279,13 +323,24 @@ export async function listAudit(
       typeof viewer.forumUserId === 'number' &&
       rows.some((r) => r.sheetOwnerId === viewer.forumUserId));
   const privileged = owner || viewer.isStaff;
-  const touchesArchetype = page.some((r) =>
-    (r.changes ?? []).some((c) => rootOf(c.path) === 'archetype')
-  );
+  const slug = sheet?.archetype?.slug;
+  const mayName =
+    !!slug ||
+    page.some(
+      (r) =>
+        r.reason ||
+        (r.changes ?? []).some((c) => {
+          const root = rootOf(c.path);
+          return root === 'archetype' || ARCHETYPE_ROOTS.has(root);
+        })
+    );
   const reserved =
-    !privileged && touchesArchetype
+    !privileged && mayName
       ? await getReservedArchetypeIds()
       : new Set<string>();
+  const hideTrail =
+    reserved.size > 0 &&
+    (await hidesArchetypeTrail(playerId, slug, page, reserved));
   // Ficha em branco/rascunho: tudo é da fase de rascunho. Ficha excluída: só o
   // que a entrada marcou como fase de rascunho (sem marca, vale como privada).
   const hidden = (r: { draftPhase?: boolean }) =>
@@ -295,40 +350,49 @@ export async function listAudit(
       : r.draftPhase !== false);
   const entries = page
     .filter((r) => !hidden(r))
-    .map((r): IAuditEntryView => ({
-      id: String(r._id),
-      actor: {
-        username: r.actor.username,
-        isOwner: !!r.actor.isOwner,
-        isStaff: !!r.actor.isStaff,
-      },
-      via: r.via,
-      at: new Date(r.at).toISOString(),
-      lastAt: new Date(r.lastAt).toISOString(),
-      changes: (r.changes ?? [])
-        .flatMap((c) =>
-          privileged
-            ? [c]
-            : withoutRefusal({
-                path: c.path,
-                label: c.label,
-                before: c.before,
-                after: c.after,
-              }).flatMap((change) => withoutReserved(change, reserved))
-        )
-        .filter(
-          (c) =>
-            !/^(creation|review\.|ownerForumUserId)/.test(c.path) &&
-            (privileged || PUBLIC_ROOTS.has(rootOf(c.path)))
-        )
-        .map((c) =>
-          c.path === 'review'
-            ? { path: c.path, label: c.label }
-            : { path: c.path, label: c.label, before: c.before, after: c.after }
-        ),
-      ...(r.reason ? { reason: r.reason } : {}),
-      ...(r.via === 'app-delete' ? { deleted: true } : {}),
-    }));
+    .map(
+      (r): IAuditEntryView => ({
+        id: String(r._id),
+        actor: {
+          username: r.actor.username,
+          isOwner: !!r.actor.isOwner,
+          isStaff: !!r.actor.isStaff,
+        },
+        via: r.via,
+        at: new Date(r.at).toISOString(),
+        lastAt: new Date(r.lastAt).toISOString(),
+        changes: (r.changes ?? [])
+          .flatMap((c) =>
+            privileged
+              ? [c]
+              : withoutRefusal({
+                  path: c.path,
+                  label: c.label,
+                  before: c.before,
+                  after: c.after,
+                }).flatMap((change) => withoutReserved(change, reserved))
+          )
+          .filter(
+            (c) =>
+              !(hideTrail && ARCHETYPE_ROOTS.has(rootOf(c.path))) &&
+              !/^(creation|review\.|ownerForumUserId)/.test(c.path) &&
+              (privileged || PUBLIC_ROOTS.has(rootOf(c.path)))
+          )
+          .map((c) =>
+            c.path === 'review'
+              ? { path: c.path, label: c.label }
+              : {
+                  path: c.path,
+                  label: c.label,
+                  before: c.before,
+                  after: c.after,
+                }
+          ),
+        // A reason may name the archetype or its spells.
+        ...(r.reason && !hideTrail ? { reason: r.reason } : {}),
+        ...(r.via === 'app-delete' ? { deleted: true } : {}),
+      })
+    );
   const hasMore = rows.length > AUDIT_PAGE;
   return {
     entries,

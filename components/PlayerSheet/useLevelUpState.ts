@@ -311,11 +311,15 @@ export const useLevelUpState = (args: {
   );
 
   const roll = useCallback(
-    async (pool: 'hp' | 'energy' = 'hp'): Promise<IHpRollResult | null> => {
+    async (
+      pool: 'hp' | 'energy' | 'mana' = 'hp',
+      archetypeId?: string | null
+    ): Promise<IHpRollResult | null> => {
       const data = await run(() =>
         send<IHpRollResult>(api(id, 'level'), {
           action: 'roll',
           pool,
+          ...(archetypeId ? { archetypeId } : {}),
           // An edit rolls the die of its own level, never the next one.
           ...(kitPlan && editingLevel ? { level: editingLevel } : {}),
         })

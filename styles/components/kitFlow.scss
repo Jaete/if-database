@@ -591,35 +591,164 @@ button.kfPick {
 
 // ── Pools and retraining ─────────────────────────────────
 
+// One line per reserve, so they compare from top to bottom.
 .kfPools {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: $spacing-6;
-  align-items: start;
+  border-top: 1px solid $color-border-strong;
 }
 
-.kfPoolHead {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: $spacing-3;
+.kfPool {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr) 7.5rem;
+  gap: $spacing-2 $spacing-5;
+  align-items: center;
+  padding: $spacing-4 0;
+  border-bottom: 1px solid $color-border;
 
   h4 {
     @include cinzel-lg($color-text, $font-weight-semibold, 1.3);
   }
+
+  .luHpStage {
+    gap: $spacing-2;
+  }
+
+  .luHpOpt {
+    grid-template-columns: $spacing-11 minmax(0, 1fr);
+    gap: 0 $spacing-3;
+    align-items: center;
+    justify-items: start;
+    min-height: $spacing-18;
+    padding: $spacing-2 $spacing-3;
+    text-align: left;
+
+    > :first-child {
+      grid-row: 1 / 3;
+      justify-self: center;
+    }
+
+    [data-v] {
+      @include mono-3xl($color-accent, $font-weight-bold, 1);
+    }
+    [data-k] {
+      align-self: end;
+      letter-spacing: 0;
+      text-transform: none;
+      @include main-sm($color-text, $font-weight-semibold, 1.3);
+    }
+    [data-sum] {
+      align-self: start;
+      @include main-xs($color-text-muted, $font-weight-regular, 1.3);
+    }
+    &[aria-checked='true'] [data-sum] {
+      color: $color-text;
+    }
+  }
+
+  .luDie {
+    width: $spacing-11;
+    height: $spacing-11;
+
+    b {
+      @include mono-md($color-text, $font-weight-bold, 1);
+    }
+  }
 }
 
-.kfPoolSum {
-  @include main-sm($color-text-muted, $font-weight-regular);
+.kfPoolDie {
+  display: block;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+}
+
+.kfPoolFirst {
+  display: grid;
+  gap: $spacing-1;
+  align-content: center;
+  min-height: $spacing-18;
+  padding: $spacing-3 $spacing-4;
+  border: 1px solid $color-accent-line;
+  border-radius: $radius-lg;
+  background: $accent-overlay;
 
   b {
-    @include mono-2xl($color-accent, $font-weight-bold, 1);
+    @include cinzel-md($color-text, $font-weight-semibold, 1.3);
+  }
+
+  span {
+    @include main-sm($color-text-muted, $font-weight-regular, 1.4);
+  }
+}
+
+.kfPoolMax {
+  grid-column: 3;
+  justify-self: end;
+  text-align: right;
+  @include main-xs($color-text-muted, $font-weight-regular);
+
+  b {
+    display: block;
+    @include mono-2xl($color-accent, $font-weight-bold, 1.15);
+  }
+
+  &[data-off] b {
+    color: $color-text-subtle;
+  }
+}
+
+.kfPoolWhy {
+  grid-column: 2 / -1;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.45);
+}
+
+// ── What an archetype changes ────────────────────────────
+
+.kfChanges {
+  width: 100%;
+  border-collapse: collapse;
+
+  caption {
+    padding-bottom: $spacing-2;
+    text-align: left;
+    @include cinzel-md($color-text, $font-weight-semibold, 1.3);
+  }
+
+  th,
+  td {
+    padding: $spacing-3 $spacing-3 $spacing-3 0;
+    border-bottom: 1px solid $color-border;
+    vertical-align: top;
+    text-align: left;
+    @include main-sm($color-text-muted, $font-weight-regular);
+  }
+
+  thead th {
+    padding-block: $spacing-1 $spacing-2;
+    border-color: $color-border-strong;
+    @include main-xs($color-text-muted, $font-weight-regular);
+  }
+
+  tbody th {
+    width: 8.5rem;
+    @include cinzel-md($color-text, $font-weight-semibold, 1.3);
+  }
+
+  td:nth-child(2) {
+    width: 6rem;
+  }
+
+  b {
+    display: block;
+    @include mono-xl($color-accent, $font-weight-bold, 1.2);
   }
 
   small {
     display: block;
+    margin-top: $spacing-1;
     @include main-xs($color-text-muted, $font-weight-regular);
   }
+}
+
+.kfChangesSame {
+  @include main-sm($color-text-muted, $font-weight-regular);
 }
 
 .kfSwap {
@@ -702,8 +831,42 @@ button.kfPick {
     display: inline-flex;
   }
 
-  .kfPools {
-    grid-template-columns: minmax(0, 1fr);
+  .kfPool {
+    grid-template-columns: minmax(0, 1fr) auto;
+
+    > .luHpStage,
+    > .kfPoolFirst {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+
+    .luHpOpt {
+      grid-template-columns: $spacing-9 minmax(0, 1fr);
+      gap: 0 $spacing-2;
+      padding: $spacing-2;
+
+      [data-v] {
+        @include mono-2xl($color-accent, $font-weight-bold, 1);
+      }
+    }
+
+    .luDie {
+      width: $spacing-9;
+      height: $spacing-9;
+
+      b {
+        @include mono-sm($color-text, $font-weight-bold, 1);
+      }
+    }
+  }
+
+  .kfPoolMax {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .kfPoolWhy {
+    grid-column: 1 / -1;
   }
 
   .kfRowBtn {

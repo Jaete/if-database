@@ -12,8 +12,14 @@ import {
   maxHp,
   hitDieSides,
   applyConChange,
+  convertedGain,
+  energyDieAt,
+  maxEnergy,
+  manaRuleOf,
+  shiftPool,
   pickChoice,
   pickTechnique,
+  retrainedAt,
   slotLevels,
   sheetPendings,
   toClassSheet,
@@ -77,6 +83,7 @@ export interface IKitState {
   /** Maximum HP; absent on a sheet that never had one. */
   hp?: number;
   chi?: { current: number; max: number };
+  mana?: { current: number; max: number };
   proficiencyBonus?: number;
   skills: Record<string, unknown>[];
   locks: ILevelLock[];
@@ -120,6 +127,7 @@ export function kitStateOf(player: Record<string, unknown>): IKitState {
   const combat = isRecord(player.combat) ? player.combat : {};
   const hp = isRecord(combat.hp) ? Number(combat.hp.value) : NaN;
   const chi = isRecord(player.chi) ? player.chi : null;
+  const mana = isRecord(player.mana) ? player.mana : null;
   const archetype = isRecord(player.archetype) ? player.archetype : null;
   const proficiencies = isRecord(player.proficiencies)
     ? player.proficiencies
@@ -141,6 +149,15 @@ export function kitStateOf(player: Record<string, unknown>): IKitState {
     ...(chi && Number(chi.max) > 0
       ? { chi: { max: Number(chi.max), current: Number(chi.current) || 0 } }
       : {}),
+    // A reserve of 0 is still a reserve: the staff may give one by hand.
+    ...(mana
+      ? {
+          mana: {
+            max: Number(mana.max) || 0,
+            current: Number(mana.current) || 0,
+          },
+        }
+      : {}),
     ...(typeof player.proficiencyBonus === 'number'
       ? { proficiencyBonus: player.proficiencyBonus }
       : {}),
@@ -151,72 +168,293 @@ export function kitStateOf(player: Record<string, unknown>): IKitState {
 
 // ── Die pools ────────────────────────────────────────────
 
-export type TPool = 'hp' | 'energy';
+export type TPool = 'hp' | 'energy' | 'mana';
 
 /** Die of a pool of the class; `null` when the class has no such pool. */
 export function poolDie(kit: IClassKit, pool: TPool): number | null {
   if (pool === 'hp') return hitDieSides(kit.hitDie);
+  // Mana belongs to archetypes, never to the class (see `poolDieAt`).
+  if (pool === 'mana') return null;
   // Only Chi has a confirmed rule (CON); no other energy is rolled.
   return /chi/i.test(`${kit.energyDie ?? ''} ${kit.resourceLabel ?? ''}`)
     ? hitDieSides(kit.energyDie)
     : null;
 }
 
-export const conModOf = (stats: IKitState['stats']) =>
-  modifierOf(Number(stats.con?.total ?? stats.con?.base ?? 10));
+export const attrModOf = (stats: IKitState['stats'], key: AttributeKey) =>
+  modifierOf(Number(stats[key]?.total ?? stats[key]?.base ?? 10));
 
-/** Die results of levels 2 up to the state's; `null` = half or unknown. */
-function rollsOf(state: IKitState, pool: TPool, die: number) {
-  return Array.from({ length: Math.max(0, state.level - 1) }, (_, i) => {
-    const lock = state.locks.find(
-      (l) => l.level === i + 2 && l.status === 'sealed'
-    );
-    const record = lock?.[pool];
-    const base = Number(record?.base);
-    return record?.mode === 'roll' && base >= 1 && base <= die ? base : null;
-  });
-}
-
-const theoretical = (state: IKitState, pool: TPool, die: number) =>
-  maxHp(die, rollsOf(state, pool, die), conModOf(state.stats));
-
-const levelGainOf = (state: IKitState, level: number) =>
-  state.locks.find((l) => l.level === level && l.status === 'sealed')?.energy
-    ?.levelGain ?? 0;
+export const conModOf = (stats: IKitState['stats']) => attrModOf(stats, 'con');
 
 /**
- * A permanent CON change outside a level (staff edit): the maximums move at once
- * and spent points are not recovered. Only the pools the sheet has are returned;
- * a missing one is computed whole by the next seal.
+ * Die of a pool at a level with an archetype. Chi changes with the archetype but
+ * the class must have the pool; Mana comes from the archetype alone, and has no
+ * roll on its first eligible level.
+ */
+export function poolDieAt(
+  kit: IClassKit,
+  pool: TPool,
+  level: number,
+  archetypeSlug: string | null
+): number | null {
+  if (pool === 'mana') {
+    const rule = manaRuleOf(kit, archetypeSlug);
+    return rule && level > rule.fromLevel ? rule.die : null;
+  }
+  const die = poolDie(kit, pool);
+  return die && pool === 'energy'
+    ? energyDieAt(kit, die, archetypeSlug, level)
+    : die;
+}
+
+const sealedAt = (state: IKitState, level: number) =>
+  state.locks.find((l) => l.level === level && l.status === 'sealed');
+
+/** Levels 2 up to the state's. */
+const levelsOf = <T>(state: IKitState, of: (level: number) => T): T[] =>
+  Array.from({ length: Math.max(0, state.level - 1) }, (_, i) => of(i + 2));
+
+const isRoll = (
+  record: { mode: string; base: number } | undefined,
+  die: number
+) => record?.mode === 'roll' && record.base >= 1 && record.base <= die;
+
+/** Die results of HP; `null` = half or unknown. */
+const hpRollsOf = (state: IKitState, die: number) =>
+  levelsOf(state, (level) => {
+    const record = sealedAt(state, level)?.hp;
+    return isRoll(record, die) ? Number(record!.base) : null;
+  });
+
+const theoreticalHp = (state: IKitState, die: number) =>
+  maxHp(die, hpRollsOf(state, die), conModOf(state.stats));
+
+/** Maximum Chi of the state, on the die of its archetype at each level. */
+function theoreticalEnergy(kit: IClassKit, state: IKitState, classDie: number) {
+  const records = levelsOf(state, (level) => {
+    const record = sealedAt(state, level)?.energy;
+    if (!record) return null;
+    const die = record.die ?? classDie;
+    if (record.mode !== 'roll') return { die, roll: null };
+    return isRoll(record, die) ? { die, roll: Number(record.base) } : null;
+  });
+  return maxEnergy(
+    classDie,
+    records,
+    (level) => energyDieAt(kit, classDie, state.archetypeSlug, level),
+    conModOf(state.stats)
+  );
+}
+
+/** What a sealed level added, on the die in force for the state's archetype. */
+function levelGainOf(
+  kit: IClassKit | undefined,
+  state: IKitState,
+  level: number
+) {
+  const lock = sealedAt(state, level);
+  const record = lock?.energy;
+  if (!record) return 0;
+  const classDie = kit && poolDie(kit, 'energy');
+  if (!classDie) return record.levelGain;
+  return convertedGain(
+    record.levelGain,
+    record.die ?? classDie,
+    energyDieAt(kit, classDie, state.archetypeSlug, level),
+    lock.hp.conMod
+  );
+}
+
+/** What a sealed level put in the current points. */
+function addedAt(state: IKitState, level: number) {
+  const record = sealedAt(state, level)?.energy;
+  return record ? (record.added ?? record.levelGain) : 0;
+}
+
+/**
+ * Maximum Mana of the state: the whole die on the first eligible level, then
+ * each level's roll or half. `null` without a Mana archetype at that level.
+ */
+export function theoreticalMana(
+  kit: IClassKit,
+  state: IKitState
+): number | null {
+  const rule = manaRuleOf(kit, state.archetypeSlug);
+  if (!rule || state.level < rule.fromLevel) return null;
+  const records = Array.from(
+    { length: state.level - rule.fromLevel },
+    (_, i) => {
+      const record = sealedAt(state, rule.fromLevel + 1 + i)?.mana;
+      if (record?.mode !== 'roll') return null;
+      const die = record.die ?? rule.die;
+      return isRoll(record, die) ? { die, roll: Number(record.base) } : null;
+    }
+  );
+  return maxEnergy(
+    rule.die,
+    records,
+    () => rule.die,
+    attrModOf(state.stats, rule.attribute)
+  );
+}
+
+const manaAddedAt = (state: IKitState, level: number) => {
+  const record = sealedAt(state, level)?.mana;
+  return record ? (record.added ?? record.levelGain) : 0;
+};
+
+/**
+ * Mana after a change that seals no level (attribute, archetype). A reserve the
+ * archetype gives anew starts full; losing that archetype removes it. A reserve
+ * the staff gave by hand (no rule behind it) stays.
+ */
+export function shiftManaMax(
+  kit: IClassKit,
+  before: IKitState,
+  after: IKitState
+): IKitState {
+  const was = theoreticalMana(kit, before);
+  const now = theoreticalMana(kit, after);
+  if (now === null) {
+    return was === null ? after : { ...after, mana: undefined };
+  }
+  if (was === null) return { ...after, mana: { current: now, max: now } };
+  // Missing with a rule: the next seal computes it whole.
+  if (!before.mana) return after;
+  return { ...after, mana: shiftPool(before.mana, now - was) };
+}
+
+const manaOwedBy = (locks: ILevelLock[]) =>
+  locks.reduce((sum, l) => sum + (l.manaOwed ?? 0), 0);
+
+/** The whole debt of a lost reserve sits on the lock of one level. */
+const withManaOwed = (
+  locks: ILevelLock[],
+  level: number,
+  owed: number
+): ILevelLock[] =>
+  locks.map((lock) => {
+    const mine = owed > 0 && lock.level === level;
+    if (!mine && !lock.manaOwed) return lock;
+    const next = { ...lock };
+    delete next.manaOwed;
+    return mine ? { ...next, manaOwed: owed } : next;
+  });
+
+/**
+ * Spent Mana a reopening cannot keep in the current points of a reserve that
+ * stays: what the level put there and was already used. A reserve that goes
+ * away is recorded by `rebalanceMana` as `manaOwed`.
+ */
+export function manaDebtOf(
+  state: IKitState,
+  reopened: IKitState,
+  level: number
+) {
+  if (!state.mana || !reopened.mana) return 0;
+  return Math.max(0, manaAddedAt(state, level) - state.mana.current);
+}
+
+/** The reserve after sealing, editing or undoing `level`; see `rebalancePools`. */
+function rebalanceMana(
+  kit: IClassKit,
+  before: IKitState,
+  after: IKitState,
+  level: number
+): IKitState {
+  const was = theoreticalMana(kit, before);
+  const now = theoreticalMana(kit, after);
+  const owed = manaOwedBy(before.locks);
+  if (now === null) {
+    const lost =
+      was !== null && before.mana
+        ? Math.max(0, before.mana.max - before.mana.current)
+        : 0;
+    return {
+      ...after,
+      mana: was === null ? before.mana : undefined,
+      locks: withManaOwed(after.locks, level, owed + lost),
+    };
+  }
+  const known = was !== null ? before.mana : undefined;
+  const max = known ? Math.max(0, known.max + now - was!) : now;
+  const reopened = before.locks.find(
+    (l) => l.level === level && l.status === 'reopened'
+  )?.reopened;
+  // As with Chi, the debt holds while nothing restored the empty pool.
+  const debt = !known || known.current === 0 ? (reopened?.manaDebt ?? 0) : 0;
+  const previous = sealedAt(before, level);
+  const held = manaAddedAt(before, level);
+  const replaced = previous?.mana ? previous.mana.levelGain - held : 0;
+  const record = sealedAt(after, level)?.mana;
+  // An edit of a level with no record (archetype taken later) adds no point.
+  const gain =
+    record && !(previous && !previous.mana) ? record.levelGain - replaced : 0;
+  const current = known
+    ? known.current - held + gain - debt
+    : max - debt - owed;
+  return {
+    ...after,
+    mana: { max, current: Math.min(max, Math.max(0, current)) },
+    locks: withManaOwed(after.locks, level, 0).map((l) =>
+      l.level === level && l.status === 'sealed' && l.mana
+        ? { ...l, mana: { ...l.mana, added: Math.max(0, gain) } }
+        : l
+    ),
+  };
+}
+
+/**
+ * The maximum Chi moved by what the sheet's theoretical maximum moves from
+ * `before` to `after` (CON, archetype), keeping a manual adjustment. For changes
+ * that seal no level: current never goes up.
+ */
+export function shiftEnergyMax(
+  kit: IClassKit,
+  before: IKitState,
+  after: IKitState
+): IKitState {
+  const die = poolDie(kit, 'energy');
+  if (!die || !before.chi?.max) return after;
+  const delta =
+    theoreticalEnergy(kit, after, die) - theoreticalEnergy(kit, before, die);
+  return { ...after, chi: shiftPool(before.chi, delta) };
+}
+
+/**
+ * A permanent attribute or archetype change outside a level (staff edit): the
+ * maximums move at once and spent points are not recovered. Only what moved is
+ * returned; a missing pool is computed whole by the next seal, except Mana of a
+ * newly taken archetype, which starts full. `mana: null` = the reserve goes.
  */
 export function conEditPools(
   kit: IClassKit,
   state: IKitState,
-  stats: IKitState['stats']
-): Pick<IKitState, 'hp' | 'chi'> {
+  stats: IKitState['stats'],
+  archetypeSlug: string | null = state.archetypeSlug
+): Pick<IKitState, 'hp' | 'chi'> & { mana?: IKitState['mana'] | null } {
   const oldMod = conModOf(state.stats);
   const newMod = conModOf(stats);
-  const out: Pick<IKitState, 'hp' | 'chi'> = {};
-  if (oldMod === newMod) return out;
+  const out: ReturnType<typeof conEditPools> = {};
+  const moved = { ...state, stats, archetypeSlug };
+  const { mana } = shiftManaMax(kit, state, moved);
+  if (mana?.max !== state.mana?.max || mana?.current !== state.mana?.current) {
+    out.mana = mana ?? null;
+  }
+  if (oldMod === newMod && archetypeSlug === state.archetypeSlug) return out;
   const hpDie = poolDie(kit, 'hp');
-  if (hpDie && state.hp) {
+  if (hpDie && state.hp && oldMod !== newMod) {
     out.hp = applyConChange(
       { current: state.hp, max: state.hp },
       hpDie,
-      rollsOf(state, 'hp', hpDie),
+      hpRollsOf(state, hpDie),
       oldMod,
       newMod
     ).max;
   }
-  const die = poolDie(kit, 'energy');
-  if (die && state.chi?.max) {
-    out.chi = applyConChange(
-      state.chi,
-      die,
-      rollsOf(state, 'energy', die),
-      oldMod,
-      newMod
-    );
+  if (state.chi?.max) {
+    const { chi } = shiftEnergyMax(kit, state, moved);
+    if (poolDie(kit, 'energy')) out.chi = chi;
   }
   return out;
 }
@@ -226,12 +464,13 @@ export function conEditPools(
  * they never go below zero. The next seal of the level takes it.
  */
 export const chiDebtOf = (state: IKitState, level: number) =>
-  state.chi ? Math.max(0, levelGainOf(state, level) - state.chi.current) : 0;
+  state.chi ? Math.max(0, addedAt(state, level) - state.chi.current) : 0;
 
 /**
- * Moves HP and Chi from what `before` gives to what `after` gives, which makes a
+ * Moves HP, Chi and Mana from what `before` gives to what `after` gives, which makes a
  * CON change retroactive and keeps a manual staff adjustment. Current Chi only
- * follows the die of the level sealed or undone: spent points stay spent.
+ * follows the level sealed or undone, by what it put there: spent points stay
+ * spent. The sealed lock comes out with that amount recorded.
  * `level` is the level being sealed, edited or undone.
  */
 export function rebalancePools(
@@ -246,11 +485,9 @@ export function rebalancePools(
     next.hp = before.hp
       ? Math.max(
           0,
-          before.hp +
-            theoretical(after, 'hp', hpDie) -
-            theoretical(before, 'hp', hpDie)
+          before.hp + theoreticalHp(after, hpDie) - theoreticalHp(before, hpDie)
         )
-      : theoretical(after, 'hp', hpDie);
+      : theoreticalHp(after, hpDie);
   }
   const die = poolDie(kit, 'energy');
   if (die) {
@@ -259,10 +496,10 @@ export function rebalancePools(
       ? Math.max(
           0,
           known.max +
-            theoretical(after, 'energy', die) -
-            theoretical(before, 'energy', die)
+            theoreticalEnergy(kit, after, die) -
+            theoreticalEnergy(kit, before, die)
         )
-      : theoretical(after, 'energy', die);
+      : theoreticalEnergy(kit, after, die);
     // The debt of a reopening holds while nothing restored the empty pool.
     const debt =
       known?.current === 0
@@ -270,15 +507,24 @@ export function rebalancePools(
             (l) => l.level === level && l.status === 'reopened'
           )?.reopened?.chiDebt ?? 0)
         : 0;
-    const current = known
-      ? known.current -
-        levelGainOf(before, level) +
-        levelGainOf(after, level) -
-        debt
-      : max;
+    // A new seal adds its gain, an edit moves what was there by the
+    // difference, and a reopening takes it all back.
+    const held = addedAt(before, level);
+    const replaced = sealedAt(before, level)?.energy
+      ? levelGainOf(kit, before, level) - held
+      : 0;
+    const gain = sealedAt(after, level)?.energy
+      ? levelGainOf(kit, after, level) - replaced
+      : 0;
+    const current = known ? known.current - held + gain - debt : max;
     next.chi = { max, current: Math.min(max, Math.max(0, current)) };
+    next.locks = after.locks.map((l) =>
+      l.level === level && l.status === 'sealed' && l.energy
+        ? { ...l, energy: { ...l.energy, added: Math.max(0, gain) } }
+        : l
+    );
   }
-  return next;
+  return rebalanceMana(kit, before, next, level);
 }
 
 // ── Input ────────────────────────────────────────────────
@@ -362,6 +608,9 @@ export function parseKitChoices(raw: unknown): IKitSealChoices {
     hp: { mode: rollMode(raw.hp, 'Vida') },
     ...(isRecord(raw.energy)
       ? { energy: { mode: rollMode(raw.energy, 'Chi') } }
+      : {}),
+    ...(isRecord(raw.mana)
+      ? { mana: { mode: rollMode(raw.mana, 'Mana') } }
       : {}),
   };
 }
@@ -471,7 +720,8 @@ function staffPlace(
   held: readonly ISheetTechnique[],
   picks: readonly TRetrainPick[],
   replace: boolean,
-  sealed: readonly TRetrainPick[] = []
+  sealed: readonly TRetrainPick[] = [],
+  level = 0
 ): ISheetTechnique[] {
   const slots = slotLevels(kit, MAX_LEVEL);
   const kept = [...held];
@@ -494,6 +744,17 @@ function staffPlace(
         : (passes.splice(at, 1), { ...pick, acquiredAtLevel: pick.slotLevel });
     if (known) {
       next.acquiredAtLevel = Math.min(known.acquiredAtLevel, pick.slotLevel);
+    }
+    if (replace) {
+      const power = kit.powers.find((p) => p.id === next.powerId);
+      if (power) {
+        next.acquiredAtLevel = retrainedAt(
+          power,
+          pick.slotLevel,
+          level,
+          next.acquiredAtLevel
+        );
+      }
     }
     const room = slots.filter((s) => s === pick.slotLevel).length || 1;
     if (kept.filter((t) => t.slotLevel === pick.slotLevel).length >= room) {
@@ -568,7 +829,8 @@ export function applyPicks(
                 next.techniques,
                 retrain,
                 true,
-                input.held
+                input.held,
+                next.level
               ),
             }
           : {}),
@@ -845,13 +1107,22 @@ export interface IKitSealContext {
   isEdit?: boolean;
   /** Picks of the lock being edited, which pass as they are. */
   held?: TRetrainPick[];
+  /** Mana mode of the lock being edited, kept when the edit sends none. */
+  heldMana?: TRollMode;
 }
 
 export interface IKitSealed {
   state: IKitState;
   lock: Pick<
     ILevelLock,
-    'level' | 'status' | 'choices' | 'summary' | 'hp' | 'energy' | 'undo'
+    | 'level'
+    | 'status'
+    | 'choices'
+    | 'summary'
+    | 'hp'
+    | 'energy'
+    | 'mana'
+    | 'undo'
   >;
   novelties: {
     key: string;
@@ -907,7 +1178,58 @@ function checkUniversal(
 }
 
 /**
- * Applies the choices of `ctx.level` on `state`. HP and Chi come out unmoved:
+ * The Mana record of a level. The first eligible level takes the whole die; the
+ * ones after it, a roll or the half. A stored roll is recorded even without a
+ * Mana archetype, so that taking one later cannot trade it for the half.
+ */
+function manaOfSeal(
+  ctx: IKitSealContext,
+  next: IKitState,
+  input: IKitSealChoices
+): ILevelLock['mana'] {
+  const { kit, level } = ctx;
+  const rule = manaRuleOf(kit, next.archetypeSlug);
+  const roll = ctx.rolls.mana;
+  const rolled = (attribute: AttributeKey) => ({
+    mode: 'roll' as const,
+    base: roll!.result,
+    die: roll!.die,
+    levelGain: hpGainOf(roll!.result, attrModOf(next.stats, attribute)),
+    rollId: roll!.rollId,
+    rolledAt: roll!.at,
+  });
+  if (!rule) {
+    const any = kit.archetypes
+      .map((a) => manaRuleOf(kit, a.id))
+      .find((r) => !!r);
+    return roll && any ? rolled(any.attribute) : undefined;
+  }
+  if (level < rule.fromLevel) return undefined;
+  const half = Math.floor(rule.die / 2);
+  const fixed = (base: number) => ({
+    mode: 'fixed' as const,
+    base,
+    levelGain: hpGainOf(base, attrModOf(next.stats, rule.attribute)),
+  });
+  if (level === rule.fromLevel) return fixed(rule.die);
+  const mode =
+    input.mana?.mode ??
+    (ctx.isEdit ? (ctx.heldMana ?? (roll ? 'roll' : 'fixed')) : undefined);
+  if (!mode) throw new KitRuleError('Mana: escolha entre metade e rolagem.');
+  if (mode === 'roll') {
+    if (!roll) throw new KitRuleError('Mana: role o dado antes.');
+    return rolled(rule.attribute);
+  }
+  if (!ctx.isEdit && roll) {
+    throw new KitRuleError(
+      'Mana: o dado deste nível já foi rolado, o resultado é definitivo.'
+    );
+  }
+  return fixed(half);
+}
+
+/**
+ * Applies the choices of `ctx.level` on `state`. The pools come out unmoved:
  * the caller rebalances them against the state it started from.
  */
 export function sealKitLevel(
@@ -964,28 +1286,35 @@ export function sealKitLevel(
 
   const conMod = conModOf(stats);
   const pool = (name: TPool, label: string, mode: TRollMode | undefined) => {
-    const die = poolDie(kit, name);
+    const die = poolDieAt(kit, name, level, next.archetypeSlug);
     if (!die) return null;
     if (!mode) {
       throw new KitRuleError(`${label}: escolha entre metade e rolagem.`);
     }
     const roll = ctx.rolls[name];
+    // A Chi roll binds on any die: the archetype changes it, and the result is
+    // converted. An HP die only differs if the class itself changed.
+    const binds = !!roll && (name === 'energy' || roll.die === die);
     if (mode === 'roll') {
       if (!roll) throw new KitRuleError(`${label}: role o dado antes.`);
-      if (roll.die !== die) {
+      if (!binds) {
         throw new KitRuleError(
           `${label}: a rolagem gravada é de um d${roll.die}; use a metade.`
         );
       }
-    } else if (!ctx.isEdit && roll && roll.die === die) {
+    } else if (!ctx.isEdit && binds) {
       throw new KitRuleError(
         `${label}: o dado deste nível já foi rolado, o resultado é definitivo.`
       );
     }
     const base = mode === 'roll' ? roll!.result : Math.floor(die / 2);
+    const used = mode === 'roll' ? roll!.die : die;
     return {
       mode,
       base,
+      ...(name === 'energy' && used !== poolDie(kit, name)
+        ? { die: used }
+        : {}),
       levelGain: hpGainOf(base, conMod),
       ...(mode === 'roll' ? { rollId: roll!.rollId, rolledAt: roll!.at } : {}),
     };
@@ -995,6 +1324,7 @@ export function sealKitLevel(
   }
   const hp = pool('hp', 'Vida', input.hp.mode)!;
   const energy = pool('energy', 'Chi', input.energy?.mode);
+  const mana = manaOfSeal(ctx, next, input);
 
   // Names only: options and free text stay in the raw picks, and a hidden
   // piece is not named (the summary is public).
@@ -1030,6 +1360,9 @@ export function sealKitLevel(
   }
   novelties.push({ key: 'hp', section: 'status', label: 'vida' });
   if (energy) novelties.push({ key: 'chi', section: 'status', label: 'Chi' });
+  if (mana && manaRuleOf(kit, next.archetypeSlug)) {
+    novelties.push({ key: 'mana', section: 'status', label: 'Mana' });
+  }
   novelties.push({ key: 'lvl', section: 'status', label: `nível ${level}` });
 
   const lock: IKitSealed['lock'] = {
@@ -1053,6 +1386,7 @@ export function sealKitLevel(
       ...(hp.rollId ? { rollId: hp.rollId, rolledAt: hp.rolledAt } : {}),
     },
     ...(energy ? { energy } : {}),
+    ...(mana ? { mana } : {}),
     undo: {
       proficiencyBefore: state.proficiencyBonus,
       talentKeys: talents.map((t) => t.key),
@@ -1103,7 +1437,7 @@ export function takeLateArchetype(
   }
 
   const undo = undoOf(before, sheet);
-  return {
+  const taken: IKitState = {
     ...state,
     archetypeSlug: archetypeId,
     picks: picksOf(sheet),
@@ -1136,6 +1470,17 @@ export function takeLateArchetype(
         },
       };
     }),
+  };
+  // An archetype with its own Chi die raises the levels already concluded, and
+  // one with Mana gives the reserve for them, full but for what was already
+  // spent from a reserve a reopening took away.
+  const next = shiftManaMax(kit, state, shiftEnergyMax(kit, state, taken));
+  const owed = manaOwedBy(state.locks);
+  if (!owed || !next.mana || theoreticalMana(kit, state) !== null) return next;
+  return {
+    ...next,
+    mana: { ...next.mana, current: Math.max(0, next.mana.current - owed) },
+    locks: withManaOwed(next.locks, state.level, 0),
   };
 }
 

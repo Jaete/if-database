@@ -19,6 +19,8 @@ export interface IParseContext {
   ignored: Map<number, string>;
   /** name (folded) → image URL, from the media table. */
   media: Map<string, string>;
+  /** Extra headings (from the overlay) whose powers are base abilities. */
+  baseSections?: string[];
   /** name (folded) → image URL, from inline images. */
   inline: Map<string, string>;
   /** Overview rows, by folded archetype name. */
@@ -403,7 +405,7 @@ function setCosts(ctx: IParseContext, power: IKitPower, cell: string) {
 
 /** A closing paragraph that names itself as about the whole archetype. */
 const ABOUT_ARCHETYPE =
-  /\b(os benefícios|as habilidades|as regras) (do|deste) arquétipo\b|^(este|o) arquétipo\b/i;
+  /\b(os benefícios|as habilidades|as regras) (do|deste) arquétipo\b|^(este|o) arquétipo\b|^Desenvolvimento Energético\b/i;
 
 /**
  * The last power block swallows what follows it. Only closing paragraphs that
@@ -591,7 +593,8 @@ function techniques(
         archetypeName ? 'exclusive' : 'general'
       );
       take(ctx, block);
-      const key = power.ref ?? power.name;
+      // A numbered power may sit in a table with no "P" column.
+      const key = power.ref && table.has(power.ref) ? power.ref : power.name;
       const row = table.get(key);
       if (!row) {
         error(ctx, key, `"${power.name}" não está na tabela.`);
@@ -637,7 +640,8 @@ function media(ctx: IParseContext, section: ISection) {
   for (const block of section.blocks) {
     if (block.kind === 'table') {
       for (const [key, url] of tableOf(block.raw).rows) {
-        ctx.media.set(fold(key), url);
+        // "Capa do Cavaleiro" is the art of the class itself.
+        ctx.media.set(fold(key).replace(/^capa d[oae] /, ''), url);
       }
       take(ctx, block);
     } else {
@@ -682,7 +686,10 @@ export function parseSections(ctx: IParseContext, sections: ISection[]) {
       techniques(ctx, whole(section), exclusive[1]);
     } else if (/^Técnicas gerais/.test(title)) {
       techniques(ctx, whole(section));
-    } else if (/^Habilidades-base/.test(title)) {
+    } else if (
+      /^Habilidades-base/.test(title) ||
+      ctx.baseSections?.includes(title)
+    ) {
       baseAbilities(ctx, whole(section), base);
     } else if (/^Informações fundamentais/.test(title)) {
       known();
@@ -702,10 +709,10 @@ export function parseSections(ctx: IParseContext, sections: ISection[]) {
     } else if (/^Arquétipos d/.test(title)) {
       known();
       overview(ctx, section);
-    } else if (/^Técnicas Marciais/.test(title)) {
+    } else if (/^Técnicas (Marciais|de )/.test(title)) {
       known();
       section.blocks.forEach((block) => rule(ctx, 'tecnicas', block));
-    } else if (/^Registro de mídia/.test(title)) {
+    } else if (/^(Registro de mídia|Artes )/.test(title)) {
       known();
       media(ctx, section);
     } else if (/^Controle editorial/.test(title)) {
@@ -731,6 +738,9 @@ export function parseSections(ctx: IParseContext, sections: ISection[]) {
           skip(ctx, block.lines, 'encerramento do documento');
         }
       });
+    } else if (/\(não publicar\)$/i.test(title)) {
+      known();
+      section.blocks.forEach((block) => note(ctx, title, block));
     } else if (depth <= 2 && !section.blocks.length) {
       skip(ctx, [section.line], 'título sem conteúdo');
     }

@@ -1,22 +1,27 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { IKitLevelPlan, IKitSealChoices } from '@/lib/levelUp';
+import type {
+  IKitLevelPlan,
+  IKitPlanPool,
+  IKitSealChoices,
+} from '@/lib/levelUp';
 import { ATTRIBUTE_CAP, ATTRIBUTE_LABELS } from '@/lib/levelUp';
 import { isWholePick, type ISlotPick } from '@/lib/kitDraft';
-import { modifierOf, type AttributeKey } from '@/lib/stats';
+import { formatModifier, modifierOf, type AttributeKey } from '@/lib/stats';
 import { leadOf } from '@/lib/classView/screen';
 import { withoutPreamble } from '@/lib/classRules/sheetView';
 import { sheetSounds } from '@/lib/sheetSounds';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import InlineNotice from '../../InlineNotice';
+import { circleName } from '@/lib/classRules/casting';
 import KitFlow, { type IKitStep } from '../KitFlow';
 import KitTechniquePicker from '../KitTechniquePicker';
 import KitArchetypePicker from '../KitArchetypePicker';
 import KitChoiceSets from '../KitChoiceSets';
 import KitInnerStep from '../KitInnerStep';
 import KitRetrain, { pickName } from '../KitRetrain';
-import KitPools, { poolGain, type IPoolView } from '../KitPools';
+import KitPools, { poolGain, poolNames, type IPoolView } from '../KitPools';
 import { KitAttributes, KitTalents } from '../KitUniversal';
 import RollAskDialog from '../LevelUpView/RollAskDialog';
 import RollStage from '../LevelUpView/RollStage';
@@ -110,7 +115,6 @@ const Inner = ({ plan }: { plan: IKitLevelPlan }) => {
 
   const attributeAfter = (key: AttributeKey) =>
     plan.attributes[key].total + (draft.points[key] ?? 0);
-  const conMod = modifierOf(attributeAfter('con'));
   const proficiency = plan.proficiency.to;
   const describe = (abbr: string) => {
     const key = (Object.keys(ATTRIBUTE_LABELS) as AttributeKey[]).find(
@@ -176,27 +180,71 @@ const Inner = ({ plan }: { plan: IKitLevelPlan }) => {
     .map(([k, v]) => `${ATTRIBUTE_LABELS[k as AttributeKey][0]} +${v}`)
     .join(', ');
 
+  const poolView = (
+    id: IPoolView['id'],
+    title: string,
+    unit: string,
+    pool: IKitPlanPool,
+    attribute: AttributeKey,
+    since: number
+  ): IPoolView => {
+    const mod = modifierOf(attributeAfter(attribute));
+    return {
+      id,
+      title,
+      unit,
+      pool,
+      mode: draft[id],
+      attr: ATTRIBUTE_LABELS[attribute][0],
+      mod,
+      // A raised modifier counts for the levels already taken too.
+      retro: (mod - pool.conMod) * Math.max(0, plan.level - since),
+      since,
+    };
+  };
+  const { mana } = plan;
   const pools: IPoolView[] = [
-    { id: 'hp', title: 'Vida', unit: 'PV', pool: plan.hp, mode: draft.hp },
+    poolView('hp', 'Vida', 'PV', plan.hp, 'con', 1),
     ...(plan.energy
       ? [
           {
-            id: 'energy' as const,
-            title: plan.energy.label,
-            unit: 'PC',
-            pool: plan.energy,
-            mode: draft.energy,
+            ...poolView(
+              'energy',
+              plan.energy.label,
+              'PC',
+              plan.energy,
+              'con',
+              1
+            ),
+            source: chosen?.name,
+          },
+        ]
+      : []),
+    ...(mana
+      ? [
+          {
+            ...poolView(
+              'mana',
+              mana.label,
+              'MP',
+              mana,
+              mana.attribute,
+              mana.fromLevel
+            ),
+            first: mana.first,
           },
         ]
       : []),
   ];
+  const poolsTitle = poolNames(pools);
+  const undecided = pools.filter((p) => poolGain(p) === null);
   const setMode = (id: IPoolView['id'], mode: 'fixed' | 'roll') =>
-    patch(id === 'hp' ? { hp: mode } : { energy: mode });
+    patch({ [id]: mode });
 
   const doRoll = async (id: IPoolView['id']) => {
     setAsking(null);
     setStage({ pool: id, phase: 'tumble' });
-    const result = await roll(id);
+    const result = await roll(id, id === 'hp' ? undefined : draft.archetypeId);
     if (!result) {
       setStage(null);
       return;
@@ -229,7 +277,7 @@ const Inner = ({ plan }: { plan: IKitLevelPlan }) => {
     ...(open.length
       ? [
           [
-            'Técnica marcial',
+            'Técnica',
             count(open.length, 'vaga para preencher', 'vagas para preencher'),
           ] as [string, string],
         ]
@@ -256,7 +304,20 @@ const Inner = ({ plan }: { plan: IKitLevelPlan }) => {
           ] as [string, string],
         ]
       : []),
-    [plan.energy ? 'Vida e Chi' : 'Vida', 'Rolar ou metade do dado'],
+    ...(mana?.first
+      ? [
+          [
+            mana.label,
+            `Você passa a ter uma reserva de ${mana.label}, com ${ATTRIBUTE_LABELS[mana.attribute][0]}`,
+          ] as [string, string],
+        ]
+      : []),
+    [
+      poolsTitle,
+      pools.length > 1
+        ? 'Rolar ou metade do dado, cada um'
+        : 'Rolar ou metade do dado',
+    ],
   ];
   steps.push({
     id: 'ganhos',
@@ -337,7 +398,7 @@ const Inner = ({ plan }: { plan: IKitLevelPlan }) => {
       title: open.length > 1 ? 'Técnicas' : 'Técnica',
       desc: freshPicks.map(nameOf).join(', ') || 'Escolher',
       done: editing || freshDone,
-      miss: 'Escolha a técnica marcial.',
+      miss: 'Escolha a técnica.',
       render: () => (
         <KitTechniquePicker
           key={at}
@@ -359,9 +420,7 @@ const Inner = ({ plan }: { plan: IKitLevelPlan }) => {
           head={
             <>
               <div className={lu.luPaneHead}>
-                <h3>
-                  {open.length > 1 ? 'Técnicas marciais' : 'Técnica marcial'}
-                </h3>
+                <h3>{open.length > 1 ? 'Técnicas' : 'Técnica'}</h3>
                 <p>
                   Toque no nome para ler e no losango para escolher.
                   {open.length > 1 && ` São ${open.length} vagas.`}
@@ -484,21 +543,18 @@ const Inner = ({ plan }: { plan: IKitLevelPlan }) => {
 
   steps.push({
     id: 'vida',
-    title: plan.energy ? 'Vida e Chi' : 'Vida',
+    title: poolsTitle,
     desc:
       pools
-        .map((p) => poolGain(p.pool, p.mode, conMod))
+        .map(poolGain)
         .filter((g) => g !== null)
         .map((g) => `+${g}`)
-        .join(' e ') || 'Rolar ou metade',
-    done: pools.every((p) => poolGain(p.pool, p.mode, conMod) !== null),
-    miss: plan.energy
-      ? 'Decida a vida e o Chi do nível.'
-      : 'Decida a vida do nível.',
+        .join(', ') || 'Rolar ou metade',
+    done: !undecided.length,
+    miss: `Decida ${poolNames(undecided).replace('Vida', 'a vida')} do nível.`,
     render: () => (
       <KitPools
         level={plan.level}
-        conMod={conMod}
         pools={pools}
         editing={editing}
         onHalf={(id) => {
@@ -537,9 +593,33 @@ const Inner = ({ plan }: { plan: IKitLevelPlan }) => {
     talentKeys: draft.talents,
     hp: { mode: draft.hp! },
     ...(plan.energy ? { energy: { mode: draft.energy! } } : {}),
+    // The first Mana level has no choice; an edit may keep the locked mode.
+    ...(mana && !mana.first && draft.mana
+      ? { mana: { mode: draft.mana } }
+      : {}),
   });
 
+  // Circles this level opens for an archetype that casts.
+  const circlesOpened = () => {
+    const opensAt = chosen
+      ? chosen.casting?.opensAt
+      : player.classSheet?.archetype?.casting?.opensAt;
+    return (opensAt ?? []).flatMap((at, circle) =>
+      (chosen ? at <= plan.level : at === plan.level) ? [circle] : []
+    );
+  };
+
   const review = (go: (id: string) => void) => {
+    const circles = circlesOpened();
+    const top = circles.at(-1);
+    const spellsLine =
+      top === undefined
+        ? ''
+        : `${
+            circles.length === 1
+              ? `${circleName(top)} ${top ? 'aberto' : 'abertos'}`
+              : `Truques e ${circles.length > 2 ? `círculos até o ${top}º` : `${top}º círculo`} abertos`
+          }. Aprenda pela aba Magias.`;
     const rows: [string, string, string][] = [];
     if (chosen) rows.push(['Arquétipo', chosen.name, 'arc']);
     else if (plan.archetype) {
@@ -561,8 +641,22 @@ const Inner = ({ plan }: { plan: IKitLevelPlan }) => {
     if (attrNames) rows.push(['Atributos', attrNames, 'attr']);
     if (talentNames) rows.push(['Talento', talentNames, 'tal']);
     for (const p of pools) {
-      const gain = poolGain(p.pool, p.mode, conMod);
-      if (gain !== null) rows.push([p.title, `+${gain} ${p.unit}`, 'vida']);
+      const gain = poolGain(p);
+      if (gain === null) continue;
+      const past = [
+        p.retro
+          ? ` e ${formatModifier(p.retro)} ${p.unit} pela ${p.attr} nova`
+          : '',
+        p.pool.retro
+          ? `, mais ${formatModifier(p.pool.retro)} ${p.unit} nos níveis já concluídos (arquétipo)`
+          : '',
+      ].join('');
+      const max = p.pool.max + gain + p.retro + (p.pool.retro ?? 0);
+      rows.push([
+        p.title,
+        `+${gain} ${p.unit}${past}${editing ? '' : `. Máximo ${max}`}`,
+        'vida',
+      ]);
     }
     if (retraining) {
       techniques.current.forEach((old, i) => {
@@ -585,6 +679,12 @@ const Inner = ({ plan }: { plan: IKitLevelPlan }) => {
             </button>
           </div>
         ))}
+        {spellsLine && (
+          <div className={lu.luReviewRow}>
+            <span data-k>Magias</span>
+            <span data-v>{spellsLine}</span>
+          </div>
+        )}
         {retraining && (
           <InlineNotice tone="info">
             <b>Depois de confirmar não dá para retreinar.</b>{' '}
@@ -603,7 +703,11 @@ const Inner = ({ plan }: { plan: IKitLevelPlan }) => {
   const poolName = (p: IPoolView) =>
     p.id === 'hp'
       ? { name: 'vida', of: 'a vida', half: true }
-      : { name: 'energia', of: `o ${p.title}`, half: true };
+      : {
+          name: p.title,
+          of: `${p.id === 'mana' ? 'a' : 'o'} ${p.title}`,
+          half: true,
+        };
 
   return (
     <KitFlow
@@ -670,7 +774,8 @@ const Inner = ({ plan }: { plan: IKitLevelPlan }) => {
               level={plan.level}
               die={askedPool.pool.die}
               pool={poolName(askedPool)}
-              conMod={conMod}
+              conMod={askedPool.mod}
+              attr={askedPool.attr}
               fixed={askedPool.pool.fixed}
               onCancel={() => setAsking(null)}
               onFixed={() => {
@@ -686,8 +791,11 @@ const Inner = ({ plan }: { plan: IKitLevelPlan }) => {
               phase={stage.phase}
               die={rolling.pool.die}
               result={stage.result}
-              conMod={conMod}
-              hpFrom={rolling.pool.max}
+              conMod={rolling.mod}
+              attr={rolling.attr}
+              hpFrom={
+                rolling.pool.max + rolling.retro + (rolling.pool.retro ?? 0)
+              }
               pool={{
                 unit: rolling.unit,
                 noun: rolling.id === 'hp' ? 'vida' : rolling.title,

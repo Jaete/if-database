@@ -239,9 +239,28 @@ const slotReach = (kit: IClassKit, power: IKitPower, slotLevel: number) =>
     : slotLevel;
 
 /**
+ * The level recorded on a technique a retraining puts in a slot: the
+ * character's, for one the document lets in by retraining once its own level is
+ * reached, when the slot is below it; `otherwise` for any other.
+ */
+export const retrainedAt = (
+  power: IKitPower,
+  slotLevel: number,
+  level: number,
+  otherwise: number
+) =>
+  power.retrainByLevel &&
+  power.level !== undefined &&
+  slotLevel < power.level &&
+  level >= power.level
+    ? level
+    : otherwise;
+
+/**
  * May this technique sit in the slot of `slotLevel`? `ignore` is the index in
  * `sheet.techniques` of the pick being replaced or re-validated. `keepRace`
- * skips race requirements, for a pick the sheet already holds.
+ * skips race requirements, for a pick the sheet already holds. `retraining`
+ * judges a swap of the retraining, not a free slot being filled.
  */
 export function techniqueEligibility(
   kit: IClassKit,
@@ -249,9 +268,18 @@ export function techniqueEligibility(
   power: IKitPower,
   slotLevel: number,
   ignore?: number,
-  keepRace?: boolean
+  keepRace?: boolean,
+  retraining?: boolean
 ): IEligibility {
-  const level = slotReach(kit, power, slotLevel);
+  // A `retrainByLevel` technique counts the level it was learned at.
+  const held = ignore === undefined ? undefined : sheet.techniques[ignore];
+  const learned =
+    power.retrainByLevel && held?.powerId === power.id
+      ? held.acquiredAtLevel
+      : retraining
+        ? retrainedAt(power, slotLevel, clampLevel(sheet.level), slotLevel)
+        : slotLevel;
+  const level = Math.max(slotReach(kit, power, slotLevel), learned);
   const reasons: string[] = [];
   if (!isTechnique(power)) {
     reasons.push('Concedida pela classe; não ocupa vaga de técnica.');
@@ -294,13 +322,22 @@ export function techniqueEligibility(
 export const techniqueCatalog = (
   kit: IClassKit,
   sheet: IClassSheet,
-  slotLevel: number
+  slotLevel: number,
+  retraining?: boolean
 ) =>
   kit.powers.filter(isTechnique).map((power) => {
     const set = optionSetOf(kit, power);
     return {
       power,
-      ...techniqueEligibility(kit, sheet, power, slotLevel),
+      ...techniqueEligibility(
+        kit,
+        sheet,
+        power,
+        slotLevel,
+        undefined,
+        false,
+        retraining
+      ),
       options: set ? optionStates(kit, sheet, set) : undefined,
       freeText: !!set?.freeText,
     };

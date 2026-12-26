@@ -14,6 +14,8 @@ interface IProps {
   /** Class 2.0 energy: the pool being rolled, instead of life. */
   pool?: { name: string; of: string; half: boolean };
   conMod: number;
+  /** Attribute of `conMod`. */
+  attr?: string;
   fixed: number;
   onFixed: () => void;
   onCancel: () => void;
@@ -29,6 +31,7 @@ const RollAskDialog = ({
   die,
   pool,
   conMod,
+  attr = 'CON',
   fixed,
   onFixed,
   onCancel,
@@ -68,7 +71,7 @@ const RollAskDialog = ({
         </div>
         <h3 id="lu-roll-title">Rolar o dado de {pool?.name ?? 'vida'}?</h3>
         <p id="lu-roll-desc">
-          Você rola 1d{die} e soma CON {formatModifier(conMod)}. O resultado
+          Você rola 1d{die} e soma {attr} {formatModifier(conMod)}. O resultado
           vale para {pool?.of ?? 'a vida'} do nível {level}.
         </p>
         <ul className={handles.luWarnList}>

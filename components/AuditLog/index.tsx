@@ -30,6 +30,7 @@ const VIA: Record<string, string> = {
   'adventure-loot': 'saque da aventura',
   'legacy-items-convert': 'conversão de itens das fichas antigas',
   'shop-purchase': 'compra na loja',
+  'spell-learn': 'magia aprendida',
 };
 
 const LIMIT = 140;

@@ -70,7 +70,7 @@ const KitTechniqueStep = ({ view }: IProps) => {
       head={
         <>
           <div className={lu.luPaneHead}>
-            <h3>{count > 1 ? 'Técnicas marciais' : 'Técnica marcial'}</h3>
+            <h3>{count > 1 ? 'Técnicas' : 'Técnica'}</h3>
             <p>
               Toque no nome para ler e no losango para escolher.
               {count > 1 && ` São ${count} vagas neste nível.`}

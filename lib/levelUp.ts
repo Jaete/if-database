@@ -97,6 +97,8 @@ export interface IKitSealChoices {
   hp: { mode: TRollMode };
   /** Only for a class with an energy die. */
   energy?: { mode: TRollMode };
+  /** Only with a Mana archetype, above its first eligible level. */
+  mana?: { mode: TRollMode };
 }
 
 /** What one seal (and a late archetype at that level) changed. */
@@ -133,11 +135,31 @@ export interface ILevelLock {
   energy?: {
     mode: TRollMode;
     base: number;
-    /** What the level itself added, retroactive attribute aside. */
+    /** Die the level used or rolled; absent = the class die. */
+    die?: number;
+    /**
+     * What the level added on `die`, retroactive attribute aside. The move to
+     * the die of the current archetype is derived, not stored.
+     */
     levelGain: number;
+    /**
+     * What this level actually put in the current points; absent = `levelGain`.
+     * A later change of die moves only the maximum, so it stays.
+     */
+    added?: number;
     rollId?: string;
     rolledAt?: string;
   };
+  /**
+   * Class 2.0 Mana, same shape as `energy`. Kept when the reserve is lost, and
+   * written for a level that had a stored roll but no Mana archetype.
+   */
+  mana?: ILevelLock['energy'];
+  /**
+   * Class 2.0: Mana already spent from a reserve that no longer exists. It
+   * comes off the next reserve, so it outlives the lock that recorded it.
+   */
+  manaOwed?: number;
   /** O que o selo mudou, para a reabertura poder desfazer exatamente isso. */
   undo: {
     proficiencyBefore?: number;
@@ -154,6 +176,8 @@ export interface ILevelLock {
     reason: string;
     /** Class 2.0: spent Chi the reopening could not take back. */
     chiDebt?: number;
+    /** The same for Mana. */
+    manaDebt?: number;
   };
   editedBy?: { byUsername: string; at: string };
 }
@@ -423,6 +447,21 @@ export interface IKitArchetypeOption {
   roles: string[];
   quote?: string;
   description: string[];
+  /** Maximum Chi before and after taking it, when it moves. */
+  chiMax?: { from: number; to: number };
+  /** The Chi die it changes, from `fromLevel` on. */
+  chiDie?: { from: number; to: number; fromLevel: number };
+  /** It casts: by circle (index 0 = cantrips), the level each one opens at. */
+  casting?: { opensAt: number[] };
+  /** The Mana reserve it gives; `from` 0 = the sheet has none today. */
+  mana?: {
+    from: number;
+    to: number;
+    die: number;
+    attribute: AttributeKey;
+    mod: number;
+    fromLevel: number;
+  };
 }
 
 /** What a class 2.0 sheet may pick, in a level-up or for a pending. */
@@ -437,6 +476,8 @@ export interface IKitPicksView {
     /** Every visible technique, locked or not. */
     powers: IClassViewPower[];
     bySlot: Record<number, IKitTechniqueState[]>;
+    /** `bySlot` as judged by the retraining, while it is open. */
+    retrainBySlot?: Record<number, IKitTechniqueState[]>;
   };
   choices: IKitPlanChoice[];
   /** `null` when there is no archetype to choose. */
@@ -453,6 +494,17 @@ export interface IKitPlanPool {
   /** Maximum on the sheet now. */
   max: number;
   roll: ILevelPlan['hp']['roll'];
+  /** A roll on another die is converted to this one (Chi). */
+  converts?: boolean;
+  /** What the previewed archetype adds to the levels already concluded. */
+  retro?: number;
+}
+
+export interface IKitPlanMana {
+  label: string;
+  attribute: AttributeKey;
+  fromLevel: number;
+  first: boolean;
 }
 
 export interface IKitLevelPlan extends IKitPicksView {
@@ -472,6 +524,13 @@ export interface IKitLevelPlan extends IKitPicksView {
   attributes: Record<AttributeKey, { total: number; base: number }>;
   hp: IKitPlanPool;
   energy: null | (IKitPlanPool & { label: string });
+  /**
+   * `null` without a Mana archetype (sheet or preview) or below its first
+   * level. `conMod` is the modifier of `attribute`, not of CON. `first`: the
+   * level gives `die + conMod` with no roll and no choice. `retro` is what the
+   * levels already concluded add when the archetype is only previewed.
+   */
+  mana: null | (IKitPlanPool & IKitPlanMana);
   sealed: ILevelLock | null;
 }
 

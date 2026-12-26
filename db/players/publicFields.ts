@@ -33,6 +33,7 @@ export const PLAYER_PUBLIC_FIELDS = [
   'level',
   'experience',
   'chi',
+  'mana',
   'proficiencyBonus',
   'combat',
   'stats',

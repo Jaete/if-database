@@ -3,3 +3,5 @@ node_modules
 package-lock.json
 __tests__/fixtures/raceDoc/
 obsidian-plugin/release/
+# Fixtures reproduce the class documents byte for byte
+__tests__/fixtures/classDoc/

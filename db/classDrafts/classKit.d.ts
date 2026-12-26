@@ -73,7 +73,11 @@ export interface IKitLimit {
 }
 
 export type TKitPowerOrigin =
-  'base' | 'archetype' | 'general' | 'exclusive' | 'shared';
+  | 'base'
+  | 'archetype'
+  | 'general'
+  | 'exclusive'
+  | 'shared';
 
 export interface IKitPower extends IKitPiece {
   /** Stable across imports (matched by `ref`). */
@@ -94,6 +98,16 @@ export interface IKitPower extends IKitPiece {
   /** Ids of the powers this one upgrades or changes. */
   improves?: string[];
   repeatable?: { distinctChoice: boolean };
+  /**
+   * Also learnable by retraining into an older slot, once the character (not
+   * the slot) reaches the power's level.
+   */
+  retrainByLevel?: boolean;
+  /**
+   * The power is resolved against the archetype's save DC. Absent = the draft
+   * has no list, and the sheet reads the text.
+   */
+  usesDc?: boolean;
 }
 
 export interface IKitProfile {
@@ -102,6 +116,26 @@ export interface IKitProfile {
   control: number;
   mobility: number;
   protection: number;
+}
+
+/** An archetype's own energy die, in place of the class die from a level on. */
+export interface IKitEnergyRule {
+  pool: 'chi' | 'mana';
+  /** As `energyDie`: "d12". */
+  die: string;
+  attribute: AttributeKey;
+  fromLevel: number;
+}
+
+/** How an archetype casts: individual known spells paid with Mana. */
+export interface IKitCastingRule {
+  attribute: AttributeKey;
+  /** By level, the highest circle open (0 = cantrips). */
+  circles: { fromLevel: number; maxCircle: number }[];
+  /** Only spells of this classification may be learned. */
+  only?: 'protection';
+  /** Reference Mana cost by circle, for spells written by hand. */
+  referenceCosts?: number[];
 }
 
 export interface IKitArchetype extends IKitPiece {
@@ -121,6 +155,8 @@ export interface IKitArchetype extends IKitPiece {
   availability?: string;
   requires: IKitRequirement[];
   notes: string[];
+  energy?: IKitEnergyRule[];
+  casting?: IKitCastingRule;
 }
 
 export interface IKitLevel extends IKitPiece {

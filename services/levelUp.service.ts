@@ -67,6 +67,7 @@ import {
 import type { IGrantPick } from '../lib/grantedTalents';
 import { archetypeBranchOf, talentScheduleOf } from './talentSlots';
 import { getTalentOptions } from './talent.service';
+import { getReservedArchetypeIds } from './classArchetypes.service';
 import { assertSpellLimits, deriveGrantsFor } from './playerSheetLinks.service';
 import { buildGrantPlans } from './pendingPicks.service';
 import {
@@ -255,6 +256,14 @@ export interface IEventView {
   reversalOf?: string;
 }
 
+async function hasReserved(playerId: string): Promise<boolean> {
+  const sheet = await PlayerModel.findById(playerId)
+    .select('archetype')
+    .lean<{ archetype?: { slug?: string } }>();
+  const slug = sheet?.archetype?.slug;
+  return !!slug && (await getReservedArchetypeIds()).has(slug);
+}
+
 export async function getHistory(
   playerId: string,
   limit = 60,
@@ -280,12 +289,16 @@ export async function getHistory(
     .select('reversalOf')
     .lean<{ reversalOf: Types.ObjectId }[]>();
   const reversed = new Set(reversal.map((e) => String(e.reversalOf)));
+  const reservedSeals =
+    events.some((e) => e.kind === 'seal') && (await hasReserved(playerId));
   return events.map(
     (e): IEventView => ({
       id: String(e._id),
       kind: e.kind,
       amount: e.amount,
-      reason: e.reason,
+      // The history is public: the summary after the level names the pieces.
+      reason:
+        reservedSeals && e.kind === 'seal' ? e.reason?.split(':')[0] : e.reason,
       lines: e.lines,
       ...(e.kind === 'purchase'
         ? {
@@ -1283,12 +1296,37 @@ export async function rollHp(
   }
 }
 
+/** The Mana die, which only some archetypes of a class 2.0 have. */
+export async function rollMana(
+  playerId: string,
+  actor: IActor,
+  sealed?: number,
+  archetypeId?: string
+) {
+  assertLevelPermission(actor);
+  const player = await loadPlayer(playerId);
+  if (!(await isKitSheet(player))) {
+    throw new LevelUpError('Esta classe não tem dado de Mana.', 409);
+  }
+  const kit = await kitLevelUp();
+  return kit.rollKitPool(
+    player,
+    await loadClass(player),
+    'mana',
+    actor,
+    sealed,
+    archetypeId
+  );
+}
+
 /** The energy die (Chi), which only a class 2.0 has. */
 export async function rollEnergy(
   playerId: string,
   actor: IActor,
   /** Class 2.0: the sealed level being edited. */
-  sealed?: number
+  sealed?: number,
+  /** The archetype of the draft, which may change the die. */
+  archetypeId?: string
 ) {
   assertLevelPermission(actor);
   const player = await loadPlayer(playerId);
@@ -1301,7 +1339,8 @@ export async function rollEnergy(
     await loadClass(player),
     'energy',
     actor,
-    sealed
+    sealed,
+    archetypeId
   );
 }
 

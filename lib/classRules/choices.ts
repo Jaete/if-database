@@ -214,7 +214,7 @@ export function sheetPendings(
     kind: 'technique',
     blocking: true,
     slotLevel,
-    message: `Escolha a técnica marcial do nível ${slotLevel}.`,
+    message: `Escolha a técnica do nível ${slotLevel}.`,
   }));
   for (const { set, missing } of dueChoices(kit, sheet)) {
     if (!missing) continue;

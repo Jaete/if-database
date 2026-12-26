@@ -96,6 +96,7 @@ export interface IKitDraft {
   talents: string[];
   hp: TRollMode | null;
   energy: TRollMode | null;
+  mana: TRollMode | null;
   /** Staff edit: why a locked option was used. */
   reason: string;
   /** What `picks` and `swaps` are positions of. */
@@ -169,6 +170,10 @@ export function initialDraft(plan: IKitLevelPlan, editing: boolean): IKitDraft {
     talents: stored?.talentKeys ?? [],
     hp: stored?.hp.mode ?? (plan.hp.roll ? 'roll' : null),
     energy: stored?.energy?.mode ?? (plan.energy?.roll ? 'roll' : null),
+    mana:
+      stored?.mana?.mode ??
+      (editing ? plan.sealed?.mana?.mode : undefined) ??
+      (plan.mana?.roll ? 'roll' : null),
     reason: '',
     slots: slotsOf(plan),
     from: fromOf(plan, editing),
@@ -224,7 +229,13 @@ export function reconcileDraft(
   const mode = (value: TRollMode | null, pool: IKitPlanPool | null) => {
     if (value === 'roll' && !pool?.roll) return null;
     // A die already rolled binds the level, except for the staff.
-    const binds = !editing && !!pool?.roll && pool.roll.die === pool.die;
+    // A Chi roll binds on any die (it is converted); see `sealKitLevel`.
+    const binds =
+      !editing &&
+      !!pool?.roll &&
+      (pool === plan.energy ||
+        pool === plan.mana ||
+        pool.roll.die === pool.die);
     return value === 'fixed' && binds ? null : value;
   };
   return {
@@ -239,6 +250,7 @@ export function reconcileDraft(
     ),
     hp: mode(draft.hp, plan.hp),
     energy: mode(draft.energy, plan.energy),
+    mana: mode(draft.mana, plan.mana),
     slots: slotsOf(plan),
   };
 }

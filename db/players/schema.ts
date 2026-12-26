@@ -12,6 +12,7 @@ import { LOCATION_MAX } from '../../lib/sheetLocation';
 import PlayerEvent from '../playerProgress/playerEvents';
 import HpRoll from '../playerProgress/hpRolls';
 import EnergyRoll from '../playerProgress/energyRolls';
+import ManaRoll from '../playerProgress/manaRolls';
 import CreationRoll from '../playerProgress/creationRolls';
 import {
   classIdFromUpdate,
@@ -84,6 +85,7 @@ const PlayerSchema = new Schema<IPlayer>(
 
     // ── Recursos ──
     chi: { type: Schema.Types.Mixed },
+    mana: { type: Schema.Types.Mixed },
     proficiencyBonus: { type: Number },
 
     // ── Proficiências ──
@@ -390,7 +392,7 @@ PlayerSchema.pre<PlayerQuery>(UPDATES, async function captureOnUpdate() {
 });
 
 // Cascata como no SQL: apagou a ficha, apagam-se os dados de progresso dela:
-// `playerevents` (histórico de XP e nível), `hprolls`, `energyrolls` e `creationrolls`. A auditoria da ficha (`sheetaudits`) NÃO entra: ela
+// `playerevents` (histórico de XP e nível), `hprolls`, `energyrolls`, `manarolls` e `creationrolls`. A auditoria da ficha (`sheetaudits`) NÃO entra: ela
 // guarda o retrato da exclusão de propósito.
 //
 // O `pre` anota as fichas que a query alcança; o `post` confere quais sumiram de
@@ -420,6 +422,7 @@ async function cascadeProgressOfGone(query: PlayerQuery) {
         PlayerEvent.deleteMany(filter),
         HpRoll.deleteMany(filter),
         EnergyRoll.deleteMany(filter),
+        ManaRoll.deleteMany(filter),
         CreationRoll.deleteMany(filter),
       ]);
     }

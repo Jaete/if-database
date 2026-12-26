@@ -19,7 +19,8 @@ export type AuditVia =
   | 'xp'
   | 'adventure-loot'
   | 'legacy-items-convert'
-  | 'shop-purchase';
+  | 'shop-purchase'
+  | 'spell-learn';
 
 export interface IAuditActor {
   username: string;

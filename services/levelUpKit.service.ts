@@ -4,6 +4,7 @@ import CharacterClassModel from '../db/classes/classes';
 import RaceModel from '../db/races/races';
 import HpRollModel from '../db/playerProgress/hpRolls';
 import EnergyRollModel from '../db/playerProgress/energyRolls';
+import ManaRollModel from '../db/playerProgress/manaRolls';
 import type ICharacterClass from '../db/classes/class.d';
 import type { IClassKit } from '../db/classDrafts/classKit.d';
 import type { IClassPicks } from '../db/players/player.d';
@@ -12,6 +13,7 @@ import {
   dueChoices,
   fixedHpGain,
   isTechnique,
+  manaRuleOf,
   openSlots,
   pickChoice,
   pickTechnique,
@@ -28,19 +30,25 @@ import {
   KitRuleError,
   WEAPON_FAMILY_SET,
   applyPicks,
+  attrModOf,
   chiDebtOf,
   conModOf,
   freeGoneSlots,
   gainsAt,
   kitSheetOf,
   kitStateOf,
+  manaDebtOf,
   openSealedLevel,
   picksOf,
   poolDie,
+  poolDieAt,
   rebalancePools,
   sealKitLevel,
+  shiftEnergyMax,
+  shiftManaMax,
   staffTechnique,
   takeLateArchetype,
+  theoreticalMana,
   undoKitLock,
   withWeaponFamilies,
   withoutGone,
@@ -51,6 +59,7 @@ import {
   type IVisibleIds,
   type TPool,
 } from '../lib/levelUpKit';
+import { opensAt } from '../lib/classRules/casting';
 import {
   ATTRIBUTE_KEYS,
   rollDie,
@@ -182,6 +191,7 @@ function fieldsOf(state: IKitState, extra: Doc): Doc {
       : {}),
     ...(state.hp !== undefined ? { 'combat.hp.value': state.hp } : {}),
     ...(state.chi ? { chi: state.chi } : {}),
+    ...(state.mana ? { mana: state.mana } : {}),
     ...(Object.keys(state.stats).length ? { playerStats: state.stats } : {}),
     talents: state.talents,
     archetype: state.archetypeSlug ? { slug: state.archetypeSlug } : null,
@@ -191,6 +201,10 @@ function fieldsOf(state: IKitState, extra: Doc): Doc {
     ...extra,
   };
 }
+
+/** `fieldsOf` only writes a reserve that exists: this clears a lost one. */
+const lostMana = (player: PlayerDoc, state: IKitState): Doc =>
+  player.mana && !state.mana ? { mana: null } : {};
 
 const write = (player: PlayerDoc, fields: Doc) => () =>
   PlayerModel.findOneAndUpdate(
@@ -217,6 +231,7 @@ const noveltiesWith = (
 const POOLS: Record<TPool, { model: typeof HpRollModel; label: string }> = {
   hp: { model: HpRollModel, label: 'vida' },
   energy: { model: EnergyRollModel, label: 'Chi' },
+  mana: { model: ManaRollModel, label: 'Mana' },
 };
 
 interface IStoredRoll {
@@ -246,8 +261,9 @@ async function storedRolls(
   level: number
 ): Promise<Partial<Record<TPool, IKitRoll>>> {
   const out: Partial<Record<TPool, IKitRoll>> = {};
-  for (const pool of ['hp', 'energy'] as const) {
-    if (!poolDie(kit, pool)) continue;
+  const hasMana = kit.archetypes.some((a) => manaRuleOf(kit, a.id));
+  for (const pool of ['hp', 'energy', 'mana'] as const) {
+    if (pool === 'mana' ? !hasMana : !poolDie(kit, pool)) continue;
     const roll = await storedRoll(player, pool, level);
     if (roll) out[pool] = rollView(roll);
   }
@@ -255,16 +271,51 @@ async function storedRolls(
 }
 
 /**
+ * The archetype a Chi or Mana roll may count on when the sheet has none: the one in the
+ * draft, only if it could be taken at `level`. The staff take any of the class.
+ */
+function draftArchetype(
+  ctx: IKitContext,
+  state: IKitState,
+  level: number,
+  archetypeId: string,
+  actor: IActor
+) {
+  const { kit, visible } = ctx;
+  const refuse = () =>
+    new LevelUpError('Este arquétipo não pode ser escolhido neste nível.', 409);
+  const archetype = kit.archetypes.find((a) => a.id === archetypeId);
+  if (
+    !archetype ||
+    kit.archetypeLevel === undefined ||
+    level < kit.archetypeLevel
+  ) {
+    throw refuse();
+  }
+  if (actor.isStaff) return archetype.id;
+  const sheet = kitSheetOf(kit, state, ctx.race, level);
+  if (
+    !visible.archetypes.has(archetype.id) ||
+    !archetypeEligibility(kit, sheet, archetype).eligible
+  ) {
+    throw refuse();
+  }
+  return archetype.id;
+}
+
+/**
  * One server roll per sheet, level and pool: asking again returns the stored
  * one. The caller checked the permission. `sealed` names a sealed level the
- * staff is editing; without it the die is the next level's.
+ * staff is editing; without it the die is the next level's. `archetypeId` is
+ * the archetype of the draft, which may change the Chi die or give a Mana one.
  */
 export async function rollKitPool(
   player: PlayerDoc,
   klass: ClassDoc,
   pool: TPool,
   actor: IActor,
-  sealed?: number
+  sealed?: number,
+  archetypeId?: string
 ) {
   const state = kitStateOf(player);
   const level = sealed ?? state.level + 1;
@@ -274,12 +325,6 @@ export async function rollKitPool(
   } else if (earnedLevel(state.level, poolOf(player)) < level) {
     throw new LevelUpError('Ainda não há nível para subir.', 409);
   }
-  const { kit } = await contextOf(player, klass, actor);
-  const die = poolDie(kit, pool);
-  const { model, label } = POOLS[pool];
-  if (!die)
-    throw new LevelUpError(`Esta classe não tem dado de ${label}.`, 409);
-
   // A result is only shown after the sheet is touched: a seal that did not see
   // the roll then misses its guard. If the level was sealed first, refuse.
   const touch = async () => {
@@ -296,8 +341,22 @@ export async function rollKitPool(
     return { ...rollView(roll), alreadyRolled: true };
   };
 
+  // A stored roll comes back whatever the draft says now.
   const existing = await storedRoll(player, pool, level);
   if (existing) return stored(existing);
+
+  const { model, label } = POOLS[pool];
+  const ctx = await contextOf(player, klass, actor);
+  // A staff edit of a sealed level may be swapping into a Mana archetype.
+  const swapping = pool === 'mana' && sealed !== undefined && !!archetypeId;
+  const slug =
+    (swapping ? null : state.archetypeSlug) ??
+    (pool !== 'hp' && archetypeId
+      ? draftArchetype(ctx, state, level, archetypeId, actor)
+      : null);
+  const die = poolDieAt(ctx.kit, pool, level, slug);
+  if (!die)
+    throw new LevelUpError(`Esta classe não tem dado de ${label}.`, 409);
 
   // The unique (sheet, level) index must exist before the first roll.
   await model.init();
@@ -394,9 +453,10 @@ const choicesOf = (ctx: IKitContext, sheet: IClassSheet): IKitPlanChoice[] =>
 const techniqueStates = (
   ctx: IKitContext,
   sheet: IClassSheet,
-  level: number
+  level: number,
+  retraining = false
 ): IKitTechniqueState[] =>
-  techniqueCatalog(ctx.kit, sheet, level).flatMap((t) => {
+  techniqueCatalog(ctx.kit, sheet, level, retraining).flatMap((t) => {
     const { kit, visible } = ctx;
     if (!visible.powers.has(t.power.id)) return [];
     const archetype =
@@ -457,11 +517,53 @@ const archetypeStates = (
         techniques: shown.techniques,
         ...(shown.image ? { image: shown.image } : {}),
         roles: shown.roles,
+        ...(archetype.casting
+          ? { casting: { opensAt: opensAt(archetype.casting) } }
+          : {}),
         ...(shown.quote ? { quote: shown.quote } : {}),
         description: shown.description,
       },
     ];
   });
+
+/**
+ * What each archetype does to the pools of the sheet, for the before/after of
+ * taking it. Only what changes is returned.
+ */
+function poolChanges(
+  kit: IClassKit,
+  state: IKitState,
+  archetypeSlug: string
+): Pick<IKitArchetypeOption, 'chiMax' | 'chiDie' | 'mana'> {
+  const taken = { ...state, archetypeSlug };
+  const chi = shiftEnergyMax(kit, state, taken).chi?.max;
+  const classDie = poolDie(kit, 'energy');
+  const rule = kit.archetypes
+    .find((a) => a.id === archetypeSlug)
+    ?.energy?.find((e) => e.pool === 'chi');
+  const die = rule && poolDieAt(kit, 'energy', rule.fromLevel, archetypeSlug);
+  const reserve = manaRuleOf(kit, archetypeSlug);
+  return {
+    ...(state.chi && chi !== undefined && chi !== state.chi.max
+      ? { chiMax: { from: state.chi.max, to: chi } }
+      : {}),
+    ...(rule && classDie && die && die !== classDie
+      ? { chiDie: { from: classDie, to: die, fromLevel: rule.fromLevel } }
+      : {}),
+    ...(reserve
+      ? {
+          mana: {
+            from: state.mana?.max ?? 0,
+            to: shiftManaMax(kit, state, taken).mana?.max ?? 0,
+            die: reserve.die,
+            attribute: reserve.attribute,
+            mod: attrModOf(state.stats, reserve.attribute),
+            fromLevel: reserve.fromLevel,
+          },
+        }
+      : {}),
+  };
+}
 
 /**
  * The repertoire and the choices seen from `sheet`. `preview` is an archetype
@@ -508,6 +610,16 @@ function picksView(
       bySlot: Object.fromEntries(
         [...levels].map((level) => [level, techniqueStates(ctx, seen, level)])
       ),
+      ...(retrain
+        ? {
+            retrainBySlot: Object.fromEntries(
+              [...levels].map((level) => [
+                level,
+                techniqueStates(ctx, seen, level, true),
+              ])
+            ),
+          }
+        : {}),
     },
     choices: choicesOf(ctx, seen),
     archetype: canChoose
@@ -561,8 +673,10 @@ async function planFor(
   }
 
   const rolls = await storedRolls(player, kit, level);
+  // With the archetype the sheet has, or else the one being previewed.
+  const slug = sheet.archetype?.id ?? picks.archetypeId;
   const pool = (name: TPool, max: number): IKitPlanPool | null => {
-    const die = poolDie(kit, name);
+    const die = poolDieAt(kit, name, level, slug);
     if (!die) return null;
     const roll = rolls[name];
     return {
@@ -576,6 +690,38 @@ async function planFor(
   const hp = pool('hp', original.hp ?? 0);
   if (!hp) throw new LevelUpError('A classe não tem dado de vida.', 409);
   const energy = pool('energy', original.chi?.max ?? 0);
+  const mana = (): IKitLevelPlan['mana'] => {
+    const rule = manaRuleOf(kit, slug);
+    if (!rule || level < rule.fromLevel) return null;
+    const first = level === rule.fromLevel;
+    const roll = first ? undefined : rolls.mana;
+    // What the previewed archetype gives for the levels already concluded.
+    const retro = state.archetypeSlug
+      ? 0
+      : (theoreticalMana(kit, {
+          ...state,
+          level: level - 1,
+          archetypeSlug: slug,
+        }) ?? 0);
+    return {
+      die: rule.die,
+      fixed: fixedHpGain(rule.die),
+      conMod: attrModOf(state.stats, rule.attribute),
+      attribute: rule.attribute,
+      fromLevel: rule.fromLevel,
+      first,
+      label: 'Mana',
+      max: original.mana?.max ?? 0,
+      roll: roll ? { byUsername: String(player.name), ...roll } : null,
+      ...(retro ? { retro } : {}),
+    };
+  };
+  // What the previewed archetype adds to the levels already concluded.
+  const retro =
+    !state.archetypeSlug && slug && state.chi
+      ? (shiftEnergyMax(kit, state, { ...state, archetypeSlug: slug }).chi
+          ?.max ?? 0) - state.chi.max
+      : 0;
 
   // Granted by the level itself, with the archetype the sheet already has.
   const archetype = sheet.archetype?.id;
@@ -604,7 +750,15 @@ async function planFor(
     universal,
     attributes,
     hp,
-    energy: energy ? { ...energy, label: 'Chi' } : null,
+    energy: energy
+      ? {
+          ...energy,
+          label: 'Chi',
+          converts: true,
+          ...(retro ? { retro } : {}),
+        }
+      : null,
+    mana: mana(),
     sealed: original.locks.find((l) => l.level === level) ?? null,
   };
 }
@@ -714,6 +868,7 @@ export async function sealKit(
     write(
       player,
       fieldsOf(next, {
+        ...lostMana(player, next),
         // The threshold is spent: XP counts from the start of the new level.
         experience: {
           current: xp - (xpToNext(state.level) ?? 0),
@@ -770,6 +925,15 @@ export async function reopenKit(
     },
     level
   );
+  // Judged on the outcome: whether the reserve survives the reopening.
+  const manaDebt = manaDebtOf(state, next, level);
+  if (manaDebt) {
+    next.locks = next.locks.map((l) =>
+      l.level === level && l.reopened
+        ? { ...l, reopened: { ...l.reopened, manaDebt } }
+        : l
+    );
+  }
   await withEvent(
     player._id,
     'reopen',
@@ -778,6 +942,7 @@ export async function reopenKit(
     write(
       player,
       fieldsOf(next, {
+        ...lostMana(player, next),
         experience: {
           current: poolOf(player) + (xpToNext(level - 1) ?? 0),
           nextLevel: xpToNext(level - 1) ?? 0,
@@ -804,6 +969,7 @@ export async function editKitLevel(
   const seal = {
     ...(await sealContext(player, ctx, undone, level, true)),
     isEdit: true,
+    heldMana: lock.mana?.mode,
     held: [
       ...(lock.choices.kit?.techniques ?? []),
       ...(lock.choices.kit?.retrain ?? []),
@@ -839,7 +1005,7 @@ export async function editKitLevel(
     'edit',
     actor,
     { level, reason: `Escolhas do nível ${level} editadas: ${why}` },
-    write(player, fieldsOf(next, {}))
+    write(player, fieldsOf(next, lostMana(player, next)))
   );
   return { level };
 }
@@ -913,6 +1079,9 @@ export async function chooseLateArchetype(
       archetype: { slug: next.archetypeSlug },
       classPicks: next.picks,
       levelLocks: next.locks,
+      ...(next.chi ? { chi: next.chi } : {}),
+      ...(next.mana ? { mana: next.mana } : {}),
+      ...lostMana(player, next),
       novelties: noveltiesWith(player, [
         {
           key: `arch:${next.archetypeSlug}`,
@@ -947,12 +1116,22 @@ export async function getKitPending(
   const state = kitStateOf(player);
   const sheet = kitSheetOf(ctx.kit, state, ctx.race);
   const { sheet: free, gone } = withoutGone(ctx.kit, sheet);
+  const view = picksView(ctx, free, preview);
   return {
     level: state.level,
     updatedAt: player.updatedAt,
     pendings: sheetPendings(ctx.kit, sheet),
     gone,
-    ...picksView(ctx, free, preview),
+    ...view,
+    manaByRule: theoreticalMana(ctx.kit, state),
+    archetype: view.archetype && {
+      ...view.archetype,
+      // The archetype may change the pools of the levels already taken.
+      options: view.archetype.options.map((option) => ({
+        ...option,
+        ...poolChanges(ctx.kit, state, option.id),
+      })),
+    },
   };
 }
 
@@ -982,6 +1161,10 @@ export async function getKitStaffOptions(
   return {
     level: state.level,
     archetypeId: sheet.archetype?.id ?? null,
+    manaByRule: theoreticalMana(kit, {
+      ...state,
+      archetypeSlug: sheet.archetype?.id ?? null,
+    }),
     picks: state.picks,
     slots: slotLevels(kit, sheet.level),
     powers: ctx.powers.filter((p) =>

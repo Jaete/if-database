@@ -232,6 +232,11 @@ async function main() {
   await connectDB();
   const doc = await ClassModel.findOne({ slug: 'cavaleiro' });
   if (!doc) throw new Error('Classe "cavaleiro" não existe.');
+  if (doc.edition === 2) {
+    throw new Error(
+      'classes/cavaleiro é da edição 2: esta curadoria era da edição 1.'
+    );
+  }
   const k = doc as unknown as ICharacterClass;
   k.catalogs = k.catalogs ?? [];
   let touched = false;

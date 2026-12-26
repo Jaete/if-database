@@ -201,6 +201,56 @@ $portrait-size-compact: 4.5rem;
   @include mono-xs($color-text-muted, $font-weight-regular);
 }
 
+// With Mana (or the staff's offer of it) the reserves take a row of their own.
+.sheetResources--three {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: $spacing-3 $spacing-6;
+  padding-top: 0;
+
+  .sheetResource {
+    align-content: start;
+  }
+}
+
+.sheetResourceNote {
+  grid-column: 1 / -1;
+  margin-top: $spacing-1;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+}
+
+.sheetResourceRule {
+  padding: 0;
+  min-height: $spacing-8;
+  border: 0;
+  background: transparent;
+  color: $color-accent;
+  cursor: pointer;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  @include focus-ring();
+}
+
+.sheetResourceAdd {
+  align-self: end;
+  min-height: $spacing-11;
+  padding: $spacing-2 $spacing-3;
+  border: 1px dashed $color-border-control;
+  border-radius: $radius-lg;
+  background: transparent;
+  cursor: pointer;
+  @include main-sm($color-accent, $font-weight-regular);
+  text-align: left;
+  @include focus-ring();
+
+  &:hover {
+    border-color: $color-accent;
+    background: $accent-overlay;
+  }
+}
+
 // ── Stat strip ──
 .sheetStrip {
   grid-column: 1 / -1;
@@ -276,6 +326,14 @@ $portrait-size-compact: 4.5rem;
 
   .sheetResource:only-child {
     grid-column: 1 / -1;
+  }
+
+  .sheetResources--three {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    .sheetResource:first-child {
+      grid-column: 1 / -1;
+    }
   }
 
   .sheetStripNote {

@@ -543,4 +543,86 @@ test('retreinamento: pré-requisito muda de vaga sem derrubar a dependente', () 
   assert.deepEqual(validateSheet(kit, done), []);
 });
 
+// ── Retraining by the character level ──
+
+const late = structuredClone(kit);
+late.powers.push({
+  ...late.powers.find((p) => p.id === 'exclusiva-7')!,
+  id: 'aprimora',
+  name: 'aprimora',
+  level: 15,
+  retrainByLevel: true,
+  requires: [
+    { kind: 'archetype', id: 'livre' },
+    { kind: 'power', id: 'livre-15' },
+  ],
+});
+late.powers.push({
+  ...late.powers.find((p) => p.id === 'exclusiva-7')!,
+  id: 'comum-15',
+  name: 'comum-15',
+  level: 15,
+});
+const swapFirst = (level: number, powerId: string) => {
+  let s = sheet(level);
+  for (const slotLevel of openSlots(late, s)) {
+    s = ok(
+      pickTechnique(late, s, {
+        slotLevel,
+        powerId: `geral-${s.techniques.length}`,
+      })
+    );
+  }
+  const picks = s.techniques.map((t, i) =>
+    i === 0 ? { slotLevel: t.slotLevel, powerId } : t
+  );
+  return { s, result: chooseArchetype(late, s, 'livre', { retrain: picks }) };
+};
+
+test('retreino a partir do nível 15 põe o aprimoramento em vaga antiga', () => {
+  const done = ok(swapFirst(15, 'aprimora').result);
+  assert.deepEqual(
+    [done.techniques[0].slotLevel, done.techniques[0].acquiredAtLevel],
+    [1, 15]
+  );
+  assert.deepEqual(validateSheet(late, done), []);
+  assert.deepEqual(sheetWarnings(late, done), []);
+});
+
+test('abaixo do nível 15 o retreino recusa', () => {
+  refused(swapFirst(14, 'aprimora').result, /Requer nível 15/);
+});
+
+test('técnica comum de nível alto segue presa à vaga', () => {
+  refused(swapFirst(20, 'comum-15').result, /Requer nível 15/);
+});
+
+test('fora do retreino a vaga antiga não aceita', () => {
+  const s = ok(chooseArchetype(late, sheet(15), 'livre'));
+  refused(
+    pickTechnique(late, s, { slotLevel: 1, powerId: 'aprimora' }),
+    /Requer nível 15/
+  );
+  const locked = (retraining: boolean) =>
+    techniqueCatalog(late, s, 1, retraining).find(
+      (t) => t.power.id === 'aprimora'
+    )!.eligible;
+  assert.deepEqual([locked(false), locked(true)], [false, true]);
+});
+
+test('retreino: quem fica na vaga segue a regra antiga de nível', () => {
+  const s = ok(swapFirst(15, 'aprimora').result);
+  const [first, second, ...rest] = s.techniques;
+  const open = {
+    ...s,
+    retrainClosed: false,
+    techniques: [first, { ...second, acquiredAtLevel: 9 }, ...rest],
+  };
+  const done = ok(retrain(late, open, open.techniques));
+  assert.deepEqual(
+    done.techniques.slice(0, 2).map((t) => t.acquiredAtLevel),
+    [15, second.slotLevel]
+  );
+});
+
 console.log(`\n${passed} testes passaram`);

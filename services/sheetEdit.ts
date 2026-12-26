@@ -18,6 +18,7 @@ import type { IClassKit } from '../db/classDrafts/classKit.d';
 import type { IClassPicks } from '../db/players/player.d';
 import { KitRuleError } from '../lib/levelUpKit';
 import { staffClassPicks } from './levelUpKit.service';
+import { staffOutsideSpells } from './kitSpells.service';
 import { normalizeStats } from '../lib/staffStats';
 import { attributeKeyOf, modifierOf, spellSaveDC } from '../lib/stats';
 
@@ -93,6 +94,27 @@ export class SheetEditError extends Error {
     super(message);
     this.name = 'SheetEditError';
     this.status = status;
+  }
+}
+
+/**
+ * The read this editor works on drops the Mana and the spells of an archetype
+ * it may not show (`stripHiddenArchetype`): a draft made on that blank would
+ * overwrite what is stored, so it is refused.
+ */
+export function assertHiddenPoolsUntouched(
+  read: unknown,
+  stored: Record<string, unknown> | null,
+  data: Record<string, unknown>
+) {
+  const slugOf = (sheet: unknown) =>
+    (sheet as { archetype?: { slug?: string } | null } | null)?.archetype?.slug;
+  if (!slugOf(stored) || slugOf(read)) return;
+  if ('mana' in data || 'playerSpellcasting' in data) {
+    throw new SheetEditError(
+      'O arquétipo desta ficha está reservado: a Mana e as magias não aparecem aqui e não podem ser salvas. Desfaça essas alterações. Para trocar o arquétipo, salve a troca antes.',
+      409
+    );
   }
 }
 
@@ -198,6 +220,15 @@ export async function staffEditSheet(
   normalizeStats(data, current as unknown as Record<string, unknown>);
   normalizeSpellDC(data, current as unknown as Record<string, unknown>);
 
+  // Why the staff adds a spell the archetype could not learn (audit only).
+  const casting = data.playerSpellcasting as
+    | Record<string, unknown>
+    | undefined;
+  const spellReason = String(casting?.staffReason ?? '')
+    .trim()
+    .slice(0, 600);
+  if (casting) delete casting.staffReason;
+
   // Confere as escolhas pendentes ANTES de qualquer escrita: uma inválida
   // derruba o salvamento inteiro, sem gravar o resto pela metade.
   let picks: Awaited<ReturnType<typeof checkStaffPicks>> = null;
@@ -213,6 +244,13 @@ export async function staffEditSheet(
   // Raça e talentos recusados com a mensagem de quem os conferiu (400): é o
   // cliente que mandou uma escolha inválida.
   const before = await rawSheet(id);
+  assertHiddenPoolsUntouched(current, before, data);
+  const outside = before ? await staffOutsideSpells(before, data) : [];
+  if (outside.length && !spellReason) {
+    throw new SheetEditError(
+      `Fora da regra, falta a justificativa: ${outside.join(', ')}.`
+    );
+  }
   let updated;
   let speed: Awaited<ReturnType<typeof planStaffSpeed>> = null;
   try {
@@ -272,7 +310,9 @@ export async function staffEditSheet(
   )
     .trim()
     .slice(0, 300);
-  const reason = [picks?.reason, kitReason].filter(Boolean).join(' · ');
+  const reason = [picks?.reason, kitReason, outside.length ? spellReason : '']
+    .filter(Boolean)
+    .join(' · ');
   await recordAudit(id, before, () => rawSheet(id), actor, 'embed-edit', {
     ...(reason ? { reason } : {}),
     ...(speed ? { extra: [speed.change] } : {}),

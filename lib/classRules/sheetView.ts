@@ -16,6 +16,7 @@ import { ATTRIBUTE_LABELS } from '../levelUp';
 import type { AttributeKey } from '../stats';
 import { dueChoices } from './choices';
 import { raceWarnings } from './eligibility';
+import { opensAt } from './casting';
 import { toClassSheet, type IPlayerClassSource } from './fromPlayer';
 import { optionSetOf } from './options';
 import { readerView } from './readerView';
@@ -69,6 +70,18 @@ export interface IKitSheetArchetype {
   sets: { id: string; name: string; values: string[] }[];
   abilities: IKitSheetEntry[];
   later: IKitSheetEntry[];
+  /** Only for an archetype that casts, on a published class. */
+  casting?: IKitSheetCasting;
+}
+
+export interface IKitSheetCasting {
+  attribute: AttributeKey;
+  modifier?: number;
+  proficiency?: number;
+  /** By circle (index 0 = cantrips), the level it opens at. */
+  opensAt: number[];
+  only?: 'protection';
+  referenceCosts?: number[];
 }
 
 export interface IKitSheetView {
@@ -100,6 +113,44 @@ const isAttributeSet = (set: IKitChoiceSet) =>
 export function withoutPreamble(text: string): string {
   const out = text.replace(/^[^.\n]*;\s*custo [^.\n]*\.\s*/i, '');
   return out ? out[0].toUpperCase() + out.slice(1) : '';
+}
+
+// ── Save DC ──────────────────────────────────────────────
+
+const ATTR = '(?:FOR|DES|CON|INT|SAB|CAR)';
+
+/** Wordings that only a save against the class DC uses. */
+const SAVE_TEXT = new RegExp(
+  [
+    '\\bcontra CD\\b',
+    '\\bCD d[eo] (?:criador|Elemental)\\b',
+    `[Rr]esistência de ${ATTR}\\b`,
+    `\\b${ATTR}\\s*[;:,]\\s*falha`,
+    `[Ff]alhar(?:em)? (?:no teste de|em) ${ATTR}\\b`,
+    `[Ff]alh(?:a|am|em|ar|arem) ${ATTR}\\b`,
+  ].join('|')
+);
+
+const DC_FORMULA = new RegExp(
+  `8\\s*\\+\\s*(?:bônus de )?proficiência\\s*\\+\\s*(?:modificador de )?(${ATTR}(?:\\s*ou\\s*${ATTR})?)`,
+  'g'
+);
+
+/**
+ * Whether the archetype's DC is the one this power is resolved against. The
+ * kit's own mark wins; without it, only unambiguous wordings count. A text
+ * with a formula of another attribute speaks for itself.
+ */
+export function usesArchetypeDc(power: IKitPower, dcLine: string): boolean {
+  const text = [
+    power.summary,
+    power.description,
+    ...(power.tables ?? []).flatMap((t) => t.rows.flat()),
+  ].join('\n');
+  const foreign = [...text.matchAll(DC_FORMULA)].some(([, attrs]) =>
+    attrs.split(/\s*ou\s*/).some((abbr) => !dcLine.includes(abbr))
+  );
+  return !foreign && (power.usesDc ?? SAVE_TEXT.test(text));
 }
 
 // ── Stances ──────────────────────────────────────────────
@@ -230,6 +281,46 @@ export function buildKitSheet(
       .flatMap((c) => optionName(set, c.optionId) || []);
 
   const unusable = unusableIds(kit, sheet);
+  const pb = proficiencyAt(kit, sheet.level);
+  const archetypeSets = chosen
+    ? kit.choiceSets.filter((s) => s.archetypeId === chosen.id)
+    : [];
+  /** The number when the attribute is settled, else the document's line. */
+  const saveDc = () => {
+    if (!published || !chosen?.dc || pb === undefined) return undefined;
+    const set = archetypeSets.find(isAttributeSet);
+    const written = Object.values(ATTRIBUTE_LABELS).filter(([abbr]) =>
+      new RegExp(`\\b${abbr}\\b`).test(chosen.dc!)
+    );
+    const abbr = set
+      ? chosenIn(set)[0]
+      : written.length === 1
+        ? written[0][0]
+        : undefined;
+    const found = (Object.keys(ATTRIBUTE_LABELS) as AttributeKey[]).find(
+      (k) => ATTRIBUTE_LABELS[k][0] === abbr
+    );
+    const modifier = found && player.playerStats?.[found]?.modifier;
+    return found && typeof modifier === 'number'
+      ? `${8 + pb + modifier}, com ${ATTRIBUTE_LABELS[found][1]}`
+      : chosen.dc;
+  };
+  const dc = saveDc();
+  const castingView = (): IKitSheetCasting | undefined => {
+    const rule = kit.archetypes.find((a) => a.id === chosen?.id)?.casting;
+    if (!published || !rule) return undefined;
+    const modifier = player.playerStats?.[rule.attribute]?.modifier;
+    return {
+      attribute: rule.attribute,
+      ...(typeof modifier === 'number' ? { modifier } : {}),
+      ...(pb !== undefined ? { proficiency: pb } : {}),
+      opensAt: opensAt(rule),
+      ...(rule.only ? { only: rule.only } : {}),
+      ...(rule.referenceCosts ? { referenceCosts: rule.referenceCosts } : {}),
+    };
+  };
+  const casting = castingView();
+
   const entry = (
     power: IClassViewPower,
     key: string,
@@ -238,7 +329,14 @@ export function buildKitSheet(
   ): IKitSheetEntry => {
     if (!published) return { key, level, name };
     const limit = limitsText(power);
-    const needsDc = /falha|\bCD\b|resistência/i.test(power.description);
+    const raw = kit.powers.find((p) => p.id === power.id);
+    // Only the chosen archetype's own powers, never a general technique.
+    const showsDc =
+      !!dc &&
+      !!raw &&
+      raw.origin !== 'general' &&
+      raw.archetypeId === chosen?.id &&
+      usesArchetypeDc(raw, chosen!.dc!);
     return {
       key,
       level,
@@ -252,9 +350,7 @@ export function buildKitSheet(
       ...(power.requirements.length
         ? { requirements: power.requirements.join('; ') }
         : {}),
-      ...(needsDc && chosen?.dc && power.origin !== 'base'
-        ? { dc: chosen.dc }
-        : {}),
+      ...(showsDc ? { dc } : {}),
       ...(unusable.has(power.id) ? { unusable: BROKEN_TEXT } : {}),
     };
   };
@@ -308,32 +404,10 @@ export function buildKitSheet(
     }
   );
 
-  const pb = proficiencyAt(kit, sheet.level);
-
   const archetypeView = (): IKitSheetArchetype | undefined => {
     if (!chosen) return undefined;
     const own = chosen.abilities.map((p) => entry(p, p.id, p.level ?? 1));
-    const sets = kit.choiceSets.filter((s) => s.archetypeId === chosen.id);
-    const dc = () => {
-      if (!chosen.dc || pb === undefined) return undefined;
-      const set = sets.find(isAttributeSet);
-      const written = Object.values(ATTRIBUTE_LABELS).filter(([abbr]) =>
-        new RegExp(`\\b${abbr}\\b`).test(chosen.dc!)
-      );
-      const abbr = set
-        ? chosenIn(set)[0]
-        : written.length === 1
-          ? written[0][0]
-          : undefined;
-      const found = (Object.keys(ATTRIBUTE_LABELS) as AttributeKey[]).find(
-        (k) => ATTRIBUTE_LABELS[k][0] === abbr
-      );
-      const modifier = found && player.playerStats?.[found]?.modifier;
-      return found && typeof modifier === 'number'
-        ? `${8 + pb + modifier}, com ${ATTRIBUTE_LABELS[found][1]}`
-        : chosen.dc;
-    };
-    const value = published ? dc() : undefined;
+    const sets = archetypeSets;
     const dcSetId = sets.find(isAttributeSet)?.id;
     const due = new Set(dueChoices(kit, sheet).map((c) => c.set.id));
     return {
@@ -341,8 +415,8 @@ export function buildKitSheet(
       name: chosen.name,
       roles: published ? chosen.roles : [],
       ...(published && chosen.image ? { image: chosen.image } : {}),
-      ...(value ? { dc: value } : {}),
-      ...(value && dcSetId ? { dcSetId } : {}),
+      ...(dc ? { dc } : {}),
+      ...(dc && dcSetId ? { dcSetId } : {}),
       sets: published
         ? sets
             .filter((s) => {
@@ -364,6 +438,7 @@ export function buildKitSheet(
       abilities: own.filter((e) => e.level <= sheet.level),
       // What is not earned yet stays hidden while the class is unfinished.
       later: published ? own.filter((e) => e.level > sheet.level) : [],
+      ...(casting ? { casting } : {}),
     };
   };
   const archetype = archetypeView();

@@ -1,6 +1,7 @@
 import type {
   IClassKit,
   IKitCreation,
+  IKitEnergyRule,
   IKitLimit,
   IKitRequirement,
 } from '../../db/classDrafts/classKit.d';
@@ -8,6 +9,7 @@ import type {
   IDraftPending,
   IDraftReview,
 } from '../../db/classDrafts/classDraft.d';
+import type { AttributeKey } from '../stats';
 
 export interface IClassDocIssue {
   level: 'error' | 'warning';
@@ -25,6 +27,24 @@ export interface IClassOverlay {
   document?: string;
   slug?: string;
   expected?: Record<string, number>;
+  /** Headings, besides "Habilidades-base", whose powers are base abilities. */
+  baseSections?: string[];
+  /** Save DC of archetypes that state it in prose instead of a "CD:" line. */
+  archetypeDc?: { id: string; dc: string; quote: string }[];
+  /** An archetype's own energy die; the quote states die, level and attribute. */
+  archetypeEnergy?: (IKitEnergyRule & { id: string; quote: string })[];
+  /**
+   * An archetype that casts. The circles come from the table of the power
+   * `ref`; `quote` states the attribute and `onlyQuote` the classification.
+   */
+  archetypeCasting?: {
+    id: string;
+    ref: string;
+    attribute: AttributeKey;
+    quote: string;
+    only?: 'protection';
+    onlyQuote?: string;
+  }[];
   archetypeLevel?: { level: number; quote: string };
   stanceSwitch?: { type: string; quote: string };
   /** The level 1 sheet: each part with the line of the document it reads. */
@@ -45,8 +65,19 @@ export interface IClassOverlay {
     limits?: IKitLimit[];
     /** Refs of the powers this one changes. */
     improves?: string[];
+    /** For a text that allows a second pick without saying "repetível". */
+    repeatable?: { distinctChoice: boolean };
+    /** The text explains the part of the cost cell the parser left open. */
+    costsExplained?: boolean;
+    /** Also learnable by retraining once the character reaches its level. */
+    retrainByLevel?: boolean;
     quote: string;
   }[];
+  /**
+   * Archetype powers resolved against the archetype's save DC. When present it
+   * is the whole list: every other archetype power is marked as not using it.
+   */
+  usesDc?: { ref: string; quote: string }[];
   choiceSets?: {
     id: string;
     name: string;

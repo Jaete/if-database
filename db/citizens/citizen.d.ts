@@ -82,6 +82,10 @@ export interface IPlayerSpell {
   spellId?: string;
   name: string;
   prepared: boolean; // true = preparada, false = conhecida mas não preparada
+  /** Class 2.0: personal Mana cost. */
+  mpCost?: number | null;
+  /** From the grimoire: the "Proteção" classification. */
+  protection?: boolean;
 
   // Ficha da magia. Tudo texto livre, como vem das fontes do sistema: as
   // classes chegam como "bardo, mago" e os componentes como "V, S, M (uma
@@ -139,6 +143,11 @@ export interface IPlayerSpellcasting {
    * conhecidas não se guardam, porque são todas as da classe até `maxCircle`.
    */
   spellRefs?: IPlayerSpellRef[];
+
+  // Class 2.0: staff overrides of the casting numbers the kit derives.
+  castAbility?: string | null;
+  castDC?: number | null;
+  castAttack?: number | null;
 
   // ── Derivados da tabela da classe, nunca gravados ──
   //

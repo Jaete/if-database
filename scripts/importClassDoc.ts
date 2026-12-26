@@ -25,6 +25,8 @@ import { createImage } from '../services/image.service';
  *   npx tsx ./scripts/importClassDoc.ts guerreiro --apply
  *   ... --verbose   lists every pending item and ignored line
  *   ... --allow-removed-ids   lets --apply drop ids the current draft has
+ *   ... --skip-images   writes `classdrafts` only; art keeps its source URL
+ *                       and is uploaded by a later run without the flag
  */
 
 const DOCS_DIR =
@@ -144,10 +146,11 @@ async function main() {
   const apply = args.includes('--apply');
   const verbose = args.includes('--verbose');
   const allowRemoved = args.includes('--allow-removed-ids');
+  const skipImages = args.includes('--skip-images');
   const slug = args.find((a) => !a.startsWith('--'));
   if (!slug || !/^[a-z0-9-]+$/.test(slug)) {
     throw new Error(
-      'Uso: importClassDoc.ts <classe> [--apply] [--verbose] [--allow-removed-ids]'
+      'Uso: importClassDoc.ts <classe> [--apply] [--verbose] [--allow-removed-ids] [--skip-images]'
     );
   }
 
@@ -235,7 +238,7 @@ async function main() {
 
   const created: string[] = [];
   try {
-    await uploadImages(kit, created);
+    if (!skipImages) await uploadImages(kit, created);
     const stored = json(kit);
     const diff = changedPieces(existing?.kit, stored);
     const sourceHash = sha(source);

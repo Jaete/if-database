@@ -25,6 +25,8 @@ const SpellSchema = new Schema<ISpell>(
     use: String,
     description: String,
     image: String,
+    mpCost: { type: Number, min: 0 },
+    protection: Boolean,
 
     classIds: [
       { type: Schema.Types.ObjectId, ref: 'CharacterClass', index: true },

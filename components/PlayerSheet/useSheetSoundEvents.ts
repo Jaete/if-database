@@ -25,7 +25,7 @@ const WEAPON_OR_ARMOR = new Set(['hand', 'offhand', 'head', 'torso']);
  * Os sons da ficha fora da subida de nível. Em vez de espalhar chamadas por cada
  * painel, ficam aqui duas coisas: efeitos que olham o que MUDOU (seção, modo de
  * edição, salvar) e um `setField` que reconhece o campo gravado no rascunho
- * (gil, Chi, vida máxima, equipamento, magias, talentos).
+ * (gil, Chi, Mana, vida máxima, equipamento, magias, talentos).
  *
  * Nada toca antes de um gesto dentro da ficha: quem decide é `sheetSounds`.
  */
@@ -72,7 +72,7 @@ export const useSheetSoundEvents = ({
     (path: string, next: unknown) => {
       const before = read(path);
       if (path === 'equipment.gil') sheetSounds.play('coinsUi');
-      else if (path === 'chi.current' || path === 'chi.max')
+      else if (/^(chi|mana)\.(current|max)$/.test(path))
         sheetSounds.play('wind');
       else if (path === 'combat.hp.value') sheetSounds.play('heartbeat');
       else if (path === 'talents') {

@@ -12,6 +12,7 @@ import { useRaceChoice } from '../useRaceChoice';
 import AcCell from '../AcCell';
 import XpBlock from '../XpBlock';
 import LevelUpPill from '../LevelUpPill';
+import ManaRule from './ManaRule';
 import { noveltyActive } from '@/lib/levelUp';
 import { useLevelUp } from '../LevelUpContext';
 import type { ScreenId } from '../sheetData';
@@ -23,7 +24,7 @@ interface IProps {
 
 const Header = ({ player, onOpenScreen }: IProps) => {
   const handles = useCssHandles(HeaderHandles);
-  const { editable, value, isDirtyUnder } = useEditing();
+  const { editable, value, setField, isDirtyUnder } = useEditing();
   const { lineage } = useRaceChoice();
   const catalog = useCatalogRequest();
   const { access, progress } = useLevelUp();
@@ -46,6 +47,18 @@ const Header = ({ player, onOpenScreen }: IProps) => {
 
   const hasChi = editable || (!!chi && (chi.max > 0 || chi.current > 0));
   const hasChiBar = !!chi && chi.max > 0;
+  const { mana, classSheet } = player;
+  // Only a class 2.0 archetype gives Mana; the staff may add it by hand.
+  const hasMana = editable ? value('mana.max') !== undefined : !!mana;
+  const addsMana = editable && !hasMana && !!classSheet;
+  const manaRatio =
+    mana && mana.max > 0
+      ? Math.min(1, Math.max(0, mana.current / mana.max))
+      : 0;
+  // An emptied field keeps what was there.
+  const writeMana = (path: string) => (next: string | number | undefined) => {
+    if (next !== undefined) setField(path, next);
+  };
   const hpValue = combat?.hp?.value;
   // The schema only stores max HP, so the bar is always full.
   const hasHpBar = typeof hpValue === 'number' && hpValue > 0;
@@ -166,7 +179,13 @@ const Header = ({ player, onOpenScreen }: IProps) => {
         <XpBlock ownerName={player.ownerUsername} onOpenScreen={onOpenScreen} />
       </div>
 
-      <div className={handles.sheetResources}>
+      <div
+        className={`${handles.sheetResources}${
+          hasMana || addsMana
+            ? ` ${applyModifiers(handles.sheetResources, 'three')}`
+            : ''
+        }`}
+      >
         <div className={handles.sheetResource}>
           <span className={handles.sheetResourceKey}>HP</span>
           <span className={handles.sheetResourceValue}>
@@ -208,6 +227,55 @@ const Header = ({ player, onOpenScreen }: IProps) => {
             </span>
             {hasChiBar && chi && bar(chiRatio, 'Chi', chi.current, chi.max)}
           </div>
+        )}
+        {hasMana && (
+          <div className={handles.sheetResource}>
+            <span className={handles.sheetResourceKey}>Mana</span>
+            <span className={handles.sheetResourceValue}>
+              <EditableText
+                path="mana.current"
+                label="Mana atual"
+                as="number"
+                onWrite={writeMana('mana.current')}
+              >
+                {mana?.current}
+              </EditableText>
+              <small className={handles.sheetResourceTotal}>
+                {' / '}
+                <EditableText
+                  path="mana.max"
+                  label="Mana máxima"
+                  as="number"
+                  onWrite={writeMana('mana.max')}
+                >
+                  {mana?.max}
+                </EditableText>
+              </small>
+            </span>
+            {!!mana &&
+              mana.max > 0 &&
+              bar(manaRatio, 'Mana', mana.current, mana.max)}
+            {editable && classSheet && (
+              <ManaRule
+                key={String(player.updatedAt)}
+                playerId={String(player._id)}
+                max={Number(value('mana.max'))}
+                onApply={(rule) => setField('mana.max', rule)}
+              />
+            )}
+          </div>
+        )}
+        {addsMana && (
+          <button
+            type="button"
+            className={handles.sheetResourceAdd}
+            onClick={() => {
+              setField('mana.current', 0);
+              setField('mana.max', 0);
+            }}
+          >
+            Dar reserva de Mana
+          </button>
         )}
       </div>
 

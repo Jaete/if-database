@@ -273,6 +273,23 @@ test('ids that would disappear are listed, renames included', () => {
   ]);
 });
 
+test('an energy die must be quoted by its own archetype', () => {
+  const overlay: IClassOverlay = {
+    ...OVERLAY,
+    archetypeEnergy: [
+      {
+        id: 'nada',
+        pool: 'chi',
+        die: 'd12',
+        attribute: 'con',
+        fromLevel: 3,
+        quote: 'não está no documento',
+      },
+    ],
+  };
+  assert.match(messages(DOC, overlay), /não existe no documento/);
+});
+
 test('a power entry must quote that power, not just the document', () => {
   const overlay: IClassOverlay = {
     ...OVERLAY,

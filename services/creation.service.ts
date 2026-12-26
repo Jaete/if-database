@@ -150,7 +150,12 @@ import { getRaceCatalog } from './race.service';
 import { raceChoiceIssues } from './raceTraits.service';
 import { getPlayerById, updatePlayerById } from './player.service';
 import { normalizeStats } from '../lib/staffStats';
-import { normalizeSkills, normalizeSpellDC } from './sheetEdit';
+import {
+  normalizeSkills,
+  normalizeSpellDC,
+  SheetEditError,
+  assertHiddenPoolsUntouched,
+} from './sheetEdit';
 import { pickWritablePlayerFields } from '../db/players/publicFields';
 import {
   parseStaffSpeed,
@@ -1144,6 +1149,8 @@ async function recomputeKit(
   const picks = sheet.creation?.kit;
   const loaded = ctx.kit;
   if (!loaded && !picks) return;
+  // Mana starts at level 3; a sheet still in creation is level 1.
+  unset.mana = '';
 
   if (loaded) {
     if (picks?.techniques || picks?.choices) {
@@ -1521,6 +1528,14 @@ export interface IDraftBody {
   grants?: Partial<ICreationGrantPicks>;
 }
 
+async function isKitClass(classId: string): Promise<boolean> {
+  if (!OBJECT_ID.test(classId)) return false;
+  const klass = await CharacterClassModel.findById(classId)
+    .select('edition')
+    .lean<{ edition?: number }>();
+  return klass?.edition === 2;
+}
+
 export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
   const sheet = await loadSheet(id);
   assertWritable(actor, sheet);
@@ -1660,9 +1675,13 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
   }
 
   // Magias: truques e preparadas juntos em `spellRefs`, dentro dos limites.
-  const castingIn = isRecord(fields.playerSpellcasting)
-    ? fields.playerSpellcasting
-    : null;
+  // Class 2.0: the owner learns on the approved sheet (`learnSpell`); what a
+  // player sends here is ignored, and what the staff stored stays.
+  const castingIn =
+    isRecord(fields.playerSpellcasting) &&
+    (actor.isStaff || !(await isKitClass(nextClass)))
+      ? fields.playerSpellcasting
+      : null;
   let nextRefs: { spellId: string; prepared: boolean }[] | null = null;
   if (castingIn && Array.isArray(castingIn.spellRefs)) {
     nextRefs = (castingIn.spellRefs as unknown[]).flatMap((ref) => {
@@ -2623,7 +2642,8 @@ const FIELD_LABELS: Record<string, string> = {
   size: 'Tamanho',
   type: 'Tipo',
   alignment: 'Tendência',
-  chi: 'Ki',
+  chi: 'Chi',
+  mana: 'Mana',
   proficiencyBonus: 'Proficiência',
   combat: 'Combate',
   stats: 'Atributos',
@@ -2733,6 +2753,14 @@ export async function approveSheet(
     if (storedAt && storedAt !== new Date(String(edits.updatedAt)).getTime()) {
       throw new CreationError('Esta ficha foi alterada em outro lugar.', 409);
     }
+  }
+  try {
+    assertHiddenPoolsUntouched(current, sheet as unknown as Doc, data);
+  } catch (error) {
+    if (error instanceof SheetEditError) {
+      throw new CreationError(error.message, error.status);
+    }
+    throw error;
   }
   normalizeStats(data, current as unknown as Doc);
   normalizeSpellDC(data, current as unknown as Doc);

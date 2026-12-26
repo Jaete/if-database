@@ -283,9 +283,7 @@ export function kitCreationIssues(
   const open = openSlots(kit, sheet).length;
   if (open) {
     const total = sheet.techniques.length + open;
-    needTechnique(
-      `Falta escolher técnica marcial (${total - open} de ${total}).`
-    );
+    needTechnique(`Falta escolher técnica (${total - open} de ${total}).`);
   }
   for (const { set, missing } of dueChoices(kit, sheet)) {
     if (missing) need('nivel1', `Falta escolher: ${set.name}.`);

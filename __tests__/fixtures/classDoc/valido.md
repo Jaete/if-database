@@ -45,7 +45,7 @@ A troca custa um respiro.
 | Nível | Habilidade       | Tipo    | Custo |
 | ----: | ---------------- | ------- | ----- |
 |     1 | Posturas do Tear | Escolha | —     |
-|     1 | Olho de Agulha   | Passiva | —     |
+|     1 | Olho de Agulha  | Passiva | —     |
 
 **Olho de Agulha.** [Fio]  
 Resumo: enxerga o furo.
@@ -99,10 +99,9 @@ Todos os fios se somam.
 Resumo: fecha o ponto.
 
 Descrição completa: escolha um fim:
-
 - Cortar: solta o fio.
 - Atar: prende o fio.
-  Vale um só.
+Vale um só.
 
 O Bordador guarda as sobras. Os benefícios do arquétipo não se acumulam.
 

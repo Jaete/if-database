@@ -51,7 +51,7 @@ function keepIds(kit: IClassKit, previous: IPreviousPower[]) {
 
 /** Editorial remarks that slipped into public texts. */
 const EDITORIAL =
-  /\bconfirmar (a|o|se|no|na)\b|(serão|será) \S+ posteriormente|identidade futura|do futuro\b|futuro bestiário|redução aprovada|não restaurar|gatilho aprovado|inicial registrada|oportunidade futura|sem inventar|a conferir|conferir redação|desenvolvimento futuro|serão (desenvolvid|registrad)|em atualização|regra substituta|sem criar (uma |a )?(nova )?regra|regra [^.]*\bvigente\b|versão visual|referência editorial|atualização posterior/i;
+  /\bconfirmar (a|o|se|no|na)\b|(serão|será) \S+ posteriormente|identidade futura|do futuro\b|futuro bestiário|redução aprovada|não restaurar|gatilho aprovado|inicial registrada|oportunidade futura|sem inventar|a conferir|conferir redação|desenvolvimento futuro|serão (desenvolvid|registrad)|em atualização|regra substituta|sem criar (uma |a )?(nova )?regra|editorialmente|dependência editorial|\bvalidar (as|os) notas\b|requer(em)? validação|catálogo validado|apêndice de validação|não executar [^.]* em produção|regra [^.]*\bvigente\b|versão visual|referência editorial|atualização posterior/i;
 
 const sentences = (text: string) => text.split(/(?<=[.;]) +(?=\p{Lu})|\n+/u);
 
@@ -185,6 +185,7 @@ export function buildClassDoc(
     media: new Map(),
     inline: new Map(),
     overview: new Map(),
+    baseSections: overlay.baseSections,
   };
   const fail = (where: string, message: string, line?: number) =>
     ctx.issues.push({ level: 'error', where, message, line });

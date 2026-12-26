@@ -36,7 +36,10 @@ export type TPickRequest =
   /** `slot` is the index of the technique slot on the sheet. */
   | { kind: 'technique'; slot: number }
   | { kind: 'archetype' }
-  | { kind: 'choice'; setId: string };
+  | { kind: 'choice'; setId: string }
+  /** Class 2.0: pick a spell from the grimoire, or write one by hand. */
+  | { kind: 'spells' }
+  | { kind: 'writeSpell' };
 
 export interface ILateArchetype {
   archetypeId: string;
@@ -115,7 +118,10 @@ export interface ILevelUp {
   startEdit: (level: number) => Promise<void>;
   close: () => void;
   grant: (payload: IGrantPayload) => Promise<boolean>;
-  roll: (pool?: 'hp' | 'energy') => Promise<IHpRollResult | null>;
+  roll: (
+    pool?: 'hp' | 'energy' | 'mana',
+    archetypeId?: string | null
+  ) => Promise<IHpRollResult | null>;
   seal: (
     choices: ISealChoices | IKitSealChoices,
     reason?: string

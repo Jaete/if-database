@@ -1,4 +1,5 @@
 import type { IPublicPlayer } from '@/db/players/publicFields';
+import { castingNumbersOf } from '@/lib/classRules/casting';
 import type { IBonus, ISkill } from '@/db/creatures/creatures';
 import type {
   IArchetypeBranch,
@@ -465,6 +466,18 @@ export const readProfessions = (player: IPublicPlayer) =>
 export const countEquipped = (player: IPublicPlayer): number =>
   EQUIPMENT_SLOTS.filter((s) => readItem(player.equipment?.[s.key])).length;
 
+const kitSpellDC = (player: IPublicPlayer) => {
+  const casting = player.classSheet?.archetype?.casting;
+  return (
+    casting &&
+    castingNumbersOf(
+      casting,
+      player.playerSpellcasting,
+      (key) => player.playerStats?.[key]?.modifier
+    ).dc
+  );
+};
+
 /**
  * `editable` destrava "Magias" para quem ainda não conjura: sem isso, um
  * personagem que acabou de virar conjurador nunca alcançaria a tela onde se
@@ -480,6 +493,7 @@ export const buildMenu = (
   ).length;
   // Class 2.0: its abilities come from `classSheet`; the lists keep the rest.
   const kit = player.classSheet;
+  const casting = kit?.archetype?.casting;
   const abilities = kit
     ? kit.abilities.length + countAbilities(player) - countClassGiven(player)
     : countAbilities(player);
@@ -516,14 +530,18 @@ export const buildMenu = (
     {
       id: 'habilidades',
       label: 'Habilidades',
-      desc: kit ? 'Posturas e maestria' : 'Características, ações e reações',
+      desc: !kit
+        ? 'Características, ações e reações'
+        : kit.stances.length
+          ? 'Posturas e maestria'
+          : 'Habilidades da classe',
       meta: String(abilities),
       disabled: false,
     },
     kit && {
       id: 'tecnicas' as const,
       label: 'Técnicas',
-      desc: 'Vagas de técnica marcial',
+      desc: 'Vagas de técnica',
       meta: `${kit.slots.filter((s) => s.state !== 'empty').length} de ${kit.slots.length}`,
       disabled: false,
     },
@@ -556,15 +574,28 @@ export const buildMenu = (
       meta: `${talents.taken}/${talents.reached}`,
       disabled: false,
     },
-    {
-      id: 'magias',
-      label: 'Magias',
-      desc: caster
-        ? 'Espaços por círculo e magias preparadas'
-        : 'Sem conjuração',
-      meta: caster ? `CD ${player.playerSpellcasting?.saveDC ?? DASH}` : DASH,
-      disabled: !caster && !editable,
-    },
+    casting
+      ? {
+          id: 'magias' as const,
+          label: 'Magias',
+          desc:
+            casting.only === 'protection'
+              ? 'De Proteção, por círculo'
+              : 'Magias conhecidas, por círculo',
+          meta: `CD ${kitSpellDC(player) ?? DASH}`,
+          disabled: false,
+        }
+      : {
+          id: 'magias' as const,
+          label: 'Magias',
+          desc: caster
+            ? 'Espaços por círculo e magias preparadas'
+            : 'Sem conjuração',
+          meta: caster
+            ? `CD ${player.playerSpellcasting?.saveDC ?? DASH}`
+            : DASH,
+          disabled: !caster && !editable,
+        },
     {
       id: 'equipamento',
       label: 'Equipamento',

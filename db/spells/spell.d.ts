@@ -32,6 +32,11 @@ export interface ISpell extends Document {
   use?: string;
   description?: string;
 
+  /** Personal Mana cost (class 2.0). Absent = not priced yet. */
+  mpCost?: number | null;
+  /** The "Proteção" classification some class 2.0 archetypes require. */
+  protection?: boolean;
+
   /** URL da arte (paisagem). Vazio mostra o astrolábio no lugar. */
   image?: string;
 

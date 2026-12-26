@@ -8,6 +8,7 @@ import LevelUpView from '../LevelUpView';
 import KitLevelUp from '../KitLevelUp';
 import KitLateArchetype from '../KitLateArchetype';
 import KitPickLayer from '../KitPickLayer';
+import KitSpellLayer from '../KitSpellLayer';
 import SealedCelebration from '../SealedCelebration';
 import { useLevelUp } from '../LevelUpContext';
 import InlineNotice from '../../InlineNotice';
@@ -21,7 +22,9 @@ import '@/styles/components/kitFlow.scss';
  */
 const LevelUpLayerHost = () => {
   const handles = useCssHandles(LevelUpLayerHostHandles);
-  const { view, kitPlan, notice, showNotice } = useLevelUp();
+  const { view, kitPlan, notice, showNotice, pickRequest } = useLevelUp();
+  const spellPick =
+    pickRequest?.kind === 'spells' || pickRequest?.kind === 'writeSpell';
   const rootRef = useRef<HTMLDivElement>(null);
   const open = view !== 'sheet';
 
@@ -61,7 +64,7 @@ const LevelUpLayerHost = () => {
       {view === 'rite' && <LevelUpRite />}
       {view === 'level' && (kitPlan ? <KitLevelUp /> : <LevelUpView />)}
       {view === 'archetype' && <KitLateArchetype />}
-      {view === 'pick' && <KitPickLayer />}
+      {view === 'pick' && (spellPick ? <KitSpellLayer /> : <KitPickLayer />)}
       {view === 'sealed' && <SealedCelebration />}
     </div>
   );

@@ -236,7 +236,7 @@ const CreationView = () => {
       desc: !k
         ? 'Depende da classe'
         : is2
-          ? level1Text || 'Maestria e salvaguarda'
+          ? level1Text || 'Escolhas do nível 1'
           : d.hp !== null
             ? `${d.hp} de vida`
             : 'Vida e características',

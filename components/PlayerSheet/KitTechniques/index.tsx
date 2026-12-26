@@ -35,7 +35,7 @@ const KitTechniques = ({ sheet }: IProps) => {
               ...base,
               name: 'Vaga em aberto',
               off: true,
-              lead: 'Técnica marcial ainda por escolher.',
+              lead: 'Técnica ainda por escolher.',
             }
           : null;
       case 'gone':
@@ -132,7 +132,7 @@ const KitTechniques = ({ sheet }: IProps) => {
   return (
     <>
       <p className={handles.kitTechNote}>O número é o nível da vaga.</p>
-      <KitReader rows={rows} label="Técnicas marciais">
+      <KitReader rows={rows} label="Técnicas">
         {sheet.nextSlotLevel && `Próxima vaga no nível ${sheet.nextSlotLevel}.`}
       </KitReader>
     </>

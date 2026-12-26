@@ -110,6 +110,7 @@ export function readPower(raw: string[]): IPowerText {
 const RESOURCES: Record<string, string> = {
   pc: 'pc',
   pm: 'pm',
+  mp: 'pm',
   gil: 'gil',
   show: 'show',
   leitura: 'leitura',

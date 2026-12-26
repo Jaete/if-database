@@ -9,7 +9,13 @@ import {
   PLAYER_PUBLIC_FIELDS,
   PLAYER_WRITABLE_FIELDS,
 } from '../db/players/publicFields';
-import { redactPlayer } from '../db/players/redact';
+import { redactPlayer, stripHiddenArchetype } from '../db/players/redact';
+import PlayerEventModel from '../db/playerProgress/playerEvents';
+import { getHistory } from '../services/levelUp.service';
+import {
+  assertHiddenPoolsUntouched,
+  staffEditSheet,
+} from '../services/sheetEdit';
 import SheetAuditModel from '../db/sheetAudit/sheetAudits';
 import type { IClassKit } from '../db/classDrafts/classKit.d';
 import { toClassSheet, validateSheet } from '../lib/classRules';
@@ -289,6 +295,127 @@ async function main() {
     assert.deepEqual(redactPlayer(raw, true, reserved), raw);
   });
 
+  await test('staff cannot save over hidden Mana and spells', async () => {
+    const original = { ...sheet };
+    Object.assign(sheet, { archetype: { slug: 'cronista' } });
+    for (const fields of [
+      { mana: { current: 0, max: 0 } },
+      { playerSpellcasting: { spellRefs: [] } },
+    ]) {
+      await assert.rejects(
+        staffEditSheet(PLAYER_ID, { fields }, { username: 'x', isStaff: true }),
+        /reservado/
+      );
+    }
+    Object.assign(sheet, original);
+    const hidden = { archetype: { slug: 'cronista' } };
+    const shown = { archetype: { slug: 'livre' } };
+    // Untouched, or on a sheet that shows them, the save goes on.
+    assertHiddenPoolsUntouched({}, hidden, { name: 'x' });
+    assertHiddenPoolsUntouched(shown, shown, { mana: {} });
+  });
+
+  await test('a hidden archetype leaves no name behind', () => {
+    const doc = {
+      novelties: [
+        { key: 'arch:cronista', label: 'Cronista' },
+        { key: 'tec:exclusiva', label: 'Exclusiva' },
+        { key: 'lvl', label: 'nível 3' },
+      ],
+      levelLocks: [
+        { level: 3, summary: 'Cronista, vida', reopened: { summary: 'x' } },
+      ],
+    };
+    stripHiddenArchetype(doc);
+    assert.deepEqual(
+      doc.novelties.map((n) => n.key),
+      ['lvl']
+    );
+    assert.doesNotMatch(JSON.stringify(doc), /Cronista/);
+  });
+
+  await test('public audit and history of a reserved archetype', async () => {
+    const original = { ...sheet };
+    const change = (path: string) => ({
+      path,
+      label: path,
+      before: null,
+      after: 4,
+    });
+    const taken = { ...change('archetype.slug'), after: 'cronista' };
+    const row = (changes: unknown[]) => ({
+      _id: 'r',
+      actor: { username: 'x' },
+      via: 'pending-pick',
+      at: new Date(0),
+      lastAt: new Date(0),
+      reason: 'Arquétipo escolhido: Cronista',
+      changes,
+    });
+    const pools = [
+      change('mana.max'),
+      change('playerSpellcasting.spellRefs'),
+      change('level'),
+    ];
+    let page = [row(pools)];
+    let history = [row([taken])];
+    fake(SheetAuditModel, 'find', (filter: Record<string, unknown>) => {
+      const q = {
+        sort: () => q,
+        limit: () => q,
+        select: () => q,
+        lean: async () => ('changes.path' in filter ? history : page),
+      };
+      return q;
+    });
+    const list = async (isStaff: boolean) =>
+      (await listAudit(PLAYER_ID, { isOwner: false, isStaff })).entries[0];
+    const paths = async (isStaff: boolean) =>
+      (await list(isStaff)).changes.map((c) => c.path);
+
+    // Reserved today.
+    Object.assign(sheet, { archetype: { slug: 'cronista' } });
+    history = [];
+    assert.deepEqual(await paths(false), ['level']);
+    assert.equal((await list(false)).reason, undefined);
+    assert.equal((await paths(true)).length, 3);
+
+    // Reserved before: the entry that took it is on another page.
+    Object.assign(sheet, { archetype: { slug: 'livre' } });
+    history = [row([taken])];
+    assert.deepEqual(await paths(false), ['level']);
+
+    // Never reserved: nothing is hidden.
+    history = [];
+    assert.equal((await paths(false)).length, 3);
+    assert.ok((await list(false)).reason);
+    page = [];
+
+    fake(PlayerEventModel, 'find', (filter: Record<string, unknown>) => {
+      const q = {
+        sort: () => q,
+        limit: () => q,
+        select: () => q,
+        lean: async () =>
+          'reversalOf' in filter
+            ? []
+            : [
+                {
+                  _id: 'e',
+                  kind: 'seal',
+                  reason: 'Nível 3 selado: Cronista, vida',
+                  level: 3,
+                  at: new Date(0),
+                },
+              ],
+      };
+      return q;
+    });
+    Object.assign(sheet, { archetype: { slug: 'cronista' } });
+    assert.equal((await getHistory(PLAYER_ID))[0].reason, 'Nível 3 selado');
+    Object.assign(sheet, original);
+  });
+
   await test('public audit hides picks and reserved ids', async () => {
     const change = (path: string, after: unknown) => ({
       path,
@@ -313,6 +440,9 @@ async function main() {
         return this;
       },
       limit() {
+        return this;
+      },
+      select() {
         return this;
       },
       lean: async () => [row],

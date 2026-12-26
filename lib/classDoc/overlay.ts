@@ -4,7 +4,17 @@ import type {
   IKitRequirement,
 } from '../../db/classDrafts/classKit.d';
 import { fold, slugify } from '../raceDoc/text';
+import type { AttributeKey } from '../stats';
 import type { IClassDocIssue, IClassOverlay } from './types';
+
+const ATTRIBUTE_ABBR: Record<AttributeKey, string> = {
+  str: 'FOR',
+  dex: 'DES',
+  con: 'CON',
+  int: 'INT',
+  wis: 'SAB',
+  cha: 'CAR',
+};
 
 /** Everything the document says inside one power. */
 const textOfPower = (power: IKitPower) =>
@@ -17,6 +27,25 @@ const textOfPower = (power: IKitPower) =>
   ].join('\n');
 
 const loosely = (text: string) => fold(text.replace(/\s+/g, ' '));
+
+const tableOf = (power: IKitPower, heading: RegExp) =>
+  power.tables?.find((t) => t.head.some((h) => heading.test(h)))?.rows ?? [];
+
+/** "3–6 | 0 e 1º" → from level 3, up to the 1st circle. */
+const castingCircles = (power: IKitPower) =>
+  tableOf(power, /círculos disponíveis/i).flatMap((row) => {
+    const fromLevel = Number(/\d+/.exec(row[0] ?? '')?.[0]);
+    const open = [...(row[1] ?? '').matchAll(/(\d)º/g)].map((m) => +m[1]);
+    return fromLevel && open.length
+      ? [{ fromLevel, maxCircle: Math.max(...open) }]
+      : [];
+  });
+
+/** Reference costs, indexed by circle. */
+const castingCosts = (power: IKitPower) =>
+  tableOf(power, /custo de refer[êe]ncia/i).map(
+    (row) => Number(/\d+/.exec(row[1] ?? '')?.[0]) || 0
+  );
 
 /**
  * Applies the overlay; every entry must quote text the document really has, and
@@ -106,6 +135,83 @@ export function applyOverlay(
     holder.requires = [...(holder.requires ?? []), entry.requirement];
   }
 
+  for (const { id, dc, quote } of overlay.archetypeDc ?? []) {
+    const where = `archetype:${id}`;
+    if (!quoted(where, quote)) continue;
+    const archetype = archetypeOf(id);
+    if (!archetype) fail(where, 'Alvo da CD não existe.');
+    else if (archetype.dc) fail(where, 'O documento já traz a linha de CD.');
+    else if (
+      (dc.match(/\b(FOR|DES|CON|INT|SAB|CAR)\b/g) ?? []).some(
+        (abbr) => !quote.includes(abbr)
+      )
+    ) {
+      fail(where, `Atributo da CD não está no trecho citado: "${dc}"`);
+    } else archetype.dc = dc;
+  }
+
+  for (const { id, quote, ...rule } of overlay.archetypeEnergy ?? []) {
+    const where = `archetype:${id}`;
+    if (!quoted(where, quote)) continue;
+    const archetype = archetypeOf(id);
+    if (!archetype) {
+      fail(where, 'Alvo do dado de energia não existe.');
+      continue;
+    }
+    // Its presentation and its own pieces (the rule may be a numbered one).
+    const own = [
+      ...archetype.description,
+      ...archetype.notes,
+      ...kit.powers.filter((p) => p.archetypeId === id).map(textOfPower),
+    ].join('\n');
+    if (!loosely(own).includes(loosely(quote))) {
+      fail(where, `Trecho citado não está em "${archetype.name}": "${quote}"`);
+    } else if (
+      !new RegExp(`\\b${rule.die}\\b`).test(quote) ||
+      !new RegExp(`\\bnível ${rule.fromLevel}\\b`).test(quote) ||
+      !quote.includes(ATTRIBUTE_ABBR[rule.attribute])
+    ) {
+      fail(where, 'Dado, nível ou atributo fora do trecho citado.');
+    } else archetype.energy = [...(archetype.energy ?? []), rule];
+  }
+
+  for (const entry of overlay.archetypeCasting ?? []) {
+    const where = `archetype:${entry.id}`;
+    const power = byRef(entry.ref);
+    if (!quoted(where, entry.quote, power)) continue;
+    const archetype = archetypeOf(entry.id);
+    if (!archetype || power?.archetypeId !== entry.id) {
+      fail(where, 'Alvo da conjuração não existe.');
+      continue;
+    }
+    if (!entry.quote.includes(ATTRIBUTE_ABBR[entry.attribute])) {
+      fail(where, 'Atributo de conjuração fora do trecho citado.');
+      continue;
+    }
+    if (
+      entry.only &&
+      !(
+        entry.onlyQuote?.includes('Proteção') &&
+        quoted(where, entry.onlyQuote, power)
+      )
+    ) {
+      fail(where, 'Classificação de magia sem trecho citado.');
+      continue;
+    }
+    const circles = castingCircles(power);
+    if (!circles.length) {
+      fail(where, `${entry.ref} não tem tabela de círculos.`);
+      continue;
+    }
+    const referenceCosts = castingCosts(power);
+    archetype.casting = {
+      attribute: entry.attribute,
+      circles,
+      ...(entry.only ? { only: entry.only } : {}),
+      ...(referenceCosts.length ? { referenceCosts } : {}),
+    };
+  }
+
   for (const entry of overlay.powers ?? []) {
     const power = byRef(entry.ref);
     if (!quoted(entry.ref, entry.quote, power)) continue;
@@ -114,10 +220,33 @@ export function applyOverlay(
       continue;
     }
     if (entry.limits) power.limits = entry.limits;
+    if (entry.retrainByLevel) {
+      if (power.level === undefined) fail(entry.ref, 'Sem nível mínimo.');
+      else power.retrainByLevel = true;
+    }
+    if (entry.repeatable) power.repeatable = entry.repeatable;
+    if (entry.costsExplained) {
+      power.pending = power.pending.filter(
+        (p) => !p.startsWith('Custo com anotação')
+      );
+    }
     for (const ref of entry.improves ?? []) {
       const other = byRef(ref);
       if (!other) fail(entry.ref, `Aprimora ${ref}, que não existe.`);
       else power.improves = [...new Set([...(power.improves ?? []), other.id])];
+    }
+  }
+
+  if (overlay.usesDc) {
+    for (const power of kit.powers) {
+      if (power.archetypeId) power.usesDc = false;
+    }
+    for (const { ref, quote } of overlay.usesDc) {
+      const power = byRef(ref);
+      if (!quoted(ref, quote, power)) continue;
+      if (!power?.archetypeId) {
+        fail(ref, 'A CD é só de habilidade de arquétipo.');
+      } else power.usesDc = true;
     }
   }
 

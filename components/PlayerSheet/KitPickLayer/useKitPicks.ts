@@ -17,6 +17,7 @@ export interface IKitPending extends IKitPicksView {
   updatedAt?: string;
   pendings: ISheetPending[];
   gone: number[];
+  manaByRule: number | null;
 }
 
 /** `getKitStaffOptions`: everything, for the staff edit. */
@@ -29,6 +30,7 @@ export interface IKitStaffOptions {
   bySlot: Record<number, IKitTechniqueState[]>;
   archetypes: IKitArchetypeOption[];
   choices: IKitPlanChoice[];
+  manaByRule: number | null;
 }
 
 /** Reads the picks of a class 2.0 sheet, as seen with `archetype`. */
