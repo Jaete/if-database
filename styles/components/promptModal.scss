@@ -27,6 +27,11 @@
   @include main-sm($color-text, $font-weight-regular, 1.6);
 }
 
+.promptError {
+  width: 100%;
+  @include main-sm($color-error, $font-weight-regular, 1.5);
+}
+
 // O espaçador empurra cancelar/confirmar para a direita e deixa a ação
 // destrutiva sozinha na esquerda, longe do clique de confirmar.
 .promptSpacer {

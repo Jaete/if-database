@@ -96,7 +96,9 @@ const Archetypes = ({ screen }: IProps) => {
         {head}
         {codex}
         <p className={shared.csEmpty}>Nenhum arquétipo ainda.</p>
-        {edit && <EditTools add="Arquétipo" onAdd={() => edit.archetype(-1)} />}
+        {edit?.addArchetype && (
+          <EditTools add="Arquétipo" onAdd={edit.addArchetype} />
+        )}
       </>
     );
   }
@@ -257,7 +259,9 @@ const Archetypes = ({ screen }: IProps) => {
             <EditTools
               name={a.name}
               onEdit={() => edit.archetype(at)}
-              onRemove={() => edit.removeArchetype(at)}
+              onRemove={
+                edit.removeArchetype && (() => edit.removeArchetype!(at))
+              }
             />
           )}
         </div>
@@ -347,14 +351,14 @@ const Archetypes = ({ screen }: IProps) => {
           </p>
         ) : null}
 
-        {(abilities.length > 0 || edit) && (
+        {(abilities.length > 0 || edit?.addPower) && (
           <>
             <h4 className={shared.csSub}>Habilidades</h4>
             <PowerRows screen={screen} items={abilities} />
-            {edit && (
+            {edit?.addPower && (
               <EditTools
                 add="Habilidade"
-                onAdd={() => edit.power(`a.${a.id}`, -1)}
+                onAdd={() => edit.addPower!(`a.${a.id}`)}
               />
             )}
           </>
@@ -434,7 +438,9 @@ const Archetypes = ({ screen }: IProps) => {
         {roster}
         <div className={handles.csStage}>{current && renderStage(current)}</div>
       </div>
-      {edit && <EditTools add="Arquétipo" onAdd={() => edit.archetype(-1)} />}
+      {edit?.addArchetype && (
+        <EditTools add="Arquétipo" onAdd={edit.addArchetype} />
+      )}
     </>
   );
 };

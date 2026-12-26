@@ -9,6 +9,9 @@ import {
 } from '@/services/image.service';
 import { isSameOrigin } from '@/lib/embedRequest';
 
+/** `?use=<key>` picks one of these sizes; anything else gets the default. */
+const PRESETS = new Map([['class', { maxSide: 1440 }]]);
+
 // sharp é nativo: só roda no Node, nunca no edge.
 export const runtime = 'nodejs';
 
@@ -80,7 +83,8 @@ export async function POST(request: Request) {
     await connectDB();
     const image = await createImage(
       Buffer.from(await file.arrayBuffer()),
-      session.username
+      session.username,
+      PRESETS.get(new URL(request.url).searchParams.get('use') ?? '')
     );
     return NextResponse.json(
       { url: `/api/images/${image.id}`, ...image },

@@ -6,6 +6,7 @@ import { getOwnClassSheets } from '@/services/classSheets.service';
 import { getClassView } from '@/services/classView.service';
 import { canEditCatalog } from '@/lib/roles';
 import ClassData from '@/components/ClassData';
+import ClassKitEditor from '@/components/ClassKitEditor';
 import ClassScreen from '@/components/ClassScreen';
 
 export const dynamic = 'force-dynamic';
@@ -46,9 +47,19 @@ export default async function ClassPage({
     );
   }
 
+  // 2.0 classes are edited field by field; the draft preview is read only.
+  const editable =
+    view.source === 'class' &&
+    rascunho !== '1' &&
+    canEditCatalog(session?.role);
+
   return (
     <main>
-      <ClassScreen view={view} sheets={sheets} />
+      {editable ? (
+        <ClassKitEditor initialView={view} sheets={sheets} />
+      ) : (
+        <ClassScreen view={view} sheets={sheets} />
+      )}
     </main>
   );
 }

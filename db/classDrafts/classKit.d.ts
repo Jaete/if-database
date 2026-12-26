@@ -246,6 +246,8 @@ export interface IClassKit {
   image?: IKitImage;
   description: string[];
   identity?: string;
+  /** Set only by an on-screen edit; wins over the one derived from `identity`. */
+  shortDescription?: string;
   hitDie?: string;
   energyDie?: string;
   info: { label: string; value: string; pending: string[] }[];

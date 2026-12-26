@@ -164,11 +164,11 @@ const Repertoire = ({ screen }: IProps) => {
             >
               Abrir {l.name}
             </button>
-            {edit && (
+            {edit?.list && (
               <EditTools
                 name={l.name}
-                onEdit={() => edit.list(l.index)}
-                onRemove={() => edit.removeList(l.index)}
+                onEdit={() => edit.list?.(l.index)}
+                onRemove={() => edit.removeList?.(l.index)}
               />
             )}
           </div>
@@ -249,11 +249,11 @@ const Repertoire = ({ screen }: IProps) => {
         <div className={handles.csRepList}>
           <div className={handles.csRepListHead}>
             <h3>{list.name}</h3>
-            {edit && (
+            {edit?.list && (
               <EditTools
                 name={list.name}
-                onEdit={() => edit.list(listIndex)}
-                onRemove={() => edit.removeList(listIndex)}
+                onEdit={() => edit.list?.(listIndex)}
+                onRemove={() => edit.removeList?.(listIndex)}
               />
             )}
           </div>
@@ -288,16 +288,16 @@ const Repertoire = ({ screen }: IProps) => {
         </p>
       )}
 
-      {edit && (
+      {edit?.addPower && (
         <div className={handles.csRepLine}>
           {(tab === 'all' || tab === 'base') && (
             <EditTools
               add="Característica"
-              onAdd={() => edit.power('base', -1)}
+              onAdd={() => edit.addPower!('base')}
             />
           )}
           {(tab === 'all' || tab === 'tal') && (
-            <EditTools add="Talento" onAdd={() => edit.power('tal', -1)} />
+            <EditTools add="Talento" onAdd={() => edit.addPower!('tal')} />
           )}
           {list && (
             <EditTools
@@ -308,10 +308,10 @@ const Repertoire = ({ screen }: IProps) => {
                     ? 'Habilidade'
                     : 'Item'
               }
-              onAdd={() => edit.power(tab, -1)}
+              onAdd={() => edit.addPower!(tab)}
             />
           )}
-          <EditTools add="Lista" onAdd={() => edit.list(-1)} />
+          {edit.list && <EditTools add="Lista" onAdd={() => edit.list!(-1)} />}
         </div>
       )}
     </>

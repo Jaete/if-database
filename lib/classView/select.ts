@@ -1,3 +1,4 @@
+import type { IKitEdit } from '../../db/classes/class.d';
 import type { IClassKit } from '../../db/classDrafts/classKit.d';
 import type { IClassDraftData } from '../../db/classDrafts/classDraft.d';
 import { viewFromClass, type IClassViewSource } from './fromClass';
@@ -11,7 +12,13 @@ export interface IClassViewRequest {
   preview?: boolean;
 }
 
-export type IStoredClass = IClassViewSource & { kit?: IClassKit };
+export type IStoredClass = IClassViewSource & {
+  kit?: IClassKit;
+  kitBase?: IClassKit;
+  kitEdits?: IKitEdit[];
+  cardImage?: string;
+  shortDescription?: string;
+};
 
 const DRAFT_REASON = 'em revisão (rascunho)';
 
@@ -45,5 +52,14 @@ export function selectClassView(
     unavailableReason: klass.unavailableReason,
     isUnique: klass.isUnique,
     supersededBy: klass.supersededBy,
+    editing: {
+      base: klass.kitBase,
+      edits: klass.kitEdits,
+      cardImage: klass.cardImage,
+      shortDescription: klass.shortDescription,
+      hpAtFirstLevel: klass.hpAtFirstLevel,
+      hpPerLevel: klass.hpPerLevel,
+      aliases: klass.aliases,
+    },
   });
 }

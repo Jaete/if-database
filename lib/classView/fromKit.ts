@@ -10,6 +10,8 @@ import type {
   IDraftPending,
   IDraftReview,
 } from '../../db/classDrafts/classDraft.d';
+import type { IKitEdit } from '../../db/classes/class.d';
+import { documentValue, targetExists } from '../classKitEdits';
 import { scrubCodes } from './scrub';
 import type {
   IClassView,
@@ -31,6 +33,48 @@ export interface IKitViewOptions {
   supersededBy?: string;
   pendings?: IDraftPending[];
   review?: IDraftReview[];
+  /** The stored class's card fields and edit trail; shown to staff only. */
+  editing?: {
+    base?: IClassKit;
+    edits?: IKitEdit[];
+    cardImage?: string;
+    shortDescription?: string;
+    hpAtFirstLevel?: string;
+    hpPerLevel?: string;
+    aliases?: string[];
+  };
+}
+
+/** The editable side of a stored class, for the staff block. */
+function editingOf(
+  kit: IClassKit,
+  {
+    base,
+    edits,
+    cardImage,
+    shortDescription,
+    hpAtFirstLevel,
+    hpPerLevel,
+    aliases,
+  }: NonNullable<IKitViewOptions['editing']>
+) {
+  const document = base ?? kit;
+  return {
+    edits: (edits ?? []).map((edit) => ({
+      target: edit.target,
+      field: edit.field,
+      value: edit.value,
+      by: edit.by,
+      at: new Date(edit.at).toISOString(),
+      documentValue: documentValue(document, edit),
+      ...(targetExists(document, edit.target) ? {} : { orphan: true }),
+    })),
+    ...(cardImage ? { cardImage } : {}),
+    ...(shortDescription ? { shortDescription } : {}),
+    ...(hpAtFirstLevel ? { hpAtFirstLevel } : {}),
+    ...(hpPerLevel ? { hpPerLevel } : {}),
+    ...(aliases?.length ? { aliases } : {}),
+  };
 }
 
 /** Facts that have their own header field. */
@@ -282,6 +326,7 @@ export function viewFromKit(
             pendings: options.pendings ?? [],
             review: options.review ?? [],
             notes: kit.notes,
+            ...(options.editing ? editingOf(kit, options.editing) : {}),
           },
         }
       : {}),

@@ -25,7 +25,8 @@ export function useRepertoire(screen: IScreen) {
       count: items.filter((i) => i.tab === tab.id).length,
     }))
     .filter(
-      (tab) => tab.count > 0 || (!!edit && /^(base|tal|l\.)/.test(tab.id))
+      (tab) =>
+        tab.count > 0 || (!!edit?.addPower && /^(base|tal|l\.)/.test(tab.id))
     );
   const tab = tabs.some((t) => t.id === filters.tab) ? filters.tab : 'all';
 

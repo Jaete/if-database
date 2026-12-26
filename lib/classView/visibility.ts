@@ -11,6 +11,13 @@ export const PUBLIC_CLASS_FILTER = {
 
 type ClassDoc = object & { edition?: number; kit?: unknown };
 
+/** Edit trail of a 2.0 class: names who edited, never public. */
+interface IStoredEdits {
+  kitBase?: unknown;
+  kitEdits?: unknown;
+  kitRev?: unknown;
+}
+
 /** An edition 2 class is public only once its kit is published. */
 export function isPublicClass(klass: ClassDoc): boolean {
   if (klass.edition !== 2) return true;
@@ -30,6 +37,9 @@ export function publicClass<T extends ClassDoc>(
   if (!isPublicClass(klass)) return null;
   const rest = { ...klass };
   delete rest.kit;
+  delete (rest as IStoredEdits).kitBase;
+  delete (rest as IStoredEdits).kitEdits;
+  delete (rest as IStoredEdits).kitRev;
   delete (rest as IClassAvailability).supersededBy;
   return rest;
 }

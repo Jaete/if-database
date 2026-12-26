@@ -20,7 +20,10 @@ export async function getClassView(
   const isStaff = await isClassStaff();
   const [klass, draft] = await Promise.all([
     CharacterClassModel.findOne({ slug })
-      .select('-candidate -unparsedSections -contentBlocks')
+      // The edit trail is read only for staff.
+      .select(
+        `-candidate -unparsedSections -contentBlocks${isStaff ? ' +kitBase +kitEdits' : ''}`
+      )
       .lean<IStoredClass>(),
     isStaff ? ClassDraftModel.findOne({ slug }).lean<IClassDraftData>() : null,
   ]);

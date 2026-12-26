@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect } from 'react';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import { isImageUrl, isUploadedImageUrl } from '@/lib/imageUrl';
 import { LoadingIcon, UploadIcon } from '../Icons';
@@ -25,6 +26,11 @@ interface IProps {
   /** Id do botão de envio (alvo de foco e de rótulo). */
   id?: string;
   describedBy?: string;
+  /**
+   * Avisa quando um envio começa e termina (também se o campo sair da tela no
+   * meio). Precisa ser uma função estável.
+   */
+  onUploadingChange?: (uploading: boolean) => void;
 }
 
 const isUrl = (value: string) => isImageUrl(value.trim());
@@ -54,6 +60,7 @@ const ImageField = ({
   uploadUrl,
   id,
   describedBy,
+  onUploadingChange,
 }: IProps) => {
   const handles = useCssHandles(ImageFieldHandles);
   const prompt = useCssHandles(PromptModalHandles);
@@ -66,6 +73,13 @@ const ImageField = ({
     uploading,
     error,
   } = useImageField(onChange, uploadUrl);
+
+  useEffect(() => {
+    if (!uploading) return;
+    onUploadingChange?.(true);
+    return () => onUploadingChange?.(false);
+  }, [uploading, onUploadingChange]);
+
   const shown = allowExternal ? isUrl(value) : value.trim().startsWith('/');
 
   return (

@@ -49,6 +49,14 @@ interface IProps {
    */
   onDelete?: () => void;
   deleteLabel?: string;
+  /**
+   * O formulário não se fecha ao confirmar: quem chama grava primeiro e fecha
+   * quando der certo, mantendo o que foi digitado quando der errado.
+   */
+  keepOpen?: boolean;
+  /** Gravação em andamento: segura o botão de confirmar. */
+  busy?: boolean;
+  error?: string;
 }
 
 type FormProps = Omit<IProps, 'isOpen' | 'title'>;
@@ -65,6 +73,9 @@ const PromptForm = ({
   cancelLabel = 'Cancelar',
   onDelete,
   deleteLabel = 'Remover',
+  keepOpen = false,
+  busy = false,
+  error,
 }: FormProps) => {
   const handles = useCssHandles(PromptModalHandles);
   const [values, setValues] = useState<Record<string, string>>(() =>
@@ -87,11 +98,11 @@ const PromptForm = ({
     // formulário que abriu o modal — no editor de personagem, isso salvava a
     // ficha inteira e fechava tudo.
     event.stopPropagation();
-    if (missing) return;
+    if (missing || busy) return;
     onSubmit(
       Object.fromEntries(Object.entries(values).map(([k, v]) => [k, v.trim()]))
     );
-    onClose();
+    if (!keepOpen) onClose();
   };
 
   return (
@@ -155,6 +166,11 @@ const PromptForm = ({
           </label>
         );
       })}
+      {error && (
+        <p className={handles.promptError} role="alert">
+          {error}
+        </p>
+      )}
       <div className={handles.promptActions}>
         {onDelete && (
           <button
@@ -179,7 +195,7 @@ const PromptForm = ({
         <button
           type="submit"
           className={handles.promptConfirm}
-          disabled={missing}
+          disabled={missing || busy}
         >
           {confirmLabel}
         </button>

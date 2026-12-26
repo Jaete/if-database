@@ -1,0 +1,39 @@
+@use '../../styles/globals' as *;
+
+.ckeToast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(#{$spacing-6} + env(safe-area-inset-bottom, 0px));
+  z-index: 1100;
+  translate: -50% 0;
+  @include flex-row-center;
+  gap: $spacing-3;
+  width: max-content;
+  max-width: calc(100% - #{$spacing-8});
+  padding: $spacing-2 $spacing-2 $spacing-2 $spacing-4;
+  border: 1px solid $error-border;
+  border-radius: $radius-md;
+  // The error tint is translucent: it needs an opaque surface underneath.
+  background: linear-gradient($error-bg, $error-bg), $surface-float;
+  @include main-sm($color-text, $font-weight-regular, 1.5);
+}
+
+.ckeToastClose {
+  @include btn-ghost;
+  @include flex-center;
+  flex-shrink: 0;
+  padding: $spacing-2;
+  border-radius: $radius-sm;
+  cursor: pointer;
+}
+
+.ckeRemoveArt {
+  @include btn-danger;
+  align-self: flex-start;
+  padding: $spacing-1 $spacing-3;
+  border-radius: $radius-sm;
+  cursor: pointer;
+  @include main-sm($color-error, $font-weight-semibold);
+
+  @include focus-ring;
+}

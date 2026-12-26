@@ -387,6 +387,16 @@ export interface IDivineOrder {
   abilities: IDivineOrderAbility[];
 }
 
+/** One on-screen edit; there is at most one per `target` + `field`. */
+export interface IKitEdit {
+  /** `class`, `archetype:<id>` or `power:<id>`. */
+  target: string;
+  field: string;
+  value: string;
+  by: string;
+  at: Date;
+}
+
 export interface ICharacterClass extends Document {
   name: string;
   slug: string;
@@ -468,6 +478,15 @@ export interface ICharacterClass extends Document {
   supersededBy?: string;
   /** O kit da edição 2; incompleto (não `published`), só a staff o vê. */
   kit?: IClassKit;
+  /**
+   * On-screen edits of a 2.0 class. `kit` is always `kitBase` with these
+   * applied. Hidden by default (`select: false`).
+   */
+  kitEdits?: IKitEdit[];
+  /** The published kit without the edits; only while there are edits. */
+  kitBase?: IClassKit;
+  /** Bumped on each write of the edits, to detect concurrent writers. */
+  kitRev?: number;
 
   sourceUrl?: string;
   importedAt?: Date;

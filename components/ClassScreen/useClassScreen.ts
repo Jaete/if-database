@@ -71,7 +71,7 @@ export function useClassScreen({
         question: `O que é um ${name}?`,
       },
     ];
-    if (view.progression.length || edit) {
+    if (view.progression.length || edit?.level) {
       list.push({
         id: 'niveis',
         label: 'Níveis',
@@ -82,7 +82,7 @@ export function useClassScreen({
       view.archetypes.length ||
       view.orders.length ||
       view.domains.length ||
-      edit
+      edit?.addArchetype
     ) {
       list.push({
         id: 'arquetipos',
@@ -90,7 +90,7 @@ export function useClassScreen({
         question: `Que tipo de ${name.toLowerCase()} eu quero ser?`,
       });
     }
-    if (items.length || view.lists.length || edit) {
+    if (items.length || view.lists.length || edit?.addPower) {
       list.push({
         id: 'repertorio',
         label: 'Repertório',

@@ -10,6 +10,12 @@ const handlers = createSlugHandlers({
   createErrorLabel: 'Falha ao criar classe',
   // Classe da edição 2 incompleta só a staff vê.
   redact: publicClass,
+  // A 2.0 class is edited on its own screen: writing its card fields here would
+  // leave the kit behind.
+  validate: async (_body, { slug }) =>
+    (await CharacterClassModel.exists({ slug, edition: 2 }))
+      ? 'Classe 2.0: edite na tela da classe.'
+      : null,
 });
 
 export const GET = handlers.GET;

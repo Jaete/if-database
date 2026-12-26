@@ -219,7 +219,9 @@ const ClassData = ({
         });
       }
     },
+    addPower: (scope) => edit.power(scope, NEW_LEVEL),
     archetype: setArchetypeAt,
+    addArchetype: () => setArchetypeAt(NEW_LEVEL),
     removeArchetype: (index) => {
       const archetype = k.archetypes?.[index];
       setRemoving({

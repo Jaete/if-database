@@ -1,6 +1,7 @@
 'use client';
 
 import { useCssHandles } from '@/hooks/useCssHandles';
+import { editLabel } from '@/lib/classKitEdits/screen';
 import type { IScreen } from '../useClassScreen';
 import ScreenHandles from '../handles';
 import PendingsHandles from './handles';
@@ -13,7 +14,7 @@ interface IProps {
 const Pendings = ({ screen }: IProps) => {
   const handles = useCssHandles(PendingsHandles);
   const shared = useCssHandles(ScreenHandles);
-  const { view, items } = screen;
+  const { view, items, edit } = screen;
   const staff = view.staff;
   if (!staff) return null;
 
@@ -77,6 +78,36 @@ const Pendings = ({ screen }: IProps) => {
       <ul className={handles.csPendList}>
         {staff.pendings.map((p, i) => entry(p.target, p.text, `p${i}`))}
       </ul>
+      {!!staff.edits?.length && (
+        <>
+          <h3 className={shared.csSub}>Editado na tela</h3>
+          <ul className={handles.csPendList}>
+            {staff.edits.map((e) => (
+              <li key={`${e.target}.${e.field}`}>
+                <b>{editLabel(view, e)}</b>
+                <p>
+                  Por {e.by} em{' '}
+                  {new Date(e.at).toLocaleDateString('pt-BR', {
+                    timeZone: 'America/Sao_Paulo',
+                  })}
+                  .
+                  {e.orphan &&
+                    ' Não aplicada: a peça não está mais no documento.'}
+                </p>
+                {edit?.revert && (
+                  <button
+                    type="button"
+                    className={shared.csLink}
+                    onClick={() => edit.revert!(e.target, e.field)}
+                  >
+                    Voltar ao texto do documento
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       {staff.review.length > 0 && (
         <details className={shared.csFold}>
           <summary>

@@ -304,6 +304,14 @@ export async function importClassTopic(
     ...(postDiagnostics?.length ? { postDiagnostics } : {}),
   };
 
+  // Uma classe 2.0 vem do documento e é editada na tela: o tópico apagaria
+  // o card, a arte e essas edições.
+  if (await CharacterClassModel.exists({ slug, edition: 2 })) {
+    throw new ForumSheetError(
+      `${name} é uma classe 2.0 e não pode ser importada do fórum. Edite pela tela da classe.`
+    );
+  }
+
   if (options?.dryRun) {
     // Em dry-run, consulta o banco apenas para o diff — sem gravar nada.
     const existing = await CharacterClassModel.findOne({ slug })
@@ -338,8 +346,9 @@ export async function importClassTopic(
       '_id aliases createdAt edition selectable unavailableReason supersededBy kit'
     )
     .lean<Partial<ICharacterClass> & { createdAt?: Date }>();
-  await CharacterClassModel.findOneAndReplace(
-    { slug },
+  const replaced = await CharacterClassModel.findOneAndReplace(
+    // A class published as 2.0 since the check above is not overwritten.
+    { slug, edition: { $ne: 2 } },
     {
       ...data,
       slug,
@@ -359,8 +368,13 @@ export async function importClassTopic(
       kit: existing?.kit,
       ...(existing?.createdAt ? { createdAt: existing.createdAt } : {}),
     },
-    { upsert: true, returnDocument: 'after', runValidators: true }
+    { upsert: !existing, returnDocument: 'after', runValidators: true }
   );
+  if (!replaced) {
+    throw new ForumSheetError(
+      'A classe foi alterada durante a importação. Importe de novo.'
+    );
+  }
 
   return { ...summary, created: !existing };
 }

@@ -30,6 +30,21 @@ export interface IClassViewTable {
   rows: string[][];
 }
 
+/** An on-screen edit of a 2.0 class (staff only). */
+export interface IClassViewEdit {
+  /** `class`, `archetype:<id>` or `power:<id>`. */
+  target: string;
+  field: string;
+  value: string;
+  by: string;
+  /** ISO date. */
+  at: string;
+  /** What the published document says; what a revert brings back. */
+  documentValue: string;
+  /** The piece is no longer in the document: stored, not shown. */
+  orphan?: boolean;
+}
+
 export interface IClassViewImage {
   url: string;
   alt: string;
@@ -42,7 +57,13 @@ export interface IClassViewFact {
 }
 
 export type TClassViewOrigin =
-  'base' | 'archetype' | 'general' | 'exclusive' | 'shared' | 'talent' | 'list';
+  | 'base'
+  | 'archetype'
+  | 'general'
+  | 'exclusive'
+  | 'shared'
+  | 'talent'
+  | 'list';
 
 /** An ability, technique, shared rule, class talent or list item. */
 export interface IClassViewPower {
@@ -225,6 +246,13 @@ export interface IClassView {
     pendings: { target: string; text: string }[];
     review: { target: string; excerpt: string }[];
     notes: { section: string; text: string }[];
+    /** The ones below only for the published class, never for a draft. */
+    edits?: IClassViewEdit[];
+    cardImage?: string;
+    shortDescription?: string;
+    hpAtFirstLevel?: string;
+    hpPerLevel?: string;
+    aliases?: string[];
   };
 }
 

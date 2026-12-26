@@ -6,6 +6,7 @@ const PromptModalHandles = [
   'promptInput',
   'promptArea',
   'promptActions',
+  'promptError',
   'promptSpacer',
   'promptDelete',
   'promptCancel',

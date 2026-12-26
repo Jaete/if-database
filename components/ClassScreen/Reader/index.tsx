@@ -281,7 +281,10 @@ const Reader = ({ screen, item }: IProps) => {
           <EditTools
             name={power.name}
             onEdit={() => edit.power(item.scope, item.index)}
-            onRemove={() => edit.removePower(item.scope, item.index)}
+            onRemove={
+              edit.removePower &&
+              (() => edit.removePower!(item.scope, item.index))
+            }
           />
         )}
         <div className={handles.csReadNav}>

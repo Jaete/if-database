@@ -18,6 +18,7 @@ import type {
   IRelationListItem,
   IRelationEntity,
   IRelationGroup,
+  IKitEdit,
 } from './class.d';
 import { CLASS_ROLES } from '../l10n/classes';
 
@@ -285,6 +286,18 @@ const CandidateSchema = new Schema(
   { _id: false }
 );
 
+const KitEditSchema = new Schema<IKitEdit>(
+  {
+    target: { type: String, required: true },
+    field: { type: String, required: true },
+    // Not required: an empty string is how an optional text is removed.
+    value: { type: String, default: '' },
+    by: { type: String, required: true },
+    at: { type: Date, required: true },
+  },
+  { _id: false }
+);
+
 const CharacterClassSchema = new Schema<ICharacterClass>(
   {
     name: { type: String, required: true },
@@ -336,6 +349,10 @@ const CharacterClassSchema = new Schema<ICharacterClass>(
     unavailableReason: String,
     supersededBy: String,
     kit: Schema.Types.Mixed,
+    // No default: a class without edits must not carry the fields at all.
+    kitEdits: { type: [KitEditSchema], select: false, default: undefined },
+    kitBase: { type: Schema.Types.Mixed, select: false },
+    kitRev: Number,
 
     sourceUrl: String,
     importedAt: Date,

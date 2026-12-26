@@ -93,7 +93,10 @@ const PowerRows = ({ screen, items, inSearch }: IProps) => {
           <EditTools
             name={power.name}
             onEdit={() => screen.edit!.power(item.scope, item.index)}
-            onRemove={() => screen.edit!.removePower(item.scope, item.index)}
+            onRemove={
+              screen.edit.removePower &&
+              (() => screen.edit!.removePower!(item.scope, item.index))
+            }
           />
         )}
       </li>

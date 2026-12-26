@@ -1,16 +1,23 @@
-/** What the screen can ask an editor to do. Index -1 adds. */
+/**
+ * What the screen can ask an editor to do. Index -1 adds. A button is only
+ * shown when its handler exists.
+ */
 export interface IScreenEdit {
   overview: () => void;
-  /** `null` adds the next level. */
-  level: (level: number | null) => void;
-  removeLevel: (level: number) => void;
   /** `scope` and `index` are the ones of `IRepItem`. */
   power: (scope: string, index: number) => void;
-  removePower: (scope: string, index: number) => void;
   archetype: (index: number) => void;
-  removeArchetype: (index: number) => void;
-  list: (index: number) => void;
-  removeList: (index: number) => void;
+  /** `null` adds the next level. */
+  level?: (level: number | null) => void;
+  removeLevel?: (level: number) => void;
+  addPower?: (scope: string) => void;
+  removePower?: (scope: string, index: number) => void;
+  addArchetype?: () => void;
+  removeArchetype?: (index: number) => void;
+  list?: (index: number) => void;
+  removeList?: (index: number) => void;
+  /** Back to the text of the published document (2.0 classes). */
+  revert?: (target: string, field: string) => void;
 }
 
 /** Facts of the stored document that are not part of the class view. */
@@ -32,4 +39,8 @@ export interface IScreenSheet {
 }
 
 export type TChapter =
-  'classe' | 'niveis' | 'arquetipos' | 'repertorio' | 'pendencias';
+  | 'classe'
+  | 'niveis'
+  | 'arquetipos'
+  | 'repertorio'
+  | 'pendencias';

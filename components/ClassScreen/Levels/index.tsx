@@ -144,11 +144,11 @@ const Levels = ({ screen }: IProps) => {
   };
 
   const levelTools = (l: number) =>
-    edit && (
+    edit?.level && (
       <EditTools
         name={`nível ${l}`}
-        onEdit={() => edit.level(l)}
-        onRemove={() => edit.removeLevel(l)}
+        onEdit={() => edit.level!(l)}
+        onRemove={edit.removeLevel && (() => edit.removeLevel!(l))}
       />
     );
 
@@ -440,7 +440,9 @@ const Levels = ({ screen }: IProps) => {
               })}
             </tbody>
           </table>
-          {edit && <EditTools add="Nível" onAdd={() => edit.level(null)} />}
+          {edit?.level && (
+            <EditTools add="Nível" onAdd={() => edit.level!(null)} />
+          )}
         </div>
 
         {row && (

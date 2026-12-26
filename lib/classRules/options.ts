@@ -15,7 +15,8 @@ interface IRulesChoiceSet extends IKitChoiceSet {
 }
 
 // The document asks for this choice in the text only; the kit has no set for it.
-const KNOWN_BEGINNER = /escolha uma t[ée]cnica ativa iniciante conhecida/i;
+export const KNOWN_BEGINNER =
+  /escolha uma t[ée]cnica ativa iniciante conhecida/i;
 
 const ANATOMY_NOTE =
   'Depende da anatomia real do personagem; confirmado pelo narrador.';

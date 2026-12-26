@@ -84,6 +84,11 @@ const ClassGrid = ({
   const [importing, setImporting] = useState(false);
 
   const openEditor = async (klass: IClassOption) => {
+    // A 2.0 class is edited on its own screen, not in this modal.
+    if (klass.edition === 2) {
+      window.location.assign(`${basePath}/${klass.slug}`);
+      return;
+    }
     const full = await loadForEdit(klass);
     if (full) setEditing(full);
   };

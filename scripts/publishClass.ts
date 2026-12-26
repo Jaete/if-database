@@ -12,12 +12,15 @@ import TalentModel from '../db/talents/talents';
 import TalentGrantModel from '../db/talentGrants/talentGrants';
 import type { IClassDraftData } from '../db/classDrafts/classDraft.d';
 import type { IClassKit } from '../db/classDrafts/classKit.d';
+import type { IKitEdit } from '../db/classes/class.d';
 import {
   classSlug,
   normalizeClassName,
   parseClassRoles,
 } from '../db/l10n/classes';
 import { diffPaths } from '../lib/classDoc';
+import { missingTables } from '../lib/classKitEdits';
+import { planKitPublish } from '../lib/classKitEdits/publish';
 
 /**
  * Publishes a class draft into `classes` as an edition 2 class.
@@ -37,6 +40,9 @@ import { diffPaths } from '../lib/classDoc';
  * A new class is created CLOSED for new sheets: the database is shared with the
  * deployed site, which may not yet know how to build a sheet of a 2.0 class.
  * `--open` opens it; without it a rerun keeps whatever is stored.
+ *
+ * On-screen edits (`kitEdits`) are applied again over the new kit and win over
+ * the document; the dry run lists what happens to each one.
  */
 
 interface IPublishConfig {
@@ -64,54 +70,6 @@ const preview = (value: unknown) => {
   const text = JSON.stringify(value) ?? '(ausente)';
   return text.length > 160 ? `${text.slice(0, 157)}...` : text;
 };
-
-/** Every piece leaves `draft`; `pending` and `reserved` ones stay as they are. */
-function publishedKit(kit: IClassKit): IClassKit {
-  const publish = <T extends { status: string }>(list: T[]) =>
-    list.map((p) =>
-      p.status === 'draft' ? { ...p, status: 'published' as const } : p
-    );
-  return {
-    ...kit,
-    status: 'published',
-    archetypes: publish(kit.archetypes),
-    powers: publish(kit.powers),
-    progression: publish(kit.progression),
-    stances: publish(kit.stances),
-    choiceSets: publish(kit.choiceSets),
-    resources: publish(kit.resources),
-  } as IClassKit;
-}
-
-/** The class document fields, all taken from the draft. */
-function classFields(kit: IClassKit): Doc {
-  const info = (label: string) =>
-    kit.info.find((i) => i.label === label && !i.pending.length)?.value;
-  const armor = info('Proficiências em armaduras');
-  const shields = info('Proficiências em escudos');
-  const summary = kit.identity?.split(/(?<=\.)\s/)[0];
-  return json({
-    name: kit.name,
-    edition: 2,
-    description: kit.description.join('\n\n'),
-    shortDescription:
-      summary && summary.charAt(0).toUpperCase() + summary.slice(1),
-    roles: parseClassRoles(kit.roles.join(',')),
-    image: kit.image?.url,
-    hitDie: kit.hitDie,
-    proficiencies: {
-      armor: [armor, shields && `Escudos: ${shields}`]
-        .filter(Boolean)
-        .join('. '),
-      weapons: info('Proficiências em armas'),
-      savingThrows: info('Salvaguardas'),
-      skills: info('Perícias'),
-    },
-    isSpellcaster: false,
-    isUnique: false,
-    kit,
-  });
-}
 
 /** What the screens and the sheet need and the draft would have to bring. */
 async function problemsOf(draft: IClassDraftData, minVersion: number) {
@@ -190,6 +148,54 @@ async function linkedSheets(klass: Doc): Promise<string[]> {
 const sheetsProblem = (sheets: string[]) =>
   `${sheets.length} ficha(s) ligada(s) à classe: ${sheets.slice(0, 10).join(', ')}`;
 
+const HIDDEN = '+kitBase +kitEdits';
+
+const editsOf = (document?: Doc | null) =>
+  (document?.kitEdits as IKitEdit[] | undefined) ?? [];
+
+const editName = (edit: IKitEdit) => `${edit.target} ${edit.field}`;
+
+/** What the republication does to each on-screen edit. */
+function printEdits(
+  plan: ReturnType<typeof planKitPublish<IKitEdit>>,
+  total: number
+) {
+  console.log(`\nEdições feitas na tela: ${total}`);
+  for (const { edit, fate, before, after } of plan.report) {
+    const label = `  ${editName(edit)} (${edit.by})`;
+    if (fate === 'kept') console.log(`${label}: mantida`);
+    else if (fate === 'changed') {
+      console.log(
+        `${label}: O DOCUMENTO MUDOU este campo (${preview(before)} -> ${preview(after)} -> tela ${preview(edit.value)}); a edição continua valendo`
+      );
+    } else if (fate === 'same') {
+      console.log(
+        `${label}: igual ao documento; descartada no --apply (${preview(after)})`
+      );
+    } else {
+      console.log(
+        `⚠ ${label}: órfã, a peça não está mais no documento; fica guardada e não é aplicada (${preview(edit.value)})`
+      );
+      continue;
+    }
+    for (const marker of missingTables(plan.base, edit.target, edit.value)) {
+      console.log(`⚠   o texto da tela cita ${marker}, que não existe mais`);
+    }
+  }
+}
+
+/** Current edits that restoring `target` over `current` would erase. */
+const lostEdits = (current: Doc | null, target: Doc) =>
+  editsOf(current).filter(
+    (edit) =>
+      !editsOf(target).some(
+        (e) =>
+          e.target === edit.target &&
+          e.field === edit.field &&
+          e.value === edit.value
+      )
+  );
+
 /** One write: the class is never missing and nothing of edition 1 stays. */
 async function replaceLegacy(existing: Doc, slug: string, fields: Doc) {
   const next = new CharacterClassModel({
@@ -254,6 +260,17 @@ async function restore(slug: string, file: string, apply: boolean) {
     console.log(
       `classes/${String(document.slug)}: RESTAURAR (_id ${String(document._id)}, edição ${document.edition ?? 1})`
     );
+    const lost = lostEdits(
+      await CharacterClassModel.findOne({ slug: document.slug })
+        .select(HIDDEN)
+        .lean<Doc>(),
+      document
+    );
+    if (lost.length) {
+      console.log(
+        `⚠ A cópia não tem ${lost.length} edição(ões) de tela atuais, que serão apagadas: ${lost.map(editName).join(', ')}`
+      );
+    }
   }
   if (!apply) {
     console.log('\nDry-run: nada gravado. Use --apply para gravar.');
@@ -269,11 +286,23 @@ async function restore(slug: string, file: string, apply: boolean) {
   }
   console.log(`Cópia do estado atual: ${backup(`restore-${slug}`, before)}`);
   for (const document of writes) {
-    await CharacterClassModel.collection.replaceOne(
-      { _id: document._id as never },
-      document,
-      { upsert: true }
-    );
+    const current = before[`classes/${String(document.slug)}`] as Doc | null;
+    const rev = current?.kitRev as number | undefined;
+    const { matchedCount, upsertedCount } =
+      await CharacterClassModel.collection.replaceOne(
+        {
+          _id: document._id as never,
+          ...(current ? { kitRev: (rev ?? null) as never } : {}),
+        },
+        // The revision only moves forward, also across a restore.
+        rev === undefined ? document : { ...document, kitRev: rev + 1 },
+        { upsert: !current }
+      );
+    if (!matchedCount && !upsertedCount) {
+      throw new Error(
+        `classes/${String(document.slug)} mudou no meio do caminho: não restaurada.`
+      );
+    }
     console.log(`classes/${String(document.slug)} restaurada.`);
   }
 }
@@ -301,7 +330,9 @@ async function main() {
   const draft = await ClassDraftModel.findOne({ slug }).lean<IClassDraftData>();
   if (!draft) throw new Error(`Não há rascunho "${slug}" em classdrafts.`);
   const problems = await problemsOf(draft, config.minVersion);
-  const existing = await CharacterClassModel.findOne({ slug }).lean<Doc>();
+  const existing = await CharacterClassModel.findOne({ slug })
+    .select(HIDDEN)
+    .lean<Doc>();
   const legacy = !!existing && existing.edition !== 2;
   const replacing = legacy && replace && !!config.replacesSameSlug;
   if (legacy) {
@@ -326,10 +357,15 @@ async function main() {
     return;
   }
 
-  const kit = publishedKit(draft.kit);
-  const fields = classFields(kit);
   // A replaced class hands nothing over: it is published like a new one.
   const kept = replacing ? null : existing;
+  const edits = editsOf(kept);
+  const plan = planKitPublish(draft.kit, {
+    kitBase: kept?.kitBase as IClassKit | undefined,
+    kitEdits: edits,
+    isUnique: kept?.isUnique as boolean | undefined,
+  });
+  const { base: kit, fields } = plan;
   const selectable = open ? true : kept ? kept.selectable : false;
   if (selectable !== undefined) fields.selectable = selectable;
   if (!kept && !open) fields.unavailableReason = CLOSED_REASON;
@@ -338,6 +374,11 @@ async function main() {
   const changed = Object.keys(fields).filter(
     (key) => diffPaths(json(existing?.[key]), fields[key]).length
   );
+  // The document may change under the edits without changing what is shown.
+  const editsChanged =
+    edits.length > 0 &&
+    (plan.edits.length !== edits.length ||
+      diffPaths(json(kept?.kitBase), json(kit)).length > 0);
 
   console.log(
     `\nclasses/${slug}: ${
@@ -345,7 +386,7 @@ async function main() {
         ? 'CRIAR'
         : replacing
           ? `SUBSTITUIR a edição 1 (_id ${String(existing._id)}, mantido)`
-          : changed.length || unsetReason
+          : changed.length || unsetReason || editsChanged
             ? `ATUALIZAR (_id ${String(existing._id)})`
             : 'sem mudanças'
     }`
@@ -358,6 +399,7 @@ async function main() {
     );
   }
   if (unsetReason) console.log('  unavailableReason: removido');
+  if (edits.length) printEdits(plan, edits.length);
   if (replacing) {
     const gone = Object.keys(existing!).filter(
       (key) =>
@@ -450,7 +492,8 @@ async function main() {
       : '\nA classe fica FECHADA para jogadores (staff não é barrada). Depois do deploy: --apply --open.'
   );
 
-  const writeClass = !existing || changed.length > 0 || unsetReason;
+  const writeClass =
+    !existing || changed.length > 0 || unsetReason || editsChanged;
   const writeOld = Object.keys(oldSet).length > 0;
   if (!apply) {
     console.log('\nDry-run: nada gravado. Use --apply para gravar.');
@@ -474,14 +517,33 @@ async function main() {
     } else if (replacing) {
       await replaceLegacy(existing, slug, fields);
     } else {
-      await CharacterClassModel.updateOne(
-        { slug },
+      const rev = existing.kitRev as number | undefined;
+      const unset = {
+        ...(unsetReason ? { unavailableReason: '' } : {}),
+        ...(edits.length && !plan.edits.length
+          ? { kitBase: '', kitEdits: '' }
+          : {}),
+      };
+      // An edit saved on screen since the read bumps `kitRev`: write nothing.
+      const { matchedCount } = await CharacterClassModel.updateOne(
+        { slug, kitRev: rev ?? null },
         {
-          $set: Object.fromEntries(changed.map((key) => [key, fields[key]])),
-          ...(unsetReason ? { $unset: { unavailableReason: '' } } : {}),
+          $set: {
+            ...Object.fromEntries(changed.map((key) => [key, fields[key]])),
+            ...(plan.edits.length
+              ? { kitBase: kit, kitEdits: plan.edits }
+              : {}),
+            ...(edits.length ? { kitRev: (rev ?? 0) + 1 } : {}),
+          },
+          ...(Object.keys(unset).length ? { $unset: unset } : {}),
         },
         { runValidators: true }
       );
+      if (!matchedCount) {
+        throw new Error(
+          `classes/${slug} mudou no meio do caminho: nada gravado nela. Rode de novo.`
+        );
+      }
     }
   }
   if (writeOld) {
@@ -492,9 +554,17 @@ async function main() {
     );
   }
 
-  const saved = json(await CharacterClassModel.findOne({ slug }).lean<Doc>());
-  const mismatches = Object.keys(fields).flatMap((key) =>
-    diffPaths(fields[key], saved?.[key]).map((p) => `${key}.${p}`)
+  const saved = json(
+    await CharacterClassModel.findOne({ slug }).select(HIDDEN).lean<Doc>()
+  );
+  const expected: Doc = {
+    ...fields,
+    ...(plan.edits.length
+      ? { kitBase: json(kit), kitEdits: json(plan.edits) }
+      : {}),
+  };
+  const mismatches = Object.keys(expected).flatMap((key) =>
+    diffPaths(expected[key], saved?.[key]).map((p) => `${key}.${p}`)
   );
   console.log(
     mismatches.length

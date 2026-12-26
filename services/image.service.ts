@@ -131,7 +131,10 @@ export async function deleteUnreferencedImages(ids: Iterable<string>) {
     // As classes guardam `image` em níveis fundos (relações, ordens divinas):
     // uma varredura única do JSON serve a todos os candidatos.
     const classes = JSON.stringify(
-      await CharacterClassModel.find().lean<object[]>()
+      // With the hidden kit of edited classes: reverting needs the old art.
+      await CharacterClassModel.find()
+        .select('+kitBase +kitEdits')
+        .lean<object[]>()
     );
 
     // O portal guarda rascunho, publicado e revisões em Mixed: mesma varredura.
