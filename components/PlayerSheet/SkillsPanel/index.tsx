@@ -8,11 +8,13 @@ import { useCssHandles } from '@/hooks/useCssHandles';
 import { formatModifier } from '@/lib/stats';
 import {
   proficiencyLevel,
-  setStaffLevel,
   skillTotal,
   sourceCaption,
   sourcesOf,
+  sourcesWithGrants,
+  staffSkillChange,
 } from '@/lib/skills';
+import { listGrants, skillGrantOrigins } from '@/lib/classRules/proficiencies';
 import Block from '../Block';
 import Field from '../Field';
 import {
@@ -64,6 +66,11 @@ const SkillsPanel = ({ player }: IProps) => {
     ATTRIBUTES.map((a) => [a.key, readAttribute(player, a.key)?.modifier])
   );
 
+  // Archetype grants are laid over the stored entry, never written into it.
+  const grants = player.classSheet?.proficiencies;
+  const sourcesFor = (name: string, entry: ISkill | undefined) =>
+    sourcesWithGrants(entry, skillGrantOrigins(grants, name));
+
   // `value` é derivado (modificador do atributo + proficiência + bônus), mas
   // fica gravado, e a leitura dá preferência ao gravado — então toda edição
   // precisa regravá-lo, senão o número contradiz a bolinha ao lado.
@@ -100,10 +107,15 @@ const SkillsPanel = ({ player }: IProps) => {
   ) => {
     const at = skillData.findIndex((s) => sameName(s.name, name));
     const entry = at >= 0 ? skillData[at] : undefined;
-    const sources =
+    const staff =
       change.level === undefined
-        ? sourcesOf(entry)
-        : setStaffLevel(sourcesOf(entry), change.level);
+        ? undefined
+        : staffSkillChange(
+            entry,
+            skillGrantOrigins(grants, name),
+            change.level
+          );
+    const sources = staff?.sources ?? sourcesOf(entry);
     const level = Math.min(2, sources.length);
     const bonuses = change.bonuses ?? readBonuses(entry);
     const bonus = sumBonuses(bonuses);
@@ -111,11 +123,11 @@ const SkillsPanel = ({ player }: IProps) => {
       ...entry,
       name: entry?.name ?? name,
       proficient: level > 0,
-      ...(change.level !== undefined || entry?.proficiencySources
+      ...(staff || entry?.proficiencySources
         ? { proficiencySources: sources }
         : {}),
       // Decisão da staff: definitiva, e a remoção também fica marcada.
-      ...(change.level !== undefined ? { staffOverride: true } : {}),
+      ...(staff ? { staffOverride: staff.staffOverride || undefined } : {}),
       bonuses,
       bonus,
       value: recalc(mod, entry, level, bonus),
@@ -161,9 +173,15 @@ const SkillsPanel = ({ player }: IProps) => {
     bonuses: IBonus[],
     mod?: number
   ) => {
-    const level = proficiencyLevel(entry);
+    const sources = sourcesFor(name, entry);
+    const level = proficiencyLevel({ proficiencySources: sources });
     const proficient = level > 0;
-    const caption = sourceCaption(sourcesOf(entry));
+    const caption = sourceCaption(sources);
+    // The stored value only counts the stored sources.
+    const total =
+      value === undefined
+        ? undefined
+        : value + pb * (level - proficiencyLevel(entry));
     return (
       <div
         key={name}
@@ -251,7 +269,7 @@ const SkillsPanel = ({ player }: IProps) => {
           )}
         </span>
         <span className={handles.sheetSkillValue}>
-          {value !== undefined ? formatModifier(value) : DASH}
+          {total !== undefined ? formatModifier(total) : DASH}
         </span>
       </div>
     );
@@ -357,13 +375,21 @@ const SkillsPanel = ({ player }: IProps) => {
       <Block title="Proficiências">
         <div className={handles.sheetPairs}>
           <Field label="Armas">
-            <EditableTagList path="proficiencies.weapons" label="Armas" />
+            <EditableTagList
+              path="proficiencies.weapons"
+              label="Armas"
+              derived={listGrants(grants, 'weapons')}
+            />
           </Field>
           <Field label="Armaduras">
             <EditableTagList path="proficiencies.armor" label="Armaduras" />
           </Field>
           <Field label="Ferramentas">
-            <EditableTagList path="proficiencies.tools" label="Ferramentas" />
+            <EditableTagList
+              path="proficiencies.tools"
+              label="Ferramentas"
+              derived={listGrants(grants, 'tools')}
+            />
           </Field>
         </div>
       </Block>

@@ -330,4 +330,44 @@ test('retraining at the current level marks every technique', () => {
   }
 });
 
+test('an archetype proficiency is quoted by its own ability', () => {
+  const read = (
+    entry: NonNullable<IClassOverlay['archetypeProficiencies']>[number]
+  ) => ({ ...OVERLAY, archetypeProficiencies: [entry] });
+  const doc = edit(
+    'prende um fio.',
+    'prende um fio. Ganha proficiência em Arcanismo.'
+  );
+  const entry = {
+    id: 'bordador',
+    ref: 'P10',
+    skill: 'Arcanismo',
+    quote: 'Ganha proficiência em Arcanismo.',
+  };
+  assert.deepEqual(
+    buildClassDoc(doc, read(entry)).kit!.archetypes[0].proficiencies,
+    [
+      {
+        powerId: buildClassDoc(doc, OVERLAY).kit!.powers.find(
+          (p) => p.ref === 'P10'
+        )!.id,
+        skill: 'Arcanismo',
+      },
+    ]
+  );
+  assert.match(messages(DOC, read(entry)), /não existe no documento/);
+  assert.match(
+    messages(doc, read({ ...entry, skill: 'Medicina' })),
+    /fora do trecho citado/
+  );
+  assert.match(
+    messages(doc, read({ ...entry, ref: 'P11' })),
+    /não está em "Ponto Atrás"/
+  );
+  assert.match(
+    messages(doc, read({ ...entry, skill: undefined })),
+    /perícia OU a linha/
+  );
+});
+
 console.log(`\n${passed} testes passaram.`);

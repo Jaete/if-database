@@ -3,6 +3,7 @@ import type {
   IKitCreation,
   IKitEnergyRule,
   IKitLimit,
+  IKitProficiencyGrant,
   IKitRequirement,
 } from '../../db/classDrafts/classKit.d';
 import type {
@@ -45,6 +46,15 @@ export interface IClassOverlay {
     only?: 'protection';
     onlyQuote?: string;
   }[];
+  /**
+   * Proficiencies an archetype ability gives. The quote is in the power `ref`
+   * and names the skill.
+   */
+  archetypeProficiencies?: (Omit<IKitProficiencyGrant, 'powerId'> & {
+    id: string;
+    ref: string;
+    quote: string;
+  })[];
   archetypeLevel?: { level: number; quote: string };
   stanceSwitch?: { type: string; quote: string };
   /** The level 1 sheet: each part with the line of the document it reads. */
@@ -64,6 +74,10 @@ export interface IClassOverlay {
     ref: string;
     limits?: IKitLimit[];
     /** Refs of the powers this one changes. */
+    /**
+     * Every power this one upgrades. A technique waits for them only while all
+     * are still ahead, so list the ones it already works on too.
+     */
     improves?: string[];
     /** For a text that allows a second pick without saying "repetível". */
     repeatable?: { distinctChoice: boolean };
@@ -93,6 +107,7 @@ export interface IClassOverlay {
     options?: string[];
     optionsFromTable?: { ref: string; column: number };
     freeText?: boolean;
+    replaces?: string;
     pending?: string[];
     quote: string;
   }[];

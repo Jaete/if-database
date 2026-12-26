@@ -86,6 +86,8 @@ const PlayerSchema = new Schema<IPlayer>(
     // ── Recursos ──
     chi: { type: Schema.Types.Mixed },
     mana: { type: Schema.Types.Mixed },
+    // Server bookkeeping of the two above (lib/levelUpKit.ts `held`).
+    reserveHeld: { type: Schema.Types.Mixed },
     proficiencyBonus: { type: Number },
 
     // ── Proficiências ──

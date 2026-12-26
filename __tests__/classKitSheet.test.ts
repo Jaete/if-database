@@ -28,6 +28,7 @@ import {
 import { diffSheet } from '../lib/sheetDiff';
 import { getArchetypeCatalog } from '../services/classArchetypes.service';
 import { getPlayerById } from '../services/player.service';
+import { getKitClassAbilities } from '../services/classFeatures.service';
 import { listAudit } from '../services/sheetAudit';
 import { prepareSheetLinksWrite } from '../services/playerSheetLinks.service';
 import { talentSlotsOf } from '../services/talentSlots';
@@ -515,6 +516,45 @@ async function main() {
     set.status = 'reserved';
     assert.ok(!('elementos' in buildKitNotes(kit, bare, false).missing));
     set.status = 'draft';
+  });
+
+  await test('a replaced class choice is not an ability', () => {
+    const next: IClassKit = structuredClone(kit);
+    next.status = 'published';
+    const set = (id: string, name: string, extra: object) => ({
+      status: 'draft' as const,
+      pending: [],
+      id,
+      name,
+      picks: [{ level: 1, count: 1 }],
+      options: [{ id: 'versatil', name: 'Versátil' }],
+      ...extra,
+    });
+    next.choiceSets.push(
+      set('esgrima', 'Esgrima', {}),
+      set('modalidade', 'Modalidade', {
+        archetypeId: 'feral',
+        replaces: 'esgrima',
+      })
+    );
+    const given = (slug: string | null) =>
+      getKitClassAbilities(
+        {
+          level: 3,
+          archetype: slug ? { slug } : null,
+          classPicks: {
+            choices: [
+              { setId: 'esgrima', optionId: 'versatil' },
+              { setId: 'modalidade', optionId: 'versatil' },
+            ],
+          },
+        },
+        { edition: 2, kit: next }
+      )
+        .map((a) => a.name)
+        .filter((n) => /^(Esgrima|Modalidade):/.test(n ?? ''));
+    assert.deepEqual(given(null), ['Esgrima: Versátil']);
+    assert.deepEqual(given('feral'), ['Modalidade: Versátil']);
   });
 
   console.log(`${passed} passed`);

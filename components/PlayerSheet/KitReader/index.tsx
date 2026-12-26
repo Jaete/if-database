@@ -196,7 +196,7 @@ const KitReader = ({ rows, label, children }: IProps) => {
               rows: t.rows,
             }))}
           />
-          {[entry.unusable, open.note].map(
+          {[entry.unusable, entry.waiting, open.note].map(
             (text) =>
               text && (
                 <p key={text} className={handles.kitUnusable}>

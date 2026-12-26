@@ -114,6 +114,8 @@ export interface IClassPicks {
 export default interface IPlayer extends ICitizen {
   /** Mana reserve of a class 2.0 archetype; `null` once lost. */
   mana?: { current: number; max: number } | null;
+  /** Chi and Mana no maximum shows right now; server only, never read out. */
+  reserveHeld?: { chi?: number; mana?: number } | null;
   // Chave para db/users, onde forumUserId é unique + sparse.
   ownerForumUserId?: number;
   // Desnormalizado para listar e buscar sem join.

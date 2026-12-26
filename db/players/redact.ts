@@ -23,13 +23,22 @@ export function stripHiddenArchetype(sheet: object): void {
   const doc = sheet as Record<string, unknown>;
   delete doc.archetype;
   delete doc.mana;
+  delete doc.reserveHeld;
   // Known spells come from the archetype too.
   delete doc.playerSpellcasting;
+  // A resolved read also carries what the archetype grants.
+  if (doc.classSheet) {
+    const sheet = { ...(doc.classSheet as Record<string, unknown>) };
+    delete sheet.archetype;
+    delete sheet.proficiencies;
+    doc.classSheet = sheet;
+  }
   if (Array.isArray(doc.levelLocks)) {
     doc.levelLocks = doc.levelLocks.map((lock) => {
       const copy = { ...lock };
       delete copy.energy;
       delete copy.mana;
+      // Legacy debt fields: sheets saved by deployed code may still have them.
       delete copy.manaOwed;
       // The seal summary names what the archetype brought.
       if (copy.summary) copy.summary = '';
@@ -68,6 +77,7 @@ export function redactPlayer<T extends object>(
   const copy = { ...(doc as Record<string, unknown>) };
   delete copy.creation;
   delete copy.review;
+  delete copy.reserveHeld;
   const status = (copy as { status?: string }).status;
   if (!isStaff && (status === 'blank' || status === 'draft')) {
     return {

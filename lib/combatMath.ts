@@ -1,3 +1,5 @@
+import type { IKitWeaponMatch } from '../db/classDrafts/classKit.d';
+import { weaponMatches } from './classRules/proficiencies';
 import type { ItemAbility, ItemEffect } from '../services/itemTopic.service';
 import type { IAcClassRule } from './armorClassRules';
 import { flatBonusAt } from './armorClassRules';
@@ -678,6 +680,8 @@ export interface IWeaponLineOptions {
   weaponProficiencies?: string | readonly string[] | null;
   /** Decisão da staff por categoria (`proficiencies.weaponOverrides`). */
   weaponOverrides?: Readonly<Record<string, boolean>> | null;
+  /** Weapons the archetype makes the sheet proficient with. */
+  weaponGrants?: readonly IKitWeaponMatch[];
   offhandEmpty: boolean;
   grip?: 'one' | 'two';
   /** Chave do modo ativo (armas com modos); padrão = primeiro modo. */
@@ -790,10 +794,9 @@ export function computeWeaponLine(
 
   const override = options.weaponOverrides?.[snapshot.categoryKey];
   const decided = typeof override === 'boolean' ? override : null;
-  const recognized = isProficientWith(
-    options.weaponProficiencies,
-    snapshot.categoryName
-  );
+  const recognized =
+    isProficientWith(options.weaponProficiencies, snapshot.categoryName) ||
+    !!options.weaponGrants?.some((match) => weaponMatches(match, snapshot));
   const proficient = decided ?? recognized;
   if (decided === null && !recognized) {
     warnings.push({

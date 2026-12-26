@@ -10,6 +10,7 @@ import {
   sourceCaption,
   sourcesOf,
 } from '@/lib/skills';
+import { skillGrantOrigins } from '@/lib/classRules/proficiencies';
 import type { ISkill } from '@/db/creatures/creatures.d';
 import LevelUpDetail from '../../LevelUpDetail';
 import LevelUpPill from '../../LevelUpPill';
@@ -87,7 +88,15 @@ const SkillsStep = () => {
         ];
   // Quantas fontes já dão cada perícia: duas = especialização, o teto.
   const sourceMap = skillSources(chosen, d.grantEntries, g);
-  const count = (name: string) => sourceMap.get(name)?.length ?? 0;
+  // An archetype already on the sheet is one more source.
+  const granted = (name: string) =>
+    skillGrantOrigins(player.classSheet?.proficiencies, name);
+  const count = (name: string) =>
+    (sourceMap.get(name)?.length ?? 0) + granted(name).length;
+  const capMessage = (name: string) =>
+    granted(name).length
+      ? `${CAP_MESSAGE(name)} Arquétipo: ${granted(name).join(', ')}.`
+      : CAP_MESSAGE(name);
   const becomes = (name: string, on: boolean) =>
     !on && count(name) === 1 ? ' · vira especialização' : '';
   const capped = (name: string, on: boolean) => !on && count(name) >= 2;
@@ -159,7 +168,7 @@ const SkillsStep = () => {
                 className={handles.crSkill}
                 aria-pressed={on}
                 disabled={(!on && full) || capped(name, on)}
-                title={capped(name, on) ? CAP_MESSAGE(name) : undefined}
+                title={capped(name, on) ? capMessage(name) : undefined}
                 onClick={() => toggle(name)}
               >
                 {name}
@@ -269,7 +278,7 @@ const SkillsStep = () => {
                         disabled={!creation.canEdit || blocked}
                         title={
                           capped(name, on)
-                            ? CAP_MESSAGE(name)
+                            ? capMessage(name)
                             : on && !allows(entry?.only, name)
                               ? 'Fora da lista: clique para desmarcar'
                               : undefined
@@ -379,7 +388,7 @@ const SkillsStep = () => {
                         }
                         title={
                           pick.value !== name && count(name) >= 2
-                            ? CAP_MESSAGE(name)
+                            ? capMessage(name)
                             : pick.value === name && !allows(only, name)
                               ? 'Fora da lista: clique para desmarcar'
                               : undefined

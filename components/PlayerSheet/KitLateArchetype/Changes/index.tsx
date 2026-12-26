@@ -97,7 +97,15 @@ const Changes = ({ option, level, givesMana }: IProps) => {
               <td>{chiMax.from} PC</td>
               <td>
                 <b>{chiMax.to} PC</b>
-                {chiDie && level >= chiDie.fromLevel && (
+                {chiDie?.swap && level >= chiDie.fromLevel && (
+                  <small>
+                    d{chiDie.to} e {ATTRIBUTE_LABELS[chiDie.swap.attribute][0]}{' '}
+                    no lugar de CON, do {chiDie.fromLevel} ao {level}. Os dados
+                    já rolados ficam, ajustados em {perLevel > 0 ? '+' : ''}
+                    {perLevel}.
+                  </small>
+                )}
+                {chiDie && !chiDie.swap && level >= chiDie.fromLevel && (
                   <small>
                     {perLevel > 0 ? '+' : ''}
                     {perLevel} por nível, do {chiDie.fromLevel} ao {level}. As
@@ -118,6 +126,8 @@ const Changes = ({ option, level, givesMana }: IProps) => {
                   {level < chiDie.fromLevel
                     ? `a partir do nível ${chiDie.fromLevel}`
                     : 'a partir do próximo nível'}
+                  {chiDie.swap &&
+                    `, somando ${ATTRIBUTE_LABELS[chiDie.swap.attribute][0]} no lugar de CON`}
                   .
                 </small>
               </td>

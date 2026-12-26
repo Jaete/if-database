@@ -1,5 +1,9 @@
 /** Pure rules of the classes 2.0. `npx tsx __tests__/classRules.test.ts` */
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { buildClassDoc, type IClassOverlay } from '../lib/classDoc';
+import { awaitedAbilities } from '../lib/classRules/eligibility';
 import {
   type IClassSheet,
   type TRulesResult,
@@ -623,6 +627,109 @@ test('retreino: quem fica na vaga segue a regra antiga de nível', () => {
     done.techniques.slice(0, 2).map((t) => t.acquiredAtLevel),
     [15, second.slotLevel]
   );
+});
+
+/** An archetype set in place of a class set, and a technique ahead of it. */
+const replaced = () => {
+  const next = structuredClone(kit);
+  next.choiceSets.push(
+    {
+      status: 'draft',
+      pending: [],
+      id: 'estilo',
+      name: 'Estilo',
+      picks: [{ level: 1, count: 1 }],
+      options: [{ id: 'uma-mao', name: 'Uma mão' }],
+    },
+    {
+      status: 'draft',
+      pending: [],
+      id: 'modalidade',
+      name: 'Modalidade',
+      archetypeId: 'feral',
+      replaces: 'estilo',
+      picks: [{ level: 3, count: 1 }],
+      options: [{ id: 'precisao', name: 'Precisão' }],
+    }
+  );
+  next.powers.find((p) => p.id === 'geral-0')!.requires = [
+    { kind: 'choice', set: 'estilo', anyOf: ['uma-mao'] },
+  ];
+  next.powers.find((p) => p.id === 'geral-1')!.improves = ['base-9'];
+  return next;
+};
+
+test('o conjunto do arquétipo substitui o da classe', () => {
+  const kitR = replaced();
+  const base = sheet(3, {
+    choices: [{ setId: 'estilo', optionId: 'uma-mao' }],
+    techniques: [
+      { slotLevel: 1, powerId: 'geral-0', acquiredAtLevel: 1 },
+      { slotLevel: 1, powerId: 'geral-2', acquiredAtLevel: 1 },
+      { slotLevel: 2, powerId: 'geral-3', acquiredAtLevel: 2 },
+    ],
+  });
+  assert.deepEqual(validateSheet(kitR, base), []);
+  const taken = ok(chooseArchetype(kitR, base, 'feral'));
+  // The record stays, asks for nothing and meets no requirement.
+  assert.deepEqual(taken.choices, base.choices);
+  assert.deepEqual(
+    dueChoices(kitR, taken).map((c) => c.set.id),
+    ['modalidade']
+  );
+  assert.match(
+    validateSheet(kitR, taken).join(' | '),
+    /substituída por Modalidade/
+  );
+  const none = sheet(3, { archetype: { id: 'feral', chosenAtLevel: 3 } });
+  const [state] = techniqueCatalog(kitR, none, 1).filter(
+    (t) => t.power.id === 'geral-0'
+  );
+  assert.equal(state.eligible, false);
+  // The one retraining may swap what stopped holding, or keep it.
+  ok(chooseArchetype(kitR, base, 'feral', { retrain: base.techniques }));
+  const swapped = ok(
+    chooseArchetype(kitR, base, 'feral', {
+      retrain: [
+        { slotLevel: 1, powerId: 'geral-4' },
+        ...base.techniques.slice(1),
+      ],
+    })
+  );
+  assert.deepEqual(validateSheet(kitR, swapped), []);
+});
+
+test('técnica à frente da habilidade: aprende, mas avisa', () => {
+  const kitR = replaced();
+  const note = (level: number) =>
+    techniqueCatalog(kitR, sheet(level), 1).find(
+      (t) => t.power.id === 'geral-1'
+    )!;
+  assert.equal(note(8).eligible, true);
+  assert.match(note(8).notes.join(), /só é usada com base-9 \(nível 9\)/);
+  assert.deepEqual(note(9).notes, []);
+});
+
+const realKit = (slug: string) => {
+  const dir = path.join(__dirname, '..', 'novas-classes');
+  const read = (file: string) => fs.readFileSync(path.join(dir, file), 'utf8');
+  const overlay = JSON.parse(read(`${slug}.overlay.json`)) as IClassOverlay;
+  return buildClassDoc(read(overlay.document!), overlay).kit!;
+};
+
+test('só aguarda a técnica que não tem nada em que agir', () => {
+  const waits = (slug: string, name: string, level: number) => {
+    const doc = realKit(slug);
+    const power = doc.powers.find((p) => p.name === name)!;
+    return awaitedAbilities(doc, sheet(level), power).map((p) => p.name);
+  };
+  assert.deepEqual(waits('cavaleiro', 'Vínculo Longínquo', 3), []);
+  assert.deepEqual(waits('cavaleiro', 'Promoção', 13), []);
+  assert.deepEqual(waits('cavaleiro', 'Fios Longínquos', 3), []);
+  assert.deepEqual(waits('espadachim', 'Contrapeso', 8), [
+    'Dança entre Lâminas',
+  ]);
+  assert.deepEqual(waits('espadachim', 'Contrapeso', 9), []);
 });
 
 console.log(`\n${passed} testes passaram`);

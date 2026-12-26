@@ -14,6 +14,8 @@ interface IProps {
   /** Rótulo em pt-BR, usado no modal e nos rótulos acessíveis. */
   label: string;
   emptyLabel?: string;
+  /** Derived items: shown with the stored ones, never edited or saved. */
+  derived?: string[];
 }
 
 /**
@@ -22,7 +24,7 @@ interface IProps {
  * Fora do modo de edição delega ao TagList, então a ficha pública continua com
  * o mesmo DOM de sempre.
  */
-const EditableTagList = ({ path, label, emptyLabel }: IProps) => {
+const EditableTagList = ({ path, label, emptyLabel, derived = [] }: IProps) => {
   const handles = useCssHandles(EditableTagListHandles);
   const { editable, list, setField } = useEditing();
   const [editingAt, setEditingAt] = useState<number | null>(null);
@@ -37,7 +39,7 @@ const EditableTagList = ({ path, label, emptyLabel }: IProps) => {
   const items = list(path);
 
   if (!editable) {
-    return <TagList items={items} emptyLabel={emptyLabel} />;
+    return <TagList items={[...items, ...derived]} emptyLabel={emptyLabel} />;
   }
 
   const replace = (next: string[]) => setField(path, next);
@@ -115,6 +117,7 @@ const EditableTagList = ({ path, label, emptyLabel }: IProps) => {
           + Adicionar
         </button>
       </div>
+      {derived.length > 0 && <TagList items={derived} />}
 
       <PromptModal
         isOpen={adding}

@@ -56,6 +56,7 @@ interface IPublishConfig {
 const PUBLISHABLE: Record<string, IPublishConfig> = {
   guerreiro: { minVersion: 7, replaces: 'guerreiros' },
   cavaleiro: { minVersion: 4, replacesSameSlug: true },
+  espadachim: { minVersion: 1, replacesSameSlug: true },
 };
 const { EJSON, ObjectId } = mongoose.mongo.BSON;
 const CLOSED_REASON = 'sendo preparada';

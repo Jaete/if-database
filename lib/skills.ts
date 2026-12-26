@@ -41,6 +41,23 @@ export function sourcesOf(entry?: ISkillLike | null): ISkillSource[] {
   return entry.proficient ? [LEGACY_SOURCE] : [];
 }
 
+/**
+ * The stored sources plus the archetypes granting the skill now, so an already
+ * proficient sheet gets specialization (the level caps at 2). A staff decision
+ * on the skill is final: no grant adds to it.
+ */
+export function sourcesWithGrants(
+  entry: (ISkillLike & { staffOverride?: boolean }) | null | undefined,
+  archetypes: readonly string[] = []
+): ISkillSource[] {
+  const stored = sourcesOf(entry);
+  if (entry?.staffOverride) return stored;
+  return [
+    ...stored,
+    ...archetypes.map((label) => ({ source: 'archetype', label })),
+  ];
+}
+
 /** 0 = nenhuma, 1 = proficiente, 2 = especialização. */
 export const proficiencyLevel = (entry?: ISkillLike | null): 0 | 1 | 2 =>
   Math.min(MAX_PROFICIENCY, sourcesOf(entry).length) as 0 | 1 | 2;
@@ -103,13 +120,15 @@ export function sourceCaption(sources: readonly ISkillSource[]): string {
         ? s.label
           ? `Raça · ${s.label}`
           : 'Raça'
-        : s.source === 'staff'
-          ? 'Narrador'
-          : s.source === 'background'
-            ? 'Antecedente'
-            : s.source === 'legacy'
-              ? 'Ficha'
-              : (s.label ?? s.source);
+        : s.source === 'archetype'
+          ? `Arquétipo · ${s.label}`
+          : s.source === 'staff'
+            ? 'Narrador'
+            : s.source === 'background'
+              ? 'Antecedente'
+              : s.source === 'legacy'
+                ? 'Ficha'
+                : (s.label ?? s.source);
   return sources.map(name).join(' + ');
 }
 
@@ -134,6 +153,28 @@ export function setStaffLevel(
   }
   while (kept.length < level) kept.push({ source: 'staff' });
   return kept;
+}
+
+/**
+ * What a staff click on a skill stores, taking it to the shown `target`.
+ * Archetype grants are derived: at or above what they give, only the rest is
+ * stored and they keep applying. Below it, or with no grant, the decision is
+ * final (`staffOverride`).
+ */
+export function staffSkillChange(
+  entry: ISkillLike | null | undefined,
+  archetypes: readonly string[],
+  target: number
+): { sources: ISkillSource[]; staffOverride: boolean } {
+  const granted = Math.min(MAX_PROFICIENCY, archetypes.length);
+  const staffOverride = granted === 0 || target < granted;
+  return {
+    sources: setStaffLevel(
+      sourcesOf(entry),
+      staffOverride ? target : target - granted
+    ),
+    staffOverride,
+  };
 }
 
 /**

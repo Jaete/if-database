@@ -72,13 +72,30 @@ export function energyDieAt(
   archetypeId: string | null | undefined,
   level: number
 ): number {
-  if (level <= 1) return classDie;
-  const rule = kit.archetypes
+  return (
+    hitDieSides(chiRuleAt(kit, archetypeId, level)?.die) ?? Number(classDie)
+  );
+}
+
+/** The archetype's Chi rule in force at `level`; level 1 is always the class. */
+function chiRuleAt(
+  kit: Pick<IClassKit, 'archetypes'>,
+  archetypeId: string | null | undefined,
+  level: number
+) {
+  if (level <= 1) return undefined;
+  return kit.archetypes
     .find((a) => a.id === archetypeId)
     ?.energy?.filter((e) => e.pool === 'chi' && e.fromLevel <= level)
     .sort((a, b) => b.fromLevel - a.fromLevel)[0];
-  return hitDieSides(rule?.die) ?? classDie;
 }
+
+/** The attribute that feeds the Chi of `level`: CON unless a rule swaps it. */
+export const energyAttributeAt = (
+  kit: Pick<IClassKit, 'archetypes'>,
+  archetypeId: string | null | undefined,
+  level: number
+): AttributeKey => chiRuleAt(kit, archetypeId, level)?.attribute ?? 'con';
 
 /** An archetype's Mana reserve: its die, attribute and first eligible level. */
 export interface IManaRule {
@@ -117,6 +134,25 @@ export const convertedGain = (
     Math.min(die + conMod, gain + fixedHpGain(die) - fixedHpGain(recordedDie))
   );
 
+/**
+ * The same move for a level whose attribute is not the one it was recorded
+ * with: the die result is converted (within 1 and the new die) and then takes
+ * the new modifier.
+ */
+export const energyGain = (
+  base: number,
+  recordedDie: number,
+  die: number,
+  mod: number
+) =>
+  hpGainOf(
+    Math.max(
+      1,
+      Math.min(die, base + fixedHpGain(die) - fixedHpGain(recordedDie))
+    ),
+    mod
+  );
+
 /** What a level recorded: the die it used and the roll (`null` = fixed). */
 export interface IEnergyRecord {
   die: number;
@@ -126,18 +162,25 @@ export interface IEnergyRecord {
 /**
  * Maximum energy. `records` are levels 2 onwards (`null` = no record, which is
  * the fixed value of the die in force). CON is retroactive as in `maxHp`.
+ * `swappedModAt` gives the modifier of the levels where another attribute takes
+ * the place of CON.
  */
 export function maxEnergy(
   classDie: number,
   records: readonly (IEnergyRecord | null)[],
   dieAt: (level: number) => number,
-  conMod: number
+  conMod: number,
+  swappedModAt?: (level: number) => number | undefined
 ): number {
   return records.reduce(
     (sum, record, i) => {
       const die = dieAt(i + 2);
-      if (!record) return sum + hpGainOf(fixedHpGain(die), conMod);
+      const swapped = swappedModAt?.(i + 2);
+      if (!record) return sum + hpGainOf(fixedHpGain(die), swapped ?? conMod);
       const base = record.roll ?? fixedHpGain(record.die);
+      if (swapped !== undefined) {
+        return sum + energyGain(base, record.die, die, swapped);
+      }
       return (
         sum + convertedGain(hpGainOf(base, conMod), record.die, die, conMod)
       );

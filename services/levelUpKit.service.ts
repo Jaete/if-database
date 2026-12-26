@@ -31,13 +31,11 @@ import {
   WEAPON_FAMILY_SET,
   applyPicks,
   attrModOf,
-  chiDebtOf,
   conModOf,
   freeGoneSlots,
   gainsAt,
   kitSheetOf,
   kitStateOf,
-  manaDebtOf,
   openSealedLevel,
   picksOf,
   poolDie,
@@ -60,6 +58,7 @@ import {
   type TPool,
 } from '../lib/levelUpKit';
 import { opensAt } from '../lib/classRules/casting';
+import { energyAttributeAt } from '../lib/classRules/hp';
 import {
   ATTRIBUTE_KEYS,
   rollDie,
@@ -202,9 +201,16 @@ function fieldsOf(state: IKitState, extra: Doc): Doc {
   };
 }
 
-/** `fieldsOf` only writes a reserve that exists: this clears a lost one. */
-const lostMana = (player: PlayerDoc, state: IKitState): Doc =>
-  player.mana && !state.mana ? { mana: null } : {};
+/**
+ * `fieldsOf` only writes a reserve that exists: this clears a lost one and
+ * stores what the reserves hold out of sight.
+ */
+const reserveMemory = (player: PlayerDoc, state: IKitState): Doc => ({
+  ...(player.mana && !state.mana ? { mana: null } : {}),
+  ...(state.held || player.reserveHeld
+    ? { reserveHeld: state.held ?? null }
+    : {}),
+});
 
 const write = (player: PlayerDoc, fields: Doc) => () =>
   PlayerModel.findOneAndUpdate(
@@ -548,7 +554,21 @@ function poolChanges(
       ? { chiMax: { from: state.chi.max, to: chi } }
       : {}),
     ...(rule && classDie && die && die !== classDie
-      ? { chiDie: { from: classDie, to: die, fromLevel: rule.fromLevel } }
+      ? {
+          chiDie: {
+            from: classDie,
+            to: die,
+            fromLevel: rule.fromLevel,
+            ...(rule.attribute !== 'con'
+              ? {
+                  swap: {
+                    attribute: rule.attribute,
+                    mod: attrModOf(state.stats, rule.attribute),
+                  },
+                }
+              : {}),
+          },
+        }
       : {}),
     ...(reserve
       ? {
@@ -690,6 +710,13 @@ async function planFor(
   const hp = pool('hp', original.hp ?? 0);
   if (!hp) throw new LevelUpError('A classe não tem dado de vida.', 409);
   const energy = pool('energy', original.chi?.max ?? 0);
+  const chiAttribute = energyAttributeAt(kit, slug, level);
+  const chiRule =
+    chiAttribute === 'con'
+      ? undefined
+      : kit.archetypes
+          .find((a) => a.id === slug)
+          ?.energy?.find((e) => e.pool === 'chi');
   const mana = (): IKitLevelPlan['mana'] => {
     const rule = manaRuleOf(kit, slug);
     if (!rule || level < rule.fromLevel) return null;
@@ -755,6 +782,16 @@ async function planFor(
           ...energy,
           label: 'Chi',
           converts: true,
+          ...(chiRule
+            ? {
+                conMod: attrModOf(state.stats, chiAttribute),
+                swap: {
+                  attribute: chiAttribute,
+                  fromLevel: chiRule.fromLevel,
+                  earlierMod: conModOf(state.stats),
+                },
+              }
+            : {}),
           ...(retro ? { retro } : {}),
         }
       : null,
@@ -846,16 +883,11 @@ export async function sealKit(
     byUsername: actor.username,
     byForumUserId: actor.forumUserId,
   };
-  const next = rebalancePools(
-    ctx.kit,
-    state,
-    {
-      ...sealed.state,
-      level,
-      locks: [...state.locks.filter((l) => l.level !== level), lock],
-    },
-    level
-  );
+  const next = rebalancePools(ctx.kit, state, {
+    ...sealed.state,
+    level,
+    locks: [...state.locks.filter((l) => l.level !== level), lock],
+  });
   lock.hp.gain = state.hp
     ? (next.hp ?? 0) - state.hp
     : Math.max(1, lock.hp.base + lock.hp.conMod);
@@ -868,7 +900,7 @@ export async function sealKit(
     write(
       player,
       fieldsOf(next, {
-        ...lostMana(player, next),
+        ...reserveMemory(player, next),
         // The threshold is spent: XP counts from the start of the new level.
         experience: {
           current: xp - (xpToNext(state.level) ?? 0),
@@ -903,37 +935,22 @@ export async function reopenKit(
   }
   const ctx = await contextOf(player, klass, actor);
   const undone = undoKitLock(ctx.kit, state, lock);
-  const next = rebalancePools(
-    ctx.kit,
-    state,
-    {
-      ...undone,
-      level: level - 1,
-      locks: [
-        ...undone.locks,
-        {
-          ...lock,
-          status: 'reopened',
-          reopened: {
-            byUsername: actor.username,
-            at: new Date().toISOString(),
-            reason: why,
-            chiDebt: chiDebtOf(state, level),
-          },
+  const next = rebalancePools(ctx.kit, state, {
+    ...undone,
+    level: level - 1,
+    locks: [
+      ...undone.locks,
+      {
+        ...lock,
+        status: 'reopened',
+        reopened: {
+          byUsername: actor.username,
+          at: new Date().toISOString(),
+          reason: why,
         },
-      ],
-    },
-    level
-  );
-  // Judged on the outcome: whether the reserve survives the reopening.
-  const manaDebt = manaDebtOf(state, next, level);
-  if (manaDebt) {
-    next.locks = next.locks.map((l) =>
-      l.level === level && l.reopened
-        ? { ...l, reopened: { ...l.reopened, manaDebt } }
-        : l
-    );
-  }
+      },
+    ],
+  });
   await withEvent(
     player._id,
     'reopen',
@@ -942,7 +959,7 @@ export async function reopenKit(
     write(
       player,
       fieldsOf(next, {
-        ...lostMana(player, next),
+        ...reserveMemory(player, next),
         experience: {
           current: poolOf(player) + (xpToNext(level - 1) ?? 0),
           nextLevel: xpToNext(level - 1) ?? 0,
@@ -984,20 +1001,15 @@ export async function editKitLevel(
     editedBy: { byUsername: actor.username, at: new Date().toISOString() },
   };
   const replayed = replay(sealed.state, sealed.lock.undo.kit);
-  const next = rebalancePools(
-    ctx.kit,
-    state,
-    {
-      ...sealed.state,
-      picks: replayed.picks,
-      // Editing a level changes neither the sheet's level nor today's bonus.
-      level: state.level,
-      proficiencyBonus: state.proficiencyBonus,
-      skills: state.skills,
-      locks: [...replayed.locks, edited].sort((a, b) => a.level - b.level),
-    },
-    level
-  );
+  const next = rebalancePools(ctx.kit, state, {
+    ...sealed.state,
+    picks: replayed.picks,
+    // Editing a level changes neither the sheet's level nor today's bonus.
+    level: state.level,
+    proficiencyBonus: state.proficiencyBonus,
+    skills: state.skills,
+    locks: [...replayed.locks, edited].sort((a, b) => a.level - b.level),
+  });
   edited.hp.gain = lock.hp.gain + (next.hp ?? 0) - (state.hp ?? next.hp ?? 0);
 
   await withEvent(
@@ -1005,7 +1017,7 @@ export async function editKitLevel(
     'edit',
     actor,
     { level, reason: `Escolhas do nível ${level} editadas: ${why}` },
-    write(player, fieldsOf(next, lostMana(player, next)))
+    write(player, fieldsOf(next, reserveMemory(player, next)))
   );
   return { level };
 }
@@ -1081,7 +1093,7 @@ export async function chooseLateArchetype(
       levelLocks: next.locks,
       ...(next.chi ? { chi: next.chi } : {}),
       ...(next.mana ? { mana: next.mana } : {}),
-      ...lostMana(player, next),
+      ...reserveMemory(player, next),
       novelties: noveltiesWith(player, [
         {
           key: `arch:${next.archetypeSlug}`,

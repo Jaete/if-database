@@ -11,6 +11,7 @@ import {
   optionError,
   optionSetOf,
   optionStates,
+  replacementOf,
   takenOptions,
 } from './options';
 import { isTechniquePick, shapeErrors } from './shape';
@@ -43,6 +44,7 @@ function dueCount(
   set: IKitChoiceSet
 ): number {
   if (set.archetypeId && set.archetypeId !== sheet.archetype?.id) return 0;
+  if (replacementOf(kit, sheet, set.id)) return 0;
   const power = set.powerId
     ? kit.powers.find((p) => p.id === set.powerId)
     : undefined;
@@ -268,6 +270,8 @@ function choiceErrors(kit: IClassKit, sheet: IClassSheet): string[] {
       errors.push('Escolha de um conjunto que não existe nesta classe.');
       continue;
     }
+    // Kept on record while the archetype's own set stands in for it.
+    if (replacementOf(kit, sheet, setId)) continue;
     const fail = (reason: string) => errors.push(`${set.name}: ${reason}`);
     const value = optionId.trim().toLowerCase();
     const before = seen.get(setId) ?? [];

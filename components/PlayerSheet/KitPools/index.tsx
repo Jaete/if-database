@@ -2,7 +2,7 @@
 
 import type { IKitPlanPool, TRollMode } from '@/lib/levelUp';
 import { hpGainOf } from '@/lib/levelUp';
-import { convertedGain } from '@/lib/classRules/hp';
+import { convertedGain, energyGain } from '@/lib/classRules/hp';
 import { formatModifier } from '@/lib/stats';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { D10Icon } from '../../Icons';
@@ -23,6 +23,8 @@ export interface IPoolView {
   retro: number;
   /** First level `retro` counts. */
   since: number;
+  /** Levels before an attribute swap, which still follow CON. */
+  earlier?: { mod: number; retro: number; until: number };
   /** The level takes the whole die: nothing to choose. */
   first?: boolean;
   /** Archetype that moved the die of a stored roll. */
@@ -43,6 +45,9 @@ interface IProps {
 /** A stored roll, moved to the die in force where the pool converts it. */
 const rollGain = (pool: IKitPlanPool, mod: number) => {
   const gain = hpGainOf(pool.roll!.result, mod);
+  if (pool.swap) {
+    return energyGain(pool.roll!.result, pool.roll!.die, pool.die, mod);
+  }
   return pool.converts
     ? convertedGain(gain, pool.roll!.die, pool.die, mod)
     : gain;
@@ -81,7 +86,13 @@ const KitPools = ({
     const moved =
       !first && pool.converts && !!pool.roll && pool.roll.die !== pool.die;
     // What it already held plus everything this level brings.
-    const max = pool.max + (gain ?? 0) + retro + (pool.retro ?? 0);
+    const { earlier } = view;
+    const max =
+      pool.max +
+      (gain ?? 0) +
+      retro +
+      (earlier?.retro ?? 0) +
+      (pool.retro ?? 0);
 
     return (
       <section key={id} className={own.kfPool}>
@@ -168,6 +179,15 @@ const KitPools = ({
               {formatModifier(retro)} {unit}
             </b>{' '}
             pelos níveis {since} a {level - 1}, já somados ao máximo.
+          </p>
+        )}
+        {!!earlier?.retro && !editing && (
+          <p className={own.kfPoolWhy}>
+            A CON subiu para {formatModifier(earlier.mod)}:{' '}
+            <b>
+              {formatModifier(earlier.retro)} {unit}
+            </b>{' '}
+            pelos níveis 1 a {earlier.until}, já somados ao máximo.
           </p>
         )}
         {!!pool.retro && !editing && (

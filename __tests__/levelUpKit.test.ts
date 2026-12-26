@@ -281,7 +281,7 @@ async function main() {
     await seal({ techniques: [tech(2, 'geral-2')] });
     assert.equal(sheet.level, 2);
     assert.equal(hp(), 12 + 5 + 2);
-    assert.deepEqual(chi(), { max: 16, current: 10 });
+    assert.deepEqual(chi(), { max: 16, current: 4 });
     assert.equal(
       (sheet.experience as { current: number }).current,
       1_000_000 - xpToNext(1)!
@@ -293,6 +293,7 @@ async function main() {
     sheet.combat = {};
     await seal({ techniques: [tech(2, 'geral-2')] });
     assert.equal(hp(), 12 + 7);
+    // A first reserve starts full.
     assert.deepEqual(chi(), { max: 16, current: 16 });
   });
 
@@ -312,7 +313,7 @@ async function main() {
       energy: { mode: 'roll' },
     });
     assert.equal(hp(), 12 + first.result + 2);
-    assert.equal(chi().max, 10 + energy.result + 2);
+    assert.deepEqual(chi(), { max: 10 + energy.result + 2, current: 10 });
   });
 
   await test('archetype deferrable; taken at 3 with choices', async () => {
@@ -348,7 +349,7 @@ async function main() {
     );
     assert.equal(picks().choices.length, 1);
     assert.equal(hp(), 12 + 7);
-    assert.deepEqual(chi(), { max: 16, current: 16 });
+    assert.deepEqual(chi(), { max: 16, current: 10 });
   });
 
   await test('late archetype: one write, owner only, undoable', async () => {
@@ -403,7 +404,7 @@ async function main() {
     await seal({ attributes: { con: 2 }, talentKeys: ['alerta'] });
     // CON 14 → 16: +1 on levels 1 to 3, plus the new level with +3.
     assert.equal(hp(), beforeHp + 3 + 8);
-    assert.deepEqual(chi(), { max: beforeChi + 3 + 7, current: 8 });
+    assert.deepEqual(chi(), { max: beforeChi + 3 + 7, current: 1 });
     assert.equal((sheet.talents as unknown[]).length, 1);
     assert.equal(sheet.talentMilestones, undefined);
 
@@ -679,10 +680,10 @@ async function main() {
     await seal({});
     chi().current = 1;
     await reopenLevel(PLAYER_ID, 3, 'teste', admin);
-    assert.equal(chi().current, 0);
+    assert.equal(chi().current, 1);
     await reopenLevel(PLAYER_ID, 2, 'teste', admin);
     await seal({ techniques: [tech(2, 'geral-2')] });
-    assert.equal(chi().current, 0);
+    assert.equal(chi().current, 1);
     await seal({});
     assert.equal(chi().current, 1);
   });
@@ -989,7 +990,7 @@ async function main() {
     };
   };
   const maxOf = (state: IKitState) =>
-    rebalancePools(steel, { ...state, chi: undefined }, state, 1).chi!.max;
+    rebalancePools(steel, { ...state, chi: undefined }, state).chi!.max;
   const withMax = (state: IKitState, max = maxOf(state), current = max) => ({
     ...state,
     chi: { max, current },
@@ -1049,7 +1050,7 @@ async function main() {
     }
     // Rebalancing a state against itself moves nothing.
     const state = withMax(chiState(6, 'livre'));
-    assert.deepEqual(rebalancePools(steel, state, state, 6).chi, state.chi);
+    assert.deepEqual(rebalancePools(steel, state, state).chi, state.chi);
   });
 
   await test('Chi d12: remove and take again, adjustment kept', () => {
@@ -1100,6 +1101,7 @@ async function main() {
       const at2 = chi().max;
       await seal({ archetypeId: 'livre', choices: elements });
       assert.equal(chi().max, at2 + 6 + 2);
+      assert.equal(chi().current, 10);
       assert.deepEqual(
         [locks()[1].energy!.die, locks()[1].energy!.base],
         [12, 6]
@@ -1224,12 +1226,11 @@ async function main() {
     assert.deepEqual([mean(12, 8), mean(8, 12)], [4.5, 6.5]);
   });
 
-  await test('Chi d12: reopening after a late archetype takes only what was added', () =>
+  await test('Chi d12: reopening after a late archetype keeps the current', () =>
     withSteel(async () => {
       await seal({ techniques: [tech(2, 'geral-2')] });
       await seal({});
       const { current, max } = chi();
-      const added = locks()[1].energy!.added!;
       await chooseLateArchetype(
         PLAYER_ID,
         { archetypeId: 'livre', choices: elements, updatedAt: sheet.updatedAt },
@@ -1240,11 +1241,9 @@ async function main() {
       // An edit with the same choices moves no point either.
       await edit(3, { ...fixed, archetypeId: 'livre', choices: elements });
       assert.deepEqual(chi(), { current, max: max + 2 });
-      assert.equal(locks()[1].energy!.added, added);
 
       await reopenLevel(PLAYER_ID, 3, 'teste', admin);
-      assert.equal(chi().current, current - added);
-      assert.equal(locks()[1].reopened!.chiDebt, 0);
+      assert.equal(chi().current, current);
     }));
 
   await test('Chi d12: a stored roll comes back whatever the draft says', () =>
@@ -1322,9 +1321,9 @@ async function main() {
         /Mana: escolha/
       );
       await seal(level4);
-      // Spent points stay spent, and Chi grows as it always did.
-      assert.deepEqual(mana(), { max: 12, current: 7 });
-      assert.equal(chi().max, chiAt3 + 6);
+      // A level raises only the maximum, of Mana and of Chi.
+      assert.deepEqual(mana(), { max: 12, current: 2 });
+      assert.deepEqual(chi(), { max: chiAt3 + 6, current: 10 });
       assert.deepEqual(
         locks().map((l) => l.mana?.levelGain),
         [undefined, 7, 5]
@@ -1340,7 +1339,7 @@ async function main() {
       assert.equal(roll.die, 4);
       await refused(() => seal(level4), /definitivo/);
       await seal({ ...level4, mana: { mode: 'roll' } });
-      assert.deepEqual(mana(), { max: 2, current: 2 });
+      assert.deepEqual(mana(), { max: 2, current: 1 });
     }));
 
   await test('Mana: INT is retroactive on levels 3+ only', () =>
@@ -1363,8 +1362,8 @@ async function main() {
       await to3();
       assert.equal(mana().max, 6);
       await seal({ ...level4, attributes: { int: 1, str: 1 } });
-      // Level 3 goes to 4 + 3; level 4 gives 2 + 3, and only that is current.
-      assert.deepEqual(mana(), { max: 12, current: 11 });
+      // Level 3 goes to 4 + 3 and level 4 gives 2 + 3, all of it maximum only.
+      assert.deepEqual(mana(), { max: 12, current: 6 });
     }));
 
   await test('Mana: late archetype gives the concluded levels, full', () =>
@@ -1392,9 +1391,10 @@ async function main() {
       );
       await late();
       assert.deepEqual(mana(), { max: 12, current: 12 });
-      // Reopening the level that took it removes the reserve.
+      // Reopening the level that took it removes the reserve, not its memory.
       await reopenLevel(PLAYER_ID, 4, 'teste', admin);
       assert.equal(sheet.mana, null);
+      assert.deepEqual(sheet.reserveHeld, { mana: 12 });
     }));
 
   await test('Mana: a roll of a level sealed without it still counts', () =>
@@ -1429,8 +1429,8 @@ async function main() {
       await seal(level4);
       mana().current = 1;
       await reopenLevel(PLAYER_ID, 4, 'teste', admin);
-      assert.deepEqual(mana(), { max: 7, current: 0 });
-      assert.equal(locks()[2].reopened!.manaDebt, 4);
+      // The level put no point in the reserve, so none is taken back.
+      assert.deepEqual(mana(), { max: 7, current: 1 });
       // The reserve goes with level 3; what was spent is remembered.
       mana().current = 3;
       await reopenLevel(PLAYER_ID, 3, 'teste', admin);
@@ -1451,7 +1451,7 @@ async function main() {
       await seal({});
       await late();
       assert.deepEqual(mana(), { max: 7, current: 2 });
-      assert.ok(locks().every((l) => !l.manaOwed));
+      assert.equal(sheet.reserveHeld, null);
     }));
 
   await test('Mana: spent stays spent when a late archetype is retaken', () =>
@@ -1463,9 +1463,9 @@ async function main() {
       await seal({});
       await late();
       assert.deepEqual(mana(), { max: 7, current: 3 });
-      // Paid once: the next level only adds its own points.
+      // Paid once: the next level only raises the maximum.
       await seal(level4);
-      assert.deepEqual(mana(), { max: 12, current: 8 });
+      assert.deepEqual(mana(), { max: 12, current: 3 });
     }));
 
   await test('Mana: retaken late while the level that took it is open', () =>
@@ -1476,10 +1476,9 @@ async function main() {
       mana().current = 2;
       await reopenLevel(PLAYER_ID, 4, 'teste', admin);
       await late();
-      // 10 spent from a reserve that is 7 at level 3.
-      assert.deepEqual(mana(), { max: 7, current: 0 });
+      assert.deepEqual(mana(), { max: 7, current: 2 });
       await seal(level4);
-      assert.deepEqual(mana(), { max: 12, current: 5 });
+      assert.deepEqual(mana(), { max: 12, current: 2 });
     }));
 
   await test('Mana: edit of a level, and of one without a record', () =>
@@ -1497,9 +1496,12 @@ async function main() {
       };
       await edit(4, { ...four, ...take });
       assert.deepEqual(mana(), { max: 12, current: 5 });
-      // An edit that drops the archetype drops the reserve with it.
+      // An edit that drops the archetype drops the reserve, and taking it
+      // again does not fill it.
       await edit(4, four);
       assert.equal(sheet.mana, null);
+      await edit(4, { ...four, ...take });
+      assert.deepEqual(mana(), { max: 12, current: 5 });
     }));
 
   await test('Mana: staff removes, retakes and changes class', () =>
@@ -1511,8 +1513,9 @@ async function main() {
       assert.equal(sheet.mana, null);
       assert.equal(locks()[2].mana!.levelGain, 5);
       assert.equal(rolls.mana.size, 1);
+      // Taken again, it holds what it held: nothing is filled.
       await staffSave({ archetype: { slug: 'feral' } });
-      assert.deepEqual(mana(), { max: 12, current: 12 });
+      assert.deepEqual(mana(), { max: 12, current: 7 });
       // An echo of the reserve goes with the class; a new value stays.
       const gone = await staffSave({ classId: null, mana: { ...mana() } });
       assert.equal(gone.mana, null);
@@ -1564,6 +1567,404 @@ async function main() {
         archetype.status = status;
       }
     }));
+
+  await test('Mana: archetype removed and taken again, never refilled', () =>
+    withMana(async () => {
+      await to3();
+      await seal(level4);
+      mana().current = 3;
+      for (let i = 0; i < 3; i += 1) {
+        await staffSave({ archetype: null });
+        assert.equal(sheet.mana, null);
+        await staffSave({ archetype: { slug: 'feral' } });
+        assert.deepEqual(mana(), { max: 12, current: 3 });
+      }
+      // Lost by a reopening, sealed without it, taken back later.
+      await reopenLevel(PLAYER_ID, 4, 'teste', admin);
+      await reopenLevel(PLAYER_ID, 3, 'teste', admin);
+      await seal({});
+      await seal({ attributes: { str: 2 }, talentKeys: ['alerta'] });
+      assert.equal(sheet.mana, null);
+      await late();
+      assert.deepEqual(mana(), { max: 12, current: 3 });
+    }));
+
+  await test('Mana: a full reserve survives the two levels being open', () =>
+    withMana(async () => {
+      await to3();
+      await seal(level4);
+      mana().current = 12;
+      for (let i = 0; i < 2; i += 1) {
+        await reopenLevel(PLAYER_ID, 4, 'teste', admin);
+        await reopenLevel(PLAYER_ID, 3, 'teste', admin);
+        await seal(take);
+        await seal(level4);
+        assert.deepEqual(mana(), { max: 12, current: 12 });
+      }
+      // With another attribute at the level: the maximum follows the choice.
+      mana().current = 9;
+      await reopenLevel(PLAYER_ID, 4, 'teste', admin);
+      await seal({ ...level4, attributes: { int: 2 } });
+      assert.equal(mana().current, 9);
+      assert.ok(mana().max > 12);
+    }));
+
+  // ── Chi on another attribute ─────────────────────────────
+
+  /** `feral` swaps CON for WIS and raises the d8 to a d10 from level 3. */
+  const withWisChi = async (fn: () => Promise<void>) => {
+    const archetype = kit.archetypes.find((a) => a.id === 'feral')!;
+    archetype.energy = [
+      { pool: 'chi', die: 'd10', attribute: 'wis', fromLevel: 3 },
+    ];
+    (sheet.playerStats as Doc).wis = { base: 16, total: 16 };
+    try {
+      await fn();
+    } finally {
+      delete archetype.energy;
+    }
+  };
+  const statOf = (key: string, total: number) => ({
+    playerStats: {
+      ...(sheet.playerStats as Doc),
+      [key]: { base: total, total },
+    },
+  });
+
+  await test('Chi: the example of the document gives 20', () => {
+    const doc: IClassKit = structuredClone(kit);
+    doc.energyDie = 'd6 (Chi)';
+    doc.archetypes.find((a) => a.id === 'feral')!.energy = [
+      { pool: 'chi', die: 'd8', attribute: 'wis', fromLevel: 3 },
+    ];
+    const stats = {
+      con: { base: 14, total: 14 },
+      wis: { base: 16, total: 16 },
+    };
+    // Level 1 is 6 + 2, levels 2 and 3 the half of a d6 + CON.
+    const state = {
+      level: 3,
+      stats,
+      chi: { current: 18, max: 18 },
+      locks: [],
+      archetypeSlug: null,
+    } as unknown as IKitState;
+    const taken = shiftEnergyMax(doc, state, {
+      ...state,
+      archetypeSlug: 'feral',
+    });
+    assert.deepEqual(taken.chi, { max: 20, current: 18 });
+  });
+
+  await test('Chi: the level and the staff edit follow the attribute', () =>
+    withWisChi(async () => {
+      await seal({ techniques: [tech(2, 'geral-2')] });
+      assert.equal(chi().max, 16);
+      await seal({ archetypeId: 'feral' });
+      // 10 + 6 and then 5 + 3 of WIS, on the maximum only.
+      assert.deepEqual(chi(), { max: 24, current: 10 });
+      assert.equal(locks()[1].energy!.levelGain, 8);
+      // An edit that changes nothing moves no point.
+      chi().current = 10;
+      await edit(3, { ...fixed, archetypeId: 'feral' });
+      assert.deepEqual(chi(), { max: 24, current: 10 });
+      await staffSave(statOf('wis', 20));
+      assert.equal(chi().max, 26);
+      // CON only counts for levels 1 and 2.
+      await staffSave(statOf('con', 18));
+      assert.equal(chi().max, 30);
+      await staffSave({ archetype: null });
+      // Back to the d8 on CON: 12 + 8 + 8.
+      assert.equal(chi().max, 28);
+      await staffSave({ archetype: { slug: 'feral' } });
+      assert.equal(chi().max, 30);
+      await reopenLevel(PLAYER_ID, 3, 'teste', admin);
+      assert.equal(chi().max, 20);
+    }));
+
+  await test('Chi: a late archetype converts the roll and takes WIS', () =>
+    withWisChi(async () => {
+      await seal({ techniques: [tech(2, 'geral-2')] });
+      const roll = await rollEnergy(PLAYER_ID, owner);
+      await seal({ energy: { mode: 'roll' } });
+      assert.equal(chi().max, 16 + roll.result + 2);
+      await late();
+      assert.equal(chi().max, 16 + Math.min(10, roll.result + 1) + 3);
+    }));
+
+  // ── Reopen and seal again: the reserves come back as they were ──
+
+  const sameAgain = async (level: number, choices: () => Promise<unknown>) => {
+    await reopenLevel(PLAYER_ID, level, 'teste', admin);
+    await choices();
+  };
+
+  await test('Mana: reopen and reseal returns the reserve exactly', () =>
+    withMana(async () => {
+      await to3();
+      await seal(level4);
+      for (const current of [12, 10, 7, 5, 0]) {
+        mana().current = current;
+        for (let i = 0; i < 3; i += 1) {
+          await sameAgain(4, () => seal(level4));
+          assert.deepEqual(mana(), { max: 12, current }, `${current}, ${i}`);
+        }
+      }
+      // What is spent while the level is open stays spent.
+      mana().current = 12;
+      await reopenLevel(PLAYER_ID, 4, 'teste', admin);
+      mana().current -= 5;
+      await seal(level4);
+      assert.deepEqual(mana(), { max: 12, current: 7 });
+      // Two levels open at once: each gives back its own.
+      mana().current = 12;
+      await reopenLevel(PLAYER_ID, 4, 'teste', admin);
+      await reopenLevel(PLAYER_ID, 3, 'teste', admin);
+      await seal(take);
+      await seal(level4);
+      assert.deepEqual(mana(), { max: 12, current: 12 });
+    }));
+
+  await test('Mana: a reserve the staff gave survives a reopen', () =>
+    withMana(async () => {
+      await plain3();
+      await rollMana(PLAYER_ID, owner, undefined, 'feral');
+      await seal({ attributes: { str: 2 }, talentKeys: ['alerta'] });
+      // Given by the staff: reopening level 4 does not take it away.
+      await staffSave({ archetype: { slug: 'feral' } });
+      const { max } = mana();
+      for (let i = 0; i < 2; i += 1) {
+        mana().current = 6;
+        await reopenLevel(PLAYER_ID, 4, 'teste', admin);
+        assert.equal(mana().current, 6);
+        await seal({ ...level4, mana: { mode: 'roll' } });
+        assert.deepEqual(mana(), { max, current: 6 });
+      }
+    }));
+
+  await test('Chi: a late Fantasma gains nothing by reopen and reseal', () =>
+    withWisChi(async () => {
+      Object.assign(sheet.playerStats as Doc, { con: { base: 10, total: 10 } });
+      await plain3();
+      for (const current of [0, 2, 10]) {
+        chi().current = current;
+        if (!sheet.archetype) await late();
+        for (let i = 0; i < 3; i += 1) {
+          await sameAgain(3, () => seal({ archetypeId: 'feral' }));
+          assert.equal(chi().current, current, `${current}, ${i}`);
+        }
+        // Back to a sheet that takes the archetype late.
+        await reopenLevel(PLAYER_ID, 3, 'teste', admin);
+        await seal({});
+      }
+    }));
+
+  await test('Chi: reseal without the late archetype returns what was held', () =>
+    withWisChi(async () => {
+      Object.assign(sheet.playerStats as Doc, { con: { base: 10, total: 10 } });
+      await plain3();
+      chi().current = 10;
+      await late();
+      await sameAgain(3, () => seal({}));
+      assert.equal(chi().current, 10);
+    }));
+
+  await test('Chi: a full pool survives a level that raised CON', () =>
+    withWisChi(async () => {
+      await seal({ techniques: [tech(2, 'geral-2')] });
+      await seal({});
+      const four = { attributes: { con: 2 }, talentKeys: ['alerta'] };
+      await seal(four);
+      for (const current of [chi().max, 3, 0]) {
+        chi().current = current;
+        await sameAgain(4, () => seal(four));
+        assert.equal(chi().current, current);
+      }
+    }));
+
+  // ── The narrator's invariant ─────────────────────────────
+
+  await test('12/30 reedited to a maximum of 34 is 12/34', async () => {
+    await seal({ techniques: [tech(2, 'geral-2')] });
+    Object.assign(chi(), { current: 12, max: 30 });
+    await edit(2, { ...fixed, techniques: [tech(2, 'geral-2')] });
+    assert.deepEqual(chi(), { max: 30, current: 12 });
+    await applyKitConPools(sheet, {});
+    const data: Doc = {
+      playerStats: {
+        ...(sheet.playerStats as Doc),
+        con: { base: 18, total: 18 },
+      },
+    };
+    await applyKitConPools(sheet, data);
+    Object.assign(sheet, structuredClone(data));
+    assert.deepEqual(chi(), { max: 34, current: 12 });
+    await reopenLevel(PLAYER_ID, 2, 'teste', admin);
+    await seal({ techniques: [tech(2, 'geral-2')] });
+    assert.deepEqual(chi(), { max: 34, current: 12 });
+    assert.equal(sheet.reserveHeld ?? null, null);
+  });
+
+  await test('many cycles, two open levels, spending while open', async () => {
+    await seal({ techniques: [tech(2, 'geral-2')] });
+    await seal({});
+    const max = chi().max;
+    for (const current of [max, max - 3, 2, 0]) {
+      chi().current = current;
+      for (let i = 0; i < 3; i += 1) {
+        await reopenLevel(PLAYER_ID, 3, 'teste', admin);
+        await reopenLevel(PLAYER_ID, 2, 'teste', admin);
+        await seal({ techniques: [tech(2, 'geral-2')] });
+        await seal({});
+        assert.deepEqual(chi(), { max, current }, `${current}, ${i}`);
+      }
+    }
+    chi().current = max;
+    await reopenLevel(PLAYER_ID, 3, 'teste', admin);
+    await reopenLevel(PLAYER_ID, 2, 'teste', admin);
+    chi().current -= 4;
+    await seal({ techniques: [tech(2, 'geral-2')] });
+    await seal({});
+    assert.deepEqual(chi(), { max, current: max - 4 });
+  });
+
+  await test('different choices: a lower maximum clamps at the end', async () => {
+    await seal({ techniques: [tech(2, 'geral-2')] });
+    await seal({});
+    await seal({ attributes: { con: 2 }, talentKeys: ['alerta'] });
+    const max = chi().max;
+    chi().current = max;
+    await reopenLevel(PLAYER_ID, 4, 'teste', admin);
+    await seal({ attributes: { str: 2 }, talentKeys: ['alerta'] });
+    assert.ok(chi().max < max);
+    assert.equal(chi().current, chi().max);
+    // What was cut for good does not come back with the old choice.
+    const low = chi().max;
+    await reopenLevel(PLAYER_ID, 4, 'teste', admin);
+    await seal({ attributes: { con: 2 }, talentKeys: ['alerta'] });
+    assert.deepEqual(chi(), { max, current: low });
+  });
+
+  await test('a value the staff typed while a level is open wins', async () => {
+    await seal({ techniques: [tech(2, 'geral-2')] });
+    await reopenLevel(PLAYER_ID, 2, 'teste', admin);
+    await seal({ techniques: [tech(2, 'geral-2')] });
+    await seal({});
+    chi().current = chi().max;
+    await reopenLevel(PLAYER_ID, 3, 'teste', admin);
+    assert.ok((sheet.reserveHeld as { chi: number }).chi > 0);
+    const data: Doc = { chi: { ...chi(), current: 3 } };
+    await applyKitConPools(sheet, data);
+    Object.assign(sheet, structuredClone(data));
+    await seal({});
+    assert.equal(chi().current, 3);
+  });
+
+  await test('a Chi the staff removed is not refilled', async () => {
+    await seal({ techniques: [tech(2, 'geral-2')] });
+    chi().current = 5;
+    const data: Doc = { chi: { current: 0, max: 0 } };
+    await applyKitConPools(sheet, data);
+    assert.deepEqual(data.reserveHeld, { chi: 5 });
+    Object.assign(sheet, structuredClone(data));
+    await seal({});
+    assert.equal(chi().current, 5);
+  });
+
+  const pools = () => ({
+    chi: sheet.chi,
+    held: sheet.reserveHeld ?? null,
+  });
+
+  await test('Chi removed and given back by the staff: same points', async () => {
+    await seal({ techniques: [tech(2, 'geral-2')] });
+    Object.assign(chi(), { current: 12, max: 30 });
+    await staffSave({ chi: { current: 12, max: 0 } });
+    // The points live in one place only.
+    assert.deepEqual(pools(), {
+      chi: { current: 0, max: 0 },
+      held: { chi: 12 },
+    });
+    await staffSave({ chi: { current: 0, max: 0 } });
+    await staffSave({ chi: { current: 0, max: 30 } });
+    assert.deepEqual(pools(), { chi: { current: 12, max: 30 }, held: null });
+    await reopenLevel(PLAYER_ID, 2, 'teste', admin);
+    await seal({ techniques: [tech(2, 'geral-2')] });
+    assert.equal(chi().current, 12);
+  });
+
+  await test('a Chi left on a zero pool and also held is not doubled', async () => {
+    await seal({ techniques: [tech(2, 'geral-2')] });
+    sheet.chi = { current: 12, max: 0 };
+    sheet.reserveHeld = { chi: 12 };
+    await staffSave({ chi: { current: 12, max: 30 } });
+    assert.deepEqual(pools(), { chi: { current: 12, max: 30 }, held: null });
+  });
+
+  await test('a smaller Chi given back clamps; a typed value wins', async () => {
+    await seal({ techniques: [tech(2, 'geral-2')] });
+    Object.assign(chi(), { current: 12, max: 30 });
+    await staffSave({ chi: { current: 12, max: 0 } });
+    await staffSave({ chi: { current: 0, max: 5 } });
+    assert.deepEqual(pools(), { chi: { current: 5, max: 5 }, held: null });
+    await staffSave({ chi: { current: 5, max: 0 } });
+    await staffSave({ chi: { current: 3, max: 30 } });
+    assert.deepEqual(pools(), { chi: { current: 3, max: 30 }, held: null });
+  });
+
+  await test('Chi given back while a level is open keeps the overflow', async () => {
+    await seal({ techniques: [tech(2, 'geral-2')] });
+    await seal({});
+    Object.assign(chi(), { current: 12, max: 30 });
+    await reopenLevel(PLAYER_ID, 3, 'teste', admin);
+    await staffSave({ chi: { ...chi(), max: 0 } });
+    await staffSave({ chi: { current: 0, max: 5 } });
+    assert.deepEqual(pools(), {
+      chi: { current: 5, max: 5 },
+      held: { chi: 7 },
+    });
+  });
+
+  await test('Mana removed and given back by hand: same points', () =>
+    withMana(async () => {
+      await to3();
+      // The form's button writes 0 / 0 before the maximum is typed.
+      for (const max of [20, 0]) {
+        mana().current = 4;
+        await staffSave({ mana: null });
+        assert.deepEqual(sheet.reserveHeld, { mana: 4 });
+        await staffSave({ mana: { current: 0, max } });
+        if (!max) await staffSave({ mana: { current: 0, max: 20 } });
+        assert.deepEqual(mana(), { current: 4, max: 20 });
+        assert.equal(sheet.reserveHeld, null);
+      }
+      await staffSave({ mana: { current: 4, max: 0 } });
+      assert.deepEqual(mana(), { current: 0, max: 0 });
+      assert.deepEqual(sheet.reserveHeld, { mana: 4 });
+      await staffSave({ mana: { current: 0, max: 20 } });
+      assert.deepEqual(mana(), { current: 4, max: 20 });
+      assert.equal(sheet.reserveHeld, null);
+    }));
+
+  await test('Mana kept by the staff while the archetype leaves is not held too', () =>
+    withMana(async () => {
+      await to3();
+      mana().current = 4;
+      await staffSave({ archetype: null, mana: { current: 4, max: 20 } });
+      assert.deepEqual(mana(), { current: 4, max: 20 });
+      assert.equal(sheet.reserveHeld ?? null, null);
+    }));
+
+  await test('what is held is never read out', () => {
+    const doc = { reserveHeld: { mana: 3 } };
+    for (const staff of [true, false]) {
+      assert.equal(
+        (redactPlayer(doc, staff) as Doc).reserveHeld,
+        undefined,
+        String(staff)
+      );
+    }
+  });
 
   console.log(`${passed} passed`);
 }

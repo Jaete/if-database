@@ -15,10 +15,14 @@ import { isPublicClass } from '../classView/visibility';
 import { ATTRIBUTE_LABELS } from '../levelUp';
 import type { AttributeKey } from '../stats';
 import { dueChoices } from './choices';
-import { raceWarnings } from './eligibility';
+import { awaitedAbilities, awaitedText, raceWarnings } from './eligibility';
 import { opensAt } from './casting';
 import { toClassSheet, type IPlayerClassSource } from './fromPlayer';
-import { optionSetOf } from './options';
+import { optionSetOf, replacementOf } from './options';
+import {
+  archetypeProficiencies,
+  type ISheetProficiency,
+} from './proficiencies';
 import { readerView } from './readerView';
 import { usesArchetypeDc } from './saveDc';
 import { grantedPowers, isTechnique, proficiencyAt, slotLevels } from './slots';
@@ -37,8 +41,10 @@ export interface IKitSheetEntry {
   description?: string;
   tables?: IClassViewTable[];
   dc?: string;
-  /** The current race lacks what the ability uses. */
+  /** Why the sheet cannot use it: race, or a replaced class choice. */
   unusable?: string;
+  /** A learned technique waiting for the ability it upgrades. */
+  waiting?: string;
 }
 
 export interface IKitSheetSlot {
@@ -94,6 +100,8 @@ export interface IKitSheetView {
   nextSlotLevel?: number;
   archetypeLevel?: number;
   archetype?: IKitSheetArchetype;
+  /** Given by the archetype; laid over the stored proficiencies on screen. */
+  proficiencies?: ISheetProficiency[];
   /** Level choices of the class itself (weapon family), made or due. */
   levelSets?: { id: string; name: string; values: string[] }[];
 }
@@ -178,8 +186,29 @@ export function assignSlots(
   });
 }
 
-/** Powers whose anatomy or race the sheet no longer has. */
-function unusableIds(kit: IClassKit, sheet: IClassSheet): Set<string> {
+/**
+ * Why a power cannot be used, by id: the sheet no longer has the anatomy or race
+ * it needs, or the archetype replaced the class choice it requires.
+ */
+function unusableReasons(
+  kit: IClassKit,
+  sheet: IClassSheet
+): Map<string, string> {
+  const replaced = kit.powers.flatMap((p): [string, string][] => {
+    for (const r of p.requires ?? []) {
+      if (r.kind !== 'choice') continue;
+      const own = replacementOf(kit, sheet, r.set);
+      if (!own) continue;
+      const set = kit.choiceSets.find((c) => c.id === r.set);
+      return [
+        [
+          p.id,
+          `Inutilizável: requer ${set?.name ?? r.set}, substituída por ${own.name}.`,
+        ],
+      ];
+    }
+    return [];
+  });
   const fails = (power: IKitPower) =>
     !!power.requires?.some((r) => r.kind === 'race') &&
     raceWarnings(kit, {
@@ -191,17 +220,16 @@ function unusableIds(kit: IClassKit, sheet: IClassSheet): Set<string> {
   const lostArchetype =
     !!archetype &&
     raceWarnings(kit, sheet).some((w) => w.startsWith(`${archetype.name}:`));
-  return new Set(
-    kit.powers
-      .filter(
-        (p) =>
-          fails(p) ||
-          (lostArchetype &&
-            p.archetypeId === archetype.id &&
-            p.tags.some((t) => ANATOMY_TAGS.includes(t.toLowerCase())))
-      )
-      .map((p) => p.id)
-  );
+  const broken = kit.powers
+    .filter(
+      (p) =>
+        fails(p) ||
+        (lostArchetype &&
+          p.archetypeId === archetype.id &&
+          p.tags.some((t) => ANATOMY_TAGS.includes(t.toLowerCase())))
+    )
+    .map((p): [string, string] => [p.id, BROKEN_TEXT]);
+  return new Map([...replaced, ...broken]);
 }
 
 // ── Build ────────────────────────────────────────────────
@@ -241,11 +269,11 @@ export function buildKitSheet(
       ? optionId.trim()
       : choiceViews.get(set.id)?.options.find((o) => o.id === optionId)?.name;
   const chosenIn = (set: IKitChoiceSet) =>
-    sheet.choices
+    (replacementOf(kit, sheet, set.id) ? [] : sheet.choices)
       .filter((c) => c.setId === set.id)
       .flatMap((c) => optionName(set, c.optionId) || []);
 
-  const unusable = unusableIds(kit, sheet);
+  const unusable = unusableReasons(kit, sheet);
   const pb = proficiencyAt(kit, sheet.level);
   const archetypeSets = chosen
     ? kit.choiceSets.filter((s) => s.archetypeId === chosen.id)
@@ -316,7 +344,12 @@ export function buildKitSheet(
         ? { requirements: power.requirements.join('; ') }
         : {}),
       ...(showsDc ? { dc } : {}),
-      ...(unusable.has(power.id) ? { unusable: BROKEN_TEXT } : {}),
+      ...(unusable.has(power.id) ? { unusable: unusable.get(power.id) } : {}),
+      ...(raw && awaitedAbilities(kit, sheet, raw).length
+        ? {
+            waiting: `Aguardando ${awaitedText(awaitedAbilities(kit, sheet, raw))} para ser usada.`,
+          }
+        : {}),
     };
   };
 
@@ -330,11 +363,20 @@ export function buildKitSheet(
             .flatMap(chosenIn)
         : [];
       const { name } = shown.get(p.id)!;
+      const replaced = published
+        ? kit.choiceSets
+            .filter((s) => s.powerId === p.id)
+            .flatMap((s) => replacementOf(kit, sheet, s.id) ?? [])
+        : [];
       return entry(
         shown.get(p.id)!,
         p.id,
         p.level ?? 1,
-        values.length ? `${name}: ${values.join(', ')}` : name
+        replaced.length
+          ? `${name}: substituída por ${replaced[0].name}`
+          : values.length
+            ? `${name}: ${values.join(', ')}`
+            : name
       );
     });
 
@@ -414,11 +456,15 @@ export function buildKitSheet(
     // A technique asks for its own; reserved sets are not in the reader view.
     if (set.archetypeId || (power && isTechnique(power))) return [];
     if (!choiceViews.has(set.id)) return [];
+    if (replacementOf(kit, sheet, set.id)) return [];
     const values = chosenIn(set);
     return values.length || dueSets.has(set.id)
       ? [{ id: set.id, name: set.name, values: published ? values : [] }]
       : [];
   });
+
+  const proficiencies =
+    published && chosen ? archetypeProficiencies(kit, sheet) : [];
 
   const nextSlot = kit.progression.find(
     (r) => r.level > sheet.level && r.techniquePicks > 0
@@ -450,6 +496,7 @@ export function buildKitSheet(
       ? { archetypeLevel: kit.archetypeLevel }
       : {}),
     ...(archetype ? { archetype } : {}),
+    ...(proficiencies.length ? { proficiencies } : {}),
     ...(levelSets.length ? { levelSets } : {}),
   };
 }

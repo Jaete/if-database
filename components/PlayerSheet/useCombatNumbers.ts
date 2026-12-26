@@ -169,6 +169,9 @@ export const useCombatNumbers = (player: IPublicPlayer) => {
       proficiencyBonus,
       weaponProficiencies: weaponText,
       weaponOverrides,
+      weaponGrants: player.classSheet?.proficiencies?.flatMap(
+        (g) => g.weapons ?? []
+      ),
       mode,
       ...options,
     });

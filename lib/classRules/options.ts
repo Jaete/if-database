@@ -47,6 +47,19 @@ function knownBeginnerSet(
   };
 }
 
+/**
+ * The set of the sheet's archetype that stands in for the class set `setId`,
+ * if there is one.
+ */
+export const replacementOf = (
+  kit: IClassKit,
+  sheet: IClassSheet,
+  setId: string
+): IKitChoiceSet | undefined =>
+  kit.choiceSets.find(
+    (c) => c.replaces === setId && c.archetypeId === sheet.archetype?.id
+  );
+
 export const isKnownTechniqueSet = (set: IKitChoiceSet) =>
   !!(set as IRulesChoiceSet).fromKnownTechniques;
 

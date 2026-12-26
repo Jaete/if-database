@@ -488,9 +488,18 @@ export const buildMenu = (
   editable = false
 ): IMenuItem[] => {
   const caster = hasSpellcasting(player);
-  const proficient = (player.proficiencies?.skills ?? []).filter(
-    (s) => s.proficient
-  ).length;
+  // Skills the archetype grants count too, stored as proficient or not.
+  const proficient = new Set([
+    ...(player.proficiencies?.skills ?? [])
+      .filter((s) => s.proficient)
+      .map((s) => s.name),
+    ...(player.classSheet?.proficiencies ?? []).flatMap((g) => {
+      const entry = player.proficiencies?.skills?.find(
+        (s) => s.name === g.skill
+      );
+      return g.skill && !entry?.staffOverride ? [g.skill] : [];
+    }),
+  ]).size;
   // Class 2.0: its abilities come from `classSheet`; the lists keep the rest.
   const kit = player.classSheet;
   const casting = kit?.archetype?.casting;

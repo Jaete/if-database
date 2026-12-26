@@ -213,9 +213,21 @@ const Inner = ({ plan }: { plan: IKitLevelPlan }) => {
               plan.energy.label,
               'PC',
               plan.energy,
-              'con',
-              1
+              plan.energy.swap?.attribute ?? 'con',
+              plan.energy.swap?.fromLevel ?? 1
             ),
+            ...(plan.energy.swap
+              ? {
+                  earlier: {
+                    mod: modifierOf(attributeAfter('con')),
+                    retro:
+                      (modifierOf(attributeAfter('con')) -
+                        plan.energy.swap.earlierMod) *
+                      (Math.min(plan.level, plan.energy.swap.fromLevel) - 1),
+                    until: plan.energy.swap.fromLevel - 1,
+                  },
+                }
+              : {}),
             source: chosen?.name,
           },
         ]

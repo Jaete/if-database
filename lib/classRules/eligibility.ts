@@ -8,7 +8,12 @@ import type {
   IKitRequirement,
 } from '../../db/classDrafts/classKit.d';
 import { originEntries } from '../hybrid/origins';
-import { isKnownTechniqueSet, optionStates, optionSetOf } from './options';
+import {
+  isKnownTechniqueSet,
+  optionStates,
+  optionSetOf,
+  replacementOf,
+} from './options';
 import { clampLevel, grantedPowers, isTechnique } from './slots';
 import type { IClassSheet, IEligibility, ISheetRace } from './types';
 
@@ -86,6 +91,10 @@ function unmet(requirement: IKitRequirement, ctx: IContext): string | null {
     }
     case 'choice': {
       const set = kit.choiceSets.find((c) => c.id === requirement.set);
+      const replacement = replacementOf(kit, sheet, requirement.set);
+      if (replacement) {
+        return `Requer ${set?.name ?? requirement.set}, substituída por ${replacement.name}.`;
+      }
       const picked = [
         ...sheet.choices
           .filter((c) => c.setId === requirement.set)
@@ -315,8 +324,43 @@ export function techniqueEligibility(
           : `Ainda sem conteúdo cadastrado: ${set.name}.`
     );
   }
-  return judge(requires, { kit, sheet, level, ignore, keepRace }, reasons);
+  const result = judge(
+    requires,
+    { kit, sheet, level, ignore, keepRace },
+    reasons
+  );
+  const awaited = awaitedAbilities(kit, sheet, power);
+  if (awaited.length) {
+    result.notes.push(
+      `Pode ser aprendida, mas só é usada com ${awaitedText(awaited)}.`
+    );
+  }
+  return result;
 }
+
+/**
+ * The abilities a technique waits for: it may be learned, but does nothing until
+ * the sheet has one. A technique that upgrades several (`improves`) is usable as
+ * soon as any of them is there, so it waits only while all are ahead.
+ */
+export function awaitedAbilities(
+  kit: IClassKit,
+  sheet: IClassSheet,
+  power: IKitPower
+): IKitPower[] {
+  if (!isTechnique(power)) return [];
+  const level = clampLevel(sheet.level);
+  const abilities = (power.improves ?? []).flatMap((id) => {
+    const ability = kit.powers.find((p) => p.id === id);
+    return ability && !isTechnique(ability) ? [ability] : [];
+  });
+  const ahead = abilities.filter((p) => (p.level ?? 1) > level);
+  return ahead.length === abilities.length ? ahead : [];
+}
+
+/** "Dança entre Lâminas (nível 9)". */
+export const awaitedText = (abilities: IKitPower[]) =>
+  abilities.map((p) => `${p.name} (nível ${p.level})`).join(' e ');
 
 /** The whole repertoire as seen from one slot, locked entries included. */
 export const techniqueCatalog = (

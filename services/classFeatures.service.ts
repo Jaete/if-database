@@ -8,7 +8,7 @@ import {
   toClassSheet,
   type IPlayerClassSource,
 } from '../lib/classRules/fromPlayer';
-import { optionSetOf } from '../lib/classRules/options';
+import { optionSetOf, replacementOf } from '../lib/classRules/options';
 import { readerView } from '../lib/classRules/readerView';
 import {
   grantedPowers,
@@ -323,7 +323,7 @@ export function getKitClassAbilities(
     const option = set?.freeText
       ? optionId.trim()
       : set?.options.find((o) => o.id === optionId)?.name;
-    if (!set || !option) continue;
+    if (!set || !option || replacementOf(kit, sheet, setId)) continue;
     if (ofOther(kit.choiceSets.find((c) => c.id === setId)?.archetypeId)) {
       continue;
     }

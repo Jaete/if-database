@@ -142,11 +142,8 @@ export interface ILevelLock {
      * the die of the current archetype is derived, not stored.
      */
     levelGain: number;
-    /**
-     * What this level actually put in the current points; absent = `levelGain`.
-     * A later change of die moves only the maximum, so it stays.
-     */
-    added?: number;
+    /** The attribute in `levelGain`, when the archetype replaced CON. */
+    attribute?: AttributeKey;
     rollId?: string;
     rolledAt?: string;
   };
@@ -155,11 +152,6 @@ export interface ILevelLock {
    * written for a level that had a stored roll but no Mana archetype.
    */
   mana?: ILevelLock['energy'];
-  /**
-   * Class 2.0: Mana already spent from a reserve that no longer exists. It
-   * comes off the next reserve, so it outlives the lock that recorded it.
-   */
-  manaOwed?: number;
   /** O que o selo mudou, para a reabertura poder desfazer exatamente isso. */
   undo: {
     proficiencyBefore?: number;
@@ -174,10 +166,6 @@ export interface ILevelLock {
     byUsername: string;
     at: string;
     reason: string;
-    /** Class 2.0: spent Chi the reopening could not take back. */
-    chiDebt?: number;
-    /** The same for Mana. */
-    manaDebt?: number;
   };
   editedBy?: { byUsername: string; at: string };
 }
@@ -450,7 +438,13 @@ export interface IKitArchetypeOption {
   /** Maximum Chi before and after taking it, when it moves. */
   chiMax?: { from: number; to: number };
   /** The Chi die it changes, from `fromLevel` on. */
-  chiDie?: { from: number; to: number; fromLevel: number };
+  chiDie?: {
+    from: number;
+    to: number;
+    fromLevel: number;
+    /** Set when it also swaps CON for another attribute. */
+    swap?: { attribute: AttributeKey; mod: number };
+  };
   /** It casts: by circle (index 0 = cantrips), the level each one opens at. */
   casting?: { opensAt: number[] };
   /** The Mana reserve it gives; `from` 0 = the sheet has none today. */
@@ -496,6 +490,11 @@ export interface IKitPlanPool {
   roll: ILevelPlan['hp']['roll'];
   /** A roll on another die is converted to this one (Chi). */
   converts?: boolean;
+  /**
+   * The attribute an archetype uses instead of CON from `fromLevel` on; `conMod`
+   * is then its modifier, and `earlierMod` CON's, for the levels before.
+   */
+  swap?: { attribute: AttributeKey; fromLevel: number; earlierMod: number };
   /** What the previewed archetype adds to the levels already concluded. */
   retro?: number;
 }

@@ -444,6 +444,7 @@ async function resolveLinks<T extends IPublicPlayer | null>(
   // The raw 2.0 picks only feed the abilities above: they hold ids and free
   // text of pieces that may be unpublished or reserved.
   delete resolved.classPicks;
+  delete (resolved as { reserveHeld?: unknown }).reserveHeld;
   if (resolved.levelLocks) {
     resolved.levelLocks = stripKitLocks(resolved.levelLocks);
   }
@@ -531,6 +532,8 @@ async function updatePlayerWrite(
   stored: Record<string, unknown> | null = null
 ) {
   const updateData = stripProgression(incoming);
+  // Only `applyKitConPools` writes it, never the form.
+  delete updateData.reserveHeld;
   // `updatedAt` is the version the form loaded: a condition, never a value.
   const sent = (updateData as { updatedAt?: unknown }).updatedAt;
   delete (updateData as { updatedAt?: unknown }).updatedAt;

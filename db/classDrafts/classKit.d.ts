@@ -138,6 +138,28 @@ export interface IKitCastingRule {
   referenceCosts?: number[];
 }
 
+/** Which catalog weapons a grant covers. */
+export interface IKitWeaponMatch {
+  /** Category slugs covered whole. */
+  categories: string[];
+  /** Broader categories where only items with `word` in the name count. */
+  named?: { categories: string[]; word: string };
+}
+
+/**
+ * A proficiency an archetype ability gives. It is never stored on the sheet:
+ * it is derived from the archetype and level the sheet has now.
+ */
+export interface IKitProficiencyGrant {
+  /** Ability that states it; its level is when the grant starts. */
+  powerId: string;
+  /** A skill: proficiency, or specialization when already proficient. */
+  skill?: string;
+  /** Otherwise a line of the sheet's proficiency lists. */
+  list?: { field: 'weapons' | 'tools'; label: string };
+  weapons?: IKitWeaponMatch;
+}
+
 export interface IKitArchetype extends IKitPiece {
   id: string;
   /** Editorial number, kept even around reserved slots. */
@@ -157,6 +179,7 @@ export interface IKitArchetype extends IKitPiece {
   notes: string[];
   energy?: IKitEnergyRule[];
   casting?: IKitCastingRule;
+  proficiencies?: IKitProficiencyGrant[];
 }
 
 export interface IKitLevel extends IKitPiece {
@@ -188,6 +211,11 @@ export interface IKitChoiceSet extends IKitPiece {
   picksFormula?: string;
   options: { id: string; name: string }[];
   freeText?: boolean;
+  /**
+   * Class set this archetype set stands in for: with the archetype, the choice
+   * made there gives nothing and meets no requirement.
+   */
+  replaces?: string;
 }
 
 export interface IKitResource extends IKitPiece {

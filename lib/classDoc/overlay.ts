@@ -3,6 +3,7 @@ import type {
   IKitPower,
   IKitRequirement,
 } from '../../db/classDrafts/classKit.d';
+import { SKILL_ATTR } from '../creation';
 import { fold, slugify } from '../raceDoc/text';
 import type { AttributeKey } from '../stats';
 import type { IClassDocIssue, IClassOverlay } from './types';
@@ -175,6 +176,31 @@ export function applyOverlay(
     } else archetype.energy = [...(archetype.energy ?? []), rule];
   }
 
+  for (const { id, ref, quote, ...grant } of overlay.archetypeProficiencies ??
+    []) {
+    const where = `archetype:${id}`;
+    const power = byRef(ref);
+    if (!quoted(where, quote, power)) continue;
+    const archetype = archetypeOf(id);
+    if (!archetype || power?.archetypeId !== id) {
+      fail(where, 'Alvo da proficiência não existe.');
+    } else if (!!grant.skill === !!grant.list) {
+      fail(where, `${ref}: informe a perícia OU a linha da lista.`);
+    } else if (grant.skill && !SKILL_ATTR[grant.skill]) {
+      fail(where, `"${grant.skill}" não é uma das perícias.`);
+    } else if (
+      !/proficiência/i.test(quote) ||
+      (grant.skill && !quote.includes(grant.skill))
+    ) {
+      fail(where, `Proficiência fora do trecho citado: "${quote}"`);
+    } else {
+      archetype.proficiencies = [
+        ...(archetype.proficiencies ?? []),
+        { powerId: power.id, ...grant },
+      ];
+    }
+  }
+
   for (const entry of overlay.archetypeCasting ?? []) {
     const where = `archetype:${entry.id}`;
     const power = byRef(entry.ref);
@@ -288,6 +314,16 @@ export function applyOverlay(
     if (entry.archetypeId && !archetypeOf(entry.archetypeId)) {
       fail(entry.id, `Arquétipo "${entry.archetypeId}" não existe.`);
     }
+    if (
+      entry.replaces &&
+      (!entry.archetypeId ||
+        !kit.choiceSets.some((c) => c.id === entry.replaces && !c.archetypeId))
+    ) {
+      fail(
+        entry.id,
+        `Só um conjunto de arquétipo substitui um da classe declarado antes: "${entry.replaces}".`
+      );
+    }
     const pending = entry.pending ?? [];
     kit.choiceSets.push({
       id: entry.id,
@@ -297,6 +333,7 @@ export function applyOverlay(
       ...(entry.picks ? { picks: entry.picks } : {}),
       ...(entry.picksFormula ? { picksFormula: entry.picksFormula } : {}),
       ...(entry.freeText ? { freeText: true } : {}),
+      ...(entry.replaces ? { replaces: entry.replaces } : {}),
       options: names.map((name) => ({ id: slugify(name), name })),
       status: pending.length ? 'pending' : 'draft',
       pending,

@@ -1149,8 +1149,10 @@ async function recomputeKit(
   const picks = sheet.creation?.kit;
   const loaded = ctx.kit;
   if (!loaded && !picks) return;
-  // Mana starts at level 3; a sheet still in creation is level 1.
+  // Mana starts at level 3; a sheet still in creation is level 1, and nothing
+  // it had there was acquired yet.
   unset.mana = '';
+  unset.reserveHeld = '';
 
   if (loaded) {
     if (picks?.techniques || picks?.choices) {
