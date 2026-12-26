@@ -141,6 +141,7 @@ export interface IClassFormSource {
   shortDescription?: string;
   roles?: ClassRole[];
   image?: string;
+  cardImage?: string;
   aliases?: string[];
   hitDie?: string;
   hpAtFirstLevel?: string;
@@ -163,9 +164,16 @@ export const classPromptFields = (klass?: IClassFormSource) => [
   // sendo o mesmo texto.
   {
     name: 'image',
-    label: 'Imagem (URL)',
+    label: 'Capa (tela da classe)',
     required: false,
     initialValue: klass?.image ?? '',
+    placeholder: 'https://…',
+  },
+  {
+    name: 'cardImage',
+    label: 'Arte do card (carrossel) — vazia usa a capa',
+    required: false,
+    initialValue: klass?.cardImage ?? '',
     placeholder: 'https://… (retrato vertical, ~3:4)',
   },
   {
@@ -240,6 +248,7 @@ export const classFromPrompt = (
   next.description = values.description ?? '';
   next.shortDescription = values.shortDescription ?? '';
   next.image = values.image ?? '';
+  next.cardImage = values.cardImage ?? '';
   next.roles = parseClassRoles(values.roles);
   // Sempre escrito, inclusive como `false`: é um interruptor, e omitir o
   // "não" deixaria a classe única para sempre depois do primeiro "sim".

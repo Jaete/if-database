@@ -4,7 +4,7 @@ import RolesField from './RolesField';
 import '@/styles/components/classFieldEditors.scss';
 
 /**
- * Troca os campos `image` e `roles` do formulário da classe pelos editores
+ * Troca os campos `image`, `cardImage` e `roles` do formulário da classe pelos editores
  * próprios deles, mantendo o valor como texto.
  *
  * `db/l10n/classes.ts` não conhece React, então declara os dois como texto
@@ -13,7 +13,7 @@ import '@/styles/components/classFieldEditors.scss';
  */
 const withClassEditors = (fields: IPromptField[]): IPromptField[] =>
   fields.map((field) => {
-    if (field.name === 'image') {
+    if (field.name === 'image' || field.name === 'cardImage') {
       return {
         ...field,
         render: (value, onChange) => (

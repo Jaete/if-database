@@ -198,6 +198,8 @@ async function replaceLegacy(existing: Doc, slug: string, fields: Doc) {
     slug,
     aliases: [],
     playerCount: 0,
+    // Uploaded in the app, never part of the draft.
+    cardImage: existing.cardImage,
   });
   await next.validate();
   const sheets = await linkedSheets(existing);

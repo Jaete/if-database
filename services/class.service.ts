@@ -120,7 +120,7 @@ export async function getClassOptions(holderId?: string) {
   const [classes, holders] = await Promise.all([
     CharacterClassModel.find(staff ? {} : PUBLIC_CLASS_FILTER)
       .select(
-        '_id edition selectable unavailableReason name slug hitDie isSpellcaster isUnique talentLevels playerCount shortDescription roles image hpAtFirstLevel hpPerLevel proficiencies.armor proficiencies.weapons proficiencies.tools proficiencies.savingThrows proficiencies.skills'
+        '_id edition selectable unavailableReason name slug hitDie isSpellcaster isUnique talentLevels playerCount shortDescription roles image cardImage hpAtFirstLevel hpPerLevel proficiencies.armor proficiencies.weapons proficiencies.tools proficiencies.savingThrows proficiencies.skills'
       )
       .sort({ name: 1 })
       .lean<Record<string, unknown>[]>(),

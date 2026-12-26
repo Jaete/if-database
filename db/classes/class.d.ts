@@ -257,7 +257,12 @@ export interface ITalent {
 
 /** Ids estáveis dos papéis; os rótulos em pt-BR vivem em `CLASS_ROLES`. */
 export type ClassRole =
-  'dps' | 'tank' | 'suporte' | 'curandeiro' | 'controle' | 'utilidade';
+  | 'dps'
+  | 'tank'
+  | 'suporte'
+  | 'curandeiro'
+  | 'controle'
+  | 'utilidade';
 
 export interface IClassProficiencies {
   armor?: string;
@@ -312,7 +317,11 @@ export interface IClassCandidate {
  * - `nestedProgression`→ tabela de progressão de um companheiro/avatar.
  */
 export type ContentBlockKind =
-  'unknown' | 'obs' | 'spellList' | 'domainFeature' | 'nestedProgression';
+  | 'unknown'
+  | 'obs'
+  | 'spellList'
+  | 'domainFeature'
+  | 'nestedProgression';
 
 /**
  * Bloco de conteúdo que o parser não soube encaixar nas coleções semânticas
@@ -395,8 +404,10 @@ export interface ICharacterClass extends Document {
   shortDescription?: string;
   /** Papéis em ordem de prioridade: o primeiro é o destaque do card. */
   roles?: ClassRole[];
-  /** URL da arte do card. Sem upload: o arquivo mora fora do app. */
+  /** URL da capa, na tela da classe. Também é o card quando não há `cardImage`. */
   image?: string;
+  /** URL da arte exclusiva do card no carrossel. */
+  cardImage?: string;
 
   hitDie?: string;
   hpAtFirstLevel?: string;

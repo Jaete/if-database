@@ -27,9 +27,16 @@ export function overviewFields(k: ICharacterClass) {
     },
     {
       name: 'image',
-      label: 'Imagem (URL)',
+      label: 'Capa (tela da classe)',
       required: false,
       initialValue: text(k.image),
+      placeholder: 'https://…',
+    },
+    {
+      name: 'cardImage',
+      label: 'Arte do card (carrossel) — vazia usa a capa',
+      required: false,
+      initialValue: text(k.cardImage),
       placeholder: 'https://… (retrato vertical, ~3:4)',
     },
     {

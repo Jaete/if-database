@@ -294,6 +294,7 @@ const CharacterClassSchema = new Schema<ICharacterClass>(
     shortDescription: String,
     roles: [{ type: String, enum: CLASS_ROLE_IDS }],
     image: String,
+    cardImage: String,
 
     hitDie: String,
     hpAtFirstLevel: String,

@@ -22,6 +22,7 @@ export interface IClassOption {
   shortDescription?: string;
   roles?: ClassRole[];
   image?: string;
+  cardImage?: string;
   hpAtFirstLevel?: string;
   hpPerLevel?: string;
   proficiencies?: IClassProficiencies;

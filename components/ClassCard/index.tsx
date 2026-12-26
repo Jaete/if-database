@@ -73,6 +73,7 @@ const ClassCard = ({
   const { bodyRef, open, overflowing, toggle } = useClassCard(focused);
 
   const [primary] = klass.roles ?? [];
+  const art = klass.cardImage || klass.image;
   const kind = klass.isSpellcaster ? 'Classe mágica' : 'Classe marcial';
   const KindIcon = klass.isSpellcaster ? SpellbookIcon : SwordIcon;
   const proficiencies = klass.proficiencies;
@@ -169,13 +170,13 @@ const ClassCard = ({
     >
       <div
         className={`${handles.pickArt}${
-          klass.image ? '' : ` ${applyModifiers(handles.pickArt, 'empty')}`
+          art ? '' : ` ${applyModifiers(handles.pickArt, 'empty')}`
         }`}
       >
-        {klass.image ? (
+        {art ? (
           <Image
             className={handles.pickArtImage}
-            src={klass.image}
+            src={art}
             alt=""
             fill
             sizes="21rem"
