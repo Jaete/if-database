@@ -74,11 +74,11 @@ async function download(url: string) {
 async function uploadImages(kit: IClassKit, created: string[]) {
   for (const image of imagesOf(kit).filter((i) => !i.imageId)) {
     try {
-      // The art carries its own titles: big side, high quality, never cropped.
+      // Shown at about 715px wide: twice that for dense screens, never cropped.
       const { id } = await createImage(
         await download(image.sourceUrl),
         'jaete',
-        { maxSide: 2000, quality: 90 }
+        { maxSide: 1440, quality: 80 }
       );
       created.push(id);
       image.imageId = id;
