@@ -25,7 +25,15 @@ export function openProvenSession(
   forumUserId: number,
   path: string
 ) {
-  const response = redirectTo(path);
+  return setProvenSession(redirectTo(path), user, forumUserId);
+}
+
+/** Same rule as `openProvenSession`, on a response the caller built. */
+export function setProvenSession(
+  response: NextResponse,
+  user: { username: string; role: string },
+  forumUserId: number
+) {
   response.cookies.set(
     COOKIE_NAME,
     signToken({

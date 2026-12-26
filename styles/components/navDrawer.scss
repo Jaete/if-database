@@ -193,6 +193,32 @@ $nav-inset: $spacing-6;
   padding: $spacing-4 $nav-inset;
 }
 
+// Only forum accounts can switch: the block then opens the saved accounts.
+.navAccountToggle {
+  border: none;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+  @include focus-ring();
+
+  &:hover {
+    background-color: $surface-raised;
+  }
+}
+
+.navAccountChevron {
+  width: $spacing-5;
+  height: $spacing-5;
+  margin-left: auto;
+  flex-shrink: 0;
+  color: $color-text-muted;
+  transition: transform 0.2s ease;
+
+  .navAccountToggle[aria-expanded='true'] & {
+    transform: rotate(180deg);
+  }
+}
+
 .navAccountIcon {
   width: $spacing-5;
   height: $spacing-5;

@@ -1,0 +1,82 @@
+@use '../globals' as *;
+
+.navAccounts {
+  @include flex-col-start();
+  width: 100%;
+  max-height: 40vh;
+  overflow-y: auto;
+  border-top: 1px solid $color-border;
+}
+
+.navAccountsRow,
+.navAccountsManage {
+  @include flex-row-start();
+  @include main-md($color-text, $font-weight-medium);
+  @include focus-ring();
+  align-items: center;
+  flex-shrink: 0;
+  gap: $spacing-3;
+  width: 100%;
+  box-sizing: border-box;
+  padding: $spacing-3 $spacing-6;
+  border: none;
+  background: none;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background-color: $surface-raised;
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+.navAccountsManage {
+  color: $color-text-muted;
+
+  svg {
+    width: $spacing-5;
+    height: $spacing-5;
+  }
+}
+
+.navAccountsAvatar {
+  @include flex-center();
+  width: $spacing-8;
+  height: $spacing-8;
+  flex-shrink: 0;
+  object-fit: cover;
+  border-radius: $radius-full;
+  background-color: $surface-raised;
+}
+
+.navAccountsName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.navAccountsHint {
+  @include caption($color-text-subtle, $font-weight-regular);
+
+  svg {
+    width: $spacing-5;
+    height: $spacing-5;
+  }
+}
+
+.navAccountsNote,
+.navAccountsError {
+  @include caption($color-text-muted, $font-weight-regular);
+  margin: 0;
+  padding: $spacing-3 $spacing-6;
+}
+
+.navAccountsError {
+  color: $color-error;
+}

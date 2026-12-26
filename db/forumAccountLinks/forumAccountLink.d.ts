@@ -6,6 +6,11 @@ export interface IForumAccountLink {
   /** Real forum name (what the forum login form accepts). */
   forumUsername: string;
   secret: ISealedSecret;
+  /**
+   * The saved password was last replaced from another account of the group, so
+   * it proves nothing: the app must not open a session on it by itself.
+   */
+  unverified?: boolean;
   lastUsedAt?: Date;
   createdAt: Date;
   updatedAt: Date;

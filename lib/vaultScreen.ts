@@ -25,6 +25,11 @@ const MESSAGES: Record<string, string> = {
   nome_diferente: 'A conta confirmada não é a que você digitou.',
   em_outro_grupo: 'Esta conta está em outro grupo.',
   conta_nao_encontrada: 'Essa conta não está mais na lista.',
+  conta_bloqueada: 'Desbloqueie esta conta em Gerenciar contas.',
+  conta_sem_acesso:
+    'Esta conta ainda não entrou no app. Entre uma vez pelo fórum.',
+  conta_nao_confirmada:
+    'A senha desta conta foi trocada por outra conta. Entre nela pelo fórum e atualize a senha.',
   dados_invalidos: 'Confira o que foi digitado.',
   forum_indisponivel: 'O fórum não respondeu. Tente de novo.',
   chave_indisponivel:

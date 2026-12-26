@@ -51,6 +51,8 @@ export interface IVaultAccount {
   avatarUrl: string | null;
   /** Its password was never typed on the asking browser. */
   locked: boolean;
+  /** See `IForumAccountLink.unverified`. */
+  unverified: boolean;
 }
 
 // The unique indexes are what enforce "one group per account": wait for them.
@@ -261,6 +263,7 @@ export async function listGroup(
     username: l.forumUsername,
     avatarUrl: avatars.get(l.forumUserId) ?? null,
     locked: !unlocked.includes(l.forumUserId),
+    unverified: !!l.unverified,
   }));
 }
 
@@ -327,17 +330,26 @@ export async function removeAccount(
   return { groupDeleted: !left };
 }
 
-/** The new password was typed on `device`, which is the only one kept. */
+/**
+ * The new password was typed on `device`, which is the only one kept. `provenId`
+ * is the account proven on it: only its own password stays trusted.
+ */
 export async function updatePassword(
   device: Pick<IVaultDeviceRef, 'groupId' | 'tokenHash'>,
   forumUserId: number,
-  password: string
+  password: string,
+  provenId: number
 ) {
   const { groupId, tokenHash } = device;
   await requireEmail(groupId);
   const res = await ForumAccountLink.updateOne(
     { groupId, forumUserId },
-    { $set: { secret: sealSecret(password, vaultAad(groupId, forumUserId)) } }
+    {
+      $set: {
+        secret: sealSecret(password, vaultAad(groupId, forumUserId)),
+        unverified: forumUserId !== provenId,
+      },
+    }
   );
   if (!res.matchedCount) throw new VaultError('conta_nao_encontrada', 404);
   await revokeOtherAccess(groupId, tokenHash);
@@ -526,6 +538,31 @@ export async function redeemSwitch(
   return credentials;
 }
 
+/**
+ * Target of a switch inside the app, which never asks the forum: the account
+ * must be in the group, unlocked on this browser and not `unverified`.
+ */
+export async function appSwitchTarget(
+  device: IVaultDeviceRef,
+  forumUserId: number
+) {
+  await requireEmail(device.groupId);
+  const link = await ForumAccountLink.findOne({
+    groupId: device.groupId,
+    forumUserId,
+  }).lean();
+  if (!link) throw new VaultError('conta_nao_encontrada', 404);
+  if (!device.unlocked.includes(forumUserId)) {
+    throw new VaultError('conta_bloqueada', 403);
+  }
+  if (link.unverified) throw new VaultError('conta_nao_confirmada', 403);
+  await ForumAccountLink.updateOne(
+    { forumUserId },
+    { $set: { lastUsedAt: new Date() } }
+  );
+  return forumUserId;
+}
+
 // ===== PENDING LINK =====
 
 async function findPending(device: IVaultDeviceRef) {
@@ -620,7 +657,7 @@ export async function confirmPending(
   const current = await groupOf(provenId);
 
   if (current === groupId) {
-    await updatePassword(device, provenId, password);
+    await updatePassword(device, provenId, password, provenId);
   } else {
     if ((await listGroup(groupId)).length >= MAX_ACCOUNTS) {
       throw new VaultError('limite_de_contas', 409);

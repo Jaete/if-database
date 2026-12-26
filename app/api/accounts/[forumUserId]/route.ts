@@ -17,12 +17,12 @@ interface IContext {
 
 export async function PATCH(request: NextRequest, { params }: IContext) {
   return vaultRoute(request, async () => {
-    const { device } = await requireMember(request);
+    const { device, forumUserId } = await requireMember(request);
     const target = required(parseForumUserId((await params).forumUserId));
     const password = required(
       parsePassword((await readFields(request)).password)
     );
-    await updatePassword(device, target, password);
+    await updatePassword(device, target, password, forumUserId);
     await sendNotice(device.groupId, 'passwordChanged', request);
     return vaultJson({ ok: true });
   });

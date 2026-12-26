@@ -10,6 +10,7 @@ import { roleLabel } from '@/lib/roles';
 import { useNavDrawer } from './useNavDrawer';
 import Drawer from '../Drawer';
 import ThemeSwitch from '../ThemeSwitch';
+import Accounts from './Accounts';
 import { ChevronRightIcon, CloseIcon, LogOutIcon, UserIcon } from '../Icons';
 import NavDrawerHandles from './handles';
 import '@/styles/components/navDrawer.scss';
@@ -109,7 +110,7 @@ const NavDrawer = () => {
       <div className={handles.navDrawerFooter}>
         <ThemeSwitch />
 
-        <div className={handles.navAccount}>
+        <Accounts currentId={user?.forumUserId}>
           {user?.avatarUrl ? (
             // Hospedado no CDN do fórum, fora do next/image por ser um host
             // externo que não vale configurar em remotePatterns para um ícone.
@@ -133,7 +134,7 @@ const NavDrawer = () => {
                 .join(' · ')}
             </span>
           </span>
-        </div>
+        </Accounts>
 
         <button
           type="button"

@@ -16,6 +16,8 @@ const NavDrawerHandles = [
   'navAccountText',
   'navAccountName',
   'navAccountMeta',
+  'navAccountToggle',
+  'navAccountChevron',
   'navLogout',
   'navLogoutIcon',
 ] as const;

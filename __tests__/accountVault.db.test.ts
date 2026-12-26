@@ -166,6 +166,7 @@ async function main() {
   const unlockRoute =
     await import('../app/api/accounts/[forumUserId]/unlock/route');
   const deviceRoute = await import('../app/api/accounts/device/route');
+  const appSwitch = await import('../app/api/accounts/switch/route');
 
   const prove = (id: number) => {
     jar.session = signToken({
@@ -711,6 +712,57 @@ async function main() {
       // Removed here: no longer unlocked, should it come back.
       assert.deepEqual((await findDevice(deviceA))?.unlocked, [901]);
       await links.create(linked!);
+      jar = keep;
+    });
+
+    await test('troca no app: sem fórum, só conta desbloqueada e confirmada', async () => {
+      const { getProvenForumUser } = await import('../services/auth.service');
+      const keep = jar;
+      jar = { vault_device: deviceA };
+      prove(901);
+      const to = (id: number) =>
+        call(
+          appSwitch.POST(
+            request('/api/accounts/switch', 'POST', { target: String(id) })
+          )
+        );
+      const replace = (password: string) =>
+        call(
+          account.PATCH(
+            request('/api/accounts/902', 'PATCH', { password }),
+            params(902)
+          )
+        );
+      const secret = (await links
+        .findOne({ forumUserId: 902 })
+        .select('+secret')
+        .lean<Doc>())!.secret;
+
+      assert.equal((await to(902)).body.error, 'conta_bloqueada');
+      assert.equal((await unlock(902, 'senha-"beta"')).status, 200);
+      assert.equal((await to(902)).body.error, 'conta_sem_acesso');
+      const user = await FakeUser.create({
+        username: names[902],
+        forumUserId: 902,
+        provider: 'forum',
+      });
+      assert.equal((await to(903)).status, 404);
+
+      // Replaced from another account: unlocked, but proves nothing.
+      assert.equal((await replace('lixo')).status, 200);
+      assert.equal((await to(902)).body.error, 'conta_nao_confirmada');
+      assert.equal(await getProvenForumUser(), 901);
+
+      // Replaced by the account itself: trusted again.
+      prove(902);
+      assert.equal((await replace('nova')).status, 200);
+      prove(901);
+      assert.equal((await to(902)).status, 200);
+      assert.equal(await getProvenForumUser(), 902);
+
+      await links.updateOne({ forumUserId: 902 }, { $set: { secret } });
+      await FakeUser.deleteOne({ _id: user._id });
+      await tickets.deleteMany({ kind: { $in: ['hit', 'switch'] } });
       jar = keep;
     });
 

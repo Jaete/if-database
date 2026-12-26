@@ -18,6 +18,7 @@ export const ForumAccountLinkSchema = new Schema<IForumAccountLink>(
     forumUserId: { type: Number, required: true, unique: true },
     forumUsername: { type: String, required: true },
     secret: { type: SealedSecretSchema, required: true, select: false },
+    unverified: { type: Boolean },
     lastUsedAt: { type: Date },
   },
   { timestamps: true }
