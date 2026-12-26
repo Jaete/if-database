@@ -3,6 +3,7 @@ import type {
   IDraftPending,
   IDraftReview,
 } from '../../db/classDrafts/classDraft.d';
+import { isOpenToAll } from '../classView/visibility';
 import { fold, sanitizeDoc } from '../raceDoc/text';
 import { countKit } from './counts';
 import { sectionsOf } from './lines';
@@ -206,14 +207,16 @@ export function buildClassDoc(
     }
   });
 
-  // Images: the media table is the reference, inline images must agree.
+  // Images: the media table is the reference and inline images must agree. A
+  // document with no such table has only the inline ones.
   const imageFor = (name: string, key: string) => {
     const listed = ctx.media.get(key === 'capa' ? fold(kit.name) : key);
     const inline = ctx.inline.get(key);
-    if (listed !== inline) {
+    if (ctx.media.size && listed !== inline) {
       fail(name, `Imagem diverge entre o texto e o registro de mídia.`);
     }
-    return listed ? imageOf(name, listed) : undefined;
+    const url = ctx.media.size ? listed : inline;
+    return url ? imageOf(name, url) : undefined;
   };
   const cover = imageFor(kit.name, 'capa');
   if (cover) kit.image = cover;
@@ -268,11 +271,7 @@ export function buildClassDoc(
 
   for (const a of kit.archetypes) {
     if (a.status === 'reserved') continue;
-    if (
-      a.availability &&
-      a.availability !== 'Convencional' &&
-      !a.requires.length
-    ) {
+    if (a.availability && !isOpenToAll(a.availability) && !a.requires.length) {
       fail(a.name, `Requisito sem estrutura no overlay: ${a.availability}`);
     }
   }

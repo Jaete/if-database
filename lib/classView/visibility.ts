@@ -52,3 +52,7 @@ export function closedClassMessage(
   const reason = klass.unavailableReason || DEFAULT_UNAVAILABLE_REASON;
   return `${klass.name ?? 'Esta classe'} está ${reason} e não aceita fichas novas.`;
 }
+
+/** An availability cell that restricts nothing, however a document words it. */
+export const isOpenToAll = (availability: string) =>
+  /^(Convencional|Geral)$/.test(availability);

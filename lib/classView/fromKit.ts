@@ -19,7 +19,7 @@ import type {
   IClassViewPower,
   IClassViewStaffPiece,
 } from './types';
-import { DEFAULT_UNAVAILABLE_REASON } from './visibility';
+import { DEFAULT_UNAVAILABLE_REASON, isOpenToAll } from './visibility';
 
 export interface IKitViewOptions {
   isStaff: boolean;
@@ -146,7 +146,7 @@ export function viewFromKit(
 
   const archetype = (a: IKitArchetype): IClassViewArchetype => {
     const text =
-      a.availability && a.availability !== 'Convencional'
+      a.availability && !isOpenToAll(a.availability)
         ? a.availability
         : a.requires.flatMap((r) => requirementText(r) ?? []).join('; ') ||
           undefined;

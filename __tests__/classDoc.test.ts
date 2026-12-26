@@ -298,4 +298,36 @@ test('a power entry must quote that power, not just the document', () => {
   assert.match(messages(DOC, overlay), /não está em "Nó Duplo"/);
 });
 
+test('a tagless leveled paragraph is a base ability, one per rank', () => {
+  const text = edit(
+    '**Olho de Agulha.** [Fio]',
+    '**Laçada I e II — níveis 2 e 4.** Puxa a linha.\n\n**Olho de Agulha.** [Fio]'
+  ).replace(
+    '|     1 | Olho de Agulha  | Passiva | —     |',
+    '|     1 | Olho de Agulha  | Passiva | —     |\n|     2 | Laçada I | Passiva | — |\n|     4 | Laçada II | Passiva | — |'
+  );
+  const powers = buildClassDoc(text, OVERLAY).kit!.powers.filter((p) =>
+    p.name.startsWith('Laçada')
+  );
+  assert.deepEqual(
+    powers.map((p) => [p.name, p.level, p.description]),
+    [
+      ['Laçada I', 2, 'Puxa a linha.'],
+      ['Laçada II', 4, 'Puxa a linha.'],
+    ]
+  );
+});
+
+test('retraining at the current level marks every technique', () => {
+  const quote = 'O Tecelão costura o campo.';
+  const marked = buildClassDoc(DOC, {
+    ...OVERLAY,
+    retrainAtCurrentLevel: { quote },
+  }).kit!.powers;
+  for (const p of marked) {
+    const technique = p.origin === 'general' || p.origin === 'exclusive';
+    assert.equal(!!p.retrainByLevel, technique && p.level !== undefined);
+  }
+});
+
 console.log(`\n${passed} testes passaram.`);

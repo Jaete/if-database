@@ -74,6 +74,11 @@ export interface IClassOverlay {
     quote: string;
   }[];
   /**
+   * The document lets the initial retraining pick by the character's level, so
+   * every technique gets `retrainByLevel`.
+   */
+  retrainAtCurrentLevel?: { quote: string };
+  /**
    * Archetype powers resolved against the archetype's save DC. When present it
    * is the whole list: every other archetype power is marked as not using it.
    */

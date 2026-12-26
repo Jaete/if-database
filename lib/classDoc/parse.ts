@@ -272,9 +272,47 @@ function baseAbilities(
       ctx.kit.powers.push(power);
       take(ctx, block);
     } else {
-      rule(ctx, section.title, block);
+      const leveled = leveledPowers(block);
+      if (!leveled) {
+        rule(ctx, section.title, block);
+        continue;
+      }
+      for (const text of leveled) {
+        ctx.kit.powers.push(newPower(ctx, text, 'base'));
+      }
+      take(ctx, block);
     }
   }
+}
+
+/** "**Name — nível 2.** text", with no tags. */
+const LEVELED = /^\*\*([^*]+?) — n[íi]ve(?:l|is) (\d[\d, e]*)\.\*\* */;
+/** "Name I, II e III": one paragraph for several ranks. */
+const RANKS = /^(.+?) ((?:[IVX]+, )*[IVX]+ e [IVX]+)$/;
+
+/** A paragraph that is a base ability without the usual tagged header. */
+function leveledPowers(block: IBlock): IPowerText[] | null {
+  const header = block.kind === 'p' ? block.raw[0].match(LEVELED) : null;
+  if (!header) return null;
+  const [whole, title, list] = header;
+  const levels = list.match(/\d+/g)!.map(Number);
+  const ranked = title.match(RANKS);
+  const names = ranked
+    ? ranked[2].split(/, | e /).map((rank) => `${ranked[1]} ${rank}`)
+    : [title];
+  if (names.length !== levels.length) return null;
+  const description = clean(
+    [block.raw[0].slice(whole.length), ...block.raw.slice(1)].join(' ')
+  );
+  return names.map((name, i) => ({
+    name,
+    level: levels[i],
+    tags: [],
+    summaryOnly: false,
+    labelled: false,
+    description,
+    tables: [],
+  }));
 }
 
 /** The base table gives level, type and cost, whichever section has the text. */
@@ -325,7 +363,13 @@ function overview(ctx: IParseContext, section: ISection) {
       rule(ctx, 'arquetipos', block);
       continue;
     }
-    for (const [index, name, roles, availability] of tableOf(block.raw).rows) {
+    const { head, rows } = tableOf(block.raw);
+    // With no number column, the table's order numbers the archetypes.
+    const unnumbered = fold(head[0]).startsWith('arquetipo');
+    for (const [i, row] of rows.entries()) {
+      const [index, name, roles, availability] = unnumbered
+        ? [String(i + 1).padStart(2, '0'), ...row]
+        : row;
       ctx.overview.set(fold(name), {
         index,
         name,
@@ -684,6 +728,17 @@ export function parseSections(ctx: IParseContext, sections: ISection[]) {
       archetype(ctx, section, slot[1], slot[2]);
     } else if (exclusive) {
       techniques(ctx, whole(section), exclusive[1]);
+    } else if (/^Técnicas .*exclusivas de arquétipo$/.test(title)) {
+      // One subsection per archetype, under its name.
+      known();
+      section.blocks.forEach((block) => rule(ctx, 'tecnicas', block));
+      while (sections[next]?.depth > depth) {
+        const child = sections[next++];
+        techniques(ctx, child, child.title);
+      }
+    } else if (/^Apêndice administrativo/.test(title)) {
+      known();
+      whole(section).blocks.forEach((block) => note(ctx, title, block));
     } else if (/^Técnicas gerais/.test(title)) {
       techniques(ctx, whole(section));
     } else if (

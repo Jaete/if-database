@@ -237,6 +237,20 @@ export function applyOverlay(
     }
   }
 
+  if (overlay.retrainAtCurrentLevel) {
+    const { quote } = overlay.retrainAtCurrentLevel;
+    if (quoted('retrainAtCurrentLevel', quote)) {
+      for (const power of kit.powers) {
+        if (
+          (power.origin === 'general' || power.origin === 'exclusive') &&
+          power.level !== undefined
+        ) {
+          power.retrainByLevel = true;
+        }
+      }
+    }
+  }
+
   if (overlay.usesDc) {
     for (const power of kit.powers) {
       if (power.archetypeId) power.usesDc = false;
