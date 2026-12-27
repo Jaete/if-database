@@ -299,7 +299,9 @@ const SpellDetail = ({
                     <>
                       <br />
                       Importada em{' '}
-                      {new Date(spell.importedAt).toLocaleDateString('pt-BR')}
+                      {new Date(spell.importedAt).toLocaleDateString('pt-BR', {
+                        timeZone: 'America/Sao_Paulo',
+                      })}
                     </>
                   )}
                 </p>

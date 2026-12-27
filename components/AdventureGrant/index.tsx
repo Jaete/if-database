@@ -8,6 +8,7 @@ import type {
 import { adventureLabel } from '@/lib/adventure';
 import { splitLedgerByPost } from '@/lib/adventureGrantForm';
 import { summarizeEntry } from '@/lib/adventureLedgerSummary';
+import { formatAdventureDate } from '@/lib/adventureFormat';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { useAdventureGrant } from './useAdventureGrant';
 import { CheckIcon, LoadingIcon } from '../Icons';
@@ -35,9 +36,6 @@ interface IProps {
   forumOrigin?: string;
   initialAdventure: IAdventureView | null;
 }
-
-const dateText = (iso?: string) =>
-  iso ? new Date(iso).toLocaleDateString('pt-BR') : '';
 
 /**
  * "Dar XP" and "Dar item": the narrator records, during the adventure, what
@@ -171,7 +169,7 @@ const AdventureGrant = ({
       (e) => e.settledRound !== undefined
     )?.settledRound;
     return page(
-      `finalizada em ${dateText(adventure.finishedAt)} · post #${post}`,
+      `finalizada em ${formatAdventureDate(adventure.finishedAt)} · post #${post}`,
       centered(
         <div
           className={`${frame.adventureFrameCard} ${shared.adventureGrantReadOnly}`}
@@ -182,7 +180,7 @@ const AdventureGrant = ({
               Finalizada
             </span>
             <span className={frame.adventureFrameNote}>
-              em {dateText(adventure.finishedAt)} · narrador{' '}
+              em {formatAdventureDate(adventure.finishedAt)} · narrador{' '}
               {adventure.narrator.username}
             </span>
           </div>

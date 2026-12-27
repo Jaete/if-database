@@ -1,8 +1,12 @@
 import type { Metadata, Viewport } from 'next';
+import { cookies } from 'next/headers';
 import { Geist, Geist_Mono } from 'next/font/google';
 import '@/app/globals.css';
 import AuthProvider from '@/app/context/AuthContext';
 import AuthGate from '@/components/AuthGate';
+import type { ISessionUser } from '@/lib/sessionUser';
+import { getAuthorizedSession } from '@/services/auth.service';
+import { toSessionUser } from '@/services/sessionUser.service';
 
 const geistSans = Geist({
   variable: '--font-geist-sans',
@@ -32,11 +36,28 @@ export const viewport: Viewport = {
 // invalid value = follow the OS. Keep the key in sync with useThemePreference.
 const THEME_SCRIPT = `try{var t=localStorage.getItem('ifdb-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}`;
 
-export default function RootLayout({
+// Lets the first paint be the page instead of the loading screen. A refused or
+// unreadable session is just "signed out": /api/auth/verify still decides, and
+// clears the cookie, which a layout render cannot do.
+async function readInitialUser(): Promise<ISessionUser | null> {
+  // Outside the try: the dynamic rendering signal has to reach Next.
+  await cookies();
+  try {
+    const session = await getAuthorizedSession();
+    return session ? await toSessionUser(session) : null;
+  } catch (error) {
+    console.error('Failed to read the session:', error);
+    return null;
+  }
+}
+
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const initialUser = await readInitialUser();
+
   return (
     <html
       lang="pt-BR"
@@ -47,7 +68,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body cz-shortcut-listen="true">
-        <AuthProvider>
+        <AuthProvider initialUser={initialUser}>
           <AuthGate>{children}</AuthGate>
         </AuthProvider>
       </body>

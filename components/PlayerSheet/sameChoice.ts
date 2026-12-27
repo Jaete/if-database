@@ -9,7 +9,7 @@ const canonical = (value: unknown): unknown => {
   const entries = Object.entries(value)
     .map(([key, item]) => [key, canonical(item)] as const)
     .filter(([, item]) => item !== undefined)
-    .sort(([a], [b]) => a.localeCompare(b));
+    .sort(([a], [b]) => a.localeCompare(b, 'pt-BR'));
   return entries.length > 0 ? Object.fromEntries(entries) : undefined;
 };
 

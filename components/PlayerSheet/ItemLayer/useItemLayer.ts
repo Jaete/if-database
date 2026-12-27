@@ -102,8 +102,8 @@ export const useItemLayerState = (
       const ca = order.get(a);
       const cb = order.get(b);
       return (
-        (ca?.topic ?? '').localeCompare(cb?.topic ?? '') ||
-        (ca?.name ?? a).localeCompare(cb?.name ?? b)
+        (ca?.topic ?? '').localeCompare(cb?.topic ?? '', 'pt-BR') ||
+        (ca?.name ?? a).localeCompare(cb?.name ?? b, 'pt-BR')
       );
     });
     for (const key of sorted) {

@@ -97,7 +97,7 @@ export const hybridRuleKey = (choice: ICitizenRaceChoice | undefined | null) =>
     choice?.parents ?? [],
     choice?.dominantParent ?? '',
     Object.entries(choice?.parentChoices ?? {})
-      .sort(([a], [b]) => a.localeCompare(b))
+      .sort(([a], [b]) => a.localeCompare(b, 'pt-BR'))
       .map(([slug, p]) => [slug, p.subrace ?? '', p.lineage ?? '']),
     (choice?.hybridTraits ?? []).map((r) => [r.race, r.subrace ?? '', r.name]),
   ]);

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useAuth } from '@/app/context/AuthContext';
 import { holdNavigation } from '@/lib/navigationGuard';
 import {
   vaultFetch,
@@ -52,6 +53,7 @@ export const useAccounts = () => {
   const [view, setView] = useState<TAccountsView>({ state: 'loading' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const { settleSession } = useAuth();
 
   // Read again on each opening: the list changes in /contas.
   const toggle = () => {
@@ -64,6 +66,9 @@ export const useAccounts = () => {
   const run = async (target: number) => {
     setBusy(true);
     setError('');
+    // The switch rewrites the session cookie: wait for a verify in flight,
+    // which could otherwise renew the previous account's cookie afterwards.
+    await settleSession();
     const res = await vaultFetch('/api/accounts/switch', 'POST', {
       target: String(target),
     });

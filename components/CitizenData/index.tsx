@@ -329,7 +329,7 @@ const CitizenData = ({ citizen }: IProps) => {
           })}
           {citizen.equipment?.gil !== undefined && (
             <InfoRow label="Gil: ">
-              {citizen.equipment.gil.toLocaleString()}
+              {citizen.equipment.gil.toLocaleString('pt-BR')}
             </InfoRow>
           )}
           {inventoryLines.length > 0 && (

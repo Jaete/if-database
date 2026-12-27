@@ -45,7 +45,12 @@ export interface IGrantOrigin {
 }
 
 export type GrantSourceKindName =
-  'talent' | 'feature' | 'arch' | 'cat' | 'general' | 'race';
+  | 'talent'
+  | 'feature'
+  | 'arch'
+  | 'cat'
+  | 'general'
+  | 'race';
 
 export interface IGrantedTalent {
   /** O nome como o catálogo o escreve; sem catálogo, como o texto o cita. */
@@ -200,7 +205,7 @@ export function resolveOneOfNames(
       .sort(
         (a, b) =>
           (a.sourceLevel ?? 0) - (b.sourceLevel ?? 0) ||
-          a.ref.localeCompare(b.ref)
+          a.ref.localeCompare(b.ref, 'pt-BR')
       );
     const at = chain.findIndex((d) => d.ref === ref);
     for (const from of target.includeFrom) {

@@ -110,6 +110,7 @@ const RollStage = ({
           <LockIcon width={11} height={11} />
           Rolado em{' '}
           {new Date(rolledAt).toLocaleString('pt-BR', {
+            timeZone: 'America/Sao_Paulo',
             dateStyle: 'short',
             timeStyle: 'short',
           })}{' '}

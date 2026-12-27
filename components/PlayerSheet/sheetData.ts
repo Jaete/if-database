@@ -144,7 +144,9 @@ export const isHttpUrl = (value?: string): value is string => {
 export const formatDate = (value?: string | Date): string | null => {
   if (!value) return null;
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date.toLocaleDateString('pt-BR');
+  return Number.isNaN(date.getTime())
+    ? null
+    : date.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
 };
 
 // ── Data readers ────────────────────────────────────────────

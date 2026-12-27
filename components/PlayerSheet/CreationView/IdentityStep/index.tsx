@@ -67,7 +67,11 @@ const IdentityStep = () => {
     : sexLocked
       ? `Travado: a origem já foi rolada em ${new Date(roll.at).toLocaleString(
           'pt-BR',
-          { dateStyle: 'short', timeStyle: 'short' }
+          {
+            timeZone: 'America/Sao_Paulo',
+            dateStyle: 'short',
+            timeStyle: 'short',
+          }
         )}. Se estiver errado, peça a correção à staff.`
       : 'A staff corrige aqui. Isso não refaz a rolagem de origem nem abre a oferta de evolução.';
 

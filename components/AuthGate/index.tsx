@@ -1,6 +1,8 @@
 'use client';
 
+import { useEffect } from 'react';
 import { useAuth } from '@/app/context/AuthContext';
+import { restoreThemePreference } from '@/hooks/useThemePreference';
 import LoginModal from '@/components/LoginModal';
 import NavDrawer from '@/components/NavDrawer';
 import NavDrawerToggle from '@/components/NavDrawerToggle';
@@ -11,6 +13,8 @@ interface IProps {
 
 const AuthGate = ({ children }: IProps) => {
   const { isAuthenticated, isLoading } = useAuth();
+
+  useEffect(restoreThemePreference, []);
 
   if (isLoading || !isAuthenticated) {
     return <LoginModal />;

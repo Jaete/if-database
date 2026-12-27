@@ -3,6 +3,7 @@
 import { useState, useEffect, type FormEvent } from 'react';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/app/context/AuthContext';
+import { stripSsoError } from '@/lib/ssoError';
 
 export const SSO_ERRORS: Record<string, string> = {
   nao_logado: 'Você não está logado no fórum. Entre no fórum e tente de novo.',
@@ -37,19 +38,7 @@ export const useLoginModal = () => {
   const [forumAccountAlert, setForumAccountAlert] = useState('');
   const [resumeDismissed, setResumeDismissed] = useState(false);
 
-  // Strip sso_error from the URL so a refresh does not resurface the message.
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (!params.has('sso_error')) return;
-
-    params.delete('sso_error');
-    const query = params.toString();
-    window.history.replaceState(
-      null,
-      '',
-      window.location.pathname + (query ? `?${query}` : '')
-    );
-  }, []);
+  useEffect(stripSsoError, []);
 
   const handleLogin = async (e: FormEvent) => {
     e.preventDefault();

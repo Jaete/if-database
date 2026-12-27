@@ -18,6 +18,19 @@ const applyPreference = (preference: ThemePreference) => {
   else root.dataset.theme = preference;
 };
 
+/**
+ * Puts the saved choice back on <html>. A server 404 is rendered again from
+ * scratch by the browser, where the layout's inline script does not run.
+ */
+export const restoreThemePreference = () => {
+  try {
+    const value = window.localStorage.getItem(STORAGE_KEY);
+    if (value === 'light' || value === 'dark') applyPreference(value);
+  } catch {
+    // Storage is off: there is no saved choice.
+  }
+};
+
 // <html data-theme> is the source of truth: the inline script in the layout
 // sets it before hydration, so the attribute is observed instead of mirrored.
 const subscribePreference = (onChange: () => void) => {

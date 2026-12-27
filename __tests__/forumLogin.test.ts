@@ -45,6 +45,8 @@ const FakeUser = {
 
 // ===== fake cookies() =====
 const jar = new Map<string, string>();
+// Work queued with after(): there is no request scope here to run it.
+const deferred: Array<() => unknown> = [];
 type Loader = (this: unknown, request: string, ...rest: unknown[]) => unknown;
 const patchable = Module as unknown as { _load: Loader };
 const originalLoad = patchable._load;
@@ -57,6 +59,12 @@ patchable._load = function (request: string, ...rest: unknown[]) {
         set: (name: string, value: string) => void jar.set(name, value),
         delete: (name: string) => void jar.delete(name),
       }),
+    };
+  }
+  if (request === 'next/server') {
+    return {
+      ...(originalLoad.call(this, request, ...rest) as object),
+      after: (task: () => unknown) => void deferred.push(task),
     };
   }
   if (/db\/users\/users$/.test(request)) {
@@ -106,6 +114,7 @@ const test = async (name: string, fn: () => Promise<void>) => {
   rows = [];
   profiles.clear();
   jar.clear();
+  deferred.length = 0;
   try {
     await fn();
     console.log(`  ok  ${name}`);
@@ -254,6 +263,26 @@ async function main() {
     assert.equal(await auth.getProvenForumUser(), 7);
     assert.equal((await verify.GET()).status, 200);
     assert.equal(await auth.getProvenForumUser(), 7);
+  });
+
+  await test('verify responde antes de consultar o cargo no fórum', async () => {
+    const { response } = await prove(7, 'Dono');
+    jar.set(auth.COOKIE_NAME, cookieOf(response, auth.COOKIE_NAME)!);
+    const realFetch = globalThis.fetch;
+    let forumReads = 0;
+    globalThis.fetch = (async (...args: Parameters<typeof fetch>) => {
+      forumReads += 1;
+      return realFetch(...args);
+    }) as typeof fetch;
+    try {
+      assert.equal((await verify.GET()).status, 200);
+      assert.equal(forumReads, 0);
+      assert.equal(deferred.length, 1);
+      await deferred[0]();
+      assert.equal(forumReads, 1);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
   });
 
   await test('sessão antiga do fórum é recusada; local continua', async () => {

@@ -1,9 +1,10 @@
-/** "02/12/2026 às 14:32" in the visitor's time zone. */
+/** "02/12/2026 às 14:32", São Paulo time (server and browser must agree). */
 export function formatWhen(iso: string | undefined): string {
   if (!iso) return '';
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
   const part = new Intl.DateTimeFormat('pt-BR', {
+    timeZone: 'America/Sao_Paulo',
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',

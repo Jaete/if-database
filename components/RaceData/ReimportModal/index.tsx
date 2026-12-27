@@ -30,7 +30,7 @@ const canonical = (value: unknown): unknown => {
     const entries = Object.entries(value as Record<string, unknown>)
       .map(([k, v]) => [k, canonical(v)] as const)
       .filter(([, v]) => v !== null)
-      .sort(([a], [b]) => a.localeCompare(b));
+      .sort(([a], [b]) => a.localeCompare(b, 'pt-BR'));
     return entries.length === 0 ? null : Object.fromEntries(entries);
   }
   return value === undefined || value === '' ? null : value;

@@ -32,7 +32,7 @@ export const useBrowse = ({ catalog, items, gil, shopOfItem }: IArgs) => {
           count: items.filter((i) => i.categoryId === c._id).length,
         }))
         .filter((c) => c.count > 0)
-        .sort((a, b) => a.name.localeCompare(b.name));
+        .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
       return {
         ...shop,
         categories,

@@ -48,10 +48,12 @@ export function lockReason(item: IItemView, shopId: string): string {
 /** `25/12/2026 às 15:42`, as the receipt prints when the purchase was made. */
 export const receiptDate = (at: Date) =>
   `${at.toLocaleDateString('pt-BR', {
+    timeZone: 'America/Sao_Paulo',
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
   })} às ${at.toLocaleTimeString('pt-BR', {
+    timeZone: 'America/Sao_Paulo',
     hour: '2-digit',
     minute: '2-digit',
   })}`;

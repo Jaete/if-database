@@ -8,7 +8,8 @@ import { LockIcon, WaxSealIcon } from '../../Icons';
 import { useLevelUp } from '../LevelUpContext';
 import LevelMarksHandles from './handles';
 
-const when = (iso: string) => new Date(iso).toLocaleDateString('pt-BR');
+const when = (iso: string) =>
+  new Date(iso).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
 
 /**
  * Os marcos de nível da Crônica: cada nível alcançado, selado, reaberto ou

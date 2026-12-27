@@ -40,8 +40,11 @@ const STATE_LABEL: Record<TAdventureState, (missing: number) => string> = {
 const sheetHref = (slug: string) =>
   `/players?ficha=${encodeURIComponent(slug)}`;
 
+// Fixed time zone here and in the other dates of server-rendered screens: the
+// server and the browser must print the same text.
 const shortDate = (iso: string) =>
   new Date(iso).toLocaleDateString('pt-BR', {
+    timeZone: 'America/Sao_Paulo',
     day: '2-digit',
     month: '2-digit',
   });

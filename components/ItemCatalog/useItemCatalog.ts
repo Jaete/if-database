@@ -108,7 +108,7 @@ export const useItemCatalog = ({
   const orderedCategories = [...catalog.categories].sort(
     (a, b) =>
       shopRank(catalog.shops, a) - shopRank(catalog.shops, b) ||
-      a.name.localeCompare(b.name)
+      a.name.localeCompare(b.name, 'pt-BR')
   );
   // Só filtros de loja e categoria deixam uma categoria vazia à vista: busca,
   // tier, preço e efeito procuram itens.

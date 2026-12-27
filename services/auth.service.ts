@@ -1,5 +1,6 @@
 import { scryptSync, randomBytes, timingSafeEqual, createHmac } from 'crypto';
 import { cookies } from 'next/headers';
+import { cache } from 'react';
 import { connectDB } from '@/lib/db';
 import User from '@/db/users/users';
 import Time from '@/lib/time';
@@ -124,7 +125,10 @@ export async function getSessionFromCookie(): Promise<TokenPayload | null> {
 // authorization (role) is always read fresh from the DB, so promoting or
 // demoting a user in the database takes effect on their next request instead
 // of being frozen in the token until it expires.
-export async function getAuthorizedSession(): Promise<{
+//
+// `cache` makes the layout and the page of one render share a single lookup;
+// route handlers are not deduplicated. Treat the result as read-only.
+export const getAuthorizedSession = cache(async function (): Promise<{
   username: string;
   role: string;
   provider: string;
@@ -172,7 +176,7 @@ export async function getAuthorizedSession(): Promise<{
     via: session.via,
     provenForumUserId: session.provenForumUserId,
   };
-}
+});
 
 /**
  * Forum account id that the caller PROVED to own, read from the signed session

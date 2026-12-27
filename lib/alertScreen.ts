@@ -1,7 +1,10 @@
 /** Shapes and pure rules of the `/avisos` screen (client side). */
 
 export type AlertKindKey =
-  'lastPlayer' | 'allPosted' | 'playerPosted' | 'narratorPosted';
+  | 'lastPlayer'
+  | 'allPosted'
+  | 'playerPosted'
+  | 'narratorPosted';
 
 export type ChannelType = 'discord' | 'obsidian';
 
@@ -125,6 +128,8 @@ export function inheritedPrefs(
   return Object.keys(patch).length ? patch : null;
 }
 
+const TIME_ZONE = 'America/Sao_Paulo';
+
 export function lastSeenText(iso: string | null, now = new Date()): string {
   if (!iso) return 'Ainda sem contato';
   const seen = new Date(iso);
@@ -133,10 +138,12 @@ export function lastSeenText(iso: string | null, now = new Date()): string {
   if (minutes < 60) {
     return `Último contato há ${minutes} ${minutes === 1 ? 'minuto' : 'minutos'}`;
   }
+  // Calendar day in the fixed zone ("en-CA" prints YYYY-MM-DD, parsed as UTC).
   const day = (d: Date) =>
-    new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    Date.parse(d.toLocaleDateString('en-CA', { timeZone: TIME_ZONE }));
   const days = Math.round((day(now) - day(seen)) / 86_400_000);
   const time = seen.toLocaleTimeString('pt-BR', {
+    timeZone: TIME_ZONE,
     hour: '2-digit',
     minute: '2-digit',
   });

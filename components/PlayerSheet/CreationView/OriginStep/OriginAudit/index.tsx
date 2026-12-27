@@ -16,6 +16,7 @@ const OriginAudit = ({ roll }: IProps) => {
       <LockIcon width={11} height={11} />
       Rolado em{' '}
       {new Date(roll.at).toLocaleString('pt-BR', {
+        timeZone: 'America/Sao_Paulo',
         dateStyle: 'short',
         timeStyle: 'short',
       })}{' '}

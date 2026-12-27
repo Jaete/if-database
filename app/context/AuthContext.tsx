@@ -6,28 +6,14 @@ import {
   useState,
   useEffect,
   useCallback,
+  useRef,
 } from 'react';
+import type { ISessionUser } from '@/lib/sessionUser';
 import { canEditCatalog } from '@/lib/roles';
-
-interface IUser {
-  username: string;
-  role: string;
-  provider: string;
-  // Só contas do fórum têm avatar, e ele vem do banco a cada verify.
-  avatarUrl?: string;
-  // Conta do fórum ligada; serve para reconhecer as fichas que são suas.
-  forumUserId?: number;
-  // Só mostra o link das aventuras; a barreira real é a página e a API.
-  canManageAdventures?: boolean;
-  // Só mostra o link das contas vinculadas; a barreira real é a página.
-  canSeeLinkedAccounts?: boolean;
-  // Só mostram o link do painel do portal; a barreira real é a API.
-  canEditPortal?: boolean;
-  isPortalOwner?: boolean;
-}
+import { stripSsoError } from '@/lib/ssoError';
 
 interface IAuthContext {
-  user: IUser | null;
+  user: ISessionUser | null;
   isAuthenticated: boolean;
   isLoading: boolean;
   canEdit: boolean;
@@ -35,6 +21,9 @@ interface IAuthContext {
   login: (username: string, password: string) => Promise<void>;
   loginWithForum: (path?: string) => void;
   logout: () => Promise<void>;
+  /** Resolves when the verify in flight (if any) has landed. Before any
+   * action that rewrites the session cookie, so a late verify cannot undo it. */
+  settleSession: () => Promise<void>;
 }
 
 const AuthContext = createContext<IAuthContext | null>(null);
@@ -42,47 +31,65 @@ const AuthContext = createContext<IAuthContext | null>(null);
 const STORAGE_KEY = 'auth_token';
 const FORUM_LINK_KEY = 'forum_link';
 
-export default function AuthProvider({
-  children,
-}: {
+interface IProps {
   children: React.ReactNode;
-}) {
-  const [user, setUser] = useState<IUser | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  // Session read by the server from the cookie; with it the first paint is
+  // already the page, and verify only confirms it in the background.
+  initialUser?: ISessionUser | null;
+}
+
+export default function AuthProvider({ children, initialUser = null }: IProps) {
+  const [user, setUser] = useState<ISessionUser | null>(initialUser);
+  const [startedSignedIn] = useState(!!initialUser);
+  const [isLoading, setIsLoading] = useState(!initialUser);
   const [forumLink, setForumLink] = useState<string | null>(null);
+  const pendingVerify = useRef<Promise<boolean> | null>(null);
+  // Bumped by logout: an older verify answer must not sign the user back in.
+  const generation = useRef(0);
 
-  const verifySession = useCallback(async () => {
-    try {
-      const res = await fetch('/api/auth/verify', {
-        credentials: 'include',
-      });
+  const verifySession = useCallback(() => {
+    const startedAt = generation.current;
+    const run = async () => {
+      try {
+        const res = await fetch('/api/auth/verify', {
+          credentials: 'include',
+        });
 
-      if (res.ok) {
-        const data = await res.json();
-        setUser(data.user);
-        if (data.token) {
-          localStorage.setItem(STORAGE_KEY, data.token);
+        if (res.ok) {
+          const data = await res.json();
+          if (startedAt !== generation.current) return false;
+          setUser(data.user);
+          if (data.token) {
+            localStorage.setItem(STORAGE_KEY, data.token);
+          }
+          if (data.user?.provider === 'forum') {
+            localStorage.setItem(FORUM_LINK_KEY, data.user.username);
+            setForumLink(data.user.username);
+          }
+          return true;
         }
-        if (data.user?.provider === 'forum') {
-          localStorage.setItem(FORUM_LINK_KEY, data.user.username);
-          setForumLink(data.user.username);
+
+        // Only a 401 means the session is over; a server or network failure
+        // keeps whoever is already signed in.
+        if (res.status === 401) {
+          localStorage.removeItem(STORAGE_KEY);
+          setUser(null);
         }
-        return true;
+        return false;
+      } catch {
+        return false;
       }
-
-      // Token expired or invalid
-      localStorage.removeItem(STORAGE_KEY);
-      setUser(null);
-      return false;
-    } catch {
-      localStorage.removeItem(STORAGE_KEY);
-      setUser(null);
-      return false;
-    }
+    };
+    const request = run();
+    pendingVerify.current = request;
+    return request;
   }, []);
 
   useEffect(() => {
     const init = async () => {
+      // The login screen strips this itself, but it never mounts when the
+      // server already knows the user.
+      if (startedSignedIn) stripSsoError();
       // Always verify: the session cookie is httpOnly and can be set by the
       // forum SSO callback without anything landing in localStorage first.
       setForumLink(localStorage.getItem(FORUM_LINK_KEY));
@@ -91,10 +98,17 @@ export default function AuthProvider({
     };
 
     init();
-  }, [verifySession]);
+  }, [startedSignedIn, verifySession]);
+
+  const settleSession = useCallback(async () => {
+    await pendingVerify.current;
+  }, []);
 
   const login = useCallback(
     async (username: string, password: string) => {
+      // A verify still in flight would renew the previous session cookie
+      // after the login sets the new one.
+      await settleSession();
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -113,7 +127,7 @@ export default function AuthProvider({
       // verify route is the single place that computes them.
       if (!(await verifySession())) setUser(data.user);
     },
-    [verifySession]
+    [verifySession, settleSession]
   );
 
   const loginWithForum = useCallback((path?: string) => {
@@ -129,6 +143,10 @@ export default function AuthProvider({
   }, []);
 
   const logout = useCallback(async () => {
+    generation.current += 1;
+    // A verify still in flight renews the cookie: it has to land before the
+    // logout clears it.
+    await pendingVerify.current;
     try {
       await fetch('/api/auth/logout', {
         method: 'POST',
@@ -154,6 +172,7 @@ export default function AuthProvider({
         login,
         loginWithForum,
         logout,
+        settleSession,
       }}
     >
       {children}

@@ -240,7 +240,7 @@ const KitTechniquePicker = ({
     );
 
   const tags = [...new Set(entries.flatMap((e) => e.power.tags))].sort((a, b) =>
-    a.localeCompare(b)
+    a.localeCompare(b, 'pt-BR')
   );
   const filters = (type ? 1 : 0) + (tag ? 1 : 0);
   const staffNote = staff ? 'A staff pode usar mesmo assim' : '';
