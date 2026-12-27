@@ -6,6 +6,7 @@ import type {
   IKitTable,
 } from '../../db/classDrafts/classKit.d';
 import { clean, fold, slugify } from '../raceDoc/text';
+import { isCompact, parseCompact } from './compact';
 import { tableOf, type IBlock, type ISection } from './lines';
 import { parseCosts, readPower, typeFromText, type IPowerText } from './powers';
 import type { IClassDocIssue } from './types';
@@ -36,15 +37,15 @@ export const imageOf = (name: string, url: string) => ({
   alt: name,
 });
 
-const take = (ctx: IParseContext, block: IBlock) =>
+export const take = (ctx: IParseContext, block: IBlock) =>
   block.lines.forEach((i) => ctx.used.add(i));
 
-const skip = (ctx: IParseContext, lines: number[], reason: string) =>
+export const skip = (ctx: IParseContext, lines: number[], reason: string) =>
   lines.forEach((i) => ctx.ignored.set(i, reason));
 
-const textOf = (block: IBlock) => clean(block.raw.join(' '));
+export const textOf = (block: IBlock) => clean(block.raw.join(' '));
 
-const error = (
+export const error = (
   ctx: IParseContext,
   where: string,
   message: string,
@@ -52,7 +53,7 @@ const error = (
 ) => ctx.issues.push({ level: 'error', where, message, line });
 
 /** Staff only: editorial control, never a rule of the game. */
-const note = (ctx: IParseContext, section: string, block: IBlock) => {
+export const note = (ctx: IParseContext, section: string, block: IBlock) => {
   ctx.kit.notes.push({ section, text: textOf(block) });
   take(ctx, block);
 };
@@ -63,7 +64,7 @@ const EDITORIAL_ONLY = /não publicar|nota editorial/i;
  * Loose prose of a public section is something the player has to read: it goes
  * to the visible class rules, literally. Anything else stays with the staff.
  */
-const rule = (ctx: IParseContext, section: string, block: IBlock) => {
+export const rule = (ctx: IParseContext, section: string, block: IBlock) => {
   const prose = block.kind === 'p' || block.kind === 'bullets';
   if (!prose || EDITORIAL_ONLY.test(textOf(block))) {
     note(ctx, section, block);
@@ -150,7 +151,7 @@ function info(ctx: IParseContext, section: ISection) {
   }
 }
 
-function progression(ctx: IParseContext, section: ISection) {
+export function progression(ctx: IParseContext, section: ISection) {
   for (const block of section.blocks) {
     if (block.kind !== 'table') {
       rule(ctx, section.title, block);
@@ -160,7 +161,8 @@ function progression(ctx: IParseContext, section: ISection) {
     const column = (re: RegExp) => head.findIndex((h) => re.test(fold(h)));
     const at = {
       level: column(/^nivel/),
-      proficiency: column(/^proficiencia/),
+      // Also "Prof.".
+      proficiency: column(/^prof/),
       picks: column(/^tecnicas/),
       archetype: column(/^arquetipo/),
       universal: column(/^desenvolvimento/),
@@ -696,6 +698,10 @@ function media(ctx: IParseContext, section: ISection) {
 
 /** Routes every section by its heading; unknown ones stay unconsumed. */
 export function parseSections(ctx: IParseContext, sections: ISection[]) {
+  if (isCompact(sections)) {
+    parseCompact(ctx, sections);
+    return;
+  }
   let preambleOpen = true;
   const base: TBaseRows = new Map();
   let next = 0;

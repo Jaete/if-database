@@ -34,6 +34,14 @@ export interface IKitRace {
   subrace?: string;
 }
 
+export type TKitSize =
+  | 'tiny'
+  | 'small'
+  | 'medium'
+  | 'large'
+  | 'huge'
+  | 'gargantuan';
+
 export type IKitRequirement =
   | {
       kind: 'race';
@@ -45,6 +53,11 @@ export type IKitRequirement =
   | { kind: 'archetype'; id: string }
   | { kind: 'power'; id: string }
   | { kind: 'choice'; set: string; anyOf?: string[] }
+  /**
+   * Natural size category of the race, inclusive. Locks only when the race
+   * states a category; otherwise it warns and the staff decides.
+   */
+  | { kind: 'size'; min?: TKitSize; max?: TKitSize; text: string }
   /** Informative only: never locks anything. */
   | { kind: 'text'; text: string };
 
@@ -95,6 +108,11 @@ export interface IKitPower extends IKitPiece {
   tables?: IKitTable[];
   limits?: IKitLimit[];
   requires?: IKitRequirement[];
+  /**
+   * Extra technique slots this ability gives, at its own level, for general
+   * techniques only. The table gives no slot of its own at that level.
+   */
+  generalPicks?: number;
   /** Ids of the powers this one upgrades or changes. */
   improves?: string[];
   repeatable?: { distinctChoice: boolean };
@@ -212,10 +230,22 @@ export interface IKitChoiceSet extends IKitPiece {
   options: { id: string; name: string }[];
   freeText?: boolean;
   /**
+   * The option taken in the technique is a skill: proficiency, or
+   * specialization when already proficient. Derived, never stored.
+   */
+  grantsSkill?: boolean;
+  /**
    * Class set this archetype set stands in for: with the archetype, the choice
    * made there gives nothing and meets no requirement.
    */
   replaces?: string;
+  /**
+   * Level from which the sheet holds every option of this archetype set, with
+   * nothing left to choose. Derived, never stored.
+   */
+  learnsAllAt?: number;
+  /** Set whose held options are the only ones this one may take. */
+  masteredIn?: string;
 }
 
 export interface IKitResource extends IKitPiece {
@@ -243,6 +273,8 @@ export interface IKitStartingGrant {
   }[];
   /** Catalog item names left out. */
   except?: string[];
+  /** May be declined, with nothing given in its place. */
+  optional?: boolean;
 }
 
 /** What a level 1 sheet of the class receives and picks at creation. */
@@ -256,6 +288,28 @@ export interface IKitCreation {
   };
   /** Fixed starting Gil, never rolled. */
   gil: number;
+}
+
+/** Class rules that change the combat numbers of the sheet. */
+export interface IKitCombat {
+  /** AC with no armor and no shield: 10 + the attribute chosen in `setId`. */
+  unarmored?: {
+    powerId: string;
+    setId: string;
+    /** A technique that unlocks another formula, adding `attributes`. */
+    integrated?: { powerId: string; attributes: AttributeKey[] };
+  };
+  /** Unarmed dice by level, also usable with the class's body weapons. */
+  martialArts?: {
+    powerId: string;
+    dice: { fromLevel: number; dice: string }[];
+    /** Catalog category slugs the names below are looked up in. */
+    categories: string[];
+    /** Body weapons: the martial dice may stand in for their own. */
+    bodyWeapons: string[];
+    /** Class weapons that keep their own dice. */
+    weapons: string[];
+  };
 }
 
 export interface IKitNote {
@@ -290,6 +344,7 @@ export interface IClassKit {
   fragments: { ref: string; text: string }[];
   archetypes: IKitArchetype[];
   powers: IKitPower[];
+  combat?: IKitCombat;
   choiceSets: IKitChoiceSet[];
   resources: IKitResource[];
   notes: IKitNote[];

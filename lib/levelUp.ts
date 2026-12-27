@@ -142,7 +142,7 @@ export interface ILevelLock {
      * the die of the current archetype is derived, not stored.
      */
     levelGain: number;
-    /** The attribute in `levelGain`, when the archetype replaced CON. */
+    /** The attribute in `levelGain`, when it is not CON. */
     attribute?: AttributeKey;
     rollId?: string;
     rolledAt?: string;
@@ -442,8 +442,8 @@ export interface IKitArchetypeOption {
     from: number;
     to: number;
     fromLevel: number;
-    /** Set when it also swaps CON for another attribute. */
-    swap?: { attribute: AttributeKey; mod: number };
+    /** Set when it also swaps the class's attribute (`from`) for another. */
+    swap?: { attribute: AttributeKey; mod: number; from: AttributeKey };
   };
   /** It casts: by circle (index 0 = cantrips), the level each one opens at. */
   casting?: { opensAt: number[] };
@@ -465,6 +465,8 @@ export interface IKitPicksView {
   techniques: {
     /** Open slots, one entry each. */
     openSlots: number[];
+    /** Race without Chi: a slot nothing can fill may be left open. */
+    noChi?: boolean;
     /** What the sheet holds, to rebuild on retraining. */
     current: ISheetTechnique[];
     /** Every visible technique, locked or not. */
@@ -491,10 +493,18 @@ export interface IKitPlanPool {
   /** A roll on another die is converted to this one (Chi). */
   converts?: boolean;
   /**
-   * The attribute an archetype uses instead of CON from `fromLevel` on; `conMod`
-   * is then its modifier, and `earlierMod` CON's, for the levels before.
+   * The attribute an archetype uses instead of the class's (`earlier`) from
+   * `fromLevel` on; `conMod` is then its modifier, and `earlierMod` the class
+   * one's, for the levels before.
    */
-  swap?: { attribute: AttributeKey; fromLevel: number; earlierMod: number };
+  swap?: {
+    attribute: AttributeKey;
+    fromLevel: number;
+    earlier: AttributeKey;
+    earlierMod: number;
+  };
+  /** The attribute that feeds the pool, when it is not CON. */
+  attribute?: AttributeKey;
   /** What the previewed archetype adds to the levels already concluded. */
   retro?: number;
 }

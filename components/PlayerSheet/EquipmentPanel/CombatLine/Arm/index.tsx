@@ -33,7 +33,8 @@ const extraText = (extra: IDamageExtra) =>
 /**
  * Uma mão da linha de combate: nome da arma, dano e acerto com a conta, os
  * extras, o crítico, o alcance e, na arma Versátil, o alternador 1 mão / 2
- * mãos (só de visualização). Sem arma nenhuma, mostra o soco: 1d4 + FOR.
+ * mãos (só de visualização). Também mostra o soco (sem arma nas mãos, ou
+ * sempre para quem tem artes marciais).
  */
 const Arm = ({ slot, entry, line, numbers, editable }: IProps) => {
   const handles = useCssHandles(ArmHandles);
@@ -47,7 +48,8 @@ const Arm = ({ slot, entry, line, numbers, editable }: IProps) => {
     (n) => !(n.mechanics ?? []).some((e) => e.type === 'damage')
   );
 
-  const candidates = snapshot?.weapon?.damage.abilities ?? [];
+  const candidates =
+    line.ability?.candidates ?? snapshot?.weapon?.damage.abilities ?? [];
   const other = line.ability
     ? candidates.find((k) => k !== line.ability?.key)
     : undefined;
@@ -77,6 +79,7 @@ const Arm = ({ slot, entry, line, numbers, editable }: IProps) => {
     !!versatile ||
     !!line.modes ||
     !!why ||
+    !!line.replacedDice ||
     !!line.range ||
     !!reload ||
     (!!snapshot && line.ability === null) ||
@@ -255,6 +258,11 @@ const Arm = ({ slot, entry, line, numbers, editable }: IProps) => {
             </span>
           )}
           {why}
+          {line.replacedDice && (
+            <span>
+              Dado desarmado da classe no lugar do da arma ({line.replacedDice})
+            </span>
+          )}
           {line.range && (
             <span className={handles.sheetArmRange}>
               {line.range}

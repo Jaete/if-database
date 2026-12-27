@@ -20,6 +20,8 @@ interface IProps {
   onSwap: (index: number, pick: IDraftPick | null) => void;
   /** Picks of this same flow that are not retraining. */
   extra?: ISlotPick[];
+  /** Level choices of the same flow, by set. */
+  chosen?: Record<string, string[]>;
   staff?: IStaffPick;
 }
 
@@ -40,6 +42,7 @@ const KitRetrain = ({
   swaps,
   onSwap,
   extra = [],
+  chosen,
   staff,
 }: IProps) => {
   const handles = useCssHandles(KitFlowHandles);
@@ -63,6 +66,7 @@ const KitRetrain = ({
         others={[...effective.filter((_, i) => i !== editing), ...extra]}
         freed={current.filter((_, i) => i === editing || swaps[i])}
         archetypeId={archetypeId}
+        chosen={chosen}
         action={`Pôr na vaga do nível ${slotLevel}`}
         staff={staff}
         clearable={false}

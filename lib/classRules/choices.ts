@@ -4,6 +4,8 @@ import type { IClassKit, IKitChoiceSet } from '../../db/classDrafts/classKit.d';
 import {
   archetypeStanding,
   raceWarnings,
+  sizeWarnings,
+  techniqueCatalog,
   techniqueEligibility,
 } from './eligibility';
 import {
@@ -148,7 +150,7 @@ export function techniqueErrors(
 
 /** Picks without a slot at their level, or learned above the sheet's. */
 export function slotErrors(kit: IClassKit, sheet: IClassSheet): string[] {
-  const free = slotLevels(kit, sheet.level);
+  const free = slotLevels(kit, sheet.level, sheet.archetype?.id);
   const errors: string[] = [];
   for (const pick of sheet.techniques) {
     const i = free.indexOf(pick.slotLevel);
@@ -214,7 +216,10 @@ export function sheetPendings(
 ): ISheetPending[] {
   const out: ISheetPending[] = openSlots(kit, sheet).map((slotLevel) => ({
     kind: 'technique',
-    blocking: true,
+    // Without Chi the repertoire may run out: an unfillable slot stays open.
+    blocking:
+      !sheet.race.noChi ||
+      techniqueCatalog(kit, sheet, slotLevel).some((t) => t.eligible),
     slotLevel,
     message: `Escolha a técnica do nível ${slotLevel}.`,
   }));
@@ -325,5 +330,11 @@ export function sheetWarnings(kit: IClassKit, sheet: IClassSheet): string[] {
   const errors = validateSheet(kit, sheet);
   return shapeErrors(sheet).length
     ? errors
-    : [...new Set([...errors, ...raceWarnings(kit, sheet)])];
+    : [
+        ...new Set([
+          ...errors,
+          ...raceWarnings(kit, sheet),
+          ...sizeWarnings(kit, sheet),
+        ]),
+      ];
 }

@@ -6,7 +6,11 @@
 
 import type { IClassKit } from '../../db/classDrafts/classKit.d';
 import { dueChoices } from './choices';
-import { raceWarnings, techniqueEligibility } from './eligibility';
+import {
+  raceWarnings,
+  sizeWarnings,
+  techniqueEligibility,
+} from './eligibility';
 import { optionError, optionSetOf } from './options';
 import { assignSlots } from './sheetView';
 import { isTechnique, openSlots } from './slots';
@@ -92,6 +96,7 @@ export function buildKitNotes(
       `A raça atual não atende: ${race.join(' ')} Nada foi removido: o caso é seu para avaliar.`
     );
   }
+  flags.push(...sizeWarnings(kit, sheet));
   assignSlots(kit, sheet).forEach(({ slotLevel, pick }, i) => {
     if (!pick) return;
     const power = kit.powers.find((p) => p.id === pick.powerId);

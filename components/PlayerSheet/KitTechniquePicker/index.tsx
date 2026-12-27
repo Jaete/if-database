@@ -38,6 +38,8 @@ interface IProps {
   others: ISlotPick[];
   freed?: IDraftPick[];
   archetypeId: string | null;
+  /** Level choices still in the draft, by set: they may unlock an option. */
+  chosen?: Record<string, string[]>;
   /** Label of the button that takes the technique being read. */
   action?: string;
   staff?: IStaffPick;
@@ -72,6 +74,7 @@ const KitTechniquePicker = ({
   value,
   others,
   freed,
+  chosen,
   archetypeId,
   action = 'Escolher esta técnica',
   staff,
@@ -111,7 +114,7 @@ const KitTechniquePicker = ({
     catalog.flatMap((state) => {
       const power = powers.find((p) => p.id === state.powerId);
       if (!power) return [];
-      const judged = judgeTechnique(state, power, others, freed);
+      const judged = judgeTechnique(state, power, others, freed, chosen);
       return [{ power, state, why: judged.reasons.join(' '), options: judged }];
     });
 

@@ -105,6 +105,7 @@ export const useCombatNumbers = (player: IPublicPlayer) => {
       mods,
       level,
       classRules: player.acRules ?? [],
+      unarmored: player.classSheet?.combat?.unarmored,
       legacyAc: typed,
     };
     try {
@@ -156,6 +157,8 @@ export const useCombatNumbers = (player: IPublicPlayer) => {
     gripPick && gripPick.itemId === handItemId ? gripPick.choice : 'auto';
   const grip = resolveGrip(gripChoice, offhandEmpty);
 
+  const martialArts = player.classSheet?.combat?.martialArts;
+
   const lineOf = (
     slot: 'hand' | 'offhand',
     options: { grip: 'one' | 'two'; offhandEmpty: boolean }
@@ -172,6 +175,7 @@ export const useCombatNumbers = (player: IPublicPlayer) => {
       weaponGrants: player.classSheet?.proficiencies?.flatMap(
         (g) => g.weapons ?? []
       ),
+      martialArts,
       mode,
       ...options,
     });
@@ -181,12 +185,14 @@ export const useCombatNumbers = (player: IPublicPlayer) => {
   const hand = lineOf('hand', { grip, offhandEmpty });
   // Uma arma na mão secundária ataca como está: sem Versátil em duas mãos.
   const offhand = lineOf('offhand', { grip: 'one', offhandEmpty: false });
+  // A martial artist keeps the unarmed line with a weapon in hand.
   const unarmed =
-    !hand && !offhand
+    martialArts || (!hand && !offhand)
       ? computeUnarmedLine({
           mods,
           proficiencyBonus,
           dice: player.evolution?.unarmedDice,
+          martialDice: martialArts?.dice,
         })
       : null;
 

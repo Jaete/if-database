@@ -176,6 +176,8 @@ export interface IArmorClassInput {
   /** Nível na classe, para o bônus fixo das regras de classe. */
   level: number;
   classRules?: readonly IAcClassRule[];
+  /** Class formulas with no armor and no shield: 10 + the attributes of one. */
+  unarmored?: { label: string; formulas: readonly (readonly ItemAbility[])[] };
   adjustments?: unknown;
   override?: unknown;
   /** A CA digitada na ficha antiga; só vale no modo `legacy`. */
@@ -257,6 +259,9 @@ function acEffects(copy: ISlotCopy): IAcEffect[] {
   }
   return out;
 }
+
+/** Catalog category of the pieces that are not armor. */
+const CLOTHING_CATEGORY = 'vestimentas-e-robes';
 
 const SLOT_ORDER = [
   'torso',
@@ -356,11 +361,78 @@ function baseArmorClass(
   const dex = modOf(mods, 'dex');
 
   const torso = reads.torso.kind === 'copy' ? reads.torso.copy : null;
-  const armor =
+  const worn =
     torso?.snapshot.armor && torso.snapshot.armor.base !== null
       ? torso.snapshot.armor
       : null;
-  if (torso && armor && armor.base !== null) {
+  // Clothing is not armor for a class formula, which also asks for no shield.
+  const clothing =
+    torso?.snapshot.categoryKey.split(':').pop() === CLOTHING_CATEGORY;
+  const shielded =
+    reads.offhand.kind === 'copy' &&
+    reads.offhand.copy.snapshot.kind === 'shield';
+  const sumOf = (keys: readonly ItemAbility[]) =>
+    keys.reduce((sum, key) => sum + modOf(mods, key), 0);
+  const formula =
+    input.unarmored && !shielded && (!worn || clothing)
+      ? [...input.unarmored.formulas].sort((a, b) => sumOf(b) - sumOf(a))[0]
+      : undefined;
+  // Formulas never add up: a better one of the clothing itself stays.
+  const unarmored =
+    formula &&
+    !(
+      worn &&
+      worn.base !== null &&
+      worn.base > 10 &&
+      worn.base + (worn.addDex ? Math.min(dex, worn.dexCap ?? dex) : 0) >
+        10 + sumOf(formula)
+    )
+      ? formula
+      : undefined;
+  const armor = unarmored ? null : worn;
+  if (unarmored) {
+    const group = {
+      key: 'unarmored',
+      kind: 'Sem armadura',
+      name: input.unarmored!.label,
+      absolute: true,
+    };
+    add(group, { label: 'Base', value: 10, source: 'base', term: 'base' });
+    for (const key of unarmored) {
+      const abbr = ABILITY_LABELS[key] ?? key;
+      add(group, {
+        label: abbr,
+        value: modOf(mods, key),
+        source: 'ability',
+        term: abbr,
+      });
+    }
+    // What the clothing is worth beyond its own formula.
+    if (torso && worn && (worn.bonus || torso.refine > 0)) {
+      const piece = {
+        key: 'clothing',
+        kind: 'Vestimenta · torso',
+        name: copyTitle(torso),
+        slot: 'torso' as ItemSlot,
+      };
+      if (worn.bonus) {
+        add(piece, {
+          label: 'Bônus do tier',
+          value: worn.bonus,
+          source: 'armor',
+          term: 'bônus da vestimenta',
+        });
+      }
+      if (torso.refine > 0) {
+        add(piece, {
+          label: 'Refino',
+          value: torso.refine,
+          source: 'refine',
+          term: 'refino',
+        });
+      }
+    }
+  } else if (torso && armor && armor.base !== null) {
     const group = {
       key: 'armor',
       kind: 'Armadura · torso',
@@ -658,7 +730,11 @@ export interface IWeaponLine {
     label: string;
     mod: number;
     reason: 'fixed' | 'highest' | 'finesse';
+    /** The attributes compared, when the class sets them, not the weapon. */
+    candidates?: ItemAbility[];
   } | null;
+  /** The class's unarmed dice stand in for the weapon's own, shown here. */
+  replacedDice?: string;
   /** O alcance já com o refino (só em arma à distância). */
   range: string | null;
   rangeBase: string | null;
@@ -682,6 +758,8 @@ export interface IWeaponLineOptions {
   weaponOverrides?: Readonly<Record<string, boolean>> | null;
   /** Weapons the archetype makes the sheet proficient with. */
   weaponGrants?: readonly IKitWeaponMatch[];
+  /** Unarmed dice of the class, for its body weapons. */
+  martialArts?: IMartialArts;
   offhandEmpty: boolean;
   grip?: 'one' | 'two';
   /** Chave do modo ativo (armas com modos); padrão = primeiro modo. */
@@ -689,6 +767,36 @@ export interface IWeaponLineOptions {
 }
 
 const labelOf = (key: ItemAbility) => ABILITY_LABELS[key] ?? key;
+
+export interface IMartialArts {
+  dice: string;
+  categories: readonly string[];
+  bodyWeapons: readonly string[];
+  weapons: readonly string[];
+}
+
+const isNamed = (snapshot: IItemSnapshot, names: readonly string[]) =>
+  names.some((name) =>
+    ` ${singular(snapshot.name)} `.includes(` ${singular(name)} `)
+  );
+
+/** A martial attack takes the better of FOR and DES. */
+function martialAbility(mods: AbilityMods): IWeaponLine['ability'] {
+  const key: ItemAbility =
+    modOf(mods, 'dex') > modOf(mods, 'str') ? 'dex' : 'str';
+  return {
+    key,
+    label: labelOf(key),
+    mod: modOf(mods, key),
+    reason: 'highest',
+    candidates: ['str', 'dex'],
+  };
+}
+
+const averageOf = (dice: string | null) => {
+  const found = dice?.match(/^(\d*)d(\d+)/i);
+  return found ? (Number(found[1] || 1) * (Number(found[2]) + 1)) / 2 : 0;
+};
 
 function chooseAbility(
   snapshot: IItemSnapshot,
@@ -792,9 +900,20 @@ export function computeWeaponLine(
     .filter((e) => e.when === 'crit')
     .map(extraOf);
 
+  const { martialArts } = options;
+  const inClass =
+    !!martialArts &&
+    martialArts.categories.includes(
+      snapshot.categoryKey.split(':').pop() ?? ''
+    );
+  const bodyWeapon = inClass && isNamed(snapshot, martialArts.bodyWeapons);
+  const classWeapon =
+    bodyWeapon || (inClass && isNamed(snapshot, martialArts.weapons));
+
   const override = options.weaponOverrides?.[snapshot.categoryKey];
   const decided = typeof override === 'boolean' ? override : null;
   const recognized =
+    classWeapon ||
     isProficientWith(options.weaponProficiencies, snapshot.categoryName) ||
     !!options.weaponGrants?.some((match) => weaponMatches(match, snapshot));
   const proficient = decided ?? recognized;
@@ -903,10 +1022,18 @@ export function computeWeaponLine(
   }
 
   // ── Caminho normal (sem modos) ────────────────────────────────────────────
-  const ability = chooseAbility(snapshot, mods);
+  const ability = bodyWeapon
+    ? martialAbility(mods)
+    : chooseAbility(snapshot, mods);
+  const ownDice = diceOf(base.count, base.die);
+  // Either dice, never both: the better of the two.
+  const martialDice =
+    bodyWeapon && averageOf(martialArts!.dice) > averageOf(ownDice)
+      ? martialArts!.dice
+      : null;
   const oneHand = damageLine(
-    diceOf(base.count, base.die),
-    base.die ? 0 : (base.fixed ?? 0),
+    martialDice ?? ownDice,
+    martialDice || base.die ? 0 : (base.fixed ?? 0),
     ability,
     base.bonus,
     refine
@@ -1001,6 +1128,7 @@ export function computeWeaponLine(
     mode: null,
     modesKind: null,
     warnings,
+    ...(martialDice && ownDice ? { replacedDice: ownDice } : {}),
   };
 }
 
@@ -1021,21 +1149,30 @@ export const UNARMED_DICE = '1d4';
 
 /**
  * O soco de quem não tem arma em nenhuma mão: 1d4 + FOR, acerto FOR +
- * proficiência. Mesma forma da linha da arma, para a tela tratar igual.
+ * proficiência; com artes marciais, o dado da classe e FOR ou DES. Mesma forma
+ * da linha da arma, para a tela tratar igual.
  */
 export function computeUnarmedLine(options: {
   mods: AbilityMods;
   proficiencyBonus: number;
   /** An evolution's unarmed die replaces the default one. */
   dice?: string;
+  /** Unarmed dice of the class. */
+  martialDice?: string;
 }): IWeaponLine {
-  const ability = {
-    key: 'str' as ItemAbility,
-    label: labelOf('str'),
-    mod: modOf(options.mods, 'str'),
-    reason: 'fixed' as const,
-  };
-  const damage = damageLine(options.dice || UNARMED_DICE, 0, ability, 0, 0);
+  const { martialDice } = options;
+  const ability = martialDice
+    ? martialAbility(options.mods)!
+    : {
+        key: 'str' as ItemAbility,
+        label: labelOf('str'),
+        mod: modOf(options.mods, 'str'),
+        reason: 'fixed' as const,
+      };
+  const own = options.dice || UNARMED_DICE;
+  const dice =
+    martialDice && averageOf(martialDice) > averageOf(own) ? martialDice : own;
+  const damage = damageLine(dice, 0, ability, 0, 0);
   const attackParts: IPart[] = [
     { label: ability.label, value: ability.mod, source: 'ability' },
     {

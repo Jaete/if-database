@@ -7,4 +7,5 @@ export * from './options';
 export * from './choices';
 export * from './retrain';
 export * from './hp';
+export * from './raceEnergy';
 export * from './fromPlayer';

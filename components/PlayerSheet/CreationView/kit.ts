@@ -1,6 +1,7 @@
 import type { IClassViewPower } from '@/lib/classView/types';
 import type { ICreationKit } from '@/db/players/player.d';
 import type { IKitTechniqueState } from '@/lib/levelUp';
+import { DECLINED_GRANT } from '@/lib/creationKit';
 import { ATTRIBUTE_LABELS } from '@/lib/levelUp';
 import type { WizardStepId } from '@/lib/creation';
 import type { IKitCreationView } from '@/services/kitCreation.service';
@@ -68,6 +69,15 @@ export const chosenItem = (
     .find((g) => g.id === grantId)
     ?.options.find((o) => o.itemId === picks?.equipment?.[grantId]);
 
+/** Whether the player declined an optional grant. */
+export const declinedGrant = (
+  view: IKitCreationView,
+  picks: ICreationKit | undefined,
+  grantId: string
+) =>
+  picks?.equipment?.[grantId] === DECLINED_GRANT &&
+  !!view.equipment.grants.find((g) => g.id === grantId)?.optional;
+
 export interface IKitRow {
   label: string;
   value: string;
@@ -83,13 +93,17 @@ export function kitRows(
   const saves = [...view.savingThrows.fixed];
   const chosen = view.savingThrows.choose.find((k) => k === picks?.saveChoice);
   if (chosen) saves.push(chosen);
-  const sets = view.choices.map((c): IKitRow => ({
-    label: c.name,
-    value: (values[c.setId] ?? [])
-      .map((v) => c.options.find((o) => o.id === v)?.name.split(' / ')[0] ?? v)
-      .join(', '),
-    step: 'nivel1',
-  }));
+  const sets = view.choices.map(
+    (c): IKitRow => ({
+      label: c.name,
+      value: (values[c.setId] ?? [])
+        .map(
+          (v) => c.options.find((o) => o.id === v)?.name.split(' / ')[0] ?? v
+        )
+        .join(', '),
+      step: 'nivel1',
+    })
+  );
   const items = view.equipment.grants.flatMap(
     (g) => chosenItem(view, picks, g.id)?.name ?? []
   );

@@ -147,6 +147,7 @@ const KitLateArchetype = () => {
         <KitRetrain
           view={data}
           archetypeId={chosen.id}
+          chosen={choices}
           swaps={swaps}
           onSwap={(index, pick) =>
             setSwaps((prev) => {

@@ -73,6 +73,9 @@ export const excludedOptions = (
     return rule ? [{ ...item, reason: `${className} não usa ${rule}.` }] : [];
   });
 
+/** The stored pick of an optional grant the player declined. */
+export const DECLINED_GRANT = 'none';
+
 export const grantOptions = (
   grant: IKitStartingGrant,
   items: readonly IKitItem[]
@@ -224,6 +227,10 @@ export function mergeKitDraft(
         delete equipment[grant.id];
         continue;
       }
+      if (value === DECLINED_GRANT && grant.optional) {
+        equipment[grant.id] = DECLINED_GRANT;
+        continue;
+      }
       if (!grantOptions(grant, ctx.items).some((i) => i.itemId === value)) {
         throw new KitRuleError(`${grant.label}: item não disponível.`);
       }
@@ -290,6 +297,7 @@ export function kitCreationIssues(
   }
   for (const grant of equipment.grants) {
     const chosen = picks?.equipment?.[grant.id];
+    if (grant.optional && chosen === DECLINED_GRANT) continue;
     const options = grantOptions(grant, items);
     if (chosen && options.some((i) => i.itemId === chosen)) continue;
     // Already on the sheet: a catalog change does not take it back.

@@ -16,6 +16,7 @@ import type { IClassKit } from '../db/classDrafts/classKit.d';
 import type { ICreationKit } from '../db/players/player.d';
 import { stripUnsafeKeys } from '../lib/sanitize';
 import { hitDieSides, maxHp } from '../lib/classRules';
+import { classEnergyAttribute } from '../lib/classRules/hp';
 import { readerView } from '../lib/classRules/readerView';
 import { KitRuleError, poolDie } from '../lib/levelUpKit';
 import {
@@ -1112,7 +1113,7 @@ async function recomputeOnce(id: string): Promise<boolean> {
     set.talents = [];
   }
 
-  await recomputeKit(sheet, ctx, complete ? totals.con.total : null, {
+  await recomputeKit(sheet, ctx, complete ? totals : null, {
     set,
     unset: unsetGil,
   });
@@ -1142,7 +1143,7 @@ async function recomputeOnce(id: string): Promise<boolean> {
 async function recomputeKit(
   sheet: ISheet,
   ctx: IServerContext,
-  conTotal: number | null,
+  totals: Record<AttributeKey, { total: number }> | null,
   out: { set: Doc; unset: Doc }
 ) {
   const { set, unset } = out;
@@ -1165,8 +1166,9 @@ async function recomputeKit(
     const die = poolDie(loaded.kit, 'energy');
     // The class it came from may have had Chi.
     if (!die) unset.chi = '';
-    else if (conTotal !== null) {
-      const max = maxHp(die, [], modifierOf(conTotal), 'Chi');
+    else if (totals) {
+      const attribute = classEnergyAttribute(picks?.choices);
+      const max = maxHp(die, [], modifierOf(totals[attribute].total), 'Chi');
       set.chi = { current: max, max };
     }
   } else {

@@ -12,6 +12,7 @@ import {
   maxHp,
   hitDieSides,
   applyConChange,
+  classEnergyAttribute,
   energyAttributeAt,
   energyDieAt,
   maxEnergy,
@@ -20,6 +21,7 @@ import {
   pickChoice,
   pickTechnique,
   retrainedAt,
+  isGeneralSlot,
   slotLevels,
   sheetPendings,
   toClassSheet,
@@ -99,6 +101,8 @@ export type TReserve = 'chi' | 'mana';
 export interface IKitRace {
   slug?: string;
   choice?: ICitizenRaceChoice;
+  noChi?: boolean;
+  size?: string;
 }
 
 export const kitSheetOf = (
@@ -106,8 +110,8 @@ export const kitSheetOf = (
   state: IKitState,
   race: IKitRace,
   level: number = state.level
-): IClassSheet =>
-  toClassSheet(
+): IClassSheet => {
+  const sheet = toClassSheet(
     kit,
     {
       level,
@@ -117,6 +121,10 @@ export const kitSheetOf = (
     },
     race.slug
   );
+  if (race.noChi) sheet.race.noChi = true;
+  if (race.size) sheet.race.size = race.size;
+  return sheet;
+};
 
 export const picksOf = (sheet: IClassSheet): IClassPicks => ({
   techniques: sheet.techniques,
@@ -243,10 +251,23 @@ const hpRollsOf = (state: IKitState, die: number) =>
 const theoreticalHp = (state: IKitState, die: number) =>
   maxHp(die, hpRollsOf(state, die), conModOf(state.stats));
 
-/** Modifier that replaces CON in the Chi of `level`, if the archetype does. */
+/** The attribute of the Chi of `level` on this state. */
+export const chiAttributeAt = (
+  kit: IClassKit,
+  state: IKitState,
+  level: number
+): AttributeKey =>
+  energyAttributeAt(kit, state.archetypeSlug, level, state.picks?.choices);
+
+const chiModAt = (kit: IClassKit, state: IKitState, level: number) =>
+  attrModOf(state.stats, chiAttributeAt(kit, state, level));
+
+/** Modifier of an archetype that replaces the class's attribute at `level`. */
 function swappedChiMod(kit: IClassKit, state: IKitState, level: number) {
-  const attribute = energyAttributeAt(kit, state.archetypeSlug, level);
-  return attribute === 'con' ? undefined : attrModOf(state.stats, attribute);
+  return chiAttributeAt(kit, state, level) ===
+    classEnergyAttribute(state.picks?.choices)
+    ? undefined
+    : chiModAt(kit, state, level);
 }
 
 /** Maximum Chi of the state, on the die of its archetype at each level. */
@@ -262,7 +283,7 @@ function theoreticalEnergy(kit: IClassKit, state: IKitState, classDie: number) {
     classDie,
     records,
     (level) => energyDieAt(kit, classDie, state.archetypeSlug, level),
-    conModOf(state.stats),
+    chiModAt(kit, state, 1),
     (level) => swappedChiMod(kit, state, level)
   );
 }
@@ -404,7 +425,8 @@ export function conEditPools(
   kit: IClassKit,
   state: IKitState,
   stats: IKitState['stats'],
-  archetypeSlug: string | null = state.archetypeSlug
+  archetypeSlug: string | null = state.archetypeSlug,
+  picks: IClassPicks = state.picks
 ): Pick<IKitState, 'hp' | 'chi'> & {
   mana?: IKitState['mana'] | null;
   held?: IKitState['held'] | null;
@@ -412,17 +434,16 @@ export function conEditPools(
   const oldMod = conModOf(state.stats);
   const newMod = conModOf(stats);
   const out: ReturnType<typeof conEditPools> = {};
-  const moved = { ...state, stats, archetypeSlug };
+  const moved = { ...state, stats, archetypeSlug, picks };
   const { mana, held } = shiftManaMax(kit, state, moved);
   if (held?.mana !== state.held?.mana) out.held = held ?? null;
   if (mana?.max !== state.mana?.max || mana?.current !== state.mana?.current) {
     out.mana = mana ?? null;
   }
-  // The attribute an archetype puts in the place of CON moves its Chi too.
-  const chiMoved = levelsOf(
-    state,
-    (level) =>
-      swappedChiMod(kit, state, level) !== swappedChiMod(kit, moved, level)
+  // Chi may follow an attribute other than CON, chosen or from the archetype.
+  const chiMoved = Array.from(
+    { length: state.level },
+    (_, i) => chiModAt(kit, state, i + 1) !== chiModAt(kit, moved, i + 1)
   ).some(Boolean);
   if (oldMod === newMod && archetypeSlug === state.archetypeSlug && !chiMoved) {
     return out;
@@ -673,9 +694,10 @@ function staffPlace(
   picks: readonly TRetrainPick[],
   replace: boolean,
   sealed: readonly TRetrainPick[] = [],
-  level = 0
+  level = 0,
+  archetypeId?: string
 ): ISheetTechnique[] {
-  const slots = slotLevels(kit, MAX_LEVEL);
+  const slots = slotLevels(kit, MAX_LEVEL, archetypeId);
   const kept = [...held];
   // What a lock already holds stays, even after it left the class.
   const passes = [...sealed];
@@ -762,10 +784,20 @@ export function applyPicks(
       const hidden = next.techniques.filter(
         (t) => !seen.techniques.includes(t)
       );
+      // The retraining is judged with the choices of this same request (a
+      // mastery marked now); the loop below still validates each one of them,
+      // over the retrained techniques.
+      const drafted = retrain
+        ? { ...seen, choices: [...seen.choices, ...(input.choices ?? [])] }
+        : seen;
       const chosen = unwrap(
-        chooseArchetype(kit, seen, archetypeId, retrain ? { retrain } : {})
+        chooseArchetype(kit, drafted, archetypeId, retrain ? { retrain } : {})
       );
-      next = { ...chosen, techniques: [...chosen.techniques, ...hidden] };
+      next = {
+        ...chosen,
+        choices: seen.choices,
+        techniques: [...chosen.techniques, ...hidden],
+      };
     } else {
       if (!kit.archetypes.some((a) => a.id === archetypeId)) {
         throw new KitRuleError('Arquétipo inexistente nesta classe.');
@@ -782,7 +814,8 @@ export function applyPicks(
                 retrain,
                 true,
                 input.held,
-                next.level
+                next.level,
+                archetypeId
               ),
             }
           : {}),
@@ -803,7 +836,9 @@ export function applyPicks(
             next.techniques,
             [pick],
             false,
-            input.held
+            input.held,
+            0,
+            next.archetype?.id
           ),
         }
       : unwrap(pickTechnique(kit, next, pick));
@@ -873,11 +908,15 @@ function mergeUndo(first: IKitUndo, then: IKitUndo): IKitUndo {
  * Takes out of the state what the lock of a level put there. Only what is still
  * as the seal left it is touched: a later staff edit stays. HP and Chi are not
  * moved here (see `rebalancePools`).
+ *
+ * `keepGeneralSlots` is for an edit, where the archetype may well stay: what
+ * fills the slots it gives is only settled once the level is sealed again.
  */
 export function undoKitLock(
   kit: IClassKit,
   state: IKitState,
-  lock: ILevelLock
+  lock: ILevelLock,
+  keepGeneralSlots = false
 ): IKitState {
   const next: IKitState = {
     ...state,
@@ -919,7 +958,7 @@ export function undoKitLock(
     undo.added,
     sameTechnique
   ).left;
-  const slots = slotLevels(kit, lock.level);
+  const slots = slotLevels(kit, lock.level, state.archetypeSlug ?? undefined);
   const count = (items: { slotLevel: number }[], level: number) =>
     items.filter((t) => t.slotLevel === level).length;
   for (const old of undo.removed) {
@@ -933,6 +972,13 @@ export function undoKitLock(
     delete picks.archetypeChosenAtLevel;
     delete picks.retrainClosed;
     if (undo.archetype.retrainClosedBefore) picks.retrainClosed = true;
+    // The general slots the archetype gave go with it, also the ones filled
+    // after the seal.
+    if (!keepGeneralSlots) {
+      picks.techniques = techniques.filter(
+        (t) => !isGeneralSlot(kit, t.slotLevel)
+      );
+    }
   }
   next.picks = picks;
   return next;
@@ -978,7 +1024,8 @@ export function openSealedLevel(
   const undone = undoKitLock(
     kit,
     { ...state, picks: { ...state.picks, techniques } },
-    lock
+    lock,
+    true
   );
 
   const replay = (
@@ -1000,9 +1047,61 @@ export function openSealedLevel(
         l.level === level ? forgetSwap(l, from, to, winner) : l
       );
     }
-    return { picks: { ...sealed.picks, techniques: picks }, locks };
+    // Another archetype (or none) may not give the general slots held so far.
+    const lost =
+      sealed.archetypeSlug === state.archetypeSlug
+        ? []
+        : surplusGeneral(kit, picks, sealed.archetypeSlug);
+    return {
+      picks: {
+        ...sealed.picks,
+        techniques: picks.filter((t) => !lost.includes(t)),
+      },
+      locks: lost.length ? locks.map((l) => forgetPicks(l, lost)) : locks,
+    };
   };
   return { undone, replay };
+}
+
+/** The general-slot picks beyond what the archetype gives. */
+function surplusGeneral(
+  kit: IClassKit,
+  techniques: readonly ISheetTechnique[],
+  archetypeSlug: string | null
+): ISheetTechnique[] {
+  const room = slotLevels(kit, MAX_LEVEL, archetypeSlug ?? undefined);
+  return techniques.filter((t) => {
+    if (!isGeneralSlot(kit, t.slotLevel)) return false;
+    const i = room.indexOf(t.slotLevel);
+    if (i < 0) return true;
+    room.splice(i, 1);
+    return false;
+  });
+}
+
+/** A lock no longer lists, nor replays, the picks an edit took off the sheet. */
+function forgetPicks(
+  lock: ILevelLock,
+  gone: readonly ISheetTechnique[]
+): ILevelLock {
+  const undo = lock.undo.kit;
+  if (!undo) return lock;
+  const kept = (pick: TRetrainPick) =>
+    !gone.some((g) => g.slotLevel === pick.slotLevel && samePower(g, pick));
+  const stored = lock.choices.kit;
+  return {
+    ...lock,
+    choices: stored?.techniques
+      ? {
+          ...lock.choices,
+          kit: { ...stored, techniques: stored.techniques.filter(kept) },
+        }
+      : lock.choices,
+    undo: {
+      ...lock.undo,
+      kit: { ...undo, added: without(undo.added, gone, sameTechnique).left },
+    },
+  };
 }
 
 function forgetSwap(
@@ -1262,9 +1361,7 @@ export function sealKitLevel(
     const base = mode === 'roll' ? roll!.result : Math.floor(die / 2);
     const used = mode === 'roll' ? roll!.die : die;
     const attribute =
-      name === 'energy'
-        ? energyAttributeAt(kit, next.archetypeSlug, level)
-        : 'con';
+      name === 'energy' ? chiAttributeAt(kit, next, level) : 'con';
     return {
       mode,
       base,

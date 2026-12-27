@@ -11,6 +11,10 @@ export interface ISheetRace {
   race?: string;
   /** `raceChoice` of the sheet: sub-race and, for a mixed one, its origins. */
   choice?: ICitizenRaceChoice;
+  /** Size category the race states, literal (see `raceSizeOf`). */
+  size?: string;
+  /** The race has no usable Chi (see `raceLacksChi`). */
+  noChi?: boolean;
 }
 
 export interface ISheetTechnique {
@@ -60,6 +64,8 @@ export interface IOptionState {
   reason?: string;
   /** Something the engine cannot check: shown, never locking. */
   note?: string;
+  /** Locked until this set holds the option; a draft of that set unlocks it. */
+  unlockedBy?: string;
 }
 
 export interface ISheetPending {
@@ -73,4 +79,5 @@ export interface ISheetPending {
 }
 
 export type TRulesResult =
-  { ok: true; sheet: IClassSheet } | { ok: false; errors: string[] };
+  | { ok: true; sheet: IClassSheet }
+  | { ok: false; errors: string[] };

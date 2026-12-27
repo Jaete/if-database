@@ -32,6 +32,27 @@ export interface IClassOverlay {
   baseSections?: string[];
   /** Save DC of archetypes that state it in prose instead of a "CD:" line. */
   archetypeDc?: { id: string; dc: string; quote: string }[];
+  /** Combat rules of the class; every name must be in its quote. */
+  combat?: {
+    unarmored?: {
+      ref: string;
+      setId: string;
+      integrated?: {
+        ref: string;
+        attributes: AttributeKey[];
+        quote: string;
+      };
+      quote: string;
+    };
+    /** The dice come from the "Níveis" table of the power. */
+    martialArts?: {
+      ref: string;
+      categories: string[];
+      bodyWeapons: string[];
+      weapons: string[];
+      quote: string;
+    };
+  };
   /** An archetype's own energy die; the quote states die, level and attribute. */
   archetypeEnergy?: (IKitEnergyRule & { id: string; quote: string })[];
   /**
@@ -83,6 +104,8 @@ export interface IClassOverlay {
     repeatable?: { distinctChoice: boolean };
     /** The text explains the part of the cost cell the parser left open. */
     costsExplained?: boolean;
+    /** General technique slots the ability gives, stated in the quote. */
+    generalPicks?: number;
     /** Also learnable by retraining once the character reaches its level. */
     retrainByLevel?: boolean;
     quote: string;
@@ -107,7 +130,13 @@ export interface IClassOverlay {
     options?: string[];
     optionsFromTable?: { ref: string; column: number };
     freeText?: boolean;
+    /** The options are skills the sheet becomes proficient in. */
+    grantsSkill?: boolean;
     replaces?: string;
+    /** The ability that teaches every remaining option at its level. */
+    learnsAll?: { ref: string; quote: string };
+    /** Only the options held in this set, declared before, may be taken. */
+    masteredIn?: string;
     pending?: string[];
     quote: string;
   }[];

@@ -9,6 +9,7 @@ import {
   proficiencyLevel,
   sourceCaption,
   sourcesOf,
+  sourcesWithGrants,
 } from '@/lib/skills';
 import { skillGrantOrigins } from '@/lib/classRules/proficiencies';
 import type { ISkill } from '@/db/creatures/creatures.d';
@@ -88,14 +89,14 @@ const SkillsStep = () => {
         ];
   // Quantas fontes já dão cada perícia: duas = especialização, o teto.
   const sourceMap = skillSources(chosen, d.grantEntries, g);
-  // An archetype already on the sheet is one more source.
+  // A class grant already on the sheet is one more source.
   const granted = (name: string) =>
     skillGrantOrigins(player.classSheet?.proficiencies, name);
   const count = (name: string) =>
     (sourceMap.get(name)?.length ?? 0) + granted(name).length;
   const capMessage = (name: string) =>
     granted(name).length
-      ? `${CAP_MESSAGE(name)} Arquétipo: ${granted(name).join(', ')}.`
+      ? `${CAP_MESSAGE(name)} ${sourceCaption(sourcesWithGrants(undefined, granted(name)))}.`
       : CAP_MESSAGE(name);
   const becomes = (name: string, on: boolean) =>
     !on && count(name) === 1 ? ' · vira especialização' : '';

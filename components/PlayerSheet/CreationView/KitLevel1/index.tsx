@@ -81,7 +81,9 @@ const KitLevel1 = ({ view }: IProps) => {
           <div>
             <dt>Chi</dt>
             <dd>{d.placed && chi !== undefined ? chi : '?'}</dd>
-            <small>Máximo do dado + CON</small>
+            <small>
+              Máximo do dado + {ATTRIBUTE_LABELS[view.energyAttribute][0]}
+            </small>
           </div>
         )}
         <div>

@@ -2,13 +2,14 @@
 
 import { useState } from 'react';
 import { useCssHandles } from '@/hooks/useCssHandles';
+import { DECLINED_GRANT } from '@/lib/creationKit';
 import { sheetSounds } from '@/lib/sheetSounds';
 import type { IKitCreationView } from '@/services/kitCreation.service';
 import { CheckIcon } from '../../../Icons';
 import LevelUpChoice from '../../LevelUpChoice';
 import LevelUpViewHandles from '../../LevelUpView/handles';
 import CreationViewHandles from '../handles';
-import { chosenItem } from '../kit';
+import { chosenItem, declinedGrant } from '../kit';
 import { useStep } from '../useStep';
 
 interface IProps {
@@ -50,6 +51,7 @@ const KitEquipmentStep = ({ view }: IProps) => {
         <ul className={handles.crEquip}>
           {grants.map((grant) => {
             const current = chosenItem(view, picks, grant.id);
+            const declined = declinedGrant(view, picks, grant.id);
             const expanded = open === grant.id;
             const none = !grant.options.length && !grant.excluded.length;
             return (
@@ -66,15 +68,21 @@ const KitEquipmentStep = ({ view }: IProps) => {
                     <small>
                       {current
                         ? `${current.name} · ${itemText(current)}`
-                        : none
-                          ? 'O catálogo não tem item disponível, a staff acerta.'
-                          : `Rank ${grant.tier}`}
+                        : declined
+                          ? 'Dispensada, sem compensação'
+                          : none
+                            ? 'O catálogo não tem item disponível, a staff acerta.'
+                            : `Rank ${grant.tier}`}
                     </small>
                   </span>
-                  {current && <CheckIcon />}
+                  {(current || declined) && <CheckIcon />}
                   {!none && (
                     <em>
-                      {expanded ? 'Fechar' : current ? 'Trocar' : 'Escolher'}
+                      {expanded
+                        ? 'Fechar'
+                        : current || declined
+                          ? 'Trocar'
+                          : 'Escolher'}
                     </em>
                   )}
                 </button>
@@ -99,6 +107,17 @@ const KitEquipmentStep = ({ view }: IProps) => {
                         />
                       );
                     })}
+                    {grant.optional && (
+                      <LevelUpChoice
+                        name="Dispensar"
+                        description="Sem Gil, item ou outra compensação"
+                        selected={declined}
+                        onHover={() => {}}
+                        onSelect={() =>
+                          choose(grant.id, declined ? '' : DECLINED_GRANT)
+                        }
+                      />
+                    )}
                     {grant.excluded.map((item) => (
                       <LevelUpChoice
                         key={item.itemId}

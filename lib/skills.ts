@@ -21,6 +21,9 @@ export interface ISkillSource {
 /** Documento antigo: só `proficient: true`, sem saber de onde. */
 export const LEGACY_SOURCE: ISkillSource = { source: 'legacy' };
 
+/** A derived source; a bare string is the name of an archetype. */
+export type TSkillGrant = string | ISkillSource;
+
 interface ISkillLike {
   proficient?: boolean;
   proficiencySources?: ISkillSource[];
@@ -42,19 +45,21 @@ export function sourcesOf(entry?: ISkillLike | null): ISkillSource[] {
 }
 
 /**
- * The stored sources plus the archetypes granting the skill now, so an already
- * proficient sheet gets specialization (the level caps at 2). A staff decision
- * on the skill is final: no grant adds to it.
+ * The stored sources plus what the class grants now (archetype, technique), so
+ * an already proficient sheet gets specialization (the level caps at 2). A
+ * staff decision on the skill is final: no grant adds to it.
  */
 export function sourcesWithGrants(
   entry: (ISkillLike & { staffOverride?: boolean }) | null | undefined,
-  archetypes: readonly string[] = []
+  grants: readonly TSkillGrant[] = []
 ): ISkillSource[] {
   const stored = sourcesOf(entry);
   if (entry?.staffOverride) return stored;
   return [
     ...stored,
-    ...archetypes.map((label) => ({ source: 'archetype', label })),
+    ...grants.map((g) =>
+      typeof g === 'string' ? { source: 'archetype', label: g } : g
+    ),
   ];
 }
 
@@ -122,13 +127,15 @@ export function sourceCaption(sources: readonly ISkillSource[]): string {
           : 'Raça'
         : s.source === 'archetype'
           ? `Arquétipo · ${s.label}`
-          : s.source === 'staff'
-            ? 'Narrador'
-            : s.source === 'background'
-              ? 'Antecedente'
-              : s.source === 'legacy'
-                ? 'Ficha'
-                : (s.label ?? s.source);
+          : s.source === 'technique'
+            ? `Técnica · ${s.label}`
+            : s.source === 'staff'
+              ? 'Narrador'
+              : s.source === 'background'
+                ? 'Antecedente'
+                : s.source === 'legacy'
+                  ? 'Ficha'
+                  : (s.label ?? s.source);
   return sources.map(name).join(' + ');
 }
 
@@ -157,16 +164,16 @@ export function setStaffLevel(
 
 /**
  * What a staff click on a skill stores, taking it to the shown `target`.
- * Archetype grants are derived: at or above what they give, only the rest is
+ * Class grants are derived: at or above what they give, only the rest is
  * stored and they keep applying. Below it, or with no grant, the decision is
  * final (`staffOverride`).
  */
 export function staffSkillChange(
   entry: ISkillLike | null | undefined,
-  archetypes: readonly string[],
+  grants: readonly TSkillGrant[],
   target: number
 ): { sources: ISkillSource[]; staffOverride: boolean } {
-  const granted = Math.min(MAX_PROFICIENCY, archetypes.length);
+  const granted = Math.min(MAX_PROFICIENCY, grants.length);
   const staffOverride = granted === 0 || target < granted;
   return {
     sources: setStaffLevel(

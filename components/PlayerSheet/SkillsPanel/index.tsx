@@ -66,7 +66,7 @@ const SkillsPanel = ({ player }: IProps) => {
     ATTRIBUTES.map((a) => [a.key, readAttribute(player, a.key)?.modifier])
   );
 
-  // Archetype grants are laid over the stored entry, never written into it.
+  // Class grants are laid over the stored entry, never written into it.
   const grants = player.classSheet?.proficiencies;
   const sourcesFor = (name: string, entry: ISkill | undefined) =>
     sourcesWithGrants(entry, skillGrantOrigins(grants, name));

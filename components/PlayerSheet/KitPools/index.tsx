@@ -23,8 +23,8 @@ export interface IPoolView {
   retro: number;
   /** First level `retro` counts. */
   since: number;
-  /** Levels before an attribute swap, which still follow CON. */
-  earlier?: { mod: number; retro: number; until: number };
+  /** Levels before an attribute swap, which follow the class's attribute. */
+  earlier?: { attr: string; mod: number; retro: number; until: number };
   /** The level takes the whole die: nothing to choose. */
   first?: boolean;
   /** Archetype that moved the die of a stored roll. */
@@ -183,7 +183,7 @@ const KitPools = ({
         )}
         {!!earlier?.retro && !editing && (
           <p className={own.kfPoolWhy}>
-            A CON subiu para {formatModifier(earlier.mod)}:{' '}
+            A {earlier.attr} subiu para {formatModifier(earlier.mod)}:{' '}
             <b>
               {formatModifier(earlier.retro)} {unit}
             </b>{' '}

@@ -22,6 +22,7 @@ import {
   techniqueCatalog,
   type IClassSheet,
 } from '../lib/classRules';
+import { raceSizeOf } from '../lib/classRules/size';
 import { readerView } from '../lib/classRules/readerView';
 import { isTechniquePick } from '../lib/classRules/shape';
 import type { IClassViewPower } from '../lib/classView/types';
@@ -58,7 +59,12 @@ import {
   type TPool,
 } from '../lib/levelUpKit';
 import { opensAt } from '../lib/classRules/casting';
-import { energyAttributeAt } from '../lib/classRules/hp';
+import { classEnergyAttribute, energyAttributeAt } from '../lib/classRules/hp';
+import {
+  raceLacksChi,
+  withoutChiDie,
+  type IRaceEnergySource,
+} from '../lib/classRules/raceEnergy';
 import {
   ATTRIBUTE_KEYS,
   rollDie,
@@ -144,13 +150,19 @@ async function contextOf(
   const needsFamilies = klass.kit.choiceSets.some(
     (s) => s.id === WEAPON_FAMILY_SET
   );
-  const kit = needsFamilies
+  const full = needsFamilies
     ? withWeaponFamilies(klass.kit, await loadWeaponFamilies())
     : klass.kit;
   const raceId = String(player.raceId ?? '');
   const race = OBJECT_ID.test(raceId)
-    ? await RaceModel.findById(raceId).select('slug').lean<{ slug?: string }>()
+    ? await RaceModel.findById(raceId)
+        .select('slug size traits subraces')
+        .lean<IRaceEnergySource & { slug?: string }>()
     : null;
+  const choice = player.raceChoice as IKitRace['choice'];
+  const noChi = raceLacksChi(race, choice?.subrace);
+  const size = raceSizeOf(race, choice);
+  const kit = noChi ? withoutChiDie(full) : full;
   const view = readerView(kit);
   const powers = [
     ...view.abilities,
@@ -162,7 +174,9 @@ async function contextOf(
     kit,
     race: {
       slug: race?.slug,
-      choice: player.raceChoice as IKitRace['choice'],
+      choice,
+      ...(noChi ? { noChi } : {}),
+      ...(size ? { size } : {}),
     },
     view,
     powers: [...new Map(powers.map((p) => [p.id, p])).values()],
@@ -549,6 +563,7 @@ function poolChanges(
     ?.energy?.find((e) => e.pool === 'chi');
   const die = rule && poolDieAt(kit, 'energy', rule.fromLevel, archetypeSlug);
   const reserve = manaRuleOf(kit, archetypeSlug);
+  const own = classEnergyAttribute(state.picks?.choices);
   return {
     ...(state.chi && chi !== undefined && chi !== state.chi.max
       ? { chiMax: { from: state.chi.max, to: chi } }
@@ -559,11 +574,12 @@ function poolChanges(
             from: classDie,
             to: die,
             fromLevel: rule.fromLevel,
-            ...(rule.attribute !== 'con'
+            ...(rule.attribute !== own
               ? {
                   swap: {
                     attribute: rule.attribute,
                     mod: attrModOf(state.stats, rule.attribute),
+                    from: own,
                   },
                 }
               : {}),
@@ -611,10 +627,14 @@ function picksView(
           archetype: { id: wanted.id, chosenAtLevel: sheet.level },
         }
       : sheet;
-  const open = openSlots(kit, sheet);
+  const open = openSlots(kit, seen);
   const retrain = canChoose && !sheet.retrainClosed;
   // Retraining looks at the filled slots too.
-  const levels = new Set(retrain ? slotLevels(kit, sheet.level) : open);
+  const levels = new Set(
+    retrain
+      ? [...slotLevels(kit, sheet.level, seen.archetype?.id), ...open]
+      : open
+  );
 
   return {
     archetypeId:
@@ -623,6 +643,7 @@ function picksView(
         : null,
     techniques: {
       openSlots: open,
+      ...(sheet.race.noChi ? { noChi: true } : {}),
       current: sheet.techniques.filter((t) => visible.powers.has(t.powerId)),
       powers: ctx.powers.filter((p) =>
         kit.powers.some((k) => k.id === p.id && isTechnique(k))
@@ -710,9 +731,15 @@ async function planFor(
   const hp = pool('hp', original.hp ?? 0);
   if (!hp) throw new LevelUpError('A classe não tem dado de vida.', 409);
   const energy = pool('energy', original.chi?.max ?? 0);
-  const chiAttribute = energyAttributeAt(kit, slug, level);
+  const ownAttribute = classEnergyAttribute(state.picks?.choices);
+  const chiAttribute = energyAttributeAt(
+    kit,
+    slug,
+    level,
+    state.picks?.choices
+  );
   const chiRule =
-    chiAttribute === 'con'
+    chiAttribute === ownAttribute
       ? undefined
       : kit.archetypes
           .find((a) => a.id === slug)
@@ -782,13 +809,20 @@ async function planFor(
           ...energy,
           label: 'Chi',
           converts: true,
+          ...(chiAttribute === 'con'
+            ? {}
+            : {
+                attribute: chiAttribute,
+                conMod: attrModOf(state.stats, chiAttribute),
+              }),
           ...(chiRule
             ? {
                 conMod: attrModOf(state.stats, chiAttribute),
                 swap: {
                   attribute: chiAttribute,
                   fromLevel: chiRule.fromLevel,
-                  earlierMod: conModOf(state.stats),
+                  earlier: ownAttribute,
+                  earlierMod: attrModOf(state.stats, ownAttribute),
                 },
               }
             : {}),
@@ -1169,7 +1203,8 @@ export async function getKitStaffOptions(
     draft && ctx.visible.archetypes.has(draft)
       ? { ...stored, archetype: { id: draft, chosenAtLevel: stored.level } }
       : stored;
-  const levels = [...new Set(slotLevels(kit, sheet.level))];
+  const slots = slotLevels(kit, sheet.level, sheet.archetype?.id);
+  const levels = [...new Set(slots)];
   return {
     level: state.level,
     archetypeId: sheet.archetype?.id ?? null,
@@ -1178,7 +1213,7 @@ export async function getKitStaffOptions(
       archetypeSlug: sheet.archetype?.id ?? null,
     }),
     picks: state.picks,
-    slots: slotLevels(kit, sheet.level),
+    slots,
     powers: ctx.powers.filter((p) =>
       kit.powers.some((k) => k.id === p.id && isTechnique(k))
     ),
@@ -1251,9 +1286,15 @@ export async function answerKitPicks(
     if (!result.ok) throw new LevelUpError(result.errors.join(' '));
     sheet = result.sheet;
   }
+  // Answering the energy attribute late moves the Chi already there.
+  const picks = picksOf(sheet);
+  const { chi } = shiftEnergyMax(ctx.kit, state, { ...state, picks });
   await writeOwned(
     player,
-    { classPicks: picksOf(sheet) },
+    {
+      classPicks: picks,
+      ...(chi && chi.max !== state.chi?.max ? { chi } : {}),
+    },
     actor,
     'Escolhas pendentes da classe'
   );

@@ -251,6 +251,16 @@ export function applyOverlay(
       else power.retrainByLevel = true;
     }
     if (entry.repeatable) power.repeatable = entry.repeatable;
+    if (entry.generalPicks) {
+      const { level } = power;
+      if (level === undefined || !/\bgerais\b/i.test(entry.quote)) {
+        fail(entry.ref, 'Vagas extras sem nível ou fora do trecho citado.');
+      } else if (
+        kit.progression.some((l) => l.level === level && l.techniquePicks > 0)
+      ) {
+        fail(entry.ref, `A tabela já dá vaga de técnica no nível ${level}.`);
+      } else power.generalPicks = entry.generalPicks;
+    }
     if (entry.costsExplained) {
       power.pending = power.pending.filter(
         (p) => !p.startsWith('Custo com anotação')
@@ -325,7 +335,39 @@ export function applyOverlay(
       );
     }
     const pending = entry.pending ?? [];
+    if (
+      entry.grantsSkill &&
+      !(
+        (owner?.origin === 'general' || owner?.origin === 'exclusive') &&
+        names.every((name) => SKILL_ATTR[name])
+      )
+    ) {
+      fail(entry.id, 'Só a opção de uma técnica concede perícia.');
+    }
+    let learnsAllAt: number | undefined;
+    if (entry.learnsAll) {
+      const { ref, quote } = entry.learnsAll;
+      const teacher = byRef(ref);
+      if (quoted(entry.id, quote, teacher)) {
+        if (
+          !entry.archetypeId ||
+          teacher?.archetypeId !== entry.archetypeId ||
+          !teacher.level
+        ) {
+          fail(entry.id, 'Só uma habilidade do arquétipo ensina as opções.');
+        } else learnsAllAt = teacher.level;
+      }
+    }
+    if (
+      entry.masteredIn &&
+      !kit.choiceSets.some((c) => c.id === entry.masteredIn)
+    ) {
+      fail(entry.id, `Conjunto "${entry.masteredIn}" não existe antes deste.`);
+    }
     kit.choiceSets.push({
+      ...(learnsAllAt ? { learnsAllAt } : {}),
+      ...(entry.masteredIn ? { masteredIn: entry.masteredIn } : {}),
+      ...(entry.grantsSkill ? { grantsSkill: true } : {}),
       id: entry.id,
       name: entry.name,
       ...(entry.archetypeId ? { archetypeId: entry.archetypeId } : {}),
@@ -350,6 +392,68 @@ export function applyOverlay(
       status: pending.length ? 'pending' : 'draft',
       pending,
     });
+  }
+
+  const { unarmored, martialArts } = overlay.combat ?? {};
+  if (unarmored) {
+    const { ref, setId, integrated, quote } = unarmored;
+    const power = byRef(ref);
+    const set = kit.choiceSets.find((c) => c.id === setId);
+    const extra = integrated ? byRef(integrated.ref) : undefined;
+    if (!quoted('combat.unarmored', quote, power)) {
+      // already reported
+    } else if (!power || !set) {
+      fail('combat.unarmored', 'Poder ou escolha da defesa não existe.');
+    } else if (
+      integrated &&
+      (!quoted('combat.unarmored', integrated.quote, extra) ||
+        integrated.attributes.some(
+          (k) => !integrated.quote.includes(ATTRIBUTE_ABBR[k])
+        ))
+    ) {
+      fail('combat.unarmored', 'Fórmula integrada fora do trecho citado.');
+    } else {
+      kit.combat = {
+        ...kit.combat,
+        unarmored: {
+          powerId: power.id,
+          setId,
+          ...(integrated && extra
+            ? {
+                integrated: {
+                  powerId: extra.id,
+                  attributes: integrated.attributes,
+                },
+              }
+            : {}),
+        },
+      };
+    }
+  }
+  if (martialArts) {
+    const { ref, quote, ...weapons } = martialArts;
+    const power = byRef(ref);
+    const dice = power
+      ? tableOf(power, /n[íi]ve(?:l|is)/i).flatMap(([levels, die]) => {
+          const fromLevel = Number(/\d+/.exec(levels ?? '')?.[0]);
+          return fromLevel && /^\d*d\d+$/.test(die ?? '')
+            ? [{ fromLevel, dice: die }]
+            : [];
+        })
+      : [];
+    const names = [...weapons.bodyWeapons, ...weapons.weapons];
+    if (!quoted('combat.martialArts', quote)) {
+      // already reported
+    } else if (!power || !dice.length) {
+      fail('combat.martialArts', 'Tabela de dados desarmados não encontrada.');
+    } else if (names.some((n) => !loosely(quote).includes(loosely(n)))) {
+      fail('combat.martialArts', 'Arma fora do trecho citado.');
+    } else {
+      kit.combat = {
+        ...kit.combat,
+        martialArts: { powerId: power.id, dice, ...weapons },
+      };
+    }
   }
 
   /** Pendings with no piece to hang on stay at draft level only. */

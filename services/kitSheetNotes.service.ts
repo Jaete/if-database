@@ -9,6 +9,7 @@ import {
   NO_NOTES,
   type IKitNotes,
 } from '../lib/classRules/sheetNotes';
+import { raceSizeOf, type IRaceSizeSource } from '../lib/classRules/size';
 import { isPublicClass } from '../lib/classView/visibility';
 import { WEAPON_FAMILY_SET, withWeaponFamilies } from '../lib/levelUpKit';
 
@@ -51,7 +52,12 @@ export async function getKitSheetNotes(
   }
   const raceId = String(player.raceId ?? '');
   const race = OBJECT_ID.test(raceId)
-    ? await RaceModel.findById(raceId).select('slug').lean<{ slug?: string }>()
+    ? await RaceModel.findById(raceId)
+        .select('slug size subraces')
+        .lean<IRaceSizeSource & { slug?: string }>()
     : null;
-  return buildKitNotes(kit, toClassSheet(kit, player, race?.slug), isStaff);
+  const sheet = toClassSheet(kit, player, race?.slug);
+  const size = raceSizeOf(race, sheet.race.choice);
+  if (size) sheet.race.size = size;
+  return buildKitNotes(kit, sheet, isStaff);
 }

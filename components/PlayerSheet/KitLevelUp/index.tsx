@@ -7,7 +7,7 @@ import type {
   IKitSealChoices,
 } from '@/lib/levelUp';
 import { ATTRIBUTE_CAP, ATTRIBUTE_LABELS } from '@/lib/levelUp';
-import { isWholePick, type ISlotPick } from '@/lib/kitDraft';
+import { isWholePick, judgeTechnique, type ISlotPick } from '@/lib/kitDraft';
 import { formatModifier, modifierOf, type AttributeKey } from '@/lib/stats';
 import { leadOf } from '@/lib/classView/screen';
 import { withoutPreamble } from '@/lib/classRules/sheetView';
@@ -108,8 +108,26 @@ const Inner = ({ plan }: { plan: IKitLevelPlan }) => {
     draft.picks[i] ? { slotLevel, ...draft.picks[i] } : null
   );
   const freshPicks = fresh.filter((p): p is ISlotPick => !!p);
+  // As on the server: without Chi the repertoire may run out for a slot.
+  const unfillable = (slot: number) =>
+    !!techniques.noChi &&
+    !(techniques.bySlot[slot] ?? []).some((state) => {
+      const power = techniques.powers.find((p) => p.id === state.powerId);
+      return (
+        power &&
+        !judgeTechnique(
+          state,
+          power,
+          [...effective, ...freshPicks],
+          [],
+          draft.choices
+        ).reasons.length
+      );
+    });
   const freshDone = open.every((slot, i) =>
-    isWholePick(draft.picks[i], stateOf(slot, draft.picks[i]?.powerId))
+    draft.picks[i]
+      ? isWholePick(draft.picks[i], stateOf(slot, draft.picks[i]?.powerId))
+      : unfillable(slot)
   );
   const nameOf = (pick: ISlotPick) => pickName(plan, pick);
 
@@ -213,15 +231,16 @@ const Inner = ({ plan }: { plan: IKitLevelPlan }) => {
               plan.energy.label,
               'PC',
               plan.energy,
-              plan.energy.swap?.attribute ?? 'con',
+              plan.energy.attribute ?? 'con',
               plan.energy.swap?.fromLevel ?? 1
             ),
             ...(plan.energy.swap
               ? {
                   earlier: {
-                    mod: modifierOf(attributeAfter('con')),
+                    attr: ATTRIBUTE_LABELS[plan.energy.swap.earlier][0],
+                    mod: modifierOf(attributeAfter(plan.energy.swap.earlier)),
                     retro:
-                      (modifierOf(attributeAfter('con')) -
+                      (modifierOf(attributeAfter(plan.energy.swap.earlier)) -
                         plan.energy.swap.earlierMod) *
                       (Math.min(plan.level, plan.energy.swap.fromLevel) - 1),
                     until: plan.energy.swap.fromLevel - 1,
@@ -420,6 +439,7 @@ const Inner = ({ plan }: { plan: IKitLevelPlan }) => {
           value={draft.picks[at] ?? null}
           others={[...effective, ...freshPicks.filter((p) => p !== fresh[at])]}
           archetypeId={archetypeId}
+          chosen={draft.choices}
           staff={staff}
           onChange={(pick) => {
             const picks = { ...draft.picks };
@@ -541,6 +561,7 @@ const Inner = ({ plan }: { plan: IKitLevelPlan }) => {
           archetypeId={draft.archetypeId!}
           swaps={draft.swaps}
           extra={freshPicks}
+          chosen={draft.choices}
           staff={staff}
           onSwap={(index, pick) => {
             const swaps = { ...draft.swaps };

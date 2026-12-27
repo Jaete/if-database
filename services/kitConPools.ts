@@ -1,5 +1,7 @@
 import CharacterClassModel from '../db/classes/classes';
 import type { IClassKit } from '../db/classDrafts/classKit.d';
+import { classEnergyAttribute } from '../lib/classRules/hp';
+import type { IClassPicks } from '../db/players/player.d';
 import {
   conEditPools,
   hasOpenLevel,
@@ -103,9 +105,13 @@ function heldAfter(
  * removes it too. A value the staff typed for them wins. Changes `data`, the
  * body about to be written; `stored` is the sheet as it is.
  */
-export async function applyKitConPools(stored: Doc, data: Doc): Promise<void> {
+export async function applyKitConPools(
+  stored: Doc,
+  data: Doc,
+  picks?: IClassPicks | null
+): Promise<void> {
   const typedIn = { chi: data.chi, mana: data.mana };
-  const moved = await movePools(stored, data);
+  const moved = await movePools(stored, data, picks);
   heldAfter(stored, typedIn, data, moved);
   clampToMax(stored, typedIn, data);
 }
@@ -126,7 +132,8 @@ function clampToMax(stored: Doc, typedIn: Doc, data: Doc) {
 /** Moves the pools in `data`; returns the held points when they changed. */
 async function movePools(
   stored: Doc,
-  data: Doc
+  data: Doc,
+  picks: IClassPicks | null | undefined
 ): Promise<IKitState['held'] | null | undefined> {
   const swapped =
     'archetype' in data && slugOf(data.archetype) !== slugOf(stored.archetype);
@@ -136,10 +143,15 @@ async function movePools(
     dropMana(stored, data);
     return;
   }
-  if (!isRecord(data.playerStats) && !swapped) return;
+  const state = kitStateOf(stored);
+  // A staff edit of the picks may change the attribute that feeds Chi.
+  const recast =
+    picks !== undefined &&
+    classEnergyAttribute(picks?.choices) !==
+      classEnergyAttribute(state.picks?.choices);
+  if (!isRecord(data.playerStats) && !swapped && !recast) return;
   if (!/^[0-9a-f]{24}$/i.test(classId)) return;
 
-  const state = kitStateOf(stored);
   const stats = {
     ...state.stats,
     ...(isRecord(data.playerStats)
@@ -154,7 +166,8 @@ async function movePools(
     klass.kit,
     state,
     stats,
-    swapped ? slugOf(data.archetype) : state.archetypeSlug
+    swapped ? slugOf(data.archetype) : state.archetypeSlug,
+    picks === undefined ? state.picks : (picks ?? {})
   );
 
   if (hp !== undefined && isRecord(data.playerStats)) {

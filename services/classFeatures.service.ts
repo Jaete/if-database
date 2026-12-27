@@ -8,7 +8,11 @@ import {
   toClassSheet,
   type IPlayerClassSource,
 } from '../lib/classRules/fromPlayer';
-import { optionSetOf, replacementOf } from '../lib/classRules/options';
+import {
+  heldChoices,
+  optionSetOf,
+  replacementOf,
+} from '../lib/classRules/options';
 import { readerView } from '../lib/classRules/readerView';
 import {
   grantedPowers,
@@ -290,7 +294,7 @@ export function getKitClassAbilities(
   });
 
   // One pick per open slot: a sheet that lost levels keeps the rest stored.
-  const free = slotLevels(kit, sheet.level);
+  const free = slotLevels(kit, sheet.level, sheet.archetype?.id);
   // What belongs to another archetype stays stored but is not shown.
   const ofOther = (id?: string) => !!id && id !== archetype?.id;
   for (const pick of sheet.techniques) {
@@ -318,7 +322,7 @@ export function getKitClassAbilities(
   }
 
   if (!published) return out;
-  for (const { setId, optionId } of sheet.choices) {
+  for (const { setId, optionId } of heldChoices(kit, sheet)) {
     const set = sets.get(setId);
     const option = set?.freeText
       ? optionId.trim()

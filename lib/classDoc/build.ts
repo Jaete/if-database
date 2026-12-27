@@ -124,7 +124,10 @@ function linkPowers(kit: IClassKit) {
 /** Holes in the P numbering: powers the documents mention but do not bring. */
 function missingRefs(kit: IClassKit): IDraftPending[] {
   const numbers = new Set(
-    kit.powers.flatMap((p) => (p.ref ? [Number(p.ref.slice(1))] : []))
+    kit.powers.flatMap((p) =>
+      // Other trails ("MON-T01") are ids, not a numbering with holes.
+      p.ref && /^P\d+$/.test(p.ref) ? [Number(p.ref.slice(1))] : []
+    )
   );
   if (!numbers.size) return [];
   const out: IDraftPending[] = [];
@@ -207,12 +210,12 @@ export function buildClassDoc(
     }
   });
 
-  // Images: the media table is the reference and inline images must agree. A
-  // document with no such table has only the inline ones.
+  // Images: the media table is the reference and inline images, when there are
+  // any, must agree. A document with no such table has only the inline ones.
   const imageFor = (name: string, key: string) => {
     const listed = ctx.media.get(key === 'capa' ? fold(kit.name) : key);
     const inline = ctx.inline.get(key);
-    if (ctx.media.size && listed !== inline) {
+    if (ctx.media.size && ctx.inline.size && listed !== inline) {
       fail(name, `Imagem diverge entre o texto e o registro de mídia.`);
     }
     const url = ctx.media.size ? listed : inline;

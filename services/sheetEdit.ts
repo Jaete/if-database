@@ -255,16 +255,22 @@ export async function staffEditSheet(
   let speed: Awaited<ReturnType<typeof planStaffSpeed>> = null;
   try {
     // Before the speed plan, which merges into `data.combat` when there is one.
-    if (before) await applyKitConPools(before, data);
+    const classPicks =
+      hasClassPicks && before
+        ? await planStaffClassPicks(before, data, fields.classPicks)
+        : {};
+    if (before) {
+      await applyKitConPools(
+        before,
+        data,
+        'classPicks' in classPicks ? classPicks.classPicks : undefined
+      );
+    }
     if (hasSpeed && before) {
       speed = await planStaffSpeed(before, data, fields.staffSpeed);
     }
     const origin =
       hasOrigin && before ? await planStaffOrigin(before, fields) : null;
-    const classPicks =
-      hasClassPicks && before
-        ? await planStaffClassPicks(before, data, fields.classPicks)
-        : {};
     const set = { ...speed?.set, ...origin?.set, ...classPicks };
     const unset = { ...speed?.unset, ...origin?.unset };
     updated =

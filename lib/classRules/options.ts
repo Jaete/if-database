@@ -6,8 +6,8 @@ import type {
   IKitPower,
 } from '../../db/classDrafts/classKit.d';
 import { FREE_TEXT_MAX } from '../catalogPicks';
-import { isTechnique } from './slots';
-import type { IClassSheet, IOptionState } from './types';
+import { clampLevel, isTechnique } from './slots';
+import type { IClassSheet, IOptionState, ISheetChoice } from './types';
 
 interface IRulesChoiceSet extends IKitChoiceSet {
   /** The option is a technique the sheet already knows. */
@@ -17,6 +17,9 @@ interface IRulesChoiceSet extends IKitChoiceSet {
 // The document asks for this choice in the text only; the kit has no set for it.
 export const KNOWN_BEGINNER =
   /escolha uma t[ée]cnica ativa iniciante conhecida/i;
+
+export const NOT_MASTERED = 'Ainda não dominada.';
+export const NONE_MASTERED = 'Requer um tipo de arma já dominado.';
 
 const ANATOMY_NOTE =
   'Depende da anatomia real do personagem; confirmado pelo narrador.';
@@ -82,6 +85,32 @@ export function optionSetOf(
   return ofArchetype.length === 1 ? ofArchetype[0] : undefined;
 }
 
+/**
+ * The level choices of the sheet plus the options an archetype ability teaches
+ * without asking. Derived on every read: never stored.
+ */
+export function heldChoices(
+  kit: IClassKit,
+  sheet: IClassSheet
+): ISheetChoice[] {
+  const learned = kit.choiceSets.flatMap((set) => {
+    if (
+      !set.learnsAllAt ||
+      set.archetypeId !== sheet.archetype?.id ||
+      clampLevel(sheet.level) < set.learnsAllAt
+    ) {
+      return [];
+    }
+    return set.options
+      .filter(
+        (o) =>
+          !sheet.choices.some((c) => c.setId === set.id && c.optionId === o.id)
+      )
+      .map((o) => ({ setId: set.id, optionId: o.id }));
+  });
+  return [...sheet.choices, ...learned];
+}
+
 /** Options already held, by level choices and by techniques alike. */
 export function takenOptions(
   kit: IClassKit,
@@ -112,16 +141,25 @@ export function optionStates(
   const anatomical = kit.powers
     .find((p) => p.id === set.powerId)
     ?.tags.some((tag) => tag.toLowerCase() === 'anatomia');
+  const mastered = set.masteredIn
+    ? heldChoices(kit, sheet)
+        .filter((c) => c.setId === set.masteredIn)
+        .map((c) => c.optionId)
+    : null;
   return set.options.map((o) => {
+    const unmastered = !!mastered && !mastered.includes(o.id);
     const reason = taken.includes(o.id)
       ? 'Já escolhida.'
       : known && !known.includes(o.id)
         ? 'Técnica ainda não conhecida.'
-        : undefined;
+        : unmastered
+          ? NOT_MASTERED
+          : undefined;
     return {
       ...o,
       locked: !!reason,
       ...(reason ? { reason } : {}),
+      ...(reason === NOT_MASTERED ? { unlockedBy: set.masteredIn } : {}),
       ...(anatomical ? { note: ANATOMY_NOTE } : {}),
     };
   });

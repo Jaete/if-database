@@ -11,6 +11,13 @@ import {
   techniqueCatalog,
   type ISheetRace,
 } from '../lib/classRules';
+import { raceSizeOf } from '../lib/classRules/size';
+import { classEnergyAttribute } from '../lib/classRules/hp';
+import {
+  raceLacksChi,
+  withoutChiDie,
+  type IRaceEnergySource,
+} from '../lib/classRules/raceEnergy';
 import { readerView } from '../lib/classRules/readerView';
 import { isPublicClass } from '../lib/classView/visibility';
 import {
@@ -109,9 +116,12 @@ export async function loadCreationKit(
     : klass.kit;
   const race = OBJECT_ID.test(String(raceId ?? ''))
     ? await RaceModel.findById(String(raceId))
-        .select('slug')
-        .lean<{ slug?: string }>()
+        .select('slug size traits subraces')
+        .lean<IRaceEnergySource & { slug?: string }>()
     : null;
+  const choice = raceChoice as ICitizenRaceChoice | undefined;
+  const noChi = raceLacksChi(race, choice?.subrace);
+  const size = raceSizeOf(race, choice);
   const view = readerView(kit);
   const powers = [
     ...view.abilities,
@@ -119,11 +129,13 @@ export async function loadCreationKit(
     ...view.archetypes.flatMap((a) => [...a.abilities, ...a.techniques]),
   ];
   return {
-    kit,
+    kit: noChi ? withoutChiDie(kit) : kit,
     published: isPublicClass(klass),
     race: {
       race: race?.slug,
-      choice: raceChoice as ICitizenRaceChoice | undefined,
+      choice,
+      ...(noChi ? { noChi } : {}),
+      ...(size ? { size } : {}),
     },
     visible: {
       powers: new Set(powers.map((p) => p.id)),
@@ -166,6 +178,7 @@ export function kitCreationView(
       .map((i) => ({ label: i.label, value: i.value })),
     gil: creation.gil,
     hasEnergy: !!poolDie(kit, 'energy'),
+    energyAttribute: classEnergyAttribute(sheet.choices),
     techniques: {
       count: openSlots(kit, empty).length,
       // Locked ones included, with the reason.
@@ -207,6 +220,7 @@ export function kitCreationView(
         label: grant.label,
         slot: grant.slot,
         tier: grant.tier,
+        optional: !!grant.optional,
         options: grantOptions(grant, items),
         excluded: excludedOptions(grant, items, kit.name),
       })),

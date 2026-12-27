@@ -4,9 +4,10 @@
  */
 
 import type { IClassKit } from '../../db/classDrafts/classKit.d';
-import { hpGainOf } from '../levelUp';
+import { ATTRIBUTE_LABELS, hpGainOf } from '../levelUp';
 import { type AttributeKey, modifierOf } from '../stats';
 import { MAX_LEVEL } from '../xp';
+import type { ISheetChoice } from './types';
 
 /** "d10" → 10; `null` while the class has no die. */
 export function hitDieSides(hitDie: string | undefined): number | null {
@@ -90,12 +91,34 @@ function chiRuleAt(
     .sort((a, b) => b.fromLevel - a.fromLevel)[0];
 }
 
-/** The attribute that feeds the Chi of `level`: CON unless a rule swaps it. */
+/** The level 1 choice set of a class that lets the player pick the attribute. */
+export const ENERGY_ATTRIBUTE_SET = 'atributo-energetico';
+
+/** The attribute the class itself feeds Chi with: the one chosen, else CON. */
+export function classEnergyAttribute(
+  choices: readonly ISheetChoice[] | undefined
+): AttributeKey {
+  const chosen = choices?.find(
+    (c) => c.setId === ENERGY_ATTRIBUTE_SET
+  )?.optionId;
+  const found = (Object.keys(ATTRIBUTE_LABELS) as AttributeKey[]).find(
+    (k) => ATTRIBUTE_LABELS[k][0].toLowerCase() === chosen
+  );
+  return found ?? 'con';
+}
+
+/**
+ * The attribute that feeds the Chi of `level`: the class's (see
+ * `classEnergyAttribute`) unless an archetype rule swaps it.
+ */
 export const energyAttributeAt = (
   kit: Pick<IClassKit, 'archetypes'>,
   archetypeId: string | null | undefined,
-  level: number
-): AttributeKey => chiRuleAt(kit, archetypeId, level)?.attribute ?? 'con';
+  level: number,
+  choices?: readonly ISheetChoice[]
+): AttributeKey =>
+  chiRuleAt(kit, archetypeId, level)?.attribute ??
+  classEnergyAttribute(choices);
 
 /** An archetype's Mana reserve: its die, attribute and first eligible level. */
 export interface IManaRule {

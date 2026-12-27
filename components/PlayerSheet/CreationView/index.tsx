@@ -34,6 +34,7 @@ import KitLocked from './KitLocked';
 import KitTechniqueStep from './KitTechniqueStep';
 import {
   chosenItem,
+  declinedGrant,
   heldTechniques,
   kitRows,
   kitViewOf,
@@ -160,7 +161,10 @@ const CreationView = () => {
     (i) => i.step === 'nivel1' && !i.part && i.kind === 'required'
   );
   const items = kit
-    ? kit.equipment.grants.filter((g) => chosenItem(kit, kitPicks, g.id)).length
+    ? kit.equipment.grants.filter(
+        (g) =>
+          chosenItem(kit, kitPicks, g.id) || declinedGrant(kit, kitPicks, g.id)
+      ).length
     : 0;
   const level1Text = kit
     ? kitRows(kit, kitPicks)

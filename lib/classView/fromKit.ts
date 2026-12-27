@@ -131,6 +131,7 @@ export function viewFromKit(
         return nameOfArchetype(r.id);
       case 'power':
         return byId.get(r.id)?.name;
+      case 'size':
       case 'text':
         return r.text;
       case 'choice':

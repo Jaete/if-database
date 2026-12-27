@@ -14,15 +14,14 @@ import type { IClassViewPower, IClassViewTable } from '../classView/types';
 import { isPublicClass } from '../classView/visibility';
 import { ATTRIBUTE_LABELS } from '../levelUp';
 import type { AttributeKey } from '../stats';
+import { MAX_LEVEL } from '../xp';
 import { dueChoices } from './choices';
 import { awaitedAbilities, awaitedText, raceWarnings } from './eligibility';
 import { opensAt } from './casting';
+import { ENERGY_ATTRIBUTE_SET, energyAttributeAt } from './hp';
 import { toClassSheet, type IPlayerClassSource } from './fromPlayer';
-import { optionSetOf, replacementOf } from './options';
-import {
-  archetypeProficiencies,
-  type ISheetProficiency,
-} from './proficiencies';
+import { heldChoices, optionSetOf, replacementOf } from './options';
+import { sheetProficiencies, type ISheetProficiency } from './proficiencies';
 import { readerView } from './readerView';
 import { usesArchetypeDc } from './saveDc';
 import { grantedPowers, isTechnique, proficiencyAt, slotLevels } from './slots';
@@ -100,13 +99,26 @@ export interface IKitSheetView {
   nextSlotLevel?: number;
   archetypeLevel?: number;
   archetype?: IKitSheetArchetype;
-  /** Given by the archetype; laid over the stored proficiencies on screen. */
+  /** Given by the archetype or a technique; laid over the stored proficiencies on screen. */
   proficiencies?: ISheetProficiency[];
+  /** Class rules of the AC and of the unarmed attack. */
+  combat?: ISheetCombatRules;
   /** Level choices of the class itself (weapon family), made or due. */
   levelSets?: { id: string; name: string; values: string[] }[];
 }
 
 export { usesArchetypeDc };
+
+export interface ISheetCombatRules {
+  /** Each formula is 10 plus its attributes; they never add up. */
+  unarmored?: { label: string; formulas: AttributeKey[][] };
+  martialArts?: {
+    dice: string;
+    categories: string[];
+    bodyWeapons: string[];
+    weapons: string[];
+  };
+}
 
 export const BROKEN_TEXT =
   'Inutilizável: a raça atual não tem a anatomia que ela usa.';
@@ -180,7 +192,7 @@ export function assignSlots(
   sheet: IClassSheet
 ): { slotLevel: number; pick?: ISheetTechnique }[] {
   const left = [...sheet.techniques];
-  return slotLevels(kit, sheet.level).map((slotLevel) => {
+  return slotLevels(kit, sheet.level, sheet.archetype?.id).map((slotLevel) => {
     const i = left.findIndex((t) => t.slotLevel === slotLevel);
     return i < 0 ? { slotLevel } : { slotLevel, pick: left.splice(i, 1)[0] };
   });
@@ -232,6 +244,52 @@ function unusableReasons(
   return new Map([...replaced, ...broken]);
 }
 
+// ── Combat ───────────────────────────────────────────────
+
+function combatRules(
+  kit: IClassKit,
+  sheet: IClassSheet
+): ISheetCombatRules | undefined {
+  const { unarmored, martialArts } = kit.combat ?? {};
+  const granted = new Set(grantedPowers(kit, sheet).map((p) => p.id));
+  const rules: ISheetCombatRules = {};
+  if (unarmored && granted.has(unarmored.powerId)) {
+    const chosen = sheet.choices.find(
+      (c) => c.setId === unarmored.setId
+    )?.optionId;
+    const attribute =
+      (Object.keys(ATTRIBUTE_LABELS) as AttributeKey[]).find(
+        (k) => ATTRIBUTE_LABELS[k][0].toLowerCase() === chosen
+      ) ?? 'dex';
+    const { integrated } = unarmored;
+    rules.unarmored = {
+      label:
+        kit.powers.find((p) => p.id === unarmored.powerId)?.name ??
+        'Defesa desarmada',
+      formulas: [
+        [attribute],
+        ...(integrated &&
+        sheet.techniques.some((t) => t.powerId === integrated.powerId)
+          ? [integrated.attributes]
+          : []),
+      ],
+    };
+  }
+  if (martialArts && granted.has(martialArts.powerId)) {
+    const { dice, categories, bodyWeapons, weapons } = martialArts;
+    const current = dice.filter((d) => d.fromLevel <= sheet.level).at(-1);
+    if (current) {
+      rules.martialArts = {
+        dice: current.dice,
+        categories,
+        bodyWeapons,
+        weapons,
+      };
+    }
+  }
+  return rules.unarmored || rules.martialArts ? rules : undefined;
+}
+
 // ── Build ────────────────────────────────────────────────
 
 export interface IKitSheetSource extends IPlayerClassSource {
@@ -269,7 +327,7 @@ export function buildKitSheet(
       ? optionId.trim()
       : choiceViews.get(set.id)?.options.find((o) => o.id === optionId)?.name;
   const chosenIn = (set: IKitChoiceSet) =>
-    (replacementOf(kit, sheet, set.id) ? [] : sheet.choices)
+    (replacementOf(kit, sheet, set.id) ? [] : heldChoices(kit, sheet))
       .filter((c) => c.setId === set.id)
       .flatMap((c) => optionName(set, c.optionId) || []);
 
@@ -285,18 +343,36 @@ export function buildKitSheet(
     const written = Object.values(ATTRIBUTE_LABELS).filter(([abbr]) =>
       new RegExp(`\\b${abbr}\\b`).test(chosen.dc!)
     );
-    const abbr = set
-      ? chosenIn(set)[0]
-      : written.length === 1
-        ? written[0][0]
-        : undefined;
-    const found = (Object.keys(ATTRIBUTE_LABELS) as AttributeKey[]).find(
-      (k) => ATTRIBUTE_LABELS[k][0] === abbr
+    // "MOD Energético": the attribute that feeds this sheet's Chi.
+    const energetic =
+      /energ[ée]tic/i.test(chosen.dc) &&
+      kit.choiceSets.some((s) => s.id === ENERGY_ATTRIBUTE_SET);
+    const abbr = energetic
+      ? ATTRIBUTE_LABELS[
+          energyAttributeAt(kit, chosen.id, sheet.level, sheet.choices)
+        ][0]
+      : set
+        ? chosenIn(set)[0]
+        : written.length === 1
+          ? written[0][0]
+          : undefined;
+    // "FOR ou DES" is decided at each use: both numbers are shown.
+    const either =
+      !abbr && !set && /\bFOR ou DES$/.test(chosen.dc) ? written : [];
+    const options = (Object.keys(ATTRIBUTE_LABELS) as AttributeKey[]).flatMap(
+      (k) => {
+        const [label, name] = ATTRIBUTE_LABELS[k];
+        const modifier = player.playerStats?.[k]?.modifier;
+        return (label === abbr || either.some(([a]) => a === label)) &&
+          typeof modifier === 'number'
+          ? [{ total: 8 + pb + modifier, name }]
+          : [];
+      }
     );
-    const modifier = found && player.playerStats?.[found]?.modifier;
-    return found && typeof modifier === 'number'
-      ? `${8 + pb + modifier}, com ${ATTRIBUTE_LABELS[found][1]}`
-      : chosen.dc;
+    if (options.length !== (either.length || 1)) return chosen.dc;
+    return options.every((o) => o.total === options[0].total)
+      ? `${options[0].total}, com ${options.map((o) => o.name).join(' ou ')}`
+      : options.map((o) => `${o.total}, com ${o.name}`).join(', ou ');
   };
   const dc = saveDc();
   const castingView = (): IKitSheetCasting | undefined => {
@@ -463,11 +539,12 @@ export function buildKitSheet(
       : [];
   });
 
-  const proficiencies =
-    published && chosen ? archetypeProficiencies(kit, sheet) : [];
+  const proficiencies = published ? sheetProficiencies(kit, sheet) : [];
 
-  const nextSlot = kit.progression.find(
-    (r) => r.level > sheet.level && r.techniquePicks > 0
+  const combat = published ? combatRules(kit, sheet) : undefined;
+
+  const nextSlotLevel = slotLevels(kit, MAX_LEVEL, sheet.archetype?.id).find(
+    (level) => level > sheet.level
   );
 
   return {
@@ -491,12 +568,13 @@ export function buildKitSheet(
           .map((p) => ({ name: p.name, level: p.level! }))
       : [],
     slots,
-    ...(nextSlot ? { nextSlotLevel: nextSlot.level } : {}),
+    ...(nextSlotLevel !== undefined ? { nextSlotLevel } : {}),
     ...(kit.archetypeLevel !== undefined
       ? { archetypeLevel: kit.archetypeLevel }
       : {}),
     ...(archetype ? { archetype } : {}),
     ...(proficiencies.length ? { proficiencies } : {}),
+    ...(combat ? { combat } : {}),
     ...(levelSets.length ? { levelSets } : {}),
   };
 }

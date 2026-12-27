@@ -17,16 +17,35 @@ export const rowsUpTo = (kit: IClassKit, level: number): IKitLevel[] =>
     .filter((row) => row.level <= clampLevel(level))
     .sort((a, b) => a.level - b.level);
 
-/** One entry per technique slot open at `level`: the slot's level. */
-export const slotLevels = (kit: IClassKit, level: number): number[] =>
-  rowsUpTo(kit, level).flatMap((row) =>
-    Array<number>(row.techniquePicks).fill(row.level)
-  );
+/**
+ * One entry per technique slot open at `level`: the slot's level. The table's
+ * slots plus the general ones an ability gives, which may depend on the
+ * archetype.
+ */
+export const slotLevels = (
+  kit: IClassKit,
+  level: number,
+  archetypeId?: string
+): number[] =>
+  [
+    ...rowsUpTo(kit, level).flatMap((row) =>
+      Array<number>(row.techniquePicks).fill(row.level)
+    ),
+    ...grantedPowers(
+      kit,
+      archetypeId ? { archetype: { id: archetypeId } } : {},
+      level
+    ).flatMap((p) => Array<number>(p.generalPicks ?? 0).fill(p.level ?? 1)),
+  ].sort((a, b) => a - b);
+
+/** Whether the slots at this level come from an ability: general ones only. */
+export const isGeneralSlot = (kit: IClassKit, slotLevel: number): boolean =>
+  kit.powers.some((p) => !!p.generalPicks && (p.level ?? 1) === slotLevel);
 
 /** Slots still empty, as slot levels. */
 export function openSlots(kit: IClassKit, sheet: IClassSheet): number[] {
   const filled = sheet.techniques.map((t) => t.slotLevel);
-  return slotLevels(kit, sheet.level).filter((level) => {
+  return slotLevels(kit, sheet.level, sheet.archetype?.id).filter((level) => {
     const i = filled.indexOf(level);
     if (i < 0) return true;
     filled.splice(i, 1);
@@ -62,8 +81,8 @@ export const universalGains = (kit: IClassKit, level: number) =>
  */
 export function grantedPowers(
   kit: IClassKit,
-  sheet: IClassSheet,
-  level: number = sheet.level
+  sheet: { level?: number; archetype?: { id: string } },
+  level: number = sheet.level ?? 1
 ): IKitPower[] {
   const reached = clampLevel(level);
   return kit.powers

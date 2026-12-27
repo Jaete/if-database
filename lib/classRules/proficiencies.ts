@@ -1,4 +1,4 @@
-/** Proficiencies the sheet has through its archetype, right now. */
+/** Proficiencies the sheet has through its archetype and techniques. */
 
 import type {
   IClassKit,
@@ -6,16 +6,49 @@ import type {
   IKitWeaponMatch,
 } from '../../db/classDrafts/classKit.d';
 import { fold } from '../raceDoc/text';
-import { grantedPowers } from './slots';
+import type { TSkillGrant } from '../skills';
+import { optionSetOf } from './options';
+import { grantedPowers, slotLevels } from './slots';
 import type { IClassSheet } from './types';
 
 export interface ISheetProficiency extends Omit<
   IKitProficiencyGrant,
   'powerId'
 > {
-  /** Archetype name. */
+  /** Archetype or technique name. */
   origin: string;
+  /** Given by a technique, not by the archetype. */
+  technique?: boolean;
 }
+
+/**
+ * Skills taken inside a technique (Treinamento Monástico). Only a pick that
+ * holds a slot now counts, so a reopened level leaves nothing behind.
+ */
+function techniqueProficiencies(
+  kit: IClassKit,
+  sheet: IClassSheet
+): ISheetProficiency[] {
+  const free = slotLevels(kit, sheet.level, sheet.archetype?.id);
+  return sheet.techniques.flatMap((pick) => {
+    const at = free.indexOf(pick.slotLevel);
+    if (at < 0) return [];
+    free.splice(at, 1);
+    const power = kit.powers.find((p) => p.id === pick.powerId);
+    const set = power && optionSetOf(kit, power);
+    const skill =
+      set?.grantsSkill && set.options.find((o) => o.id === pick.option)?.name;
+    return skill ? [{ skill, origin: power!.name, technique: true }] : [];
+  });
+}
+
+export const sheetProficiencies = (
+  kit: IClassKit,
+  sheet: IClassSheet
+): ISheetProficiency[] => [
+  ...archetypeProficiencies(kit, sheet),
+  ...techniqueProficiencies(kit, sheet),
+];
 
 export function archetypeProficiencies(
   kit: IClassKit,
@@ -32,10 +65,12 @@ export function archetypeProficiencies(
 export const skillGrantOrigins = (
   grants: readonly ISheetProficiency[] | undefined,
   skill: string
-): string[] =>
+): TSkillGrant[] =>
   (grants ?? [])
     .filter((g) => g.skill && fold(g.skill) === fold(skill))
-    .map((g) => g.origin);
+    .map((g) =>
+      g.technique ? { source: 'technique', label: g.origin } : g.origin
+    );
 
 /** "Operação de canhões · Pirata", for one of the sheet's proficiency lists. */
 export const listGrants = (

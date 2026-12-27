@@ -370,4 +370,84 @@ test('an archetype proficiency is quoted by its own ability', () => {
   );
 });
 
+// ── Second layout: numbered sections and technique rows ──
+
+const COMPACT = load('compacto.md');
+const COMPACT_OVERLAY: IClassOverlay = {
+  requirements: [
+    {
+      target: 'archetype:bordador',
+      requirement: { kind: 'text', text: 'Tamanho pequeno.' },
+      quote: 'tamanho pequeno',
+    },
+  ],
+};
+const compact = buildClassDoc(COMPACT, COMPACT_OVERLAY);
+const woven = compact.kit!;
+const piece = (name: string) => woven.powers.find((p) => p.name === name)!;
+
+test('compact layout: no errors and nothing left unread', () => {
+  assert.deepEqual(compact.issues, []);
+  assert.equal(woven.slug, 'tecelao');
+  assert.equal(woven.docVersion, '0.3');
+  assert.deepEqual(woven.roles, ['Controle', 'Apoio', 'Mobilidade']);
+  assert.equal(woven.identity, 'O Tecelão luta com fios.');
+  assert.equal(woven.resourceLabel, 'Chi (PC)');
+  assert.ok(woven.info.some((i) => i.label === 'Proficiências em armas'));
+  assert.deepEqual(
+    woven.sharedRules.map((r) => r.split(':')[0]),
+    ['Agulhas', 'As notas usam a escala de um a cinco.', 'Seleção']
+  );
+  assert.ok(woven.notes.some((n) => /dependências editoriais/.test(n.text)));
+});
+
+test('compact layout: ranks are named by the progression', () => {
+  assert.deepEqual(
+    woven.powers
+      .filter((p) => p.origin === 'base')
+      .map((p) => [p.name, p.level]),
+    [
+      ['Nó', 1],
+      ['Laçada I', 1],
+      ['Laçada II', 5],
+    ]
+  );
+  assert.equal(piece('Nó').summary, 'Prende.');
+  assert.equal(piece('Nó').description, 'Prende o fio ao alvo.');
+  assert.deepEqual(piece('Laçada I').limits, [{ max: 1, per: 'long-rest' }]);
+  assert.match(
+    messages(COMPACT.replace('Laçada II', 'Outra'), COMPACT_OVERLAY),
+    /não nomeia o estágio do nível 5/
+  );
+});
+
+test('compact layout: archetype profile and ability tags', () => {
+  const [a] = woven.archetypes;
+  assert.deepEqual(a.roles, ['Pontos', 'Remendos', 'Costura fina']);
+  assert.equal(a.availability, 'Tamanho pequeno.');
+  assert.equal(a.profile?.protection, 5);
+  assert.deepEqual(a.description, ['Não é alfaiate.', 'Trabalha sentado.']);
+  assert.equal(a.notes.length, 1);
+  const back = piece('Ponto Atrás');
+  assert.equal(back.level, 3);
+  assert.equal(back.type, 'Reação');
+  assert.deepEqual(back.costs, [{ text: '1 PC', resource: 'pc', amount: 1 }]);
+});
+
+test('compact layout: a technique row gives id, cost, limit and need', () => {
+  const long = piece('Fio Longo');
+  assert.equal(long.ref, 'TEC-T02');
+  assert.equal(long.origin, 'exclusive');
+  assert.equal(long.type, undefined);
+  assert.deepEqual(long.costs, [{ text: '+1 PC', resource: 'pc', amount: 1 }]);
+  assert.deepEqual(long.limits, [{ max: 1, per: 'own-turn' }]);
+  assert.deepEqual(long.requires, [
+    { kind: 'archetype', id: 'bordador' },
+    { kind: 'power', id: 'ponto-atras' },
+  ]);
+  assert.equal(piece('Fio Curto').type, 'Passiva');
+  assert.equal(woven.image?.url, 'https://i.imgur.com/capa.png');
+  assert.equal(woven.archetypes[0].image?.alt, 'Bordador');
+});
+
 console.log(`\n${passed} testes passaram.`);

@@ -13,8 +13,12 @@ import {
   optionStates,
   optionSetOf,
   replacementOf,
+  heldChoices,
+  NONE_MASTERED,
 } from './options';
-import { clampLevel, grantedPowers, isTechnique } from './slots';
+import { needsChi } from './raceEnergy';
+import { sizeFit } from './size';
+import { clampLevel, grantedPowers, isGeneralSlot, isTechnique } from './slots';
 import type { IClassSheet, IEligibility, ISheetRace } from './types';
 
 /**
@@ -96,7 +100,7 @@ function unmet(requirement: IKitRequirement, ctx: IContext): string | null {
         return `Requer ${set?.name ?? requirement.set}, substituída por ${replacement.name}.`;
       }
       const picked = [
-        ...sheet.choices
+        ...heldChoices(kit, sheet)
           .filter((c) => c.setId === requirement.set)
           .map((c) => c.optionId),
         ...sheet.techniques.flatMap((t, i) => {
@@ -120,10 +124,17 @@ function unmet(requirement: IKitRequirement, ctx: IContext): string | null {
         options ? `: ${options.join(' ou ')}` : ''
       }.`;
     }
+    case 'size':
+      return ctx.keepRace || sizeFit(requirement, sheet.race) !== false
+        ? null
+        : `${requirement.text.replace(/\.$/, '')}: a raça é de categoria ${sheet.race.size}.`;
     case 'text':
       return null;
   }
 }
+
+export const SIZE_UNKNOWN_NOTE =
+  'A categoria de tamanho não está definida na ficha racial: a staff valida manualmente.';
 
 function judge(
   requirements: IKitRequirement[],
@@ -133,6 +144,12 @@ function judge(
   const notes: string[] = [];
   for (const requirement of requirements) {
     if (requirement.kind === 'text') notes.push(requirement.text);
+    if (requirement.kind === 'size') {
+      notes.push(requirement.text);
+      if (sizeFit(requirement, ctx.sheet.race) === undefined) {
+        notes.push(SIZE_UNKNOWN_NOTE);
+      }
+    }
     const reason = unmet(requirement, ctx);
     if (reason) reasons.push(reason);
   }
@@ -216,6 +233,24 @@ export function raceWarnings(kit: IClassKit, sheet: IClassSheet): string[] {
   ];
 }
 
+/**
+ * What the staff has to look at on a held archetype: the race no longer fits
+ * its size, or states no category. Nothing is removed.
+ */
+export function sizeWarnings(kit: IClassKit, sheet: IClassSheet): string[] {
+  const archetype = kit.archetypes.find((a) => a.id === sheet.archetype?.id);
+  return (archetype?.requires ?? []).flatMap((r) => {
+    if (r.kind !== 'size') return [];
+    const fit = sizeFit(r, sheet.race);
+    if (fit) return [];
+    return [
+      fit === false
+        ? `${archetype!.name}: ${r.text.replace(/\.$/, '')}: a raça é de categoria ${sheet.race.size}.`
+        : `${archetype!.name}: ${r.text.replace(/\.$/, '')}: categoria de tamanho não definida, valide manualmente.`,
+    ];
+  });
+}
+
 /** May this archetype be chosen now? */
 export function archetypeEligibility(
   kit: IClassKit,
@@ -294,6 +329,9 @@ export function techniqueEligibility(
     reasons.push('Concedida pela classe; não ocupa vaga de técnica.');
   }
   if (power.status === 'reserved') reasons.push('Vaga reservada.');
+  if (power.origin !== 'general' && isGeneralSlot(kit, slotLevel)) {
+    reasons.push('Esta vaga é só para técnica geral.');
+  }
   if (power.level !== undefined && level < power.level) {
     reasons.push(`Requer nível ${power.level}.`);
   }
@@ -319,10 +357,15 @@ export function techniqueEligibility(
     reasons.push(
       isKnownTechniqueSet(set)
         ? 'Requer uma técnica ativa iniciante já conhecida.'
-        : set.options.length
-          ? 'Todas as opções já foram escolhidas.'
-          : `Ainda sem conteúdo cadastrado: ${set.name}.`
+        : set.masteredIn
+          ? NONE_MASTERED
+          : set.options.length
+            ? 'Todas as opções já foram escolhidas.'
+            : `Ainda sem conteúdo cadastrado: ${set.name}.`
     );
+  }
+  if (!keepRace && sheet.race.noChi && needsChi(power)) {
+    reasons.push('A raça não possui Chi (PC) para pagar o custo.');
   }
   const result = judge(
     requires,

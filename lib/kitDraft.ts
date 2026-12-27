@@ -11,6 +11,7 @@ import type {
   TRollMode,
 } from './levelUp';
 import type { AttributeKey } from './stats';
+import { NONE_MASTERED } from './classRules/options';
 import type { IOptionState } from './classRules/types';
 import type { IClassViewPower } from './classView/types';
 
@@ -28,6 +29,7 @@ const TAKEN = 'Já escolhida em outra vaga.';
 const OPTION_TAKEN = 'Já escolhida.';
 /** Said of a technique when every one of its options is locked. */
 const NO_OPTION_LEFT = [
+  NONE_MASTERED,
   'Todas as opções já foram escolhidas.',
   'Requer uma técnica ativa iniciante já conhecida.',
 ];
@@ -39,13 +41,14 @@ export interface IJudged {
 
 /**
  * `others`: the picks of every other slot in the draft. `freed`: stored picks
- * the draft no longer holds.
+ * the draft no longer holds. `chosen`: the level choices of the draft, by set.
  */
 export function judgeTechnique(
   state: IKitTechniqueState,
   power: IClassViewPower,
   others: readonly ISlotPick[],
-  freed: readonly IDraftPick[] = []
+  freed: readonly IDraftPick[] = [],
+  chosen: Readonly<Record<string, string[]>> = {}
 ): IJudged {
   let reasons = state.reasons.filter((r) => r !== TAKEN);
   if (!power.repeatable && others.some((o) => o.powerId === power.id)) {
@@ -61,6 +64,9 @@ export function judgeTechnique(
         locked: true,
         reason: `Já usada na vaga do nível ${used.slotLevel}.`,
       };
+    }
+    if (option.unlockedBy && chosen[option.unlockedBy]?.includes(option.id)) {
+      return { ...option, locked: false, reason: undefined };
     }
     const wasFreed =
       option.reason === OPTION_TAKEN &&
