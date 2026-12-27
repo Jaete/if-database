@@ -1,0 +1,57 @@
+@use 'palette' as *;
+@use 'config/mixins' as *;
+
+// Shortcut to the forum's admin panel: the button of the forum pages. Below
+// the header (20), so an open alerts panel covers it.
+.portalAdmin {
+  position: fixed;
+  z-index: 15;
+  left: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 1px solid $portal-admin-border;
+  border-radius: 6px;
+  background: $portal-admin-bg;
+  box-shadow: 0 4px 12px $portal-admin-shadow;
+  color: $portal-admin-ink;
+  transition:
+    color 0.2s ease,
+    border-color 0.2s ease;
+
+  @include dark {
+    border-color: $portal-admin-border-dark;
+    background: $portal-admin-bg-dark;
+    box-shadow: 0 4px 12px $portal-admin-shadow-dark;
+    color: $portal-admin-ink-dark;
+  }
+
+  &:hover {
+    border-color: $portal-admin-border-hover;
+    color: $portal-admin-accent;
+
+    @include dark {
+      border-color: $portal-admin-border-hover-dark;
+      color: $portal-admin-accent-dark;
+    }
+  }
+}
+
+.portal .portalAdmin:focus-visible {
+  outline: 2px solid $portal-admin-focus;
+  outline-offset: 2px;
+  color: $portal-admin-accent;
+
+  @include dark {
+    outline-color: $portal-focus-dark;
+    color: $portal-admin-accent-dark;
+  }
+}
+
+.portalAdminIcon {
+  width: 22px;
+  height: 22px;
+}

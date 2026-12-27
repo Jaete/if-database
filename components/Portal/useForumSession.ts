@@ -9,6 +9,7 @@ import {
   type IForumState,
   type PortalMessage,
 } from '@/lib/forumSession';
+import { applyAlertOp, type AlertOp } from '@/lib/portalAlerts';
 
 // Without an answer from the forum by then, the visitor counts as logged out.
 const ANSWER_TIMEOUT_MS = 3000;
@@ -72,7 +73,25 @@ export function useForumSession(forumOrigin: string) {
       setSimpleChoice(on);
       post({ type: 'simple', on });
     },
+    // The forum user id and the alert marks, when the bell can be shown.
+    alerts: state?.alerts,
+    // Applied here at once and saved on the forum.
+    updateAlerts: (op: AlertOp, ids: string[]) => {
+      setState((prev) =>
+        prev?.alerts
+          ? {
+              ...prev,
+              alerts: {
+                ...prev.alerts,
+                ...applyAlertOp(prev.alerts, op, ids),
+              },
+            }
+          : prev
+      );
+      post({ type: 'alerts', op, ids });
+    },
     logout: () => post({ type: 'logout' }),
+    openAdmin: () => post({ type: 'admin' }),
     go: (path: string) => post({ type: 'go', path }),
   };
 }

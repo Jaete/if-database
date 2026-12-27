@@ -1,3 +1,4 @@
+export { default as AdminShieldIcon } from './AdminShieldIcon';
 export { default as ArchiveIcon } from './ArchiveIcon';
 export { default as AlertIcon } from './AlertIcon';
 export { default as FilterIcon } from './FilterIcon';
@@ -123,3 +124,4 @@ export { default as DeckBoxIcon } from './DeckBoxIcon';
 export { default as ExpandIcon } from './ExpandIcon';
 export { default as CompressIcon } from './CompressIcon';
 export { default as VoiceHornIcon } from './VoiceHornIcon';
+export { default as BellIcon } from './BellIcon';

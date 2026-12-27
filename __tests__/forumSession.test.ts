@@ -7,6 +7,12 @@ import {
   isRelayablePath,
   parseForumState,
 } from '../lib/forumSession';
+import {
+  alertLabel,
+  applyAlertOp,
+  cleanAlerts,
+  parseAlertIds,
+} from '../lib/portalAlerts';
 import { visibleShortcuts } from '../lib/portalFeeds';
 
 let failed = 0;
@@ -77,6 +83,111 @@ test('parseForumState: ignora o que não é a mensagem do fórum', () => {
   assert.equal(
     parseForumState({ source: 'ifdb-forum', type: 'hello', viewer: {} }),
     null
+  );
+});
+
+test('parseForumState: admin só com o booleano true e logado', () => {
+  const viewer = (extra: Record<string, unknown>) =>
+    parseForumState(state({ loggedIn: true, username: 'A', ...extra }))?.viewer;
+  assert.deepEqual(viewer({ admin: true }), {
+    loggedIn: true,
+    username: 'A',
+    avatar: null,
+    admin: true,
+  });
+  for (const admin of [undefined, false, 1, 'true', '/admin/?tid=x']) {
+    assert.equal('admin' in (viewer({ admin }) ?? {}), false, String(admin));
+  }
+  assert.deepEqual(
+    parseForumState(state({ loggedIn: false, admin: true }))?.viewer,
+    { loggedIn: false }
+  );
+});
+
+const member = (forumUserId: unknown) => ({
+  loggedIn: true,
+  username: 'A',
+  forumUserId,
+});
+
+test('parseForumState: id do fórum liga o sino, com as listas filtradas', () => {
+  const marks = { dismissed: ['t1-r2-all', 'a b', 3, ''], seen: 'x' };
+  assert.deepEqual(
+    parseForumState(state(member(42), { alerts: marks }))?.alerts,
+    { userId: 42, dismissed: ['t1-r2-all'], seen: [] }
+  );
+  assert.deepEqual(parseForumState(state(member(999_999_999)))?.alerts, {
+    userId: 999_999_999,
+    dismissed: [],
+    seen: [],
+  });
+});
+
+test('parseForumState: sem id válido ou deslogado não há sino', () => {
+  for (const id of [undefined, 0, -1, 1.5, '42', 1e9, NaN]) {
+    const parsed = parseForumState(state(member(id)));
+    assert.equal(parsed?.viewer.loggedIn, true);
+    assert.equal(parsed && 'alerts' in parsed, false, String(id));
+  }
+  const out = parseForumState(state({ loggedIn: false, forumUserId: 42 }));
+  assert.equal(out && 'alerts' in out, false);
+});
+
+test('parseAlertIds: os 50 mais novos', () => {
+  const ids = Array.from({ length: 60 }, (_, i) => `id${i}`);
+  assert.deepEqual(parseAlertIds(ids), ids.slice(10));
+});
+
+test('applyAlertOp: dispensar, desfazer e marcar visto', () => {
+  const start = { dismissed: ['a'], seen: [] };
+  const off = applyAlertOp(start, 'dismiss', ['a', 'b']);
+  assert.deepEqual(off.dismissed, ['a', 'b']);
+  assert.deepEqual(applyAlertOp(off, 'restore', ['a']).dismissed, ['b']);
+  assert.deepEqual(applyAlertOp(off, 'seen', ['c']), {
+    dismissed: ['a', 'b'],
+    seen: ['c'],
+  });
+});
+
+test('cleanAlerts: só tipos conhecidos e caminhos de tópico', () => {
+  const alert = (extra: Record<string, unknown>) => ({
+    id: 't1-r2-all',
+    kind: 'allPosted',
+    topicTitle: 'Aventura',
+    path: '/t1-aventura#2',
+    ...extra,
+  });
+  const out = cleanAlerts({
+    alerts: [
+      alert({}),
+      alert({ path: '//evil.com' }),
+      alert({ path: 'https://evil.com/t1-a#2' }),
+      alert({ kind: 'toString' }),
+      alert({ id: 'a"]b' }),
+      alert({ topicTitle: 1 }),
+      null,
+    ],
+  });
+  assert.deepEqual(
+    out.map((a) => a.path),
+    ['/t1-aventura#2', '', '']
+  );
+  assert.deepEqual(cleanAlerts(null), []);
+});
+
+test('alertLabel: com e sem autor', () => {
+  const base = { id: 'a', title: 't', path: '' };
+  assert.equal(
+    alertLabel({ ...base, kind: 'playerPosted', actor: 'Ana' }),
+    'Ana postou'
+  );
+  assert.equal(
+    alertLabel({ ...base, kind: 'narratorPosted', actor: 'Zé' }),
+    'O narrador Zé postou'
+  );
+  assert.equal(
+    alertLabel({ ...base, kind: 'lastPlayer', actor: '' }),
+    'Só falta você!'
   );
 });
 

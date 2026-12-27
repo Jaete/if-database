@@ -11,6 +11,7 @@ import { usePortalGo } from './usePortalGo';
 import { bannerBlock } from '@/lib/portalView';
 
 import { PortalSessionContext } from './forumSession';
+import AdminButton from './AdminButton';
 import Banner from './Banner';
 import Block from './Block';
 import DetailDialog from './DetailDialog';
@@ -83,6 +84,8 @@ const Portal = ({ content, forumOrigin, previewLabel }: IProps) => {
           onSimpleChange={session.setSimple}
           onLogout={session.logout}
           onOpenViewer={openViewer}
+          alerts={session.alerts}
+          onAlertsChange={session.updateAlerts}
         />
         <main>
           <Banner content={content} steps={banner} onSelect={openDetail} />
@@ -125,6 +128,9 @@ const Portal = ({ content, forumOrigin, previewLabel }: IProps) => {
           onClose={close}
         />
         <ViewerDialog viewer={viewer} onClose={closeViewer} />
+        {session.viewer?.loggedIn && session.viewer.admin && (
+          <AdminButton onClick={session.openAdmin} />
+        )}
       </div>
     </PortalSessionContext>
   );

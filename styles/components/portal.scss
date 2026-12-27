@@ -2,6 +2,7 @@
 @use 'portal/palette';
 @use 'portal/base';
 @use 'portal/header';
+@use 'portal/alerts';
 @use 'portal/banner';
 @use 'portal/cards';
 @use 'portal/sections';
@@ -14,3 +15,4 @@
 @use 'portal/footer';
 @use 'portal/dialog';
 @use 'portal/viewer';
+@use 'portal/admin';

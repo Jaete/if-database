@@ -345,3 +345,41 @@ $portal-spot-nav-solid: #101414;
 $portal-spot-nav-solid-dark: #060808;
 $portal-spot-nav-fg: #f7efdf;
 $portal-spot-nav-border: #f7efdf59;
+
+// Alerts bell (same colours as the forum's). The button and its badge sit on
+// the bar, dark in both themes; the panel and the strip follow the theme.
+$portal-alerts-muted: #b9b09c;
+$portal-alerts-surface: $portal-paper;
+$portal-alerts-surface-dark: #26322f;
+$portal-alerts-text: $portal-ink;
+$portal-alerts-text-dark: $portal-ink-dark;
+$portal-alerts-text-muted: #514d42;
+$portal-alerts-text-muted-dark: $portal-alerts-muted;
+$portal-alerts-accent: #794333;
+$portal-alerts-accent-dark: $portal-gold;
+$portal-alerts-border: #896440;
+$portal-alerts-border-dark: #6e5b3b;
+$portal-alerts-hairline: $portal-line;
+$portal-alerts-hairline-dark: $portal-line-dark;
+$portal-alerts-line: #ae8856;
+$portal-alerts-line-dark: #a98557;
+$portal-alerts-control: #8a744e;
+$portal-alerts-control-dark: #957e55;
+$portal-alerts-focus: #9a5426;
+$portal-alerts-shadow: #51351c2e;
+$portal-alerts-shadow-dark: #00000087;
+
+// Admin panel button (the forum's `p.copyright a`, same tokens).
+$portal-admin-bg: #f2eadb;
+$portal-admin-bg-dark: #26322f;
+$portal-admin-ink: #514d42;
+$portal-admin-ink-dark: #b9b09c;
+$portal-admin-accent: #794333;
+$portal-admin-accent-dark: #e4bd83;
+$portal-admin-border: #c5ad84;
+$portal-admin-border-dark: #6e5b3b;
+$portal-admin-border-hover: #ae885673;
+$portal-admin-border-hover-dark: #a9855773;
+$portal-admin-focus: #9a5426;
+$portal-admin-shadow: #51351c1f;
+$portal-admin-shadow-dark: #0006;

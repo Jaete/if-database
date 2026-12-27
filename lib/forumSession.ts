@@ -1,20 +1,37 @@
 // Messages between the forum page that hosts the portal (portal-wrapper.html)
 // and the portal iframe. Only the forum knows who is logged in and owns the
 // `isBatataGamer` switch (its localStorage), so it tells the portal; the
-// portal asks it to save the switch and to log out. The data is cosmetic: it
-// never grants anything in the app.
+// portal asks it to save the switch, to log out and to open the forum's admin
+// panel. The data is cosmetic: it never grants anything in the app (the forum
+// user id only selects the alerts of the portal's bell, a public endpoint; the
+// admin flag only shows a button, and the forum checks the access itself).
+
+import { parseAlertIds, type AlertOp, type IAlertMarks } from './portalAlerts';
 
 export const FORUM_MESSAGE_SOURCE = 'ifdb-forum';
 export const PORTAL_MESSAGE_SOURCE = 'ifdb-portal';
 
 export type ForumViewer =
   | { loggedIn: false }
-  | { loggedIn: true; username: string; avatar: string | null };
+  | {
+      loggedIn: true;
+      username: string;
+      avatar: string | null;
+      // Forum administrator, only from a wrapper that says so.
+      admin?: true;
+    };
+
+export interface IForumAlerts extends IAlertMarks {
+  // Public on the forum.
+  userId: number;
+}
 
 export interface IForumState {
   viewer: ForumViewer;
   // "Modo visual simples" as saved on the forum.
   simple: boolean;
+  // Only for a logged-in visitor, and only from a wrapper that sends the id.
+  alerts?: IForumAlerts;
 }
 
 // `go`: open a page of the app in the top window, carrying the forum login
@@ -23,7 +40,10 @@ export type PortalMessage =
   | { type: 'hello' }
   | { type: 'simple'; on: boolean }
   | { type: 'logout' }
-  | { type: 'go'; path: string };
+  // Open the forum's admin panel; the link (session data) stays on the forum.
+  | { type: 'admin' }
+  | { type: 'go'; path: string }
+  | { type: 'alerts'; op: AlertOp; ids: string[] };
 
 const GO_PATH_MAX = 300;
 
@@ -83,8 +103,27 @@ export function parseForumState(data: unknown): IForumState | null {
   if (!username || username.length > 64) {
     return { viewer: { loggedIn: false }, simple };
   }
+  const alerts = forumAlerts(viewer.forumUserId, data.alerts);
   return {
-    viewer: { loggedIn: true, username, avatar: avatarUrl(viewer.avatar) },
+    viewer: {
+      loggedIn: true,
+      username,
+      avatar: avatarUrl(viewer.avatar),
+      ...(viewer.admin === true && { admin: true as const }),
+    },
     simple,
+    ...(alerts && { alerts }),
+  };
+}
+
+/** The bell's data, or null without a valid forum user id (positive, 9 digits). */
+function forumAlerts(userId: unknown, marks: unknown): IForumAlerts | null {
+  if (typeof userId !== 'number' || !Number.isInteger(userId)) return null;
+  if (userId < 1 || userId > 999_999_999) return null;
+  const record = isRecord(marks) ? marks : {};
+  return {
+    userId,
+    dismissed: parseAlertIds(record.dismissed),
+    seen: parseAlertIds(record.seen),
   };
 }

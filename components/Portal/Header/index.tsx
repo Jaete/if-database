@@ -3,13 +3,15 @@
 import Image from 'next/image';
 
 import type { PortalViewer } from '@/db/portal/portal';
-import type { ForumViewer } from '@/lib/forumSession';
+import type { ForumViewer, IForumAlerts } from '@/lib/forumSession';
+import type { AlertOp } from '@/lib/portalAlerts';
 import type { IHeaderItem } from './navItems';
 
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { useHeader } from './useHeader';
 
 import { UserIcon } from '../../Icons';
+import AlertsBell from '../AlertsBell';
 import { ACCOUNT_ITEMS, BLANK_AVATAR, SHORTCUTS, SITE_ITEMS } from './navItems';
 import PortalHeaderHandles from './handles';
 
@@ -22,6 +24,8 @@ interface IProps {
   onSimpleChange: (on: boolean) => void;
   onLogout: () => void;
   onOpenViewer: (key: PortalViewer) => void;
+  alerts?: IForumAlerts;
+  onAlertsChange: (op: AlertOp, ids: string[]) => void;
 }
 
 /** Copy of the forum's top bar (.menulateral, .nav-top, .atalhos, .modo-visual-toggle). */
@@ -33,6 +37,8 @@ const Header = ({
   onSimpleChange,
   onLogout,
   onOpenViewer,
+  alerts,
+  onAlertsChange,
 }: IProps) => {
   const handles = useCssHandles(PortalHeaderHandles);
   const { headerRef, hidden, show, onItemClick } = useHeader({
@@ -108,6 +114,16 @@ const Header = ({
           </ul>
         </nav>
       </div>
+      {alerts && (
+        <AlertsBell
+          key={alerts.userId}
+          forumOrigin={forumOrigin}
+          userId={alerts.userId}
+          dismissed={alerts.dismissed}
+          seen={alerts.seen}
+          onMark={onAlertsChange}
+        />
+      )}
       <div className={handles.portalHeaderStrip}>
         <p className={handles.portalHeaderCrumb}>
           <a
