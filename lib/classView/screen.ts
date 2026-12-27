@@ -3,7 +3,7 @@
  * moment and cost buckets, accent-free search and the per-level gains. Pure, so
  * it runs on the server and in the browser.
  */
-import { LIMIT_PERIODS } from '../classDoc/limits';
+import { limitPeriod } from '../classDoc/limits';
 import type { IClassView, IClassViewArchetype, IClassViewPower } from './types';
 
 export const MAX_CLASS_LEVEL = 20;
@@ -135,8 +135,8 @@ const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 /** A limit of one part opens with the part, never as the ability's own. */
 export const limitsText = (power: IClassViewPower) =>
   (power.limits ?? [])
-    .map(({ max, per, appliesTo, variations }) => {
-      const base = `${times(max)} ${LIMIT_PERIODS[per]}`;
+    .map(({ max, per, label, reset, appliesTo, variations }) => {
+      const base = `${times(max)} ${limitPeriod({ per, label })}`;
       const others = (variations ?? []).map((v) =>
         [
           [
@@ -152,7 +152,8 @@ export const limitsText = (power: IClassViewPower) =>
           .join(', ')
       );
       const text = appliesTo ? `${upper(appliesTo)}: ${base}` : upper(base);
-      return others.length ? `${text} (${others.join('; ')})` : text;
+      const notes = [...(reset ? [reset] : []), ...others];
+      return notes.length ? `${text} (${notes.join('; ')})` : text;
     })
     .join('; ');
 

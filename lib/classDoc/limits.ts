@@ -7,7 +7,7 @@ import { isText } from './activation';
 import type { IOverlayLimit } from './types';
 
 /** The pt-BR reading of every period, after "Uma vez" or "2 vezes". */
-export const LIMIT_PERIODS: Record<IKitLimit['per'], string> = {
+const LIMIT_PERIODS: Record<Exclude<IKitLimit['per'], 'custom'>, string> = {
   'own-turn': 'no próprio turno',
   'own-turn-cycle': 'por ciclo do próprio turno',
   turn: 'por turno',
@@ -23,9 +23,17 @@ export const LIMIT_PERIODS: Record<IKitLimit['per'], string> = {
   incorporation: 'por incorporação',
 };
 
+export const limitPeriod = ({
+  per,
+  label,
+}: Pick<IKitLimit, 'per' | 'label'>): string =>
+  per === 'custom' ? (label ?? '') : LIMIT_PERIODS[per];
+
 const LIMIT_FIELDS: Record<keyof IOverlayLimit, true> = {
   max: true,
   per: true,
+  label: true,
+  reset: true,
   appliesTo: true,
   variations: true,
 };
@@ -126,10 +134,20 @@ export function readLimits(
       return [];
     }
     unknown(entry, LIMIT_FIELDS, 'limits');
-    const { max, per, appliesTo, variations } = entry as Partial<IOverlayLimit>;
+    const { max, per, label, reset, appliesTo, variations } =
+      entry as Partial<IOverlayLimit>;
     if (!isCount(max)) problem('"max" do limite precisa ser inteiro > 0.');
-    if (!Object.hasOwn(LIMIT_PERIODS, per as string)) {
-      problem(`Período de limite desconhecido: "${per}".`);
+    if (per === 'custom') {
+      if (!isText(label) || !isText(reset)) {
+        problem('O limite "custom" precisa de "label" e "reset" em texto.');
+      }
+    } else {
+      if (!Object.hasOwn(LIMIT_PERIODS, per as string)) {
+        problem(`Período de limite desconhecido: "${per}".`);
+      }
+      if (label !== undefined || reset !== undefined) {
+        problem('"label" e "reset" só valem no limite "custom".');
+      }
     }
     if (appliesTo !== undefined && !isText(appliesTo)) {
       problem('"appliesTo" precisa ser um texto.');
@@ -144,6 +162,7 @@ export function readLimits(
       {
         max: max as number,
         per: per as IKitLimit['per'],
+        ...(per === 'custom' ? { label, reset } : {}),
         ...(appliesTo !== undefined ? { appliesTo } : {}),
         ...(Array.isArray(variations)
           ? { variations: variations.flatMap(variation) }

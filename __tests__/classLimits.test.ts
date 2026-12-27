@@ -118,6 +118,23 @@ test('an ampliado limit is stored on the limited ability, by id', () => {
   );
 });
 
+test('a custom limit says its period and what restarts it', () => {
+  const custom = {
+    max: 1,
+    per: 'custom',
+    label: 'por assalto',
+    reset: 'reinicia só em um novo assalto',
+  };
+  const entry = { ...strikes, limits: [custom] };
+  assert.deepEqual(errors(entry), []);
+  const result = build(entry);
+  assert.deepEqual(powerOf(result, 'oito-impactos').limits, [custom]);
+  assert.equal(
+    limitsText(viewOf(result, 'oito-impactos')),
+    'Uma vez por assalto (reinicia só em um novo assalto)'
+  );
+});
+
 test('a limit that grows by level', () => {
   const byLevel = {
     ...strikes,
@@ -162,6 +179,8 @@ test('bad entries are issues, and nothing of the list is taken', () => {
   bad({ ...one, max: 0 }, /max/);
   bad({ ...one, per: 'dia' }, /desconhecido/);
   bad({ ...one, appliesTo: ' ' }, /appliesTo/);
+  bad({ ...one, per: 'custom', label: 'por assalto' }, /precisa de "label"/);
+  bad({ ...one, reset: 'x' }, /só valem no limite "custom"/);
   bad({ ...one, scope: 'x' }, /Campo desconhecido em "limits": "scope"/);
   bad({ ...one, variations: [] }, /não vazia/);
   bad(null, /objeto/);

@@ -100,7 +100,13 @@ export interface IKitLimit {
     /** Per activation of the ability or effect it works on. */
     | 'activation'
     | 'interval'
-    | 'incorporation';
+    | 'incorporation'
+    /** None of the above: `label` names it and `reset` says when it restarts. */
+    | 'custom';
+  /** Only with `custom`: the period as it reads ("por assalto"). */
+  label?: string;
+  /** Only with `custom`: what restarts it, after "uma vez por assalto". */
+  reset?: string;
   /**
    * The part of the ability the limit restricts ("dano adicional"). Absent =
    * the use of the whole ability.

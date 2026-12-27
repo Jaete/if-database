@@ -730,9 +730,9 @@ test('classificar ativações não mexe em custo, limite, CD nem opções', () =
     }
   );
   assert.deepEqual(numbers, [
-    [121, 84, 20],
+    [121, 85, 20],
     [124, 64, 16],
-    [174, 81, 9],
+    [174, 83, 9],
     [121, 83, 14],
   ]);
   const warrior = realKit('guerreiro');
