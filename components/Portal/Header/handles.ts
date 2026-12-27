@@ -16,12 +16,6 @@ const PortalHeaderHandles = [
   'portalHeaderStrip',
   'portalHeaderCrumb',
   'portalHeaderCrumbLink',
-  'portalHeaderShortcuts',
-  'portalHeaderShortcut',
-  'portalHeaderToggle',
-  'portalHeaderSwitch',
-  'portalHeaderSwitchLabel',
-  'portalHeaderSwitchText',
 ] as const;
 
 export default PortalHeaderHandles;

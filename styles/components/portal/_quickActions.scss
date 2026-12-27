@@ -1,0 +1,283 @@
+@use 'palette' as *;
+@use 'config/mixins' as *;
+
+// "Ações rápidas": copy of the forum's (acoes-rapidas.js). Everything sits on
+// the bar colours, dark in both themes; only the bar background and its border
+// change in light, as in the header.
+
+$ease: cubic-bezier(0.16, 1, 0.3, 1);
+
+@mixin quick-surface {
+  background: $portal-header-bg;
+
+  @include dark {
+    background: $portal-header-bg-dark;
+  }
+}
+
+@mixin quick-focus {
+  &:focus-visible {
+    outline: 2px solid $portal-focus-dark;
+    outline-offset: 2px;
+  }
+}
+
+// Bar item: shaped by .portalHeaderLink; a <button> needs the reset and the
+// top alignment (it would centre its content).
+.portalQuickTrigger {
+  justify-content: flex-start;
+  margin: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  text-align: center;
+
+  &[aria-expanded='true'] {
+    color: $portal-gold;
+
+    .portalQuickCaret {
+      transform: rotate(180deg);
+    }
+  }
+
+  // Guest switch: takes the icon's room (20px + 12px).
+  .portalQuickTrack {
+    margin: 1px auto 13px;
+  }
+
+  @include quick-focus;
+}
+
+.portalQuickTrigger .portalHeaderIcon {
+  color: $portal-gold;
+}
+
+.portalQuickLabel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+
+.portalQuickCaret {
+  width: 8px;
+  height: 8px;
+  stroke-width: 3;
+}
+
+// The open panel keeps the bar from hiding on scroll.
+.portalHeader--hidden:has(.portalQuickTrigger[aria-expanded='true']) {
+  transform: none;
+}
+
+.portalQuickPanel {
+  z-index: 5;
+  box-sizing: border-box;
+  width: min(236px, calc(100vw - 16px));
+  padding: 6px;
+  overflow-y: auto;
+  border: 1px solid $portal-header-border;
+  border-radius: 4px;
+  box-shadow: 0 8px 24px $portal-quick-shadow;
+  text-align: left;
+  text-transform: none;
+  white-space: nowrap;
+  @include quick-surface;
+
+  @include dark {
+    border-color: $portal-header-border-dark;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: portal-quick-in 0.15s $ease;
+  }
+}
+
+.portalQuickBar .portalQuickPanel {
+  position: fixed;
+}
+
+.portalQuickTitle {
+  display: none;
+  margin: 0;
+  padding: 8px 10px 6px;
+  font: 700 10px/1 $portal-sans;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: $portal-gold;
+}
+
+// Two classes: beats the portal's element reset for links and buttons.
+.portalQuickPanel .portalQuickItem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 40px;
+  margin: 0;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  font: 600 13px/1.2 $portal-sans;
+  text-align: left;
+  color: $portal-ink-dark;
+  cursor: pointer;
+
+  &:hover {
+    background: $portal-bar-tint;
+    color: $portal-gold;
+  }
+
+  @include quick-focus;
+
+  &--switch {
+    margin-top: 4px;
+    border-top: 1px solid $portal-header-border;
+    border-radius: 0 0 2px 2px;
+
+    @include dark {
+      border-color: $portal-header-border-dark;
+    }
+
+    .portalQuickTrack {
+      margin-left: auto;
+    }
+  }
+}
+
+.portalQuickItemIcon {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  color: $portal-gold;
+}
+
+.portalQuickTrack {
+  display: block;
+  flex: none;
+  box-sizing: border-box;
+  width: 34px;
+  height: 18px;
+  border: 1px solid $portal-bar-control;
+  border-radius: 99px;
+  background:
+    radial-gradient(
+        circle at 9px 50%,
+        $portal-bar-knob 0 5px,
+        transparent 5.5px
+      )
+      no-repeat,
+    $portal-bar-track;
+  transition:
+    background 0.25s $ease,
+    border-color 0.25s ease;
+}
+
+[aria-checked='true'] > .portalQuickTrack {
+  border-color: $portal-gold;
+  background:
+    radial-gradient(circle at 24px 50%, $portal-night 0 5px, transparent 5.5px)
+      no-repeat,
+    $portal-gold;
+}
+
+@keyframes portal-quick-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+// Phones: a floating, draggable button instead of the bar item. The script
+// sets --portal-fab-bottom and data-side.
+.portalQuickFloating {
+  display: none;
+}
+
+@include portal-below($portal-bp-bar-sm) {
+  .portalHeaderItem.portalQuickBar {
+    display: none;
+  }
+
+  .portalQuickFloating {
+    position: fixed;
+    z-index: 21; // above the header: it may be dragged over the bar
+    right: max(12px, env(safe-area-inset-right, 0px));
+    bottom: calc(
+      var(--portal-fab-bottom, 18px) + env(safe-area-inset-bottom, 0px)
+    );
+    display: block;
+
+    &[data-side='l'] {
+      right: auto;
+      left: max(12px, env(safe-area-inset-left, 0px));
+    }
+
+    .portalQuickPanel {
+      position: absolute;
+      right: 0;
+      bottom: calc(100% + 8px);
+
+      &[data-below] {
+        top: calc(100% + 8px);
+        bottom: auto;
+      }
+    }
+
+    &[data-side='l'] .portalQuickPanel {
+      right: auto;
+      left: 0;
+    }
+
+    .portalQuickTitle {
+      display: block;
+    }
+  }
+
+  .portalQuickFloating .portalQuickButton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-width: 44px;
+    height: 44px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid $portal-bar-diamond;
+    border-radius: 4px;
+    box-shadow: 0 4px 12px $portal-quick-button-shadow;
+    color: $portal-gold;
+    cursor: pointer;
+    touch-action: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    @include quick-surface;
+    @include quick-focus;
+
+    &[aria-expanded='true'] {
+      border-color: $portal-gold;
+    }
+
+    &--light {
+      padding: 0 14px;
+      font: 600 13px/1 $portal-sans;
+      color: $portal-ink-dark;
+    }
+  }
+
+  .portalQuickFloating[data-dragging] .portalQuickButton {
+    cursor: grabbing;
+  }
+}
+
+.portalQuickButtonIcon {
+  width: 20px;
+  height: 20px;
+}

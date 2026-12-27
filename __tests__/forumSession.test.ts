@@ -104,6 +104,15 @@ test('parseForumState: admin só com o booleano true e logado', () => {
   );
 });
 
+test('parseForumState: staff só com o booleano true e logado', () => {
+  const viewer = (extra: Record<string, unknown>) =>
+    parseForumState(state({ loggedIn: true, username: 'A', ...extra }))?.viewer;
+  assert.equal('staff' in (viewer({ staff: true }) ?? {}), true);
+  for (const staff of [undefined, false, 1, 'true']) {
+    assert.equal('staff' in (viewer({ staff }) ?? {}), false, String(staff));
+  }
+});
+
 const member = (forumUserId: unknown) => ({
   loggedIn: true,
   username: 'A',

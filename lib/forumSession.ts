@@ -19,6 +19,8 @@ export type ForumViewer =
       avatar: string | null;
       // Forum administrator, only from a wrapper that says so.
       admin?: true;
+      // Forum moderator or narrator, same rule.
+      staff?: true;
     };
 
 export interface IForumAlerts extends IAlertMarks {
@@ -110,6 +112,7 @@ export function parseForumState(data: unknown): IForumState | null {
       username,
       avatar: avatarUrl(viewer.avatar),
       ...(viewer.admin === true && { admin: true as const }),
+      ...(viewer.staff === true && { staff: true as const }),
     },
     simple,
     ...(alerts && { alerts }),

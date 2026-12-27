@@ -125,3 +125,7 @@ export { default as ExpandIcon } from './ExpandIcon';
 export { default as CompressIcon } from './CompressIcon';
 export { default as VoiceHornIcon } from './VoiceHornIcon';
 export { default as BellIcon } from './BellIcon';
+export { default as QuickActionsIcon } from './QuickActionsIcon';
+export { default as QuillIcon } from './QuillIcon';
+export { default as UnansweredIcon } from './UnansweredIcon';
+export { default as GaugeIcon } from './GaugeIcon';

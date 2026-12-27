@@ -106,7 +106,12 @@ $portal-bar-knob: #b9b09c;
 $portal-bar-separator: #555;
 $portal-bar-avatar-ring: #333;
 $portal-bar-mask: #000;
+$portal-quick-shadow: #00000073;
+$portal-quick-button-shadow: #0006;
 $portal-bp-bar-lg: 1100px;
+// Welcome name: hidden below 1300px, where the bar's nav (744px) and the name
+// would meet. Shown from 1300px on (max-width, so 1299px hides it).
+$portal-bp-bar-xl: 1299px;
 $portal-bp-bar-md: 999px;
 $portal-bp-bar-sm: 749px;
 

@@ -44,6 +44,9 @@ const SEARCH_ITEM: IHeaderItem = {
   icon: SearchIcon,
 };
 
+// The account menu lives on the forum pages (conta-switcher.js).
+const ACCOUNTS_HREF = '/forum#ifdb-contas';
+
 export const ACCOUNT_ITEMS: Record<'in' | 'out', IHeaderItem[]> = {
   in: [
     { id: 'inicio', label: 'Início', href: '/', icon: HomeIcon },
@@ -61,10 +64,9 @@ export const ACCOUNT_ITEMS: Record<'in' | 'out', IHeaderItem[]> = {
       icon: MailOpenIcon,
     },
     {
-      // The account menu lives on the forum pages (conta-switcher.js).
       id: 'contas',
       label: 'Contas',
-      href: '/forum#ifdb-contas',
+      href: ACCOUNTS_HREF,
       icon: UsersIcon,
     },
     {
@@ -121,10 +123,12 @@ export const SITE_ITEMS: IHeaderItem[] = [
   { id: 'narracoes', label: 'Narrações', href: '/c3-', icon: FoldedMapIcon },
 ];
 
-export const SHORTCUTS = {
-  mine: { label: 'Ver seus posts', href: '/search?search_id=egosearch' },
+// Links of the "Ações rápidas" menu.
+export const QUICK_LINKS = {
+  mine: { label: 'Meus posts', href: '/search?search_id=egosearch' },
   unanswered: {
-    label: 'Ver tópicos sem resposta',
+    label: 'Tópicos sem resposta',
     href: '/search?search_id=unanswered',
   },
+  accounts: { label: 'Trocar de conta', href: ACCOUNTS_HREF },
 };
