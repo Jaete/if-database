@@ -9,7 +9,7 @@ import type {
   IKitProfile,
   IKitRequirement,
   TKitStatus,
-} from '../../db/classDrafts/classKit.d';
+} from '../../db/classes/classKit.d';
 
 /**
  * The one read contract of a class, whatever its edition. `staff` blocks,
@@ -211,8 +211,6 @@ export interface IClassViewHeader {
 
 export interface IClassView {
   edition: 1 | 2;
-  /** `draft` is the staff preview of `classdrafts`. */
-  source: 'class' | 'draft';
   header: IClassViewHeader;
   /** First level at which an archetype may be chosen. */
   archetypeLevel?: number;
@@ -240,13 +238,10 @@ export interface IClassView {
   spellcastingAbility?: string;
   staff?: {
     status: TKitStatus;
-    version?: number;
     docVersion?: string;
     supersededBy?: string;
     pendings: { target: string; text: string }[];
-    review: { target: string; excerpt: string }[];
     notes: { section: string; text: string }[];
-    /** The ones below only for the published class, never for a draft. */
     edits?: IClassViewEdit[];
     cardImage?: string;
     shortDescription?: string;

@@ -2,7 +2,7 @@ import type {
   IClassKit,
   IKitPower,
   IKitRequirement,
-} from '../../db/classDrafts/classKit.d';
+} from '../../db/classes/classKit.d';
 import { SKILL_ATTR } from '../creation';
 import { fold, slugify } from '../raceDoc/text';
 import type { AttributeKey } from '../stats';
@@ -456,7 +456,7 @@ export function applyOverlay(
     }
   }
 
-  /** Pendings with no piece to hang on stay at draft level only. */
+  /** Pendings with no piece to hang on are only reported by the import. */
   const loose: { target: string; text: string }[] = [];
   for (const { target, text, quote } of overlay.pendings ?? []) {
     if (!quoted(target, quote, byRef(target))) continue;

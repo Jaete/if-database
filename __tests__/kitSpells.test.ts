@@ -9,7 +9,7 @@ import PlayerModel from '../db/players/players';
 import { redactPlayer } from '../db/players/redact';
 import SheetAuditModel from '../db/sheetAudit/sheetAudits';
 import SpellModel from '../db/spells/spells';
-import type { IClassKit } from '../db/classDrafts/classKit.d';
+import type { IClassKit } from '../db/classes/classKit.d';
 import { applyOverlay } from '../lib/classDoc/overlay';
 import type { IClassDocIssue } from '../lib/classDoc/types';
 import {

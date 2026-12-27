@@ -1,5 +1,5 @@
 /** What a republication writes when the class may carry on-screen edits. */
-import type { IClassKit } from '../../db/classDrafts/classKit.d';
+import type { IClassKit } from '../../db/classes/classKit.d';
 import { classFields, publishedKit } from '../classPublish';
 import {
   applyKitEdits,

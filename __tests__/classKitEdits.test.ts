@@ -3,7 +3,7 @@
  * Made-up classes only; no real rule text belongs in the repository.
  */
 import assert from 'node:assert/strict';
-import type { IClassKit } from '../db/classDrafts/classKit.d';
+import type { IClassKit } from '../db/classes/classKit.d';
 import {
   applyKitEdits,
   cardFieldValue,
@@ -361,12 +361,12 @@ const stored = () => {
 };
 
 test('staff view carries the edits; the public one, nothing of them', () => {
-  const staff = selectClassView(stored(), null, { isStaff: true })!;
+  const staff = selectClassView(stored(), { isStaff: true })!;
   assert.equal(staff.staff?.edits?.[0].documentValue, 'Nome ponto');
   assert.equal(staff.staff?.edits?.[0].by, 'SEGREDO');
   assert.equal(staff.staff?.cardImage, '/api/images/card');
   assert.equal(staff.staff?.shortDescription, 'Borda.');
-  const open = selectClassView(stored(), null, { isStaff: false })!;
+  const open = selectClassView(stored(), { isStaff: false })!;
   const json = JSON.stringify(open);
   assert.match(json, /Alinhavo/);
   assert.doesNotMatch(json, /SEGREDO|documentValue|"edits"|cardImage|"staff"/);
@@ -394,7 +394,7 @@ test('republication keeps the unique mark set on screen', () => {
 });
 
 test('screen values are the document values; only changes are sent', () => {
-  const view = selectClassView(stored(), null, { isStaff: true })!;
+  const view = selectClassView(stored(), { isStaff: true })!;
   const { kit } = stored();
   assert.equal(powerTarget(view, 'base', 99), null);
   assert.equal(archetypeTarget(view, 0), 'archetype:tecelao');

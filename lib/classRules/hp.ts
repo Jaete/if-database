@@ -3,7 +3,7 @@
  * rule, each with its own die and attribute.
  */
 
-import type { IClassKit } from '../../db/classDrafts/classKit.d';
+import type { IClassKit } from '../../db/classes/classKit.d';
 import { ATTRIBUTE_LABELS, hpGainOf } from '../levelUp';
 import { type AttributeKey, modifierOf } from '../stats';
 import { MAX_LEVEL } from '../xp';

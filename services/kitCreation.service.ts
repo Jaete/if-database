@@ -2,7 +2,7 @@ import CharacterClassModel from '../db/classes/classes';
 import ItemModel from '../db/items/items';
 import ItemCategoryModel from '../db/itemCategories/itemCategories';
 import RaceModel from '../db/races/races';
-import type { IClassKit, IKitPower } from '../db/classDrafts/classKit.d';
+import type { IClassKit, IKitPower } from '../db/classes/classKit.d';
 import type { ICitizenRaceChoice } from '../db/citizens/citizen.d';
 import type { ICreationKit } from '../db/players/player.d';
 import {

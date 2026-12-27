@@ -7,7 +7,7 @@ import type {
   IClassKit,
   IKitArchetype,
   IKitPower,
-} from '../../db/classDrafts/classKit.d';
+} from '../../db/classes/classKit.d';
 import { derivedShortDescription } from '../classPublish';
 import { KNOWN_BEGINNER } from '../classRules/options';
 import { saveDcWordings, usesArchetypeDc } from '../classRules/saveDc';

@@ -17,7 +17,7 @@ import {
   staffEditSheet,
 } from '../services/sheetEdit';
 import SheetAuditModel from '../db/sheetAudit/sheetAudits';
-import type { IClassKit } from '../db/classDrafts/classKit.d';
+import type { IClassKit } from '../db/classes/classKit.d';
 import { toClassSheet, validateSheet } from '../lib/classRules';
 import { buildKitNotes } from '../lib/classRules/sheetNotes';
 import {

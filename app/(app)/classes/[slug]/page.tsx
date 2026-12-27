@@ -13,15 +13,12 @@ export const dynamic = 'force-dynamic';
 
 export default async function ClassPage({
   params,
-  searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ rascunho?: string }>;
 }) {
   const { slug } = await params;
-  const { rascunho } = await searchParams;
   await connectDB();
-  const view = await getClassView(slug, { preview: rascunho === '1' });
+  const view = await getClassView(slug);
   if (!view) notFound();
 
   const session = await getAuthorizedSession();
@@ -30,7 +27,7 @@ export default async function ClassPage({
     : [];
 
   // Published edition 1 classes keep the stored document, which staff edits.
-  if (view.source === 'class' && view.edition === 1) {
+  if (view.edition === 1) {
     const result = await getClassBySlug(slug);
     if (!result.success || !result.data) notFound();
     const serialized = JSON.parse(JSON.stringify(result.data));
@@ -47,11 +44,8 @@ export default async function ClassPage({
     );
   }
 
-  // 2.0 classes are edited field by field; the draft preview is read only.
-  const editable =
-    view.source === 'class' &&
-    rascunho !== '1' &&
-    canEditCatalog(session?.role);
+  // 2.0 classes are edited field by field.
+  const editable = canEditCatalog(session?.role);
 
   return (
     <main>

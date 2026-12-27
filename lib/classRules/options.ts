@@ -4,7 +4,7 @@ import type {
   IClassKit,
   IKitChoiceSet,
   IKitPower,
-} from '../../db/classDrafts/classKit.d';
+} from '../../db/classes/classKit.d';
 import { FREE_TEXT_MAX } from '../catalogPicks';
 import { clampLevel, isTechnique } from './slots';
 import type { IClassSheet, IOptionState, ISheetChoice } from './types';

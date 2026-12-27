@@ -1,17 +1,15 @@
-import 'dotenv/config';
+// Writes a class document into `classes`. Only `scripts/importClassDoc.ts` and
+// its database test call it; the caller connects first.
 import fs from 'node:fs';
 import path from 'node:path';
 import mongoose from 'mongoose';
-import { getConnectionString } from '../lib/db';
-import ClassDraftModel from '../db/classDrafts/classDrafts';
 import CharacterClassModel from '../db/classes/classes';
 import ImageModel from '../db/images/images';
 import PlayerModel from '../db/players/players';
 import CitizenModel from '../db/citizens/citizens';
 import TalentModel from '../db/talents/talents';
 import TalentGrantModel from '../db/talentGrants/talentGrants';
-import type { IClassDraftData } from '../db/classDrafts/classDraft.d';
-import type { IClassKit } from '../db/classDrafts/classKit.d';
+import type { IClassKit, IKitImage } from '../db/classes/classKit.d';
 import type { IKitEdit } from '../db/classes/class.d';
 import {
   classSlug,
@@ -21,47 +19,28 @@ import {
 import { diffPaths } from '../lib/classDoc';
 import { missingTables } from '../lib/classKitEdits';
 import { planKitPublish } from '../lib/classKitEdits/publish';
+import { classFields } from '../lib/classPublish';
 
-/**
- * Publishes a class draft into `classes` as an edition 2 class.
- *
- *   npx tsx ./scripts/publishClass.ts guerreiro                  # dry (default)
- *   npx tsx ./scripts/publishClass.ts guerreiro --apply
- *   npx tsx ./scripts/publishClass.ts guerreiro --apply --open
- *   npx tsx ./scripts/publishClass.ts cavaleiro --replace        # dry
- *   npx tsx ./scripts/publishClass.ts cavaleiro --replace --apply
- *   npx tsx ./scripts/publishClass.ts cavaleiro --restore <file> [--apply]
- *
- * `--replace` swaps an edition 1 class of the same slug for the 2.0 one, in a
- * single write that keeps `_id`, `slug` and `createdAt`; it is refused while
- * any sheet is linked to the old class. `--restore` writes back the `classes`
- * documents of a backup file.
- *
- * A new class is created CLOSED for new sheets: the database is shared with the
- * deployed site, which may not yet know how to build a sheet of a 2.0 class.
- * `--open` opens it; without it a rerun keeps whatever is stored.
- *
- * On-screen edits (`kitEdits`) are applied again over the new kit and win over
- * the document; the dry run lists what happens to each one.
- */
-
-interface IPublishConfig {
-  minVersion: number;
+export interface IClassImportConfig {
   /** Legacy class of another slug, kept and marked as superseded. */
   replaces?: string;
-  /** May take over the edition 1 class of the same slug, with `--replace`. */
+  /** May take over the edition 1 class of the same slug, with `replace`. */
   replacesSameSlug?: boolean;
 }
 
-const PUBLISHABLE: Record<string, IPublishConfig> = {
-  guerreiro: { minVersion: 7, replaces: 'guerreiros' },
-  cavaleiro: { minVersion: 4, replacesSameSlug: true },
-  espadachim: { minVersion: 1, replacesSameSlug: true },
-  monge: { minVersion: 1, replacesSameSlug: true },
-};
+export interface IClassImportOptions {
+  apply: boolean;
+  /** Opens the class for new sheets. */
+  open?: boolean;
+  replace?: boolean;
+  backupDir: string;
+  /** Sends the art without an `imageId`; only called when about to write. */
+  upload?: (kit: IClassKit) => Promise<void>;
+}
+
 const { EJSON, ObjectId } = mongoose.mongo.BSON;
 const CLOSED_REASON = 'sendo preparada';
-const BACKUP_DIR = path.join(__dirname, '..', 'novas-classes', 'backups');
+const HIDDEN = '+kitBase +kitEdits';
 
 type Doc = Record<string, unknown>;
 
@@ -73,17 +52,16 @@ const preview = (value: unknown) => {
   return text.length > 160 ? `${text.slice(0, 157)}...` : text;
 };
 
-/** What the screens and the sheet need and the draft would have to bring. */
-async function problemsOf(draft: IClassDraftData, minVersion: number) {
-  const { kit } = draft;
+export const imagesOf = (kit: IClassKit) =>
+  [kit.image, ...kit.archetypes.map((a) => a.image)].filter(
+    (image): image is IKitImage => Boolean(image)
+  );
+
+/** What the screens and the sheet need and the document has to bring. */
+function missingParts(kit: IClassKit, slug: string) {
   const problems: string[] = [];
-  if (draft.version < minVersion) {
-    problems.push(
-      `rascunho v${draft.version}; é preciso v${minVersion} ou maior`
-    );
-  }
-  if (classSlug(kit.name) !== draft.slug || kit.slug !== draft.slug) {
-    problems.push(`nome/slug do kit não batem com "${draft.slug}"`);
+  if (classSlug(kit.name) !== slug || kit.slug !== slug) {
+    problems.push(`nome/slug do documento não batem com "${slug}"`);
   }
   const required: [string, unknown][] = [
     ['dado de vida', kit.hitDie],
@@ -94,13 +72,19 @@ async function problemsOf(draft: IClassDraftData, minVersion: number) {
     ['progressão', kit.progression.length],
     ['arquétipos', kit.archetypes.length],
     ['habilidades', kit.powers.length],
-    ['imagem da classe', kit.image?.imageId],
+    ['imagem da classe', kit.image],
   ];
   for (const [label, value] of required) {
     if (!value) problems.push(`falta ${label}`);
   }
-  for (const image of [kit.image, ...kit.archetypes.map((a) => a.image)]) {
-    if (!image) continue;
+  return problems;
+}
+
+/** Art that should be stored and is not. A dry run has not uploaded yet. */
+async function missingImages(kit: IClassKit, apply: boolean) {
+  const problems: string[] = [];
+  for (const image of imagesOf(kit)) {
+    if (!image.imageId && !apply) continue;
     if (!image.imageId || !(await ImageModel.exists({ _id: image.imageId }))) {
       problems.push(`imagem não enviada: ${image.alt}`);
     }
@@ -108,11 +92,38 @@ async function problemsOf(draft: IClassDraftData, minVersion: number) {
   return problems;
 }
 
+/** Lists of pieces by identity, so that an insertion is not a change. */
+function byIdentity(kit: IClassKit): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(kit).map(([key, value]) => {
+      const pieces = value as { ref?: string; id?: string; level?: number }[];
+      const keyed =
+        Array.isArray(value) &&
+        pieces.every((p) => p?.id ?? p?.ref ?? p?.level);
+      return [
+        key,
+        keyed
+          ? Object.fromEntries(pieces.map((p) => [p.ref ?? p.id ?? p.level, p]))
+          : value,
+      ];
+    })
+  );
+}
+
+/** Pieces of the kit that changed, by their stable identity. */
+const changedPieces = (before: IClassKit, after: IClassKit) => [
+  ...new Set(
+    diffPaths(byIdentity(before), byIdentity(after)).map((p) =>
+      p.split('.').slice(0, 2).join(':')
+    )
+  ),
+];
+
 /** Extended JSON, so that ids and dates survive a restore. */
-function backup(label: string, documents: Doc) {
-  fs.mkdirSync(BACKUP_DIR, { recursive: true });
+function backup(dir: string, label: string, documents: Doc) {
+  fs.mkdirSync(dir, { recursive: true });
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const file = path.join(BACKUP_DIR, `publish-${label}-${stamp}.json`);
+  const file = path.join(dir, `import-${label}-${stamp}.json`);
   fs.writeFileSync(
     file,
     EJSON.stringify(documents, undefined, 2, { relaxed: false }),
@@ -150,14 +161,12 @@ async function linkedSheets(klass: Doc): Promise<string[]> {
 const sheetsProblem = (sheets: string[]) =>
   `${sheets.length} ficha(s) ligada(s) à classe: ${sheets.slice(0, 10).join(', ')}`;
 
-const HIDDEN = '+kitBase +kitEdits';
-
 const editsOf = (document?: Doc | null) =>
   (document?.kitEdits as IKitEdit[] | undefined) ?? [];
 
 const editName = (edit: IKitEdit) => `${edit.target} ${edit.field}`;
 
-/** What the republication does to each on-screen edit. */
+/** What the import does to each on-screen edit. */
 function printEdits(
   plan: ReturnType<typeof planKitPublish<IKitEdit>>,
   total: number
@@ -206,7 +215,7 @@ async function replaceLegacy(existing: Doc, slug: string, fields: Doc) {
     slug,
     aliases: [],
     playerCount: 0,
-    // Uploaded in the app, never part of the draft.
+    // Uploaded in the app, never part of the document.
     cardImage: existing.cardImage,
   });
   await next.validate();
@@ -226,7 +235,12 @@ async function replaceLegacy(existing: Doc, slug: string, fields: Doc) {
   }
 }
 
-async function restore(slug: string, file: string, apply: boolean) {
+/** Writes back the `classes` documents of a backup file. */
+export async function restoreClass(
+  slug: string,
+  file: string,
+  { apply, backupDir }: { apply: boolean; backupDir: string }
+) {
   const data = EJSON.parse(fs.readFileSync(file, 'utf8')) as Record<
     string,
     Doc | null
@@ -286,7 +300,9 @@ async function restore(slug: string, file: string, apply: boolean) {
         _id: document._id as never,
       });
   }
-  console.log(`Cópia do estado atual: ${backup(`restore-${slug}`, before)}`);
+  console.log(
+    `Cópia do estado atual: ${backup(backupDir, `restore-${slug}`, before)}`
+  );
   for (const document of writes) {
     const current = before[`classes/${String(document.slug)}`] as Doc | null;
     const rev = current?.kitRev as number | undefined;
@@ -309,34 +325,30 @@ async function restore(slug: string, file: string, apply: boolean) {
   }
 }
 
-async function main() {
-  const args = process.argv.slice(2);
-  const restoreAt = args.indexOf('--restore');
-  const restoreFile = restoreAt < 0 ? undefined : args.splice(restoreAt, 2)[1];
-  const apply = args.includes('--apply');
-  const open = args.includes('--open');
-  const replace = args.includes('--replace');
-  const slug = args.find((a) => !a.startsWith('--'));
-  const config = slug ? PUBLISHABLE[slug] : undefined;
-  const unknown = args.filter(
-    (a) => a.startsWith('--') && !['--apply', '--open', '--replace'].includes(a)
-  );
-  if (!slug || !config || unknown.length || (restoreAt >= 0 && !restoreFile)) {
-    throw new Error(
-      `Uso: publishClass.ts <${Object.keys(PUBLISHABLE).join('|')}> [--apply] [--open] [--replace] [--restore <arquivo>]`
-    );
-  }
-
-  await mongoose.connect(getConnectionString(), { autoIndex: false });
-  if (restoreFile) return restore(slug, restoreFile, apply);
-  const draft = await ClassDraftModel.findOne({ slug }).lean<IClassDraftData>();
-  if (!draft) throw new Error(`Não há rascunho "${slug}" em classdrafts.`);
-  const problems = await problemsOf(draft, config.minVersion);
+/**
+ * Prints what the kit changes in the class and, with `apply`, writes it.
+ * On-screen edits (`kitEdits`) are applied again over the new kit and win over
+ * the document. A new class, or one taking over an edition 1 class, is created
+ * CLOSED for new sheets; a 2.0 class keeps what is stored unless `open`.
+ * Returns false when refused or when the read back does not match.
+ */
+export async function importClassKit(
+  slug: string,
+  draftKit: IClassKit,
+  config: IClassImportConfig,
+  { apply, open, replace, backupDir, upload }: IClassImportOptions
+): Promise<boolean> {
+  const refuse = (problems: string[]) => {
+    for (const p of problems) console.log(`✗ ${p}`);
+    console.log('Nada gravado.');
+    return false;
+  };
+  const problems = missingParts(draftKit, slug);
   const existing = await CharacterClassModel.findOne({ slug })
     .select(HIDDEN)
     .lean<Doc>();
   const legacy = !!existing && existing.edition !== 2;
-  const replacing = legacy && replace && !!config.replacesSameSlug;
+  const replacing = legacy && !!replace && !!config.replacesSameSlug;
   if (legacy) {
     if (!config.replacesSameSlug) {
       problems.push(`já existe uma classe "${slug}" de edição 1`);
@@ -351,18 +363,18 @@ async function main() {
       if (sheets.length) problems.push(sheetsProblem(sheets));
     }
   }
-  console.log(`Rascunho: classdrafts/${slug} v${draft.version}`);
-  if (problems.length) {
-    for (const p of problems) console.log(`✗ ${p}`);
-    console.log('Nada gravado.');
-    process.exitCode = 1;
-    return;
-  }
+  if (problems.length) return refuse(problems);
 
-  // A replaced class hands nothing over: it is published like a new one.
+  const pendingUploads = imagesOf(draftKit).filter((i) => !i.imageId).length;
+  console.log(`\nImagens a enviar: ${pendingUploads}`);
+  if (apply && pendingUploads) await upload?.(draftKit);
+  const unsent = await missingImages(draftKit, apply);
+  if (unsent.length) return refuse(unsent);
+
+  // A replaced class hands nothing over: it is written like a new one.
   const kept = replacing ? null : existing;
   const edits = editsOf(kept);
-  const plan = planKitPublish(draft.kit, {
+  const plan = planKitPublish(draftKit, {
     kitBase: kept?.kitBase as IClassKit | undefined,
     kitEdits: edits,
     isUnique: kept?.isUnique as boolean | undefined,
@@ -371,7 +383,7 @@ async function main() {
   const selectable = open ? true : kept ? kept.selectable : false;
   if (selectable !== undefined) fields.selectable = selectable;
   if (!kept && !open) fields.unavailableReason = CLOSED_REASON;
-  const unsetReason = open && kept?.unavailableReason !== undefined;
+  const unsetReason = !!open && kept?.unavailableReason !== undefined;
 
   const changed = Object.keys(fields).filter(
     (key) => diffPaths(json(existing?.[key]), fields[key]).length
@@ -394,11 +406,23 @@ async function main() {
     }`
   );
   if (!existing) console.log(`  slug: "${slug}"; playerCount: 0; aliases: []`);
+  // Card fields changed on the class itself, which the kit does not know.
+  const storedKit = kept?.kit as IClassKit | undefined;
+  const implied = storedKit ? classFields(storedKit) : null;
   for (const key of changed) {
     if (key === 'kit') continue;
     console.log(
       `  ${key}: ${existing ? `${preview(existing[key])} -> ` : ''}${preview(fields[key])}`
     );
+    if (
+      implied &&
+      !['isUnique', 'selectable'].includes(key) &&
+      diffPaths(json(existing?.[key]), implied[key]).length
+    ) {
+      console.log(
+        `  ⚠ ${key} foi alterado direto na classe, fora do kit: o --apply perde o valor atual`
+      );
+    }
   }
   if (unsetReason) console.log('  unavailableReason: removido');
   if (edits.length) printEdits(plan, edits.length);
@@ -438,8 +462,16 @@ async function main() {
       return preview(byStatus);
     };
     console.log(
-      `  kit: status ${draft.kit.status} -> ${kit.status}; docVersion ${kit.docVersion}`
+      `  kit: status ${draftKit.status} -> ${kit.status}; docVersion ${kit.docVersion}`
     );
+    // The document before the screen edits, to compare like with like.
+    const before = (kept?.kitBase ?? kept?.kit) as IClassKit | undefined;
+    if (before) {
+      const pieces = changedPieces(before, json(kit));
+      console.log(
+        `    peças diferentes do documento gravado: ${pieces.length}${pieces.length ? ` (${pieces.join(', ')})` : ''}`
+      );
+    }
     for (const key of [
       'archetypes',
       'powers',
@@ -474,22 +506,19 @@ async function main() {
     console.log(`  ${key}: ${preview(old![key])} -> ${preview(value)}`);
   }
   console.log(
-    '\nOutras coleções (images, classdrafts, fichas, magias, talentos): nenhuma escrita.'
+    '\nOutras coleções (fichas, magias, talentos): nenhuma escrita; images só recebe arte nova.'
   );
 
-  console.log('\nPendências do rascunho (não bloqueiam):');
-  for (const p of draft.pendings) console.log(`  ${p.target}: ${p.text}`);
   const dropped = kit.roles.filter((r) => !parseClassRoles(r).length);
   console.log(
-    `\nSem origem no rascunho, ficam ausentes: hpAtFirstLevel, hpPerLevel, proficiencies.tools.${
+    `\nSem origem no documento, ficam como estão: hpAtFirstLevel, hpPerLevel, proficiencies.tools.${
       dropped.length
         ? `\nFunções sem papel no card: ${dropped.join(', ')}.`
         : ''
     }`
   );
-  const finalSelectable = fields.selectable !== false;
   console.log(
-    finalSelectable
+    fields.selectable !== false
       ? '\nA classe fica ABERTA para fichas novas.'
       : '\nA classe fica FECHADA para jogadores (staff não é barrada). Depois do deploy: --apply --open.'
   );
@@ -499,18 +528,17 @@ async function main() {
   const writeOld = Object.keys(oldSet).length > 0;
   if (!apply) {
     console.log('\nDry-run: nada gravado. Use --apply para gravar.');
-    return;
+    return true;
   }
   if (!writeClass && !writeOld) {
     console.log('\nNada mudou: nada gravado.');
-    return;
+    return true;
   }
 
   console.log(
-    `\nCópia de segurança: ${backup(slug, {
+    `\nCópia de segurança: ${backup(backupDir, slug, {
       [`classes/${slug}`]: existing,
       ...(config.replaces ? { [`classes/${config.replaces}`]: old } : {}),
-      [`classdrafts/${slug}`]: draft,
     })}`
   );
   if (writeClass) {
@@ -573,12 +601,5 @@ async function main() {
       ? `✗ Releitura diverge em: ${mismatches.slice(0, 20).join(', ')}`
       : `Releitura confere: classes/${slug} (_id ${String(saved?._id)}).`
   );
-  if (mismatches.length) process.exitCode = 1;
+  return !mismatches.length;
 }
-
-main()
-  .catch((error) => {
-    console.error(error);
-    process.exitCode = 1;
-  })
-  .finally(() => mongoose.disconnect());

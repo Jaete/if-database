@@ -1,4 +1,4 @@
-import type { IKitCost, IKitTable } from '../../db/classDrafts/classKit.d';
+import type { IKitCost, IKitTable } from '../../db/classes/classKit.d';
 import { clean, fold } from '../raceDoc/text';
 import { POWER_HEADER, tableOf } from './lines';
 

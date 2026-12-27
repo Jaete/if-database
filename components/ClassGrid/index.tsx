@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { classFromPrompt, classPromptFields } from '@/db/l10n/classes';
-import Link from 'next/link';
 import type { IClassChoice } from '@/lib/catalogChoice';
 import type { IScreenSheet } from '../ClassScreen/types';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
@@ -32,8 +31,6 @@ interface IProps {
   readOnly?: boolean;
   /** Seletor da ficha: "Escolher" nos cards e no detalhe; nada de admin. */
   choice?: IClassChoice;
-  /** Staff only (the server sends none to anyone else). */
-  drafts?: { name: string; href: string }[];
   /** The reader's own sheets, by class slug. */
   sheets?: Record<string, IScreenSheet[]>;
 }
@@ -51,7 +48,6 @@ const ClassGrid = ({
   compact = false,
   readOnly = false,
   choice,
-  drafts = [],
   sheets,
 }: IProps) => {
   const handles = useCssHandles(ClassGridHandles);
@@ -190,17 +186,6 @@ const ClassGrid = ({
         >
           {feedback.text}
         </p>
-      )}
-
-      {!compact && canEdit && drafts.length > 0 && (
-        <nav className={handles.codexDrafts} aria-label="Rascunhos de classe">
-          <span>Rascunhos (só staff)</span>
-          {drafts.map((d) => (
-            <Link key={d.href} href={d.href} prefetch={false}>
-              {d.name}
-            </Link>
-          ))}
-        </nav>
       )}
 
       {visible.length === 0 ? (

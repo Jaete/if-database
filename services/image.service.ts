@@ -1,6 +1,5 @@
 import sharp, { type OutputInfo } from 'sharp';
 import CharacterClassModel from '../db/classes/classes';
-import ClassDraftModel from '../db/classDrafts/classDrafts';
 import CitizenModel from '../db/citizens/citizens';
 import ImageModel from '../db/images/images';
 import ItemCategoryModel from '../db/itemCategories/itemCategories';
@@ -109,6 +108,18 @@ export async function getImageData(id: string) {
   return { data: Buffer.from(raw), contentType: doc.contentType };
 }
 
+/** A copy at most `width` pixels wide; the original if that isn't smaller. */
+export async function resizeImage(data: Buffer, width: number) {
+  const { data: output, info } = await sharp(data)
+    .autoOrient()
+    .resize({ width, withoutEnlargement: true })
+    .webp({ quality: WEBP_QUALITY })
+    .toBuffer({ resolveWithObject: true });
+  return output.length < data.length
+    ? { data: output, contentType: `image/${info.format}` }
+    : null;
+}
+
 /** Os ids de imagens enviadas entre as URLs dadas (links externos ficam de fora). */
 export function uploadedImageIds(urls: (string | undefined | null)[]) {
   return new Set(
@@ -143,13 +154,9 @@ export async function deleteUnreferencedImages(ids: Iterable<string>) {
       ...(await PortalRevisionModel.find().lean<object[]>()),
     ]);
 
-    const drafts = JSON.stringify(
-      await ClassDraftModel.find().select('kit').lean<object[]>()
-    );
-
     for (const [index, id] of candidates.entries()) {
       const url = urls[index];
-      if ([classes, portal, drafts].some((json) => json.includes(url))) {
+      if ([classes, portal].some((json) => json.includes(url))) {
         continue;
       }
       const used = await Promise.all([

@@ -6,7 +6,7 @@ import type {
   IKitPower,
   IKitRace,
   IKitRequirement,
-} from '../../db/classDrafts/classKit.d';
+} from '../../db/classes/classKit.d';
 import { originEntries } from '../hybrid/origins';
 import {
   isKnownTechniqueSet,

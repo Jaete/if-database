@@ -12,7 +12,7 @@ import type { IRaceCatalogEntry } from '../db/races/race.d';
 import type { ICitizenRaceChoice } from '../db/citizens/citizen.d';
 import type { ICreationState, IReviewEntry } from '../db/players/player.d';
 import type { PlayerEventKind } from '../db/playerProgress/playerProgress';
-import type { IClassKit } from '../db/classDrafts/classKit.d';
+import type { IClassKit } from '../db/classes/classKit.d';
 import type { ICreationKit } from '../db/players/player.d';
 import { stripUnsafeKeys } from '../lib/sanitize';
 import { hitDieSides, maxHp } from '../lib/classRules';

@@ -1,4 +1,4 @@
-import type { IClassKit } from '../../db/classDrafts/classKit.d';
+import type { IClassKit } from '../../db/classes/classKit.d';
 
 /** Paths where two JSON values differ ("powers.3.description"). */
 export function diffPaths(a: unknown, b: unknown, path = ''): string[] {
@@ -33,7 +33,7 @@ function idsOf(kit: IClassKit) {
   return out;
 }
 
-/** Ids of the previous draft that the new kit no longer has (a rename, too). */
+/** Ids of the stored kit that the new kit no longer has (a rename, too). */
 export function removedIds(before: IClassKit | undefined, after: IClassKit) {
   if (!before) return [];
   const kept = idsOf(after);

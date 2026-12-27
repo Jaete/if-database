@@ -4,7 +4,7 @@ import type {
   IClassKit,
   IKitLevel,
   IKitPower,
-} from '../../db/classDrafts/classKit.d';
+} from '../../db/classes/classKit.d';
 import { MAX_LEVEL } from '../xp';
 import type { IClassSheet } from './types';
 

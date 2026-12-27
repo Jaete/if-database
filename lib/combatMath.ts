@@ -1,4 +1,4 @@
-import type { IKitWeaponMatch } from '../db/classDrafts/classKit.d';
+import type { IKitWeaponMatch } from '../db/classes/classKit.d';
 import { weaponMatches } from './classRules/proficiencies';
 import type { ItemAbility, ItemEffect } from '../services/itemTopic.service';
 import type { IAcClassRule } from './armorClassRules';

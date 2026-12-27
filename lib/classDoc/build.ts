@@ -1,18 +1,20 @@
-import type { IClassKit, IKitPower } from '../../db/classDrafts/classKit.d';
-import type {
-  IDraftPending,
-  IDraftReview,
-} from '../../db/classDrafts/classDraft.d';
+import type { IClassKit, IKitPower } from '../../db/classes/classKit.d';
 import { isOpenToAll } from '../classView/visibility';
 import { fold, sanitizeDoc } from '../raceDoc/text';
 import { countKit } from './counts';
 import { sectionsOf } from './lines';
 import { applyOverlay } from './overlay';
+import { pendingsOf, targetOf } from './pendings';
 import { imageOf, parseSections, type IParseContext } from './parse';
-import type { IClassDocResult, IClassOverlay } from './types';
+import type {
+  IClassDocResult,
+  IClassOverlay,
+  IDocPending,
+  IDocReview,
+} from './types';
 
 export interface IClassDocOptions {
-  /** Powers of the previous draft: the ones found again keep their id. */
+  /** Powers of the stored class: the ones found again keep their id. */
   previous?: IPreviousPower[];
 }
 
@@ -22,9 +24,6 @@ export interface IPreviousPower {
   ref?: string;
   archetypeId?: string;
 }
-
-/** How pendings, reviews and the overlay address a power. */
-export const targetOf = (power: IKitPower) => power.ref ?? `power:${power.id}`;
 
 /**
  * Matched by editorial number, else by current name (within the archetype
@@ -56,7 +55,7 @@ const EDITORIAL =
 
 const sentences = (text: string) => text.split(/(?<=[.;]) +(?=\p{Lu})|\n+/u);
 
-function reviewOf(kit: IClassKit): IDraftReview[] {
+function reviewOf(kit: IClassKit): IDocReview[] {
   const texts: [string, string | undefined][] = [
     ['classe', kit.identity],
     ...kit.description.map((t): [string, string] => ['classe', t]),
@@ -122,7 +121,7 @@ function linkPowers(kit: IClassKit) {
 }
 
 /** Holes in the P numbering: powers the documents mention but do not bring. */
-function missingRefs(kit: IClassKit): IDraftPending[] {
+function missingRefs(kit: IClassKit): IDocPending[] {
   const numbers = new Set(
     kit.powers.flatMap((p) =>
       // Other trails ("MON-T01") are ids, not a numbering with holes.
@@ -130,7 +129,7 @@ function missingRefs(kit: IClassKit): IDraftPending[] {
     )
   );
   if (!numbers.size) return [];
-  const out: IDraftPending[] = [];
+  const out: IDocPending[] = [];
   for (let n = Math.min(...numbers); n < Math.max(...numbers); n++) {
     if (!numbers.has(n)) {
       out.push({
@@ -139,20 +138,6 @@ function missingRefs(kit: IClassKit): IDraftPending[] {
       });
     }
   }
-  return out;
-}
-
-function pendingsOf(kit: IClassKit): IDraftPending[] {
-  const out: IDraftPending[] = [];
-  const add = (target: string, list: string[]) =>
-    out.push(...list.map((text) => ({ target, text })));
-  kit.info.forEach((i) => add('classe', i.pending));
-  kit.progression.forEach((l) => add(`nivel:${l.level}`, l.pending));
-  kit.stances.forEach((s) => add(`stance:${s.id}`, s.pending));
-  kit.archetypes.forEach((a) => add(`archetype:${a.id}`, a.pending));
-  kit.powers.forEach((p) => add(targetOf(p), p.pending));
-  kit.choiceSets.forEach((c) => add(`escolha:${c.id}`, c.pending));
-  kit.resources.forEach((r) => add(`recurso:${r.id}`, r.pending));
   return out;
 }
 
@@ -237,7 +222,7 @@ export function buildClassDoc(
     ctx.issues.push({
       level: 'warning',
       where: power.ref ?? power.name,
-      message: `"${power.name}" (${power.id}) estava no rascunho e sumiu.`,
+      message: `"${power.name}" (${power.id}) estava na classe e sumiu.`,
     });
   }
   const ids = new Set<string>();

@@ -4,7 +4,7 @@ import type {
   IClassKit,
   IKitProficiencyGrant,
   IKitWeaponMatch,
-} from '../../db/classDrafts/classKit.d';
+} from '../../db/classes/classKit.d';
 import { fold } from '../raceDoc/text';
 import type { TSkillGrant } from '../skills';
 import { optionSetOf } from './options';

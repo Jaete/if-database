@@ -1,6 +1,6 @@
 /**
  * Sheet-side state of a class 2.0 and the answers of the rules engine. The class
- * itself is the kit (`db/classDrafts/classKit.d.ts`). Nothing here touches the
+ * itself is the kit (`db/classes/classKit.d.ts`). Nothing here touches the
  * database or React.
  */
 

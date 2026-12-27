@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import { redactPlayer } from '../db/players/redact';
-import type { IClassKit } from '../db/classDrafts/classKit.d';
+import type { IClassKit } from '../db/classes/classKit.d';
 import {
   archetypeProficiencies,
   listGrants,

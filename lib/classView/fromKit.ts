@@ -5,14 +5,11 @@ import type {
   IKitPower,
   IKitRequirement,
   IKitTable,
-} from '../../db/classDrafts/classKit.d';
-import type {
-  IDraftPending,
-  IDraftReview,
-} from '../../db/classDrafts/classDraft.d';
+} from '../../db/classes/classKit.d';
 import type { IKitEdit } from '../../db/classes/class.d';
 import { documentValue, targetExists } from '../classKitEdits';
 import { scrubCodes } from './scrub';
+import { pendingsOf } from '../classDoc/pendings';
 import type {
   IClassView,
   IClassViewArchetype,
@@ -25,14 +22,10 @@ import { DEFAULT_UNAVAILABLE_REASON, isOpenToAll } from './visibility';
 
 export interface IKitViewOptions {
   isStaff: boolean;
-  source: 'class' | 'draft';
   selectable: boolean;
   unavailableReason?: string;
   isUnique?: boolean;
-  version?: number;
   supersededBy?: string;
-  pendings?: IDraftPending[];
-  review?: IDraftReview[];
   /** The stored class's card fields and edit trail; shown to staff only. */
   editing?: {
     base?: IClassKit;
@@ -243,7 +236,6 @@ export function viewFromKit(
   };
   const view: IClassView = {
     edition: 2,
-    source: options.source,
     header: {
       slug: kit.slug,
       name: kit.name,
@@ -319,13 +311,11 @@ export function viewFromKit(
       ? {
           staff: {
             status: kit.status,
-            ...(options.version ? { version: options.version } : {}),
             ...(kit.docVersion ? { docVersion: kit.docVersion } : {}),
             ...(options.supersededBy
               ? { supersededBy: options.supersededBy }
               : {}),
-            pendings: options.pendings ?? [],
-            review: options.review ?? [],
+            pendings: pendingsOf(kit),
             notes: kit.notes,
             ...(options.editing ? editingOf(kit, options.editing) : {}),
           },

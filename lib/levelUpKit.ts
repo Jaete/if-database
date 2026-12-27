@@ -3,7 +3,7 @@
  * the die pools. No database; `services/levelUpKit.service.ts` reads and writes.
  */
 
-import type { IClassKit } from '../db/classDrafts/classKit.d';
+import type { IClassKit } from '../db/classes/classKit.d';
 import type { ICitizenRaceChoice } from '../db/citizens/citizen.d';
 import type { IClassPicks } from '../db/players/player.d';
 import {

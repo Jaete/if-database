@@ -1,6 +1,6 @@
 /** Whether a power is resolved against its archetype's save DC, from its text. */
 
-import type { IKitPower } from '../../db/classDrafts/classKit.d';
+import type { IKitPower } from '../../db/classes/classKit.d';
 
 const dcText = (power: IKitPower) =>
   [

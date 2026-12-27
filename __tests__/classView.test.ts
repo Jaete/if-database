@@ -3,8 +3,7 @@
  * only; no real rule text belongs in the repository.
  */
 import assert from 'node:assert/strict';
-import type { IClassKit } from '../db/classDrafts/classKit.d';
-import type { IClassDraftData } from '../db/classDrafts/classDraft.d';
+import type { IClassKit } from '../db/classes/classKit.d';
 import {
   closedClassMessage,
   publicClass,
@@ -113,18 +112,6 @@ const kit: IClassKit = {
 };
 
 const published: IClassKit = { ...kit, status: 'published' };
-const draft: IClassDraftData = {
-  slug: 'bordadeiro',
-  name: 'Bordadeiro',
-  version: 3,
-  sourceHash: 'h',
-  overlayHash: 'h',
-  kit,
-  pendings: [{ target: 'P12', text: 'SEGREDO geral' }],
-  review: [{ target: 'P10', excerpt: 'SEGREDO revisão' }],
-  history: [],
-};
-
 const assertClean = (value: unknown) => {
   const json = JSON.stringify(value);
   assert.doesNotMatch(json, /SEGREDO/);
@@ -181,22 +168,20 @@ test('edition 1: closed class', () => {
 });
 
 test('an unpublished kit is nothing to readers', () => {
-  const options = { source: 'draft', selectable: false } as const;
-  assert.equal(viewFromKit(kit, { ...options, isStaff: false }), null);
-  assert.equal(selectClassView(null, draft, { isStaff: false }), null);
-  assert.equal(
-    selectClassView(null, draft, { isStaff: false, preview: true }),
-    null
-  );
+  assert.equal(viewFromKit(kit, { isStaff: false, selectable: false }), null);
   const stored: IStoredClass = { ...old, edition: 2, kit };
-  assert.equal(selectClassView(stored, draft, { isStaff: false }), null);
+  assert.equal(selectClassView(stored, { isStaff: false }), null);
+  assert.equal(selectClassView(null, { isStaff: false }), null);
+  assert.equal(selectClassView(null, { isStaff: true }), null);
 });
 
-test('staff sees the draft with its editorial trail', () => {
-  const view = selectClassView(null, draft, { isStaff: true })!;
-  assert.equal(view.source, 'draft');
-  assert.equal(view.staff?.version, 3);
-  assert.equal(view.staff?.pendings.length, 1);
+test('staff sees the editorial trail of the class', () => {
+  const stored: IStoredClass = { ...old, edition: 2, selectable: false, kit };
+  const view = selectClassView(stored, { isStaff: true })!;
+  assert.deepEqual(
+    view.staff?.pendings.map((p) => p.target),
+    ['classe', 'nivel:1', 'archetype:tecelao', 'archetype:reserva']
+  );
   assert.equal(view.archetypes.length, 2);
   assert.equal(view.archetypes[1].reserved, true);
   assert.equal(view.archetypes[0].abilities[0].staff?.ref, 'P10');
@@ -212,8 +197,7 @@ test('a published kit leaks nothing staff only', () => {
     supersededBy: 'SEGREDO',
     kit: published,
   };
-  const view = selectClassView(stored, draft, { isStaff: false })!;
-  assert.equal(view.source, 'class');
+  const view = selectClassView(stored, { isStaff: false })!;
   assertClean(view);
   assert.deepEqual(
     view.archetypes.map((a) => a.id),
@@ -224,14 +208,6 @@ test('a published kit leaks nothing staff only', () => {
   assert.equal(view.header.attributes, 'DES');
   assert.equal(view.archetypes[0].abilities[0].description, 'Amplia Nome no.');
   assert.equal(view.stanceSwitch?.text, 'Uma ação.');
-});
-
-test('preview prefers the draft, only for staff', () => {
-  const view = (isStaff: boolean) =>
-    selectClassView(old, draft, { isStaff, preview: true })!;
-  assert.equal(view(true).source, 'draft');
-  assert.equal(view(false).source, 'class');
-  assertClean(view(false));
 });
 
 test('raw documents: hidden or without the kit', () => {

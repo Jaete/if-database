@@ -47,7 +47,7 @@ export default async function EmbedClassPage({ params }: { params: Params }) {
       compact
     />
   );
-  if (view.source === 'class' && view.edition === 1) {
+  if (view.edition === 1) {
     const result = await getClassBySlug(slug);
     if (!result.success || !result.data) notFound();
     const serialized = JSON.parse(JSON.stringify(result.data));

@@ -17,7 +17,7 @@ import { applyKitConPools } from '../services/kitConPools';
 import SheetAuditModel from '../db/sheetAudit/sheetAudits';
 import TalentModel from '../db/talents/talents';
 import TalentGrantModel from '../db/talentGrants/talentGrants';
-import type { IClassKit } from '../db/classDrafts/classKit.d';
+import type { IClassKit } from '../db/classes/classKit.d';
 import type {
   IKitLevelPlan,
   IKitSealChoices,

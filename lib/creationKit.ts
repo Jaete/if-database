@@ -4,10 +4,7 @@
  * `services/kitCreation.service.ts` loads and `creation.service.ts` writes.
  */
 
-import type {
-  IClassKit,
-  IKitStartingGrant,
-} from '../db/classDrafts/classKit.d';
+import type { IClassKit, IKitStartingGrant } from '../db/classes/classKit.d';
 import type { ICreationKit } from '../db/players/player.d';
 import type { ItemSlot } from '../db/items/item.d';
 import {

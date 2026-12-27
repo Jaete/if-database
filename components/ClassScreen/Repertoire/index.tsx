@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { COSTS, MOMENTS } from '@/lib/classView/screen';
+import { thumbImageUrl } from '@/lib/imageUrl';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import type { IScreen } from '../useClassScreen';
 import { useRepertoire, type IRepGroup } from './useRepertoire';
@@ -102,7 +103,7 @@ const Repertoire = ({ screen }: IProps) => {
       value: a.id,
       label: a.name,
       hint: a.roles.join(', ') || undefined,
-      image: a.image?.url,
+      image: a.image && thumbImageUrl(a.image.url, 320),
     }));
   const momentOptions = MOMENTS.map(([value, label, hint]) => ({
     value,

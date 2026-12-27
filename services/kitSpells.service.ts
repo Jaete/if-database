@@ -1,5 +1,5 @@
 import type { IPlayerSpellRef } from '../db/citizens/citizen';
-import type { IClassKit, IKitCastingRule } from '../db/classDrafts/classKit.d';
+import type { IClassKit, IKitCastingRule } from '../db/classes/classKit.d';
 import CharacterClassModel from '../db/classes/classes';
 import PlayerModel from '../db/players/players';
 import SpellModel from '../db/spells/spells';

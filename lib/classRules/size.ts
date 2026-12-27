@@ -1,9 +1,6 @@
 /** Natural size category of a race, and the class requirements that ask it. */
 
-import type {
-  IKitRequirement,
-  TKitSize,
-} from '../../db/classDrafts/classKit.d';
+import type { IKitRequirement, TKitSize } from '../../db/classes/classKit.d';
 import type { ICitizenRaceChoice } from '../../db/citizens/citizen.d';
 import { fold } from '../raceDoc/text';
 import type { ISheetRace } from './types';

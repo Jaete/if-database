@@ -1,4 +1,4 @@
-import type { IClassKit } from '../../db/classDrafts/classKit.d';
+import type { IClassKit } from '../../db/classes/classKit.d';
 
 /** Numbers the overlay's `expected` is checked against. */
 export function countKit(kit: IClassKit): Record<string, number> {

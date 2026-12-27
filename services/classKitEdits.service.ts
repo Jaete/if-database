@@ -2,7 +2,7 @@
 // is asking; it must never become an action a browser can post to.
 import CharacterClassModel from '../db/classes/classes';
 import type { IKitEdit } from '../db/classes/class.d';
-import type { IClassKit } from '../db/classDrafts/classKit.d';
+import type { IClassKit } from '../db/classes/classKit.d';
 import ImageModel from '../db/images/images';
 import { diffPaths } from '../lib/classDoc';
 import {
@@ -190,7 +190,7 @@ export async function saveClassKitEdit(
       },
       { runValidators: true }
     );
-    // Replaced art is kept: a backup of `publishClass` may still point at it.
+    // Replaced art is kept: a backup of `importClassDoc` may still point at it.
     if (matchedCount) return;
   }
   throw new KitEditError(

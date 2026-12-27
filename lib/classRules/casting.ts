@@ -1,6 +1,6 @@
 /** Circle rules of a class 2.0 archetype that casts. Pure. */
 
-import type { IKitCastingRule } from '../../db/classDrafts/classKit.d';
+import type { IKitCastingRule } from '../../db/classes/classKit.d';
 import { attributeKeyOf, spellSaveDC, type AttributeKey } from '../stats';
 
 /** By circle (index 0 = cantrips), the level it opens at. */

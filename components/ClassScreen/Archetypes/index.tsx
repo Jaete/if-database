@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import { PROFILE_AXES } from '@/lib/classView/screen';
+import { thumbImageUrl } from '@/lib/imageUrl';
 import type { IClassViewArchetype } from '@/lib/classView/types';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -183,7 +184,7 @@ const Archetypes = ({ screen }: IProps) => {
               <span className={handles.csRosterThumb} aria-hidden="true">
                 {a.image ? (
                   <Image
-                    src={a.image.url}
+                    src={thumbImageUrl(a.image.url, 320)}
                     alt=""
                     width={320}
                     height={180}

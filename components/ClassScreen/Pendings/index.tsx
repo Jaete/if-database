@@ -71,7 +71,6 @@ const Pendings = ({ screen }: IProps) => {
           <p>
             Só a staff vê esta lista.
             {staff.docVersion ? ` Documento ${staff.docVersion}.` : ''}
-            {staff.version ? ` Importação ${staff.version}.` : ''}
           </p>
         </div>
       </div>
@@ -107,16 +106,6 @@ const Pendings = ({ screen }: IProps) => {
             ))}
           </ul>
         </>
-      )}
-      {staff.review.length > 0 && (
-        <details className={shared.csFold}>
-          <summary>
-            Frases tiradas do texto público ({staff.review.length})
-          </summary>
-          <ul className={handles.csPendList}>
-            {staff.review.map((r, i) => entry(r.target, r.excerpt, `r${i}`))}
-          </ul>
-        </details>
       )}
       {staff.notes.length > 0 && (
         <details className={shared.csFold}>

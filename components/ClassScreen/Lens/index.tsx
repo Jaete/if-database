@@ -2,6 +2,7 @@
 
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import { MAX_CLASS_LEVEL } from '@/lib/classView/screen';
+import { thumbImageUrl } from '@/lib/imageUrl';
 import type { IScreen } from '../useClassScreen';
 import Dropdown from '../../Dropdown';
 import LevelStepper from '../../LevelStepper';
@@ -105,7 +106,7 @@ const Lens = ({ screen, compact }: IProps) => {
               value: a.id,
               label: a.name,
               hint: a.roles.join(', ') || undefined,
-              image: a.image?.url,
+              image: a.image && thumbImageUrl(a.image.url, 320),
             })),
           ]}
         />

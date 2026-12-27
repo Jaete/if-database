@@ -14,7 +14,7 @@ import { planStaffSpeed } from './sheetSpeed.service';
 import { planStaffOrigin } from './crossEvolution.service';
 import CharacterClassModel from '../db/classes/classes';
 import PlayerModel from '../db/players/players';
-import type { IClassKit } from '../db/classDrafts/classKit.d';
+import type { IClassKit } from '../db/classes/classKit.d';
 import type { IClassPicks } from '../db/players/player.d';
 import { KitRuleError } from '../lib/levelUpKit';
 import { staffClassPicks } from './levelUpKit.service';

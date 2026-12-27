@@ -1,5 +1,5 @@
 import CharacterClassModel from '../db/classes/classes';
-import type { IClassKit } from '../db/classDrafts/classKit.d';
+import type { IClassKit } from '../db/classes/classKit.d';
 import { classEnergyAttribute } from '../lib/classRules/hp';
 import type { IClassPicks } from '../db/players/player.d';
 import {

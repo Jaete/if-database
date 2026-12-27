@@ -3,7 +3,7 @@ import type {
   IKitCost,
   IKitLimit,
   IKitPower,
-} from '../../db/classDrafts/classKit.d';
+} from '../../db/classes/classKit.d';
 import { clean, fold, slugify, upperFirst } from '../raceDoc/text';
 import { tableOf, type ISection } from './lines';
 import {

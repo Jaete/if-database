@@ -4,7 +4,7 @@
  * editorial codes, no pendings.
  */
 
-import type { IClassKit } from '../../db/classDrafts/classKit.d';
+import type { IClassKit } from '../../db/classes/classKit.d';
 import { viewFromKit } from '../classView/fromKit';
 import type { IClassView } from '../classView/types';
 
@@ -15,5 +15,5 @@ import type { IClassView } from '../classView/types';
 export const readerView = (kit: IClassKit): IClassView =>
   viewFromKit(
     { ...kit, status: 'published' },
-    { isStaff: false, source: 'class', selectable: true }
+    { isStaff: false, selectable: true }
   ) as IClassView;

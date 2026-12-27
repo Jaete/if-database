@@ -4,7 +4,7 @@
  * caller decides who is asking.
  */
 
-import type { IClassKit } from '../../db/classDrafts/classKit.d';
+import type { IClassKit } from '../../db/classes/classKit.d';
 import { dueChoices } from './choices';
 import {
   raceWarnings,

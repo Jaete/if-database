@@ -23,3 +23,15 @@ export const uploadedImageId = (value?: string | null) =>
   value && UPLOADED_IMAGE.test(value)
     ? value.slice('/api/images/'.length)
     : null;
+
+/** Widths `/api/images/<id>?w=` resizes to; anything else gets the original. */
+export const THUMB_WIDTHS = [320, 640, 960] as const;
+
+export type ThumbWidth = (typeof THUMB_WIDTHS)[number];
+
+export const parseThumbWidth = (value: string | null) =>
+  THUMB_WIDTHS.find((width) => String(width) === value) ?? null;
+
+/** A smaller copy of an uploaded image; external links are returned as they are. */
+export const thumbImageUrl = (value: string, width: ThumbWidth) =>
+  UPLOADED_IMAGE.test(value) ? `${value}?w=${width}` : value;

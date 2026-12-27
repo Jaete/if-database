@@ -5,11 +5,7 @@ import type {
   IKitLimit,
   IKitProficiencyGrant,
   IKitRequirement,
-} from '../../db/classDrafts/classKit.d';
-import type {
-  IDraftPending,
-  IDraftReview,
-} from '../../db/classDrafts/classDraft.d';
+} from '../../db/classes/classKit.d';
 import type { AttributeKey } from '../stats';
 
 export interface IClassDocIssue {
@@ -154,10 +150,22 @@ export interface IClassOverlay {
   pendings?: { target: string; text: string; quote: string }[];
 }
 
+export interface IDocPending {
+  /** "nivel:1", "P95", "archetype:defensor", "classe"... */
+  target: string;
+  text: string;
+}
+
+export interface IDocReview {
+  target: string;
+  /** Editorial remark found inside a public text; never cut automatically. */
+  excerpt: string;
+}
+
 export interface IClassDocResult {
   kit: IClassKit | null;
-  pendings: IDraftPending[];
-  review: IDraftReview[];
+  pendings: IDocPending[];
+  review: IDocReview[];
   issues: IClassDocIssue[];
   /** Lines left out on purpose, with the reason. */
   ignored: { line: number; reason: string; text: string }[];

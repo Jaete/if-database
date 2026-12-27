@@ -4,7 +4,7 @@ import type {
   IKitLevel,
   IKitPower,
   IKitTable,
-} from '../../db/classDrafts/classKit.d';
+} from '../../db/classes/classKit.d';
 import { clean, fold, slugify } from '../raceDoc/text';
 import { isCompact, parseCompact } from './compact';
 import { tableOf, type IBlock, type ISection } from './lines';

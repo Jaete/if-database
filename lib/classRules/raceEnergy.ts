@@ -1,6 +1,6 @@
 /** Races the codex says have no usable Chi (Tarutaru, "Restrição ao Chi"). */
 
-import type { IKitPower } from '../../db/classDrafts/classKit.d';
+import type { IKitPower } from '../../db/classes/classKit.d';
 
 const NO_CHI =
   /n[ãa]o possu(?:i|em) (?:uma )?reserva utiliz[áa]vel de chi|total de (?:pontos de chi \()?pc\)? [ée] 0\b/i;

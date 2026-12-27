@@ -1,4 +1,4 @@
-import type { IClassKit } from '../../db/classDrafts/classKit.d';
+import type { IClassKit } from '../../db/classes/classKit.d';
 
 type TPower = IClassKit['powers'][number];
 

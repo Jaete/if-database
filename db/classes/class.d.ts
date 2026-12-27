@@ -1,5 +1,5 @@
 import { Document } from 'mongoose';
-import type { IClassKit } from '../classDrafts/classKit.d';
+import type { IClassKit } from './classKit.d';
 
 /**
  * Uma linha da tabela de progressão da classe.

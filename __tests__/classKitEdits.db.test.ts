@@ -1,13 +1,12 @@
 /**
  * On-screen edits of 2.0 classes against the real database, but only the
- * throwaway `test-kit-<random>` classes, draft and images, deleted at the end.
- * The session is mocked: no token is created. Republication runs a temporary
- * copy of the publish script whose only publishable slug is the throwaway one.
+ * throwaway `test-kit-<random>` classes and images, deleted at the end.
+ * The session is mocked: no token is created. The import runs on a made-up kit,
+ * with its backups in a temporary directory.
  * Run with `ALLOW_DB_TESTS=1 npm run test:class-kit-edits:db`.
  */
 import 'dotenv/config';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import Module from 'node:module';
@@ -75,7 +74,8 @@ patchable._load = function (request: string, ...rest: unknown[]) {
 async function main() {
   await connectDB();
   const { default: ClassModel } = await import('../db/classes/classes');
-  const { default: DraftModel } = await import('../db/classDrafts/classDrafts');
+  const { importClassKit, restoreClass } =
+    await import('../services/classImport.service');
   const { default: ImageModel } = await import('../db/images/images');
   const { createImage, deleteUnreferencedImages } =
     await import('../services/image.service');
@@ -104,23 +104,22 @@ async function main() {
     !!(await ImageModel.exists({ _id: id }));
 
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'test-kit-'));
-  const script = path.join(
-    __dirname,
-    '..',
-    'scripts',
-    `zz-test-publish-${RUN}.tmp.ts`
-  );
-  const publish = (...args: string[]) =>
-    execFileSync('npx', ['tsx', script, SLUG, ...args], {
-      encoding: 'utf8',
-      cwd: path.join(__dirname, '..'),
-    });
+  /** Runs `action` and returns what it printed. */
+  const printed = async (action: () => Promise<unknown>) => {
+    const lines: string[] = [];
+    const log = console.log;
+    console.log = (...args: unknown[]) => void lines.push(args.join(' '));
+    try {
+      await action();
+    } finally {
+      console.log = log;
+    }
+    return lines.join('\n');
+  };
 
   const cleanup = async () => {
-    fs.rmSync(script, { force: true });
     fs.rmSync(temp, { recursive: true, force: true });
     await ClassModel.deleteMany({ slug: { $in: [SLUG, OLD_SLUG] } });
-    await DraftModel.deleteMany({ slug: SLUG });
     await ImageModel.deleteMany({ _id: { $in: images } });
   };
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {
@@ -190,35 +189,6 @@ async function main() {
       name: OLD_NAME,
       slug: OLD_SLUG,
     });
-    await DraftModel.create({
-      slug: SLUG,
-      name: NAME,
-      version: 1,
-      sourceHash: 'test',
-      overlayHash: 'test',
-      kit: draftKit,
-      pendings: [],
-      review: [],
-      history: [],
-    });
-
-    const source = fs.readFileSync(
-      path.join(__dirname, '..', 'scripts', 'publishClass.ts'),
-      'utf8'
-    );
-    const copy = source
-      .replace(
-        /const PUBLISHABLE[^=]*=\s*\{[\s\S]*?\n\};/,
-        `const PUBLISHABLE: Record<string, IPublishConfig> = { '${SLUG}': { minVersion: 1 } };`
-      )
-      .replace(
-        /const BACKUP_DIR = .*;/,
-        `const BACKUP_DIR = ${JSON.stringify(temp)};`
-      );
-    assert.ok(copy.includes(`'${SLUG}': { minVersion: 1 }`));
-    assert.ok(!copy.includes('guerreiro: {') && copy.includes(temp));
-    fs.writeFileSync(script, copy);
-
     await test('narrator, member, visitor and other origins get 403', async () => {
       const body = {
         action: 'set',
@@ -348,7 +318,7 @@ async function main() {
       assert.ok(await imageExists(cover.id));
       await revert('class', 'image');
       assert.equal((await read())?.image, cover.url);
-      // A backup of the publish script may still point at it.
+      // A backup of the import may still point at it.
       assert.ok(await imageExists(next.id), 'replaced art deleted');
     });
 
@@ -396,7 +366,7 @@ async function main() {
       assert.match(view, /Ponto Casa/);
     });
 
-    await test('republication keeps the edits', async () => {
+    await test('a new import keeps the edits', async () => {
       await set('power:no', 'name', 'Laço');
       await set('class', 'identity', 'minha.');
       const nextKit = JSON.parse(JSON.stringify(draftKit)) as typeof draftKit;
@@ -404,13 +374,18 @@ async function main() {
       nextKit.archetypes[0].quote = 'Fio.';
       nextKit.powers = nextKit.powers.filter((p) => p.id !== 'no');
       nextKit.identity = 'outra. Do documento.';
-      await DraftModel.updateOne(
-        { slug: SLUG },
-        { $set: { kit: nextKit, version: 2 } }
-      );
+      const run = (apply: boolean) =>
+        printed(() =>
+          importClassKit(
+            SLUG,
+            JSON.parse(JSON.stringify(nextKit)) as typeof nextKit,
+            {},
+            { apply, backupDir: temp }
+          )
+        );
 
       const before = await read();
-      const dry = publish();
+      const dry = await run(false);
       console.log(dry.replace(/^/gm, '      | '));
       assert.match(dry, /class identity .*O DOCUMENTO MUDOU/);
       assert.match(dry, /power:ponto summary .*mantida/);
@@ -418,7 +393,7 @@ async function main() {
       assert.match(dry, /power:no name .*órfã/);
       assert.deepEqual(await read(), before, 'dry run wrote');
 
-      const applied = publish('--apply');
+      const applied = await run(true);
       assert.match(applied, /Releitura confere/);
       const doc = await read();
       assert.equal(doc?.kit.identity, 'minha.');
@@ -440,18 +415,51 @@ async function main() {
 
       const file = fs
         .readdirSync(temp)
-        .find((f) => f.startsWith(`publish-${SLUG}-`))!;
+        .find((f) => f.startsWith(`import-${SLUG}-`))!;
       await set('class', 'armor', 'Depois da cópia');
-      const restore = publish('--restore', path.join(temp, file));
+      const restoreFrom = (apply: boolean) =>
+        printed(() =>
+          restoreClass(SLUG, path.join(temp, file), {
+            apply,
+            backupDir: temp,
+          })
+        );
+      const restore = await restoreFrom(false);
       assert.match(restore, /A cópia não tem .*class armor/);
       const rev = (await read())?.kitRev as number;
-      publish('--restore', path.join(temp, file), '--apply');
+      await restoreFrom(true);
       const restored = await read();
       assert.equal(restored?.kitEdits?.length, 6);
       assert.equal(restored?.kitRev, rev + 1);
     });
 
+    await test('a new class is born closed and keeps its state', async () => {
+      await ClassModel.deleteOne({ slug: SLUG });
+      const run = async (open: boolean) => {
+        let done = false;
+        const out = await printed(async () => {
+          done = await importClassKit(
+            SLUG,
+            JSON.parse(JSON.stringify(draftKit)) as typeof draftKit,
+            {},
+            { apply: true, open, backupDir: temp }
+          );
+        });
+        assert.ok(done, out);
+        return ClassModel.findOne({ slug: SLUG }).lean<Doc>();
+      };
+      assert.equal((await run(false))?.selectable, false);
+      assert.equal((await run(false))?.unavailableReason, 'sendo preparada');
+      const opened = await run(true);
+      assert.equal(opened?.selectable, true);
+      assert.equal(opened?.unavailableReason, undefined);
+      assert.equal((await run(false))?.selectable, true);
+    });
+
     await test('forum import refuses a 2.0 class and writes nothing', async () => {
+      const card = await upload(50);
+      await set('class', 'cardImage', card.url);
+      await set('class', 'identity', 'de novo.');
       const before = await read();
       assert.ok(before?.cardImage && before.kitEdits?.length);
       for (const dryRun of [false, true]) {

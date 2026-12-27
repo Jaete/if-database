@@ -235,7 +235,6 @@ export function viewFromClass(klass: IClassViewSource): IClassView {
 
   return {
     edition: 1,
-    source: 'class',
     header: {
       slug: klass.slug,
       name: klass.name,

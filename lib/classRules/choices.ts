@@ -1,6 +1,6 @@
 /** Technique picks, level-based internal choices and what is still pending. */
 
-import type { IClassKit, IKitChoiceSet } from '../../db/classDrafts/classKit.d';
+import type { IClassKit, IKitChoiceSet } from '../../db/classes/classKit.d';
 import {
   archetypeStanding,
   raceWarnings,

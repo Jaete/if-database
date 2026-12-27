@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import Image from 'next/image';
 import { ATTRIBUTE_LABELS } from '@/lib/levelUp';
+import { thumbImageUrl } from '@/lib/imageUrl';
 import {
   isMagicClass,
   MAX_CLASS_LEVEL,
@@ -57,10 +58,12 @@ const Cover = ({ screen, meta, about, candidate }: IProps) => {
     if (id === 'arquetipos') {
       const art = archetypes.filter((a) => a.image).slice(0, 4);
       if (art.length) {
+        // The fewer the arts, the wider each cell of the card.
+        const width = art.length === 1 ? 960 : art.length === 2 ? 640 : 320;
         return art.map((a) => (
           <Image
             key={a.id}
-            src={a.image!.url}
+            src={thumbImageUrl(a.image!.url, width)}
             alt=""
             width={320}
             height={180}
@@ -190,17 +193,11 @@ const Cover = ({ screen, meta, about, candidate }: IProps) => {
           )}
         </ul>
       )}
-      {view.source === 'draft' ? (
+      {!header.selectable && (
         <p className={shared.csPend}>
-          <b>Rascunho:</b> só a staff vê esta classe.
+          Esta classe está {header.unavailableReason ?? 'fechada'} e não aceita
+          fichas novas.
         </p>
-      ) : (
-        !header.selectable && (
-          <p className={shared.csPend}>
-            Esta classe está {header.unavailableReason ?? 'fechada'} e não
-            aceita fichas novas.
-          </p>
-        )
       )}
 
       {shortcuts.length > 0 && (

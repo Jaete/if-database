@@ -1,6 +1,6 @@
 /** Player sheet → the engine's `IClassSheet`. The stored picks are not trusted. */
 
-import type { IClassKit } from '../../db/classDrafts/classKit.d';
+import type { IClassKit } from '../../db/classes/classKit.d';
 import type { ICitizenRaceChoice } from '../../db/citizens/citizen.d';
 import { isTechniquePick } from './shape';
 import { clampLevel } from './slots';

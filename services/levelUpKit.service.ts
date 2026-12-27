@@ -6,7 +6,7 @@ import HpRollModel from '../db/playerProgress/hpRolls';
 import EnergyRollModel from '../db/playerProgress/energyRolls';
 import ManaRollModel from '../db/playerProgress/manaRolls';
 import type ICharacterClass from '../db/classes/class.d';
-import type { IClassKit } from '../db/classDrafts/classKit.d';
+import type { IClassKit } from '../db/classes/classKit.d';
 import type { IClassPicks } from '../db/players/player.d';
 import {
   archetypeEligibility,

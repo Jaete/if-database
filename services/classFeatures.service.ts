@@ -1,7 +1,7 @@
 import type { ICitizenAbility } from '../db/citizens/citizen';
 import type ICharacterClass from '../db/classes/class.d';
 import type { IClassFeature, IFeatureTable } from '../db/classes/class.d';
-import type { IClassKit } from '../db/classDrafts/classKit.d';
+import type { IClassKit } from '../db/classes/classKit.d';
 import CharacterClassModel from '../db/classes/classes';
 import { archetypePickOf, featureKey } from '../db/l10n/classes';
 import {

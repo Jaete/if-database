@@ -1,6 +1,6 @@
 /** Choosing the archetype and the one-time retraining that comes with it. */
 
-import type { IClassKit } from '../../db/classDrafts/classKit.d';
+import type { IClassKit } from '../../db/classes/classKit.d';
 import { slotErrors, techniqueErrors } from './choices';
 import {
   archetypeEligibility,

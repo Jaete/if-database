@@ -8,7 +8,7 @@ import type {
   IClassKit,
   IKitChoiceSet,
   IKitPower,
-} from '../../db/classDrafts/classKit.d';
+} from '../../db/classes/classKit.d';
 import { leadOf, limitsText } from '../classView/screen';
 import type { IClassViewPower, IClassViewTable } from '../classView/types';
 import { isPublicClass } from '../classView/visibility';

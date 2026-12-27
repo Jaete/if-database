@@ -6,7 +6,7 @@ import type {
   IKitLevel,
   IKitPower,
   IKitRequirement,
-} from '../../../db/classDrafts/classKit.d';
+} from '../../../db/classes/classKit.d';
 
 const PICKS: Record<number, number> = {
   1: 2,

@@ -1,16 +1,23 @@
 import { connectDB } from '@/lib/db';
-import { getImageData } from '@/services/image.service';
+import { parseThumbWidth } from '@/lib/imageUrl';
+import { getImageData, resizeImage } from '@/services/image.service';
 
 export const runtime = 'nodejs';
 
 type Context = { params: Promise<{ id: string }> };
 
-export async function GET(_request: Request, { params }: Context) {
+export async function GET(request: Request, { params }: Context) {
   const { id } = await params;
   try {
     await connectDB();
-    const image = await getImageData(id);
-    if (!image) return new Response('Imagem não encontrada', { status: 404 });
+    const original = await getImageData(id);
+    if (!original) {
+      return new Response('Imagem não encontrada', { status: 404 });
+    }
+
+    const width = parseThumbWidth(new URL(request.url).searchParams.get('w'));
+    const image =
+      (width && (await resizeImage(original.data, width))) || original;
 
     return new Response(new Uint8Array(image.data), {
       headers: {

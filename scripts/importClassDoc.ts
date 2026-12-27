@@ -1,48 +1,64 @@
 import 'dotenv/config';
-import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import mongoose from 'mongoose';
 import { getConnectionString } from '../lib/db';
-import ClassDraftModel from '../db/classDrafts/classDrafts';
+import CharacterClassModel from '../db/classes/classes';
 import ImageModel from '../db/images/images';
 import RaceModel from '../db/races/races';
-import type { IClassDraftData } from '../db/classDrafts/classDraft.d';
-import type { IClassKit, IKitImage } from '../db/classDrafts/classKit.d';
+import type { IClassKit } from '../db/classes/classKit.d';
+import { buildClassDoc, removedIds, type IClassOverlay } from '../lib/classDoc';
 import {
-  buildClassDoc,
-  diffPaths,
-  removedIds,
-  type IClassOverlay,
-} from '../lib/classDoc';
-import { createImage } from '../services/image.service';
+  imagesOf,
+  importClassKit,
+  restoreClass,
+  type IClassImportConfig,
+} from '../services/classImport.service';
+import {
+  createImage,
+  deleteUnreferencedImages,
+} from '../services/image.service';
 
 /**
- * Imports a class document (markdown + overlay) into `classdrafts`. Never
- * touches `classes`, sheets or progression.
+ * Imports a class document (markdown + overlay) straight into `classes`, the
+ * only source of truth of a class. Never touches sheets or progression.
  *
  *   npx tsx ./scripts/importClassDoc.ts guerreiro            # dry (default)
  *   npx tsx ./scripts/importClassDoc.ts guerreiro --apply
- *   ... --verbose   lists every pending item and ignored line
- *   ... --allow-removed-ids   lets --apply drop ids the current draft has
- *   ... --skip-images   writes `classdrafts` only; art keeps its source URL
- *                       and is uploaded by a later run without the flag
+ *   npx tsx ./scripts/importClassDoc.ts guerreiro --apply --open
+ *   npx tsx ./scripts/importClassDoc.ts cavaleiro --replace [--apply]
+ *   npx tsx ./scripts/importClassDoc.ts cavaleiro --restore <file> [--apply]
+ *   ... --verbose             lists every pending item and ignored line
+ *   ... --allow-removed-ids   lets --apply drop ids the class has
+ *
+ * `--replace` swaps an edition 1 class of the same slug for the 2.0 one, in a
+ * single write that keeps `_id`, `slug` and `createdAt`; it is refused while
+ * any sheet is linked to the old class. `--restore` writes back the `classes`
+ * documents of a backup file.
  */
+
+/** The classes --apply may write; any other document is dry run only. */
+const IMPORTABLE: Record<string, IClassImportConfig> = {
+  guerreiro: { replaces: 'guerreiros' },
+  cavaleiro: { replacesSameSlug: true },
+  espadachim: { replacesSameSlug: true },
+  monge: { replacesSameSlug: true },
+};
 
 const DOCS_DIR =
   process.env.CLASSES_DIR ?? path.join(__dirname, '..', 'novas-classes');
+const BACKUP_DIR = path.join(__dirname, '..', 'novas-classes', 'backups');
+const FLAGS = [
+  '--apply',
+  '--open',
+  '--replace',
+  '--verbose',
+  '--allow-removed-ids',
+];
 const ART_HOST = 'i.imgur.com';
 const MAX_ART_BYTES = 10 * 1024 * 1024;
 
-const sha = (text: string) => createHash('sha256').update(text).digest('hex');
-const json = <T>(value: T): T => JSON.parse(JSON.stringify(value));
-
-const imagesOf = (kit: IClassKit) =>
-  [kit.image, ...kit.archetypes.map((a) => a.image)].filter(
-    (image): image is IKitImage => Boolean(image)
-  );
-
-/** Takes over the uploads of the previous draft (same source, still stored). */
+/** Takes over the uploads of the stored class (same source, still stored). */
 async function reuseImages(kit: IClassKit, previous?: IClassKit) {
   const stored = new Map(
     (previous ? imagesOf(previous) : [])
@@ -70,7 +86,7 @@ async function download(url: string) {
   return buffer;
 }
 
-/** A failed image keeps its source URL and is retried on the next run. */
+/** A failed image keeps its source URL, and the import is then refused. */
 async function uploadImages(kit: IClassKit, created: string[]) {
   for (const image of imagesOf(kit).filter((i) => !i.imageId)) {
     try {
@@ -111,66 +127,56 @@ async function checkRaces(kit: IClassKit) {
   );
 }
 
-/** Lists of pieces by identity, so that an insertion is not a change. */
-function byIdentity(kit: IClassKit): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(kit).map(([key, value]) => {
-      const pieces = value as { ref?: string; id?: string; level?: number }[];
-      const keyed =
-        Array.isArray(value) &&
-        pieces.every((p) => p?.id ?? p?.ref ?? p?.level);
-      return [
-        key,
-        keyed
-          ? Object.fromEntries(pieces.map((p) => [p.ref ?? p.id ?? p.level, p]))
-          : value,
-      ];
-    })
-  );
-}
-
-/** Pieces of the kit that changed, by their stable identity. */
-function changedPieces(before: IClassKit | undefined, after: IClassKit) {
-  if (!before) return ['(novo)'];
-  return [
-    ...new Set(
-      diffPaths(byIdentity(before), byIdentity(after)).map((p) =>
-        p.split('.').slice(0, 2).join(':')
-      )
-    ),
-  ];
-}
-
 async function main() {
   const args = process.argv.slice(2);
+  const restoreAt = args.indexOf('--restore');
+  const restoreFile = restoreAt < 0 ? undefined : args.splice(restoreAt, 2)[1];
   const apply = args.includes('--apply');
   const verbose = args.includes('--verbose');
-  const allowRemoved = args.includes('--allow-removed-ids');
-  const skipImages = args.includes('--skip-images');
   const slug = args.find((a) => !a.startsWith('--'));
-  if (!slug || !/^[a-z0-9-]+$/.test(slug)) {
+  const unknownFlag = args.some(
+    (a) => a.startsWith('--') && !FLAGS.includes(a)
+  );
+  if (
+    !slug ||
+    !/^[a-z0-9-]+$/.test(slug) ||
+    unknownFlag ||
+    (restoreAt >= 0 && !restoreFile)
+  ) {
     throw new Error(
-      'Uso: importClassDoc.ts <classe> [--apply] [--verbose] [--allow-removed-ids] [--skip-images]'
+      'Uso: importClassDoc.ts <classe> [--apply] [--open] [--replace] [--verbose] [--allow-removed-ids] [--restore <arquivo>]'
+    );
+  }
+  const config = IMPORTABLE[slug];
+  if (apply && !config) {
+    throw new Error(
+      `--apply só vale para: ${Object.keys(IMPORTABLE).join(', ')}.`
     );
   }
 
-  const overlayText = fs.readFileSync(
-    path.join(DOCS_DIR, `${slug}.overlay.json`),
-    'utf8'
-  );
-  const overlay = JSON.parse(overlayText) as IClassOverlay;
+  await mongoose.connect(getConnectionString(), {
+    autoIndex: false,
+    autoCreate: false,
+  });
+  if (restoreFile) {
+    return restoreClass(slug, restoreFile, { apply, backupDir: BACKUP_DIR });
+  }
+
+  const overlay = JSON.parse(
+    fs.readFileSync(path.join(DOCS_DIR, `${slug}.overlay.json`), 'utf8')
+  ) as IClassOverlay;
   const source = fs.readFileSync(
     path.join(DOCS_DIR, path.basename(overlay.document ?? '')),
     'utf8'
   );
 
-  await mongoose.connect(getConnectionString());
-  const existing = await ClassDraftModel.findOne({
-    slug,
-  }).lean<IClassDraftData>();
-  const result = buildClassDoc(source, overlay, {
-    previous: existing?.kit.powers,
-  });
+  const stored = await CharacterClassModel.findOne({ slug })
+    .select('+kitBase')
+    .lean<{ edition?: number; kit?: IClassKit; kitBase?: IClassKit }>();
+  // The document as last imported, without the screen edits.
+  const previous =
+    stored?.edition === 2 ? (stored.kitBase ?? stored.kit) : undefined;
+  const result = buildClassDoc(source, overlay, { previous: previous?.powers });
   const { kit, issues, counts, pendings, review, ignored } = result;
 
   console.log('Contagens:');
@@ -186,10 +192,12 @@ async function main() {
     );
   }
   console.log(`\nLinhas ignoradas: ${ignored.length}`);
-  for (const l of ignored) {
-    console.log(`  ${l.line} [${l.reason}] ${l.text.slice(0, 70)}`);
+  if (verbose) {
+    for (const l of ignored) {
+      console.log(`  ${l.line} [${l.reason}] ${l.text.slice(0, 70)}`);
+    }
   }
-  console.log(`\nPendências: ${pendings.length}`);
+  console.log(`\nPendências do documento (não bloqueiam): ${pendings.length}`);
   const byText = new Map<string, string[]>();
   for (const p of pendings) {
     byText.set(p.text, [...(byText.get(p.text) ?? []), p.target]);
@@ -212,11 +220,11 @@ async function main() {
     return;
   }
 
-  const removed = removedIds(existing?.kit, kit);
+  const removed = removedIds(previous, kit);
   if (removed.length) {
-    console.log(`\nIds do rascunho atual que sumiriam: ${removed.length}`);
+    console.log(`\nIds da classe que sumiriam: ${removed.length}`);
     for (const id of removed) console.log(`  ${id}`);
-    if (apply && !allowRemoved) {
+    if (apply && !args.includes('--allow-removed-ids')) {
       console.log(
         'Nada gravado. Se a remoção ou renomeação é intencional, repita com --allow-removed-ids.'
       );
@@ -225,75 +233,21 @@ async function main() {
     }
   }
 
-  await reuseImages(kit, existing?.kit);
-  const pendingUploads = imagesOf(kit).filter((i) => !i.imageId).length;
-  const changed = changedPieces(existing?.kit, json(kit));
-  console.log(
-    `\nRascunho atual: ${existing ? `v${existing.version}` : 'nenhum'}; peças diferentes: ${changed.length}; imagens a enviar: ${pendingUploads}`
-  );
-  if (!apply) {
-    console.log('Dry-run: nada gravado. Use --apply para gravar.');
-    return;
-  }
-
+  await reuseImages(kit, previous);
   const created: string[] = [];
   try {
-    if (!skipImages) await uploadImages(kit, created);
-    const stored = json(kit);
-    const diff = changedPieces(existing?.kit, stored);
-    const sourceHash = sha(source);
-    const overlayHash = sha(overlayText);
-    if (
-      existing &&
-      !diff.length &&
-      existing.sourceHash === sourceHash &&
-      existing.overlayHash === overlayHash
-    ) {
-      console.log('Nada mudou: rascunho mantido.');
-    } else {
-      const version = (existing?.version ?? 0) + 1;
-      await ClassDraftModel.findOneAndUpdate(
-        { slug },
-        {
-          $set: {
-            name: stored.name,
-            version,
-            sourceHash,
-            overlayHash,
-            kit: stored,
-            pendings,
-            review,
-          },
-          $push: {
-            history: {
-              version,
-              at: new Date(),
-              docVersion: stored.docVersion,
-              sourceHash,
-              overlayHash,
-              changed: diff,
-            },
-          },
-        },
-        { upsert: true, runValidators: true }
-      );
-      console.log(`Gravado em classdrafts: ${slug} v${version}.`);
-    }
-  } catch (error) {
-    await ImageModel.deleteMany({ _id: { $in: created } });
-    throw error;
+    const done = await importClassKit(slug, kit, config ?? {}, {
+      apply,
+      open: args.includes('--open'),
+      replace: args.includes('--replace'),
+      backupDir: BACKUP_DIR,
+      upload: (draft) => uploadImages(draft, created),
+    });
+    if (!done) process.exitCode = 1;
+  } finally {
+    // Only what no document ended up using goes.
+    await deleteUnreferencedImages(created);
   }
-
-  const saved = await ClassDraftModel.findOne({
-    slug,
-  }).lean<IClassDraftData>();
-  const mismatches = diffPaths(json(kit), json(saved?.kit));
-  console.log(
-    mismatches.length
-      ? `✗ Releitura diverge em: ${mismatches.join(', ')}`
-      : `Releitura confere: ${saved?.kit.powers.length} habilidades/técnicas, ${imagesOf(saved!.kit).filter((i) => i.imageId).length} imagens enviadas.`
-  );
-  if (mismatches.length) process.exitCode = 1;
 }
 
 main()

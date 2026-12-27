@@ -3,7 +3,7 @@ import type {
   IClassLevel,
   ITalent,
 } from '../db/classes/class.d';
-import type { IKitLevel } from '../db/classDrafts/classKit.d';
+import type { IKitLevel } from '../db/classes/classKit.d';
 import type { ITalentSlots } from '../db/citizens/citizen.d';
 import { archetypePickOf } from '../db/l10n/classes';
 

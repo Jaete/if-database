@@ -1,8 +1,8 @@
 /**
  * From a kit to the fields of the `classes` document. Pure: shared by
- * `scripts/publishClass.ts` and the on-screen edit service.
+ * `services/classImport.service.ts` and the on-screen edit service.
  */
-import type { IClassKit } from '../../db/classDrafts/classKit.d';
+import type { IClassKit } from '../../db/classes/classKit.d';
 import { parseClassRoles } from '../../db/l10n/classes';
 
 type Doc = Record<string, unknown>;
