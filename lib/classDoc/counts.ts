@@ -1,4 +1,5 @@
 import type { IClassKit } from '../../db/classes/classKit.d';
+import { activationGroup } from './activation';
 
 /** Numbers the overlay's `expected` is checked against. */
 export function countKit(kit: IClassKit): Record<string, number> {
@@ -22,7 +23,13 @@ export function countKit(kit: IClassKit): Record<string, number> {
       ? totals[0]
       : -1;
   };
+  const activations: Record<string, number> = {};
+  for (const power of kit.powers) {
+    const group = `activation:${activationGroup(power)}`;
+    activations[group] = (activations[group] ?? 0) + 1;
+  }
   return {
+    ...activations,
     levels: kit.progression.length,
     techniquePicks: kit.progression.reduce((n, l) => n + l.techniquePicks, 0),
     stances: kit.stances.length,

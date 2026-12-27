@@ -1,11 +1,13 @@
 import type {
   IClassKit,
+  IKitClassification,
   IKitPower,
   IKitRequirement,
 } from '../../db/classes/classKit.d';
 import { SKILL_ATTR } from '../creation';
 import { fold, slugify } from '../raceDoc/text';
 import type { AttributeKey } from '../stats';
+import { classificationProblems, isText } from './activation';
 import type { IClassDocIssue, IClassOverlay } from './types';
 
 const ATTRIBUTE_ABBR: Record<AttributeKey, string> = {
@@ -48,6 +50,52 @@ const castingCosts = (power: IKitPower) =>
     (row) => Number(/\d+/.exec(row[1] ?? '')?.[0]) || 0
   );
 
+const CLASSIFICATION = [
+  'activations',
+  'activationMode',
+  'activationVariesBy',
+  'feature',
+] as const;
+
+type TPowerEntry = NonNullable<IClassOverlay['powers']>[number];
+
+/** A record, so a field added to the type cannot be left out. */
+const POWER_FIELDS: Record<keyof TPowerEntry, true> = {
+  ref: true,
+  quote: true,
+  limits: true,
+  activations: true,
+  activationMode: true,
+  activationVariesBy: true,
+  feature: true,
+  trigger: true,
+  duration: true,
+  range: true,
+  limitNote: true,
+  improves: true,
+  repeatable: true,
+  costsExplained: true,
+  generalPicks: true,
+  retrainByLevel: true,
+};
+
+/** Replaces the label's reading as a whole, and only when it is all valid. */
+function applyClassification(
+  power: IKitPower,
+  entry: IKitClassification,
+  fail: (message: string) => void
+) {
+  const declared = CLASSIFICATION.filter((field) => entry[field] !== undefined);
+  if (!declared.length) return;
+  const problems = classificationProblems(entry);
+  if (problems.length) return problems.forEach(fail);
+  for (const field of CLASSIFICATION) delete power[field];
+  Object.assign(
+    power,
+    Object.fromEntries(declared.map((field) => [field, entry[field]]))
+  );
+}
+
 /**
  * Applies the overlay; every entry must quote text the document really has, and
  * an entry about one power must quote that power's own text.
@@ -61,7 +109,7 @@ export function applyOverlay(
   const fail = (where: string, message: string) =>
     issues.push({ level: 'error', where, message });
   const quoted = (where: string, quote: string, power?: IKitPower) => {
-    if (!quote?.trim() || !source.includes(quote)) {
+    if (typeof quote !== 'string' || !quote.trim() || !source.includes(quote)) {
       fail(where, `Trecho citado não existe no documento: "${quote}"`);
       return false;
     }
@@ -239,6 +287,11 @@ export function applyOverlay(
   }
 
   for (const entry of overlay.powers ?? []) {
+    for (const field of Object.keys(entry)) {
+      if (!Object.hasOwn(POWER_FIELDS, field)) {
+        fail(entry.ref, `Campo desconhecido em "powers": "${field}".`);
+      }
+    }
     const power = byRef(entry.ref);
     if (!quoted(entry.ref, entry.quote, power)) continue;
     if (!power) {
@@ -246,6 +299,25 @@ export function applyOverlay(
       continue;
     }
     if (entry.limits) power.limits = entry.limits;
+    applyClassification(power, entry, (message) => fail(entry.ref, message));
+    for (const field of [
+      'trigger',
+      'duration',
+      'range',
+      'limitNote',
+    ] as const) {
+      if (entry[field] !== undefined && !isText(entry[field])) {
+        fail(entry.ref, `"${field}" precisa ser um texto.`);
+      }
+    }
+    if (isText(entry.trigger)) power.trigger = entry.trigger;
+    if (isText(entry.duration)) power.duration = entry.duration;
+    if (isText(entry.range)) power.range = entry.range;
+    if (entry.limitNote !== undefined && isText(entry.limitNote)) {
+      if (!loosely(entry.quote).includes(loosely(entry.limitNote))) {
+        fail(entry.ref, 'O limite não está no trecho citado.');
+      } else power.limitNote = entry.limitNote;
+    }
     if (entry.retrainByLevel) {
       if (power.level === undefined) fail(entry.ref, 'Sem nível mínimo.');
       else power.retrainByLevel = true;

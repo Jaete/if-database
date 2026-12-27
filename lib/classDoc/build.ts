@@ -1,12 +1,14 @@
 import type { IClassKit, IKitPower } from '../../db/classes/classKit.d';
 import { isOpenToAll } from '../classView/visibility';
 import { fold, sanitizeDoc } from '../raceDoc/text';
+import { activationGroup, classifyActivation } from './activation';
 import { countKit } from './counts';
 import { sectionsOf } from './lines';
 import { applyOverlay } from './overlay';
 import { pendingsOf, targetOf } from './pendings';
 import { imageOf, parseSections, type IParseContext } from './parse';
 import type {
+  IClassDocIssue,
   IClassDocResult,
   IClassOverlay,
   IDocPending,
@@ -120,6 +122,28 @@ function linkPowers(kit: IClassKit) {
   }
 }
 
+/**
+ * A cost on an ability that reads as Passiva only may be an optional spend the
+ * label did not tell apart. Classifications from the overlay are settled.
+ */
+function unsettledCosts(
+  kit: IClassKit,
+  fromLabel: Map<IKitPower, IKitPower['activations']>
+): IClassDocIssue[] {
+  return kit.powers
+    .filter(
+      (p) =>
+        p.costs.some((c) => c.amount !== 0 || c.stance?.amount) &&
+        p.activations === fromLabel.get(p) &&
+        p.activations?.every((a) => a.kind === 'passive')
+    )
+    .map((p) => ({
+      level: 'warning',
+      where: targetOf(p),
+      message: `"${p.name}" é só Passiva e tem custo (${p.costs.map((c) => c.text).join(', ')}): confira se há gasto opcional.`,
+    }));
+}
+
 /** Holes in the P numbering: powers the documents mention but do not bring. */
 function missingRefs(kit: IClassKit): IDocPending[] {
   const numbers = new Set(
@@ -174,6 +198,7 @@ export function buildClassDoc(
     media: new Map(),
     inline: new Map(),
     overview: new Map(),
+    activationLabels: new Map(),
     baseSections: overlay.baseSections,
   };
   const fail = (where: string, message: string, line?: number) =>
@@ -255,7 +280,20 @@ export function buildClassDoc(
   }
 
   linkPowers(kit);
+  // Before the overlay, which declares what the labels do not say.
+  const unread = new Map<IKitPower, { label?: string; text: string }>();
+  const fromLabel = new Map<IKitPower, IKitPower['activations']>();
+  for (const power of kit.powers) {
+    const label = ctx.activationLabels.get(power) ?? power.type;
+    const read = classifyActivation(label, power.description);
+    if ('reason' in read) unread.set(power, { label, text: read.reason });
+    else {
+      Object.assign(power, read);
+      fromLabel.set(power, read.activations);
+    }
+  }
   const loose = applyOverlay(kit, overlay, text, ctx.issues);
+  ctx.issues.push(...unsettledCosts(kit, fromLabel));
 
   for (const a of kit.archetypes) {
     if (a.status === 'reserved') continue;
@@ -294,6 +332,16 @@ export function buildClassDoc(
     kit: kit.name ? kit : null,
     pendings: [...pendingsOf(kit), ...(numbered ? holes : []), ...loose],
     review: reviewOf(kit),
+    // Apart from `pending`: it must not change the status of any piece.
+    unclassified: [...unread]
+      .filter(([power]) => activationGroup(power) === 'none')
+      .map(([power, { label, text }]) => ({
+        target: targetOf(power),
+        id: power.id,
+        name: power.name,
+        ...(label ? { label } : {}),
+        text,
+      })),
     issues: ctx.issues,
     ignored: [...ctx.ignored]
       .filter(([i]) => !ctx.used.has(i))

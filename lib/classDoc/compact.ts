@@ -1,7 +1,6 @@
 import type {
   IKitArchetype,
   IKitCost,
-  IKitLimit,
   IKitPower,
 } from '../../db/classes/classKit.d';
 import { clean, fold, slugify, upperFirst } from '../raceDoc/text';
@@ -9,6 +8,7 @@ import { tableOf, type ISection } from './lines';
 import {
   error,
   imageOf,
+  labelActivation,
   newPower,
   note,
   progression,
@@ -18,7 +18,15 @@ import {
   textOf,
   type IParseContext,
 } from './parse';
-import { parseCosts, readPower, type IPowerText } from './powers';
+import {
+  applyFields,
+  FIELD_LABELS,
+  limitOf,
+  OPEN_LIMIT,
+  parseCosts,
+  readPower,
+  type IPowerText,
+} from './powers';
 
 /**
  * The second document layout: numbered top sections, archetype abilities as
@@ -132,23 +140,6 @@ function titledRule(ctx: IParseContext, section: ISection) {
 
 const ACTION = /^(Passiva|Reação|Ação (?:Padrão|Bônus|Completa))\b/;
 
-const PERIODS: Record<string, IKitLimit['per']> = {
-  'turno próprio': 'own-turn',
-  rodada: 'round',
-  combate: 'combat',
-  'descanso curto ou longo': 'short-or-long-rest',
-  'descanso longo': 'long-rest',
-};
-
-const limitOf = (text: string): IKitLimit[] | undefined => {
-  const found = text.match(
-    /(?<![\d/])(\d+)\/(turno próprio|rodada|combate|descanso curto ou longo|descanso longo)/
-  );
-  return found
-    ? [{ max: Number(found[1]), per: PERIODS[found[2]] }]
-    : undefined;
-};
-
 /** "3 PC", "+1 PC", "1 PC adicional", "1 PC/tentativa". */
 function costOf(text: string): IKitCost[] {
   const simple = text.match(/^\+?(\d+) PC(?: adicional)?$/);
@@ -158,14 +149,41 @@ function costOf(text: string): IKitCost[] {
   );
 }
 
-/** Type, cost and limit as the tags of a header write them. */
+const AMOUNT = /\d+ (?:PC|MP|muni[çc](?:ão|ões))(?![\p{L}])/u;
+const TIME_UNIT = '(?:turnos?|rodadas?|minutos?|horas?)';
+/** A span, or "Até" followed by a moment or a span ("Até 3 alvos" is not). */
+const DURATION = new RegExp(
+  `^(?:\\d+ ${TIME_UNIT}|Até (?:(?:o )?(?:início|começo|fim|final) d[oae] |[oa] )?(?:(?:seu|sua|próximo|próxima) )*(?:\\d+ )?(?:${TIME_UNIT}|combate|cena|descanso))(?![\\p{L}])`,
+  'u'
+);
+const RANGE = /^(?:(?:Alcance|Raio|Cone|Linha) )?\d+ m(?:etros?)?(?: |$)/;
+
+/** What the tags of a header write, field by field. */
 function readTags(power: IKitPower) {
   const type = power.tags.find((t) => ACTION.test(t));
   if (type) power.type = type;
-  power.costs = power.tags.filter((t) => /\bPC\b/.test(t)).flatMap(costOf);
+  const costs = power.tags
+    .filter((t) => /\bPC\b/.test(t) || AMOUNT.test(t))
+    .flatMap(costOf);
+  if (costs.length) power.costs = costs;
   const limits = power.tags.flatMap((t) => limitOf(t) ?? []);
   if (limits.length) power.limits = limits;
+  const duration = power.tags.find((t) => DURATION.test(t));
+  if (duration) power.duration = duration;
+  const range = power.tags.find((t) => RANGE.test(t));
+  if (range) power.range = range;
+  // "1 PC/tentativa" is a price, not a limit.
+  const open = power.tags.find(
+    (t) => !limitOf(t) && !AMOUNT.test(t) && OPEN_LIMIT.test(t)
+  );
+  if (open) power.limitNote = open;
 }
+
+const UNIT = '(?:PC|MP|muni[çc](?:ão|ões))';
+const OPENING_COST = new RegExp(
+  `^\\+?\\d+ ${UNIT}(?: adicional)?(?: e \\d+ ${UNIT})*(?![\\p{L}\\d])`,
+  'u'
+);
 
 /** The same, from the opening words of a technique's row. */
 function readOpening(power: IKitPower) {
@@ -175,13 +193,20 @@ function readOpening(power: IKitPower) {
   const cost = first
     .replace(ACTION, '')
     .replace(/^[,.] */, '')
-    .match(/^\+?\d+ PC(?: adicional)?(?![\p{L}\d])/u);
+    .match(OPENING_COST);
   if (cost) power.costs = costOf(cost[0]);
   const limits = limitOf(first);
   if (limits) power.limits = limits;
+  const open = !limits && first.match(OPEN_LIMIT)?.[0];
+  if (open && !AMOUNT.test(open)) power.limitNote = open;
 }
 
 const FULL = /(^|\n\n)Descrição completa: *(.)/g;
+
+/** Labelled lines win over the tags read after `newPower` applied them. */
+const applyLines = (power: IKitPower, { fields }: IPowerText) => {
+  applyFields(power, { ...fields, requisitos: undefined });
+};
 
 const unlabelled = (text: string) =>
   text.replace(FULL, (_m, gap: string, c: string) => gap + c.toUpperCase());
@@ -217,6 +242,7 @@ function baseAbilities(ctx: IParseContext, section: ISection) {
       const power = newPower(ctx, text, 'base');
       if (!power.level) error(ctx, power.name, 'Habilidade sem nível.');
       readTags(power);
+      applyLines(power, text);
       ctx.kit.powers.push(power);
     }
     take(ctx, block);
@@ -307,6 +333,7 @@ function archetype(
       );
       power.archetypeId = id;
       readTags(power);
+      applyLines(power, text);
       ctx.kit.powers.push(power);
       take(ctx, block);
     }
@@ -341,13 +368,24 @@ function techniques(
       continue;
     }
     const { head, rows } = tableOf(block.raw);
-    if (head.map(fold).join() !== 'id,tecnica,nivel,descricao completa') {
+    const columns = head.map(fold);
+    const required = ['id', 'tecnica', 'nivel', 'descricao completa'];
+    if (
+      required.some((c) => !columns.includes(c)) ||
+      columns.some((c) => !required.includes(c) && !FIELD_LABELS.includes(c))
+    ) {
       error(ctx, section.title, 'Colunas de técnicas não reconhecidas.');
       continue;
     }
     for (const row of rows) {
-      const [ref, name, level, description] = row;
-      if (row.length !== 4 || !Number(level)) {
+      const fields = Object.fromEntries(columns.map((c, i) => [c, row[i]]));
+      const {
+        id: ref,
+        tecnica: name,
+        nivel: level,
+        'descricao completa': description,
+      } = fields;
+      if (row.length !== columns.length || !Number(level)) {
         error(ctx, section.title, `Linha inválida: ${row.join(' | ')}`);
         continue;
       }
@@ -367,6 +405,8 @@ function techniques(
       power.ref = ref;
       if (owner) power.archetypeId = owner.id;
       readOpening(power);
+      applyFields(power, fields);
+      labelActivation(ctx, power, fields.ativacao);
       ctx.kit.powers.push(power);
     }
     take(ctx, block);

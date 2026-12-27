@@ -29,6 +29,7 @@ import {
   universalGains,
   validateSheet,
 } from '../lib/classRules';
+import { optionSetOf } from '../lib/classRules/options';
 import { modifierOf } from '../lib/stats';
 import { kit } from './fixtures/classRules/kit';
 
@@ -716,6 +717,29 @@ const realKit = (slug: string) => {
   const overlay = JSON.parse(read(`${slug}.overlay.json`)) as IClassOverlay;
   return buildClassDoc(read(overlay.document!), overlay).kit!;
 };
+
+test('classificar ativações não mexe em custo, limite, CD nem opções', () => {
+  const numbers = ['guerreiro', 'cavaleiro', 'espadachim', 'monge'].map(
+    (slug) => {
+      const { powers } = realKit(slug);
+      return [
+        powers.filter((p) => p.costs.length).length,
+        powers.filter((p) => p.limits).length,
+        powers.filter((p) => p.usesDc).length,
+      ];
+    }
+  );
+  assert.deepEqual(numbers, [
+    [121, 62, 20],
+    [124, 51, 16],
+    [174, 66, 9],
+    [121, 60, 14],
+  ]);
+  const warrior = realKit('guerreiro');
+  const lapidada = warrior.powers.find((p) => p.name === 'Técnica Lapidada')!;
+  const options = optionSetOf(warrior, lapidada)!.options;
+  assert.equal(options.length, 7);
+});
 
 test('só aguarda a técnica que não tem nada em que agir', () => {
   const waits = (slug: string, name: string, level: number) => {

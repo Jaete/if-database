@@ -85,6 +85,55 @@ export interface IKitLimit {
     | 'incorporation';
 }
 
+export type TKitActivationKind =
+  | 'standard'
+  | 'bonus'
+  | 'reaction'
+  | 'movement'
+  /** Spends the four action resources. */
+  | 'full'
+  /** Spends the two or more resources in `resources`. */
+  | 'combined'
+  | 'passive'
+  /** A chosen effect after a trigger, spending no action. */
+  | 'conditional'
+  /** A chosen effect with no specific trigger, spending no action. */
+  | 'free'
+  | 'narrative';
+
+export type TKitActionResource = 'standard' | 'bonus' | 'reaction' | 'movement';
+
+/** The action an ability spends. Energy and ammunition are `costs`. */
+export interface IKitActivation {
+  kind: TKitActivationKind;
+  resources?: TKitActionResource[];
+  /** The part this entry is about: "benefício automático", "Guardião"... */
+  note?: string;
+  /** This part's own event, when the parts have different ones. */
+  trigger?: string;
+}
+
+/**
+ * How an ability is classified. All absent = no activation defined; kits that
+ * predate a field stay valid.
+ */
+export interface IKitClassification {
+  activations?: IKitActivation[];
+  /**
+   * How several entries relate: 'or' are alternatives, 'and' are separate
+   * parts of the ability. Absent means 'or'. Neither is the Ação Combinada,
+   * which is one entry spending several resources together.
+   */
+  activationMode?: 'or' | 'and';
+  /**
+   * What the activation depends on ("divindade"). `activations` then lists the
+   * possible ones, or is absent.
+   */
+  activationVariesBy?: string;
+  /** A characteristic (exclusive resource, evolution): never activated. */
+  feature?: boolean;
+}
+
 export type TKitPowerOrigin =
   | 'base'
   | 'archetype'
@@ -92,7 +141,7 @@ export type TKitPowerOrigin =
   | 'exclusive'
   | 'shared';
 
-export interface IKitPower extends IKitPiece {
+export interface IKitPower extends IKitPiece, IKitClassification {
   /** Stable across imports (matched by `ref`). */
   id: string;
   name: string;
@@ -101,6 +150,12 @@ export interface IKitPower extends IKitPiece {
   archetypeId?: string;
   tags: string[];
   type?: string;
+  /** The event needed to use it; never an action by itself. */
+  trigger?: string;
+  duration?: string;
+  range?: string;
+  /** A limit that `limits` has no period for, literal. */
+  limitNote?: string;
   costs: IKitCost[];
   summary?: string;
   /** Literal text; `[[tabela:N]]` marks where `tables[N]` was. */

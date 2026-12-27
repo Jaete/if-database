@@ -8,6 +8,7 @@ import ImageModel from '../db/images/images';
 import RaceModel from '../db/races/races';
 import type { IClassKit } from '../db/classes/classKit.d';
 import { buildClassDoc, removedIds, type IClassOverlay } from '../lib/classDoc';
+import { ACTIVATION_NAMES } from '../lib/classDoc/activation';
 import {
   imagesOf,
   importClassKit,
@@ -177,13 +178,35 @@ async function main() {
   const previous =
     stored?.edition === 2 ? (stored.kitBase ?? stored.kit) : undefined;
   const result = buildClassDoc(source, overlay, { previous: previous?.powers });
-  const { kit, issues, counts, pendings, review, ignored } = result;
+  const { kit, issues, counts, pendings, review, ignored, unclassified } =
+    result;
 
   console.log('Contagens:');
   for (const [key, value] of Object.entries(counts)) {
+    if (key.startsWith('activation:')) continue;
     const expected = overlay.expected?.[key];
     console.log(
       `  ${key}: ${value}${expected === undefined ? '' : ` (esperado ${expected})`}`
+    );
+  }
+  console.log('\nAtivação:');
+  const groups: Record<string, string> = {
+    ...ACTIVATION_NAMES,
+    alternative: 'Alternativas ("ou")',
+    parts: 'Componentes separados ("e")',
+    variable: 'Variável',
+    feature: 'Característica (não é ativação)',
+    none: 'Sem ativação definida',
+  };
+  for (const [group, label] of Object.entries(groups)) {
+    console.log(`  ${label}: ${counts[`activation:${group}`] ?? 0}`);
+  }
+  console.log(
+    `\nSem ativação definida: ${unclassified.length} (ref | id | nome | rótulo | motivo)`
+  );
+  for (const u of unclassified) {
+    console.log(
+      `  ${u.target} | ${u.id} | ${u.name} | ${u.label ?? '—'} | ${u.text}`
     );
   }
   for (const i of issues) {

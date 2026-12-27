@@ -8,7 +8,13 @@ import type {
 import { clean, fold, slugify } from '../raceDoc/text';
 import { isCompact, parseCompact } from './compact';
 import { tableOf, type IBlock, type ISection } from './lines';
-import { parseCosts, readPower, typeFromText, type IPowerText } from './powers';
+import {
+  applyFields,
+  parseCosts,
+  readPower,
+  typeFromText,
+  type IPowerText,
+} from './powers';
 import type { IClassDocIssue } from './types';
 
 const UNSETTLED = /conferir/i;
@@ -22,6 +28,8 @@ export interface IParseContext {
   media: Map<string, string>;
   /** Extra headings (from the overlay) whose powers are base abilities. */
   baseSections?: string[];
+  /** "Ativação" column or line of a power, classified instead of `type`. */
+  activationLabels: Map<IKitPower, string>;
   /** name (folded) → image URL, from inline images. */
   inline: Map<string, string>;
   /** Overview rows, by folded archetype name. */
@@ -83,6 +91,22 @@ const splitRoles = (text: string) =>
     .split('·')
     .map((role) => role.trim())
     .filter((role) => role && role !== '—');
+
+/** The labelled activation also fills `type`, when the layout gave none. */
+export function labelActivation(
+  ctx: IParseContext,
+  power: IKitPower,
+  label: string | undefined
+) {
+  const text = clean(label ?? '').replace(/\.$/, '');
+  if (!text || text === '—') return;
+  ctx.activationLabels.set(power, text);
+  power.type ??= text;
+}
+
+/** A table row as folded column → cell. */
+const recordOf = (head: string[], cells: string[]) =>
+  Object.fromEntries(head.map((h, i) => [fold(h), cells[i]]));
 
 // ── Front matter and class header ────────────────────────
 
@@ -253,7 +277,21 @@ function stances(ctx: IParseContext, section: ISection) {
 
 // ── Base abilities ───────────────────────────────────────
 
-type TBaseRows = Map<string, { level: number; type: string; cost: string }>;
+interface IAbilityRow {
+  level: number;
+  type: string;
+  cost: string;
+  /** Every column, for the labelled ones past the first four. */
+  fields: Record<string, string>;
+}
+
+type TBaseRows = Map<string, IAbilityRow>;
+
+/** Extra columns of an ability table; its cost stays the fourth cell. */
+function applyRow(ctx: IParseContext, power: IKitPower, row: IAbilityRow) {
+  applyFields(power, { ...row.fields, custo: undefined });
+  labelActivation(ctx, power, row.fields.ativacao);
+}
 
 function baseAbilities(
   ctx: IParseContext,
@@ -265,8 +303,10 @@ function baseAbilities(
     if (block.kind === 'table') {
       const { head, rows } = tableOf(block.raw);
       if (fold(head[0]) !== 'nivel') continue;
-      for (const [level, ability, type, cost] of rows) {
-        table.set(ability, { level: Number(level), type, cost });
+      for (const cells of rows) {
+        const [level, ability, type, cost] = cells;
+        const fields = recordOf(head, cells);
+        table.set(ability, { level: Number(level), type, cost, fields });
       }
       take(ctx, block);
     } else if (block.kind === 'power') {
@@ -332,6 +372,7 @@ function placeBaseAbilities(ctx: IParseContext, table: TBaseRows) {
     power.level = row.level;
     power.type = row.type;
     setCosts(ctx, power, row.cost);
+    applyRow(ctx, power, row);
   }
   for (const name of table.keys()) {
     if (!base.some((p) => p.name === name)) {
@@ -413,6 +454,15 @@ export function newPower(
     pending,
   };
   if (text.tables.length) power.tables = text.tables;
+  for (const label of text.ambiguous ?? []) {
+    error(
+      ctx,
+      text.ref ?? text.name,
+      `"${label}:" seguido de texto sem linha em branco: não dá para saber se é continuação. Escreva o campo numa linha só ou separe o texto com uma linha em branco.`
+    );
+  }
+  applyFields(power, text.fields ?? {});
+  labelActivation(ctx, power, text.fields?.ativacao);
   if (!text.description) {
     error(ctx, text.ref ?? text.name, 'Habilidade sem texto.');
   }
@@ -516,10 +566,7 @@ function archetype(
     return;
   }
 
-  const table = new Map<
-    string,
-    { level: number; type: string; cost: string }
-  >();
+  const table: TBaseRows = new Map();
   const powers: IKitPower[] = [];
   /** Whether the last power closed with a "Descrição completa:" paragraph. */
   let labelled = false;
@@ -547,8 +594,10 @@ function archetype(
           entry.pending.push('Perfil incompleto.');
         }
       } else if (fold(head[0]) === 'nivel') {
-        for (const [level, ability, type, cost] of rows) {
-          table.set(ability, { level: Number(level), type, cost });
+        for (const cells of rows) {
+          const [level, ability, type, cost] = cells;
+          const fields = recordOf(head, cells);
+          table.set(ability, { level: Number(level), type, cost, fields });
         }
       } else {
         continue;
@@ -588,6 +637,7 @@ function archetype(
       power.level = line.level;
       power.type = line.type;
       setCosts(ctx, power, line.cost);
+      applyRow(ctx, power, line);
     } else if (power.tags.length === 0) {
       power.origin = 'shared';
     } else {
@@ -627,7 +677,7 @@ function techniques(
       const { head, rows } = tableOf(block.raw);
       if (!head.some((h) => fold(h) === 'tecnica')) continue;
       for (const cells of rows) {
-        const row = Object.fromEntries(head.map((h, i) => [fold(h), cells[i]]));
+        const row = recordOf(head, cells);
         // Unnumbered rows ("—", or no "P" column) are matched by name.
         table.set(/^\d+$/.test(row.p) ? `P${row.p}` : row.tecnica, row);
       }
@@ -657,9 +707,12 @@ function techniques(
       power.level = Number(row['nivel min.']);
       setCosts(ctx, power, row.custo);
       if (owner) power.archetypeId = owner.id;
+      applyFields(power, { ...row, custo: undefined });
       if (row.tipo !== undefined) {
         power.type = row.tipo;
-      } else {
+      }
+      labelActivation(ctx, power, row.ativacao);
+      if (row.tipo === undefined && !row.ativacao) {
         const type = typeFromText(power.description);
         if (type) {
           power.type = type;

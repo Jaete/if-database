@@ -1,5 +1,6 @@
 import type {
   IClassKit,
+  IKitClassification,
   IKitCreation,
   IKitEnergyRule,
   IKitLimit,
@@ -87,9 +88,18 @@ export interface IClassOverlay {
     requirement: IKitRequirement;
     quote: string;
   }[];
-  powers?: {
+  /**
+   * Any classification field (`activations`, `activationMode`,
+   * `activationVariesBy`, `feature`) replaces what the label gave, all four.
+   */
+  powers?: (IKitClassification & {
     ref: string;
     limits?: IKitLimit[];
+    trigger?: string;
+    duration?: string;
+    range?: string;
+    /** Must be in the quote, literally. */
+    limitNote?: string;
     /** Refs of the powers this one changes. */
     /**
      * Every power this one upgrades. A technique waits for them only while all
@@ -105,7 +115,7 @@ export interface IClassOverlay {
     /** Also learnable by retraining once the character reaches its level. */
     retrainByLevel?: boolean;
     quote: string;
-  }[];
+  })[];
   /**
    * The document lets the initial retraining pick by the character's level, so
    * every technique gets `retrainByLevel`.
@@ -162,10 +172,19 @@ export interface IDocReview {
   excerpt: string;
 }
 
+export interface IDocUnclassified extends IDocPending {
+  id: string;
+  name: string;
+  /** The activation label the document gives, if any. */
+  label?: string;
+}
+
 export interface IClassDocResult {
   kit: IClassKit | null;
   pendings: IDocPending[];
   review: IDocReview[];
+  /** Powers with no activation defined, each with the reason. */
+  unclassified: IDocUnclassified[];
   issues: IClassDocIssue[];
   /** Lines left out on purpose, with the reason. */
   ignored: { line: number; reason: string; text: string }[];
