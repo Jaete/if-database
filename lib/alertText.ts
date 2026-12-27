@@ -4,9 +4,12 @@
  */
 import { cleanActorName, type PostAlertKind } from './adventurePostRound';
 
+/** `adventureStarted` only goes to the shared channel. */
+export type AlertEventKind = PostAlertKind | 'adventureStarted';
+
 /** Snapshot of one alert, as stored in its delivery. */
 export interface IAlertPayload {
-  kind: PostAlertKind;
+  kind: AlertEventKind;
   topicId: number;
   topicTitle: string;
   /** Forum-relative link, see `buildAlertPath`. */
@@ -19,6 +22,8 @@ export interface IAlertPayload {
   narratorName?: string;
 }
 
+export const ADVENTURE_STARTED_TEXT = 'A aventura começou!';
+
 export const ALERT_TEXT: Record<PostAlertKind, string> = {
   lastPlayer: 'Só falta você!',
   allPosted: 'Todos os jogadores já postaram',
@@ -27,7 +32,8 @@ export const ALERT_TEXT: Record<PostAlertKind, string> = {
 };
 
 /** One alert alone, exactly as the bell writes it. */
-export function alertLabel(kind: PostAlertKind, actor?: string): string {
+export function alertLabel(kind: AlertEventKind, actor?: string): string {
+  if (kind === 'adventureStarted') return ADVENTURE_STARTED_TEXT;
   if (!actor) return ALERT_TEXT[kind];
   if (kind === 'playerPosted') return `${actor} postou`;
   return kind === 'narratorPosted'
@@ -84,13 +90,13 @@ export function alertSummary(items: IAlertPayload[]): {
   const sentence = names.length
     ? `${joinNames(names)} ${names.length > 1 ? 'postaram' : 'postou'}`
     : '';
-  return { sentence, state, kind: current[0].kind };
+  return { sentence, state, kind: current[0].kind as PostAlertKind };
 }
 
 /** The text of a message to one person. */
 export function alertText(items: IAlertPayload[]): string {
   const { sentence, state, kind } = alertSummary(items);
-  if (!sentence) return kind ? ALERT_TEXT[state ?? kind] : '';
+  if (!sentence) return kind ? alertLabel(state ?? kind) : '';
   // Capitalise our own words only, never a player's name.
   const text =
     sentence.startsWith('o narrador') || sentence.startsWith(ANONYMOUS)

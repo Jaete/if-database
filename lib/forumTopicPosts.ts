@@ -19,12 +19,16 @@
  * id 0 ("Conteúdo patrocinado") and are dropped. The author is taken from the
  * `.poster-user` that is a direct child of the row's `.poster-right` (a sibling
  * of `.postbody`, which holds the user content), so a fake one written
- * inside the post content (a deeper node) never counts.
+ * inside the post content (a deeper node) never counts. The post date follows
+ * the same rule: `.poster-right > .postbody > .poster-info > .poster-link >
+ * span.poster-date`.
  */
 
 export interface ITopicPost {
   id: number;
   author: string;
+  /** As rendered: "Hoje às 10:35", "24/12/2026, 18:45". */
+  date?: string;
 }
 
 export interface ITopicPage {
@@ -130,15 +134,17 @@ function attrOf(tag: string, name: string): string | null {
     from = at + name.length;
     const before = lower.charCodeAt(at - 1);
     // Must start an attribute (preceded by whitespace/quote), not end another.
-    if (!(
-      before === 32 ||
-      before === 9 ||
-      before === 10 ||
-      before === 13 ||
-      before === 34 ||
-      before === 39 ||
-      before === 47
-    )) {
+    if (
+      !(
+        before === 32 ||
+        before === 9 ||
+        before === 10 ||
+        before === 13 ||
+        before === 34 ||
+        before === 39 ||
+        before === 47
+      )
+    ) {
       continue;
     }
     let j = from;
@@ -158,7 +164,16 @@ function attrOf(tag: string, name: string): string | null {
   }
 }
 
-type Role = 'posts' | 'row' | 'right' | 'user' | 'player' | 'other';
+type Role =
+  | 'posts'
+  | 'row'
+  | 'right'
+  | 'body'
+  | 'info'
+  | 'link'
+  | 'user'
+  | 'player'
+  | 'other';
 
 interface IFrame {
   role: Role;
@@ -196,9 +211,9 @@ export function parseTopicPage(html: string): ITopicPage {
 
   const lower = asciiLower(html);
   const stack: IFrame[] = [];
-  const found = new Map<number, string>();
+  const found = new Map<number, Omit<ITopicPost, 'id'>>();
   let postsAt = -1;
-  let row: { id: number; author: string | null } | null = null;
+  let row: { id: number; author: string | null; date?: string } | null = null;
   let inUser = false;
   let inPlayer = false;
   let work = 0;
@@ -264,6 +279,20 @@ export function parseTopicPage(html: string): ITopicPage {
       i = close;
       continue;
     }
+    if (
+      !closing &&
+      name === 'span' &&
+      row &&
+      !row.date &&
+      stack[stack.length - 1]?.role === 'link' &&
+      hasToken(attrOf(tag, 'class'), 'poster-date')
+    ) {
+      const close = lower.indexOf('</span', i);
+      if (close !== -1 && close - i <= MAX_TAG_LENGTH) {
+        row.date = textOfFragment(html.slice(i, close));
+      }
+      continue;
+    }
     if (name !== 'div') continue;
 
     if (closing) {
@@ -276,7 +305,12 @@ export function parseTopicPage(html: string): ITopicPage {
       } else if (frame.role === 'user') {
         inUser = false;
       } else if (frame.role === 'row') {
-        if (row && row.author) found.set(row.id, row.author);
+        if (row && row.author) {
+          found.set(row.id, {
+            author: row.author,
+            ...(row.date ? { date: row.date } : {}),
+          });
+        }
         row = null;
         inUser = false;
         inPlayer = false;
@@ -309,7 +343,13 @@ export function parseTopicPage(html: string): ITopicPage {
       if (hasToken(cls, 'poster-user')) {
         role = 'user';
         inUser = true;
+      } else if (hasToken(cls, 'postbody')) {
+        role = 'body';
       }
+    } else if (row && parent && parent.role === 'body') {
+      if (hasToken(cls, 'poster-info')) role = 'info';
+    } else if (row && parent && parent.role === 'info') {
+      if (hasToken(cls, 'poster-link')) role = 'link';
     } else if (
       row &&
       inUser &&
@@ -325,7 +365,7 @@ export function parseTopicPage(html: string): ITopicPage {
 
   const posts = [...found.entries()]
     .sort((a, b) => a[0] - b[0])
-    .map(([id, author]) => ({ id, author }));
+    .map(([id, post]) => ({ id, ...post }));
   return {
     posts,
     page: readPageInfo(html, postsAt === -1 ? n : postsAt),

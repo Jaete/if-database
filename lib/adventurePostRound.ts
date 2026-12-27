@@ -143,8 +143,78 @@ export function computePosters(input: {
     .slice(0, MAX_POSTERS);
 }
 
+/**
+ * What identifies one writing of a post: the forum reuses the id of a deleted
+ * newest post, so only the date tells the repost apart.
+ */
+export interface IPostStamp {
+  postId: number;
+  /** "HH:MM", the part that survives "Hoje às" turning into a date. */
+  time: string;
+  /** "d/m/yyyy", absent while the forum renders a relative day. */
+  date?: string;
+  /** How many times the id was reused. */
+  rev?: number;
+  /** Earlier times of the id: a stale copy of the page is not a repost. */
+  old?: string[];
+}
+
+const MAX_STAMPS = 40;
+const MAX_OLD_TIMES = 5;
+
+export function parsePostDate(
+  text: string | undefined
+): { time: string; date?: string } | null {
+  const clock = /(?:^|\s)([01]?\d|2[0-3]):([0-5]\d)\s*$/.exec(text ?? '');
+  if (!clock) return null;
+  const date = /(?:^|\s)(\d{1,2}\/\d{1,2}\/\d{4})/.exec(text!);
+  return {
+    time: `${clock[1].padStart(2, '0')}:${clock[2]}`,
+    ...(date ? { date: date[1] } : {}),
+  };
+}
+
+/**
+ * Stamps of the posts read, over the known ones. Ids missing from this read are
+ * kept: a deleted post may come back under the same id later.
+ */
+export function mergeStamps(
+  previous: IPostStamp[],
+  posts: { id: number; date?: string }[]
+): IPostStamp[] {
+  const byId = new Map(previous.map((s) => [s.postId, s]));
+  for (const post of posts) {
+    const read = parsePostDate(post.date);
+    if (!read) continue;
+    const known = byId.get(post.id);
+    if (!known) {
+      byId.set(post.id, { postId: post.id, ...read });
+      continue;
+    }
+    const otherTime = known.time !== read.time;
+    const otherDay = !!known.date && !!read.date && known.date !== read.date;
+    if (!otherTime && !otherDay) {
+      if (read.date) byId.set(post.id, { ...known, date: read.date });
+      continue;
+    }
+    if (otherTime && known.old?.includes(read.time)) continue;
+    byId.set(post.id, {
+      postId: post.id,
+      ...read,
+      rev: (known.rev ?? 0) + 1,
+      old: [...(known.old ?? []), known.time].slice(-MAX_OLD_TIMES),
+    });
+  }
+  return [...byId.values()]
+    .sort((a, b) => b.postId - a.postId)
+    .slice(0, MAX_STAMPS);
+}
+
 export type PostAlertKind =
-  'lastPlayer' | 'allPosted' | 'playerPosted' | 'narratorPosted';
+  | 'lastPlayer'
+  | 'allPosted'
+  | 'playerPosted'
+  | 'narratorPosted';
 
 export interface IPostAlert {
   kind: PostAlertKind;
@@ -155,6 +225,8 @@ export interface IPostAlert {
   /** `playerPosted`: who posted and which post. `narratorPosted`: name only. */
   actorName?: string;
   postId?: number;
+  /** The post reuses the id of a deleted one. */
+  reposted?: boolean;
 }
 
 export function deriveAlerts(input: {
@@ -168,6 +240,7 @@ export function deriveAlerts(input: {
   posters?: IPoster[];
   /** Narrator's forum name, for the `narratorPosted` alert. */
   narratorName?: string;
+  stamps?: IPostStamp[];
 }): IPostAlert[] {
   const { status, problem, roundPostId, postedUserIds, expected } = input;
   if (status !== 'active' || problem || roundPostId === null) return [];
@@ -175,7 +248,15 @@ export function deriveAlerts(input: {
 
   const posted = new Set(postedUserIds);
   const missing = [...new Set(expected)].filter((id) => !posted.has(id));
-  const base = `t${input.topicId}-r${roundPostId}`;
+  const revs = new Map((input.stamps ?? []).map((s) => [s.postId, s.rev ?? 0]));
+  // A repost must not share the key of the post it replaced.
+  const suffix = (postId: number) => {
+    const rev = revs.get(postId);
+    return rev ? `.${rev}` : '';
+  };
+  const reposted = (postId: number) =>
+    revs.get(postId) ? { reposted: true } : {};
+  const base = `t${input.topicId}-r${roundPostId}${suffix(roundPostId)}`;
   const out: IPostAlert[] = [];
 
   // Every narrator post (the one opening the round) tells all the players.
@@ -187,6 +268,7 @@ export function deriveAlerts(input: {
       key: `${base}-narrator`,
       actorName: cleanActorName(input.narratorName),
       postId: roundPostId,
+      ...reposted(roundPostId),
     });
   }
 
@@ -220,9 +302,10 @@ export function deriveAlerts(input: {
       out.push({
         kind: 'playerPosted',
         forUserId,
-        key: `${base}-p${poster.postId}`,
+        key: `${base}-p${poster.postId}${suffix(poster.postId)}`,
         actorName: poster.name,
         postId: poster.postId,
+        ...reposted(poster.postId),
       });
     }
   }

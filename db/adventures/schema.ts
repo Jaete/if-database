@@ -55,6 +55,7 @@ export const AdventureSchema = new Schema<IAdventure>(
       },
     ],
     round: Number,
+    startNotice: Boolean,
     postWatch: {
       type: new Schema(
         {
@@ -70,6 +71,19 @@ export const AdventureSchema = new Schema<IAdventure>(
                 userId: { type: Number, required: true },
                 name: { type: String, default: '' },
                 postId: { type: Number, required: true },
+              },
+              { _id: false }
+            ),
+          ],
+          lastAuthor: String,
+          stamps: [
+            new Schema(
+              {
+                postId: { type: Number, required: true },
+                time: { type: String, required: true },
+                date: String,
+                rev: Number,
+                old: [String],
               },
               { _id: false }
             ),

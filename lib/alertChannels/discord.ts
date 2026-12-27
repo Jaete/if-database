@@ -4,6 +4,7 @@
  * that links an account. Errors leave this module only as codes, never with a
  * token in them.
  */
+import { ADVENTURE_STARTED_TEXT } from '../alertText';
 import { safeReturnPath } from '../safePath';
 import { registerAlertAdapter } from './registry';
 import type { AlertSendResult, IAlertBroadcast } from './types';
@@ -148,7 +149,13 @@ export function discordContent(
       ? `${mention(about)}, todos os jogadores já postaram!`
       : 'Todos os jogadores já postaram.';
   }
-  const lead = sentence ? `${sentence}.` : '';
+  let lead = sentence ? `${sentence}.` : '';
+  if (message.started) {
+    const author = message.started.lastAuthor;
+    lead = author
+      ? `${ADVENTURE_STARTED_TEXT} A última postagem é de ${escapeDiscord(author)}.`
+      : ADVENTURE_STARTED_TEXT;
+  }
   const text = [lead, tail].filter(Boolean).join(' ');
   // Kept apart from "só falta você", which is addressed to one person.
   const line = !tags ? text : `${text}${about ? '\n' : ' '}${tags}`;

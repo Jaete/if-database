@@ -341,6 +341,29 @@ async function main() {
     );
   });
 
+  await test('adventure started: with and without the last poster', () => {
+    const text = (started: { lastAuthor?: string }) =>
+      discordContent(
+        {
+          topicTitle: 'O pinto',
+          path: '/t393-o-pinto#3578',
+          sentence: '',
+          mentions: ['111', '222'],
+          started,
+        },
+        {}
+      ).content;
+    const link = 'https://isekaifantasy.forumbrasil.net/t393-o-pinto#3578';
+    assert.equal(
+      text({}),
+      `**O pinto**: A aventura começou! <@111> <@222>\n${link}`
+    );
+    assert.equal(
+      text({ lastAuthor: 'Caine' }),
+      `**O pinto**: A aventura começou! A última postagem é de Caine. <@111> <@222>\n${link}`
+    );
+  });
+
   if (failed) process.exit(1);
 }
 

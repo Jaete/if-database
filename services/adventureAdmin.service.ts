@@ -741,6 +741,7 @@ export async function createAdventureAdmin(
       narratorUsername: narrator.username,
       status: 'active',
       participants: [],
+      startNotice: true,
     });
     await log('create', doc, actor, {
       changes: [

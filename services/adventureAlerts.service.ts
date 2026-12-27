@@ -49,9 +49,13 @@ export const buildAlertPath = (
 
 /** Adventure fields `buildAdventureAlerts` reads. */
 export const ALERT_ADVENTURE_FIELDS =
-  'forumTopicId topicTitle narratorForumUserId narratorUsername participants.playerId participants.addedAt participants.watchingSince watchers rounds.round postWatch';
+  'forumTopicId topicTitle narratorForumUserId narratorUsername participants.playerId participants.addedAt participants.watchingSince watchers rounds.round postWatch startNotice createdAt';
 
 export interface IAlertAdventure {
+  _id?: Types.ObjectId;
+  createdAt?: Date;
+  /** The "adventure started" message is still owed. */
+  startNotice?: boolean;
   forumTopicId: number;
   topicTitle?: string;
   narratorForumUserId: number;
@@ -93,6 +97,8 @@ export interface IAdventureAlert {
   narratorName: string;
   /** `lastPlayer`: forum name of who is missing, when the sheet has it. */
   missingName?: string;
+  /** The post reuses the id of a deleted one: its mark says nothing. */
+  reposted?: boolean;
   alert: IPublicAlert;
 }
 
@@ -138,6 +144,7 @@ export function buildAdventureAlerts(
     topicId: adv.forumTopicId,
     posters: watch.posters ?? [],
     narratorName: adv.narratorUsername,
+    stamps: watch.stamps,
   });
   if (!derived.length) return [];
   const roundPostId = watch.roundPostId!;
@@ -155,6 +162,7 @@ export function buildAdventureAlerts(
       roundPostId,
       playerNames,
       narratorName,
+      ...(alert.reposted ? { reposted: true } : {}),
       ...(alert.kind === 'lastPlayer'
         ? {
             missingName: cleanActorName(

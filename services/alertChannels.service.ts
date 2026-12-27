@@ -11,8 +11,7 @@ import type {
   IAlertChannel,
   IAlertDiscord,
 } from '../db/alertChannels/alertChannel';
-import type { PostAlertKind } from '../lib/adventurePostRound';
-import type { IAlertPayload } from '../lib/alertText';
+import type { AlertEventKind, IAlertPayload } from '../lib/alertText';
 import type { IAlertChannelTarget } from '../lib/alertChannels/types';
 import {
   buildAdventureAlerts,
@@ -46,8 +45,15 @@ const isDuplicate = (error: unknown) =>
 const sha256 = (value: string) =>
   createHash('sha256').update(value).digest('hex');
 
-export const isStateKind = (kind: PostAlertKind) =>
+export const isStateKind = (kind: AlertEventKind) =>
   kind === 'lastPlayer' || kind === 'allPosted';
+
+/**
+ * Remembered by key, not only by post mark: a state may become true without a
+ * new post, and a repost comes under an id already marked.
+ */
+export const isKeyed = (item: IAdventureAlert) =>
+  isStateKind(item.alert.kind) || !!item.reposted;
 
 let indexes: Promise<unknown> | null = null;
 
@@ -170,7 +176,7 @@ export async function joinTopic(
     channel._id,
     topicId,
     adv.postWatch!.lastPostId,
-    mine.filter((a) => isStateKind(a.alert.kind)).map((a) => a.alert.id)
+    mine.filter(isKeyed).map((a) => a.alert.id)
   );
   await AlertChannel.updateOne(
     { _id: channel._id },

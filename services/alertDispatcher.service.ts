@@ -19,7 +19,8 @@ import {
   mongoChangeSource,
   type IAdventureEvents,
 } from '../lib/adventureEvents';
-import { alertSummary, alertText, type IAlertPayload } from '../lib/alertText';
+import { expectedPlayers } from '../lib/adventurePostRound';
+import { alertSummary, alertText, type AlertEventKind } from '../lib/alertText';
 import {
   alertAdapters,
   type AlertAdapterRegistry,
@@ -36,6 +37,7 @@ import {
   ALERT_ADVENTURE_FIELDS,
   buildAdventureAlerts,
   loadAlertSheets,
+  watcherSheets,
   type IAdventureAlert,
   type IAlertAdventure,
 } from './adventureAlerts.service';
@@ -44,6 +46,7 @@ import {
   DONE_TTL_MS,
   ensureAlertIndexes,
   entryKey,
+  isKeyed,
   isReadable,
   isStateKind,
   joinTopic,
@@ -55,6 +58,8 @@ import {
   feedHeartbeat,
   HEARTBEAT_MS,
   observeFeed,
+  queueStartNotice,
+  START_NOTICE_DELAY_MS,
 } from './alertFeed.service';
 import { getPostWatchScheduler } from './adventurePostWatch.service';
 
@@ -96,6 +101,8 @@ export interface IAlertDispatcherOptions {
   requestRead?: (topicId: number) => void;
   /** Older unsent messages of the shared channel are dropped. */
   feedMaxAgeMs?: number;
+  /** Wait for the party to be put together before "adventure started". */
+  startNoticeDelayMs?: number;
   /** Topics of the catch-up pass made when the stream (re)opens. */
   listTopicIds?: () => Promise<number[]>;
 }
@@ -130,9 +137,11 @@ async function listOpenTopicIds(): Promise<number[]> {
 
 const wants = (
   channel: IAlertChannelTarget,
-  kind: IAlertPayload['kind'],
+  kind: AlertEventKind,
   topicId: number
-) => channel.kinds.includes(kind) && !channel.mutedTopicIds.includes(topicId);
+) =>
+  (channel.kinds as AlertEventKind[]).includes(kind) &&
+  !channel.mutedTopicIds.includes(topicId);
 
 /** Creates the deliveries of what is new for the channel. */
 async function record(
@@ -148,15 +157,15 @@ async function record(
   let top = 0;
   const newKeys: string[] = [];
   for (const item of mine) {
-    const state = isStateKind(item.alert.kind);
+    const keyed = isKeyed(item);
     // A state alert may become true without a new post (participants changed),
     // so only an older post (e.g. after a deletion) rules it out.
     if (
       mark !== undefined &&
-      (state ? item.postId < mark : item.postId <= mark)
+      (keyed ? item.postId < mark : item.postId <= mark)
     )
       continue;
-    if (state && known.includes(item.alert.id)) continue;
+    if (keyed && known.includes(item.alert.id)) continue;
     if (wants(channel, item.alert.kind, topicId)) {
       try {
         await AlertDelivery.create({
@@ -175,7 +184,7 @@ async function record(
       }
     }
     top = Math.max(top, item.postId);
-    if (state) newKeys.push(item.alert.id);
+    if (keyed) newKeys.push(item.alert.id);
   }
   if (top) await advanceMarks(channel._id, topicId, top, newKeys);
 }
@@ -213,6 +222,7 @@ export function createAlertDispatcher(
     channelScope = {},
     feedName = 'discord',
     feedMaxAgeMs = FEED_MAX_AGE_MS,
+    startNoticeDelayMs = START_NOTICE_DELAY_MS,
     feedTopic = (topicId: number) => topicId < TEST_TOPIC_FLOOR,
     requestRead = (topicId: number) => {
       if (topicId < TEST_TOPIC_FLOOR) getPostWatchScheduler().poke(topicId);
@@ -473,6 +483,50 @@ export function createAlertDispatcher(
     await settle(result, live, leaseToken, concerned);
   };
 
+  /** `players` is null once the adventure is no longer active. */
+  const sendStart = async (
+    adapter: BroadcastAdapter,
+    channels: IAlertChannelTarget[],
+    topicId: number,
+    batchId: string,
+    ids: Types.ObjectId[],
+    players: Set<number> | null
+  ) => {
+    const { claimed, leaseToken } = await claim(
+      { _id: { $in: ids } },
+      new Date(),
+      { batchId }
+    );
+    if (!claimed.length) return;
+    if (!players) {
+      await dropStale(claimed, leaseToken);
+      return;
+    }
+    const { topicTitle, path, actorName } = claimed[0].payload;
+    const concerned = channels.filter(
+      (c) =>
+        c.discord &&
+        players.has(c.forumUserId) &&
+        !c.mutedTopicIds.includes(topicId)
+    );
+    const message: IAlertBroadcast = {
+      topicId,
+      topicTitle,
+      path,
+      sentence: '',
+      started: actorName ? { lastAuthor: actorName } : {},
+      mentions: [...new Set(concerned.map((c) => c.discord!.userId))],
+      dedupeKey: createHash('sha256')
+        .update(`${topicId}:${batchId}`)
+        .digest('hex')
+        .slice(0, 24),
+    };
+    const result = await guard((signal) =>
+      adapter.broadcast(message, { signal })
+    );
+    await settle(result, claimed, leaseToken, concerned);
+  };
+
   /**
    * A retry keeps its batch (same nonce); what is new goes in a batch of its
    * own, never repeating what was already announced.
@@ -482,7 +536,8 @@ export function createAlertDispatcher(
     feedId: Types.ObjectId,
     channels: IAlertChannelTarget[],
     topicId: number,
-    derived: IAdventureAlert[]
+    derived: IAdventureAlert[],
+    players: Set<number> | null
   ) => {
     const now = new Date();
     const scope = { channelId: feedId, topicId };
@@ -505,23 +560,38 @@ export function createAlertDispatcher(
       { $set: { state: 'baseline', expiresAt: done() } }
     );
     const waiting = await AlertDelivery.find({ ...scope, $or: eligible(now) })
-      .select('batchId')
-      .lean<{ _id: Types.ObjectId; batchId?: string }[]>();
+      .select('batchId kind')
+      .lean<
+        { _id: Types.ObjectId; batchId?: string; kind: AlertEventKind }[]
+      >();
     const fresh = randomUUID();
+    const freshStart = randomUUID();
     const batches = new Map<string, Types.ObjectId[]>();
+    const starts = new Set<string>();
     for (const d of waiting) {
-      const key = d.batchId ?? fresh;
+      const start = d.kind === 'adventureStarted';
+      const key = d.batchId ?? (start ? freshStart : fresh);
+      if (start) starts.add(key);
       batches.set(key, [...(batches.get(key) ?? []), d._id]);
     }
-    for (const [batchId, ids] of batches) {
-      await sendBatch(adapter, channels, topicId, batchId, ids, derived);
+    // "A aventura começou" goes out before what happened after it.
+    const ordered = [...batches].sort(
+      ([a], [b]) => Number(starts.has(b)) - Number(starts.has(a))
+    );
+    for (const [batchId, ids] of ordered) {
+      if (starts.has(batchId)) {
+        await sendStart(adapter, channels, topicId, batchId, ids, players);
+      } else {
+        await sendBatch(adapter, channels, topicId, batchId, ids, derived);
+      }
     }
   };
 
   /** One-off timer for the next retry or lease expiry of the topic. */
   const scheduleNext = async (
     topicId: number,
-    channelIds: Types.ObjectId[]
+    channelIds: Types.ObjectId[],
+    wakeAt: number | null
   ) => {
     clearTimeout(timers.get(topicId));
     timers.delete(topicId);
@@ -540,6 +610,7 @@ export function createAlertDispatcher(
       .map((d) => (d.state === 'sending' ? d.leaseUntil : d.nextAttemptAt))
       .filter((t): t is Date => !!t)
       .map((t) => t.getTime());
+    if (wakeAt) times.push(wakeAt);
     if (!times.length) return;
     const timer = setTimeout(
       () => {
@@ -617,6 +688,15 @@ export function createAlertDispatcher(
     };
 
     const feedIds: Types.ObjectId[] = [];
+    let wakeAt: number | null = null;
+    const players = adv
+      ? new Set(
+          expectedPlayers({
+            participants: [...sheets.values(), ...watcherSheets(adv.watchers)],
+            narratorUserId: adv.narratorForumUserId,
+          })
+        )
+      : null;
     await Promise.all(
       [...registry.values()].map(async (adapter) => {
         const own = channels.filter((c) => c.type === adapter.type);
@@ -624,9 +704,13 @@ export function createAlertDispatcher(
           if (!feedTopic(topicId)) return;
           try {
             const feedId = await observeFeed(feedName, topicId, adv, derived);
+            // An unreadable topic has no feed yet but still settles the debt.
+            if (adv?.startNotice && (feedId || adv.postWatch?.problem)) {
+              wakeAt = await queueStartNotice(feedId, adv, startNoticeDelayMs);
+            }
             if (!feedId) return;
             feedIds.push(feedId);
-            await flushFeed(adapter, feedId, own, topicId, derived);
+            await flushFeed(adapter, feedId, own, topicId, derived, players);
           } catch (error) {
             log('feed', errorCode(error));
           }
@@ -642,7 +726,11 @@ export function createAlertDispatcher(
         );
       })
     );
-    await scheduleNext(topicId, [...channels.map((c) => c._id), ...feedIds]);
+    await scheduleNext(
+      topicId,
+      [...channels.map((c) => c._id), ...feedIds],
+      wakeAt
+    );
   };
 
   function dispatchTopic(topicId: number): Promise<void> {

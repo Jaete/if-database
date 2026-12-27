@@ -5,8 +5,10 @@ import UserModel from '../db/users/users';
 import type { IAdventurePostWatch } from '../db/adventures/adventure';
 import {
   computePosters,
+  cleanActorName,
   computeRound,
   expectedPlayers,
+  mergeStamps,
   normalizeName,
   resolveAuthors,
   type IDirectoryEntry,
@@ -52,7 +54,10 @@ export interface IPostWatchDeps {
 }
 
 export type RefreshResult =
-  'updated' | 'unchanged' | 'no-adventure' | 'transient';
+  | 'updated'
+  | 'unchanged'
+  | 'no-adventure'
+  | 'transient';
 
 export async function loadPostWatchContext(
   topicId: number
@@ -138,6 +143,19 @@ const samePosters = (
       v.name === b[i].name
   );
 
+// The date is left out: "Hoje" turning into a date is not news.
+const sameStamps = (
+  a: NonNullable<IAdventurePostWatch['stamps']>,
+  b: NonNullable<IAdventurePostWatch['stamps']>
+) =>
+  a.length === b.length &&
+  a.every(
+    (v, i) =>
+      v.postId === b[i].postId &&
+      v.time === b[i].time &&
+      (v.rev ?? 0) === (b[i].rev ?? 0)
+  );
+
 const sameWatch = (a: IAdventurePostWatch, b: IAdventurePostWatch) =>
   a.lastPostId === b.lastPostId &&
   a.postCount === b.postCount &&
@@ -145,6 +163,8 @@ const sameWatch = (a: IAdventurePostWatch, b: IAdventurePostWatch) =>
   (a.slug ?? null) === (b.slug ?? null) &&
   a.roundPostId === b.roundPostId &&
   (a.problem ?? null) === (b.problem ?? null) &&
+  (a.lastAuthor ?? '') === (b.lastAuthor ?? '') &&
+  sameStamps(a.stamps ?? [], b.stamps ?? []) &&
   sameList(a.postedUserIds, b.postedUserIds) &&
   samePosters(a.posters ?? [], b.posters ?? []);
 
@@ -246,6 +266,8 @@ export async function refreshPostWatch(
       roundPostId: prev?.roundPostId ?? null,
       postedUserIds: prev?.postedUserIds ?? [],
       posters: prev?.posters ?? [],
+      ...(prev?.lastAuthor ? { lastAuthor: prev.lastAuthor } : {}),
+      stamps: prev?.stamps ?? [],
       readAt: now(),
       problem: read.problem,
     };
@@ -289,7 +311,11 @@ export async function refreshPostWatch(
       roundPostId,
       previous: carried,
     });
+    // The reader sorts by id.
+    const lastAuthor = cleanActorName(read.posts.at(-1)?.author);
     next = {
+      ...(lastAuthor ? { lastAuthor } : {}),
+      stamps: mergeStamps(prev?.stamps ?? [], read.posts),
       lastPostId: read.posts.reduce((m, p) => Math.max(m, p.id), 0),
       postCount: read.postCount,
       pageSize: read.pageSize,

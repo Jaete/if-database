@@ -5,7 +5,10 @@ import {
   computeRound,
   deriveAlerts,
   expectedPlayers,
+  mergeStamps,
+  parsePostDate,
   resolveAuthors,
+  type IPostStamp,
 } from '../lib/adventurePostRound';
 
 const N = 1;
@@ -340,5 +343,74 @@ assert.equal(
 );
 assert.equal(cleanActorName('x'.repeat(100)).length, 60);
 assert.equal(cleanActorName(undefined), '');
+
+// post dates: relative, absolute and unknown
+assert.deepEqual(parsePostDate('Hoje às 10:35'), { time: '10:35' });
+assert.deepEqual(parsePostDate('Ontem às 9:05'), { time: '09:05' });
+assert.deepEqual(parsePostDate('24/12/2026, 18:45'), {
+  time: '18:45',
+  date: '24/12/2026',
+});
+assert.equal(parsePostDate('Há 5 minutos'), null);
+assert.equal(parsePostDate(undefined), null);
+
+// only another time or day under the same id is a repost
+{
+  const read = (date: string, previous: IPostStamp[] = []) =>
+    mergeStamps(previous, [{ id: 3578, date }]);
+  // Data stored before stamps existed: nothing is a repost.
+  const first = read('Hoje às 10:35');
+  assert.equal(first[0].rev, undefined);
+  for (const same of ['Ontem às 10:35', '27/12/2026, 10:35']) {
+    assert.equal(read(same, first)[0].rev, undefined, same);
+  }
+  const absolute = read('27/12/2026, 10:35', first);
+  assert.equal(read('28/12/2026, 10:35', absolute)[0].rev, 1);
+  const repost = read('Hoje às 11:02', first);
+  assert.equal(repost[0].rev, 1);
+  // A stale copy of the page, then the fresh one again.
+  const stale = read('Hoje às 10:35', repost);
+  assert.deepEqual(stale, repost);
+  assert.equal(read('Hoje às 11:02', stale)[0].rev, 1);
+  assert.equal(read('Hoje às 12:00', stale)[0].rev, 2);
+  // Deleted and not read yet: the stamp stays for when the id comes back.
+  assert.deepEqual(
+    mergeStamps(first, [{ id: 3576, date: 'Hoje às 08:00' }])[0],
+    first[0]
+  );
+}
+
+// a reposted post gets its own alert keys
+{
+  const keys = (stamps: IPostStamp[]) => [
+    ...new Set(
+      deriveAlerts({
+        status: 'active',
+        roundPostId: 100,
+        postedUserIds: [10],
+        expected: [10, 20],
+        narratorUserId: N,
+        topicId: 7,
+        posters: [{ userId: 10, name: 'Ana', postId: 110 }],
+        stamps,
+      }).map((a) => a.key)
+    ),
+  ];
+  assert.deepEqual(keys([]), [
+    't7-r100-narrator',
+    't7-r100-last-20',
+    't7-r100-p110',
+  ]);
+  assert.deepEqual(keys([{ postId: 110, time: '10:00', rev: 1 }]), [
+    't7-r100-narrator',
+    't7-r100-last-20',
+    't7-r100-p110.1',
+  ]);
+  assert.deepEqual(keys([{ postId: 100, time: '10:00', rev: 2 }]), [
+    't7-r100.2-narrator',
+    't7-r100.2-last-20',
+    't7-r100.2-p110',
+  ]);
+}
 
 console.log('adventurePostRound: ok');

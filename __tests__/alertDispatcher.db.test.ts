@@ -672,6 +672,118 @@ async function main() {
       assert.equal(posts.length, 0);
     });
 
+    const stamped = (postId: number, time: string, rev?: number) =>
+      Adventure.updateOne(
+        { forumTopicId: TOPIC },
+        { $set: { 'postWatch.stamps': [{ postId, time, rev }] } },
+        { timestamps: false }
+      );
+
+    await test('repost under a reused id is announced once more', async () => {
+      await link(U3);
+      await subscribe(U1);
+      const d = await primed();
+      await watch(100);
+      await stamped(100, '10:00');
+      await d.dispatchTopic(TOPIC);
+      assert.deepEqual([posts.length, sent.length], [1, 1]);
+      await watch(100);
+      await stamped(100, '10:30', 1);
+      await d.dispatchTopic(TOPIC);
+      await d.dispatchTopic(TOPIC);
+      await dispatcher().sweep();
+      assert.deepEqual([posts.length, sent.length], [2, 2]);
+      assert.equal(posts[1].sentence, 'o narrador Nocturne postou');
+      assert.deepEqual(posts[1].mentions, [`${U3}`]);
+      // A feed that starts over must not take the repost for news.
+      const past = new Date(Date.now() - FEED_GAP_MS - 60_000);
+      await Feed.updateMany(
+        { name: FEED },
+        { $set: { aliveAt: past, resetAt: past, seenAt: past } }
+      );
+      await Delivery.deleteMany({ topicId: TOPIC, forumUserId: 0 });
+      await d.dispatchTopic(TOPIC);
+      await d.dispatchTopic(TOPIC);
+      assert.equal(posts.length, 2);
+    });
+
+    const registered = async (postCount: number, lastAuthor: string) => {
+      await unread();
+      await Adventure.updateOne(
+        { forumTopicId: TOPIC },
+        { $set: { startNotice: true } },
+        { timestamps: false }
+      );
+      await watch(50);
+      await Adventure.updateOne(
+        { forumTopicId: TOPIC },
+        {
+          $set: {
+            'postWatch.postCount': postCount,
+            'postWatch.lastAuthor': lastAuthor,
+          },
+        },
+        { timestamps: false }
+      );
+    };
+    const owes = async () =>
+      (await Adventure.findOne({ forumTopicId: TOPIC }).lean())!.startNotice;
+
+    await test('adventure started: one post, once', async () => {
+      await link(U1);
+      await link(NAR);
+      await subscribe(U3);
+      await registered(1, 'Nocturne');
+      const d = dispatcher({ startNoticeDelayMs: 0 });
+      await d.dispatchTopic(TOPIC);
+      await d.dispatchTopic(TOPIC);
+      await dispatcher({ startNoticeDelayMs: 0 }).sweep();
+      assert.equal(posts.length, 1);
+      assert.deepEqual(posts[0].started, {});
+      assert.deepEqual(posts[0].mentions, [`${U1}`]);
+      assert.equal(posts[0].path, `/t${TOPIC}-#50`);
+      assert.equal(sent.length, 0, 'shared channel only');
+      assert.equal(await owes(), undefined);
+    });
+
+    await test('adventure started late: says who posted last', async () => {
+      await registered(4, 'Caine');
+      await dispatcher({ startNoticeDelayMs: 0 }).dispatchTopic(TOPIC);
+      assert.deepEqual(
+        posts.map((p) => p.started),
+        [{ lastAuthor: 'Caine' }]
+      );
+    });
+
+    await test('adventure started: waits for the party', async () => {
+      await link(U1);
+      await registered(1, 'Nocturne');
+      await dispatcher({ startNoticeDelayMs: 1500 }).dispatchTopic(TOPIC);
+      assert.equal(posts.length, 0);
+      await wait(5000);
+      assert.equal(posts.length, 1);
+    });
+
+    await test('no start message for an unreadable or old adventure', async () => {
+      await registered(1, 'Nocturne');
+      await Adventure.updateOne(
+        { forumTopicId: TOPIC },
+        { $set: { 'postWatch.problem': 'login' } },
+        { timestamps: false }
+      );
+      const d = dispatcher({ startNoticeDelayMs: 0 });
+      await d.dispatchTopic(TOPIC);
+      assert.equal(await owes(), undefined);
+      await registered(1, 'Nocturne');
+      await Adventure.collection.updateOne(
+        { forumTopicId: TOPIC },
+        { $set: { createdAt: new Date(Date.now() - 2 * 60 * 60_000) } }
+      );
+      await d.dispatchTopic(TOPIC);
+      assert.equal(await owes(), undefined);
+      assert.equal(posts.length, 0);
+    });
+
     await test('limits, device token and single-use pairing', async () => {
       await link(U3);
       await assert.rejects(link(U3), { code: 'limit' });

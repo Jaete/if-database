@@ -28,6 +28,22 @@ const page = (rows: string, pager = '') =>
 const pager = (x: number, y: number) =>
   `<p class="pagina-n">Página <strong>${x}</strong> de <strong>${y}</strong></p>`;
 
+test('post date: only the one of the header, never from the content', () => {
+  const fake = '<span class="poster-date">1/1/2000, 00:00</span>';
+  const dated = (id: number, date: string) =>
+    row(id, 'Ana', fake).replace(
+      '<div class="postbody">',
+      `<div class="postbody"><div class="poster-info"><div class="poster-link"><span class="poster-date">${date}</span></div></div>`
+    );
+  assert.deepEqual(
+    parseTopicPage(page(dated(1, 'Hoje às 10:35') + row(2, 'Bia', fake))).posts,
+    [
+      { id: 1, author: 'Ana', date: 'Hoje às 10:35' },
+      { id: 2, author: 'Bia' },
+    ]
+  );
+});
+
 test('page 1: 25 real posts, ads dropped, sorted', () => {
   const r = parseTopicPage(fixture('topic-page1.html'));
   assert.equal(r.posts.length, 25);

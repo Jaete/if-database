@@ -660,6 +660,7 @@ export async function createAdventure(
       narratorUsername: actor.username,
       status: 'active',
       participants: [],
+      startNotice: true,
     });
     return {
       view: await toView(doc.toObject() as IAdventure, true),
@@ -675,7 +676,10 @@ export async function createAdventure(
 // ── Candidates ───────────────────────────────────────────
 
 export type CandidateState =
-  'available' | 'inThis' | 'inOtherAdventure' | 'own';
+  | 'available'
+  | 'inThis'
+  | 'inOtherAdventure'
+  | 'own';
 
 export interface ICandidate {
   player: IPublicSheet;
@@ -1846,7 +1850,12 @@ export async function reopenAdventure(
       {
         $set: { status: 'active' },
         // The cached post round is stale after a pause.
-        $unset: { finishedAt: '', finishedByForumUserId: '', postWatch: '' },
+        $unset: {
+          finishedAt: '',
+          finishedByForumUserId: '',
+          postWatch: '',
+          startNotice: '',
+        },
       }
     );
     if (res.matchedCount === 0) {

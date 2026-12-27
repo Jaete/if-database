@@ -1,3 +1,4 @@
+import type { IPostStamp } from '../../lib/adventurePostRound';
 import type { Document, Types } from 'mongoose';
 
 export type AdventureStatus = 'active' | 'finished';
@@ -163,6 +164,10 @@ export interface IAdventurePostWatch {
   postedUserIds: number[];
   /** Latest post of each player in the round, newest first (max 20). */
   posters?: { userId: number; name: string; postId: number }[];
+  /** Author of the newest post. */
+  lastAuthor?: string;
+  /** Dates of the newest posts seen: tells a repost under a reused id. */
+  stamps?: IPostStamp[];
   readAt: Date;
   problem?: 'login' | 'gone';
 }
@@ -185,6 +190,8 @@ export interface IAdventure extends Document {
   /** Every finish, oldest first. Append-only (audit). */
   rounds?: IAdventureRound[];
   postWatch?: IAdventurePostWatch;
+  /** Set at registration until the "adventure started" message is handled. */
+  startNotice?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }

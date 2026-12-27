@@ -265,6 +265,36 @@ async function main() {
     await refreshPostWatch(5, h.deps);
     assert.equal(h.saved[3].problem, undefined);
   });
+  await test('repost under the same id counts; date format change does not', async () => {
+    const read = (date: string, author = 'Narr') =>
+      ok([], { posts: [{ id: 10, author, date }], postCount: 1 });
+    const h = harness(
+      [
+        read('Hoje às 10:35'),
+        read('Ontem às 10:35'),
+        read('27/12/2026, 10:35'),
+        read('Hoje às 11:00'),
+      ],
+      // Stored before stamps existed.
+      ctxOf({
+        lastPostId: 10,
+        postCount: 1,
+        pageSize: 25,
+        roundPostId: 10,
+        postedUserIds: [],
+        posters: [],
+        readAt: new Date(),
+      })
+    );
+    await refreshPostWatch(5, h.deps);
+    assert.equal(h.saved[0].stamps?.[0].rev, undefined);
+    assert.equal(h.saved[0].lastAuthor, 'Narr');
+    assert.equal(await refreshPostWatch(5, h.deps), 'unchanged');
+    assert.equal(await refreshPostWatch(5, h.deps), 'unchanged');
+    assert.equal(await refreshPostWatch(5, h.deps), 'updated');
+    assert.equal(h.saved[1].stamps?.[0].rev, 1);
+    assert.equal(h.saved[1].lastPostId, 10);
+  });
   await test('no adventure', async () => {
     const h = harness([]);
     h.deps.loadContext = async () => null;

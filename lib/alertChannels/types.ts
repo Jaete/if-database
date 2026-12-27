@@ -32,6 +32,11 @@ export interface IAlertBroadcast {
    * it; `name`: who is missing, for when they are not.
    */
   state?: { kind: 'lastPlayer' | 'allPosted'; userId?: string; name?: string };
+  /**
+   * The adventure was just registered; `lastAuthor` only when the topic
+   * already had several posts.
+   */
+  started?: { lastAuthor?: string };
   /** Same batch, same key (24 hex chars; fits a Discord nonce). */
   dedupeKey: string;
 }
