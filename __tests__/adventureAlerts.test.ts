@@ -41,6 +41,9 @@ async function pureTests() {
   await test('path: slug cleaned, empty slug still matches the format', () => {
     assert.equal(buildAlertPath(290, 'a-vila-1', 55), '/t290-a-vila-1#55');
     assert.equal(buildAlertPath(290, undefined, 55), '/t290-#55');
+    assert.equal(buildAlertPath(290, 'a', 55, 25, 25), '/t290-a#55');
+    assert.equal(buildAlertPath(290, 'a', 55, 26, 25), '/t290p25-a#55');
+    assert.equal(buildAlertPath(290, 'a', 55, 51, 25), '/t290p50-a#55');
     assert.equal(buildAlertPath(290, 'Ação "x"/<b>', 5), '/t290-aoxb#5');
     for (const slug of [undefined, '', 'abc', 'x-y-1', '../../etc', 'ÃÇ']) {
       assert.match(buildAlertPath(123456789, slug, 1), PATH_RE);
@@ -239,7 +242,7 @@ async function dbTests() {
           kind: 'playerPosted',
           topicId: T(6),
           topicTitle: 'zz-adv-test-al 6',
-          path: `/t${T(6)}-a-vila#750`,
+          path: `/t${T(6)}-a-vila#777`,
           actorName: 'Maelis',
         },
       ]);
@@ -352,7 +355,7 @@ async function dbTests() {
           kind: 'narratorPosted',
           topicId: T(7),
           topicTitle: 'zz-adv-test-al 7',
-          path: `/t${T(7)}-a-vila#700`,
+          path: `/t${T(7)}-a-vila#777`,
           actorName: 'Mestre Zé',
         },
       ]);
@@ -381,7 +384,7 @@ async function dbTests() {
       const a = await narratorAlerts(U1);
       assert.deepEqual(
         a.map((x) => [x.id, x.path]),
-        [[`t${T(7)}-r900-narrator`, `/t${T(7)}-a-vila#900`]]
+        [[`t${T(7)}-r900-narrator`, `/t${T(7)}-a-vila#777`]]
       );
     });
 

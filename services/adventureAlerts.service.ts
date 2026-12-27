@@ -19,7 +19,8 @@ export interface IPublicAlert {
   /** `playerPosted` and `narratorPosted`: forum name of the author (text, ≤ 60 chars). */
   actorName?: string;
   /**
-   * Forum-relative link to the last post (`narratorPosted`: the narrator's): `/t{topicId}-{slug}#{lastPostId}`.
+   * Forum-relative link to the topic's last post, whatever the kind:
+   * `/t{topicId}[p{start}]-{slug}#{lastPostId}` (`p{start}`: from page 2 on).
    * The slug is the topic's (lowercase a-z0-9-) when known, else empty, so
    * `/t290-#123` (the forum ignores the slug). Always matches
    * `/^\/t\d{1,9}(p\d+)?-[a-z0-9-]*#\d+$/`.
@@ -41,11 +42,22 @@ const cleanSlug = (slug: string | undefined): string =>
     .replace(/[^a-z0-9-]/g, '')
     .slice(0, 200);
 
+/** Offset of the last page, as Forumeiros writes it in topic URLs. */
+const lastPageStart = (postCount = 0, pageSize = 0): number =>
+  postCount > 0 && pageSize > 0
+    ? Math.floor((postCount - 1) / pageSize) * pageSize
+    : 0;
+
 export const buildAlertPath = (
   topicId: number,
   slug: string | undefined,
-  lastPostId: number
-): string => `/t${topicId}-${cleanSlug(slug)}#${lastPostId}`;
+  lastPostId: number,
+  postCount?: number,
+  pageSize?: number
+): string => {
+  const start = lastPageStart(postCount, pageSize);
+  return `/t${topicId}${start ? `p${start}` : ''}-${cleanSlug(slug)}#${lastPostId}`;
+};
 
 /** Adventure fields `buildAdventureAlerts` reads. */
 export const ALERT_ADVENTURE_FIELDS =
@@ -177,7 +189,13 @@ export function buildAdventureAlerts(
         kind: alert.kind,
         topicId: adv.forumTopicId,
         topicTitle: adv.topicTitle || `Tópico ${adv.forumTopicId}`,
-        path: buildAlertPath(adv.forumTopicId, watch.slug, postId),
+        path: buildAlertPath(
+          adv.forumTopicId,
+          watch.slug,
+          watch.lastPostId,
+          watch.postCount,
+          watch.pageSize
+        ),
         ...(alert.actorName !== undefined
           ? { actorName: cleanActorName(alert.actorName) }
           : {}),
