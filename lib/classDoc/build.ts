@@ -2,6 +2,7 @@ import type { IClassKit, IKitPower } from '../../db/classes/classKit.d';
 import { isOpenToAll } from '../classView/visibility';
 import { fold, sanitizeDoc } from '../raceDoc/text';
 import { activationGroup, classifyActivation } from './activation';
+import { limitExpression } from './limits';
 import { countKit } from './counts';
 import { sectionsOf } from './lines';
 import { applyOverlay } from './overlay';
@@ -332,6 +333,12 @@ export function buildClassDoc(
     kit: kit.name ? kit : null,
     pendings: [...pendingsOf(kit), ...(numbered ? holes : []), ...loose],
     review: reviewOf(kit),
+    limitHints: kit.powers.flatMap((p) => {
+      const excerpt = p.limits?.length ? undefined : limitExpression(p);
+      return excerpt
+        ? [{ target: targetOf(p), id: p.id, name: p.name, excerpt }]
+        : [];
+    }),
     // Apart from `pending`: it must not change the status of any piece.
     unclassified: [...unread]
       .filter(([power]) => activationGroup(power) === 'none')

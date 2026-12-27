@@ -3,6 +3,7 @@
  * moment and cost buckets, accent-free search and the per-level gains. Pure, so
  * it runs on the server and in the browser.
  */
+import { LIMIT_PERIODS } from '../classDoc/limits';
 import type { IClassView, IClassViewArchetype, IClassViewPower } from './types';
 
 export const MAX_CLASS_LEVEL = 20;
@@ -127,21 +128,32 @@ export const leadOf = (power: IClassViewPower) => {
   return text ? text[0].toUpperCase() + text.slice(1) : '';
 };
 
-const PER: Record<string, string> = {
-  'own-turn': 'no próprio turno',
-  turn: 'por turno',
-  round: 'por rodada',
-  combat: 'por combate',
-  'short-or-long-rest': 'por descanso curto ou longo',
-  'long-rest': 'por descanso longo',
-  'target-per-combat': 'por alvo em cada combate',
-  interval: 'por intervalo',
-  incorporation: 'por incorporação',
-};
+const times = (max: number) => (max === 1 ? 'uma vez' : `${max} vezes`);
 
+const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** A limit of one part opens with the part, never as the ability's own. */
 export const limitsText = (power: IClassViewPower) =>
   (power.limits ?? [])
-    .map((l) => `${l.max === 1 ? 'Uma vez' : `${l.max} vezes`} ${PER[l.per]}`)
+    .map(({ max, per, appliesTo, variations }) => {
+      const base = `${times(max)} ${LIMIT_PERIODS[per]}`;
+      const others = (variations ?? []).map((v) =>
+        [
+          [
+            times(v.max),
+            v.level ? `a partir do nível ${v.level}` : '',
+            v.powerName ? `com ${v.powerName}` : '',
+          ]
+            .filter(Boolean)
+            .join(' '),
+          v.when,
+        ]
+          .filter(Boolean)
+          .join(', ')
+      );
+      const text = appliesTo ? `${upper(appliesTo)}: ${base}` : upper(base);
+      return others.length ? `${text} (${others.join('; ')})` : text;
+    })
     .join('; ');
 
 export interface IRepItem {

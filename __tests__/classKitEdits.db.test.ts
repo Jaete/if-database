@@ -384,8 +384,14 @@ async function main() {
           )
         );
 
+      // Changed on the card itself, outside the kit.
+      await ClassModel.updateOne(
+        { slug: SLUG },
+        { $set: { roles: ['controle'], 'proficiencies.tools': 'Agulhas' } }
+      );
       const before = await read();
       const dry = await run(false);
+      assert.match(dry, /roles: mantido como está na tela/);
       console.log(dry.replace(/^/gm, '      | '));
       assert.match(dry, /class identity .*O DOCUMENTO MUDOU/);
       assert.match(dry, /power:ponto summary .*mantida/);
@@ -396,6 +402,9 @@ async function main() {
       const applied = await run(true);
       assert.match(applied, /Releitura confere/);
       const doc = await read();
+      const card = await ClassModel.findOne({ slug: SLUG }).lean<Doc>();
+      assert.deepEqual(card?.roles, ['controle']);
+      assert.equal((card?.proficiencies as Doc).tools, 'Agulhas');
       assert.equal(doc?.kit.identity, 'minha.');
       assert.equal(doc?.shortDescription, 'Minha.');
       assert.equal(doc?.kit.powers[0].description, 'Documento novo.');

@@ -6,6 +6,7 @@ import type {
 } from '../../db/classes/class.d';
 import type {
   IKitLimit,
+  IKitLimitVariation,
   IKitProfile,
   IKitRequirement,
   TKitStatus,
@@ -65,6 +66,11 @@ export type TClassViewOrigin =
   | 'talent'
   | 'list';
 
+/** A kit limit with the widening ability named. */
+export type IClassViewLimit = Omit<IKitLimit, 'variations'> & {
+  variations?: (IKitLimitVariation & { powerName?: string })[];
+};
+
 /** An ability, technique, shared rule, class talent or list item. */
 export interface IClassViewPower {
   id: string;
@@ -84,7 +90,7 @@ export interface IClassViewPower {
   /** Literal text; `[[tabela:N]]` marks where `tables[N]` goes. */
   description: string;
   tables: IClassViewTable[];
-  limits?: IKitLimit[];
+  limits?: IClassViewLimit[];
   repeatable?: { distinctChoice: boolean };
   improves: { id: string; name: string }[];
   /** Talent list it belongs to (edition 1). */

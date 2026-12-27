@@ -730,10 +730,10 @@ test('classificar ativações não mexe em custo, limite, CD nem opções', () =
     }
   );
   assert.deepEqual(numbers, [
-    [121, 62, 20],
-    [124, 51, 16],
-    [174, 66, 9],
-    [121, 60, 14],
+    [121, 84, 20],
+    [124, 64, 16],
+    [174, 81, 9],
+    [121, 83, 14],
   ]);
   const warrior = realKit('guerreiro');
   const lapidada = warrior.powers.find((p) => p.name === 'Técnica Lapidada')!;

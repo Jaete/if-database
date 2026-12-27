@@ -2,6 +2,7 @@ import type {
   IClassKit,
   IKitArchetype,
   IKitChoiceSet,
+  IKitLimit,
   IKitPower,
   IKitRequirement,
   IKitTable,
@@ -14,6 +15,7 @@ import type {
   IClassView,
   IClassViewArchetype,
   IClassViewChoice,
+  IClassViewLimit,
   IClassViewFact,
   IClassViewPower,
   IClassViewStaffPiece,
@@ -134,6 +136,16 @@ export function viewFromKit(
     }
   };
 
+  // A variation brought by a hidden ability is hidden with it.
+  const limit = ({ variations, ...rest }: IKitLimit): IClassViewLimit => {
+    const seen = (variations ?? []).flatMap((v) => {
+      if (!v.powerId) return [v];
+      const powerName = byId.get(v.powerId)?.name;
+      return powerName ? [{ ...v, powerName }] : [];
+    });
+    return { ...rest, ...(seen.length ? { variations: seen } : {}) };
+  };
+
   const power = (p: IKitPower): IClassViewPower => ({
     id: p.id,
     name: p.name,
@@ -153,7 +165,7 @@ export function viewFromKit(
     ...(p.summary ? { summary: p.summary } : {}),
     description: p.description,
     tables: tablesOf(p.tables),
-    ...(p.limits ? { limits: p.limits } : {}),
+    ...(p.limits ? { limits: p.limits.map(limit) } : {}),
     ...(p.repeatable ? { repeatable: p.repeatable } : {}),
     improves: (p.improves ?? []).flatMap((id) => {
       const other = byId.get(id);

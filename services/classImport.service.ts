@@ -19,7 +19,7 @@ import {
 import { diffPaths } from '../lib/classDoc';
 import { missingTables } from '../lib/classKitEdits';
 import { planKitPublish } from '../lib/classKitEdits/publish';
-import { classFields } from '../lib/classPublish';
+import { keepCardChanges } from '../lib/classPublish';
 
 export interface IClassImportConfig {
   /** Legacy class of another slug, kept and marked as superseded. */
@@ -327,8 +327,8 @@ export async function restoreClass(
 
 /**
  * Prints what the kit changes in the class and, with `apply`, writes it.
- * On-screen edits (`kitEdits`) are applied again over the new kit and win over
- * the document. A new class, or one taking over an edition 1 class, is created
+ * On-screen edits (`kitEdits`, and card fields changed on the class itself) win
+ * over the document. A new class, or one taking over an edition 1 class, is created
  * CLOSED for new sheets; a 2.0 class keeps what is stored unless `open`.
  * Returns false when refused or when the read back does not match.
  */
@@ -380,6 +380,10 @@ export async function importClassKit(
     isUnique: kept?.isUnique as boolean | undefined,
   });
   const { base: kit, fields } = plan;
+  const fromDocument = { ...fields };
+  const storedKit = kept?.kit as IClassKit | undefined;
+  const onCard =
+    kept && storedKit ? keepCardChanges(fields, kept, storedKit) : [];
   const selectable = open ? true : kept ? kept.selectable : false;
   if (selectable !== undefined) fields.selectable = selectable;
   if (!kept && !open) fields.unavailableReason = CLOSED_REASON;
@@ -406,23 +410,19 @@ export async function importClassKit(
     }`
   );
   if (!existing) console.log(`  slug: "${slug}"; playerCount: 0; aliases: []`);
-  // Card fields changed on the class itself, which the kit does not know.
-  const storedKit = kept?.kit as IClassKit | undefined;
-  const implied = storedKit ? classFields(storedKit) : null;
+  for (const key of onCard) {
+    // Subfields of `proficiencies` are too long to compare here.
+    const values =
+      key in fromDocument
+        ? ` (${preview(fields[key])}; o documento diz ${preview(fromDocument[key])})`
+        : '';
+    console.log(`  ${key}: mantido como está na tela${values}`);
+  }
   for (const key of changed) {
     if (key === 'kit') continue;
     console.log(
       `  ${key}: ${existing ? `${preview(existing[key])} -> ` : ''}${preview(fields[key])}`
     );
-    if (
-      implied &&
-      !['isUnique', 'selectable'].includes(key) &&
-      diffPaths(json(existing?.[key]), implied[key]).length
-    ) {
-      console.log(
-        `  ⚠ ${key} foi alterado direto na classe, fora do kit: o --apply perde o valor atual`
-      );
-    }
   }
   if (unsetReason) console.log('  unavailableReason: removido');
   if (edits.length) printEdits(plan, edits.length);

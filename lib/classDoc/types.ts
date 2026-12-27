@@ -4,6 +4,7 @@ import type {
   IKitCreation,
   IKitEnergyRule,
   IKitLimit,
+  IKitLimitVariation,
   IKitProficiencyGrant,
   IKitRequirement,
 } from '../../db/classes/classKit.d';
@@ -15,6 +16,17 @@ export interface IClassDocIssue {
   line?: number;
   message: string;
 }
+
+/**
+ * A limit as the overlay writes it. A variation names the ability by ref and
+ * quotes its text (the limited power's own text when there is no `powerRef`).
+ */
+export type IOverlayLimit = Omit<IKitLimit, 'variations'> & {
+  variations?: (Omit<IKitLimitVariation, 'powerId'> & {
+    powerRef?: string;
+    quote: string;
+  })[];
+};
 
 /**
  * What the document only says in prose. Every entry quotes the excerpt it comes
@@ -94,7 +106,8 @@ export interface IClassOverlay {
    */
   powers?: (IKitClassification & {
     ref: string;
-    limits?: IKitLimit[];
+    /** Replaces the limits read from the document; `[]` removes them. */
+    limits?: IOverlayLimit[];
     trigger?: string;
     duration?: string;
     range?: string;
@@ -179,12 +192,21 @@ export interface IDocUnclassified extends IDocPending {
   label?: string;
 }
 
+export interface IDocLimitHint {
+  target: string;
+  id: string;
+  name: string;
+  excerpt: string;
+}
+
 export interface IClassDocResult {
   kit: IClassKit | null;
   pendings: IDocPending[];
   review: IDocReview[];
   /** Powers with no activation defined, each with the reason. */
   unclassified: IDocUnclassified[];
+  /** Powers whose text states a frequency and that have no `limits`. */
+  limitHints: IDocLimitHint[];
   issues: IClassDocIssue[];
   /** Lines left out on purpose, with the reason. */
   ignored: { line: number; reason: string; text: string }[];

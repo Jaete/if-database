@@ -71,18 +71,42 @@ export interface IKitCost {
   stance?: { id: string; amount: number };
 }
 
+/** Another value of a limit, and what brings it. */
+export interface IKitLimitVariation {
+  max: number;
+  /** From this level on. */
+  level?: number;
+  /** The ability that widens the limit. */
+  powerId?: string;
+  /** The condition it holds under ("durante a suprema"). */
+  when?: string;
+}
+
 export interface IKitLimit {
   max: number;
   per:
     | 'own-turn'
+    /** From the start of an own turn to the start of the next one. */
+    | 'own-turn-cycle'
+    /** Any turn, other creatures' included. */
     | 'turn'
     | 'round'
     | 'combat'
+    | 'scene'
     | 'short-or-long-rest'
     | 'long-rest'
     | 'target-per-combat'
+    | 'target-per-scene'
+    /** Per activation of the ability or effect it works on. */
+    | 'activation'
     | 'interval'
     | 'incorporation';
+  /**
+   * The part of the ability the limit restricts ("dano adicional"). Absent =
+   * the use of the whole ability.
+   */
+  appliesTo?: string;
+  variations?: IKitLimitVariation[];
 }
 
 export type TKitActivationKind =

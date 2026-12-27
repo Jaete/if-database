@@ -4,6 +4,7 @@
  */
 import type { IClassKit } from '../../db/classes/classKit.d';
 import { parseClassRoles } from '../../db/l10n/classes';
+import { diffPaths } from '../classDoc/diff';
 
 type Doc = Record<string, unknown>;
 
@@ -60,4 +61,46 @@ export function classFields(kit: IClassKit): Doc {
     isUnique: false,
     kit,
   });
+}
+
+/** Written by the import itself, or already decided before it gets here. */
+const NOT_CARD = ['kit', 'edition', 'isUnique', 'selectable'];
+
+/**
+ * Keeps in `fields` what staff changed on the class itself: a stored value that
+ * is not the one the stored kit implies. The document never overwrites it.
+ * Returns the paths where it would have.
+ */
+export function keepCardChanges(
+  fields: Doc,
+  stored: Doc,
+  storedKit: IClassKit
+): string[] {
+  const kept: string[] = [];
+  const keep = (next: Doc, current: Doc, implied: Doc, prefix = '') => {
+    for (const [key, value] of Object.entries(current)) {
+      if (value === undefined || value === null) continue;
+      if (!diffPaths(value, implied[key]).length) continue;
+      if (diffPaths(value, next[key]).length) kept.push(prefix + key);
+      next[key] = value;
+    }
+  };
+  const implied = classFields(storedKit);
+  const current = json(stored);
+  // A field the stored kit does not imply may still come from the new one.
+  const card = Object.keys({ ...implied, ...fields }).filter(
+    (key) => key !== 'proficiencies' && !NOT_CARD.includes(key)
+  );
+  keep(
+    fields,
+    Object.fromEntries(card.map((key) => [key, current[key]])),
+    implied
+  );
+  keep(
+    fields.proficiencies as Doc,
+    (current.proficiencies as Doc | undefined) ?? {},
+    implied.proficiencies as Doc,
+    'proficiencies.'
+  );
+  return kept;
 }

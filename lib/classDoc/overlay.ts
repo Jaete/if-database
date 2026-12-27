@@ -8,6 +8,7 @@ import { SKILL_ATTR } from '../creation';
 import { fold, slugify } from '../raceDoc/text';
 import type { AttributeKey } from '../stats';
 import { classificationProblems, isText } from './activation';
+import { readLimits } from './limits';
 import type { IClassDocIssue, IClassOverlay } from './types';
 
 const ATTRIBUTE_ABBR: Record<AttributeKey, string> = {
@@ -298,7 +299,16 @@ export function applyOverlay(
       fail(entry.ref, 'Habilidade não existe.');
       continue;
     }
-    if (entry.limits) power.limits = entry.limits;
+    if (entry.limits !== undefined) {
+      const limits = readLimits(entry.limits, {
+        power,
+        byRef,
+        quoted: (quote, owner) => quoted(entry.ref, quote, owner),
+        fail: (message) => fail(entry.ref, message),
+      });
+      if (limits?.length) power.limits = limits;
+      else if (limits) delete power.limits;
+    }
     applyClassification(power, entry, (message) => fail(entry.ref, message));
     for (const field of [
       'trigger',

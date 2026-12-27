@@ -180,6 +180,7 @@ async function main() {
   const result = buildClassDoc(source, overlay, { previous: previous?.powers });
   const { kit, issues, counts, pendings, review, ignored, unclassified } =
     result;
+  const { limitHints } = result;
 
   console.log('Contagens:');
   for (const [key, value] of Object.entries(counts)) {
@@ -208,6 +209,12 @@ async function main() {
     console.log(
       `  ${u.target} | ${u.id} | ${u.name} | ${u.label ?? '—'} | ${u.text}`
     );
+  }
+  console.log(
+    `\nTexto com limite e sem "limits": ${limitHints.length} (ref | id | nome | trecho)`
+  );
+  for (const h of limitHints) {
+    console.log(`  ${h.target} | ${h.id} | ${h.name} | ${h.excerpt}`);
   }
   for (const i of issues) {
     console.log(
