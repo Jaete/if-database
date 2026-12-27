@@ -76,6 +76,11 @@ const escapeHtml = (value: string) =>
 const paragraph = (content: string, extra = '') =>
   `<p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#e9e1cf;${extra}">${content}</p>`;
 
+// The gradient repeats the colour as an image: client dark modes repaint
+// background colours (washing the card out) but leave images alone.
+const solid = (color: string) =>
+  `background-color:${color};background-image:linear-gradient(${color},${color});`;
+
 const muted = (content: string) =>
   paragraph(content, 'font-size:13px;color:#b9b09c;margin:0;');
 
@@ -86,15 +91,15 @@ const layout = (title: string, preview: string, body: string) =>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark">
-<meta name="supported-color-schemes" content="dark">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
 <title>${title}</title>
 </head>
-<body style="margin:0;padding:0;background-color:#161d1d;">
+<body style="margin:0;padding:0;">
 <div style="display:none;max-height:0;overflow:hidden;">${preview}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#161d1d;">
-<tr><td align="center" style="padding:32px 16px;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background-color:#1d2626;border:1px solid #3b4741;border-radius:12px;font-family:${SANS};">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+<tr><td align="center" style="padding:16px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;${solid('#1d2626')}border:1px solid #3b4741;border-radius:12px;font-family:${SANS};">
 <tr><td style="padding:24px 32px;text-align:center;border-bottom:1px solid #3b4741;font-family:${SERIF};font-size:13px;letter-spacing:3px;text-transform:uppercase;color:#e4bd83;">Isekai Fantasy</td></tr>
 <tr><td style="padding:32px;">
 <h1 style="margin:0 0 20px;font-family:${SERIF};font-size:22px;line-height:1.3;color:#e4bd83;">${title}</h1>
@@ -126,7 +131,7 @@ Se não foi você que pediu, ignore este e-mail.`,
     'Seu código',
     'Vale por 10 minutos.',
     paragraph(`Use este código para ${CODE_USES[use]}:`) +
-      `<div style="margin:0 0 20px;padding:18px;text-align:center;background-color:#161d1d;border:1px solid #3b4741;border-radius:8px;font-family:Consolas,'Courier New',monospace;font-size:34px;font-weight:bold;letter-spacing:10px;color:#e9e1cf;">${escapeHtml(code)}</div>` +
+      `<div style="margin:0 0 20px;padding:18px;text-align:center;${solid('#161d1d')}border:1px solid #3b4741;border-radius:8px;font-family:Consolas,'Courier New',monospace;font-size:34px;font-weight:bold;letter-spacing:10px;color:#e9e1cf;">${escapeHtml(code)}</div>` +
       paragraph(
         'Vale por <strong>10 minutos</strong> e só pode ser usado uma vez. Não passe a ninguém.'
       ) +
@@ -188,7 +193,7 @@ ${link}`
     : fallback;
   const actionHtml = link
     ? paragraph('Se foi você, não precisa fazer nada.') +
-      `<p style="margin:24px 0 12px;text-align:center;"><a href="${escapeHtml(link)}" style="display:inline-block;padding:14px 24px;background-color:#e4bd83;border-radius:8px;font-size:15px;font-weight:bold;color:#172923;text-decoration:none;">Não fui eu — desconectar tudo</a></p>` +
+      `<p style="margin:24px 0 12px;text-align:center;"><a href="${escapeHtml(link)}" style="display:inline-block;padding:14px 24px;${solid('#e4bd83')}border-radius:8px;font-size:15px;font-weight:bold;color:#172923;text-decoration:none;">Não fui eu — desconectar tudo</a></p>` +
       muted('Desconecta todos os navegadores. O link vale por 7 dias.')
     : paragraph('Se foi você, não precisa fazer nada.') + muted(fallback);
   return {
