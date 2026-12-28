@@ -17,7 +17,7 @@ interface IRulesChoiceSet extends IKitChoiceSet {
 
 // The document asks for this choice in the text only; the kit has no set for it.
 export const KNOWN_BEGINNER =
-  /escolha uma t[ée]cnica ativa iniciante conhecida/i;
+  /(?:escolha|selecione) uma t[ée]cnica (?:ativa )?iniciante conhecida/i;
 
 export const NOT_MASTERED = 'Ainda não dominada.';
 export const NONE_MASTERED = 'Requer um tipo de arma já dominado.';
