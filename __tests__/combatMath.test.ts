@@ -858,6 +858,29 @@ test('proficiência: a decisão da staff por categoria vale antes do texto', () 
   assert.equal(isProficientWith('Espadas', 'Espadas', false), false);
 });
 
+test('proficiência por treino escrita à mão: só o item inteiro', () => {
+  const can = (list: string[], training: string) =>
+    isProficientWith(list, 'Espadas', null, training);
+  assert.equal(can(['Armas simples'], 'Simples'), true);
+  assert.equal(can(['Armas simples'], 'Marcial'), false);
+  assert.equal(can(['Armas marciais'], 'Marcial'), true);
+  assert.equal(can(['Armas simples e marciais.'], 'Marcial'), true);
+  assert.equal(can(['Armas simples, marciais e exóticas'], 'Exótica'), true);
+  assert.equal(can(['Armas simples e marciais'], 'Exótica'), false);
+  assert.equal(can(['Arcos', 'Armas exóticas'], 'Exótica'), true);
+  assert.equal(can(['Armas marciais de Acuidade'], 'Marcial'), false);
+  assert.equal(can(['Armas simples e Armas de Monge'], 'Marcial'), false);
+  assert.equal(can(['Armas simples'], ''), false);
+  assert.equal(
+    isProficientWith('Armas simples; Arcos', 'Espadas', null, 'Simples'),
+    true
+  );
+  assert.equal(
+    isProficientWith(['Armas simples'], 'Espadas', false, 'Simples'),
+    false
+  );
+});
+
 test('sanitize: decisões de proficiência por categoria', () => {
   assert.deepEqual(sanitizeWeaponOverrides(undefined), {});
   assert.deepEqual(

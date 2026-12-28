@@ -510,7 +510,36 @@ export function applyOverlay(
     });
   }
 
-  const { unarmored, martialArts, restrictedWeapons } = overlay.combat ?? {};
+  const { unarmored, martialArts, restrictedWeapons, weaponProficiency } =
+    overlay.combat ?? {};
+  if (weaponProficiency) {
+    const { clauses, quote } = weaponProficiency;
+    const where = 'combat.weaponProficiency';
+    const spelled = (name: string) =>
+      new RegExp(
+        fold(name) === 'marcial'
+          ? '\\bmarcia(l|is)\\b'
+          : `\\b${fold(name)}(s|es)?\\b`
+      ).test(fold(quote));
+    if (!quoted(where, quote)) {
+      // already reported
+    } else if (
+      !clauses?.length ||
+      clauses.some((c) => !c.training && !c.categories && !c.properties)
+    ) {
+      fail(where, 'Cláusula vazia.');
+    } else if (
+      clauses.some((c) =>
+        [...(c.training ?? []), ...(c.properties ?? [])].some(
+          (name) => !spelled(name)
+        )
+      )
+    ) {
+      fail(where, 'Treino ou propriedade fora do trecho citado.');
+    } else {
+      kit.combat = { ...kit.combat, weaponProficiency: { clauses } };
+    }
+  }
   if (restrictedWeapons) {
     const { quote, ...restriction } = restrictedWeapons;
     const where = 'combat.restrictedWeapons';

@@ -3,11 +3,15 @@
  * Made-up class, no database.
  */
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { redactPlayer } from '../db/players/redact';
 import type { IClassKit } from '../db/classes/classKit.d';
+import { buildClassDoc, type IClassOverlay } from '../lib/classDoc';
 import {
   archetypeProficiencies,
   listGrants,
+  sheetProficiencies,
   skillGrantOrigins,
   weaponMatches,
 } from '../lib/classRules/proficiencies';
@@ -259,6 +263,226 @@ test('legacy debt fields of a hidden archetype never leave a public read', () =>
   };
   const read = redactPlayer(doc, false, new Set([archetype.id]));
   assert.doesNotMatch(JSON.stringify(read), /manaOwed|manaDebt|chiDebt/);
+});
+
+// ── What the class itself gives: the six real documents ──
+
+const DOCS = path.join(__dirname, '..', 'novas-classes');
+const built = new Map<string, IClassKit>();
+const classKit = (slug: string): IClassKit => {
+  if (!built.has(slug)) {
+    const read = (file: string) =>
+      fs.readFileSync(path.join(DOCS, file), 'utf8');
+    const overlay = JSON.parse(
+      read(`${slug}.overlay.json`)
+    ) as IClassOverlay & { document: string };
+    const { kit, issues } = buildClassDoc(read(overlay.document), overlay);
+    assert.deepEqual(
+      issues.filter((i) => i.level === 'error'),
+      []
+    );
+    built.set(slug, kit!);
+  }
+  return built.get(slug)!;
+};
+
+const classGrants = (slug: string, archetypeId?: string) =>
+  sheetProficiencies(classKit(slug), {
+    level: 3,
+    race: {},
+    ...(archetypeId
+      ? { archetype: { id: archetypeId, chosenAtLevel: 3 } }
+      : {}),
+    techniques: [],
+    choices: [],
+  });
+
+// Category, training and properties as the item catalog has them.
+const WEAPONS = {
+  Azagaia: ['armas-de-arremesso', 'Simples', 'Arremesso'],
+  'Arco Curto de Elm': ['arcos', 'Simples', 'Munição'],
+  'Arco Longo de Elm': ['arcos', 'Marcial', 'Pesada', 'Munição'],
+  'Besta de Mão': ['bestas', 'Marcial', 'Munição'],
+  Sabre: ['espadas', 'Marcial', 'Acuidade'],
+  'Espada Bastarda': ['espadas', 'Marcial', 'Versátil (1d12)'],
+  Montante: ['espadas', 'Marcial', 'Pesada'],
+  'Machado de Batalha': ['machados', 'Marcial', 'Versátil (1d10)'],
+  'Pistola Antiga': ['armas-de-fogo', 'Exótica', 'Munição'],
+  Fuzil: ['armas-de-fogo', 'Exótica', 'Pesada', 'Munição'],
+  Bumerangue: ['armas-de-arremesso', 'Exótica', 'Arremesso', 'Especial'],
+} as const;
+type TWeapon = keyof typeof WEAPONS;
+
+const lineWith = (
+  grants: ReturnType<typeof classGrants>,
+  name: TWeapon,
+  options: object = {},
+  bare = false
+) => {
+  const [category, training, ...properties] = WEAPONS[name];
+  const copy = {
+    refine: 0,
+    snapshot: {
+      name,
+      kind: 'weapon',
+      categoryKey: `t17:${category}`,
+      categoryName: category,
+      tier: null,
+      properties,
+      ...(bare ? {} : { extra: { categoria: training } }),
+      effects: [],
+      namedEffects: [],
+      weapon: {
+        damage: { dice: null, die: null, fixed: 8, abilities: [], bonus: 0 },
+        range: null,
+        modes: null,
+      },
+    },
+  } as unknown as Parameters<typeof computeWeaponLine>[0];
+  return computeWeaponLine(copy, {
+    mods: {},
+    proficiencyBonus: 2,
+    offhandEmpty: true,
+    weaponGrants: grants.flatMap((g) => g.weapons ?? []),
+    ...options,
+  })!;
+};
+const covered = (slug: string, archetypeId?: string) => {
+  const grants = classGrants(slug, archetypeId);
+  return (Object.keys(WEAPONS) as TWeapon[]).filter(
+    (name) => lineWith(grants, name).attack.proficient
+  );
+};
+const MARTIAL_AND_SIMPLE: TWeapon[] = [
+  'Azagaia',
+  'Arco Curto de Elm',
+  'Arco Longo de Elm',
+  'Besta de Mão',
+  'Sabre',
+  'Espada Bastarda',
+  'Montante',
+  'Machado de Batalha',
+];
+
+test('class weapons: each class covers its own line, and no more', () => {
+  assert.deepEqual(covered('guerreiro'), MARTIAL_AND_SIMPLE);
+  assert.deepEqual(covered('cavaleiro'), MARTIAL_AND_SIMPLE);
+  assert.deepEqual(covered('espadachim'), [
+    'Azagaia',
+    'Arco Curto de Elm',
+    'Sabre',
+    'Espada Bastarda',
+  ]);
+  assert.deepEqual(covered('monge'), ['Azagaia', 'Arco Curto de Elm']);
+  assert.deepEqual(covered('atirador'), [
+    'Azagaia',
+    'Arco Curto de Elm',
+    'Pistola Antiga',
+  ]);
+  assert.deepEqual(covered('arqueiro'), [
+    'Azagaia',
+    'Arco Curto de Elm',
+    'Arco Longo de Elm',
+    'Besta de Mão',
+  ]);
+});
+
+test('an express grant reaches what the class restriction takes away', () => {
+  assert.ok(!covered('atirador').includes('Fuzil'));
+  assert.ok(covered('atirador', 'soldado-de-infantaria').includes('Fuzil'));
+  assert.ok(covered('arqueiro', 'vanguarda').includes('Bumerangue'));
+  const boomerang = classKit('arqueiro')
+    .archetypes.filter((a) =>
+      a.proficiencies?.some((p) => p.list?.label === 'Bumerangue')
+    )
+    .map((a) => a.id);
+  assert.deepEqual(boomerang, ['vanguarda']);
+});
+
+test('the staff decision wins over the class', () => {
+  const line = lineWith(classGrants('guerreiro'), 'Sabre', {
+    weaponOverrides: { 't17:espadas': false },
+  });
+  assert.equal(line.attack.proficient, false);
+});
+
+test('a snapshot without catalog columns has no training, and no error', () => {
+  const grants = classGrants('guerreiro');
+  const line = lineWith(grants, 'Sabre', {}, true);
+  assert.equal(line.attack.proficient, false);
+  assert.match(line.warnings[0].message, /Proficiência com Sabre/);
+  // A category clause does not depend on the training.
+  assert.ok(
+    lineWith(classGrants('arqueiro'), 'Besta de Mão', {}, true).attack
+      .proficient
+  );
+});
+
+test('class lines shown in the sheet lists, literal up to the first ";"', () => {
+  const shown = (slug: string, archetypeId?: string) =>
+    (['weapons', 'armor', 'tools'] as const).map((field) =>
+      listGrants(classGrants(slug, archetypeId), field)
+    );
+  assert.deepEqual(shown('guerreiro'), [
+    ['Armas simples e marciais · Guerreiro'],
+    [
+      'Leves, médias e pesadas · Guerreiro',
+      'Escudos: Todos, exceto escudos de torre · Guerreiro',
+    ],
+    [],
+  ]);
+  assert.deepEqual(shown('cavaleiro')[1], [
+    'Leves, médias e pesadas · Cavaleiro',
+    'Escudos: Todos, inclusive escudos de torre · Cavaleiro',
+  ]);
+  assert.deepEqual(shown('espadachim'), [
+    [
+      'Armas simples e marciais de Acuidade e espadas de propriedade Versátil · Espadachim',
+    ],
+    ['Leves · Espadachim'],
+    [],
+  ]);
+  assert.deepEqual(shown('monge'), [
+    ['Armas simples e Armas de Monge · Monge'],
+    ['Leves e vestimentas · Monge'],
+    ['Kit de Caligrafia · Monge'],
+  ]);
+  assert.deepEqual(shown('atirador'), [
+    ['Armas simples e armas de fogo convencionais · Atirador'],
+    ['Leves · Atirador'],
+    [],
+  ]);
+  assert.deepEqual(shown('arqueiro'), [
+    ['Armas simples, arcos e bestas · Arqueiro'],
+    ['Leves · Arqueiro'],
+    [],
+  ]);
+  assert.deepEqual(shown('atirador', 'artilheiro-pesado')[1], [
+    'Leves · Atirador',
+    'Médias/pesadas · Artilheiro Pesado',
+  ]);
+  assert.deepEqual(shown('atirador', 'soldado-de-infantaria')[1], [
+    'Leves · Atirador',
+    'Médias · Soldado de Infantaria',
+  ]);
+});
+
+test('a hidden archetype keeps the class lines and leaks nothing', () => {
+  const grants = classGrants('atirador', 'soldado-de-infantaria');
+  const read = redactPlayer(
+    {
+      archetype: { slug: 'soldado-de-infantaria' },
+      classSheet: { proficiencies: grants },
+    },
+    false,
+    new Set(['soldado-de-infantaria'])
+  );
+  assert.deepEqual(
+    read.classSheet.proficiencies,
+    grants.filter((g) => g.base)
+  );
+  assert.ok(read.classSheet.proficiencies!.length > 0);
+  assert.doesNotMatch(JSON.stringify(read.classSheet), /Infantaria|Fuzi/i);
 });
 
 console.log(`\n${passed} testes passaram.`);

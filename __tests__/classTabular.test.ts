@@ -333,6 +333,9 @@ test('the overlays only ask for categories the catalog has', () => {
       ]),
       ...(data.combat?.martialArts?.categories ?? []),
       ...(data.combat?.restrictedWeapons?.categories ?? []),
+      ...(data.combat?.weaponProficiency?.clauses.flatMap(
+        (c) => c.categories ?? []
+      ) ?? []),
     ];
     return asked
       .filter((category) => !CATALOG.has(category))

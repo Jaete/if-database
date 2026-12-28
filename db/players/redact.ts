@@ -1,4 +1,5 @@
 import type IPlayer from './player';
+import type { ISheetProficiency } from '../../lib/classRules/proficiencies';
 import { hideRefusal } from '../../lib/crossEvolution';
 
 /** Locks of a class 2.0 repeat the raw picks: they never leave a public read. */
@@ -30,7 +31,12 @@ export function stripHiddenArchetype(sheet: object): void {
   if (doc.classSheet) {
     const sheet = { ...(doc.classSheet as Record<string, unknown>) };
     delete sheet.archetype;
-    delete sheet.proficiencies;
+    // What the class itself gives stays: it says nothing about the archetype.
+    const base = (
+      sheet.proficiencies as ISheetProficiency[] | undefined
+    )?.filter((grant) => grant.base);
+    if (base?.length) sheet.proficiencies = base;
+    else delete sheet.proficiencies;
     doc.classSheet = sheet;
   }
   if (Array.isArray(doc.levelLocks)) {

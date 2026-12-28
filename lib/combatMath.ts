@@ -651,19 +651,49 @@ const CATEGORY_ALIASES: Record<string, string[]> = {
   'arma de fogo antiga e moderna': ['arma de fogo'],
 };
 
+const TRAINING = '(?:simples|marcia(?:l|is)|exoticas?)';
+
+// Só o item inteiro: "Armas marciais de Acuidade" não libera todas.
+const TRAINING_ITEM = new RegExp(
+  `^armas? ${TRAINING}(?:(?: ?, ?| e )(?:armas? )?${TRAINING})*\\.?$`
+);
+
+const TRAINING_WORD: Record<string, RegExp> = {
+  simples: /\bsimples\b/,
+  marcial: /\bmarcia(l|is)\b/,
+  exotica: /\bexoticas?\b/,
+};
+
+/** Um item escrito à mão que nomeia o treino da arma ("Armas marciais"). */
+function namesTraining(
+  weapons: string | readonly string[],
+  training: string
+): boolean {
+  const word = TRAINING_WORD[fold(training)];
+  if (!word) return false;
+  const items =
+    typeof weapons === 'string' ? weapons.split(/[;\n]/) : [...weapons];
+  return items.some((item) => {
+    const text = fold(String(item)).trim();
+    return TRAINING_ITEM.test(text) && word.test(text);
+  });
+}
+
 /**
- * O texto livre de proficiências reconhece a categoria da arma ou "todas as
- * armas". A decisão da staff (`override`) vale antes do texto.
+ * O texto livre de proficiências reconhece a categoria da arma, o treino dela
+ * ou "todas as armas". A decisão da staff (`override`) vale antes do texto.
  */
 export function isProficientWith(
   weapons: string | readonly string[] | null | undefined,
   categoryName: string,
-  override?: boolean | null
+  override?: boolean | null,
+  training?: string
 ): boolean {
   if (typeof override === 'boolean') return override;
   const text = Array.isArray(weapons) ? weapons.join(', ') : (weapons ?? '');
   if (typeof text !== 'string' || !text.trim()) return false;
   if (/\btodas as armas\b/.test(fold(text))) return true;
+  if (training && namesTraining(weapons!, training)) return true;
   const haystack = ` ${singular(text)} `;
   const name = singular(categoryName);
   return [name, ...(CATEGORY_ALIASES[name] ?? [])].some((n) =>
@@ -922,7 +952,12 @@ export function computeWeaponLine(
   const recognized =
     classWeapon ||
     (!restricted &&
-      isProficientWith(options.weaponProficiencies, snapshot.categoryName)) ||
+      isProficientWith(
+        options.weaponProficiencies,
+        snapshot.categoryName,
+        null,
+        String(snapshot.extra?.categoria ?? '')
+      )) ||
     granted;
   const proficient = decided ?? recognized;
   if (decided === null && !recognized) {
@@ -930,7 +965,7 @@ export function computeWeaponLine(
       type: 'proficiency-unknown',
       message: restricted
         ? `${snapshot.name} exige concessão expressa de arquétipo ou outra fonte; o acerto vai sem proficiência.`
-        : `Proficiência com ${snapshot.categoryName} não reconhecida no texto da classe; o acerto vai sem ela.`,
+        : `Proficiência com ${snapshot.name} não reconhecida no texto da classe; o acerto vai sem ela.`,
     });
   }
 

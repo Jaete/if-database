@@ -1,5 +1,6 @@
 import type {
   IClassKit,
+  IKitWeaponClause,
   IKitWeaponRestriction,
   IKitClassification,
   IKitCreation,
@@ -45,6 +46,8 @@ export interface IClassOverlay {
   /** Combat rules of the class; every name must be in its quote. */
   combat?: {
     restrictedWeapons?: IKitWeaponRestriction & { quote: string };
+    /** The quote names every training and property of the clauses. */
+    weaponProficiency?: { clauses: IKitWeaponClause[]; quote: string };
     unarmored?: {
       ref: string;
       setId: string;

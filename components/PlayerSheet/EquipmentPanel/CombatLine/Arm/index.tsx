@@ -123,6 +123,7 @@ const Arm = ({ slot, entry, line, numbers, editable }: IProps) => {
             Acerto
             {snapshot && category && (
               <ProfMark
+                weaponName={snapshot.name}
                 categoryName={snapshot.categoryName}
                 weaponText={numbers.weaponText.join(', ')}
                 proficiencyBonus={numbers.proficiencyBonus}

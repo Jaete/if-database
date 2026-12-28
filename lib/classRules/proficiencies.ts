@@ -1,8 +1,9 @@
-/** Proficiencies the sheet has through its archetype and techniques. */
+/** Proficiencies the sheet has through its class, archetype and techniques. */
 
 import type {
   IClassKit,
   IKitProficiencyGrant,
+  IKitWeaponClause,
   IKitWeaponMatch,
 } from '../../db/classes/classKit.d';
 import { fold } from '../raceDoc/text';
@@ -15,10 +16,12 @@ export interface ISheetProficiency extends Omit<
   IKitProficiencyGrant,
   'powerId'
 > {
-  /** Archetype or technique name. */
+  /** Class, archetype or technique name. */
   origin: string;
   /** Given by a technique, not by the archetype. */
   technique?: boolean;
+  /** Given by the class itself: gives nothing about the archetype away. */
+  base?: true;
 }
 
 /**
@@ -42,19 +45,63 @@ function techniqueProficiencies(
   });
 }
 
-/** Travels with the grants, so whoever reads the weapons sees it too. */
-function restrictionOf(kit: IClassKit): ISheetProficiency[] {
+/** Class header rows shown in the sheet's proficiency lists. */
+const INFO_LISTS: Record<
+  string,
+  { field: 'weapons' | 'armor' | 'tools'; prefix?: string }
+> = {
+  'Proficiências em armas': { field: 'weapons' },
+  'Proficiências em armaduras': { field: 'armor' },
+  'Proficiências em escudos': { field: 'armor', prefix: 'Escudos: ' },
+  Ferramenta: { field: 'tools' },
+  Ferramentas: { field: 'tools' },
+};
+
+/**
+ * What the class itself gives. The lines shown come from the class text; the
+ * weapon maths only from the structured rule, which also carries the
+ * restriction to whoever reads the weapons.
+ */
+function baseProficiencies(kit: IClassKit): ISheetProficiency[] {
+  const origin = kit.name;
+  const clauses = kit.combat?.weaponProficiency?.clauses;
   const restricts = kit.combat?.restrictedWeapons;
-  return restricts
-    ? [{ origin: kit.name, weapons: { categories: [], restricts } }]
-    : [];
+  const weapons: ISheetProficiency[] =
+    clauses || restricts
+      ? [
+          {
+            origin,
+            base: true,
+            weapons: {
+              categories: [],
+              ...(clauses ? { clauses } : {}),
+              ...(restricts ? { restricts } : {}),
+            },
+          },
+        ]
+      : [];
+  const lines = kit.info.flatMap(
+    ({ label, value, pending }): ISheetProficiency[] => {
+      const list = INFO_LISTS[label];
+      const text = value.split(';')[0].trim().replace(/\.$/, '');
+      if (!list || pending.length || !text || /^nenhum/i.test(text)) return [];
+      return [
+        {
+          origin,
+          base: true,
+          list: { field: list.field, label: `${list.prefix ?? ''}${text}` },
+        },
+      ];
+    }
+  );
+  return [...weapons, ...lines];
 }
 
 export const sheetProficiencies = (
   kit: IClassKit,
   sheet: IClassSheet
 ): ISheetProficiency[] => [
-  ...restrictionOf(kit),
+  ...baseProficiencies(kit),
   ...archetypeProficiencies(kit, sheet),
   ...techniqueProficiencies(kit, sheet),
 ];
@@ -84,33 +131,67 @@ export const skillGrantOrigins = (
 /** "Operação de canhões · Pirata", for one of the sheet's proficiency lists. */
 export const listGrants = (
   grants: readonly ISheetProficiency[] | undefined,
-  field: 'weapons' | 'tools'
+  field: 'weapons' | 'armor' | 'tools'
 ): string[] =>
   (grants ?? []).flatMap((g) =>
     g.list?.field === field ? [`${g.list.label} · ${g.origin}`] : []
   );
 
+interface IWeaponTraits {
+  categoryKey: string;
+  name: string;
+  properties?: readonly string[];
+  /** Catalog columns; "categoria" holds the weapon training. */
+  extra?: Readonly<Record<string, unknown>>;
+}
+
+/** "Versátil (1d10)" → "versatil". */
+const bareProperty = (name: string) => fold(name.replace(/\(.*\)/, '')).trim();
+
+const hasAnyProperty = (
+  { properties = [] }: Pick<IWeaponTraits, 'properties'>,
+  names: readonly string[]
+) =>
+  names.some((name) =>
+    properties.some((p) => bareProperty(p) === bareProperty(name))
+  );
+
+function clauseCovers(
+  { training, categories, properties }: IKitWeaponClause,
+  weapon: IWeaponTraits,
+  category: string
+): boolean {
+  if (!training && !categories && !properties) return false;
+  const trained = fold(String(weapon.extra?.categoria ?? ''));
+  return (
+    (!training || training.some((t) => fold(t) === trained)) &&
+    (!categories || categories.includes(category)) &&
+    (!properties || hasAnyProperty(weapon, properties))
+  );
+}
+
+/** A grant never covers what its own restriction takes away. */
 export function weaponMatches(
   match: IKitWeaponMatch,
-  weapon: { categoryKey: string; name: string }
+  weapon: IWeaponTraits
 ): boolean {
+  if (weaponRestricted(match, weapon)) return false;
   const category = weapon.categoryKey.split(':').pop() ?? '';
   return (
     match.categories.includes(category) ||
     (!!match.named?.categories.includes(category) &&
-      new RegExp(`\\b${fold(match.named.word)}`).test(fold(weapon.name)))
+      new RegExp(`\\b${fold(match.named.word)}`).test(fold(weapon.name))) ||
+    !!match.clauses?.some((clause) => clauseCovers(clause, weapon, category))
   );
 }
 
 export function weaponRestricted(
   { restricts }: IKitWeaponMatch,
-  weapon: { categoryKey: string; properties: readonly string[] }
+  weapon: Pick<IWeaponTraits, 'categoryKey' | 'properties'>
 ): boolean {
   const category = weapon.categoryKey.split(':').pop() ?? '';
   return (
     !!restricts?.categories.includes(category) &&
-    restricts.properties.some((name) =>
-      weapon.properties.some((p) => fold(p) === fold(name))
-    )
+    hasAnyProperty(weapon, restricts.properties)
   );
 }

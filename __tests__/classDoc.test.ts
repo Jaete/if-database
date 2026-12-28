@@ -960,4 +960,38 @@ Amarra.
   );
 });
 
+test('class weapon rule: the quote must exist and name what it grants', () => {
+  const quote = 'Armas simples e marciais de Acuidade.';
+  const text = `${DOC}\n${quote}\n`;
+  const rule = (
+    clauses: NonNullable<
+      NonNullable<IClassOverlay['combat']>['weaponProficiency']
+    >['clauses'],
+    cited = quote
+  ): IClassOverlay => ({
+    ...OVERLAY,
+    combat: { weaponProficiency: { clauses, quote: cited } },
+  });
+  const clauses = [
+    { training: ['Simples'] },
+    { training: ['Marcial'], properties: ['Acuidade'] },
+  ];
+  assert.deepEqual(
+    buildClassDoc(text, rule(clauses)).kit!.combat?.weaponProficiency,
+    { clauses }
+  );
+  for (const [overlay, message] of [
+    [rule(clauses, 'Armas de cerco.'), /Trecho citado não existe/],
+    [rule([{ training: ['Exótica'] }]), /fora do trecho citado/],
+    [rule([{ properties: ['Versátil'] }]), /fora do trecho citado/],
+    [rule([{}]), /Cláusula vazia/],
+  ] as const) {
+    assert.match(messages(text, overlay), message);
+    assert.equal(
+      buildClassDoc(text, overlay).kit!.combat?.weaponProficiency,
+      undefined
+    );
+  }
+});
+
 console.log(`\n${passed} testes passaram.`);

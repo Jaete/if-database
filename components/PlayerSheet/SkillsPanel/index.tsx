@@ -382,7 +382,11 @@ const SkillsPanel = ({ player }: IProps) => {
             />
           </Field>
           <Field label="Armaduras">
-            <EditableTagList path="proficiencies.armor" label="Armaduras" />
+            <EditableTagList
+              path="proficiencies.armor"
+              label="Armaduras"
+              derived={listGrants(grants, 'armor')}
+            />
           </Field>
           <Field label="Ferramentas">
             <EditableTagList

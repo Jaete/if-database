@@ -6,11 +6,12 @@ import { formatModifier } from '@/lib/stats';
 import ProfMarkHandles from './handles';
 
 interface IProps {
+  weaponName: string;
   categoryName: string;
   /** O texto livre das proficiências em armas, como a ficha o tem. */
   weaponText: string;
   proficiencyBonus: number;
-  /** A categoria é reconhecida pelo texto das proficiências. */
+  /** A arma é reconhecida pelas proficiências da ficha. */
   recognized: boolean;
   /** A decisão gravada pela staff para a categoria, ou null. */
   decision: boolean | null;
@@ -21,12 +22,13 @@ interface IProps {
 }
 
 /**
- * O "proficiência?" ao lado do acerto: o texto das proficiências não
- * reconheceu a categoria da arma e o acerto vai sem o bônus. Todos veem a
+ * O "proficiência?" ao lado do acerto: as proficiências da ficha não
+ * reconheceram a arma e o acerto vai sem o bônus. Todos veem a
  * marca; só a staff, em edição, decide ("É proficiente" / "Não é"), e a
  * decisão vale para a categoria inteira, sem mexer no texto livre.
  */
 const ProfMark = ({
+  weaponName,
   categoryName,
   weaponText,
   proficiencyBonus,
@@ -100,13 +102,15 @@ const ProfMark = ({
           aria-label={`Proficiência em ${categoryName}`}
         >
           <span>
-            Não achamos <strong>{categoryName.toLowerCase()}</strong> nas
-            proficiências da ficha. O acerto está <strong>sem</strong> o bônus
-            de proficiência ({formatModifier(proficiencyBonus)}).
+            Não achamos <strong>{weaponName}</strong> nas proficiências da
+            ficha. O acerto está <strong>sem</strong> o bônus de proficiência (
+            {formatModifier(proficiencyBonus)}).
+            {isStaff &&
+              ` A decisão da staff vale para a categoria inteira (${categoryName.toLowerCase()}).`}
           </span>
           {isStaff && (
             <span className={handles.sheetProfSrc}>
-              {weaponText || 'Nenhuma proficiência em armas escrita.'}
+              {weaponText || 'Nada escrito à mão na ficha.'}
             </span>
           )}
           {isStaff && editable ? (

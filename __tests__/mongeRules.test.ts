@@ -451,9 +451,12 @@ test('Treinamento Monástico: proficiency, never its own specialization', () => 
     sourceCaption(sourcesWithGrants(undefined, origins)),
     'Técnica · Treinamento Monástico'
   );
-  // A pick with no slot (level reopened) or swapped out leaves nothing.
-  assert.equal(grants(9, [filled(11, 'MON-T46', option)]).length, 0);
-  assert.equal(grants(1, [filled(1, 'MON-T01')]).length, 0);
+  // A pick with no slot (level reopened) or swapped out leaves nothing
+  // beyond what the class itself gives.
+  const learned = (...args: Parameters<typeof grants>) =>
+    grants(...args).filter((g) => !g.base);
+  assert.equal(learned(9, [filled(11, 'MON-T46', option)]).length, 0);
+  assert.equal(learned(1, [filled(1, 'MON-T01')]).length, 0);
 });
 
 test('size requirements: locked when stated, staff when not', () => {

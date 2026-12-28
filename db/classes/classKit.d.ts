@@ -241,12 +241,23 @@ export interface IKitCastingRule {
   referenceCosts?: number[];
 }
 
+export interface IKitWeaponClause {
+  /** Values of the catalog's weapon "Categoria" column. */
+  training?: string[];
+  /** Category slugs. */
+  categories?: string[];
+  /** Catalog property names, parentheses left out. */
+  properties?: string[];
+}
+
 /** Which catalog weapons a grant covers. */
 export interface IKitWeaponMatch {
   /** Category slugs covered whole. */
   categories: string[];
   /** Broader categories where only items with `word` in the name count. */
   named?: { categories: string[]; word: string };
+  /** Any clause covers the weapon; inside one, every field must hold. */
+  clauses?: IKitWeaponClause[];
   /** Takes away instead of giving: see `IKitWeaponRestriction`. */
   restricts?: IKitWeaponRestriction;
 }
@@ -272,7 +283,7 @@ export interface IKitProficiencyGrant {
   /** A skill: proficiency, or specialization when already proficient. */
   skill?: string;
   /** Otherwise a line of the sheet's proficiency lists. */
-  list?: { field: 'weapons' | 'tools'; label: string };
+  list?: { field: 'weapons' | 'armor' | 'tools'; label: string };
   weapons?: IKitWeaponMatch;
 }
 
@@ -393,6 +404,8 @@ export interface IKitCreation {
 /** Class rules that change the combat numbers of the sheet. */
 export interface IKitCombat {
   restrictedWeapons?: IKitWeaponRestriction;
+  /** Weapons the class itself is proficient with. */
+  weaponProficiency?: { clauses: IKitWeaponClause[] };
   /** AC with no armor and no shield: 10 + the attribute chosen in `setId`. */
   unarmored?: {
     powerId: string;
