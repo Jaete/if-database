@@ -1,5 +1,6 @@
 'use client';
 
+import { useRef } from 'react';
 import Image from 'next/image';
 import { PROFILE_AXES } from '@/lib/classView/screen';
 import { thumbImageUrl } from '@/lib/imageUrl';
@@ -16,6 +17,8 @@ import ToggleSwitch from '../../ToggleSwitch';
 import ChoiceTag from '../../ChoiceTag';
 import PowerRows from '../PowerRows';
 import EditTools from '../EditTools';
+import StageArt from './StageArt';
+import { preloadArt } from './preloadArt';
 import ScreenHandles from '../handles';
 import ArchetypesHandles from './handles';
 import '@/styles/components/classArchetypes.scss';
@@ -26,6 +29,9 @@ interface IProps {
 
 const score = (a: IClassViewArchetype, axis: number) =>
   a.profile?.[PROFILE_AXES[axis][0]] ?? 0;
+
+/** A mouse only crossing the list does not download every art. */
+const HOVER_MS = 100;
 
 /** Showcase (list and stage) or side by side comparison. */
 const Archetypes = ({ screen }: IProps) => {
@@ -49,6 +55,16 @@ const Archetypes = ({ screen }: IProps) => {
     screen.stage ||
     (phone ? '' : choice?.draftSlug || screen.arc || playable[0]?.id);
   const current = all.find((a) => a.id === wanted && !a.reserved);
+
+  const following = current ? playable.indexOf(current) + 1 : 0;
+  const nextArt = following ? playable[following]?.image?.url : undefined;
+
+  const hoverTimer = useRef<number | undefined>(undefined);
+  const endHover = () => window.clearTimeout(hoverTimer.current);
+  const startHover = (src?: string) => {
+    endHover();
+    hoverTimer.current = window.setTimeout(() => preloadArt(src), HOVER_MS);
+  };
 
   const position = (a: IClassViewArchetype) => all.indexOf(a);
   const open = (id: string) => screen.go(`arq-${id}`);
@@ -180,6 +196,10 @@ const Archetypes = ({ screen }: IProps) => {
               className={handles.csRosterBtn}
               aria-current={current?.id === a.id ? 'true' : undefined}
               onClick={() => open(a.id)}
+              onPointerEnter={(e) => {
+                if (e.pointerType === 'mouse') startHover(a.image?.url);
+              }}
+              onPointerLeave={endHover}
             >
               <span className={handles.csRosterThumb} aria-hidden="true">
                 {a.image ? (
@@ -238,13 +258,11 @@ const Archetypes = ({ screen }: IProps) => {
           </button>
         )}
         {a.image && (
-          <Image
-            className={handles.csStageImage}
+          <StageArt
+            key={a.image.url}
             src={a.image.url}
             alt={`Arte do arquétipo ${a.name}`}
-            width={1280}
-            height={720}
-            unoptimized
+            next={nextArt}
           />
         )}
         {a.quote && <q className={handles.csStageQuote}>{a.quote}</q>}

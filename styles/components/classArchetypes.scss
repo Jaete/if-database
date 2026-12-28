@@ -190,6 +190,12 @@
   }
 }
 
+.csStageArt {
+  position: relative;
+  overflow: hidden;
+  border-radius: $radius-lg;
+}
+
 .csStageImage {
   display: block;
   width: 100%;

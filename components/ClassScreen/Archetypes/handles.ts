@@ -10,7 +10,6 @@ const ArchetypesHandles = [
   'csShut',
   'csStage',
   'csStageBack',
-  'csStageImage',
   'csStageQuote',
   'csStageName',
   'csStageRoles',
