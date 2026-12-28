@@ -189,7 +189,7 @@ function printEdits(
       );
       continue;
     }
-    for (const marker of missingTables(plan.base, edit.target, edit.value)) {
+    for (const marker of missingTables(plan.kit, edit.target, edit.value)) {
       console.log(`⚠   o texto da tela cita ${marker}, que não existe mais`);
     }
   }

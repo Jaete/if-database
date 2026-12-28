@@ -20,11 +20,13 @@ import {
   serializeUsage,
   type TUsageJsonField,
 } from './usage';
+import { parseTables, tablesError, tablesText } from './tables';
 
 /**
  * `line`: one line of text. `text`: free text. `paragraphs`: a list, one
  * paragraph per blank-line block. `list`: comma separated. `image`: a URL.
- * `json`: a structure of the "Uso" part (see `./usage`).
+ * `json`: a structure of the "Uso" part (see `./usage`). `tables`: see
+ * `./tables`.
  */
 export type TKitFieldKind =
   | 'line'
@@ -32,7 +34,8 @@ export type TKitFieldKind =
   | 'paragraphs'
   | 'list'
   | 'image'
-  | 'json';
+  | 'json'
+  | 'tables';
 
 export interface IKitFieldSpec {
   kind: TKitFieldKind;
@@ -76,6 +79,7 @@ export const KIT_EDIT_FIELDS: Record<
     name,
     summary: line,
     description: text,
+    tables: { kind: 'tables', max: 20000 },
     trigger: line,
     duration: line,
     range: line,
@@ -185,6 +189,7 @@ function canonical(kind: TKitFieldKind, raw: string): string {
   if (kind === 'paragraphs') return paragraphs(value).join('\n\n');
   if (kind === 'list') return items(value).join(', ');
   if (kind === 'line') return value.replace(/\s*\n\s*/g, ' ').trim();
+  if (kind === 'tables') return tablesText(parseTables(value));
   return value.trim();
 }
 
@@ -282,7 +287,7 @@ export function assertEngineText(
   const dc = next.archetypes.find((a) => a.id === to.archetypeId)?.dc;
   if (to.origin === 'general' || !dc) return;
   const uses = (power: IKitPower) => usesArchetypeDc(power, dc);
-  if ((field === 'summary' || field === 'description') && changes(uses)) {
+  if (['summary', 'description', 'tables'].includes(field) && changes(uses)) {
     const old = saveDcWordings(was);
     const now = saveDcWordings(to);
     const removed = old.filter((w) => !now.includes(w));
@@ -337,8 +342,14 @@ export function validateKitEdit(
   if (key.field === 'activationMode' && !['', 'or', 'and'].includes(value)) {
     throw new KitEditError('Valor inválido.');
   }
+  if (spec.kind === 'tables') {
+    const wrong = tablesError(parseTables(raw));
+    if (wrong) throw new KitEditError(wrong);
+  }
   const missing =
-    spec.kind === 'json' ? [] : missingTables(base, key.target, value);
+    spec.kind === 'json' || spec.kind === 'tables'
+      ? []
+      : missingTables(current, key.target, value);
   if (missing.length) {
     throw new KitEditError(`Não existe tabela para ${missing.join(', ')}.`);
   }
@@ -351,6 +362,15 @@ export function validateKitEdit(
     throw new KitEditError('O nome não pode ter ponto e vírgula (;).');
   }
   const next = applyKitEdits(current, [{ ...key, value }]).kit;
+  if (spec.kind === 'tables') {
+    const text = documentValue(next, { ...key, field: 'description' });
+    const left = missingTables(next, key.target, text);
+    if (left.length) {
+      throw new KitEditError(
+        `A descrição ainda mostra ${left.join(', ')}. Tire esse trecho dela antes de remover a tabela.`
+      );
+    }
+  }
   assertEngineText(base, current, next, key);
   return value;
 }
@@ -433,6 +453,7 @@ export function documentValue(kit: IClassKit, key: IKitEditKey): string {
   if (isUsageJsonField(key.field)) return documentUsage(power, key.field);
   if (key.field === 'name') return power.name;
   if (key.field === 'activationMode') return power.activationMode ?? '';
+  if (key.field === 'tables') return tablesText(power.tables);
   const line = POWER_LINES.find((f) => f === key.field);
   return (line ? power[line] : power.description) ?? '';
 }
@@ -546,7 +567,11 @@ function applyToPower(piece: IKitPower, field: string, value: string) {
   const line = POWER_LINES.find((f) => f === field);
   if (field === 'name') piece.name = value;
   else if (field === 'description') piece.description = value;
-  else if (line) assign(piece, line, value);
+  else if (field === 'tables') {
+    const tables = parseTables(value);
+    if (tables.length) piece.tables = tables;
+    else delete piece.tables;
+  } else if (line) assign(piece, line, value);
   else if (field === 'activationMode') {
     assign(piece, 'activationMode', value);
   } else if (field === 'costs') {

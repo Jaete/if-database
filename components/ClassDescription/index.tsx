@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import type { IFeatureTable } from '@/db/classes/class.d';
+import { withLooseTables } from '@/lib/classKitEdits/tables';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import DescriptionHandles from './handles';
 import '@/styles/components/classDescription.scss';
@@ -22,7 +23,7 @@ interface IProps {
  *
  * As tabelas entram por um marcador `[[tabela:N]]` deixado pelo parser na
  * posição original — há descrições com texto antes e depois da tabela, e
- * empurrá-la para o fim mudaria o sentido.
+ * empurrá-la para o fim mudaria o sentido. Tabela sem marcador vai para o fim.
  */
 
 // "-" abre um item; cada traço a mais desce um nível ("--" é sub-item de "-").
@@ -60,7 +61,8 @@ function buildList(items: { depth: number; text: string }[]): IListNode[] {
 
 const ClassDescription = ({ text, tables, renderText }: IProps) => {
   const handles = useCssHandles(DescriptionHandles);
-  if (!text) return null;
+  const full = withLooseTables(text ?? '', tables?.length ?? 0);
+  if (!full) return null;
 
   const renderList = (nodes: IListNode[], key: string): ReactNode => (
     <ul key={key} className={handles.clsDescBullets}>
@@ -106,7 +108,7 @@ const ClassDescription = ({ text, tables, renderText }: IProps) => {
     return out;
   };
 
-  const parts = text.split(/\[\[tabela:(\d+)\]\]/g);
+  const parts = full.split(/\[\[tabela:(\d+)\]\]/g);
 
   return (
     <>

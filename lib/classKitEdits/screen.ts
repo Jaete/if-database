@@ -5,6 +5,7 @@
 import { repertoireOf } from '../classView/screen';
 import type { IClassView } from '../classView/types';
 import { parseTarget, PROFICIENCY_LABELS, type IKitEditKey } from '.';
+import { tablesText } from './tables';
 import { usageValues } from './usageForm';
 
 export type TFormValues = Record<string, string>;
@@ -83,6 +84,7 @@ export function targetValues(
         name: power.name,
         summary: power.summary ?? '',
         description: power.description,
+        tables: tablesText(power.tables),
         ...usageValues(power),
       }
     : null;
@@ -145,6 +147,7 @@ const FIELD_LABELS: Record<string, string> = {
   tagline: 'Citação',
   description: 'Descrição',
   summary: 'Resumo',
+  tables: 'Tabelas',
   trigger: 'Gatilho',
   duration: 'Duração',
   range: 'Alcance',

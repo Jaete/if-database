@@ -4,6 +4,7 @@ import type { IClassFeature, IFeatureTable } from '../db/classes/class.d';
 import type { IClassKit } from '../db/classes/classKit.d';
 import CharacterClassModel from '../db/classes/classes';
 import { archetypePickOf, featureKey } from '../db/l10n/classes';
+import { withLooseTables } from '../lib/classKitEdits/tables';
 import {
   toClassSheet,
   type IPlayerClassSource,
@@ -48,15 +49,17 @@ function flattenTables(
   description: string | undefined,
   tables: IFeatureTable[] | undefined
 ): string | undefined {
-  if (!description) return description;
   if (!tables?.length) return description;
 
-  return description.replace(/\[\[tabela:(\d+)\]\]/g, (match, index) => {
-    const table = tables[Number(index)];
-    if (!table) return match;
-    const rows = table.headers ? [table.headers, ...table.rows] : table.rows;
-    return rows.map((row) => row.join(' — ')).join('\n');
-  });
+  return withLooseTables(description ?? '', tables.length).replace(
+    /\[\[tabela:(\d+)\]\]/g,
+    (match, index) => {
+      const table = tables[Number(index)];
+      if (!table) return match;
+      const rows = table.headers ? [table.headers, ...table.rows] : table.rows;
+      return rows.map((row) => row.join(' — ')).join('\n');
+    }
+  );
 }
 
 /** Índice de nome dobrado → descrição, montado uma vez por classe. */

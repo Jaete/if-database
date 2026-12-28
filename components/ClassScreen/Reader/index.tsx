@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useRef, type ReactNode } from 'react';
 import { plainText, type IRepItem } from '@/lib/classView/screen';
+import { withLooseTables } from '@/lib/classKitEdits/tables';
 import { labelOf } from '@/lib/classView/usage';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -117,7 +118,7 @@ const Reader = ({ screen, item }: IProps) => {
     );
     const summary =
       power.summary && power.description ? `${power.summary}\n\n` : '';
-    const text = power.description
+    const text = withLooseTables(power.description, tables.length)
       .replace(/\[\[tabela:(\d+)\]\]/g, (_, n) => tables[Number(n)] ?? '')
       .trim();
     try {
@@ -226,7 +227,7 @@ const Reader = ({ screen, item }: IProps) => {
           tables={power.tables.map((t) => ({ headers: t.head, rows: t.rows }))}
           renderText={linkify}
         />
-        {!power.description && !power.summary && (
+        {!power.description && !power.summary && !power.tables.length && (
           <p className={shared.csNote}>Sem descrição registrada.</p>
         )}
         {choices.map((c) => (

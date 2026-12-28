@@ -52,6 +52,7 @@ export interface IPowerDraft {
   name: string;
   summary: string;
   description: string;
+  tables: string;
   trigger: string;
   duration: string;
   range: string;
@@ -76,6 +77,7 @@ export function toDraft(values: TFormValues, type?: string): IPowerDraft {
     name: values.name ?? '',
     summary: values.summary ?? '',
     description: values.description ?? '',
+    tables: values.tables ?? '',
     trigger: values.trigger ?? '',
     duration: values.duration ?? '',
     range: values.range ?? '',
@@ -99,6 +101,7 @@ function serialize(draft: IPowerDraft): TFormValues {
     name: draft.name,
     summary: draft.summary,
     description: draft.description,
+    tables: draft.tables,
     ...Object.fromEntries(LINES.map((f) => [f, draft[f].trim()])),
     activations: draft.feature ? '' : safe('activations', draft.activations),
     activationMode: several && !draft.feature ? draft.mode : '',

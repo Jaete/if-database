@@ -13,6 +13,11 @@ import {
   validateKitEdit,
   type IKitEditValue,
 } from '../lib/classKitEdits';
+import {
+  parseTables,
+  tablesText,
+  withLooseTables,
+} from '../lib/classKitEdits/tables';
 import { planKitPublish } from '../lib/classKitEdits/publish';
 import {
   archetypeTarget,
@@ -153,6 +158,58 @@ test('refuses a table marker that does not exist', () => {
   assert.throws(at('power:ponto', 'description', '[[tabela:1]]'), /tabela:1/);
   assert.throws(at('power:casa', 'description', '[[tabela:0]]'), /tabela:0/);
   assert.throws(at('class', 'presentation', '[[tabela:0]]'), /tabela:0/);
+});
+
+test('tables are a field of their own, as text', () => {
+  const key = { target: 'power:casa', field: 'tables' };
+  const typed = 'd4 | Cor\r\n1|Azul\n2 | \n\n\n| A | B |\n|---|---|\n| | x |';
+  const value = validateKitEdit(base, key, typed);
+  const tables = [
+    {
+      head: ['d4', 'Cor'],
+      rows: [
+        ['1', 'Azul'],
+        ['2', ''],
+      ],
+    },
+    { head: ['A', 'B'], rows: [['', 'x']] },
+  ];
+  const { kit } = applyKitEdits(base, [{ ...key, value }]);
+  const casa = kit.powers.find((p) => p.id === 'casa')!;
+  assert.deepEqual(casa.tables, tables);
+  assert.deepEqual(parseTables(tablesText(tables)), tables);
+  const edges = [{ head: ['', 'x', ''], rows: [['', '', '']] }];
+  assert.deepEqual(parseTables(tablesText(edges)), edges);
+
+  // Changing the description leaves the tables alone.
+  const both = applyKitEdits(kit, [edit('power:casa', 'description', 'Oi.')]);
+  assert.deepEqual(
+    both.kit.powers.find((p) => p.id === 'casa')!.tables,
+    tables
+  );
+  assert.equal(withLooseTables('Oi.', 1), 'Oi.\n\n[[tabela:0]]');
+  assert.equal(withLooseTables('A [[tabela:0]] b', 1), 'A [[tabela:0]] b');
+
+  const bad = (text: string, pattern: RegExp, on = base) =>
+    assert.throws(() => validateKitEdit(on, key, text), pattern);
+  bad('só um texto', /separe as colunas/);
+  bad('a | b', /falta ao menos uma linha/);
+  bad('a | b\n1 | 2 | 3', /linha 1 tem 3 colunas/);
+  const placed = applyKitEdits(kit, [
+    edit('power:casa', 'description', 'Veja [[tabela:1]].'),
+  ]).kit;
+  assert.throws(
+    () => validateKitEdit(base, key, 'a | b\n1 | 2', placed),
+    /ainda mostra \[\[tabela:1\]\]/
+  );
+  assert.doesNotThrow(() =>
+    validateKitEdit(
+      base,
+      { target: 'power:casa', field: 'description' },
+      '[[tabela:1]]',
+      kit
+    )
+  );
 });
 
 const refusal = (

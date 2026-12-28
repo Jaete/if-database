@@ -139,6 +139,14 @@ const PowerForm = ({
               value={draft.description}
               onChange={(description) => change({ description })}
             />
+            <TextField
+              long
+              label="Tabelas (títulos na primeira linha, colunas separadas por |, linha em branco entre tabelas)"
+              placeholder={'1d20 | Ação proibida\n1 | Realizar Investida'}
+              max={20000}
+              value={draft.tables}
+              onChange={(tables) => change({ tables })}
+            />
           </div>
         )}
 
