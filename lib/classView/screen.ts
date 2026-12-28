@@ -34,7 +34,7 @@ export const COSTS = [
 export type TCost = (typeof COSTS)[number][0];
 
 export const costKindOf = (cost?: string): TCost => {
-  if (!cost || /^0 PC/.test(cost)) return 'zero';
+  if (!cost || /^0 (?:PC|PV)\b|^0 adicional\.?$/.test(cost)) return 'zero';
   return /\bPC\b/.test(cost) ? 'pc' : 'outro';
 };
 

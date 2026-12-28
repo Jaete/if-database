@@ -30,11 +30,16 @@ import { applyFields, limitOf, parseCosts } from './powers';
  * abilities come either as rows too, or under "XXX-A01-N03 — …" headings like
  * the base ones. A subsection of an archetype ("####") belongs to the
  * description of the ability it is about; when the abilities have headings of
- * their own, it is text of the archetype itself.
+ * their own, it is text of the archetype itself. Techniques may have headings
+ * too ("XXX-T01 - …"), with an index table that is only checked against them.
+ * A heading may separate its number from the name with "—" or "-".
  */
 
-const BASE_HEADING = /^([A-Z]{2,5}-B\d+) — (.+?) \(n[íi]vel (\d+)\)$/;
-const ABILITY_HEADING = /^([A-Z]{2,5}-A\d+-N\d+) — (.+?) \(n[íi]vel (\d+)\)$/;
+const BASE_HEADING = /^([A-Z]{2,5}-B\d+) [—-] (.+?) \(n[íi]vel (\d+)\)$/;
+const ABILITY_HEADING =
+  /^([A-Z]{2,5}-A\d+-N\d+) [—-] (.+?) \(n[íi]vel (\d+)\)$/;
+const TECHNIQUE_HEADING = /^([A-Z]{2,5}-T\d+) [—-] (.+?) \(n[íi]vel (\d+)\)$/;
+const TECHNIQUE_START = /^[A-Z]{2,5}-T\d+/;
 
 export const isTabular = (sections: ISection[]) =>
   sections.some((s) => s.depth === 3 && BASE_HEADING.test(s.title));
@@ -134,14 +139,14 @@ const LABELLED = /^\*\*Ativaç(?:ão|ões):\*\*/;
 const STRAY_LABEL =
   /\*\*|\b(?:Gatilho|Custo|Limite|Duração|Alcance|Requisitos?)\s*\**\s*:/i;
 
-/** An ability under a heading of its own: base, or of an archetype. */
+/** A power under a heading of its own: ability or technique. */
 function headedAbility(
   ctx: IParseContext,
   section: ISection,
   heading: RegExp,
   origin: IKitPower['origin'],
   archetypeId?: string
-): IKitPower {
+) {
   const [, ref, name, level] = section.title.match(heading)!;
   ctx.used.add(section.line);
   const fields: Record<string, string> = {};
@@ -196,7 +201,53 @@ function headedAbility(
   if (archetypeId) power.archetypeId = archetypeId;
   applyData(ctx, power, fields);
   ctx.kit.powers.push(power);
-  return power;
+  return { power, fields };
+}
+
+// ── Technique index ──────────────────────────────────────
+
+const INDEX_HEAD = 'id,tecnica,nivel minimo,ativacao,custo';
+
+/** What an index row and the record it points to must agree on. */
+const INDEX_COLUMNS = ['nome', 'nível', 'ativação', 'custo'];
+
+const indexCell = (text = '') => clean(text).replace(/\.$/, '');
+
+/** Index tables of the techniques, and the records read under headings. */
+interface ITechniqueIndex {
+  listed: Map<string, string[]>;
+  records: Map<string, string[]>;
+}
+
+function readIndex(
+  ctx: IParseContext,
+  { listed }: ITechniqueIndex,
+  block: IBlock
+) {
+  for (const [ref, ...cells] of tableOf(block.raw).rows) {
+    if (listed.has(ref)) error(ctx, ref, 'Técnica repetida no índice.');
+    listed.set(ref, cells.map(indexCell));
+  }
+  take(ctx, block);
+}
+
+/** The index is never a source: it only has to match the records. */
+function checkIndex(ctx: IParseContext, { listed, records }: ITechniqueIndex) {
+  if (!listed.size) return;
+  for (const [ref, record] of records) {
+    const row = listed.get(ref);
+    if (!row) {
+      error(ctx, ref, 'Técnica fora do índice.');
+      continue;
+    }
+    const differing = INDEX_COLUMNS.filter((_, i) => row[i] !== record[i]);
+    if (differing.length) {
+      error(ctx, ref, `Índice diverge do registro: ${differing.join(', ')}.`);
+    }
+  }
+  for (const ref of listed.keys()) {
+    if (!records.has(ref)) error(ctx, ref, 'Técnica do índice sem registro.');
+  }
 }
 
 // ── Rows ─────────────────────────────────────────────────
@@ -352,6 +403,7 @@ function archetype(
   };
   ctx.kit.archetypes.push(entry);
   const powers: IKitPower[] = [];
+  let prose = false;
   for (const block of section.blocks) {
     const first = block.raw[0];
     if (block.kind === 'image') {
@@ -387,12 +439,22 @@ function archetype(
       }
     } else if (block.kind === 'p') {
       const specialty = textOf(block).match(/^Especialidades: (.+?)\.?$/);
+      // A long opening without "·" or "•" is plain prose, and names no roles.
+      const lead = textOf(block).match(/^Identidade: ([^.]+)/)?.[1];
+      const prosaic =
+        !!lead && !/[·•]/.test(lead) && lead.trim().split(/\s+/).length > 3;
       // "Identidade: Papel · Papel. Text." opens with the roles.
       const identity = textOf(block).match(/^Identidade: ([^.]+)\. *(.*)$/);
       if (specialty) {
         entry.roles = specialty[1].split(', ').map(upperFirst);
+      } else if (prosaic) {
+        prose = true;
+        entry.description.push(textOf(block).slice('Identidade: '.length));
       } else if (identity) {
-        entry.roles = identity[1].split(' · ').map(upperFirst);
+        entry.roles = identity[1]
+          .split(/[·•]/)
+          .map((role) => upperFirst(role.trim()))
+          .filter(Boolean);
         if (identity[2]) entry.description.push(identity[2]);
       } else {
         entry.description.push(textOf(block));
@@ -401,7 +463,7 @@ function archetype(
     }
     // Any other block is left unread, and fails the import.
   }
-  if (!entry.roles.length) {
+  if (!entry.roles.length && !prose) {
     error(
       ctx,
       name,
@@ -475,6 +537,20 @@ function media(ctx: IParseContext, section: ISection) {
 
 // ── Sections ─────────────────────────────────────────────
 
+/** A table of the rule areas is read by the player: one rule per row. */
+function tableRule(ctx: IParseContext, section: string, block: IBlock) {
+  if (/não publicar|nota editorial/i.test(textOf(block))) {
+    note(ctx, section, block);
+    return;
+  }
+  const { head, rows: values } = tableOf(block.raw);
+  for (const [name, ...cells] of values) {
+    const parts = cells.map((cell, i) => `${head[i + 1]} ${cell}`);
+    ctx.kit.sharedRules.push(`${name}: ${parts.join('; ')}.`);
+  }
+  take(ctx, block);
+}
+
 /** Routes by the numbered top section; unknown pieces stay unconsumed. */
 export function parseTabular(ctx: IParseContext, sections: ISection[]) {
   let area = '';
@@ -483,6 +559,9 @@ export function parseTabular(ctx: IParseContext, sections: ISection[]) {
   let current: ReturnType<typeof archetype> | undefined;
   /** "gerais" or "exclusivas", from the heading that opened the group. */
   let group: string | undefined;
+  /** The archetype of the exclusive techniques being read. */
+  let owner: IKitArchetype | undefined;
+  const index: ITechniqueIndex = { listed: new Map(), records: new Map() };
   const rules = (section: ISection) => {
     ctx.used.add(section.line);
     for (const block of section.blocks) rule(ctx, section.title, block);
@@ -493,11 +572,17 @@ export function parseTabular(ctx: IParseContext, sections: ISection[]) {
     if (top) {
       area = top[1];
       group = undefined;
+      owner = undefined;
     }
     const grouping = /^Técnicas /.test(area)
       ? title.match(/^(?:\d+\.(?:\d+)? )?Técnicas (gerais|exclusivas)\b/)
       : null;
     if (grouping) group = grouping[1];
+    // Its text would be read as a public rule.
+    if (TECHNIQUE_START.test(title) && !TECHNIQUE_HEADING.test(title)) {
+      error(ctx, title, 'Título de técnica inválido.', section.line);
+      continue;
+    }
     if (depth === 1 && /Recurso:/.test(section.blocks[0]?.raw[0] ?? '')) {
       preambleOpen = false;
       classHeader(ctx, section);
@@ -514,16 +599,20 @@ export function parseTabular(ctx: IParseContext, sections: ISection[]) {
       if (top) info(ctx, section);
       else if (title === 'Progressão') progression(ctx, section);
       else rules(section);
-    } else if (/^Convenções/.test(area)) {
-      rules(section);
-    } else if (area === 'Habilidades-base') {
+    } else if (/^(Convenções|Regras de resolução)/.test(area)) {
+      ctx.used.add(section.line);
+      for (const block of section.blocks) {
+        if (block.kind === 'table') tableRule(ctx, title, block);
+        else rule(ctx, title, block);
+      }
+    } else if (/^Habilidades-base( \(\d+\))?$/.test(area)) {
       if (BASE_HEADING.test(title)) {
         headedAbility(ctx, section, BASE_HEADING, 'base');
       } else if (top) rules(section);
       else
         error(ctx, title, 'Título de habilidade-base inválido.', section.line);
     } else if (/^Arquétipos\b/.test(area)) {
-      const slot = title.match(/^(\d\d)\/\d\d — (.+)$/);
+      const slot = title.match(/^(\d\d)\/\d\d [—-] (.+)$/);
       if (slot) current = archetype(ctx, section, slot[1], slot[2]);
       else if (current && ABILITY_HEADING.test(title)) {
         current.headed = true;
@@ -541,8 +630,32 @@ export function parseTabular(ctx: IParseContext, sections: ISection[]) {
       else error(ctx, title, 'Título de arquétipo inválido.', section.line);
     } else if (/^Técnicas /.test(area) && group) {
       const general = group === 'gerais';
-      const named = fold(title.replace(/^\d\d — /, ''));
-      const owner = ctx.kit.archetypes.find((a) => fold(a.name) === named);
+      if (TECHNIQUE_HEADING.test(title)) {
+        if (!general && !owner) {
+          error(ctx, title, 'Técnica exclusiva sem arquétipo.', section.line);
+        }
+        const { power, fields } = headedAbility(
+          ctx,
+          section,
+          TECHNIQUE_HEADING,
+          general ? 'general' : 'exclusive',
+          general ? undefined : owner?.id
+        );
+        index.records.set(
+          power.ref!,
+          [power.name, String(power.level), fields.ativacao, fields.custo].map(
+            indexCell
+          )
+        );
+        continue;
+      }
+      // Also "Name - 3 técnicas exclusivas".
+      const named = fold(
+        title
+          .replace(/^\d\d — /, '')
+          .replace(/ [—-] \d+ técnicas exclusivas$/, '')
+      );
+      owner = ctx.kit.archetypes.find((a) => fold(a.name) === named);
       const heading = !!top || !!grouping;
       if (!general && !heading && !owner) {
         error(ctx, title, 'Arquétipo desconhecido.', section.line);
@@ -553,7 +666,9 @@ export function parseTabular(ctx: IParseContext, sections: ISection[]) {
       } else ctx.used.add(section.line);
       for (const block of section.blocks) {
         if (block.kind !== 'table') rule(ctx, title, block);
-        else {
+        else if (tableOf(block.raw).head.map(fold).join() === INDEX_HEAD) {
+          readIndex(ctx, index, block);
+        } else {
           rows(
             ctx,
             section,
@@ -571,6 +686,7 @@ export function parseTabular(ctx: IParseContext, sections: ISection[]) {
       media(ctx, section);
     }
   }
+  checkIndex(ctx, index);
   missingSummaries(ctx);
 }
 

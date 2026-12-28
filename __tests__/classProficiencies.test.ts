@@ -485,4 +485,28 @@ test('a hidden archetype keeps the class lines and leaks nothing', () => {
   assert.doesNotMatch(JSON.stringify(read.classSheet), /Infantaria|Fuzi/i);
 });
 
+test('a melee only clause, by training and category', () => {
+  const melee = {
+    categories: [],
+    clauses: [
+      {
+        training: ['Simples', 'Marcial'],
+        categories: ['adagas-e-facas', 'espadas', 'machados'],
+      },
+    ],
+  };
+  const covers = (category: string, training: string, name: string) =>
+    weaponMatches(melee, {
+      categoryKey: `t17:${category}`,
+      name,
+      extra: { categoria: training },
+    });
+  assert.ok(covers('espadas', 'Marcial', 'Espada Longa'));
+  assert.ok(covers('adagas-e-facas', 'Simples', 'Adaga'));
+  assert.ok(!covers('arcos', 'Simples', 'Arco Curto'));
+  assert.ok(!covers('bestas', 'Marcial', 'Besta Pesada'));
+  assert.ok(!covers('armas-de-fogo', 'Exótica', 'Pistola'));
+  assert.ok(!covers('chicotes', 'Exótica', 'Chicote de Couro'));
+});
+
 console.log(`\n${passed} testes passaram.`);

@@ -13,6 +13,7 @@ import {
   type IClassViewSource,
   type IStoredClass,
 } from '../lib/classView';
+import { costKindOf } from '../lib/classView/screen';
 
 let passed = 0;
 const test = (name: string, fn: () => void) => {
@@ -226,6 +227,32 @@ test('closed for new sheets', () => {
     /Tintureiro está em reformulação/
   );
   assert.ok(closedClassMessage({ ...old, edition: 2 }));
+});
+
+test('a price that opens with zero is free', () => {
+  const free = [
+    '0 PC, ao declarar',
+    '0 PV; vantagem',
+    '0 adicional',
+    '0 adicional.',
+  ];
+  for (const cost of free) assert.equal(costKindOf(cost), 'zero', cost);
+  assert.equal(costKindOf('0 adicional; 2 PC por alvo'), 'pc');
+  assert.equal(costKindOf('0 adicional; munição normal'), 'outro');
+  assert.equal(costKindOf('10% PV máximos'), 'outro');
+  assert.equal(costKindOf('2 PC'), 'pc');
+});
+
+test('the resource only goes with an actual energy die', () => {
+  const header = (energyDie: string) =>
+    viewFromKit(
+      { ...kit, energyDie, resourceLabel: 'PV' },
+      { isStaff: true, selectable: true }
+    )!.header.energy;
+  assert.deepEqual(header('d8 (Chi)'), { die: 'd8 (Chi)', resource: 'PV' });
+  assert.deepEqual(header('Nenhum concedido pela classe'), {
+    die: 'Nenhum concedido pela classe',
+  });
 });
 
 console.log(`\n${passed} testes passaram.`);

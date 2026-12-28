@@ -205,7 +205,7 @@ test('a missing or unbolded label fails the import', () => {
 
 test('a malformed ability heading is reported', () => {
   rejects(
-    source.replace('### BOL-A01-N03 —', '### BOL-A01-N03 -'),
+    source.replace('### BOL-A01-N03 —', '### BOL-A01-N03:'),
     /Título de arquétipo/
   );
 });

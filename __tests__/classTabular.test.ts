@@ -245,10 +245,10 @@ test('a profile with the wrong values is reported', () => {
 
 test('a malformed heading or label is reported', () => {
   rejects(
-    source.replace('### ATI-B03 —', '### ATI-B03 -'),
+    source.replace('### ATI-B03 —', '### ATI-B03:'),
     /Título de habilidade-base/
   );
-  rejects(source.replace('### 02/16 —', '### 02/16 -'), /Título de arquétipo/);
+  rejects(source.replace('### 02/16 —', '### 02/16:'), /Título de arquétipo/);
   rejects(source.replace('**Custo:** 1 PC.', 'Custo: 1 PC.'), /sem negrito/);
   rejects(source.replace('**Custo:** 1 PC.', 'custo: 1 PC.'), /sem negrito/);
   rejects(

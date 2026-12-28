@@ -292,7 +292,10 @@ export function viewFromKit(
         ? {
             energy: {
               die: kit.energyDie,
-              ...(kit.resourceLabel ? { resource: kit.resourceLabel } : {}),
+              // "Nenhum concedido" is not a die the resource belongs to.
+              ...(kit.resourceLabel && /d\d+/.test(kit.energyDie)
+                ? { resource: kit.resourceLabel }
+                : {}),
             },
           }
         : {}),

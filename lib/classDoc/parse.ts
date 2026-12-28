@@ -89,7 +89,7 @@ export const rule = (ctx: IParseContext, section: string, block: IBlock) => {
 
 const splitRoles = (text: string) =>
   text
-    .split('·')
+    .split(/[·•]/)
     .map((role) => role.trim())
     .filter((role) => role && role !== '—');
 
@@ -185,6 +185,9 @@ export function info(ctx: IParseContext, section: ISection) {
   }
 }
 
+/** An empty cell of the progression table. */
+const blank = (cell: string) => cell === '—' || cell === '-';
+
 export function progression(ctx: IParseContext, section: ISection) {
   for (const block of section.blocks) {
     if (block.kind !== 'table') {
@@ -212,14 +215,14 @@ export function progression(ctx: IParseContext, section: ISection) {
       const gains = universal.match(/^\+(\d+) atributos; (\d+) talento$/);
       const base = row[at.base];
       const pending: string[] = [];
-      if (universal !== '—' && !gains) {
+      if (!blank(universal) && !gains) {
         pending.push(`Desenvolvimento universal: ${universal}`);
       }
       if (UNSETTLED.test(base)) pending.push(`Habilidades-base: ${base}`);
       const entry: IKitLevel = {
         level,
-        techniquePicks: row[at.picks] === '—' ? 0 : Number(row[at.picks]),
-        archetypeMilestone: row[at.archetype] !== '—',
+        techniquePicks: blank(row[at.picks]) ? 0 : Number(row[at.picks]),
+        archetypeMilestone: !blank(row[at.archetype]),
         abilityScorePoints: gains ? Number(gains[1]) : 0,
         generalTalents: gains ? Number(gains[2]) : 0,
         status: pending.length ? 'pending' : 'draft',
@@ -227,7 +230,7 @@ export function progression(ctx: IParseContext, section: ISection) {
       };
       const proficiency = row[at.proficiency].match(/^\+(\d+)$/);
       if (proficiency) entry.proficiencyBonus = Number(proficiency[1]);
-      if (base !== '—') entry.baseAbilities = base;
+      if (!blank(base)) entry.baseAbilities = base;
       if (!level || Number.isNaN(entry.techniquePicks)) {
         error(ctx, section.title, `Linha inválida: ${row.join(' | ')}`);
       }
