@@ -251,9 +251,29 @@ export const RACE_CREATION_CHOICES: Record<string, IRaceChoices> = {
     },
   },
 
-  // Ninfas: "Conexão Natural" (base).
+  // Ninfas: "Conexão Natural" (base) e Hidromancia (Naíades).
   ninfas: {
     creationGrants: 'fixa:Natureza=Conexão Natural',
+    subraces: {
+      naiades: {
+        traits: [
+          {
+            name: 'Hidromancia',
+            choice: CREATION,
+            options: [
+              option(
+                'Sabedoria',
+                'A magia usa Sabedoria como atributo de conjuração.'
+              ),
+              option(
+                'Carisma',
+                'A magia usa Carisma como atributo de conjuração.'
+              ),
+            ],
+          },
+        ],
+      },
+    },
   },
 
   // Lapinaras: Corpo Flexível (Lopárias), Orelhas de Sentinela (Aurídeas) e

@@ -25,6 +25,7 @@ import {
 } from '../lib/raceRules';
 import { isCreationChoiceTrait, isRacialAptitudeTrait } from '../lib/raceView';
 import { proficiencyLevel } from '../lib/skills';
+import { RACE_CREATION_CHOICES } from '../scripts/data/raceCreationChoices';
 import {
   buildLineage,
   raceAbility,
@@ -395,6 +396,53 @@ test('issues: creation options are pending; a per-use choice is not', () => {
     0,
     'Chamado da Constelação is chosen per use, and no sub-race is needed'
   );
+});
+
+// Every option trait of the choices table must be answerable: the answer the
+// picker writes survives the sanitizer and clears the pending issue.
+test('choices table: every option is kept and resolves its issue', () => {
+  let checked = 0;
+  for (const [slug, want] of Object.entries(RACE_CREATION_CHOICES)) {
+    const places = [
+      { subrace: undefined, traits: want.traits ?? [] },
+      ...Object.entries(want.subraces ?? {}).map(([subrace, own]) => ({
+        subrace,
+        traits: own.traits ?? [],
+      })),
+    ];
+    for (const { subrace, traits } of places) {
+      for (const patch of traits) {
+        if (!patch.options?.length) continue;
+        const asTrait = trait(patch.name, '', {
+          meta: { choice: patch.choice },
+          options: patch.options,
+        });
+        const race = {
+          name: slug,
+          slug,
+          traits: subrace ? [] : [asTrait],
+          subraces: subrace
+            ? [{ name: subrace, slug: subrace, traits: [asTrait] }]
+            : [],
+          evolutions: [],
+        } as unknown as IRaceCatalogEntry;
+        for (const { name: option } of patch.options) {
+          const base = subrace ? { subrace } : {};
+          const [resolved] = resolveRaceTraits(race, base);
+          assert.equal(raceChoiceIssues(race, base).length, 1, patch.name);
+          const kept = sanitizeRaceChoice(
+            race,
+            { ...base, traitOptions: [{ ref: resolved.ref, option }] },
+            new Map([[slug, race]])
+          );
+          assert.equal(kept.traitOptions?.[0]?.option, option);
+          assert.deepEqual(raceChoiceIssues(race, kept), []);
+          checked += 1;
+        }
+      }
+    }
+  }
+  assert.ok(checked > 0);
 });
 
 // ── buildLineage ──

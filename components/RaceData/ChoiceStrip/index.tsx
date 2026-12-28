@@ -9,6 +9,7 @@ import { isMixedRace } from '@/services/raceTraits.service';
 import { sanitizeRaceChoice } from '@/services/raceLineage';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import ChoiceTag from '../../ChoiceTag';
+import RacePicks from '../../RacePicks';
 import type { IRaceView } from '../types';
 import ChoiceStripHandles from './handles';
 import '@/styles/components/raceChoiceStrip.scss';
@@ -22,8 +23,8 @@ interface IProps {
 }
 
 /**
- * A faixa de escolha no topo da página da raça (modo escolha): usar esta raça
- * e a sub-raça.
+ * A faixa de escolha no topo da página da raça (modo escolha): usar esta raça,
+ * a sub-raça, a linhagem e as opções das habilidades.
  */
 const ChoiceStrip = ({ race, choice, focusedSub, onFocusSub }: IProps) => {
   const handles = useCssHandles(ChoiceStripHandles);
@@ -146,6 +147,15 @@ const ChoiceStrip = ({ race, choice, focusedSub, onFocusSub }: IProps) => {
           {warnSub.availability.sex === 'M' ? 'masculinos' : 'femininas'} em
           criações novas. É um aviso; a escolha não é bloqueada.
         </p>
+      )}
+      {!taken && using && entry && (
+        <RacePicks
+          race={entry}
+          choice={draft.choice}
+          onChange={(next) =>
+            choice.onChange({ slug: race.slug, choice: next })
+          }
+        />
       )}
       {!taken && (
         <div className={handles.raceStripActs}>

@@ -61,7 +61,7 @@ const SkillsStep = () => {
   if (k.kit?.locked) return <KitLocked className={k.name} />;
   const chosen = d.classSkills;
   const g = d.grants;
-  // Mestiço: the traits grant extra picks, some from a closed list.
+  // The race's traits grant extra picks, some from a closed list.
   const mixed = !!data.context.hybrid;
   const fold = (text: string) =>
     text
@@ -70,23 +70,25 @@ const SkillsStep = () => {
       .toLowerCase();
   /** One entry per versatile pick and per skill group, in the sheet's order. */
   const skillGroups = d.grantEntries.filter((e) => e.kind === 'skills');
+  const fixedSkills = [
+    ...new Set(d.grantEntries.flatMap((e) => (e.skill ? [e.skill] : []))),
+  ];
   const versatileSlots = d.grantEntries.flatMap((e) =>
     e.kind === 'versatile' ? Array.from({ length: e.n }, () => e) : []
   );
   const allows = (only: string[] | undefined, value: string) =>
     !only?.length || only.some((o) => fold(o) === fold(value));
-  const groups =
-    mixed && skillGroups.some((e) => e.only?.length)
-      ? skillGroups.map((entry, i) => ({
-          entry,
-          from: skillGroups.slice(0, i).reduce((sum, e) => sum + e.n, 0),
-        }))
-      : [
-          {
-            entry: undefined,
-            from: 0,
-          },
-        ];
+  const groups = skillGroups.some((e) => e.only?.length)
+    ? skillGroups.map((entry, i) => ({
+        entry,
+        from: skillGroups.slice(0, i).reduce((sum, e) => sum + e.n, 0),
+      }))
+    : [
+        {
+          entry: undefined,
+          from: 0,
+        },
+      ];
   // Quantas fontes já dão cada perícia: duas = especialização, o teto.
   const sourceMap = skillSources(chosen, d.grantEntries, g);
   // A class grant already on the sheet is one more source.
@@ -151,9 +153,11 @@ const SkillsStep = () => {
           <p>
             {k.name}: escolha <b>{n ?? 'as'}</b> perícia{n === 1 ? '' : 's'}
             {k.skills.list.length > 0 ? ' desta lista' : ''}.{' '}
-            {mixed && d.grantTotals.skills + d.grantTotals.versatile > 0
-              ? 'As escolhas da herança vêm abaixo.'
-              : 'A raça não dá perícia.'}
+            {d.grantTotals.skills + d.grantTotals.versatile > 0
+              ? `As escolhas da ${mixed ? 'herança' : 'raça'} vêm abaixo.`
+              : fixedSkills.length > 0
+                ? `A raça já dá ${fixedSkills.join(' e ')}.`
+                : 'A raça não dá perícia.'}
           </p>
         </div>
         <div className={lu.luCounter}>
@@ -312,7 +316,7 @@ const SkillsStep = () => {
               kind: 'skill' as const,
               value: '',
             };
-            const slot = mixed ? versatileSlots[i] : undefined;
+            const slot = versatileSlots[i];
             const only = slot?.only;
             const label =
               slot?.label ??
@@ -340,8 +344,10 @@ const SkillsStep = () => {
             return (
               <div key={i} className={handles.crPickRow}>
                 <span>
-                  Escolha versátil {i + 1} · {label ?? 'raça'}: perícia, kit de
-                  ferramenta, instrumento musical ou idioma
+                  Escolha versátil {i + 1} · {label ?? 'raça'}:{' '}
+                  {only?.length
+                    ? only.join(' ou ')
+                    : 'perícia, kit de ferramenta, instrumento musical ou idioma'}
                 </span>
                 <div role="radiogroup" aria-label="Tipo da escolha versátil">
                   {(

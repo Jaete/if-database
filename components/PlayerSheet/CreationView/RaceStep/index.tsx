@@ -7,9 +7,11 @@ import { hybridPointsOf } from '@/lib/hybrid/rules';
 import { ATTRIBUTE_LABELS } from '@/lib/levelUp';
 import { isMixed } from '@/lib/raceRules';
 import type { AttributeKey } from '@/lib/stats';
+import type { ICitizenRaceChoice } from '@/db/citizens/citizen.d';
 import { useCatalogRequest } from '../../CatalogLayerContext';
 import LevelUpButton from '@/components/LevelUpButton';
 import RaceCrest from '@/components/RaceCrest';
+import RacePicks from '@/components/RacePicks';
 import LevelUpDetail from '../../LevelUpDetail';
 import LevelUpPill from '../../LevelUpPill';
 import LevelUpViewHandles from '../../LevelUpView/handles';
@@ -162,6 +164,16 @@ const RaceStep = ({ part, onPart }: IProps) => {
             {d.race ? 'Trocar no códice' : 'Abrir o códice de raças'}
           </LevelUpButton>
         </div>
+        {d.race && !creation.recalculating.race && (
+          <RacePicks
+            race={d.race}
+            choice={(player.raceChoice ?? {}) as ICitizenRaceChoice}
+            disabled={!creation.canEdit}
+            onChange={(raceChoice) =>
+              creation.patch({ fields: { raceChoice } })
+            }
+          />
+        )}
         {d.race && (
           <div className={lu.luNote}>
             Idiomas da raça (já incluídos):{' '}

@@ -1,0 +1,77 @@
+@use '../../styles/globals' as *;
+
+// What a race asks to choose at creation (components/RacePicks): shown in the
+// creation's race step and in the codex.
+
+.racePicks {
+  display: grid;
+  gap: $spacing-4;
+}
+
+.racePicksGroup {
+  display: grid;
+  gap: $spacing-2;
+}
+
+.racePicksLabel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-2;
+  @include main-sm($color-text, $font-weight-semibold);
+}
+
+.racePicksMissing {
+  padding: 0 $spacing-2;
+  border: 1px solid $color-accent-line;
+  border-radius: $radius-sm;
+  background: $accent-overlay;
+  @include main-xs($color-accent, $font-weight-semibold, 1.6);
+}
+
+.racePicksText {
+  margin: 0;
+  white-space: pre-line;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.5);
+}
+
+.racePicksOptions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: $spacing-2;
+}
+
+.racePicksOption {
+  min-height: $spacing-11;
+  padding: $spacing-2 $spacing-3;
+  border: 1px solid $color-border-control;
+  border-radius: $radius-md;
+  background: $surface;
+  text-align: left;
+  cursor: pointer;
+  @include main-sm($color-text, $font-weight-regular, 1.4);
+  @include focus-ring;
+
+  &:hover:not(:disabled) {
+    border-color: $color-accent-line;
+    background: $accent-overlay;
+  }
+  &[aria-checked='true'] {
+    border-color: $color-accent-line;
+    background: $accent-overlay-hover;
+    box-shadow: inset 0 0 0 1px $color-accent-line;
+  }
+  &:disabled {
+    cursor: not-allowed;
+  }
+}
+
+.racePicksName {
+  display: block;
+  font-weight: $font-weight-semibold;
+}
+
+.racePicksNote {
+  display: block;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+}
