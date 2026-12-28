@@ -25,6 +25,14 @@ const textOfPower = (power: IKitPower) =>
   [
     power.name,
     ...power.tags,
+    // Fields the document gives in their own column or labelled line.
+    power.type ?? '',
+    power.trigger ?? '',
+    power.duration ?? '',
+    power.range ?? '',
+    power.limitNote ?? '',
+    ...power.costs.map((c) => c.text),
+    ...(power.requires ?? []).flatMap((r) => (r.kind === 'text' ? r.text : [])),
     power.summary ?? '',
     power.description,
     ...(power.tables ?? []).flatMap((t) => [t.head, ...t.rows].flat()),
@@ -476,7 +484,18 @@ export function applyOverlay(
     });
   }
 
-  const { unarmored, martialArts } = overlay.combat ?? {};
+  const { unarmored, martialArts, restrictedWeapons } = overlay.combat ?? {};
+  if (restrictedWeapons) {
+    const { quote, ...restriction } = restrictedWeapons;
+    const where = 'combat.restrictedWeapons';
+    if (!quoted(where, quote)) {
+      // already reported
+    } else if (restriction.properties.some((p) => !quote.includes(p))) {
+      fail(where, 'Propriedade fora do trecho citado.');
+    } else {
+      kit.combat = { ...kit.combat, restrictedWeapons: restriction };
+    }
+  }
   if (unarmored) {
     const { ref, setId, integrated, quote } = unarmored;
     const power = byRef(ref);

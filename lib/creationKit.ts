@@ -46,6 +46,8 @@ export interface IKitItem {
   icon: string | null;
   /** The catalog's "Categoria" column of a weapon (Simples, Marcial...). */
   training: string | null;
+  /** Catalog properties ("Pesada"). */
+  properties?: string[];
 }
 
 const fold = (text: string) =>
@@ -65,10 +67,26 @@ export const excludedOptions = (
   items: readonly IKitItem[],
   className: string
 ): (IKitItem & { reason: string })[] =>
-  grantOptions({ ...grant, except: [] }, items).flatMap((item) => {
-    const rule = (grant.except ?? []).find((n) => namedAfter(item.name, n));
-    return rule ? [{ ...item, reason: `${className} não usa ${rule}.` }] : [];
-  });
+  grantOptions({ ...grant, except: [], withoutProperties: [] }, items).flatMap(
+    (item) => {
+      const rule = (grant.except ?? []).find((n) => namedAfter(item.name, n));
+      if (rule) return [{ ...item, reason: `${className} não usa ${rule}.` }];
+      const property = barredBy(grant, item);
+      return property
+        ? [
+            {
+              ...item,
+              reason: `Armas com a propriedade ${property} ficam fora desta escolha.`,
+            },
+          ]
+        : [];
+    }
+  );
+
+const barredBy = (grant: IKitStartingGrant, item: IKitItem) =>
+  grant.withoutProperties?.find((name) =>
+    item.properties?.some((p) => fold(p) === fold(name))
+  );
 
 /** The stored pick of an optional grant the player declined. */
 export const DECLINED_GRANT = 'none';
@@ -87,7 +105,8 @@ export const grantOptions = (
           (!f.training ||
             f.training.some((t) => fold(t) === fold(item.training ?? '')))
       ) &&
-      !(grant.except ?? []).some((name) => namedAfter(item.name, name))
+      !(grant.except ?? []).some((name) => namedAfter(item.name, name)) &&
+      !barredBy(grant, item)
   );
 
 // ── Picks ────────────────────────────────────────────────

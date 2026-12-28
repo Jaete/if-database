@@ -61,7 +61,7 @@ async function loadStartingItems(kit: IClassKit): Promise<IKitItem[]> {
     offShop: { $ne: true },
   })
     .select(
-      'name kind categoryKey categoryName tier twoHanded icon extra.categoria'
+      'name kind categoryKey categoryName tier twoHanded icon properties extra.categoria'
     )
     .sort({ categoryName: 1, name: 1 })
     .lean<
@@ -74,6 +74,7 @@ async function loadStartingItems(kit: IClassKit): Promise<IKitItem[]> {
         tier: string | null;
         twoHanded?: boolean;
         icon?: string | null;
+        properties?: string[];
         extra?: { categoria?: unknown };
       }[]
     >();
@@ -87,6 +88,7 @@ async function loadStartingItems(kit: IClassKit): Promise<IKitItem[]> {
     twoHanded: !!d.twoHanded,
     icon: d.icon ?? null,
     training: typeof d.extra?.categoria === 'string' ? d.extra.categoria : null,
+    properties: d.properties ?? [],
   }));
 }
 

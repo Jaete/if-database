@@ -1,5 +1,5 @@
 import type { IKitWeaponMatch } from '../db/classes/classKit.d';
-import { weaponMatches } from './classRules/proficiencies';
+import { weaponMatches, weaponRestricted } from './classRules/proficiencies';
 import type { ItemAbility, ItemEffect } from '../services/itemTopic.service';
 import type { IAcClassRule } from './armorClassRules';
 import { flatBonusAt } from './armorClassRules';
@@ -678,6 +678,7 @@ const RANGED_CATEGORIES = new Set([
   'fuzil',
   'pistolas',
   'armas-de-fogo-antigas-e-modernas',
+  'armas-de-fogo',
   'boomerang',
 ]);
 
@@ -912,15 +913,24 @@ export function computeWeaponLine(
 
   const override = options.weaponOverrides?.[snapshot.categoryKey];
   const decided = typeof override === 'boolean' ? override : null;
+  const restricted = !!options.weaponGrants?.some((match) =>
+    weaponRestricted(match, snapshot)
+  );
+  const granted = !!options.weaponGrants?.some((match) =>
+    weaponMatches(match, snapshot)
+  );
   const recognized =
     classWeapon ||
-    isProficientWith(options.weaponProficiencies, snapshot.categoryName) ||
-    !!options.weaponGrants?.some((match) => weaponMatches(match, snapshot));
+    (!restricted &&
+      isProficientWith(options.weaponProficiencies, snapshot.categoryName)) ||
+    granted;
   const proficient = decided ?? recognized;
   if (decided === null && !recognized) {
     warnings.push({
       type: 'proficiency-unknown',
-      message: `Proficiência com ${snapshot.categoryName} não reconhecida no texto da classe; o acerto vai sem ela.`,
+      message: restricted
+        ? `${snapshot.name} exige concessão expressa de arquétipo ou outra fonte; o acerto vai sem proficiência.`
+        : `Proficiência com ${snapshot.categoryName} não reconhecida no texto da classe; o acerto vai sem ela.`,
     });
   }
 

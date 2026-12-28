@@ -15,6 +15,7 @@ import {
   typeFromText,
   type IPowerText,
 } from './powers';
+import { isTabular, parseTabular } from './tabular';
 import type { IClassDocIssue } from './types';
 
 const UNSETTLED = /conferir/i;
@@ -110,7 +111,7 @@ const recordOf = (head: string[], cells: string[]) =>
 
 // ── Front matter and class header ────────────────────────
 
-function preamble(ctx: IParseContext, section: ISection) {
+export function preamble(ctx: IParseContext, section: ISection) {
   for (const block of section.blocks) {
     const first = block.raw[0];
     const version = first.match(/^\*\*Versão:\*\* *(\S+)/);
@@ -135,7 +136,7 @@ function preamble(ctx: IParseContext, section: ISection) {
   }
 }
 
-function classHeader(ctx: IParseContext, section: ISection) {
+export function classHeader(ctx: IParseContext, section: ISection) {
   ctx.kit.name = section.title
     .toLocaleLowerCase('pt-BR')
     .replace(/^./, (c) => c.toLocaleUpperCase('pt-BR'));
@@ -159,7 +160,7 @@ function classHeader(ctx: IParseContext, section: ISection) {
   }
 }
 
-function info(ctx: IParseContext, section: ISection) {
+export function info(ctx: IParseContext, section: ISection) {
   for (const block of section.blocks) {
     if (block.kind !== 'table') {
       rule(ctx, section.title, block);
@@ -753,6 +754,10 @@ function media(ctx: IParseContext, section: ISection) {
 export function parseSections(ctx: IParseContext, sections: ISection[]) {
   if (isCompact(sections)) {
     parseCompact(ctx, sections);
+    return;
+  }
+  if (isTabular(sections)) {
+    parseTabular(ctx, sections);
     return;
   }
   let preambleOpen = true;

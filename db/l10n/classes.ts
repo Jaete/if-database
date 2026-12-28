@@ -102,6 +102,8 @@ export const parseClassRoles = (raw?: string): ClassRole[] => {
     known.set(role.id, role.id);
     known.set(classSlug(role.label), role.id);
   }
+  // The name the 2.0 documents use for it.
+  known.set(classSlug('Controle de campo'), 'controle');
   const roles: ClassRole[] = [];
   for (const token of (raw ?? '').split(',')) {
     const role = known.get(classSlug(token));

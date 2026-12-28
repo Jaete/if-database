@@ -42,10 +42,19 @@ function techniqueProficiencies(
   });
 }
 
+/** Travels with the grants, so whoever reads the weapons sees it too. */
+function restrictionOf(kit: IClassKit): ISheetProficiency[] {
+  const restricts = kit.combat?.restrictedWeapons;
+  return restricts
+    ? [{ origin: kit.name, weapons: { categories: [], restricts } }]
+    : [];
+}
+
 export const sheetProficiencies = (
   kit: IClassKit,
   sheet: IClassSheet
 ): ISheetProficiency[] => [
+  ...restrictionOf(kit),
   ...archetypeProficiencies(kit, sheet),
   ...techniqueProficiencies(kit, sheet),
 ];
@@ -90,5 +99,18 @@ export function weaponMatches(
     match.categories.includes(category) ||
     (!!match.named?.categories.includes(category) &&
       new RegExp(`\\b${fold(match.named.word)}`).test(fold(weapon.name)))
+  );
+}
+
+export function weaponRestricted(
+  { restricts }: IKitWeaponMatch,
+  weapon: { categoryKey: string; properties: readonly string[] }
+): boolean {
+  const category = weapon.categoryKey.split(':').pop() ?? '';
+  return (
+    !!restricts?.categories.includes(category) &&
+    restricts.properties.some((name) =>
+      weapon.properties.some((p) => fold(p) === fold(name))
+    )
   );
 }

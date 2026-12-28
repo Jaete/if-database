@@ -247,6 +247,19 @@ export interface IKitWeaponMatch {
   categories: string[];
   /** Broader categories where only items with `word` in the name count. */
   named?: { categories: string[]; word: string };
+  /** Takes away instead of giving: see `IKitWeaponRestriction`. */
+  restricts?: IKitWeaponRestriction;
+}
+
+/**
+ * Catalog weapons the class proficiency text does not reach: only an express
+ * grant (or the staff) makes the sheet proficient with them.
+ */
+export interface IKitWeaponRestriction {
+  /** Category slugs the restriction applies to. */
+  categories: string[];
+  /** Catalog weapon properties, any of which restricts ("Pesada"). */
+  properties: string[];
 }
 
 /**
@@ -358,6 +371,8 @@ export interface IKitStartingGrant {
   }[];
   /** Catalog item names left out. */
   except?: string[];
+  /** Items with any of these catalog properties are left out. */
+  withoutProperties?: string[];
   /** May be declined, with nothing given in its place. */
   optional?: boolean;
 }
@@ -377,6 +392,7 @@ export interface IKitCreation {
 
 /** Class rules that change the combat numbers of the sheet. */
 export interface IKitCombat {
+  restrictedWeapons?: IKitWeaponRestriction;
   /** AC with no armor and no shield: 10 + the attribute chosen in `setId`. */
   unarmored?: {
     powerId: string;

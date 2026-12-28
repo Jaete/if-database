@@ -44,6 +44,7 @@ const IMPORTABLE: Record<string, IClassImportConfig> = {
   cavaleiro: { replacesSameSlug: true },
   espadachim: { replacesSameSlug: true },
   monge: { replacesSameSlug: true },
+  atirador: { replacesSameSlug: true },
 };
 
 const DOCS_DIR =

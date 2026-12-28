@@ -82,6 +82,7 @@ const LABELS: Record<string, IKitClassification | string> = {
   'Passiva (configuração)': one('passive'),
   'Escolha / passiva': one('passive', ACQUIRED_CHOICE),
   Narrativa: one('narrative'),
+  'Ativação Narrativa': one('narrative'),
   Livre: one('free'),
   'Ativação livre': one('free'),
   Condicional: one('conditional'),
@@ -161,6 +162,7 @@ const RESOURCE_BY_NAME = new Map(
 );
 
 const INTEGRATED = /^integrada(?: (?:a|ao) .+)?$/;
+const CONDITIONAL_INTEGRATED = /^ativacao condicional integrada (?:a|ao) /;
 
 /** "+2 PC ao ...", "1 PC adicional, ...": the opening of an upgrade. */
 const COST_ON_USE = /^(?:\+\d+ (?:PC|MP)\b|\d+ (?:PC|MP) adicional\b)/;
@@ -181,6 +183,26 @@ export function classifyActivation(
   if (found) return structuredClone(found);
   if (INTEGRATED.test(key(label)) && !/ ou |[/;+]/.test(label)) {
     return { reason: INTEGRATED_REASON };
+  }
+  // "Ativação Condicional integrada à Movimentação" names what it modifies.
+  if (
+    CONDITIONAL_INTEGRATED.test(key(label)) &&
+    !/ ou | e |[/;+]/.test(label)
+  ) {
+    return one('conditional');
+  }
+  // "Ação Combinada (Padrão + Movimentação)" spells the resources out.
+  const spelled = key(label).match(/^acao combinada \((.+)\)$/)?.[1];
+  if (spelled) {
+    const named = spelled
+      .split('+')
+      .map((p) =>
+        RESOURCE_BY_NAME.get(p.trim().replace(/^(?=padrao|bonus)/, 'acao '))
+      );
+    const resources = [...new Set(named)].filter((p) => p !== undefined);
+    if (resources.length > 1 && resources.length === named.length) {
+      return { activations: [{ kind: 'combined', resources }] };
+    }
   }
   // "A + B": both resources are spent. Any other part keeps it unknown.
   const parts = label.split('+').map((p) => RESOURCE_BY_NAME.get(key(p)));

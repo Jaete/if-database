@@ -1,5 +1,6 @@
 import type {
   IClassKit,
+  IKitWeaponRestriction,
   IKitClassification,
   IKitCreation,
   IKitEnergyRule,
@@ -43,6 +44,7 @@ export interface IClassOverlay {
   archetypeDc?: { id: string; dc: string; quote: string }[];
   /** Combat rules of the class; every name must be in its quote. */
   combat?: {
+    restrictedWeapons?: IKitWeaponRestriction & { quote: string };
     unarmored?: {
       ref: string;
       setId: string;
