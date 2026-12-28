@@ -21,6 +21,7 @@ export interface INavFlags {
   canManageAdventures?: boolean;
   canSeeLinkedAccounts?: boolean;
   canEditPortal?: boolean;
+  canManageMedals?: boolean;
 }
 
 export const isNavGroup = (entry: TNavEntry): entry is INavGroup =>
@@ -80,6 +81,9 @@ export const navEntriesFor = (
           { href: '/cms/portal', label: 'Portal' },
           { href: '/cms/inicio', label: 'Tela inicial' },
         ]
+      : []),
+    ...(flags?.canManageMedals
+      ? [{ href: '/cms/medalhas', label: 'Medalhas' }]
       : []),
   ];
   return staffItems.length

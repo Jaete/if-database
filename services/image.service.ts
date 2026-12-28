@@ -4,6 +4,7 @@ import CitizenModel from '../db/citizens/citizens';
 import ImageModel from '../db/images/images';
 import ItemCategoryModel from '../db/itemCategories/itemCategories';
 import ItemModel from '../db/items/items';
+import MedalModel from '../db/medals/medals';
 import MonsterModel from '../db/monsters/monsters';
 import PlayerModel from '../db/players/players';
 import PortalModel from '../db/portal/portals';
@@ -174,6 +175,7 @@ export async function deleteUnreferencedImages(ids: Iterable<string>) {
         PlayerModel.exists({ $or: [{ image: url }, { icon: url }] }),
         ItemModel.exists({ icon: url }),
         ItemCategoryModel.exists({ banner: url }),
+        MedalModel.exists({ icon: url }),
       ]);
       if (used.some(Boolean)) continue;
       await ImageModel.deleteOne({ _id: id });

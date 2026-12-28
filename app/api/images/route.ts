@@ -10,7 +10,10 @@ import {
 import { isSameOrigin } from '@/lib/embedRequest';
 
 /** `?use=<key>` picks one of these sizes; anything else gets the default. */
-const PRESETS = new Map([['class', { maxSide: 1440 }]]);
+const PRESETS = new Map([
+  ['class', { maxSide: 1440 }],
+  ['medal', { maxSide: 256 }],
+]);
 
 // sharp é nativo: só roda no Node, nunca no edge.
 export const runtime = 'nodejs';

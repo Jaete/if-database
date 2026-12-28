@@ -48,6 +48,7 @@
     "test:home": "npx tsx __tests__/navEntries.test.ts && npx tsx __tests__/homeValidate.test.ts",
     "test:adventureturn": "npx tsx __tests__/adventureTurn.test.ts",
     "test:home:db": "ALLOW_DB_TESTS=1 npx tsx __tests__/homeContent.db.test.ts",
+    "test:medals": "npx tsx __tests__/medalImport.test.ts && npx tsx __tests__/medalMessages.test.ts && npx tsx __tests__/navEntries.test.ts && ALLOW_DB_TESTS=1 npx tsx __tests__/medals.db.test.ts",
     "test:roles": "npx tsx __tests__/roles.test.ts",
     "test:forum-login": "npx tsx __tests__/forumLogin.test.ts",
     "test:item-columns": "npx tsx __tests__/itemColumns.test.ts",

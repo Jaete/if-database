@@ -15,5 +15,7 @@ export interface ISessionUser {
   canSeeLinkedAccounts?: boolean;
   // Só mostram o link do painel do portal; a barreira real é a API.
   canEditPortal?: boolean;
+  // Só mostra o link das medalhas; a barreira real é a página e a API.
+  canManageMedals?: boolean;
   isPortalOwner?: boolean;
 }

@@ -1,0 +1,707 @@
+@use '../../styles/globals' as *;
+
+.medals {
+  max-width: 66rem;
+  margin: 0 auto;
+  padding: $spacing-6 $spacing-5 $spacing-16;
+
+  @include mobile {
+    padding: $spacing-16 $spacing-4 $spacing-12;
+  }
+}
+
+.medalsHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: $spacing-4;
+  // Room for the fixed menu button while the page has no side margin.
+  padding: $spacing-2 0 $spacing-6 $spacing-12;
+
+  @media (min-width: 75rem) {
+    padding-left: 0;
+  }
+
+  @include mobile {
+    padding: 0 0 $spacing-5;
+  }
+}
+
+.medalsHeadText {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.medalsHeadActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: $spacing-3;
+}
+
+.medalsTitle {
+  @include cinzel-2xl($color-accent, $font-weight-bold, 1.2, 0.04em);
+  overflow-wrap: anywhere;
+
+  @include mobile {
+    @include cinzel-xl($color-accent, $font-weight-bold, 1.2, 0.04em);
+  }
+}
+
+.medalsLead {
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+  max-width: 62ch;
+  margin-top: $spacing-1;
+}
+
+.medalsBack {
+  @include main-sm($color-text-muted, $font-weight-medium, 1.3);
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-2;
+  min-height: $spacing-8;
+  margin-bottom: $spacing-1;
+  background: none;
+  border: 0;
+  border-radius: $radius-sm;
+  cursor: pointer;
+  @include focus-ring;
+
+  &:hover {
+    color: $color-accent;
+  }
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+}
+
+.medalsButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: $spacing-2;
+  min-height: $spacing-11;
+  padding: $spacing-2 $spacing-4;
+  border-radius: $radius-md;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+
+  &--primary {
+    @include btn-primary;
+    @include cinzel-sm($color-text-on-accent, $font-weight-bold, 1.2, 0.04em);
+  }
+
+  &--secondary {
+    @include btn-secondary;
+    @include cinzel-sm($color-text, $font-weight-bold, 1.2, 0.04em);
+  }
+
+  &--danger {
+    @include btn-danger;
+    @include cinzel-sm($color-danger, $font-weight-bold, 1.2, 0.04em);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.medalsTabs {
+  display: flex;
+  gap: $spacing-1;
+  padding: $spacing-1;
+  border: 1px solid $color-border-control;
+  border-radius: $radius-md;
+  background: $surface;
+}
+
+.medalsTab {
+  @include main-sm($color-text-muted, $font-weight-medium, 1);
+  min-height: $spacing-9;
+  padding: 0 $spacing-3;
+  border: 1px solid transparent;
+  border-radius: $radius-sm;
+  background: none;
+  cursor: pointer;
+  @include focus-ring;
+
+  &[aria-pressed='true'] {
+    color: $color-accent;
+    background: $surface-raised;
+    border-color: with-alpha($color-accent-line, 0.6);
+  }
+}
+
+.medalsSaved {
+  @include main-sm($color-success, $font-weight-medium, 1.4);
+
+  &:not(:empty) {
+    margin-bottom: $spacing-4;
+  }
+}
+
+.medalsFailure {
+  @include main-sm($color-error, $font-weight-medium, 1.4);
+  margin-bottom: $spacing-4;
+}
+
+// ── list ────────────────────────────────────────────────────
+
+.medalListTools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-3;
+  padding-bottom: $spacing-4;
+
+  > label {
+    max-width: 24rem;
+  }
+}
+
+.medalListCountText {
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+}
+
+.medalListEmpty {
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+}
+
+.medalList {
+  list-style: none;
+  border-top: 1px solid $color-border-strong;
+}
+
+.medalRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: $spacing-2 $spacing-5;
+  border-bottom: 1px solid $color-border;
+  transition: background-color 0.2s ease;
+
+  &:hover {
+    background: $accent-overlay;
+  }
+
+  @include mobile {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+
+.medalRowMain {
+  display: grid;
+  grid-template-columns: $spacing-14 minmax(0, 1fr);
+  align-items: center;
+  gap: $spacing-4;
+  width: 100%;
+  padding: $spacing-3 $spacing-2;
+  background: none;
+  border: 0;
+  border-radius: $radius-md;
+  text-align: left;
+  cursor: pointer;
+  @include focus-ring;
+
+  @include mobile {
+    align-items: start;
+    padding-bottom: $spacing-1;
+  }
+}
+
+.medalRowThumb {
+  display: block;
+  width: $spacing-14;
+}
+
+.medalRowTitle {
+  @include cinzel-md($color-text, $font-weight-bold, 1.3);
+  display: block;
+
+  .medalRow:hover & {
+    color: $color-accent;
+  }
+}
+
+.medalRowText {
+  @include main-sm($color-text-muted, $font-weight-regular, 1.45);
+  display: block;
+  max-width: 66ch;
+  margin-top: $spacing-1;
+  overflow-wrap: anywhere;
+}
+
+.medalRowFlag {
+  @include main-xs($color-warning, $font-weight-semibold, 1.4);
+  display: block;
+  margin-top: $spacing-1;
+}
+
+.medalRowCount {
+  @include main-sm($color-accent, $font-weight-medium, 1.3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: $spacing-2;
+  min-width: 8rem;
+  min-height: $spacing-11;
+  padding: 0 $spacing-2;
+  background: none;
+  border: 0;
+  border-radius: $radius-sm;
+  cursor: pointer;
+  @include focus-ring;
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+
+  &:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  &--none {
+    color: $color-text-subtle;
+  }
+
+  @include mobile {
+    justify-content: flex-start;
+    margin-left: calc(#{$spacing-14} + #{$spacing-4});
+  }
+}
+
+// ── form and preview ────────────────────────────────────────
+
+.medalEdit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20rem;
+  gap: $spacing-10;
+  align-items: start;
+
+  @include mobile {
+    grid-template-columns: minmax(0, 1fr);
+    gap: $spacing-8;
+  }
+}
+
+.medalForm {
+  display: grid;
+  gap: $spacing-6;
+}
+
+.medalIconField {
+  display: grid;
+  gap: $spacing-2;
+}
+
+.medalIconThumb {
+  flex: none;
+  width: 5.5rem;
+}
+
+.medalActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-3;
+  padding-top: $spacing-5;
+  border-top: 1px solid $color-border;
+}
+
+.medalDelete {
+  margin-left: auto;
+}
+
+.medalPreviewTitle {
+  @include cinzel-md($color-text, $font-weight-bold, 1.3);
+  margin-bottom: $spacing-3;
+}
+
+.medalPreviewCard {
+  padding: $spacing-5 $spacing-6;
+  background: $surface;
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+}
+
+.medalPreviewHead {
+  @include caption($color-text-subtle, $font-weight-semibold);
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: $spacing-3;
+}
+
+.medalPreviewList {
+  display: flex;
+  justify-content: center;
+  gap: $spacing-1;
+  list-style: none;
+
+  li {
+    width: $spacing-11;
+  }
+}
+
+.medalPreviewFocus {
+  border-radius: $radius-full;
+  outline: 2px solid $color-focus;
+  outline-offset: 1px;
+}
+
+.medalPreviewTip {
+  @include main-xs($color-text-muted, $font-weight-regular, 1.45, 0, center);
+  max-width: 15rem;
+  margin: $spacing-4 auto 0;
+  padding: $spacing-3;
+  background: $surface-elevated;
+  border: 1px solid $color-accent-line;
+  border-radius: $radius-md;
+  overflow-wrap: anywhere;
+
+  b {
+    @include cinzel-sm($color-text, $font-weight-bold, 1.25, 0, center);
+    display: block;
+    margin-bottom: $spacing-1;
+  }
+}
+
+.medalPreviewNote {
+  @include main-xs($color-text-muted, $font-weight-regular, 1.5);
+  margin-top: $spacing-3;
+}
+
+// ── holders ─────────────────────────────────────────────────
+
+.medalHoldersLead {
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+  margin-bottom: $spacing-6;
+}
+
+.medalHolders {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: $spacing-10;
+  align-items: start;
+
+  @include mobile {
+    grid-template-columns: minmax(0, 1fr);
+    gap: $spacing-8;
+  }
+}
+
+.medalHoldersTitle {
+  @include cinzel-md($color-text, $font-weight-bold, 1.3);
+  margin-bottom: $spacing-3;
+}
+
+.medalHoldersStatus {
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+
+  &:not(:empty) {
+    margin-top: $spacing-2;
+  }
+}
+
+.medalHoldersError {
+  @include main-sm($color-error, $font-weight-regular, 1.4);
+  margin-bottom: $spacing-4;
+}
+
+.medalResults {
+  list-style: none;
+}
+
+.medalResult,
+.medalHolderRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-3;
+  min-height: $spacing-11;
+  padding: $spacing-2 0;
+  border-bottom: 1px solid $color-border;
+}
+
+.medalResult {
+  flex-wrap: nowrap;
+  cursor: pointer;
+}
+
+.medalCheck {
+  flex: none;
+  width: $spacing-5;
+  height: $spacing-5;
+  accent-color: $color-accent-fill;
+  cursor: pointer;
+  @include focus-ring;
+}
+
+.medalAccountNames {
+  flex: 1;
+  min-width: 0;
+}
+
+.medalAccountName {
+  @include cinzel-sm($color-text, $font-weight-bold, 1.3);
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.medalAccountSub {
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+  display: block;
+}
+
+.medalGrantAction {
+  margin-top: $spacing-4;
+}
+
+.medalRevoke {
+  @include flex-center();
+  flex: none;
+  width: $spacing-8;
+  height: $spacing-8;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: $radius-md;
+  background: transparent;
+  color: $color-text-muted;
+  cursor: pointer;
+  @include focus-ring;
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+
+  &:hover {
+    color: $color-danger;
+    border-color: $error-border;
+    background: $error-bg;
+  }
+
+  @include mobile {
+    width: $spacing-11;
+    height: $spacing-11;
+  }
+}
+
+.medalRevokeConfirm {
+  display: flex;
+  gap: $spacing-2;
+}
+
+.medalRevokeButton {
+  min-height: $spacing-8;
+  padding: $spacing-1 $spacing-3;
+  border-radius: $radius-md;
+  cursor: pointer;
+
+  &--ghost {
+    @include btn-ghost;
+    @include main-xs($color-text-muted, $font-weight-semibold, 1.2);
+  }
+
+  &--danger {
+    @include btn-danger;
+    @include main-xs($color-danger, $font-weight-semibold, 1.2);
+  }
+
+  @include mobile {
+    min-height: $spacing-11;
+  }
+}
+
+// ── import ──────────────────────────────────────────────────
+
+.medalImport {
+  display: grid;
+  gap: $spacing-5;
+}
+
+.medalImportPick {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: $spacing-4;
+  align-items: stretch;
+
+  @include mobile {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.medalImportDrop {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: $spacing-2;
+  min-height: 15rem;
+  padding: $spacing-5;
+  border: 1px dashed $color-border-strong;
+  border-radius: $radius-lg;
+  background: $surface;
+  text-align: center;
+  cursor: pointer;
+  @include focus-ring;
+
+  svg {
+    width: $spacing-8;
+    height: $spacing-8;
+    color: $color-accent;
+  }
+
+  strong {
+    @include cinzel-md($color-text, $font-weight-bold, 1.3, 0, center);
+  }
+
+  span {
+    @include main-xs($color-text-muted, $font-weight-regular, 1.4, 0, center);
+  }
+
+  &:hover,
+  &--over {
+    border-color: $color-accent-line;
+    background: $accent-overlay;
+  }
+}
+
+.medalImportOr {
+  @include main-xs($color-text-subtle, $font-weight-semibold);
+  align-self: center;
+  justify-self: center;
+}
+
+.medalImportPaste {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: $spacing-2;
+
+  label {
+    @include main-xs($color-text-muted, $font-weight-semibold, 1.3);
+  }
+
+  textarea {
+    @include field-input;
+    @include mono-sm($color-text, $font-weight-regular, 1.5);
+    flex: 1;
+    width: 100%;
+    min-height: 10rem;
+    padding: $spacing-2 $spacing-3;
+    border-radius: $radius-md;
+    resize: vertical;
+  }
+}
+
+.medalImportLinks,
+.medalImportFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-3;
+}
+
+.medalImportCopied {
+  @include main-xs($color-text-muted, $font-weight-regular);
+}
+
+.medalImportError {
+  @include main-sm($color-error, $font-weight-medium, 1.4);
+}
+
+.medalImportSummary {
+  @include main-md($color-text, $font-weight-medium, 1.5);
+}
+
+.medalImportOption {
+  @include main-sm($color-text, $font-weight-medium);
+  display: flex;
+  align-items: center;
+  gap: $spacing-2;
+  min-height: $spacing-11;
+  cursor: pointer;
+
+  input {
+    width: $spacing-5;
+    height: $spacing-5;
+    accent-color: $color-accent-fill;
+    @include focus-ring;
+  }
+}
+
+.medalImportRows {
+  list-style: none;
+  border-top: 1px solid $color-border-strong;
+}
+
+.medalImportRow {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-4;
+  padding: $spacing-3 $spacing-2;
+  border-bottom: 1px solid $color-border;
+}
+
+.medalImportThumb {
+  flex: none;
+  display: block;
+  width: $spacing-14;
+}
+
+.medalImportText {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.medalImportTitle {
+  @include cinzel-md($color-text, $font-weight-bold, 1.3);
+}
+
+.medalImportDescription {
+  @include main-sm($color-text-muted, $font-weight-regular, 1.45);
+  margin-top: $spacing-1;
+}
+
+.medalImportProblem {
+  @include main-xs($color-error, $font-weight-regular, 1.4);
+  margin-top: $spacing-1;
+}
+
+.medalImportIcon {
+  display: block;
+  margin-top: $spacing-2;
+}
+
+.medalImportStatus {
+  @include caption($color-text-muted, $font-weight-semibold);
+  flex: none;
+  padding: $spacing-1 $spacing-2;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-sm;
+
+  &--new {
+    color: $color-success;
+    border-color: $success-border;
+    background: $success-bg;
+  }
+
+  &--problem {
+    color: $color-error;
+    border-color: $error-border;
+    background: $error-bg;
+  }
+}

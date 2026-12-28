@@ -37,6 +37,10 @@ export const canManageAdventures = (role: MaybeRole): boolean =>
 export const canSeeLinkedAccounts = (role: MaybeRole): boolean =>
   has(role, ['admin']);
 
+/** Creates, grants and removes medals. An editor does NOT. */
+export const canManageMedals = (role: MaybeRole): boolean =>
+  has(role, ['admin', 'narrator']);
+
 /** Roles the forum group sync may switch between (never admin/editor). */
 export const isSyncableRole = (
   role: MaybeRole

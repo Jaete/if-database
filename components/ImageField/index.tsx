@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import { isImageUrl, isUploadedImageUrl } from '@/lib/imageUrl';
 import { LoadingIcon, UploadIcon } from '../Icons';
@@ -31,6 +31,10 @@ interface IProps {
    * meio). Precisa ser uma função estável.
    */
   onUploadingChange?: (uploading: boolean) => void;
+  /** Desenho próprio no lugar da miniatura (e do nome do arquivo). */
+  thumb?: ReactNode;
+  /** Do que é a imagem, quando há vários campos iguais na tela. */
+  subject?: string;
 }
 
 const isUrl = (value: string) => isImageUrl(value.trim());
@@ -61,6 +65,8 @@ const ImageField = ({
   id,
   describedBy,
   onUploadingChange,
+  thumb,
+  subject,
 }: IProps) => {
   const handles = useCssHandles(ImageFieldHandles);
   const prompt = useCssHandles(PromptModalHandles);
@@ -80,6 +86,10 @@ const ImageField = ({
     return () => onUploadingChange?.(false);
   }, [uploading, onUploadingChange]);
 
+  const action = () => {
+    if (uploading) return 'Enviando…';
+    return shown ? 'Substituir imagem' : 'Enviar imagem';
+  };
   const shown = allowExternal ? isUrl(value) : value.trim().startsWith('/');
 
   return (
@@ -90,18 +100,20 @@ const ImageField = ({
         }`}
         {...dropProps}
       >
-        <span
-          className={`${handles.imageThumb} ${applyModifiers(
-            handles.imageThumb,
-            aspect
-          )}`}
-          style={
-            shown
-              ? { backgroundImage: `url(${JSON.stringify(value.trim())})` }
-              : undefined
-          }
-          aria-hidden="true"
-        />
+        {thumb ?? (
+          <span
+            className={`${handles.imageThumb} ${applyModifiers(
+              handles.imageThumb,
+              aspect
+            )}`}
+            style={
+              shown
+                ? { backgroundImage: `url(${JSON.stringify(value.trim())})` }
+                : undefined
+            }
+            aria-hidden="true"
+          />
+        )}
         <span className={handles.imageBody}>
           {allowExternal ? (
             <input
@@ -116,7 +128,8 @@ const ImageField = ({
               onKeyDown={(event) => event.stopPropagation()}
             />
           ) : (
-            shown && (
+            shown &&
+            !thumb && (
               <span className={handles.imageName}>
                 {fileName(value.trim())}
               </span>
@@ -128,6 +141,7 @@ const ImageField = ({
               id={id}
               className={handles.imageUpload}
               aria-describedby={describedBy}
+              aria-label={subject ? `${action()}: ${subject}` : undefined}
               disabled={uploading}
               onClick={openPicker}
             >
@@ -138,11 +152,7 @@ const ImageField = ({
               ) : (
                 <UploadIcon className={handles.imageUploadIcon} />
               )}
-              {uploading
-                ? 'Enviando…'
-                : shown
-                  ? 'Substituir imagem'
-                  : 'Enviar imagem'}
+              {action()}
             </button>
             <span className={handles.imageHint}>ou solte um arquivo aqui</span>
           </span>

@@ -1,6 +1,10 @@
 import type { ISessionUser } from '@/lib/sessionUser';
 import { canEditPortal, isPortalOwner } from '../lib/portalAccess';
-import { canManageAdventures, canSeeLinkedAccounts } from '../lib/roles';
+import {
+  canManageAdventures,
+  canManageMedals,
+  canSeeLinkedAccounts,
+} from '../lib/roles';
 import type { getAuthorizedSession } from './auth.service';
 
 type Session = NonNullable<Awaited<ReturnType<typeof getAuthorizedSession>>>;
@@ -27,6 +31,7 @@ export async function toSessionUser(session: Session): Promise<ISessionUser> {
     canManageAdventures: canManageAdventures(session.role),
     canSeeLinkedAccounts: canSeeLinkedAccounts(session.role),
     canEditPortal: await safeCanEditPortal(session),
+    canManageMedals: canManageMedals(session.role),
     isPortalOwner: isPortalOwner(session),
   };
 }

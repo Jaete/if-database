@@ -59,6 +59,7 @@ const ROLES: readonly { value: string; label: string; flags: INavFlags }[] = [
       canEditPortal: true,
       canManageAdventures: true,
       canSeeLinkedAccounts: true,
+      canManageMedals: true,
     },
   },
 ];

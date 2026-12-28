@@ -41,8 +41,9 @@ test('cada permissão libera só os seus links, na ordem do menu', () => {
     ['canManageAdventures', ['/aventuras']],
     ['canSeeLinkedAccounts', ['/contas-vinculadas']],
     ['canEditPortal', ['/cms/portal', '/cms/inicio']],
+    ['canManageMedals', ['/cms/medalhas']],
   ];
-  for (let mask = 0; mask < 8; mask += 1) {
+  for (let mask = 0; mask < 16; mask += 1) {
     const on = links.filter((_, index) => mask & (1 << index));
     const flags = Object.fromEntries(on.map(([flag]) => [flag, true]));
     assert.deepEqual(
