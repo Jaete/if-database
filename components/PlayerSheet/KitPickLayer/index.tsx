@@ -3,11 +3,11 @@
 import { useState } from 'react';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import {
+  judgeChoice,
   judgeTechnique,
   type IDraftPick,
   type ISlotPick,
 } from '@/lib/kitDraft';
-import type { IKitPlanChoice } from '@/lib/levelUp';
 import InlineNotice from '../../InlineNotice';
 import LevelUpButton from '../../LevelUpButton';
 import Spinner from '../../Spinner';
@@ -195,6 +195,10 @@ const StaffPick = ({ request }: { request: TSheetPick }) => {
   const draft: IKitStaffDraft =
     read<IKitStaffDraft>('classPicks') ?? data.picks;
   const write = (next: IKitStaffDraft) => setField('classPicks', next);
+  const marked: Record<string, string[]> = {};
+  for (const { setId, optionId } of draft.choices ?? []) {
+    marked[setId] = [...(marked[setId] ?? []), optionId];
+  }
   const locked = (reasons: readonly string[], what: string) =>
     reasons.length && reason.trim()
       ? addReason(draft.reason, `${what}: ${reason.trim()}`)
@@ -226,19 +230,33 @@ const StaffPick = ({ request }: { request: TSheetPick }) => {
   }
 
   if (request.kind === 'choice') {
-    const choice = data.choices.find((c) => c.setId === request.setId);
+    const found = data.choices.find((c) => c.setId === request.setId);
     const stored = draft.choices ?? [];
     const values = {
       [request.setId]: stored
         .filter((c) => c.setId === request.setId)
         .map((c) => c.optionId),
     };
+    // Judged with the draft included: the reason typed follows these locks.
+    const choice =
+      found &&
+      judgeChoice(
+        found,
+        {
+          openSlots: [],
+          current: [],
+          powers: data.powers,
+          bySlot: data.bySlot,
+        },
+        draft.techniques ?? [],
+        values
+      );
     return (
       <Frame title={`Escolhas de ${name}`}>
         <div className={`${lu.luContent} ${lu.luContent}--single`}>
           <div className={lu.luPane}>
             <KitChoiceSets
-              choices={choice ? [choice as IKitPlanChoice] : []}
+              choices={choice ? [choice] : []}
               values={values}
               powers={[]}
               staff={staff}
@@ -289,7 +307,7 @@ const StaffPick = ({ request }: { request: TSheetPick }) => {
     // As the picker judged it, the draft included.
     const judged =
       state && power
-        ? judgeTechnique(state, power, others, current ? [current] : [])
+        ? judgeTechnique(state, power, others, current ? [current] : [], marked)
         : null;
     const option = judged?.options?.find((o) => o.id === pick?.option);
     const label = pick
@@ -328,6 +346,7 @@ const StaffPick = ({ request }: { request: TSheetPick }) => {
         value={current ?? null}
         others={others}
         freed={current ? [current] : []}
+        chosen={marked}
         archetypeId={data.archetypeId}
         staff={staff}
         onChange={put}

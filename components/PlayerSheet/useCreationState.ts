@@ -73,6 +73,9 @@ const mergeKit = (
     ...(a.equipment || b.equipment
       ? { equipment: { ...a.equipment, ...b.equipment } }
       : {}),
+    ...(a.extraChoices || b.extraChoices
+      ? { extraChoices: { ...a.extraChoices, ...b.extraChoices } }
+      : {}),
   };
 };
 

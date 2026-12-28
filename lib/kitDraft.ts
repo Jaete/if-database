@@ -6,12 +6,18 @@
 
 import type {
   IKitLevelPlan,
+  IKitPicksView,
+  IKitPlanChoice,
   IKitPlanPool,
   IKitTechniqueState,
   TRollMode,
 } from './levelUp';
 import type { AttributeKey } from './stats';
-import { NONE_MASTERED } from './classRules/options';
+import {
+  NONE_KNOWN_BEGINNER,
+  NONE_KNOWN_GENERAL,
+  NONE_MASTERED,
+} from './classRules/options';
 import type { IOptionState } from './classRules/types';
 import type { IClassViewPower } from './classView/types';
 
@@ -31,7 +37,8 @@ const OPTION_TAKEN = 'Já escolhida.';
 const NO_OPTION_LEFT = [
   NONE_MASTERED,
   'Todas as opções já foram escolhidas.',
-  'Requer uma técnica ativa iniciante já conhecida.',
+  NONE_KNOWN_BEGINNER,
+  NONE_KNOWN_GENERAL,
 ];
 
 export interface IJudged {
@@ -54,6 +61,8 @@ export function judgeTechnique(
   if (!power.repeatable && others.some((o) => o.powerId === power.id)) {
     reasons.push(TAKEN);
   }
+  const set = state.optionSet;
+  const marked = (set && chosen[set.id]) || [];
   const options = state.options?.map((option): IOptionState => {
     const used = others.find(
       (o) => o.powerId === power.id && o.option === option.id
@@ -63,6 +72,13 @@ export function judgeTechnique(
         ...option,
         locked: true,
         reason: `Já usada na vaga do nível ${used.slotLevel}.`,
+      };
+    }
+    if (set && marked.includes(option.id)) {
+      return {
+        ...option,
+        locked: true,
+        reason: `Já escolhida em ${set.name}.`,
       };
     }
     if (option.unlockedBy && chosen[option.unlockedBy]?.includes(option.id)) {
@@ -76,8 +92,39 @@ export function judgeTechnique(
   // An option the draft gave back makes the technique usable again.
   if (options?.some((o) => !o.locked)) {
     reasons = reasons.filter((r) => !NO_OPTION_LEFT.includes(r));
+  } else if (marked.length && options?.length && !reasons.length) {
+    reasons.push(NO_OPTION_LEFT[1]);
   }
   return { reasons, ...(options ? { options } : {}) };
+}
+
+/**
+ * A level choice with the options the draft already spent in a technique of the
+ * same set locked. One the choice itself holds stays free, to be undone.
+ */
+export function judgeChoice(
+  choice: IKitPlanChoice,
+  techniques: IKitPicksView['techniques'],
+  picks: readonly IDraftPick[],
+  values: Readonly<Record<string, string[]>>
+): IKitPlanChoice {
+  const states = Object.values(techniques.bySlot).flat();
+  const spent = new Map<string, string>();
+  for (const pick of picks) {
+    const from = states.find((s) => s.powerId === pick.powerId)?.optionSet;
+    if (from?.id !== choice.setId || !pick.option) continue;
+    const name = techniques.powers.find((p) => p.id === pick.powerId)?.name;
+    spent.set(pick.option, name ?? pick.powerId);
+  }
+  if (!spent.size) return choice;
+  return {
+    ...choice,
+    options: choice.options.map((o) =>
+      !o.locked && spent.has(o.id) && !values[choice.setId]?.includes(o.id)
+        ? { ...o, locked: true, reason: `Já escolhida em ${spent.get(o.id)}.` }
+        : o
+    ),
+  };
 }
 
 /** A pick is whole once the option its technique asks for is there. */

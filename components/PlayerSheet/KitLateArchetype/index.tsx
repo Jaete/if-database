@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import type { IDraftPick } from '@/lib/kitDraft';
+import { judgeChoice, type IDraftPick } from '@/lib/kitDraft';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import InlineNotice from '../../InlineNotice';
 import LevelUpButton from '../../LevelUpButton';
@@ -75,7 +75,6 @@ const KitLateArchetype = () => {
 
   const options = data.archetype?.options ?? [];
   const chosen = options.find((a) => a.id === archetypeId);
-  const inner = chosen?.choices ?? [];
   // Read through `?.` here: React Compiler hoists property reads out of the
   // closures below, where a `!` would throw while nothing is chosen.
   const chosenName = chosen?.name ?? '';
@@ -91,6 +90,10 @@ const KitLateArchetype = () => {
   const swapCount = Object.keys(swaps).length;
   const effective = data.techniques.current.map((t, i) =>
     swaps[i] ? { slotLevel: t.slotLevel, ...swaps[i] } : t
+  );
+
+  const inner = (chosen?.choices ?? []).map((c) =>
+    judgeChoice(c, data.techniques, effective, choices)
   );
 
   const steps: IKitStep[] = [

@@ -415,6 +415,8 @@ export interface IKitTechniqueState {
   notes: string[];
   /** Internal option the technique asks for. */
   options?: IOptionState[];
+  /** Set the options come from: a level choice may draw from it too. */
+  optionSet?: { id: string; name: string };
   freeText: boolean;
   /** Archetype of an exclusive technique. */
   archetypeId?: string;

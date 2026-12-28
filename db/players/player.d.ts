@@ -30,6 +30,8 @@ export interface ICreationKit {
   choices?: ISheetChoice[];
   /** Starting grant id → catalog item id. */
   equipment?: Record<string, string>;
+  /** Extra choice id → the option taken. */
+  extraChoices?: Record<string, string>;
   /** What the class put on the sheet, so that changing it takes it back. */
   granted?: {
     items: { grant: string; itemId: string; at: ItemSlot | 'inventory' }[];

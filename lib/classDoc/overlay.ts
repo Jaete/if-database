@@ -195,6 +195,17 @@ export function applyOverlay(
     if (!gil.quote.includes(String(gil.amount))) {
       fail('creation', 'O gil não está no trecho citado.');
     }
+    const written = loosely(equipment.quotes.join(' '));
+    for (const choice of equipment.extraChoices ?? []) {
+      if (choice.options.length < 2) {
+        fail('creation', `"${choice.label}" precisa de duas opções ou mais.`);
+      }
+      for (const option of choice.options) {
+        if (!written.includes(loosely(option))) {
+          fail('creation', `Opção "${option}" não está no trecho citado.`);
+        }
+      }
+    }
     if (found.every(Boolean)) {
       kit.creation = {
         savingThrows: {
@@ -202,7 +213,13 @@ export function applyOverlay(
           choose: savingThrows.choose,
         },
         skills: { count: skills.count, list: skills.list },
-        equipment: { grants: equipment.grants, extras: equipment.extras },
+        equipment: {
+          grants: equipment.grants,
+          extras: equipment.extras,
+          ...(equipment.extraChoices
+            ? { extraChoices: equipment.extraChoices }
+            : {}),
+        },
         gil: gil.amount,
       };
     }

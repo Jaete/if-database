@@ -10,6 +10,7 @@ import type {
 import { originEntries } from '../hybrid/origins';
 import {
   isKnownTechniqueSet,
+  noneKnownReason,
   optionStates,
   optionSetOf,
   replacementOf,
@@ -356,7 +357,7 @@ export function techniqueEligibility(
   ) {
     reasons.push(
       isKnownTechniqueSet(set)
-        ? 'Requer uma técnica ativa iniciante já conhecida.'
+        ? noneKnownReason(set)!
         : set.masteredIn
           ? NONE_MASTERED
           : set.options.length
@@ -426,6 +427,9 @@ export const techniqueCatalog = (
         retraining
       ),
       options: set ? optionStates(kit, sheet, set) : undefined,
+      /** Where the options come from, when the level choices share it. */
+      optionSet:
+        set && !set.freeText ? { id: set.id, name: set.name } : undefined,
       freeText: !!set?.freeText,
     };
   });

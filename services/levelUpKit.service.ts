@@ -499,6 +499,7 @@ const techniqueStates = (
               ),
             }
           : {}),
+        ...(t.optionSet ? { optionSet: t.optionSet } : {}),
         freeText: t.freeText,
         ...(archetype && visible.archetypes.has(archetype.id)
           ? { archetypeId: archetype.id, archetypeName: archetype.name }

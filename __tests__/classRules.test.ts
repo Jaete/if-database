@@ -28,8 +28,11 @@ import {
   techniqueCatalog,
   universalGains,
   validateSheet,
+  optionStates,
 } from '../lib/classRules';
-import { optionSetOf } from '../lib/classRules/options';
+import { NONE_KNOWN_GENERAL, optionSetOf } from '../lib/classRules/options';
+import { buildKitSheet } from '../lib/classRules/sheetView';
+import { judgeChoice, judgeTechnique } from '../lib/kitDraft';
 import { modifierOf } from '../lib/stats';
 import { kit } from './fixtures/classRules/kit';
 
@@ -760,6 +763,139 @@ test('Técnica Lapidada: ativação voluntária, condicional inclusive, com PC',
   assert.ok(!names().includes(mixed.name), 'custo 0');
   mixed.costs = [{ text: '3 Gil', resource: 'gil', amount: 3 }];
   assert.ok(!names().includes(mixed.name), 'outro recurso');
+});
+
+/** The states of a slot, as the level-up screen receives them. */
+const planOf = (doc: typeof kit, s: IClassSheet, slot: number) => {
+  const states = techniqueCatalog(doc, s, slot).map((t) => ({
+    powerId: t.power.id,
+    eligible: t.eligible,
+    reasons: t.reasons,
+    notes: t.notes,
+    freeText: t.freeText,
+    ...(t.options ? { options: t.options } : {}),
+    ...(t.optionSet ? { optionSet: t.optionSet } : {}),
+  }));
+  return {
+    openSlots: [slot],
+    current: [],
+    powers: doc.powers as never,
+    bySlot: { [slot]: states },
+  };
+};
+
+test('escola marcada no rascunho trava a técnica, e o inverso', () => {
+  const warrior = realKit('guerreiro');
+  const s = sheet(13, {
+    archetype: { id: 'mestre-dos-estilos', chosenAtLevel: 13 },
+  });
+  const view = planOf(warrior, s, 13);
+  const power = warrior.powers.find(
+    (p) => p.id === 'estudioso-das-artes-marciais'
+  )!;
+  const state = view.bySlot[13].find((t) => t.powerId === power.id)!;
+  const [first, second] = state.options!;
+  const judged = judgeTechnique(state, power as never, [], [], {
+    escolas: [first.id],
+  });
+  assert.equal(judged.options![0].locked, true);
+  assert.equal(judged.options![0].reason, 'Já escolhida em Escolas marciais.');
+  assert.equal(judged.options![1].locked, false);
+  assert.deepEqual(judged.reasons, []);
+  const all = judgeTechnique(state, power as never, [], [], {
+    escolas: state.options!.map((o) => o.id),
+  });
+  assert.deepEqual(all.reasons, ['Todas as opções já foram escolhidas.']);
+
+  const due = dueChoices(warrior, s).find((c) => c.set.id === 'escolas')!;
+  const choice = {
+    setId: 'escolas',
+    name: due.set.name,
+    due: due.due,
+    missing: due.missing,
+    chosen: due.chosen,
+    options: due.options,
+    freeText: false,
+  };
+  const picks = [{ powerId: power.id, option: second.id }];
+  const [a, b] = judgeChoice(choice, view, picks, {}).options;
+  assert.equal(a.locked, false);
+  assert.equal(b.reason, `Já escolhida em ${power.name}.`);
+  // Held by the choice itself: stays free, so it can be undone.
+  const held = judgeChoice(choice, view, picks, { escolas: [second.id] });
+  assert.equal(held.options[1].locked, false);
+  // The server, which applies the choices first, agrees.
+  const marked = { ...s, choices: [{ setId: 'escolas', optionId: first.id }] };
+  refused(
+    pickTechnique(warrior, marked, {
+      slotLevel: 13,
+      powerId: power.id,
+      option: first.id,
+    }),
+    /Opção já escolhida em Escolas marciais/
+  );
+});
+
+test('Disciplina Energética: técnicas gerais conhecidas que gastam PC', () => {
+  const knight = realKit('cavaleiro');
+  const id = 'disciplina-energetica';
+  const power = knight.powers.find((p) => p.id === id)!;
+  assert.equal(knight.choiceSets.find((c) => c.powerId === id)!.freeText, true);
+  const set = optionSetOf(knight, power)!;
+  assert.equal(set.id, 'tecnica-disciplinada');
+  assert.ok(!set.freeText);
+  const named = set.options.map(
+    (o) => knight.powers.find((p) => p.id === o.id)!
+  );
+  assert.ok(named.every((p) => p.origin === 'general' && p.costs.length));
+  assert.ok(named.some((p) => (p.level ?? 1) > 1));
+  // The text edited on screen, as the database holds it, reads the same.
+  const edited = {
+    ...power,
+    summary: 'Passiva.',
+    description:
+      'Ao adquirir, selecione uma Técnica de Cavalaria geral já conhecida que gaste PC.',
+  };
+  assert.ok(!optionSetOf(knight, edited)!.freeText);
+
+  const [known, unknown] = set.options;
+  const has = sheet(11, {
+    techniques: [{ slotLevel: 1, powerId: known.id, acquiredAtLevel: 1 }],
+  });
+  const states = optionStates(knight, has, set);
+  assert.equal(states[0].locked, false);
+  assert.equal(states[1].reason, 'Técnica ainda não conhecida.');
+  const pick = { slotLevel: 11, powerId: id };
+  refused(
+    pickTechnique(knight, has, { ...pick, option: unknown.id }),
+    /não conhecida/
+  );
+  const taken = ok(pickTechnique(knight, has, { ...pick, option: known.id }));
+  assert.deepEqual(validateSheet(knight, taken), []);
+  const none = techniqueCatalog(knight, sheet(11), 11).find(
+    (t) => t.power.id === id
+  )!;
+  assert.ok(none.reasons.includes(NONE_KNOWN_GENERAL));
+
+  const shown = (option: string) =>
+    buildKitSheet(
+      {
+        level: 11,
+        classPicks: {
+          techniques: [
+            ...taken.techniques.slice(0, 1),
+            { slotLevel: 11, powerId: id, option, acquiredAtLevel: 11 },
+          ],
+          choices: [],
+        },
+      },
+      { edition: 2, kit: { ...knight, status: 'published' } }
+    )!
+      .slots.flatMap((s) => (s.entry ? [s.entry.name] : []))
+      .find((n) => n.startsWith(power.name));
+  assert.equal(shown(known.id), `${power.name}: ${known.name}`);
+  // Typed while the set was free text: shown bare, nothing breaks.
+  assert.equal(shown('texto antigo'), power.name);
 });
 
 test('só aguarda a técnica que não tem nada em que agir', () => {

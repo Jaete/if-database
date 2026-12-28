@@ -315,7 +315,9 @@ test('the starting weapon may be declined, the clothing may not', () => {
   const open = kitCreationIssues(kit, {}, picks, []).filter(
     (i) => i.step === 'equipamento'
   );
-  assert.equal(open.length, 1);
+  // The clothing (with no catalog here) and the starting kit.
+  assert.equal(open.length, 2);
+  assert.ok(open.some((i) => i.message === 'Falta escolher: Kit inicial.'));
   assert.throws(
     () => mergeKitDraft(ctx, {}, { equipment: { armor: DECLINED_GRANT } }),
     /não disponível/

@@ -69,6 +69,16 @@ export const chosenItem = (
     .find((g) => g.id === grantId)
     ?.options.find((o) => o.itemId === picks?.equipment?.[grantId]);
 
+/** The option taken in an extra choice, while the class still offers it. */
+export const chosenExtra = (
+  view: IKitCreationView,
+  picks: ICreationKit | undefined,
+  choiceId: string
+) =>
+  view.equipment.extraChoices
+    .find((c) => c.id === choiceId)
+    ?.options.find((o) => o === picks?.extraChoices?.[choiceId]);
+
 /** Whether the player declined an optional grant. */
 export const declinedGrant = (
   view: IKitCreationView,
@@ -123,7 +133,13 @@ export function kitRows(
     },
     {
       label: 'Equipamento inicial',
-      value: [...items, ...view.equipment.extras].join(', '),
+      value: [
+        ...items,
+        ...view.equipment.extras,
+        ...view.equipment.extraChoices.flatMap(
+          (c) => chosenExtra(view, picks, c.id) ?? []
+        ),
+      ].join(', '),
       step: 'equipamento',
     },
   ];

@@ -27,6 +27,7 @@ import {
   grantOptions,
   kitCreationIssues,
   mergeKitDraft,
+  startingExtras,
   startingKitChanged,
   usableKitPicks,
   type IStartingDesired,
@@ -1126,6 +1127,7 @@ async function recomputeOnce(id: string): Promise<boolean> {
       _id: id,
       classId: sheet.classId ?? null,
       'creation.kit.equipment': read(sheet.creation?.kit?.equipment),
+      'creation.kit.extraChoices': read(sheet.creation?.kit?.extraChoices),
       'creation.kit.granted': read(sheet.creation?.kit?.granted),
     },
     {
@@ -1187,7 +1189,7 @@ async function recomputeKit(
       ? [{ grant, itemId }]
       : [];
   });
-  const extras = loaded?.kit.creation?.equipment.extras ?? [];
+  const extras = startingExtras(loaded?.kit.creation, picks);
   const granted = picks?.granted;
   const equipment = (sheet.equipment ?? {}) as Doc;
 
@@ -1797,6 +1799,7 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
     'techniques',
     'choices',
     'equipment',
+    'extraChoices',
   ] as const) {
     if (JSON.stringify(nextKit[key]) === JSON.stringify(storedKit[key]))
       continue;

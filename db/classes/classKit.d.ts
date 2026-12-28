@@ -388,6 +388,13 @@ export interface IKitStartingGrant {
   optional?: boolean;
 }
 
+/** A thing the class gives as one of several, each written by name. */
+export interface IKitExtraChoice {
+  id: string;
+  label: string;
+  options: string[];
+}
+
 /** What a level 1 sheet of the class receives and picks at creation. */
 export interface IKitCreation {
   savingThrows: { fixed: AttributeKey[]; choose: AttributeKey[] };
@@ -396,6 +403,7 @@ export interface IKitCreation {
     grants: IKitStartingGrant[];
     /** Granted things with no catalog entry, written on the sheet by name. */
     extras: string[];
+    extraChoices?: IKitExtraChoice[];
   };
   /** Fixed starting Gil, never rolled. */
   gil: number;

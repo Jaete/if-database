@@ -11,14 +11,25 @@ import { clampLevel, isTechnique } from './slots';
 import type { IClassSheet, IOptionState, ISheetChoice } from './types';
 
 interface IRulesChoiceSet extends IKitChoiceSet {
-  /** The option is a technique the sheet already knows. */
-  fromKnownTechniques?: true;
+  /**
+   * The option is a technique the sheet already knows; the text says why the
+   * technique is locked while none is known.
+   */
+  fromKnownTechniques?: string;
 }
 
 // The document asks for this choice in the text only; the kit has no set for it.
 export const KNOWN_BEGINNER =
   /(?:escolha|selecione) uma t[ée]cnica (?:ativa )?iniciante conhecida/i;
 
+/** The same, for a general technique; its set is stored as free text. */
+export const KNOWN_GENERAL =
+  /(?:escolhe|escolha|selecione)(?: uma)? t[ée]cnica(?: de cavalaria)? geral (?:j[áa] )?conhecida/i;
+
+export const NONE_KNOWN_BEGINNER =
+  'Requer uma técnica ativa iniciante já conhecida.';
+export const NONE_KNOWN_GENERAL =
+  'Requer uma técnica geral que gaste PC já conhecida.';
 export const NOT_MASTERED = 'Ainda não dominada.';
 export const NONE_MASTERED = 'Requer um tipo de arma já dominado.';
 
@@ -54,7 +65,7 @@ function knownBeginnerSet(
     id: power.id,
     name: power.name,
     powerId: power.id,
-    fromKnownTechniques: true,
+    fromKnownTechniques: NONE_KNOWN_BEGINNER,
     options: kit.powers
       .filter(
         (p) =>
@@ -63,6 +74,34 @@ function knownBeginnerSet(
           p.status !== 'reserved' &&
           (p.level ?? 1) === 1 &&
           isVoluntary(p) &&
+          spendsChi(p)
+      )
+      .map(({ id, name }) => ({ id, name })),
+  };
+}
+
+export const asksKnownGeneral = (power: IKitPower) =>
+  KNOWN_GENERAL.test(power.summary ?? '') ||
+  KNOWN_GENERAL.test(power.description);
+
+/** General techniques of any level that are paid in PC. */
+function knownGeneralSet(
+  kit: IClassKit,
+  power: IKitPower,
+  stored: IKitChoiceSet
+): IRulesChoiceSet | undefined {
+  if (!asksKnownGeneral(power)) return undefined;
+  return {
+    ...stored,
+    freeText: false,
+    fromKnownTechniques: NONE_KNOWN_GENERAL,
+    options: kit.powers
+      .filter(
+        (p) =>
+          p.id !== power.id &&
+          isTechnique(p) &&
+          p.origin === 'general' &&
+          p.status !== 'reserved' &&
           spendsChi(p)
       )
       .map(({ id, name }) => ({ id, name })),
@@ -85,6 +124,9 @@ export const replacementOf = (
 export const isKnownTechniqueSet = (set: IKitChoiceSet) =>
   !!(set as IRulesChoiceSet).fromKnownTechniques;
 
+export const noneKnownReason = (set: IKitChoiceSet) =>
+  (set as IRulesChoiceSet).fromKnownTechniques;
+
 /**
  * The set a technique picks an option from. A repeatable technique that asks for
  * a distinct choice without its own set draws from the only set of its
@@ -96,7 +138,9 @@ export function optionSetOf(
 ): IKitChoiceSet | undefined {
   if (!isTechnique(power)) return undefined;
   const own = kit.choiceSets.find((c) => c.powerId === power.id);
-  if (own) return own;
+  if (own) {
+    return (own.freeText && knownGeneralSet(kit, power, own)) || own;
+  }
   if (!power.repeatable?.distinctChoice) return knownBeginnerSet(kit, power);
   const ofArchetype = kit.choiceSets.filter(
     (c) => !!power.archetypeId && c.archetypeId === power.archetypeId

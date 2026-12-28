@@ -23,6 +23,7 @@ import {
   grantOptions,
   kitCreationIssues,
   mergeKitDraft,
+  startingExtras,
   type IKitDraftContext,
   type IKitItem,
 } from '../lib/creationKit';
@@ -233,6 +234,84 @@ test('the server refuses what the class does not offer', () => {
   no({ equipment: { head: sword.itemId } });
 });
 
+const EXTRA = {
+  id: 'kit',
+  label: 'Kit inicial',
+  options: ['Kit de aventureiro', 'Kit de ladrão'],
+};
+/** The kit with an extra the player picks, as Espadachim and Monge have. */
+const withChoice = (base: typeof families) => {
+  const next = structuredClone(base);
+  next.creation!.equipment.extras = ['Vestimentas'];
+  next.creation!.equipment.extraChoices = [EXTRA];
+  return next;
+};
+
+test('extra choice: validated, required and dropped with its option', () => {
+  const choosing = withChoice(families);
+  const own = { ...ctx, kit: choosing };
+  const missing = (picks: Parameters<typeof kitCreationIssues>[2]) =>
+    kitCreationIssues(choosing, ctx.race, picks, items).filter((i) =>
+      i.message.includes('Kit inicial')
+    ).length;
+  assert.equal(missing(full()), 1);
+  const chosen = mergeKitDraft(own, full(), {
+    extraChoices: { kit: 'Kit de ladrão' },
+  });
+  assert.deepEqual(chosen.extraChoices, { kit: 'Kit de ladrão' });
+  assert.equal(missing(chosen), 0);
+  assert.deepEqual(
+    mergeKitDraft(own, chosen, { extraChoices: { kit: '' } }).extraChoices,
+    {}
+  );
+  for (const bad of [{ kit: 'Kit Eremita' }, { outro: 'Kit de ladrão' }, 3]) {
+    assert.throws(() => mergeKitDraft(own, {}, { extraChoices: bad }));
+  }
+  assert.deepEqual(startingExtras(choosing.creation, chosen), [
+    'Vestimentas',
+    'Kit de ladrão',
+  ]);
+  // The class stopped offering it: as if never chosen.
+  const stale = { extraChoices: { kit: 'Kit Eremita' } };
+  assert.deepEqual(usableKitPicks(choosing, stale), { extraChoices: {} });
+  assert.equal(missing(stale), 1);
+  assert.deepEqual(startingExtras(choosing.creation, stale), ['Vestimentas']);
+  assert.deepEqual(usableKitPicks(families, chosen).extraChoices, {});
+  assert.deepEqual(usableKitPicks(families, full()), full());
+});
+
+test('Espadachim and Monge offer their starting kit as a choice', () => {
+  const choiceOf = (slug: string) => {
+    const read = (file: string) =>
+      fs.readFileSync(path.join(DOCS, file), 'utf8');
+    const own = JSON.parse(read(`${slug}.overlay.json`)) as IClassOverlay;
+    const out = buildClassDoc(read(own.document!), own);
+    assert.deepEqual(
+      out.issues.filter((i) => i.level === 'error'),
+      []
+    );
+    const { extras, extraChoices } = out.kit!.creation!.equipment;
+    return [extras, extraChoices!.map((c) => c.options)];
+  };
+  assert.deepEqual(choiceOf('espadachim'), [
+    ['Vestimentas'],
+    [['Kit de aventureiro', 'Kit de ladrão']],
+  ]);
+  assert.deepEqual(choiceOf('monge'), [
+    [],
+    [['Kit de Aventureiro', 'Kit Eremita']],
+  ]);
+  const bad = structuredClone(overlay);
+  bad.creation!.equipment.extraChoices = [
+    { id: 'kit', label: 'Kit', options: ['Kit inventado', 'Outro'] },
+  ];
+  const refused = buildClassDoc(
+    fs.readFileSync(path.join(DOCS, overlay.document!), 'utf8'),
+    bad
+  );
+  assert.ok(refused.issues.some((i) => /Kit inventado/.test(i.message)));
+});
+
 const grants = kit.creation!.equipment.grants;
 const want = (...list: [number, IKitItem][]) =>
   list.map(([g, i]) => ({ grant: grants[g], itemId: i.itemId }));
@@ -422,7 +501,12 @@ const fake = (model: object, method: string, fn: unknown) =>
 /** Runs once, between a derivation's read and its write. */
 let beforeDerivedWrite: (() => Promise<unknown>) | null = null;
 const matches = (filter: Record<string, unknown>) =>
-  ['classId', 'creation.kit.equipment', 'creation.kit.granted'].every((p) => {
+  [
+    'classId',
+    'creation.kit.equipment',
+    'creation.kit.extraChoices',
+    'creation.kit.granted',
+  ].every((p) => {
     if (!(p in filter)) return true;
     const at = p
       .split('.')
@@ -657,6 +741,40 @@ test('service: a class without an energy die takes the Chi away', async () => {
   } finally {
     klass.kit.energyDie = die;
     klass.kit.resourceLabel = label;
+  }
+});
+
+test('service: only the chosen starting kit goes to the backpack', async () => {
+  const stored = klass.kit;
+  const backpack = () => (sheet.equipment as { backpack: string }).backpack;
+  const take = (kitName: string) =>
+    saveDraft(
+      SHEET_ID,
+      { creation: { kit: { extraChoices: { kit: kitName } } } as never },
+      owner
+    );
+  try {
+    blank();
+    // The stored format before the reimport: one sentence among the extras.
+    klass.kit = structuredClone(stored);
+    klass.kit.creation!.equipment.extras = ['Kit A ou Kit B (escolher um)'];
+    await draftClass();
+    assert.equal(backpack(), 'Kit A ou Kit B (escolher um)\ncorda');
+
+    klass.kit = withChoice(stored);
+    await take('Kit de ladrão');
+    assert.equal(backpack(), 'Vestimentas\nKit de ladrão\ncorda');
+    await take('Kit de aventureiro');
+    assert.equal(backpack(), 'Kit de aventureiro\nVestimentas\ncorda');
+    await take('Kit de aventureiro');
+    assert.equal(backpack(), 'Kit de aventureiro\nVestimentas\ncorda');
+    await take('');
+    assert.equal(backpack(), 'Vestimentas\ncorda');
+    await take('Kit de ladrão');
+    await saveDraft(SHEET_ID, { fields: { classId: null } }, owner);
+    assert.equal(backpack(), 'corda');
+  } finally {
+    klass.kit = stored;
   }
 });
 

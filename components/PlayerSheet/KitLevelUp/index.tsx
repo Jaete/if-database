@@ -7,7 +7,12 @@ import type {
   IKitSealChoices,
 } from '@/lib/levelUp';
 import { ATTRIBUTE_CAP, ATTRIBUTE_LABELS } from '@/lib/levelUp';
-import { isWholePick, judgeTechnique, type ISlotPick } from '@/lib/kitDraft';
+import {
+  isWholePick,
+  judgeChoice,
+  judgeTechnique,
+  type ISlotPick,
+} from '@/lib/kitDraft';
 import { formatModifier, modifierOf, type AttributeKey } from '@/lib/stats';
 import { leadOf } from '@/lib/classView/screen';
 import { withoutPreamble } from '@/lib/classRules/sheetView';
@@ -143,10 +148,12 @@ const Inner = ({ plan }: { plan: IKitLevelPlan }) => {
       : undefined;
   };
 
-  const inner = chosen
-    ? chosen.choices
-    : plan.choices.filter((c) => c.archetypeId);
-  const general = plan.choices.filter((c) => !c.archetypeId);
+  const judged = (c: (typeof plan.choices)[number]) =>
+    judgeChoice(c, techniques, [...effective, ...freshPicks], draft.choices);
+  const inner = (
+    chosen ? chosen.choices : plan.choices.filter((c) => c.archetypeId)
+  ).map(judged);
+  const general = plan.choices.filter((c) => !c.archetypeId).map(judged);
   const choiceDone = (c: (typeof inner)[number]) => {
     const takeable = c.freeText
       ? c.missing

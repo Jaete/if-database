@@ -9,7 +9,7 @@ import type {
   IKitPower,
 } from '../../db/classes/classKit.d';
 import { derivedShortDescription } from '../classPublish';
-import { KNOWN_BEGINNER } from '../classRules/options';
+import { asksKnownGeneral, KNOWN_BEGINNER } from '../classRules/options';
 import { saveDcWordings, usesArchetypeDc } from '../classRules/saveDc';
 import { isImageUrl, uploadedImageId } from '../imageUrl';
 import {
@@ -225,6 +225,8 @@ export function missingTables(
 
 const KNOWN_PHRASE = 'escolha uma técnica ativa iniciante conhecida';
 
+const KNOWN_GENERAL_PHRASE = 'escolha uma técnica geral conhecida';
+
 const quoted = (list: string[]) =>
   [...new Set(list)].map((t) => `“${t}”`).join(', ');
 
@@ -281,6 +283,21 @@ export function assertEngineText(
       asks(was)
         ? `Mantenha na descrição o trecho “${KNOWN_PHRASE}”: é por ele que a ficha oferece essa escolha.`
         : `Não acrescente o trecho “${KNOWN_PHRASE}”: a ficha passaria a exigir essa escolha.`
+    );
+  }
+
+  const readsKnownGeneral = next.choiceSets.some(
+    (c) => c.freeText && c.powerId === to.id
+  );
+  if (
+    readsKnownGeneral &&
+    ['summary', 'description'].includes(field) &&
+    changes(asksKnownGeneral)
+  ) {
+    throw new KitEditError(
+      asksKnownGeneral(was)
+        ? `Mantenha no texto o trecho “${KNOWN_GENERAL_PHRASE}”: é por ele que a ficha oferece essa escolha.`
+        : `Não acrescente o trecho “${KNOWN_GENERAL_PHRASE}”: a ficha passaria a exigir essa escolha.`
     );
   }
 

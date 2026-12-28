@@ -227,6 +227,7 @@ export function kitCreationView(
         excluded: excludedOptions(grant, items, kit.name),
       })),
       extras: creation.equipment.extras,
+      extraChoices: creation.equipment.extraChoices ?? [],
     },
   };
 }

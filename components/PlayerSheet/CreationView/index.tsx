@@ -33,6 +33,7 @@ import SubmitDialog from './SubmitDialog';
 import KitLocked from './KitLocked';
 import KitTechniqueStep from './KitTechniqueStep';
 import {
+  chosenExtra,
   chosenItem,
   declinedGrant,
   heldTechniques,
@@ -164,7 +165,9 @@ const CreationView = () => {
     ? kit.equipment.grants.filter(
         (g) =>
           chosenItem(kit, kitPicks, g.id) || declinedGrant(kit, kitPicks, g.id)
-      ).length
+      ).length +
+      kit.equipment.extraChoices.filter((c) => chosenExtra(kit, kitPicks, c.id))
+        .length
     : 0;
   const level1Text = kit
     ? kitRows(kit, kitPicks)
@@ -286,7 +289,7 @@ const CreationView = () => {
       title: 'Equipamento',
       desc: is2
         ? kit
-          ? `${items} de ${kit.equipment.grants.length} itens`
+          ? `${items} de ${kit.equipment.grants.length + kit.equipment.extraChoices.length} itens`
           : 'Depende da classe'
         : String(player.equipment?.backpack ?? '').trim()
           ? 'Descrito'

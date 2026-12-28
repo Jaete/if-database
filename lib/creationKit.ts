@@ -4,7 +4,11 @@
  * `services/kitCreation.service.ts` loads and `creation.service.ts` writes.
  */
 
-import type { IClassKit, IKitStartingGrant } from '../db/classes/classKit.d';
+import type {
+  IClassKit,
+  IKitCreation,
+  IKitStartingGrant,
+} from '../db/classes/classKit.d';
 import type { ICreationKit } from '../db/players/player.d';
 import type { ItemSlot } from '../db/items/item.d';
 import {
@@ -109,6 +113,27 @@ export const grantOptions = (
       !barredBy(grant, item)
   );
 
+const offersExtra = (
+  creation: IKitCreation | undefined,
+  id: string,
+  value: unknown
+) =>
+  !!creation?.equipment.extraChoices?.some(
+    (c) => c.id === id && c.options.some((o) => o === value)
+  );
+
+/** What the class writes on the sheet: the fixed extras and the chosen ones. */
+export const startingExtras = (
+  creation: IKitCreation | undefined,
+  picks: ICreationKit | undefined
+): string[] => [
+  ...(creation?.equipment.extras ?? []),
+  ...(creation?.equipment.extraChoices ?? []).flatMap((c) => {
+    const value = picks?.extraChoices?.[c.id];
+    return value && offersExtra(creation, c.id, value) ? [value] : [];
+  }),
+];
+
 // ── Picks ────────────────────────────────────────────────
 
 /** A level 1 sheet with the stored picks, as the rules engine reads it. */
@@ -156,6 +181,15 @@ export function usableKitPicks(
             const set = kit.choiceSets.find((s) => s.id === c.setId);
             return !!set && offered(set, c.optionId);
           }),
+        }
+      : {}),
+    ...(picks.extraChoices
+      ? {
+          extraChoices: Object.fromEntries(
+            Object.entries(picks.extraChoices).filter(([id, value]) =>
+              offersExtra(kit.creation, id, value)
+            )
+          ),
         }
       : {}),
   };
@@ -254,6 +288,25 @@ export function mergeKitDraft(
     }
     next.equipment = equipment;
   }
+
+  if ('extraChoices' in incoming) {
+    const raw = incoming.extraChoices;
+    if (!isRecord(raw)) throw new KitRuleError('Equipamento inválido.');
+    const chosen = { ...(next.extraChoices ?? {}) };
+    for (const [id, value] of Object.entries(raw)) {
+      const choice = creation.equipment.extraChoices?.find((c) => c.id === id);
+      if (!choice) throw new KitRuleError('Item fora do equipamento inicial.');
+      if (value === '' || value === null) {
+        delete chosen[choice.id];
+        continue;
+      }
+      if (!offersExtra(creation, choice.id, value)) {
+        throw new KitRuleError(`${choice.label}: item não disponível.`);
+      }
+      chosen[choice.id] = String(value);
+    }
+    next.extraChoices = chosen;
+  }
   return next;
 }
 
@@ -332,6 +385,12 @@ export function kitCreationIssues(
         ? `Falta escolher: ${grant.label} (Rank ${grant.tier}).`
         : `${grant.label}: o catálogo não tem item disponível, a staff acerta.`,
     });
+  }
+  for (const choice of equipment.extraChoices ?? []) {
+    if (offersExtra(creation, choice.id, picks?.extraChoices?.[choice.id])) {
+      continue;
+    }
+    need('equipamento', `Falta escolher: ${choice.label}.`);
   }
   return out;
 }
