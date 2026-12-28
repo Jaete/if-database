@@ -9,6 +9,7 @@ import EditableText from '../EditableText';
 import { useCatalogRequest } from '../CatalogLayerContext';
 import ChooserField from '../ChooserField';
 import { useRaceChoice } from '../useRaceChoice';
+import { useSpeed } from '../useSpeed';
 import AcCell from '../AcCell';
 import XpBlock from '../XpBlock';
 import LevelUpPill from '../LevelUpPill';
@@ -25,7 +26,8 @@ interface IProps {
 const Header = ({ player, onOpenScreen }: IProps) => {
   const handles = useCssHandles(HeaderHandles);
   const { editable, value, setField, isDirtyUnder } = useEditing();
-  const { lineage } = useRaceChoice();
+  const { lineage, abilities: raceAbilities } = useRaceChoice();
+  const { speed, reasons } = useSpeed(player, raceAbilities);
   const catalog = useCatalogRequest();
   const { access, progress } = useLevelUp();
   const { combat, chi, senses } = player;
@@ -66,9 +68,14 @@ const Header = ({ player, onOpenScreen }: IProps) => {
     ? Math.min(1, Math.max(0, chi.current / chi.max))
     : 0;
 
-  const speed = combat?.speed;
-  const speedNote =
-    speed?.note || (speed?.walk !== undefined ? 'caminhada' : '');
+  const speedNote = speed.note || (speed.walk !== undefined ? 'caminhada' : '');
+  const speedExtras = [
+    speed.fly && `voo ${formatMeters(speed.fly)}`,
+    speed.swim && `natação ${formatMeters(speed.swim)}`,
+    speed.climb && `escalada ${formatMeters(speed.climb)}`,
+    speed.burrow && `escavação ${formatMeters(speed.burrow)}`,
+    ...reasons,
+  ].filter(Boolean);
 
   const bar = (
     ratio: number,
@@ -293,10 +300,10 @@ const Header = ({ player, onOpenScreen }: IProps) => {
               label="Velocidade de caminhada, em metros"
               as="number"
             >
-              {speed?.walk !== undefined ? formatMeters(speed.walk) : DASH}
+              {speed.walk !== undefined ? formatMeters(speed.walk) : DASH}
             </EditableText>
           </span>
-          {(editable || speedNote) && (
+          {(editable || speedNote || speedExtras.length > 0) && (
             <span className={handles.sheetStripNote}>
               <EditableText
                 path="combat.speed.note"
@@ -305,6 +312,8 @@ const Header = ({ player, onOpenScreen }: IProps) => {
               >
                 {speedNote}
               </EditableText>
+              {speedExtras.length > 0 &&
+                `${editable || speedNote ? ' · ' : ''}${speedExtras.join(' · ')}`}
             </span>
           )}
         </div>

@@ -93,6 +93,30 @@ export function applyStaffSpeed(
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
+/**
+ * The stored speed of a finished sheet after its race choice changes: a mode
+ * moves from the old calculation to the new one only while it still holds the
+ * old number, so what was adjusted by hand stays. `null` when nothing changes.
+ */
+export function applyRaceSpeed(
+  current: unknown,
+  before: ISpeedSpec,
+  after: ISpeedSpec
+): Record<string, unknown> | null {
+  if (!isRecord(current)) return null;
+  const out: Record<string, unknown> = { ...current };
+  let touched = false;
+  for (const mode of SPEED_MODES) {
+    if (before[mode] === after[mode] || current[mode] !== before[mode]) {
+      continue;
+    }
+    touched = true;
+    if (after[mode] === undefined) delete out[mode];
+    else out[mode] = after[mode];
+  }
+  return touched ? out : null;
+}
+
 const MODE_NAMES: Record<(typeof SPEED_MODES)[number], string> = {
   walk: 'terra',
   fly: 'voo',

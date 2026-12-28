@@ -165,6 +165,8 @@ const CreationReview = () => {
             `${d.speed.walk} m`,
             d.speed.fly !== undefined && `voo ${d.speed.fly} m`,
             d.speed.swim !== undefined && `natação ${d.speed.swim} m`,
+            d.speed.climb !== undefined && `escalada ${d.speed.climb} m`,
+            d.speed.burrow !== undefined && `escavação ${d.speed.burrow} m`,
           ]
             .filter(Boolean)
             .join(' · ')

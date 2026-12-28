@@ -8,7 +8,11 @@ import type { Types } from 'mongoose';
 import { connectDB } from '../lib/db';
 import PlayerModel from '../db/players/players';
 import { getRaceCatalog } from '../services/race.service';
-import { effectiveSubrace, raceSpeed } from '../lib/raceRules';
+import {
+  effectiveSubrace,
+  raceSpeed,
+  type ISpeedChoice,
+} from '../lib/raceRules';
 
 /**
  * Lista o deslocamento que a raça daria às fichas ligadas a uma raça e SEM
@@ -41,7 +45,7 @@ async function main() {
         name?: string;
         status?: string;
         raceId?: unknown;
-        raceChoice?: { subrace?: string };
+        raceChoice?: ISpeedChoice;
       }[]
     >();
   let would = 0;
@@ -50,7 +54,8 @@ async function main() {
     if (!race) continue;
     const speed = raceSpeed(
       race,
-      effectiveSubrace(race, sheet.raceChoice?.subrace)
+      effectiveSubrace(race, sheet.raceChoice?.subrace),
+      sheet.raceChoice?.traitOptions
     );
     const label = `${sheet.name || sheet.slug} [${sheet.status ?? 'sem status'}] ${race.name}`;
     if (speed.walk === undefined && Object.keys(speed).length === 0) {

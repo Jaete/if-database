@@ -125,7 +125,7 @@ export function raceSide(
       via: t.staffGranted ? 'staff' : 'race',
       option: t.chosen?.name,
     })),
-    speed: sheetSpeed(race, choice.subrace, undefined, staffSpeed),
+    speed: sheetSpeed(race, choice, undefined, staffSpeed),
     attributes: buildLineage(race, choice, bySlug, traits).abilityScoreIncrease,
     skills: grants.skills,
     languages: [...(base.length > 0 ? base : ['Comum']), ...grants.languages],

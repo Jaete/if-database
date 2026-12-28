@@ -24,6 +24,7 @@ import {
   describeBonus,
   hybridBonus,
   parseBonusOverride,
+  raceSpeed,
   type ISpeedSpec,
 } from '../lib/raceRules';
 import { isCreationChoiceTrait } from '../lib/raceView';
@@ -396,7 +397,9 @@ export function buildLineage(
         }
       : {}),
     ...(familyLine ? { familyLine } : {}),
-    speed: pick('speed'),
+    speed: mixed
+      ? pick('speed')
+      : speedSentence(raceSpeed(race, subrace?.slug, choice.traitOptions)),
     size: pick('size'),
     languages: pick('languages'),
     image: imageOf(race),

@@ -163,7 +163,7 @@ import {
   sameStaffSpeed,
   staffSpeedChange,
 } from '../lib/staffSpeed';
-import { planStaffSpeed } from './sheetSpeed.service';
+import { planSheetSpeed } from './sheetSpeed.service';
 import { getClassCasting } from './classSpells.service';
 import {
   PlayerSheetError,
@@ -869,7 +869,7 @@ export async function evaluateSheet(
 function speedOf(ctx: IServerContext, sheet: ISheet): ISpeedSpec {
   return sheetSpeed(
     ctx.race,
-    sheet.raceChoice?.subrace,
+    sheet.raceChoice,
     ctx.engine,
     sheet.creation?.staffSpeed
   );
@@ -2769,19 +2769,17 @@ export async function approveSheet(
   normalizeStats(data, current as unknown as Doc);
   normalizeSpellDC(data, current as unknown as Doc);
 
-  let speed: Awaited<ReturnType<typeof planStaffSpeed>> = null;
-  if (hasSpeed) {
-    try {
-      speed = await planStaffSpeed(sheet, data, fieldsIn.staffSpeed);
-    } catch (error) {
-      if (error instanceof PlayerSheetError) {
-        throw new CreationError(
-          error.message,
-          error.name === 'UniqueConflictError' ? 409 : 400
-        );
-      }
-      throw error;
+  let speed: Awaited<ReturnType<typeof planSheetSpeed>>;
+  try {
+    speed = await planSheetSpeed(sheet, data, fieldsIn);
+  } catch (error) {
+    if (error instanceof PlayerSheetError) {
+      throw new CreationError(
+        error.message,
+        error.name === 'UniqueConflictError' ? 409 : 400
+      );
     }
+    throw error;
   }
 
   let origin: Awaited<ReturnType<typeof planStaffOrigin>> | null = null;
@@ -2808,7 +2806,7 @@ export async function approveSheet(
         .map((key) => FIELD_LABELS[key] ?? key)
     ),
   ];
-  if (speed) labels.push(speed.change.label);
+  if (speed.change) labels.push(speed.change.label);
   for (const key of Object.keys({ ...origin?.set, ...origin?.unset })) {
     // `creation.originCleared` is bookkeeping: `originCity` already names it.
     if (FIELD_LABELS[key]) labels.push(FIELD_LABELS[key]);
@@ -2830,8 +2828,8 @@ export async function approveSheet(
           ? { updatedAt: new Date(String(edits.updatedAt)) }
           : {}),
       },
-      set: { ...speed?.set, ...origin?.set, status: 'approved' },
-      unset: { ...speed?.unset, ...origin?.unset },
+      set: { ...speed.set, ...origin?.set, status: 'approved' },
+      unset: { ...speed.unset, ...origin?.unset },
       push: { review: entry },
       // Perdida a corrida da raça/classe única, a ficha volta ao que era.
       revert: {
@@ -2871,7 +2869,7 @@ export async function approveSheet(
     {
       reason: 'Aprovada com ajustes',
       force: true,
-      ...(speed ? { extra: [speed.change] } : {}),
+      ...(speed.change ? { extra: [speed.change] } : {}),
     }
   );
   return { status: 'approved' as const, adjusted: labels };

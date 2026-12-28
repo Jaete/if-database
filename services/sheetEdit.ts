@@ -10,7 +10,7 @@ import {
   writeStaffPicks,
 } from './pendingPicks.service';
 import { applyKitConPools } from './kitConPools';
-import { planStaffSpeed } from './sheetSpeed.service';
+import { planSheetSpeed } from './sheetSpeed.service';
 import { planStaffOrigin } from './crossEvolution.service';
 import CharacterClassModel from '../db/classes/classes';
 import PlayerModel from '../db/players/players';
@@ -252,7 +252,7 @@ export async function staffEditSheet(
     );
   }
   let updated;
-  let speed: Awaited<ReturnType<typeof planStaffSpeed>> = null;
+  let speed: Awaited<ReturnType<typeof planSheetSpeed>> | null = null;
   try {
     // Before the speed plan, which merges into `data.combat` when there is one.
     const classPicks =
@@ -266,9 +266,7 @@ export async function staffEditSheet(
         'classPicks' in classPicks ? classPicks.classPicks : undefined
       );
     }
-    if (hasSpeed && before) {
-      speed = await planStaffSpeed(before, data, fields.staffSpeed);
-    }
+    if (before) speed = await planSheetSpeed(before, data, fields);
     const origin =
       hasOrigin && before ? await planStaffOrigin(before, fields) : null;
     const set = { ...speed?.set, ...origin?.set, ...classPicks };
@@ -321,7 +319,7 @@ export async function staffEditSheet(
     .join(' · ');
   await recordAudit(id, before, () => rawSheet(id), actor, 'embed-edit', {
     ...(reason ? { reason } : {}),
-    ...(speed ? { extra: [speed.change] } : {}),
+    ...(speed?.change ? { extra: [speed.change] } : {}),
   });
   return updated;
 }

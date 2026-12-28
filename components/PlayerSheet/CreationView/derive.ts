@@ -23,6 +23,7 @@ import {
   raceLanguages,
   racialGrants,
   raceSpeed,
+  type ISpeedChoice,
   type ISpeedSpec,
   subraceRule,
   sumGrants,
@@ -76,7 +77,7 @@ export function derive(data: CreationPayload, player: IPublicPlayer): IDerived {
   const { race, klass, parents } = data.context;
   const creation = data.creation;
   const base: Base = creation.base ?? {};
-  const choice = player.raceChoice as { subrace?: string } | undefined;
+  const choice = player.raceChoice as ISpeedChoice | undefined;
   // Point-based heritage: the server sends what needs the matrix.
   const hybrid = data.context.hybrid;
   // Mestiço: o bônus de atributo vem das duas origens.
@@ -147,7 +148,7 @@ export function derive(data: CreationPayload, player: IPublicPlayer): IDerived {
     speed:
       hybrid?.speed ??
       mergeStaffSpeed(
-        raceSpeed(race ?? undefined, subrace),
+        raceSpeed(race ?? undefined, subrace, choice?.traitOptions),
         creation.staffSpeed
       ),
     classSkills: creation.classSkills ?? [],

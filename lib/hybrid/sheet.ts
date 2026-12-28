@@ -20,6 +20,7 @@ import {
   raceSpeed,
   type IGrantEntry,
   type IRaceRulesInput,
+  type ISpeedChoice,
   type ISpeedSpec,
 } from '../raceRules';
 import type { ICreationGrantPicks } from '../creation';
@@ -127,13 +128,14 @@ export function hybridSpeed(
  */
 export function sheetSpeed(
   race: (IRaceRulesInput & { speed?: string }) | null | undefined,
-  subrace: unknown,
+  choice: { subrace?: unknown; traitOptions?: unknown } | null | undefined,
   hybrid: { result: IHybridResult; book: IHybridBook } | undefined,
   staffSpeed?: ISpeedSpec | null
 ): ISpeedSpec {
   if (hybrid) {
     return hybridSpeed(hybrid.result, hybrid.book.rows, staffSpeed);
   }
+  const subrace = choice?.subrace;
   const computed = raceSpeed(
     race ?? undefined,
     race
@@ -141,6 +143,9 @@ export function sheetSpeed(
           race,
           typeof subrace === 'string' ? subrace : undefined
         )
+      : undefined,
+    Array.isArray(choice?.traitOptions)
+      ? (choice.traitOptions as ISpeedChoice['traitOptions'])
       : undefined
   );
   return staffSpeed ? mergeStaffSpeed(computed, staffSpeed) : computed;

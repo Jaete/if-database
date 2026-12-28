@@ -3,6 +3,8 @@
  * Compra de pontos, bônus raciais (as 13 raças), sub-raça, perícias, idiomas,
  * gil, vida do nível 1 e CD de magias. Sem banco.
  */
+import { RACE_CREATION_CHOICES } from '../scripts/data/raceCreationChoices';
+import { applyRaceSpeed } from '../lib/staffSpeed';
 import assert from 'node:assert/strict';
 import {
   attributeTotals,
@@ -582,6 +584,79 @@ test('speed: the subrace text wins over the race text', () => {
   assert.deepEqual(raceSpeed(aqua, 'aquavista'), { walk: 7, swim: 12 });
   assert.deepEqual(raceSpeed(aqua, 'yokai-caninos'), { walk: 9 });
   assert.deepEqual(raceSpeed(race('lapinara')), {});
+});
+test('speed: the trait texts and the chosen option change it', () => {
+  const beasts = {
+    name: 'Yokais',
+    slug: 'yokais',
+    subraces: [
+      {
+        name: 'Avianos',
+        slug: 'avianos',
+        speed:
+          'Seu deslocamento base é de 9 metros em terra e 9 metros em voo.',
+        traits: [
+          {
+            name: 'Locomoção Aviária',
+            description: '',
+            options:
+              RACE_CREATION_CHOICES.yokais.subraces!.avianos.traits![0].options,
+          },
+        ],
+      },
+      {
+        name: 'Mustelídeos',
+        slug: 'mustelideos',
+        speed: 'Seu deslocamento base é de 9 metros.',
+        traits: [
+          {
+            name: 'Mobilidade Mustelídea',
+            description:
+              '- Deslocamento aquático de 6 m. - Deslocamento de escalada de 6 m.',
+            options:
+              RACE_CREATION_CHOICES.yokais.subraces!.mustelideos.traits![0]
+                .options,
+          },
+        ],
+      },
+      {
+        name: 'Primatas',
+        slug: 'primatas',
+        speed: 'Seu deslocamento base é de 9 metros.',
+        traits: [
+          {
+            name: 'Escalada Natural',
+            description: 'O Primata possui deslocamento de escalada de 6 m.',
+          },
+        ],
+      },
+    ],
+  };
+  const pick = (subrace: string, name: string, option: string) =>
+    raceSpeed(beasts, subrace, [
+      { ref: { race: 'yokais', subrace, name }, option },
+    ]);
+  assert.deepEqual(raceSpeed(beasts, 'primatas'), { walk: 9, climb: 6 });
+  assert.deepEqual(raceSpeed(beasts, 'mustelideos'), { walk: 9 });
+  const both = 'Mobilidade Mustelídea';
+  assert.deepEqual(pick('mustelideos', both, 'Natação'), { walk: 9, swim: 6 });
+  assert.deepEqual(pick('mustelideos', both, 'Escalada'), {
+    walk: 9,
+    climb: 6,
+  });
+  const wings = 'Locomoção Aviária';
+  assert.deepEqual(raceSpeed(beasts, 'avianos'), { walk: 9, fly: 9 });
+  assert.deepEqual(pick('avianos', wings, 'Aviano Alado'), { walk: 9, fly: 9 });
+  assert.deepEqual(pick('avianos', wings, 'Aviano Terrestre'), { walk: 12 });
+});
+test('speed: a finished sheet follows the choice, not over a hand edit', () => {
+  const before = { walk: 9, fly: 9 };
+  const after = { walk: 12 };
+  assert.deepEqual(applyRaceSpeed({ walk: 9, fly: 9 }, before, after), after);
+  assert.deepEqual(applyRaceSpeed({ walk: 15, fly: 9 }, before, after), {
+    walk: 15,
+  });
+  assert.equal(applyRaceSpeed({ walk: 9 }, { walk: 9 }, { walk: 9 }), null);
 });
 
 // ── Escolhas do nível 1: característica com `choice` e concessão `oneOf` ──

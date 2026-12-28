@@ -291,7 +291,11 @@ export function describeBonus(spec: IBonusSpec): string[] {
 // ── "Concede na criação" ─────────────────────────────────
 
 export type GrantKind =
-  'skills' | 'talents' | 'languages' | 'versatile' | 'fixedSkill';
+  | 'skills'
+  | 'talents'
+  | 'languages'
+  | 'versatile'
+  | 'fixedSkill';
 
 export interface IGrantEntry {
   kind: GrantKind;
@@ -723,16 +727,93 @@ export function effectiveSpeedText(
   if (!race) return undefined;
   const sub = subraceSlug
     ? (race.subraces.find((s) => s.slug === subraceSlug) as
-        { speed?: string } | undefined)
+        | { speed?: string }
+        | undefined)
     : undefined;
   return sub?.speed?.trim() || race.speed?.trim() || undefined;
 }
 
-/** O deslocamento lido do texto da raça (ou da sub-raça). */
-export const raceSpeed = (
+type SpeedMode = Exclude<keyof ISpeedSpec, 'note'>;
+
+const SPEED_GRANT =
+  /deslocamento (?:de )?(terrestre|aereo|voo|aquatico|natacao|escalada|escavacao) de (\d+(?:[.,]\d+)?) ?m(?:etros?)?\b/g;
+
+const GRANT_MODE: Record<string, SpeedMode> = {
+  terrestre: 'walk',
+  aereo: 'fly',
+  voo: 'fly',
+  aquatico: 'swim',
+  natacao: 'swim',
+  escalada: 'climb',
+  escavacao: 'burrow',
+};
+
+/** "Deslocamento de escalada de 6 m" → `[['climb', 6]]`. */
+export const speedGrants = (text?: string): [SpeedMode, number][] =>
+  [...fold(text ?? '').matchAll(SPEED_GRANT)].map((m) => [
+    GRANT_MODE[m[1]],
+    Number(m[2].replace(',', '.')),
+  ]);
+
+interface ISpeedTrait {
+  name: string;
+  description?: string;
+  options?: { name: string; description?: string }[];
+}
+
+/** What a sheet chose that may change its speed. */
+export interface ISpeedChoice {
+  subrace?: string;
+  traitOptions?: {
+    ref: { race: string; subrace?: string; name: string };
+    option: string;
+  }[];
+}
+
+/**
+ * The speed of a race (or sub-race) plus what its traits say. A sub-race trait
+ * only adds a mode the speed text leaves out. In a trait with options, the
+ * chosen one sets its modes and takes away the ones the speed text carries on
+ * account of another option ("Aviano Terrestre" does not fly). Until the choice
+ * is made, the speed text stands.
+ */
+export function raceSpeed(
   race: (IRaceRulesInput & { speed?: string }) | undefined,
-  subraceSlug?: string
-): ISpeedSpec => parseSpeed(effectiveSpeedText(race, subraceSlug));
+  subraceSlug?: string,
+  traitOptions?: ISpeedChoice['traitOptions']
+): ISpeedSpec {
+  const out = parseSpeed(effectiveSpeedText(race, subraceSlug));
+  const sub = subraceSlug
+    ? race?.subraces.find((s) => s.slug === subraceSlug)
+    : undefined;
+  if (!race || !sub) return out;
+  for (const trait of (sub as { traits?: ISpeedTrait[] }).traits ?? []) {
+    if (!trait.options?.length) {
+      for (const [mode, meters] of speedGrants(trait.description)) {
+        if (mode !== 'walk') out[mode] ??= meters;
+      }
+      continue;
+    }
+    const picked = traitOptions?.find(
+      ({ ref }) =>
+        ref.race === race.slug &&
+        ref.subrace === sub.slug &&
+        ref.name === trait.name
+    )?.option;
+    const chosen = trait.options.find((o) => o.name === picked);
+    if (!chosen) continue;
+    for (const other of trait.options) {
+      if (other === chosen) continue;
+      for (const [mode, meters] of speedGrants(other.description)) {
+        if (mode !== 'walk' && out[mode] === meters) delete out[mode];
+      }
+    }
+    for (const [mode, meters] of speedGrants(chosen.description)) {
+      out[mode] = meters;
+    }
+  }
+  return out;
+}
 
 // ── Disponibilidade por sexo ─────────────────────────────
 
