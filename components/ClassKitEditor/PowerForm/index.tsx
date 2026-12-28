@@ -1,0 +1,183 @@
+'use client';
+
+import { useState } from 'react';
+import { useCssHandles } from '@/hooks/useCssHandles';
+import type { TFormValues } from '@/lib/classKitEdits/screen';
+import {
+  draftUsage,
+  draftValues,
+  toDraft,
+  type IPowerDraft,
+} from '@/lib/classKitEdits/usageForm';
+import { NO_ACTIVATION } from '@/lib/classView/usage';
+import ActivationLabel, { ActivationWatch } from '../../ActivationLabel';
+import PowerUsage from '../../PowerUsage';
+import Segmented from '../../Segmented';
+import ActivationFields from './ActivationFields';
+import CostFields from './CostFields';
+import { TextField } from './fields';
+import LimitFields, { type IPowerOption } from './LimitFields';
+import PowerFormHandles from './handles';
+import '@/styles/components/powerForm.scss';
+
+interface IProps {
+  /** The values the form opened with. */
+  values: TFormValues;
+  /** The old label, for an ability without the structured fields. */
+  type?: string;
+  powers: IPowerOption[];
+  allNames: Map<string, string>;
+  stances: { id: string; name: string }[];
+  busy: boolean;
+  error: string;
+  onSubmit: (values: TFormValues) => void;
+  onCancel: () => void;
+}
+
+/** The staff form of one ability: "Uso" and "Textos". */
+const PowerForm = ({
+  values,
+  type,
+  powers,
+  allNames,
+  stances,
+  busy,
+  error,
+  onSubmit,
+  onCancel,
+}: IProps) => {
+  const handles = useCssHandles(PowerFormHandles);
+  const [tab, setTab] = useState('use');
+  const [draft, setDraft] = useState(() => toDraft(values, type));
+  const change = (next: Partial<IPowerDraft>) =>
+    setDraft((previous) => ({ ...previous, ...next }));
+
+  const nameOf = (id: string) => allNames.get(id);
+  const usage = draftUsage(draft, nameOf);
+  // A name is required only where there is one to lose.
+  const missing = !!values.name && !draft.name.trim();
+
+  return (
+    <div className={handles.kpfRoot}>
+      <div className={handles.kpfTabs}>
+        <Segmented
+          label="Parte do formulário"
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: 'use', label: 'Uso' },
+            { value: 'text', label: 'Textos' },
+          ]}
+        />
+      </div>
+
+      <div className={handles.kpfBody}>
+        {tab === 'use' ? (
+          <div className={handles.kpfFields}>
+            <ActivationFields draft={draft} onChange={change} />
+            <fieldset className={handles.kpfGroup}>
+              <legend className={handles.kpfLegend}>Custos</legend>
+              <CostFields
+                costs={draft.costs}
+                stances={stances}
+                onChange={(costs) => change({ costs })}
+              />
+            </fieldset>
+            <fieldset className={handles.kpfGroup}>
+              <legend className={handles.kpfLegend}>Quando e onde</legend>
+              <TextField
+                label="Gatilho"
+                value={draft.trigger}
+                onChange={(trigger) => change({ trigger })}
+              />
+              <div className={handles.kpfPair}>
+                <TextField
+                  label="Duração"
+                  value={draft.duration}
+                  onChange={(duration) => change({ duration })}
+                />
+                <TextField
+                  label="Alcance"
+                  placeholder="Ex.: até 6 m"
+                  value={draft.range}
+                  onChange={(range) => change({ range })}
+                />
+              </div>
+            </fieldset>
+            <fieldset className={handles.kpfGroup}>
+              <legend className={handles.kpfLegend}>Limites</legend>
+              <TextField
+                label="Nota de limite"
+                value={draft.limitNote}
+                onChange={(limitNote) => change({ limitNote })}
+              />
+              <LimitFields
+                limits={draft.limits}
+                powers={powers}
+                nameOf={nameOf}
+                onChange={(limits) => change({ limits })}
+              />
+            </fieldset>
+          </div>
+        ) : (
+          <div className={handles.kpfFields}>
+            <TextField
+              label="Nome"
+              max={120}
+              value={draft.name}
+              onChange={(name) => change({ name })}
+            />
+            <TextField
+              label="Resumo mecânico"
+              value={draft.summary}
+              onChange={(summary) => change({ summary })}
+            />
+            <TextField
+              long
+              label="Descrição (linha em branco separa parágrafos)"
+              max={20000}
+              value={draft.description}
+              onChange={(description) => change({ description })}
+            />
+          </div>
+        )}
+
+        <aside className={handles.kpfPreview} aria-label="Como fica">
+          <h3>Como fica</h3>
+          <div className={handles.kpfPreviewRow}>
+            <b className={handles.kpfPreviewName}>{draft.name}</b>
+            <ActivationWatch usage={usage} />
+            <span className={handles.kpfPreviewUse}>
+              <ActivationLabel usage={usage} emptyText={NO_ACTIVATION} />
+              {usage.cost && (
+                <b className={handles.kpfPreviewCost}>{usage.cost}</b>
+              )}
+            </span>
+          </div>
+          <PowerUsage usage={usage} showNone />
+        </aside>
+      </div>
+
+      <div className={handles.kpfFoot}>
+        {error && (
+          <p className={handles.kpfError} role="alert">
+            {error}
+          </p>
+        )}
+        <button type="button" className={handles.kpfCancel} onClick={onCancel}>
+          Cancelar
+        </button>
+        <button
+          type="button"
+          className={handles.kpfSave}
+          disabled={busy || missing}
+          onClick={() => onSubmit(draftValues(values, draft, type))}
+        >
+          {busy ? 'Salvando…' : 'Salvar'}
+        </button>
+      </div>
+    </div>
+  );
+};
+
+export default PowerForm;

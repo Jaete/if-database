@@ -129,3 +129,4 @@ export { default as QuickActionsIcon } from './QuickActionsIcon';
 export { default as QuillIcon } from './QuillIcon';
 export { default as UnansweredIcon } from './UnansweredIcon';
 export { default as GaugeIcon } from './GaugeIcon';
+export { default as ActivationIcon } from './ActivationIcon';

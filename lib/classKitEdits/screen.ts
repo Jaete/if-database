@@ -5,6 +5,7 @@
 import { repertoireOf } from '../classView/screen';
 import type { IClassView } from '../classView/types';
 import { parseTarget, PROFICIENCY_LABELS, type IKitEditKey } from '.';
+import { usageValues } from './usageForm';
 
 export type TFormValues = Record<string, string>;
 
@@ -82,6 +83,7 @@ export function targetValues(
         name: power.name,
         summary: power.summary ?? '',
         description: power.description,
+        ...usageValues(power),
       }
     : null;
 }
@@ -143,6 +145,16 @@ const FIELD_LABELS: Record<string, string> = {
   tagline: 'Citação',
   description: 'Descrição',
   summary: 'Resumo',
+  trigger: 'Gatilho',
+  duration: 'Duração',
+  range: 'Alcance',
+  limitNote: 'Nota de limite',
+  activationMode: 'Como as ativações se juntam',
+  activationVariesBy: 'Varia conforme',
+  feature: 'Característica',
+  activations: 'Ativações',
+  limits: 'Limites',
+  costs: 'Custos',
 };
 
 /** "Piece · Field" for the list of edits; an orphan has only its id. */

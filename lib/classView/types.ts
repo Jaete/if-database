@@ -5,6 +5,8 @@ import type {
   IRelationGroup,
 } from '../../db/classes/class.d';
 import type {
+  IKitActivation,
+  IKitCost,
   IKitLimit,
   IKitLimitVariation,
   IKitProfile,
@@ -24,6 +26,8 @@ export interface IClassViewStaffPiece {
   ref?: string;
   pending: string[];
   notes?: string[];
+  /** Powers only: the costs one by one, for the staff form. */
+  costs?: IKitCost[];
 }
 
 export interface IClassViewTable {
@@ -82,6 +86,15 @@ export interface IClassViewPower {
   /** "Reação", "Passiva"...; absent when the source does not say. */
   actionType?: string;
   cost?: string;
+  /** As `IKitClassification`; present, they win over `actionType`. */
+  activations?: IKitActivation[];
+  activationMode?: 'or' | 'and';
+  activationVariesBy?: string;
+  feature?: boolean;
+  trigger?: string;
+  duration?: string;
+  range?: string;
+  limitNote?: string;
   tags: string[];
   /** Readable requirements. */
   requirements: string[];

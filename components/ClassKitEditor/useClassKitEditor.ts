@@ -9,6 +9,7 @@ import {
   targetValues,
   type TFormValues,
 } from '@/lib/classKitEdits/screen';
+import { repertoireOf } from '@/lib/classView/screen';
 import type { IClassView } from '@/lib/classView/types';
 import type { IScreenEdit } from '../ClassScreen/types';
 
@@ -115,6 +116,33 @@ export function useClassKitEditor(initialView: IClassView) {
     setNotice(data?.error ?? 'Não foi possível excluir a classe.');
   };
 
+  /** What the ability form needs beyond the values it opened with. */
+  const abilityForm = () => {
+    if (!form?.target.startsWith('power:')) return null;
+    const items = repertoireOf(view);
+    const item = items.find((i) => `power:${i.power.id}` === form.target);
+    if (!item) return null;
+    return {
+      values: form.values,
+      from: item.from,
+      type: item.power.actionType,
+      // A variation may name an ability of the same archetype or of the class.
+      powers: items
+        .filter(
+          (i) =>
+            i.power.id !== item.power.id &&
+            (!i.archetype || i.archetype.id === item.archetype?.id)
+        )
+        .map((i) => ({
+          id: i.power.id,
+          name: i.power.name,
+          level: i.level,
+        })),
+      allNames: new Map(items.map((i) => [i.power.id, i.power.name])),
+      stances: view.stances.map(({ id, name }) => ({ id, name })),
+    };
+  };
+
   // Adding and removing pieces is not offered here: no such handlers.
   const edit: IScreenEdit = {
     overview: () => open('class'),
@@ -127,6 +155,7 @@ export function useClassKitEditor(initialView: IClassView) {
     view,
     edit,
     form,
+    ability: abilityForm(),
     closeForm: () => show(null),
     submit,
     error,

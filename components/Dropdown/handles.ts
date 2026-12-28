@@ -11,6 +11,8 @@ const DropdownHandles = [
   'dropdownList',
   'dropdownOption',
   'dropdownMark',
+  'dropdownGlyph',
+  'dropdownText',
   'dropdownHint',
   'dropdownCount',
   'dropdownEmpty',

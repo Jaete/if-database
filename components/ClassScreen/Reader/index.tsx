@@ -1,13 +1,15 @@
 'use client';
 
 import { Fragment, useEffect, useRef, type ReactNode } from 'react';
-import { limitsText, plainText, type IRepItem } from '@/lib/classView/screen';
-import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
+import { plainText, type IRepItem } from '@/lib/classView/screen';
+import { labelOf } from '@/lib/classView/usage';
+import { useCssHandles } from '@/hooks/useCssHandles';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { trapTab } from '@/lib/trapTab';
 import type { IScreen } from '../useClassScreen';
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from '../../Icons';
 import ClassDescription from '../../ClassDescription';
+import PowerUsage from '../../PowerUsage';
 import EditTools from '../EditTools';
 import ScreenHandles from '../handles';
 import ReaderHandles from './handles';
@@ -65,13 +67,10 @@ const Reader = ({ screen, item }: IProps) => {
         )
       : text;
 
-  const facts: [string, string, boolean?][] = [];
-  const fact = (label: string, value?: string, mono?: boolean) => {
-    if (value) facts.push([label, value, mono]);
+  const facts: [string, string][] = [];
+  const fact = (label: string, value?: string) => {
+    if (value) facts.push([label, value]);
   };
-  fact('Ativação', power.actionType);
-  fact('Custo', power.cost, true);
-  fact('Limite', limitsText(power));
   fact('Requisito', power.requirements.join('; '));
   if (/falha|\bCD\b|resistência/i.test(power.description)) {
     fact('CD', archetype?.dc);
@@ -112,7 +111,7 @@ const Reader = ({ screen, item }: IProps) => {
   const next = siblings[at + 1];
 
   const copy = async () => {
-    const head = [power.actionType, power.cost].filter(Boolean).join(', ');
+    const head = [labelOf(power).text, power.cost].filter(Boolean).join(', ');
     const tables = power.tables.map((t) =>
       [t.head, ...t.rows].map((r) => r.join(' | ')).join('\n')
     );
@@ -192,21 +191,20 @@ const Reader = ({ screen, item }: IProps) => {
         </div>
       )}
 
-      {facts.length > 0 && (
-        <dl className={handles.csReadQuick}>
-          {facts.map(([label, value, mono]) => (
-            <div
-              key={label}
-              className={`${handles.csReadFact}${
-                mono ? ` ${applyModifiers(handles.csReadFact, 'mono')}` : ''
-              }`}
-            >
-              <dt>{label}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
+      <div className={handles.csReadUse}>
+        <PowerUsage
+          usage={power}
+          extra={facts}
+          showNone={
+            view.edition === 2 &&
+            (power.kind === 'ability' || power.kind === 'technique')
+          }
+          openPower={(powerId) => {
+            const other = items.find((i) => i.power.id === powerId);
+            return other && (() => screen.openItem(other));
+          }}
+        />
+      </div>
 
       {item.level > level && (
         <p className={shared.csNote}>

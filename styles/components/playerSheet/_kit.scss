@@ -239,9 +239,29 @@ $kit-split-min: 40rem;
   }
 }
 
-.kitRowCost {
+.kitRowWatch {
+  flex-basis: 100%;
+  min-width: 0;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.kitRowUse {
+  display: grid;
+  justify-items: end;
+  gap: $spacing-1;
   max-width: $spacing-20 * 2;
-  @include mono-xs($color-accent, $font-weight-bold, 1.4, 0, right);
+  @include main-xs($color-text, $font-weight-regular, 1.35, 0, right);
+
+  &:empty {
+    display: none;
+  }
+}
+
+.kitRowCost {
+  @include mono-xs($color-accent, $font-weight-bold, 1.4);
 }
 
 .kitNext {
@@ -288,29 +308,6 @@ $kit-split-min: 40rem;
 .kitDetailTitle {
   padding-right: $spacing-10;
   @include cinzel-lg($color-text, $font-weight-bold, 1.25);
-}
-
-.kitFacts {
-  display: flex;
-  flex-direction: column;
-  gap: $spacing-1;
-  margin: 0;
-
-  div {
-    display: flex;
-    gap: $spacing-2;
-  }
-
-  dt {
-    flex: none;
-    @include main-sm($color-text-muted, $font-weight-regular);
-  }
-
-  dd {
-    min-width: 0;
-    margin: 0;
-    @include main-sm($color-text, $font-weight-regular);
-  }
 }
 
 .kitUnusable {
@@ -470,8 +467,11 @@ $kit-split-min: 40rem;
     grid-template-columns: $kit-level-size minmax(0, 1fr);
   }
 
-  .kitRowCost {
+  .kitRowUse {
+    display: flex;
+    flex-wrap: wrap;
     grid-column: 2;
+    column-gap: $spacing-3;
     max-width: none;
     text-align: left;
   }

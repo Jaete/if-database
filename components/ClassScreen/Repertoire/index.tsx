@@ -1,11 +1,13 @@
 'use client';
 
 import { useState } from 'react';
-import { COSTS, MOMENTS } from '@/lib/classView/screen';
+import { COSTS } from '@/lib/classView/screen';
+import { capitalize, KIND_INFO, KIND_ORDER } from '@/lib/classView/usage';
 import { thumbImageUrl } from '@/lib/imageUrl';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import type { IScreen } from '../useClassScreen';
 import { useRepertoire, type IRepGroup } from './useRepertoire';
+import { ActivationIcon } from '../../Icons';
 import ClassDescription from '../../ClassDescription';
 import Dropdown from '../../Dropdown';
 import Segmented from '../../Segmented';
@@ -81,7 +83,7 @@ const Repertoire = ({ screen }: IProps) => {
   const select = (
     label: string,
     value: string,
-    key: 'archetype' | 'moment' | 'cost' | 'tag',
+    key: 'archetype' | 'activation' | 'cost' | 'tag',
     all: string,
     options: Parameters<typeof Dropdown>[0]['options'],
     searchLabel?: string
@@ -105,11 +107,15 @@ const Repertoire = ({ screen }: IProps) => {
       hint: a.roles.join(', ') || undefined,
       image: a.image && thumbImageUrl(a.image.url, 320),
     }));
-  const momentOptions = MOMENTS.map(([value, label, hint]) => ({
+  const activationOptions = KIND_ORDER.map((value) => ({
     value,
-    label,
-    hint,
-    count: count((i) => i.moment === value),
+    label: KIND_INFO[value].name,
+    hint: capitalize(KIND_INFO[value].note),
+    mark:
+      value === 'feature' ? undefined : (
+        <ActivationIcon kind={value} resources={['standard', 'movement']} />
+      ),
+    count: count((i) => i.kinds.includes(value)),
   })).filter((o) => o.count);
   const costOptions = items.some((i) => i.power.cost)
     ? COSTS.map(([value, label, hint]) => ({
@@ -126,7 +132,7 @@ const Repertoire = ({ screen }: IProps) => {
   }));
   const hasFilters =
     archetypeOptions.length > 1 ||
-    momentOptions.length > 1 ||
+    activationOptions.length > 1 ||
     costOptions.length > 1 ||
     tagOptions.length > 0;
 
@@ -209,11 +215,11 @@ const Repertoire = ({ screen }: IProps) => {
                 'Procurar arquétipo'
               )}
               {select(
-                'Tipo de ação',
-                filters.moment,
-                'moment',
-                'Todos',
-                momentOptions
+                'Ativação',
+                filters.activation,
+                'activation',
+                'Todas',
+                activationOptions
               )}
               {select('Custo', filters.cost, 'cost', 'Todos', costOptions)}
               {tagOptions.length > 0 && (

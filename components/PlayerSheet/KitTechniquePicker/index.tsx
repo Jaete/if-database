@@ -4,7 +4,15 @@ import { useId, useState, type ReactNode } from 'react';
 import type { IKitTechniqueState } from '@/lib/levelUp';
 import type { IClassViewPower } from '@/lib/classView/types';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
-import { leadOf, limitsText, norm } from '@/lib/classView/screen';
+import { leadOf, norm } from '@/lib/classView/screen';
+import {
+  capitalize,
+  KIND_INFO,
+  KIND_ORDER,
+  kindsOf,
+  NO_ACTIVATION,
+  usageSearchText,
+} from '@/lib/classView/usage';
 import { withoutPreamble } from '@/lib/classRules/sheetView';
 import {
   judgeTechnique,
@@ -14,17 +22,18 @@ import {
 import { sheetSounds } from '@/lib/sheetSounds';
 import { useEscapeLayer } from '@/hooks/useEscapeLayer';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import ActivationLabel, { ActivationWatch } from '../../ActivationLabel';
 import ClassDescription from '../../ClassDescription';
 import Dropdown from '../../Dropdown';
+import PowerUsage from '../../PowerUsage';
 import SearchBox from '../../SearchBox';
-import Segmented from '../../Segmented';
 import ToggleSwitch from '../../ToggleSwitch';
 import LevelUpButton from '../../LevelUpButton';
 import LevelUpPill from '../LevelUpPill';
 import KitReasonField, { type IStaffPick } from '../KitReasonField';
 import LevelUpViewHandles from '../LevelUpView/handles';
 import LevelUpDetailHandles from '../LevelUpDetail/handles';
-import { CheckIcon, CloseIcon, LockIcon } from '../../Icons';
+import { ActivationIcon, CheckIcon, CloseIcon, LockIcon } from '../../Icons';
 import KitFlowHandles from './handles';
 
 export type { IStaffPick };
@@ -49,13 +58,6 @@ interface IProps {
   head?: ReactNode;
   clearable?: boolean;
 }
-
-const TYPES: [string, string, RegExp][] = [
-  ['acao', 'Ação', /ação padrão|ação completa|integrada|movimentação/i],
-  ['bonus', 'Ação Bônus', /ação bônus/i],
-  ['reacao', 'Reação', /reação/i],
-  ['passiva', 'Passiva', /passiva|escolha/i],
-];
 
 interface IEntry {
   power: IClassViewPower;
@@ -87,7 +89,7 @@ const KitTechniquePicker = ({
   const reading = useCssHandles(LevelUpDetailHandles);
   const id = useId();
   const [query, setQuery] = useState('');
-  const [type, setType] = useState('');
+  const [activation, setActivation] = useState('');
   const [tag, setTag] = useState('');
   const [onlyFree, setOnlyFree] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -120,9 +122,8 @@ const KitTechniquePicker = ({
 
   const q = norm(query);
   const shown = entries.filter(({ power, state }) => {
-    const re = TYPES.find((t) => t[0] === type)?.[2];
     return (
-      (!re || re.test(power.actionType ?? '')) &&
+      (!activation || kindsOf(power).some((k) => k === activation)) &&
       (!tag || power.tags.includes(tag)) &&
       (!q ||
         norm(
@@ -130,6 +131,7 @@ const KitTechniquePicker = ({
             power.name,
             leadOf(power),
             power.tags.join(' '),
+            usageSearchText(power),
             state.archetypeName ?? '',
           ].join(' ')
         ).includes(q))
@@ -191,13 +193,17 @@ const KitTechniquePicker = ({
             {state.archetypeName && (
               <em className={handles.kfRowFrom}>{state.archetypeName}</em>
             )}
+            {!why && <ActivationWatch usage={power} />}
             <span className={handles.kfRowLead}>
               {why || withoutPreamble(leadOf(power))}
             </span>
           </span>
-          {power.cost && (
-            <span className={handles.kfRowCost}>{power.cost}</span>
-          )}
+          <span className={handles.kfRowUse}>
+            <ActivationLabel usage={power} emptyText={NO_ACTIVATION} />
+            {power.cost && (
+              <span className={handles.kfRowCost}>{power.cost}</span>
+            )}
+          </span>
         </button>
         {why && !staff && !on ? (
           <span className={handles.kfPick} title={why}>
@@ -242,7 +248,10 @@ const KitTechniquePicker = ({
   const tags = [...new Set(entries.flatMap((e) => e.power.tags))].sort((a, b) =>
     a.localeCompare(b, 'pt-BR')
   );
-  const filters = (type ? 1 : 0) + (tag ? 1 : 0);
+  const filters = (activation ? 1 : 0) + (tag ? 1 : 0);
+  const activations = KIND_ORDER.filter((kind) =>
+    entries.some((e) => kindsOf(e.power).includes(kind))
+  );
   const staffNote = staff ? 'A staff pode usar mesmo assim' : '';
   const reasonOk = !!staff?.reason.trim();
 
@@ -257,12 +266,9 @@ const KitTechniquePicker = ({
     const { power, state, why, options } = current;
     const on = value?.powerId === power.id;
     const usable = !why || !!staff;
-    const facts = [
-      ['Custo', power.cost],
-      ['Tipo', power.actionType],
-      ['Limite', limitsText(power)],
-      ['Requisito', power.requirements.join('; ')],
-    ].filter((f): f is [string, string] => !!f[1]);
+    const facts: [string, string][] = power.requirements.length
+      ? [['Requisito', power.requirements.join('; ')]]
+      : [];
     const stored = on ? (value?.option ?? '') : '';
     const chosen = marked || stored;
     // A locked technique, or a locked option of a free one.
@@ -280,16 +286,7 @@ const KitTechniquePicker = ({
           {` · nível ${power.level ?? 1}`}
         </span>
         <h4>{power.name}</h4>
-        {facts.length > 0 && (
-          <dl className={handles.kfFacts}>
-            {facts.map(([term, v]) => (
-              <div key={term}>
-                <dt>{term}</dt>
-                <dd>{v}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
+        <PowerUsage usage={power} extra={facts} showNone />
         <ClassDescription
           text={withoutPreamble(power.description || power.summary || '')}
           tables={power.tables.map((t) => ({ headers: t.head, rows: t.rows }))}
@@ -440,15 +437,28 @@ const KitTechniquePicker = ({
         </div>
         {filtersOpen && (
           <div className={handles.kfFilters}>
-            <Segmented
-              label="Tipo de técnica"
-              value={type}
-              onChange={setType}
-              options={[
-                { value: '', label: 'Todas' },
-                ...TYPES.map(([v, label]) => ({ value: v, label })),
-              ]}
-            />
+            <div className={handles.kfNarrow}>
+              <Dropdown
+                fit
+                label="Ativação"
+                value={activation}
+                onChange={setActivation}
+                options={[
+                  { value: '', label: 'Qualquer ativação' },
+                  ...activations.map((kind) => ({
+                    value: kind,
+                    label: KIND_INFO[kind].name,
+                    hint: capitalize(KIND_INFO[kind].note),
+                    mark: kind !== 'feature' && (
+                      <ActivationIcon
+                        kind={kind}
+                        resources={['standard', 'movement']}
+                      />
+                    ),
+                  })),
+                ]}
+              />
+            </div>
             <div className={handles.kfNarrow}>
               <Dropdown
                 fit

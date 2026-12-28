@@ -9,7 +9,11 @@ import path from 'node:path';
 import { buildClassDoc, type IClassOverlay } from '../lib/classDoc';
 import { limitExpression } from '../lib/classDoc/limits';
 import { viewFromKit } from '../lib/classView/fromKit';
-import { limitsText, repertoireOf } from '../lib/classView/screen';
+import { repertoireOf } from '../lib/classView/screen';
+import { limitText } from '../lib/classView/usage';
+
+const textOf = (power: { limits?: Parameters<typeof limitText>[0][] }) =>
+  (power.limits ?? []).map(limitText).join('; ');
 
 let passed = 0;
 const test = (name: string, fn: () => void) => {
@@ -112,8 +116,8 @@ test('an ampliado limit is stored on the limited ability, by id', () => {
     },
   ]);
   assert.equal(
-    limitsText(viewOf(result, 'oito-impactos')),
-    'Dano adicional: uma vez no próprio turno (2 vezes com Fratura Marcial; ' +
+    textOf(viewOf(result, 'oito-impactos')),
+    'Dano adicional: 1 vez no próprio turno (2 vezes com Fratura Marcial; ' +
       '3 vezes com Demolição dos Oito Impactos, durante a suprema)'
   );
 });
@@ -130,8 +134,8 @@ test('a custom limit says its period and what restarts it', () => {
   const result = build(entry);
   assert.deepEqual(powerOf(result, 'oito-impactos').limits, [custom]);
   assert.equal(
-    limitsText(viewOf(result, 'oito-impactos')),
-    'Uma vez por assalto (reinicia só em um novo assalto)'
+    textOf(viewOf(result, 'oito-impactos')),
+    '1 vez por assalto (reinicia só em um novo assalto)'
   );
 });
 
@@ -148,8 +152,8 @@ test('a limit that grows by level', () => {
   };
   assert.deepEqual(errors(byLevel), []);
   assert.equal(
-    limitsText(viewOf(build(byLevel), 'oito-impactos')),
-    'Uma vez no próprio turno (2 vezes a partir do nível 15)'
+    textOf(viewOf(build(byLevel), 'oito-impactos')),
+    '1 vez no próprio turno (2 vezes a partir do nível 15)'
   );
 });
 

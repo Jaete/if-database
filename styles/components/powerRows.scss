@@ -20,8 +20,14 @@
   min-width: 0;
   display: grid;
   grid-template-columns: $spacing-8 minmax(0, 1fr) auto;
-  gap: $spacing-1 $spacing-3;
+  grid-template-areas:
+    'level head use'
+    'level watch use'
+    'level lead use';
+  column-gap: $spacing-3;
+  align-content: center;
   align-items: center;
+  min-height: $spacing-14;
   padding: $spacing-2 $spacing-1;
   border: 0;
   background: none;
@@ -36,9 +42,19 @@
   &[aria-current] {
     background: $surface-elevated;
   }
+
+  @container (max-width: 560px) {
+    grid-template-columns: $spacing-8 minmax(0, 1fr);
+    grid-template-areas:
+      'level head'
+      'level use'
+      'level watch'
+      'level lead';
+  }
 }
 
 .csRowLevel {
+  grid-area: level;
   display: inline-grid;
   place-items: center;
   width: $spacing-8;
@@ -52,9 +68,14 @@
     background: $color-accent-fill;
     color: $color-text-on-accent;
   }
+
+  @container (max-width: 560px) {
+    align-self: start;
+  }
 }
 
-.csRowText {
+.csRowHead {
+  grid-area: head;
   min-width: 0;
 
   b {
@@ -73,7 +94,13 @@
   }
 }
 
+.csRowWatch {
+  grid-area: watch;
+  min-width: 0;
+}
+
 .csRowLead {
+  grid-area: lead;
   display: -webkit-box;
   overflow: hidden;
   -webkit-line-clamp: 1;
@@ -85,16 +112,28 @@
   }
 }
 
+.csRowUse {
+  grid-area: use;
+  display: grid;
+  justify-items: end;
+  gap: $spacing-1;
+  max-width: 11rem;
+  @include main-xs($color-text, $font-weight-regular, 1.35, 0, right);
+
+  &:empty {
+    display: none;
+  }
+
+  @container (max-width: 560px) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: $spacing-3;
+    max-width: none;
+    text-align: left;
+  }
+}
+
 .csRowCost {
-  max-width: 9.5rem;
-  @include main-xs($color-text-muted, $font-weight-regular, 1.35, 0, right);
-
-  @media (max-width: 640px) {
-    max-width: 6.5rem;
-  }
-
-  b {
-    display: block;
-    @include mono-sm($color-accent, $font-weight-semibold, 1.3, 0, right);
-  }
+  @include mono-sm($color-accent, $font-weight-semibold, 1.3);
 }

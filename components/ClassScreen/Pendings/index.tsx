@@ -2,6 +2,7 @@
 
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { editLabel } from '@/lib/classKitEdits/screen';
+import { usageValueText } from '@/lib/classKitEdits/usageForm';
 import type { IScreen } from '../useClassScreen';
 import ScreenHandles from '../handles';
 import PendingsHandles from './handles';
@@ -63,6 +64,11 @@ const Pendings = ({ screen }: IProps) => {
     );
   };
 
+  const powerName = (id: string) =>
+    items.find((i) => i.power.id === id)?.power.name;
+  const words = (field: string, value: string) =>
+    usageValueText(field, value, powerName);
+
   return (
     <>
       <div className={shared.csHead}>
@@ -93,6 +99,12 @@ const Pendings = ({ screen }: IProps) => {
                   {e.orphan &&
                     ' Não aplicada: a peça não está mais no documento.'}
                 </p>
+                {words(e.field, e.value) !== null && (
+                  <>
+                    <p>Na tela: {words(e.field, e.value)}</p>
+                    <p>No documento: {words(e.field, e.documentValue)}</p>
+                  </>
+                )}
                 {edit?.revert && (
                   <button
                     type="button"

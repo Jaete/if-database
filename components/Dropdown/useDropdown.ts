@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type ReactNode,
 } from 'react';
 import { norm } from '@/lib/classView/screen';
 import { trapTab } from '@/lib/trapTab';
@@ -16,6 +17,8 @@ export interface IDropdownOption {
   hint?: string;
   count?: number;
   image?: string;
+  /** Small glyph before the label; decorative. */
+  mark?: ReactNode;
   /** Shown, but not to be picked. */
   disabled?: boolean;
   /** Why, under the label. */
@@ -78,6 +81,14 @@ export function useDropdown(
     const panel = panelRef.current;
     const trigger = triggerRef.current;
     if (!panel || !trigger) return;
+    // A transformed ancestor that clips (the modal) cuts a fixed panel too.
+    const traps: Element[] = [];
+    for (let el = panel.parentElement; el; el = el.parentElement) {
+      const style = getComputedStyle(el);
+      if (style.transform !== 'none' && style.overflow !== 'visible') {
+        traps.push(el);
+      }
+    }
     const place = () => {
       if (sheet) return;
       panel.style.left = '0px';
@@ -85,23 +96,39 @@ export function useDropdown(
       panel.style.bottom = 'auto';
       const origin = panel.getBoundingClientRect();
       const r = trigger.getBoundingClientRect();
+      const edge = {
+        top: 0,
+        left: 0,
+        right: window.innerWidth,
+        bottom: window.innerHeight,
+      };
+      for (const trap of traps) {
+        const box = trap.getBoundingClientRect();
+        edge.top = Math.max(edge.top, box.top);
+        edge.left = Math.max(edge.left, box.left);
+        edge.right = Math.min(edge.right, box.right);
+        edge.bottom = Math.min(edge.bottom, box.bottom);
+      }
       // `fit`: the field's own width and a short list.
       const width = Math.min(
         fit
           ? r.width
           : Math.max(r.width, options.some((o) => o.image) ? 300 : 240),
-        window.innerWidth - 16
+        edge.right - edge.left - 16
       );
       const cap = !fit ? 400 : window.innerWidth < 750 ? 300 : 280;
       const gap = fit ? 4 : 6;
-      const below = window.innerHeight - r.bottom - 14;
-      const above = r.top - 14;
+      const below = edge.bottom - r.bottom - 14;
+      const above = r.top - edge.top - 14;
       const flip = below < 260 && above > below;
       const room = Math.min(cap, flip ? above : below);
       const height = fit ? Math.max(140, room) : room;
       panel.style.width = `${width}px`;
       panel.style.maxHeight = `${height}px`;
-      const left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8));
+      const left = Math.max(
+        edge.left + 8,
+        Math.min(r.left, edge.right - width - 8)
+      );
       const top = flip
         ? r.top - gap - Math.min(height, panel.offsetHeight)
         : r.bottom + gap;

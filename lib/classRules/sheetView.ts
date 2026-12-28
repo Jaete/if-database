@@ -9,8 +9,9 @@ import type {
   IKitChoiceSet,
   IKitPower,
 } from '../../db/classes/classKit.d';
-import { leadOf, limitsText } from '../classView/screen';
+import { leadOf } from '../classView/screen';
 import type { IClassViewPower, IClassViewTable } from '../classView/types';
+import type { IPowerUsage } from '../classView/usage';
 import { isPublicClass } from '../classView/visibility';
 import { ATTRIBUTE_LABELS } from '../levelUp';
 import type { AttributeKey } from '../stats';
@@ -34,8 +35,8 @@ export interface IKitSheetEntry {
   name: string;
   lead?: string;
   cost?: string;
-  actionType?: string;
-  limit?: string;
+  /** Activation, trigger, limits: what the use block reads. */
+  usage?: IPowerUsage;
   requirements?: string;
   description?: string;
   tables?: IClassViewTable[];
@@ -137,6 +138,33 @@ export function withoutPreamble(text: string): string {
   const out = text.replace(/^[^.\n]*;\s*custo [^.\n]*\.\s*/i, '');
   return out ? out[0].toUpperCase() + out.slice(1) : '';
 }
+
+/** Only the fields of the use block: the entry travels with the sheet. */
+const usageOnly = ({
+  actionType,
+  cost,
+  activations,
+  activationMode,
+  activationVariesBy,
+  feature,
+  trigger,
+  duration,
+  range,
+  limitNote,
+  limits,
+}: IClassViewPower): IPowerUsage => ({
+  actionType,
+  cost,
+  activations,
+  activationMode,
+  activationVariesBy,
+  feature,
+  trigger,
+  duration,
+  range,
+  limitNote,
+  limits,
+});
 
 // ── Stances ──────────────────────────────────────────────
 
@@ -397,7 +425,6 @@ export function buildKitSheet(
     name = power.name
   ): IKitSheetEntry => {
     if (!published) return { key, level, name };
-    const limit = limitsText(power);
     const raw = kit.powers.find((p) => p.id === power.id);
     // Only the chosen archetype's own powers, never a general technique.
     const showsDc =
@@ -414,8 +441,7 @@ export function buildKitSheet(
       description: withoutPreamble(power.description || power.summary || ''),
       tables: power.tables,
       ...(power.cost ? { cost: power.cost } : {}),
-      ...(power.actionType ? { actionType: power.actionType } : {}),
-      ...(limit ? { limit } : {}),
+      usage: usageOnly(power),
       ...(power.requirements.length
         ? { requirements: power.requirements.join('; ') }
         : {}),

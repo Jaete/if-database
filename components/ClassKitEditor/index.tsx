@@ -1,14 +1,17 @@
 'use client';
 
 import type { IClassView } from '@/lib/classView/types';
+import { isActivationField } from '@/lib/classKitEdits';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { useClassKitEditor } from './useClassKitEditor';
 import type { IScreenSheet } from '../ClassScreen/types';
 import ClassScreen from '../ClassScreen';
 import ConfirmModal from '../ConfirmModal';
 import { CloseIcon } from '../Icons';
+import Modal from '../Modal';
 import PromptModal from '../PromptModal';
 import { formFields } from './fields';
+import PowerForm from './PowerForm';
 import ClassKitEditorHandles from './handles';
 import '@/styles/components/classKitEditor.scss';
 
@@ -17,18 +20,15 @@ interface IProps {
   sheets?: IScreenSheet[];
 }
 
-const titleOf = (target: string) => {
-  if (target === 'class') return 'Editar classe';
-  return target.startsWith('archetype:')
-    ? 'Editar arquétipo'
-    : 'Editar habilidade';
-};
+const titleOf = (target: string) =>
+  target === 'class' ? 'Editar classe' : 'Editar arquétipo';
 
-/** The 2.0 class screen with the staff pencils: texts and images. */
+/** The 2.0 class screen with the staff pencils: texts, images and use. */
 const ClassKitEditor = ({ initialView, sheets }: IProps) => {
   const handles = useCssHandles(ClassKitEditorHandles);
   const editor = useClassKitEditor(initialView);
-  const { view, form, busy, notice, uploading } = editor;
+  const { view, form, ability, busy, notice, uploading } = editor;
+  const promptForm = form && !ability ? form : null;
   const idleLabel = uploading ? 'Enviando imagem…' : 'Salvar';
 
   return (
@@ -36,15 +36,15 @@ const ClassKitEditor = ({ initialView, sheets }: IProps) => {
       <ClassScreen view={view} sheets={sheets} edit={editor.edit} />
 
       <PromptModal
-        isOpen={form !== null}
+        isOpen={promptForm !== null}
         onClose={editor.closeForm}
         title={titleOf(form?.target ?? '')}
         confirmLabel={busy ? 'Salvando…' : idleLabel}
         fields={
-          form
+          promptForm
             ? formFields(
-                form.target,
-                form.values,
+                promptForm.target,
+                promptForm.values,
                 handles.ckeRemoveArt,
                 editor.trackUpload
               )
@@ -58,12 +58,36 @@ const ClassKitEditor = ({ initialView, sheets }: IProps) => {
         deleteLabel="Excluir classe"
       />
 
+      <Modal
+        isOpen={ability !== null}
+        onClose={editor.closeForm}
+        title="Editar habilidade"
+        eyebrow={
+          ability ? `${ability.values.name}, ${ability.from}` : undefined
+        }
+        variant="sheet"
+      >
+        {ability && (
+          <PowerForm
+            {...ability}
+            busy={busy}
+            error={editor.error}
+            onSubmit={editor.submit}
+            onCancel={editor.closeForm}
+          />
+        )}
+      </Modal>
+
       <ConfirmModal
         isOpen={editor.reverting !== null}
         onClose={editor.closeRevert}
         onConfirm={editor.revert}
         title="Voltar ao texto do documento?"
-        message="O que foi escrito na tela neste campo se perde."
+        message={
+          editor.reverting && isActivationField(editor.reverting)
+            ? 'O que foi escrito na tela sobre a ativação (tipos, junção, variação e característica) se perde.'
+            : 'O que foi escrito na tela neste campo se perde.'
+        }
         confirmLabel="Voltar ao documento"
       />
 

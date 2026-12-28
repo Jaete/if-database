@@ -187,7 +187,7 @@
   cursor: pointer;
   scroll-margin: $spacing-2;
 
-  > span:not(.dropdownMark) {
+  > .dropdownText {
     flex: 1;
     min-width: 0;
     line-height: 1.3;
@@ -218,6 +218,21 @@
   svg {
     width: $spacing-4;
     height: $spacing-4;
+  }
+}
+
+.dropdownGlyph {
+  display: inline-flex;
+  flex: none;
+  color: $color-accent;
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+
+    [data-off] {
+      stroke: $color-border-control;
+    }
   }
 }
 

@@ -7,9 +7,9 @@ import { thumbImageUrl } from '@/lib/imageUrl';
 import {
   isMagicClass,
   MAX_CLASS_LEVEL,
-  MOMENTS,
   totalsUntil,
 } from '@/lib/classView/screen';
+import { KIND_INFO } from '@/lib/classView/usage';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import type { IScreen } from '../useClassScreen';
 import type { IScreenMeta } from '../types';
@@ -74,12 +74,12 @@ const Cover = ({ screen, meta, about, candidate }: IProps) => {
       return count(archetypes.length, 'caminhos');
     }
     if (id === 'repertorio') {
-      const moments = MOMENTS.slice(0, 4)
-        .filter(([key]) => ['padrao', 'bonus', 'reacao'].includes(key))
-        .map(([key, label]) => [
-          items.filter((i) => i.moment === key).length,
-          label.replace('Ação ', ''),
-        ]);
+      const moments = (['standard', 'bonus', 'reaction'] as const).map(
+        (kind) => [
+          items.filter((i) => i.kinds.includes(kind)).length,
+          KIND_INFO[kind].name.replace('Ação ', ''),
+        ]
+      );
       if (moments.some(([n]) => n)) {
         return moments.map(([n, label]) => count(n as number, label as string));
       }

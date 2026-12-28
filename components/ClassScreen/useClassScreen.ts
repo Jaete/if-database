@@ -26,7 +26,7 @@ export interface IScreenInput {
 export interface IFilters {
   tab: string;
   only: boolean;
-  moment: string;
+  activation: string;
   archetype: string;
   cost: string;
   tag: string;
@@ -37,7 +37,7 @@ export interface IFilters {
 const NO_FILTERS: IFilters = {
   tab: 'all',
   only: false,
-  moment: '',
+  activation: '',
   archetype: '',
   cost: '',
   tag: '',
@@ -94,7 +94,7 @@ export function useClassScreen({
       list.push({
         id: 'repertorio',
         label: 'Repertório',
-        question: items.some((i) => i.moment)
+        question: items.some((i) => i.kind)
           ? 'O que eu posso fazer no meu turno?'
           : 'O que eu posso fazer?',
       });

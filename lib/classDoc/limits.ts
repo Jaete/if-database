@@ -7,7 +7,10 @@ import { isText } from './activation';
 import type { IOverlayLimit } from './types';
 
 /** The pt-BR reading of every period, after "Uma vez" or "2 vezes". */
-const LIMIT_PERIODS: Record<Exclude<IKitLimit['per'], 'custom'>, string> = {
+export const LIMIT_PERIODS: Record<
+  Exclude<IKitLimit['per'], 'custom'>,
+  string
+> = {
   'own-turn': 'no próprio turno',
   'own-turn-cycle': 'por ciclo do próprio turno',
   turn: 'por turno',

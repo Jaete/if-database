@@ -1,0 +1,42 @@
+@use '../../styles/globals' as *;
+
+// Activation mark and wording, and the one-line trigger.
+.actLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-2;
+}
+
+.actMarks {
+  display: inline-flex;
+  flex: none;
+  gap: $spacing-1;
+  color: $color-accent;
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+
+    [data-off] {
+      stroke: $color-border-control;
+    }
+  }
+}
+
+.actWatch {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+  -webkit-box-orient: vertical;
+  @include main-sm($color-text, $font-weight-regular, 1.4);
+
+  @container (max-width: 560px) {
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+}
+
+.actWatchName {
+  color: $color-accent;
+}

@@ -97,7 +97,12 @@ export const kit: IClassKit = {
     ...[3, 6, 10, 15, 20].map((level) =>
       power(`livre-${level}`, 'archetype', level, { archetypeId: 'livre' })
     ),
-    ...Array.from({ length: 10 }, (_, i) => power(`geral-${i}`, 'general', 1)),
+    ...Array.from({ length: 10 }, (_, i) =>
+      power(`geral-${i}`, 'general', 1, {
+        type: 'Ação Padrão',
+        costs: [{ text: '2 PC', resource: 'pc', amount: 2 }],
+      })
+    ),
     power('avancada', 'general', 11),
     power('regra', 'shared', 1, { archetypeId: 'livre' }),
     power('dependente', 'general', 1, {

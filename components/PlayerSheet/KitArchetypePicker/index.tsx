@@ -10,7 +10,9 @@ import { withoutPreamble } from '@/lib/classRules/sheetView';
 import { sheetSounds } from '@/lib/sheetSounds';
 import { useEscapeLayer } from '@/hooks/useEscapeLayer';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import ActivationLabel from '../../ActivationLabel';
 import ClassDescription from '../../ClassDescription';
+import PowerUsage from '../../PowerUsage';
 import SearchBox from '../../SearchBox';
 import Segmented from '../../Segmented';
 import LevelUpButton from '../../LevelUpButton';
@@ -46,8 +48,12 @@ export const KitPowerMini = ({ power }: { power: IClassViewPower }) => {
       <summary>
         <span className={handles.kfRowLevel}>{power.level ?? 1}</span>
         <b>{power.name}</b>
-        {power.cost && <small>{power.cost}</small>}
+        <small>
+          <ActivationLabel usage={power} />
+          {power.cost && <span>{power.cost}</span>}
+        </small>
       </summary>
+      <PowerUsage usage={power} />
       <ClassDescription
         text={withoutPreamble(
           power.description || power.summary || leadOf(power)

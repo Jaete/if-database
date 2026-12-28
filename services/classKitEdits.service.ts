@@ -14,6 +14,7 @@ import {
   fieldSpec,
   KitEditError,
   matchesDocument,
+  revertsWith,
   validateKitEdit,
 } from '../lib/classKitEdits';
 import { classFields } from '../lib/classPublish';
@@ -105,7 +106,9 @@ async function kitWrite(
   const base = stored.kitBase ?? stored.kit;
   const edits = stored.kitEdits ?? [];
   const current = edits.find((e) => e.target === target && e.field === field);
-  const others = edits.filter((e) => e !== current);
+  const others = edits.filter((e) =>
+    request.action === 'revert' ? !revertsWith(e, request) : e !== current
+  );
   const standing = edits.length ? applyKitEdits(base, edits).kit : base;
 
   let next = others;
@@ -124,7 +127,7 @@ async function kitWrite(
       next = [...others, edit];
     }
   }
-  if (next === others && !current) return null;
+  if (next === others && others.length === edits.length) return null;
 
   const kit = next.length ? applyKitEdits(base, next).kit : base;
   if (request.action === 'revert' || clearsSummary) {

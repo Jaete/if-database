@@ -239,6 +239,10 @@ $kf-pick: $spacing-11;
   &[aria-current='true'] {
     background: $accent-overlay;
   }
+
+  @include mobile {
+    grid-template-columns: $spacing-8 minmax(0, 1fr);
+  }
 }
 
 .kfRowLevel {
@@ -274,10 +278,29 @@ $kf-pick: $spacing-11;
   @include main-xs($color-text-muted, $font-weight-regular);
 }
 
+.kfRowUse {
+  display: grid;
+  justify-items: end;
+  gap: $spacing-1;
+  max-width: 10rem;
+  @include main-xs($color-text, $font-weight-regular, 1.35, 0, right);
+
+  &:empty {
+    display: none;
+  }
+
+  @include mobile {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 2;
+    column-gap: $spacing-3;
+    max-width: none;
+    text-align: left;
+  }
+}
+
 .kfRowCost {
-  max-width: 8rem;
-  text-align: right;
-  @include main-xs($color-text, $font-weight-semibold);
+  @include main-xs($color-accent, $font-weight-semibold);
 }
 
 .kfPick {
@@ -324,22 +347,6 @@ button.kfPick {
 }
 
 // ── Reading ──────────────────────────────────────────────
-
-.kfFacts {
-  display: grid;
-  gap: $spacing-1;
-
-  // Outweighs the two column `dl` of the detail pane it sits in.
-  .luDetail & {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  > div {
-    display: grid;
-    grid-template-columns: 5rem minmax(0, 1fr);
-    gap: $spacing-3;
-  }
-}
 
 .kfDetailClose {
   display: none;
@@ -582,9 +589,10 @@ button.kfPick {
     }
 
     small {
-      max-width: 8rem;
-      text-align: right;
-      @include main-xs($color-text-muted, $font-weight-regular);
+      display: grid;
+      justify-items: end;
+      max-width: 10rem;
+      @include main-xs($color-text-muted, $font-weight-regular, 1.35, 0, right);
     }
   }
 }

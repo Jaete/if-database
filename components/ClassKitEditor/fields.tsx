@@ -1,6 +1,6 @@
 import type { TFormValues } from '@/lib/classKitEdits/screen';
 import { fieldSpec } from '@/lib/classKitEdits';
-import { archetypeFields, featureFields } from '../ClassData/fields';
+import { archetypeFields } from '../ClassData/fields';
 import ImageField from '../ImageField';
 import type { IPromptField } from '../PromptModal';
 
@@ -87,7 +87,10 @@ const classFields = (
   line('aliases', 'Variantes do nome (separadas por vírgula)'),
 ];
 
-/** The fields of one target, filled with the values it opened with. */
+/**
+ * The fields of the class or of an archetype, filled with the values it opened
+ * with. Abilities have their own form (`PowerForm`).
+ */
 export function formFields(
   target: string,
   values: TFormValues,
@@ -97,7 +100,7 @@ export function formFields(
   let fields: IPromptField[];
   if (target === 'class') {
     fields = classFields(removeClass, onUploading);
-  } else if (target.startsWith('archetype:')) {
+  } else {
     const [name, description] = archetypeFields();
     fields = [
       name,
@@ -106,11 +109,6 @@ export function formFields(
       line('roles', 'Papéis (separados por vírgula)'),
       description,
     ];
-  } else {
-    const [name, description] = featureFields().filter(
-      (f) => f.name !== 'level'
-    );
-    fields = [name, line('summary', 'Resumo mecânico'), description];
   }
   // Required only where there is something to lose: a piece that never had the
   // value must not block the other fields.

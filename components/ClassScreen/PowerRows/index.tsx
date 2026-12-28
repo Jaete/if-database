@@ -3,7 +3,9 @@
 import { Fragment } from 'react';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import { highlight, type IRepItem } from '@/lib/classView/screen';
+import { NO_ACTIVATION } from '@/lib/classView/usage';
 import type { IScreen } from '../useClassScreen';
+import ActivationLabel, { ActivationWatch } from '../../ActivationLabel';
 import EditTools from '../EditTools';
 import PowerRowsHandles from './handles';
 import '@/styles/components/powerRows.scss';
@@ -38,6 +40,12 @@ const PowerRows = ({ screen, items, inSearch }: IProps) => {
   const row = (item: IRepItem) => {
     const { power, level } = item;
     const has = level <= screen.level;
+    // Talents, spells and list items never had an activation to miss.
+    const emptyText =
+      screen.view.edition === 2 &&
+      (power.kind === 'ability' || power.kind === 'technique')
+        ? NO_ACTIVATION
+        : undefined;
     return (
       <li key={item.key} className={handles.csRow}>
         <button
@@ -65,7 +73,7 @@ const PowerRows = ({ screen, items, inSearch }: IProps) => {
               <span aria-hidden="true">◆</span>
             )}
           </span>
-          <span className={handles.csRowText}>
+          <span className={handles.csRowHead}>
             <b>{mark(power.name)}</b>
             {inSearch && (
               <em className={handles.csRowFrom}>
@@ -78,16 +86,20 @@ const PowerRows = ({ screen, items, inSearch }: IProps) => {
                 Requer {power.requirements.join(', ')}
               </em>
             )}
-            {item.lead && (
-              <span className={handles.csRowLead}>{mark(snippet(item))}</span>
-            )}
           </span>
-          {(power.cost || power.actionType || power.spell) && (
-            <span className={handles.csRowCost}>
-              {power.cost && <b>{power.cost}</b>}
-              {power.actionType ?? (power.spell ? 'Ler a magia' : '')}
-            </span>
+          <span className={handles.csRowWatch}>
+            <ActivationWatch usage={power} />
+          </span>
+          {item.lead && (
+            <span className={handles.csRowLead}>{mark(snippet(item))}</span>
           )}
+          <span className={handles.csRowUse}>
+            <ActivationLabel
+              usage={power}
+              emptyText={power.spell ? 'Ler a magia' : emptyText}
+            />
+            {power.cost && <b className={handles.csRowCost}>{power.cost}</b>}
+          </span>
         </button>
         {screen.edit && (
           <EditTools

@@ -12,11 +12,12 @@ const KitReaderHandles = [
   'kitRowTag',
   'kitRowLead',
   'kitRowCost',
+  'kitRowUse',
+  'kitRowWatch',
   'kitNext',
   'kitDetail',
   'kitDetailClose',
   'kitDetailTitle',
-  'kitFacts',
   'kitUnusable',
 ] as const;
 

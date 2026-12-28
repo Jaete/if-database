@@ -1,8 +1,9 @@
 'use client';
 
 import {
+  groupsByKind,
+  hasKind,
   matcher,
-  MOMENTS,
   tabsOf,
   type IRepItem,
 } from '@/lib/classView/screen';
@@ -30,17 +31,17 @@ export function useRepertoire(screen: IScreen) {
     );
   const tab = tabs.some((t) => t.id === filters.tab) ? filters.tab : 'all';
 
-  const hasMoments = items.some((i) => i.moment);
+  const hasKinds = items.some((i) => i.kind);
   const hasLevels = items.some((i) => i.level);
   const groupings = [
-    ...(hasMoments ? [{ value: 'moment', label: 'Por momento' }] : []),
+    ...(hasKinds ? [{ value: 'kind', label: 'Por ativação' }] : []),
     ...(hasLevels ? [{ value: 'level', label: 'Por nível' }] : []),
     { value: 'origin', label: 'Por origem' },
   ];
   // Grouping by level is useless when most entries have none (spell lists).
   const leveled = items.filter((i) => i.level).length;
   const fallback =
-    !hasMoments && leveled * 2 < items.length ? 'origin' : groupings[0].value;
+    !hasKinds && leveled * 2 < items.length ? 'origin' : groupings[0].value;
   const group = groupings.some((g) => g.value === filters.group)
     ? filters.group
     : fallback;
@@ -52,7 +53,7 @@ export function useRepertoire(screen: IScreen) {
     (i) =>
       (tab === 'all' || i.tab === tab) &&
       (!filters.only || mine(i)) &&
-      (!filters.moment || i.moment === filters.moment) &&
+      hasKind(i, filters.activation) &&
       (!filters.archetype || i.archetype?.id === filters.archetype) &&
       (!filters.cost || i.cost === filters.cost) &&
       (!filters.tag || i.power.tags.includes(filters.tag)) &&
@@ -82,22 +83,8 @@ export function useRepertoire(screen: IScreen) {
   });
 
   let groups: IRepGroup[];
-  if (group === 'moment') {
-    groups = [
-      ...MOMENTS.map(([key, label, note]) =>
-        bucket(
-          key,
-          label,
-          sorted.filter((i) => i.moment === key),
-          note
-        )
-      ),
-      bucket(
-        'none',
-        'Sem ativação definida',
-        sorted.filter((i) => !i.moment)
-      ),
-    ];
+  if (group === 'kind') {
+    groups = groupsByKind(sorted);
   } else if (group === 'level') {
     groups = [...new Set(sorted.map((i) => i.level))]
       .sort((a, b) => a - b)
@@ -127,7 +114,7 @@ export function useRepertoire(screen: IScreen) {
     a.localeCompare(b, 'pt-BR')
   );
   const inUse = [
-    filters.moment,
+    filters.activation,
     filters.archetype,
     filters.cost,
     filters.tag,

@@ -7,6 +7,7 @@ import {
   totalsUntil,
   type IRepItem,
 } from '@/lib/classView/screen';
+import { labelOf } from '@/lib/classView/usage';
 import type { IClassViewLevel } from '@/lib/classView/types';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import type { IScreen } from '../useClassScreen';
@@ -217,7 +218,7 @@ const Levels = ({ screen }: IProps) => {
             <h4>{link(item)}</h4>
             <p>
               {archetype.name}
-              {item.power.actionType ? `, ${item.power.actionType}` : ''}
+              {labelOf(item.power).text ? `, ${labelOf(item.power).text}` : ''}
               {item.power.cost ? `, ${item.power.cost}` : ''}
             </p>
           </>

@@ -2,9 +2,12 @@
 
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { IKitSheetEntry } from '@/lib/classRules/sheetView';
+import { NO_ACTIVATION } from '@/lib/classView/usage';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import { CloseIcon, LockIcon } from '../../Icons';
+import ActivationLabel, { ActivationWatch } from '../../ActivationLabel';
 import ClassDescription from '../../ClassDescription';
+import PowerUsage from '../../PowerUsage';
 import { PanelHiddenContext } from '../PanelHiddenContext';
 import KitReaderHandles from './handles';
 
@@ -94,9 +97,6 @@ const KitReader = ({ rows, label, children }: IProps) => {
   }, [isOpen, openKey]);
 
   const facts = [
-    ['Ativação', entry?.actionType],
-    ['Custo', entry?.cost],
-    ['Limite', entry?.limit],
     ['Requisito', entry?.requirements],
     ['CD', entry?.dc],
   ].filter((f): f is [string, string] => !!f[1]);
@@ -136,6 +136,11 @@ const KitReader = ({ rows, label, children }: IProps) => {
                 <span className={handles.kitRowText}>
                   <b className={handles.kitRowName}>{row.name}</b>
                   {row.tag && <em className={handles.kitRowTag}>{row.tag}</em>}
+                  {row.entry?.usage && !row.warn && (
+                    <span className={handles.kitRowWatch}>
+                      <ActivationWatch usage={row.entry.usage} />
+                    </span>
+                  )}
                   {row.lead && (
                     <span
                       className={`${handles.kitRowLead}${
@@ -148,8 +153,18 @@ const KitReader = ({ rows, label, children }: IProps) => {
                     </span>
                   )}
                 </span>
-                {row.cost && (
-                  <span className={handles.kitRowCost}>{row.cost}</span>
+                {(row.cost || row.entry?.usage) && (
+                  <span className={handles.kitRowUse}>
+                    {row.entry?.usage && (
+                      <ActivationLabel
+                        usage={row.entry.usage}
+                        emptyText={NO_ACTIVATION}
+                      />
+                    )}
+                    {row.cost && (
+                      <span className={handles.kitRowCost}>{row.cost}</span>
+                    )}
+                  </span>
                 )}
               </button>
               {row.action && (
@@ -179,16 +194,18 @@ const KitReader = ({ rows, label, children }: IProps) => {
             <CloseIcon />
           </button>
           <h3 className={handles.kitDetailTitle}>{entry.name}</h3>
-          {facts.length > 0 && (
-            <dl className={handles.kitFacts}>
-              {facts.map(([term, value]) => (
-                <div key={term}>
-                  <dt>{term}</dt>
-                  <dd>{value}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
+          <PowerUsage
+            usage={entry.usage ?? {}}
+            extra={facts}
+            showNone={!!entry.usage}
+            openPower={(powerId) => {
+              // Only the abilities of this same list can be opened from here.
+              const other = rows.find((r) => r.entry?.key === powerId);
+              return other && readable(other)
+                ? () => setOpenKey(other.key)
+                : undefined;
+            }}
+          />
           <ClassDescription
             text={entry.description || 'Sem descrição registrada.'}
             tables={entry.tables?.map((t) => ({

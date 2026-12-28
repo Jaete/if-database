@@ -72,6 +72,28 @@ function editingOf(
   };
 }
 
+const costOf = (p: IKitPower) => {
+  const cost = p.costs
+    .map((c) => c.text)
+    .filter(Boolean)
+    .join(' + ');
+  return cost ? { cost } : {};
+};
+
+/** The fields a kit may not have; an edited empty value stays absent. */
+const usageOf = (p: IKitPower) => ({
+  ...(p.activations !== undefined ? { activations: p.activations } : {}),
+  ...(p.activationMode ? { activationMode: p.activationMode } : {}),
+  ...(p.activationVariesBy !== undefined
+    ? { activationVariesBy: p.activationVariesBy }
+    : {}),
+  ...(p.feature ? { feature: true } : {}),
+  ...(p.trigger ? { trigger: p.trigger } : {}),
+  ...(p.duration ? { duration: p.duration } : {}),
+  ...(p.range ? { range: p.range } : {}),
+  ...(p.limitNote ? { limitNote: p.limitNote } : {}),
+});
+
 /** Facts that have their own header field. */
 const DEDICATED = ['Dado de Vida', 'Dado de Energia', 'Atributos', 'Funções'];
 
@@ -109,6 +131,11 @@ export function viewFromKit(
         }
       : {};
 
+  const staffOfPower = (p: IKitPower) => {
+    const { staff } = staffOf(p);
+    return staff ? { staff: { ...staff, costs: p.costs } } : {};
+  };
+
   const archetypes = visible(kit.archetypes);
   const archetypeIds = new Set(archetypes.map((a) => a.id));
   // Anything hanging on a hidden archetype goes with it.
@@ -136,12 +163,14 @@ export function viewFromKit(
     }
   };
 
-  // A variation brought by a hidden ability is hidden with it.
+  // A variation brought by a hidden ability is hidden with it; staff keeps
+  // every one, or saving the list on screen would drop it.
   const limit = ({ variations, ...rest }: IKitLimit): IClassViewLimit => {
     const seen = (variations ?? []).flatMap((v) => {
       if (!v.powerId) return [v];
       const powerName = byId.get(v.powerId)?.name;
-      return powerName ? [{ ...v, powerName }] : [];
+      if (powerName) return [{ ...v, powerName }];
+      return isStaff ? [v] : [];
     });
     return { ...rest, ...(seen.length ? { variations: seen } : {}) };
   };
@@ -158,7 +187,8 @@ export function viewFromKit(
     origin: p.origin,
     ...(p.level !== undefined ? { level: p.level } : {}),
     ...(p.type ? { actionType: p.type } : {}),
-    ...(p.costs.length ? { cost: p.costs.map((c) => c.text).join(' + ') } : {}),
+    ...costOf(p),
+    ...usageOf(p),
     tags: p.tags,
     requirements: (p.requires ?? []).flatMap((r) => requirementText(r) ?? []),
     ...(p.requires ? { requires: p.requires } : {}),
@@ -171,7 +201,7 @@ export function viewFromKit(
       const other = byId.get(id);
       return other ? [{ id, name: other.name }] : [];
     }),
-    ...staffOf(p),
+    ...staffOfPower(p),
   });
 
   const choice = (c: IKitChoiceSet): IClassViewChoice => ({

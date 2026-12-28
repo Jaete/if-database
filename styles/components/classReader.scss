@@ -91,36 +91,11 @@
   }
 }
 
-.csReadQuick {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1px;
-  overflow: hidden;
-  margin: 0 0 $spacing-5;
-  border: 1px solid $color-border;
-  border-radius: $radius-lg;
-  background: $color-border;
-}
+.csReadUse {
+  margin-bottom: $spacing-5;
 
-.csReadFact {
-  padding: $spacing-2 $spacing-3;
-  background: $surface;
-
-  &:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
-  }
-
-  dt {
-    @include main-xs($color-text-muted, $font-weight-regular);
-  }
-
-  dd {
-    margin: 0;
-    @include main-sm($color-text, $font-weight-semibold, 1.35);
-  }
-
-  &--mono dd {
-    @include mono-sm($color-accent, $font-weight-semibold, 1.35);
+  &:empty {
+    display: none;
   }
 }
 

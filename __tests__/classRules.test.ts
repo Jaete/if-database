@@ -741,6 +741,27 @@ test('classificar ativações não mexe em custo, limite, CD nem opções', () =
   assert.equal(options.length, 7);
 });
 
+test('Técnica Lapidada: ativação voluntária, condicional inclusive, com PC', () => {
+  const warrior = realKit('guerreiro');
+  const lapidada = warrior.powers.find((p) => p.name === 'Técnica Lapidada')!;
+  const names = () =>
+    optionSetOf(warrior, lapidada)!.options.map((o) => o.name);
+  assert.ok(names().includes('Esforço Extraordinário'));
+  assert.ok(!names().includes('Passo Preparado'));
+  assert.ok(!names().includes('Prontidão Marcial'));
+
+  const mixed = warrior.powers.find((p) => p.name === 'Prontidão Marcial')!;
+  mixed.costs = [{ text: '1 PC', resource: 'pc', amount: 1 }];
+  assert.ok(names().includes(mixed.name), 'mista com componente pago');
+  mixed.activations = [{ kind: 'passive' }];
+  assert.ok(!names().includes(mixed.name), 'só passiva');
+  mixed.activations = [{ kind: 'conditional' }];
+  mixed.costs = [{ text: '0 PC', resource: 'pc', amount: 0 }];
+  assert.ok(!names().includes(mixed.name), 'custo 0');
+  mixed.costs = [{ text: '3 Gil', resource: 'gil', amount: 3 }];
+  assert.ok(!names().includes(mixed.name), 'outro recurso');
+});
+
 test('só aguarda a técnica que não tem nada em que agir', () => {
   const waits = (slug: string, name: string, level: number) => {
     const doc = realKit(slug);

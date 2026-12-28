@@ -90,6 +90,11 @@ const Dropdown = ({
             unoptimized
           />
         )}
+        {current?.mark && (
+          <span className={handles.dropdownGlyph} aria-hidden="true">
+            {current.mark}
+          </span>
+        )}
         <span id={`${id}-value`} className={handles.dropdownValue}>
           {current?.label}
         </span>
@@ -182,7 +187,12 @@ const Dropdown = ({
                       unoptimized
                     />
                   )}
-                  <span>
+                  {option.mark && (
+                    <span className={handles.dropdownGlyph} aria-hidden="true">
+                      {option.mark}
+                    </span>
+                  )}
+                  <span className={handles.dropdownText}>
                     {option.label}
                     {option.reason && (
                       <small className={handles.dropdownHint}>

@@ -1,10 +1,19 @@
 /**
  * What the class screen derives from an `IClassView`: the flat repertoire, the
- * moment and cost buckets, accent-free search and the per-level gains. Pure, so
- * it runs on the server and in the browser.
+ * cost buckets, accent-free search and the per-level gains. Pure, so it runs on
+ * the server and in the browser.
  */
-import { limitPeriod } from '../classDoc/limits';
 import type { IClassView, IClassViewArchetype, IClassViewPower } from './types';
+import {
+  capitalize,
+  KIND_INFO,
+  KIND_ORDER,
+  kindsOf,
+  NO_ACTIVATION,
+  primaryKind,
+  usageSearchText,
+  type TUsageKind,
+} from './usage';
 
 export const MAX_CLASS_LEVEL = 20;
 
@@ -16,17 +25,6 @@ export const PROFILE_AXES = [
   ['protection', 'Proteção de aliados', 'Pro'],
 ] as const;
 
-export const MOMENTS = [
-  ['padrao', 'Ação Padrão', 'No seu turno'],
-  ['bonus', 'Ação Bônus', 'No seu turno'],
-  ['completa', 'Ação Completa', 'Consome o turno inteiro'],
-  ['reacao', 'Reação', 'Fora do seu turno, no gatilho'],
-  ['junto', 'Junto de outra ação', 'Quando a condição acontece'],
-  ['sempre', 'Sempre valendo', 'Passivas, evoluções e recursos'],
-] as const;
-
-export type TMoment = (typeof MOMENTS)[number][0];
-
 export const COSTS = [
   ['zero', 'Sem custo', ''],
   ['pc', 'Gasta PC', ''],
@@ -34,17 +32,6 @@ export const COSTS = [
 ] as const;
 
 export type TCost = (typeof COSTS)[number][0];
-
-export const momentOf = (type?: string): TMoment | undefined => {
-  if (!type) return undefined;
-  const t = type.toLowerCase();
-  if (t.startsWith('ação bônus')) return 'bonus';
-  if (t.startsWith('ação padrão')) return 'padrao';
-  if (t.startsWith('ação completa')) return 'completa';
-  if (t.startsWith('reação')) return 'reacao';
-  if (/^(passiva|evolução|recurso|escolha)/.test(t)) return 'sempre';
-  return 'junto';
-};
 
 export const costKindOf = (cost?: string): TCost => {
   if (!cost || /^0 PC/.test(cost)) return 'zero';
@@ -128,35 +115,6 @@ export const leadOf = (power: IClassViewPower) => {
   return text ? text[0].toUpperCase() + text.slice(1) : '';
 };
 
-const times = (max: number) => (max === 1 ? 'uma vez' : `${max} vezes`);
-
-const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-
-/** A limit of one part opens with the part, never as the ability's own. */
-export const limitsText = (power: IClassViewPower) =>
-  (power.limits ?? [])
-    .map(({ max, per, label, reset, appliesTo, variations }) => {
-      const base = `${times(max)} ${limitPeriod({ per, label })}`;
-      const others = (variations ?? []).map((v) =>
-        [
-          [
-            times(v.max),
-            v.level ? `a partir do nível ${v.level}` : '',
-            v.powerName ? `com ${v.powerName}` : '',
-          ]
-            .filter(Boolean)
-            .join(' '),
-          v.when,
-        ]
-          .filter(Boolean)
-          .join(', ')
-      );
-      const text = appliesTo ? `${upper(appliesTo)}: ${base}` : upper(base);
-      const notes = [...(reset ? [reset] : []), ...others];
-      return notes.length ? `${text} (${notes.join('; ')})` : text;
-    })
-    .join('; ');
-
 export interface IRepItem {
   /** Unique in the class: `scope.id`, also the reader's address. */
   key: string;
@@ -169,7 +127,10 @@ export interface IRepItem {
   archetype?: IClassViewArchetype;
   /** 0 when the source has none. */
   level: number;
-  moment?: TMoment;
+  /** Every activation kind the filter finds it by. */
+  kinds: TUsageKind[];
+  /** The one group it is listed in. */
+  kind?: TUsageKind;
   cost: TCost;
   from: string;
   haystack: string;
@@ -194,7 +155,8 @@ export function repertoireOf(view: IClassView): IRepItem[] {
         power,
         archetype,
         level: power.level ?? 0,
-        moment: momentOf(power.actionType),
+        kinds: kindsOf(power),
+        kind: primaryKind(power),
         cost: costKindOf(power.cost),
         from,
         haystack: norm(
@@ -203,7 +165,7 @@ export function repertoireOf(view: IClassView): IRepItem[] {
             from,
             power.group ?? '',
             power.tags.join(' '),
-            power.actionType ?? '',
+            usageSearchText(power),
             power.cost ?? '',
             power.requirements.join(' '),
             power.summary ?? '',
@@ -259,4 +221,26 @@ export function totalsUntil(view: IClassView, level: number) {
       0
     ),
   };
+}
+
+/** The "Ativação" filter: any of the kinds an ability has. */
+export const hasKind = (item: Pick<IRepItem, 'kinds'>, filter: string) =>
+  !filter || item.kinds.some((kind) => kind === filter);
+
+/** "Por ativação": each ability once, in the group of its primary kind. */
+export function groupsByKind(items: IRepItem[]) {
+  return [
+    ...KIND_ORDER.map((kind) => ({
+      id: kind as string,
+      title: KIND_INFO[kind].name,
+      note: capitalize(KIND_INFO[kind].note),
+      items: items.filter((i) => i.kind === kind),
+    })),
+    {
+      id: 'none',
+      title: NO_ACTIVATION,
+      note: undefined,
+      items: items.filter((i) => !i.kind),
+    },
+  ].filter((group) => group.items.length);
 }

@@ -6,6 +6,7 @@ import type {
   IKitPower,
 } from '../../db/classes/classKit.d';
 import { FREE_TEXT_MAX } from '../catalogPicks';
+import { kindsOf } from '../classView/usage';
 import { clampLevel, isTechnique } from './slots';
 import type { IClassSheet, IOptionState, ISheetChoice } from './types';
 
@@ -24,7 +25,24 @@ export const NONE_MASTERED = 'Requer um tipo de arma já dominado.';
 const ANATOMY_NOTE =
   'Depende da anatomia real do personagem; confirmado pelo narrador.';
 
-/** Active beginner techniques: general, minimum level 1, not passive. */
+/** Used by choice, Ativação Condicional included; unclassified ones pass. */
+function isVoluntary(power: IKitPower): boolean {
+  const kinds = kindsOf({ ...power, actionType: power.type });
+  return (
+    !kinds.length ||
+    kinds.some((k) => !['passive', 'narrative', 'feature'].includes(k))
+  );
+}
+
+/** Its own cost, before any reduction, is above 0 PC. */
+const spendsChi = (power: IKitPower) =>
+  power.costs.some(
+    ({ resource, amount, text }) =>
+      (resource ? resource === 'pc' : /\bPC\b/.test(text)) &&
+      (amount ?? parseInt(text.match(/\d+/)?.[0] ?? '1', 10)) > 0
+  );
+
+/** Active beginner techniques: general, minimum level 1, paid in PC. */
 function knownBeginnerSet(
   kit: IClassKit,
   power: IKitPower
@@ -44,7 +62,8 @@ function knownBeginnerSet(
           p.origin === 'general' &&
           p.status !== 'reserved' &&
           (p.level ?? 1) === 1 &&
-          !/passiv/i.test(p.type ?? '')
+          isVoluntary(p) &&
+          spendsChi(p)
       )
       .map(({ id, name }) => ({ id, name })),
   };

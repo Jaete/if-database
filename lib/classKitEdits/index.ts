@@ -12,12 +12,27 @@ import { derivedShortDescription } from '../classPublish';
 import { KNOWN_BEGINNER } from '../classRules/options';
 import { saveDcWordings, usesArchetypeDc } from '../classRules/saveDc';
 import { isImageUrl, uploadedImageId } from '../imageUrl';
+import {
+  ACTIVATION_FIELDS,
+  checkUsage,
+  isUsageJsonField,
+  parseUsage,
+  serializeUsage,
+  type TUsageJsonField,
+} from './usage';
 
 /**
  * `line`: one line of text. `text`: free text. `paragraphs`: a list, one
  * paragraph per blank-line block. `list`: comma separated. `image`: a URL.
+ * `json`: a structure of the "Uso" part (see `./usage`).
  */
-export type TKitFieldKind = 'line' | 'text' | 'paragraphs' | 'list' | 'image';
+export type TKitFieldKind =
+  | 'line'
+  | 'text'
+  | 'paragraphs'
+  | 'list'
+  | 'image'
+  | 'json';
 
 export interface IKitFieldSpec {
   kind: TKitFieldKind;
@@ -33,6 +48,7 @@ const name: IKitFieldSpec = { kind: 'line', required: true, max: 120 };
 const line: IKitFieldSpec = { kind: 'line', max: 500 };
 const text: IKitFieldSpec = { kind: 'text', max: 20000 };
 const list: IKitFieldSpec = { kind: 'list', max: 300 };
+const json: IKitFieldSpec = { kind: 'json', max: 20000 };
 
 export const KIT_EDIT_FIELDS: Record<
   TKitTargetType,
@@ -56,8 +72,31 @@ export const KIT_EDIT_FIELDS: Record<
     roles: list,
     description: { kind: 'paragraphs', required: true, max: 20000 },
   },
-  power: { name, summary: line, description: text },
+  power: {
+    name,
+    summary: line,
+    description: text,
+    trigger: line,
+    duration: line,
+    range: line,
+    limitNote: line,
+    activationMode: { kind: 'line', max: 3 },
+    activationVariesBy: json,
+    feature: json,
+    activations: json,
+    limits: json,
+    costs: json,
+  },
 };
+
+/** Power fields that are one line of text kept under their own name. */
+const POWER_LINES = [
+  'summary',
+  'trigger',
+  'duration',
+  'range',
+  'limitNote',
+] as const;
 
 /** Saved straight on the class document, never as an edit of the kit. */
 export const CARD_ART_FIELD = 'cardImage';
@@ -114,6 +153,19 @@ export function fieldSpec({ target, field }: IKitEditKey) {
   }
   return KIT_EDIT_FIELDS[parsed.type][field];
 }
+
+export const isActivationField = ({ target, field }: IKitEditKey) =>
+  target.startsWith('power:') &&
+  (ACTIVATION_FIELDS as readonly string[]).includes(field);
+
+/**
+ * Whether going back to the document on `key` also drops `edit`: the activation
+ * goes back whole, or the screen would show a mix nobody chose.
+ */
+export const revertsWith = (edit: IKitEditKey, key: IKitEditKey) =>
+  edit.target === key.target &&
+  (edit.field === key.field ||
+    (isActivationField(key) && isActivationField(edit)));
 
 const paragraphs = (value: string) =>
   value
@@ -264,7 +316,15 @@ export function validateKitEdit(
     throw new KitEditError('Esta peça não existe mais na classe.', 404);
   }
   if (typeof raw !== 'string') throw new KitEditError('Valor inválido.');
-  const value = canonical(spec.kind, raw);
+  let value = canonical(spec.kind, raw);
+  if (spec.kind === 'json' && isUsageJsonField(key.field)) {
+    if (raw.length > spec.max) {
+      throw new KitEditError(`Texto longo demais (máximo ${spec.max}).`);
+    }
+    const checked = checkUsage(key.field, raw);
+    if ('error' in checked) throw new KitEditError(checked.error);
+    value = checked.value;
+  }
   if (spec.required && !value) {
     throw new KitEditError('Este campo não pode ficar vazio.');
   }
@@ -274,7 +334,11 @@ export function validateKitEdit(
   if (spec.kind === 'image' && !isImageUrl(value)) {
     throw new KitEditError('Imagem inválida.');
   }
-  const missing = missingTables(base, key.target, value);
+  if (key.field === 'activationMode' && !['', 'or', 'and'].includes(value)) {
+    throw new KitEditError('Valor inválido.');
+  }
+  const missing =
+    spec.kind === 'json' ? [] : missingTables(base, key.target, value);
   if (missing.length) {
     throw new KitEditError(`Não existe tabela para ${missing.join(', ')}.`);
   }
@@ -366,8 +430,20 @@ export function documentValue(kit: IClassKit, key: IKitEditKey): string {
   }
   const power = findPower(kit, parsed.id);
   if (!power) return '';
+  if (isUsageJsonField(key.field)) return documentUsage(power, key.field);
   if (key.field === 'name') return power.name;
-  return (key.field === 'summary' ? power.summary : power.description) ?? '';
+  if (key.field === 'activationMode') return power.activationMode ?? '';
+  const line = POWER_LINES.find((f) => f === key.field);
+  return (line ? power[line] : power.description) ?? '';
+}
+
+function documentUsage(power: IKitPower, field: TUsageJsonField): string {
+  try {
+    return serializeUsage(field, power[field]);
+  } catch {
+    // A document value out of shape still reads, and differs from any edit.
+    return JSON.stringify(power[field]);
+  }
 }
 
 /**
@@ -467,9 +543,19 @@ function applyToArchetype(piece: IKitArchetype, field: string, value: string) {
 }
 
 function applyToPower(piece: IKitPower, field: string, value: string) {
+  const line = POWER_LINES.find((f) => f === field);
   if (field === 'name') piece.name = value;
-  else if (field === 'summary') assign(piece, 'summary', value);
   else if (field === 'description') piece.description = value;
+  else if (line) assign(piece, line, value);
+  else if (field === 'activationMode') {
+    assign(piece, 'activationMode', value);
+  } else if (field === 'costs') {
+    piece.costs = parseUsage<IKitPower['costs']>(value) ?? [];
+  } else if (isUsageJsonField(field)) {
+    const data = parseUsage<unknown>(value);
+    if (data === undefined) delete piece[field];
+    else Object.assign(piece, { [field]: data });
+  }
 }
 
 /**
