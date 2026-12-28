@@ -8,8 +8,10 @@ import {
   type ForumViewer,
   type IForumState,
   type PortalMessage,
+  type PortalTheme,
 } from '@/lib/forumSession';
 import { applyAlertOp, type AlertOp } from '@/lib/portalAlerts';
+import { applyThemeChoice } from '@/hooks/useThemePreference';
 
 // Without an answer from the forum by then, the visitor counts as logged out.
 const ANSWER_TIMEOUT_MS = 3000;
@@ -22,9 +24,10 @@ const inFrameOnServer = () => true;
 /**
  * Talks to the forum page around the portal iframe (portal-wrapper.html).
  * Opened outside the forum (direct access, editor preview) it is logged out
- * and the simple mode lives only in this page.
+ * and the simple mode lives only in this page. The draft preview never saves a
+ * theme: it shares the storage of the app that frames it.
  */
-export function useForumSession(forumOrigin: string) {
+export function useForumSession(forumOrigin: string, preview: boolean) {
   const framed = useSyncExternalStore(noSubscribe, inFrame, inFrameOnServer);
   const bridged = Boolean(forumOrigin) && framed;
   const [state, setState] = useState<IForumState | null>(null);
@@ -46,7 +49,9 @@ export function useForumSession(forumOrigin: string) {
         return;
       }
       const next = parseForumState(event.data);
-      if (next) setState(next);
+      if (!next) return;
+      if (next.theme) applyThemeChoice(next.theme);
+      setState(next);
     };
     window.addEventListener('message', onMessage);
     window.parent.postMessage(
@@ -72,6 +77,11 @@ export function useForumSession(forumOrigin: string) {
     setSimple: (on: boolean) => {
       setSimpleChoice(on);
       post({ type: 'simple', on });
+    },
+    saveTheme: (theme: PortalTheme) => {
+      if (preview) document.documentElement.dataset.theme = theme;
+      else applyThemeChoice(theme);
+      post({ type: 'theme', theme: theme === 'dark' ? 'escuro' : 'claro' });
     },
     // The forum user id and the alert marks, when the bell can be shown.
     alerts: state?.alerts,

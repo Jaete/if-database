@@ -10,9 +10,11 @@ export const viewport: Viewport = {
   colorScheme: 'dark light',
 };
 
-// Only `?tema=claro|escuro` on the iframe URL forces a theme; otherwise the
-// portal follows the OS. The app's own `ifdb-theme` choice is ignored here.
-const THEME_SCRIPT = `try{var t=new URLSearchParams(location.search).get('tema'),d=document.documentElement;if(t==='claro')d.dataset.theme='light';else if(t==='escuro')d.dataset.theme='dark'}catch(e){}`;
+// `?tema=claro|escuro` on the iframe URL wins (the forum sends the saved pick
+// that way). Opened on its own, the portal uses the app's `ifdb-theme` choice;
+// without either it follows the OS. In the forum frame the choice is the
+// forum's (see useForumSession).
+const THEME_SCRIPT = `try{var d=document.documentElement,t=new URLSearchParams(location.search).get('tema');if(t==='claro')d.dataset.theme='light';else if(t==='escuro')d.dataset.theme='dark';else if(window.parent===window){var s=localStorage.getItem('ifdb-theme');if(s==='light'||s==='dark')d.dataset.theme=s}}catch(e){}`;
 
 export default function PortalLayout({
   children,

@@ -42,6 +42,11 @@
   }
 }
 
+// The theme comes from the host page (script in app/(embed)/layout.tsx).
+[data-theme-host] .embedThemeToggle {
+  display: none;
+}
+
 .embedThemeToggleIcon {
   width: $spacing-4;
   height: $spacing-4;

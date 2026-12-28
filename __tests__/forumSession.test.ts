@@ -243,6 +243,21 @@ test('appLinkPath: só links da origem do app', () => {
   assert.equal(appLinkPath('javascript:alert(1)', app), null);
 });
 
+test('parseForumState: tema escolhido no fórum', () => {
+  const guest = { loggedIn: false };
+  assert.equal(
+    parseForumState(state(guest, { theme: 'claro' }))?.theme,
+    'light'
+  );
+  assert.equal(
+    parseForumState(state(guest, { theme: 'escuro' }))?.theme,
+    'dark'
+  );
+  for (const theme of [undefined, null, 'light', 1]) {
+    assert.equal(parseForumState(state(guest, { theme }))?.theme, undefined);
+  }
+});
+
 if (failed > 0) {
   console.error(`\n${failed} teste(s) falharam.`);
   process.exit(1);

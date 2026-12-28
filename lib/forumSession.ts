@@ -28,10 +28,17 @@ export interface IForumAlerts extends IAlertMarks {
   userId: number;
 }
 
+export type PortalTheme = 'light' | 'dark';
+
+// The forum names the themes as the `?tema=` parameter does.
+export type ForumTheme = 'claro' | 'escuro';
+
 export interface IForumState {
   viewer: ForumViewer;
   // "Modo visual simples" as saved on the forum.
   simple: boolean;
+  // The theme picked on the forum; absent while it follows the system.
+  theme?: PortalTheme;
   // Only for a logged-in visitor, and only from a wrapper that sends the id.
   alerts?: IForumAlerts;
 }
@@ -41,6 +48,7 @@ export interface IForumState {
 export type PortalMessage =
   | { type: 'hello' }
   | { type: 'simple'; on: boolean }
+  | { type: 'theme'; theme: ForumTheme }
   | { type: 'logout' }
   // Open the forum's admin panel; the link (session data) stays on the forum.
   | { type: 'admin' }
@@ -97,13 +105,19 @@ function avatarUrl(value: unknown): string | null {
 export function parseForumState(data: unknown): IForumState | null {
   if (!isRecord(data) || data.source !== FORUM_MESSAGE_SOURCE) return null;
   if (data.type !== 'state' || !isRecord(data.viewer)) return null;
-  const simple = data.simple === true;
+  const base = {
+    simple: data.simple === true,
+    ...(data.theme === 'claro' && { theme: 'light' as const }),
+    ...(data.theme === 'escuro' && { theme: 'dark' as const }),
+  };
   const viewer = data.viewer;
-  if (viewer.loggedIn !== true) return { viewer: { loggedIn: false }, simple };
+  if (viewer.loggedIn !== true) {
+    return { viewer: { loggedIn: false }, ...base };
+  }
   const username =
     typeof viewer.username === 'string' ? viewer.username.trim() : '';
   if (!username || username.length > 64) {
-    return { viewer: { loggedIn: false }, simple };
+    return { viewer: { loggedIn: false }, ...base };
   }
   const alerts = forumAlerts(viewer.forumUserId, data.alerts);
   return {
@@ -114,7 +128,7 @@ export function parseForumState(data: unknown): IForumState | null {
       ...(viewer.admin === true && { admin: true as const }),
       ...(viewer.staff === true && { staff: true as const }),
     },
-    simple,
+    ...base,
     ...(alerts && { alerts }),
   };
 }

@@ -41,7 +41,7 @@ const Portal = ({ content, forumOrigin, previewLabel }: IProps) => {
     openViewer,
     closeViewer,
   } = usePortal(content);
-  const session = useForumSession(forumOrigin);
+  const session = useForumSession(forumOrigin, Boolean(previewLabel));
   const { simple } = session;
   const onGo = usePortalGo(
     session.bridged && session.viewer?.loggedIn === true,
@@ -63,7 +63,11 @@ const Portal = ({ content, forumOrigin, previewLabel }: IProps) => {
 
   return (
     <PortalSessionContext
-      value={{ loggedIn: session.viewer?.loggedIn ?? null, simple }}
+      value={{
+        loggedIn: session.viewer?.loggedIn ?? null,
+        simple,
+        saveTheme: session.saveTheme,
+      }}
     >
       <div
         id="inicio"

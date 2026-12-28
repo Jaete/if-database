@@ -3,8 +3,10 @@
 import type { KeyboardEventHandler, Ref } from 'react';
 
 import { useCssHandles } from '@/hooks/useCssHandles';
+import { useQuickTheme } from '../useQuickTheme';
 
 import { GaugeIcon, QuillIcon, SwapIcon, UnansweredIcon } from '../../../Icons';
+import ThemeGlyph from '../ThemeGlyph';
 import { QUICK_LINKS } from '../navItems';
 import PortalQuickMenuHandles from './handles';
 
@@ -30,6 +32,7 @@ const QuickMenu = ({
   onKeyDown,
 }: IProps) => {
   const handles = useCssHandles(PortalQuickMenuHandles);
+  const { isDark, animateGlyph, toggleTheme } = useQuickTheme();
   const links = [
     { ...QUICK_LINKS.mine, icon: QuillIcon },
     ...(staff ? [{ ...QUICK_LINKS.unanswered, icon: UnansweredIcon }] : []),
@@ -59,6 +62,20 @@ const QuickMenu = ({
           <span>{link.label}</span>
         </a>
       ))}
+      <button
+        type="button"
+        role="switch"
+        aria-checked={isDark}
+        className={`${handles.portalQuickItem} ${handles.portalQuickItem}--switch ${handles.portalQuickItem}--theme`}
+        onClick={toggleTheme}
+      >
+        <ThemeGlyph
+          className={handles.portalQuickItemIcon}
+          animated={animateGlyph}
+        />
+        <span>Modo escuro</span>
+        <span className={handles.portalQuickTrack} />
+      </button>
       <button
         type="button"
         role="switch"

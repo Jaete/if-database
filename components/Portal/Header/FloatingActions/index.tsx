@@ -4,10 +4,12 @@ import { useId, useLayoutEffect } from 'react';
 
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { useQuickMenu } from '../useQuickMenu';
+import { useQuickTheme } from '../useQuickTheme';
 import { useFloatingDrag } from './useFloatingDrag';
 
 import { QuickActionsIcon } from '../../../Icons';
 import QuickMenu from '../QuickMenu';
+import ThemeGlyph from '../ThemeGlyph';
 import PortalQuickMenuHandles from '../QuickMenu/handles';
 import PortalFloatingActionsHandles from './handles';
 
@@ -19,7 +21,7 @@ interface IProps {
   onSimpleChange: (on: boolean) => void;
 }
 
-/** Draggable button below 750px. Guests get the light mode switch itself. */
+/** Draggable button below 750px. Guests get the two switches themselves. */
 const FloatingActions = ({
   forumOrigin,
   loggedIn,
@@ -36,6 +38,7 @@ const FloatingActions = ({
     if (loggedIn) toggle(byKeyboard);
     else onSimpleChange(!simple);
   });
+  const { isDark, animateGlyph, toggleTheme } = useQuickTheme();
 
   // Opens toward the side of the screen that has room.
   useLayoutEffect(() => {
@@ -68,16 +71,31 @@ const FloatingActions = ({
           <QuickActionsIcon className={handles.portalQuickButtonIcon} />
         </button>
       ) : (
-        <button
-          type="button"
-          role="switch"
-          aria-checked={simple}
-          className={`${handles.portalQuickButton} ${handles.portalQuickButton}--light`}
-          {...handlers}
-        >
-          <span>Modo visual leve</span>
-          <span className={menuHandles.portalQuickTrack} />
-        </button>
+        <>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={simple}
+            className={`${handles.portalQuickButton} ${handles.portalQuickButton}--light`}
+            {...handlers}
+          >
+            <span>Modo visual leve</span>
+            <span className={menuHandles.portalQuickTrack} />
+          </button>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={isDark}
+            aria-label="Modo escuro"
+            className={handles.portalQuickButton}
+            onClick={toggleTheme}
+          >
+            <ThemeGlyph
+              className={handles.portalQuickButtonIcon}
+              animated={animateGlyph}
+            />
+          </button>
+        </>
       )}
       {loggedIn && open && (
         <QuickMenu

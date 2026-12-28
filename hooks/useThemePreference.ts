@@ -31,6 +31,17 @@ export const restoreThemePreference = () => {
   }
 };
 
+/** Applies a choice to <html> and saves it ("system" forgets it). */
+export const applyThemeChoice = (preference: ThemePreference) => {
+  applyPreference(preference);
+  try {
+    if (preference === 'system') localStorage.removeItem(STORAGE_KEY);
+    else localStorage.setItem(STORAGE_KEY, preference);
+  } catch {
+    // Storage unavailable (private mode, blocked): the choice lasts the session.
+  }
+};
+
 // <html data-theme> is the source of truth: the inline script in the layout
 // sets it before hydration, so the attribute is observed instead of mirrored.
 const subscribePreference = (onChange: () => void) => {
@@ -82,14 +93,7 @@ export function useThemePreference() {
   const setPreference = useCallback((next: ThemePreference) => {
     const root = document.documentElement;
     root.setAttribute('data-theme-switching', '');
-    applyPreference(next);
-
-    try {
-      if (next === 'system') localStorage.removeItem(STORAGE_KEY);
-      else localStorage.setItem(STORAGE_KEY, next);
-    } catch {
-      // Storage unavailable (private mode, blocked): the choice lasts the session.
-    }
+    applyThemeChoice(next);
 
     // Two frames: lets the new styles paint once with transitions disabled.
     requestAnimationFrame(() =>
