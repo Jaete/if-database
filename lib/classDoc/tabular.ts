@@ -26,12 +26,15 @@ import { applyFields, limitOf, parseCosts } from './powers';
 /**
  * The third document layout: numbered top sections, base abilities under
  * "XXX-B01 — Name (nível N)" headings with their data as bold labels, and
- * archetype abilities and techniques as whole table rows carrying their own
- * "ID" and fields. A subsection of an archetype ("####") belongs to the
- * description of the ability it is about.
+ * techniques as whole table rows carrying their own "ID" and fields. Archetype
+ * abilities come either as rows too, or under "XXX-A01-N03 — …" headings like
+ * the base ones. A subsection of an archetype ("####") belongs to the
+ * description of the ability it is about; when the abilities have headings of
+ * their own, it is text of the archetype itself.
  */
 
 const BASE_HEADING = /^([A-Z]{2,5}-B\d+) — (.+?) \(n[íi]vel (\d+)\)$/;
+const ABILITY_HEADING = /^([A-Z]{2,5}-A\d+-N\d+) — (.+?) \(n[íi]vel (\d+)\)$/;
 
 export const isTabular = (sections: ISection[]) =>
   sections.some((s) => s.depth === 3 && BASE_HEADING.test(s.title));
@@ -42,6 +45,7 @@ const FIELD_OF: Record<string, string> = {
   ativacoes: 'ativacao',
   gatilho: 'gatilho',
   'gatilho / janela': 'gatilho',
+  'gatilho/janela': 'gatilho',
   custo: 'custo',
   limite: 'limite',
   duracao: 'duracao',
@@ -51,14 +55,21 @@ const FIELD_OF: Record<string, string> = {
   requisitos: 'requisitos',
 };
 
+/** The summary some documents give beside the full text, column or label. */
+const SUMMARY = 'resumo mecanico';
+
 /** A limit cell that says nothing but the frequency. */
 const SIMPLE_LIMIT =
   /^1\/(?:turno próprio|turno|rodada|combate|descanso curto ou longo|descanso longo)$/;
 
 /** Only PC and MP are read from longer cells ("2 PC + munição"). */
 function costsOf(cell: string): IKitCost[] {
+  // A bare "0" in the cost column is no cost at all.
+  if (cell === '0') return [];
   return parseCosts(cell).map((cost) => {
     if (cost.amount !== undefined) return cost;
+    // "0 adicional; …" is free, whatever follows.
+    if (/^0 adicional\b/.test(cost.text)) return { ...cost, amount: 0 };
     // "munição de cada resposta; sem PC adicionais" is not a PC price.
     if (/\bsem (?:PC|MP)\b/.test(cost.text)) return cost;
     const unit = /\bPC\b/.test(cost.text)
@@ -100,32 +111,46 @@ function applyData(
   labelActivation(ctx, power, fields.ativacao);
 }
 
-const powerText = (name: string, level: number, description: string) => ({
+const powerText = (
+  name: string,
+  level: number,
+  description: string,
+  summary?: string
+) => ({
   name,
   level,
   tags: [],
+  ...(summary ? { summary } : {}),
   summaryOnly: false,
   labelled: false,
   description,
   tables: [],
 });
 
-// ── Base abilities ───────────────────────────────────────
+// ── Headed abilities ───────────────────────────────────────
 
 const LABELLED = /^\*\*Ativaç(?:ão|ões):\*\*/;
 /** A label whose bold marks are wrong would hide inside the previous field. */
 const STRAY_LABEL =
-  /\*\*|\b(?:Gatilho|Custo|Limite|Duração|Alcance|Requisito)\s*\**\s*:/i;
+  /\*\*|\b(?:Gatilho|Custo|Limite|Duração|Alcance|Requisitos?)\s*\**\s*:/i;
 
-function baseAbility(ctx: IParseContext, section: ISection) {
-  const [, ref, name, level] = section.title.match(BASE_HEADING)!;
+/** An ability under a heading of its own: base, or of an archetype. */
+function headedAbility(
+  ctx: IParseContext,
+  section: ISection,
+  heading: RegExp,
+  origin: IKitPower['origin'],
+  archetypeId?: string
+): IKitPower {
+  const [, ref, name, level] = section.title.match(heading)!;
   ctx.used.add(section.line);
   const fields: Record<string, string> = {};
   const paragraphs: string[] = [];
+  let summary: string | undefined;
   let labelled = false;
   for (const block of section.blocks) {
     if (block.kind !== 'p') {
-      error(ctx, ref, 'Bloco não reconhecido na habilidade-base.');
+      error(ctx, ref, 'Bloco não reconhecido na habilidade.');
       continue;
     }
     if (LABELLED.test(block.raw[0])) {
@@ -144,19 +169,34 @@ function baseAbility(ctx: IParseContext, section: ISection) {
         } else fields[field] = clean(parts[i + 1]);
       }
     } else {
-      paragraphs.push(textOf(block));
+      const text = textOf(block);
+      const short = text.match(/^Resumo mecânico: *(.+)$/);
+      if (!short) paragraphs.push(text.replace(/^Descrição completa: */, ''));
+      else if (summary) error(ctx, ref, 'Resumo repetido.');
+      else summary = short[1];
     }
     take(ctx, block);
   }
-  if (!labelled) error(ctx, ref, 'Habilidade-base sem a linha de dados.');
+  if (!labelled) error(ctx, ref, 'Habilidade sem a linha de dados.');
+  else if (summary) {
+    // Documents with summaries bring every label: a missing one is a loss.
+    const absent = [...new Set(Object.values(FIELD_OF))].filter(
+      (f) => fields[f] === undefined
+    );
+    if (absent.length) {
+      error(ctx, ref, `Rótulos ausentes: ${absent.join(', ')}.`);
+    }
+  }
   const power = newPower(
     ctx,
-    powerText(name, Number(level), paragraphs.join('\n\n')),
-    'base'
+    powerText(name, Number(level), paragraphs.join('\n\n'), summary),
+    origin
   );
   power.ref = ref;
+  if (archetypeId) power.archetypeId = archetypeId;
   applyData(ctx, power, fields);
   ctx.kit.powers.push(power);
+  return power;
 }
 
 // ── Rows ─────────────────────────────────────────────────
@@ -177,7 +217,10 @@ function rows(
   });
   const required = ['id', nameColumn, 'nivel', 'descricao completa'];
   const unknown = columns.filter(
-    (c) => !required.includes(c) && !Object.values(FIELD_OF).includes(c)
+    (c) =>
+      c !== SUMMARY &&
+      !required.includes(c) &&
+      !Object.values(FIELD_OF).includes(c)
   );
   if (unknown.length || new Set(columns).size !== columns.length) {
     error(ctx, section.title, 'Colunas da tabela não reconhecidas.');
@@ -201,7 +244,12 @@ function rows(
     }
     const power = newPower(
       ctx,
-      powerText(fields[nameColumn], level, fields['descricao completa']),
+      powerText(
+        fields[nameColumn],
+        level,
+        fields['descricao completa'],
+        fields[SUMMARY]
+      ),
       origin
     );
     power.ref = fields.id;
@@ -339,8 +387,13 @@ function archetype(
       }
     } else if (block.kind === 'p') {
       const specialty = textOf(block).match(/^Especialidades: (.+?)\.?$/);
+      // "Identidade: Papel · Papel. Text." opens with the roles.
+      const identity = textOf(block).match(/^Identidade: ([^.]+)\. *(.*)$/);
       if (specialty) {
         entry.roles = specialty[1].split(', ').map(upperFirst);
+      } else if (identity) {
+        entry.roles = identity[1].split(' · ').map(upperFirst);
+        if (identity[2]) entry.description.push(identity[2]);
       } else {
         entry.description.push(textOf(block));
       }
@@ -349,7 +402,11 @@ function archetype(
     // Any other block is left unread, and fails the import.
   }
   if (!entry.roles.length) {
-    error(ctx, name, 'Arquétipo sem a linha "Especialidades:".');
+    error(
+      ctx,
+      name,
+      'Arquétipo sem a linha "Especialidades:" ou "Identidade:".'
+    );
   }
   if (!entry.profile) entry.pending.push('Sem perfil.');
   ctx.overview.set(fold(name), {
@@ -359,7 +416,37 @@ function archetype(
     availability: 'Geral',
   });
   entry.availability = 'Geral';
-  return powers;
+  return { entry, powers, headed: false };
+}
+
+/** "… — não alterar a classe-base" speaks to who registers the class. */
+const ADMIN_SUFFIX = / — não alterar\b[^—]*$/i;
+
+/** A subsection that is text of the archetype, under its own title. */
+function archetypeText(
+  ctx: IParseContext,
+  entry: IKitArchetype,
+  section: ISection
+) {
+  ctx.used.add(section.line);
+  if (/não publicar/i.test(section.title)) {
+    section.blocks.forEach((block) => note(ctx, section.title, block));
+    return;
+  }
+  const parts = [clean(section.title.replace(ADMIN_SUFFIX, ''))];
+  for (const block of section.blocks) {
+    if (block.kind !== 'p' && block.kind !== 'bullets') {
+      error(ctx, section.title, 'Bloco não reconhecido no arquétipo.');
+      continue;
+    }
+    parts.push(
+      LIST_LINE.test(block.raw[0])
+        ? block.raw.map(clean).join('\n')
+        : textOf(block)
+    );
+    take(ctx, block);
+  }
+  entry.description.push(parts.join('\n\n'));
 }
 
 // ── Media ────────────────────────────────────────────────
@@ -392,8 +479,10 @@ function media(ctx: IParseContext, section: ISection) {
 export function parseTabular(ctx: IParseContext, sections: ISection[]) {
   let area = '';
   let preambleOpen = true;
-  /** Abilities of the archetype being read, for its subsections. */
-  let owned: IKitPower[] = [];
+  /** The archetype being read, for its abilities and subsections. */
+  let current: ReturnType<typeof archetype> | undefined;
+  /** "gerais" or "exclusivas", from the heading that opened the group. */
+  let group: string | undefined;
   const rules = (section: ISection) => {
     ctx.used.add(section.line);
     for (const block of section.blocks) rule(ctx, section.title, block);
@@ -401,7 +490,14 @@ export function parseTabular(ctx: IParseContext, sections: ISection[]) {
   for (const section of sections) {
     const { title, depth } = section;
     const top = depth === 2 ? title.match(/^\d+\. (.+)$/) : null;
-    if (top) area = top[1];
+    if (top) {
+      area = top[1];
+      group = undefined;
+    }
+    const grouping = /^Técnicas /.test(area)
+      ? title.match(/^(?:\d+\.(?:\d+)? )?Técnicas (gerais|exclusivas)\b/)
+      : null;
+    if (grouping) group = grouping[1];
     if (depth === 1 && /Recurso:/.test(section.blocks[0]?.raw[0] ?? '')) {
       preambleOpen = false;
       classHeader(ctx, section);
@@ -421,27 +517,38 @@ export function parseTabular(ctx: IParseContext, sections: ISection[]) {
     } else if (/^Convenções/.test(area)) {
       rules(section);
     } else if (area === 'Habilidades-base') {
-      if (BASE_HEADING.test(title)) baseAbility(ctx, section);
-      else if (top) rules(section);
+      if (BASE_HEADING.test(title)) {
+        headedAbility(ctx, section, BASE_HEADING, 'base');
+      } else if (top) rules(section);
       else
         error(ctx, title, 'Título de habilidade-base inválido.', section.line);
-    } else if (area === 'Arquétipos') {
+    } else if (/^Arquétipos\b/.test(area)) {
       const slot = title.match(/^(\d\d)\/\d\d — (.+)$/);
-      if (slot) owned = archetype(ctx, section, slot[1], slot[2]);
-      else if (depth > 3) auxiliary(ctx, owned, section);
-      else if (top) rules(section);
+      if (slot) current = archetype(ctx, section, slot[1], slot[2]);
+      else if (current && ABILITY_HEADING.test(title)) {
+        current.headed = true;
+        headedAbility(
+          ctx,
+          section,
+          ABILITY_HEADING,
+          'archetype',
+          current.entry.id
+        );
+      } else if (depth > 3) {
+        if (current?.headed) archetypeText(ctx, current.entry, section);
+        else auxiliary(ctx, current?.powers ?? [], section);
+      } else if (top) rules(section);
       else error(ctx, title, 'Título de arquétipo inválido.', section.line);
-    } else if (/^Técnicas (gerais|exclusivas)/.test(area)) {
-      const general = area.startsWith('Técnicas gerais');
-      const slot = title.match(/^\d\d — (.+)$/);
-      const owner = ctx.kit.archetypes.find(
-        (a) => fold(a.name) === fold(slot?.[1] ?? '')
-      );
-      if (!general && !top && !owner) {
+    } else if (/^Técnicas /.test(area) && group) {
+      const general = group === 'gerais';
+      const named = fold(title.replace(/^\d\d — /, ''));
+      const owner = ctx.kit.archetypes.find((a) => fold(a.name) === named);
+      const heading = !!top || !!grouping;
+      if (!general && !heading && !owner) {
         error(ctx, title, 'Arquétipo desconhecido.', section.line);
       }
       // General subtitles only group their table: there is no field for them.
-      if (general && !top) {
+      if (general && !heading) {
         skip(ctx, [section.line], 'subtítulo das técnicas gerais');
       } else ctx.used.add(section.line);
       for (const block of section.blocks) {
@@ -457,8 +564,23 @@ export function parseTabular(ctx: IParseContext, sections: ISection[]) {
           );
         }
       }
+    } else if (/^Técnicas /.test(area)) {
+      // What comes before the first group: rules of every technique.
+      rules(section);
     } else if (/^(Artes|Registro de mídia)/.test(area)) {
       media(ctx, section);
+    }
+  }
+  missingSummaries(ctx);
+}
+
+/** A document that summarizes its abilities must summarize every one. */
+function missingSummaries(ctx: IParseContext) {
+  const { powers } = ctx.kit;
+  if (!powers.some((p) => p.summary)) return;
+  for (const power of powers) {
+    if (!power.summary) {
+      error(ctx, power.ref ?? power.name, 'Habilidade sem resumo mecânico.');
     }
   }
 }

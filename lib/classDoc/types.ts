@@ -88,6 +88,11 @@ export interface IClassOverlay {
     quote: string;
   })[];
   archetypeLevel?: { level: number; quote: string };
+  /**
+   * Remarks to whoever registers the class that sit inside a public text: the
+   * class rules or an archetype's text. The quote goes to the staff notes.
+   */
+  staffOnly?: { quote: string }[];
   stanceSwitch?: { type: string; quote: string };
   /** The level 1 sheet: each part with the line of the document it reads. */
   creation?: {

@@ -40,7 +40,11 @@ export const ATTRIBUTES: readonly AttributeKey[] = [
 
 export type AttributeMethod = 'pointBuy' | 'standardArray' | 'roll';
 export type PlayerStatus =
-  'blank' | 'draft' | 'submitted' | 'returned' | 'approved';
+  | 'blank'
+  | 'draft'
+  | 'submitted'
+  | 'returned'
+  | 'approved';
 
 export type Base = Partial<Record<AttributeKey, number>>;
 
@@ -362,6 +366,13 @@ const SKILL_ALIASES: Record<string, string> = {
   'adestrar animais': 'Lidar com Animais',
   'lidar com animais': 'Lidar com Animais',
 };
+
+/** Whether a text names the sheet skill, by its name or by a synonym. */
+export const skillSpelledIn = (name: string, text: string) =>
+  text.includes(name) ||
+  Object.entries(SKILL_ALIASES).some(
+    ([alias, skill]) => skill === name && fold(text).includes(alias)
+  );
 
 export interface ISkillChoice {
   /** Quantas escolher; `null` = frase ausente (escolha livre). */

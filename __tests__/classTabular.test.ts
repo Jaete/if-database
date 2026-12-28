@@ -320,6 +320,7 @@ test('the overlays only ask for categories the catalog has', () => {
     'espadachim',
     'monge',
     'atirador',
+    'arqueiro',
   ].flatMap((slug) => {
     const data = JSON.parse(read(`${slug}.overlay.json`)) as IClassOverlay;
     const asked = [

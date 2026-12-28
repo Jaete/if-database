@@ -8,6 +8,7 @@ import { tableOf, type ISection } from './lines';
 import {
   error,
   imageOf,
+  INFO_LABELS,
   labelActivation,
   newPower,
   note,
@@ -78,18 +79,12 @@ function header(ctx: IParseContext, section: ISection) {
   }
 }
 
-/** The sheet writes its labels in the plural; this layout may not. */
-const LABELS: Record<string, string> = {
-  'Proficiência em armas': 'Proficiências em armas',
-  'Proficiência em armaduras': 'Proficiências em armaduras',
-};
-
 function identity(ctx: IParseContext, section: ISection) {
   ctx.used.add(section.line);
   for (const block of section.blocks) {
     if (block.kind === 'table') {
       for (const [field, value] of tableOf(block.raw).rows) {
-        const label = LABELS[field] ?? field;
+        const label = INFO_LABELS[field] ?? field;
         ctx.kit.info.push({ label, value, pending: [] });
         if (label === 'Dado de Vida') ctx.kit.hitDie = value;
         if (label === 'Dado de Energia') {

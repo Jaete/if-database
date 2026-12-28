@@ -160,13 +160,22 @@ export function classHeader(ctx: IParseContext, section: ISection) {
   }
 }
 
+/** Other spellings of the labels the class screen looks for. */
+export const INFO_LABELS: Record<string, string> = {
+  'Proficiência em armas': 'Proficiências em armas',
+  'Proficiência em armaduras': 'Proficiências em armaduras',
+  Armaduras: 'Proficiências em armaduras',
+  Escudos: 'Proficiências em escudos',
+};
+
 export function info(ctx: IParseContext, section: ISection) {
   for (const block of section.blocks) {
     if (block.kind !== 'table') {
       rule(ctx, section.title, block);
       continue;
     }
-    for (const [label, value] of tableOf(block.raw).rows) {
+    for (const [field, value] of tableOf(block.raw).rows) {
+      const label = INFO_LABELS[field] ?? field;
       const pending = UNSETTLED.test(value) ? [`${label}: ${value}`] : [];
       ctx.kit.info.push({ label, value, pending });
       if (/^Dado de Vida/.test(label)) ctx.kit.hitDie = value;

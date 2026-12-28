@@ -4,7 +4,7 @@ import type {
   IKitPower,
   IKitRequirement,
 } from '../../db/classes/classKit.d';
-import { SKILL_ATTR } from '../creation';
+import { SKILL_ATTR, skillSpelledIn } from '../creation';
 import { fold, slugify } from '../raceDoc/text';
 import type { AttributeKey } from '../stats';
 import { classificationProblems, isText } from './activation';
@@ -106,6 +106,32 @@ function applyClassification(
 }
 
 /**
+ * Takes a remark to whoever registers the class out of the texts the player
+ * reads (class rules and archetype text, never an ability) into the notes.
+ */
+function moveToStaff(kit: IClassKit, quote: string) {
+  let found = false;
+  const cut = (section: string, texts: string[]) =>
+    texts.flatMap((text) => {
+      if (!text.includes(quote)) return [text];
+      found = true;
+      kit.notes.push({ section, text: quote });
+      const rest = text
+        .split(quote)
+        .join('')
+        .replace(/ {2,}/g, ' ')
+        .replace(/ +$/gm, '')
+        .trim();
+      return rest && rest !== '-' ? [rest] : [];
+    });
+  kit.sharedRules = cut('regras', kit.sharedRules);
+  for (const a of kit.archetypes) {
+    a.description = cut(`archetype:${a.id}`, a.description);
+  }
+  return found;
+}
+
+/**
  * Applies the overlay; every entry must quote text the document really has, and
  * an entry about one power must quote that power's own text.
  */
@@ -162,7 +188,7 @@ export function applyOverlay(
     ];
     const found = quotes.map((quote) => quoted('creation', quote));
     for (const name of skills.list) {
-      if (!skills.quote.includes(name)) {
+      if (!skillSpelledIn(name, skills.quote)) {
         fail('creation', `Perícia "${name}" não está no trecho citado.`);
       }
     }
@@ -247,7 +273,7 @@ export function applyOverlay(
       fail(where, `"${grant.skill}" não é uma das perícias.`);
     } else if (
       !/proficiência/i.test(quote) ||
-      (grant.skill && !quote.includes(grant.skill))
+      (grant.skill && !skillSpelledIn(grant.skill, quote))
     ) {
       fail(where, `Proficiência fora do trecho citado: "${quote}"`);
     } else {
@@ -554,6 +580,13 @@ export function applyOverlay(
         ...kit.combat,
         martialArts: { powerId: power.id, dice, ...weapons },
       };
+    }
+  }
+
+  for (const { quote } of overlay.staffOnly ?? []) {
+    if (!quoted('staffOnly', quote)) continue;
+    if (!moveToStaff(kit, quote)) {
+      fail('staffOnly', `Trecho fora das regras e dos arquétipos: "${quote}"`);
     }
   }
 
