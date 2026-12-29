@@ -175,13 +175,30 @@ export const INFO_LABELS: Record<string, string> = {
   Escudos: 'Proficiências em escudos',
 };
 
+/**
+ * A joint "Armaduras e escudos" row, as the two rows other classes have. Only a
+ * clause that starts with "escudos" is about shields.
+ */
+function splitShields([field, cell]: string[]): string[][] {
+  if (field !== 'Armaduras e escudos') return [[field, cell]];
+  const clauses = cell.split(/; */);
+  const shields = clauses.find((c) => /^escudos /i.test(c));
+  const armor = clauses.filter((c) => c !== shields).join('; ');
+  const rows = [['Armaduras', armor]];
+  if (shields) {
+    const value = shields.replace(/^escudos /i, '');
+    rows.push(['Escudos', value.charAt(0).toUpperCase() + value.slice(1)]);
+  }
+  return rows;
+}
+
 export function info(ctx: IParseContext, section: ISection) {
   for (const block of section.blocks) {
     if (block.kind !== 'table') {
       rule(ctx, section.title, block);
       continue;
     }
-    for (const [field, cell] of tableOf(block.raw).rows) {
+    for (const [field, cell] of tableOf(block.raw).rows.flatMap(splitShields)) {
       const label = INFO_LABELS[field] ?? field;
       // "(R)" marks a reconstructed value for the staff, never the reader.
       const value = cell.replace(/ *\(R\)$/, '');
