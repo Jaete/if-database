@@ -511,7 +511,7 @@ export async function importClassKit(
 
   const dropped = kit.roles.filter((r) => !parseClassRoles(r).length);
   console.log(
-    `\nSem origem no documento, ficam como estão: hpAtFirstLevel, hpPerLevel, proficiencies.tools.${
+    `\nSem origem no documento, ficam como estão: hpAtFirstLevel, hpPerLevel.${
       dropped.length
         ? `\nFunções sem papel no card: ${dropped.join(', ')}.`
         : ''
