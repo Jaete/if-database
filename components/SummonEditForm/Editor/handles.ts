@@ -1,5 +1,8 @@
 const EditorHandles = [
   'smfBody',
+  'smfSticky',
+  'smfContext',
+  'smfNote',
   'section',
   'sectionTitle',
   'smfGrid',

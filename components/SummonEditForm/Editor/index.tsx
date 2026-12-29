@@ -1,12 +1,15 @@
 'use client';
 
-import type { ISummon } from '@/db/summons/summon';
-import { useCssHandles } from '@/hooks/useCssHandles';
+import type { ISummon, TUse } from '@/db/summons/summon';
+import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
+import { USE_NAMES } from '@/lib/summon/labels';
+import { usesOf } from '@/lib/summon/uses';
 import ImageField from '../../ImageField';
 import InlineNotice from '../../InlineNotice';
 import Segmented from '../../Segmented';
 import AreaInput from '../AreaInput';
 import { contextOf } from '../creatureContext';
+import DietFields from '../DietFields';
 import {
   compactSummoning,
   placeOf,
@@ -16,12 +19,16 @@ import {
 } from '../draft';
 import { SummonFormContext } from '../formContext';
 import FormsSection from '../FormsSection';
+import { countOverrides, setUseText, toggleUse } from '../layers';
+import LayerText from '../LayerText';
 import OriginSection from '../OriginSection';
 import PowersSection from '../PowersSection';
 import ProgressionSection from '../ProgressionSection';
 import SummoningFields from '../SummoningFields';
 import TestPanel from '../TestPanel';
 import TextInput from '../TextInput';
+import UsesSection from '../UsesSection';
+import YieldFields from '../YieldFields';
 import { useSummonEditForm, type ISummonFormState } from '../useSummonEditForm';
 import SummonEditFormHandles from '../handles';
 import EditorHandles from './handles';
@@ -33,6 +40,7 @@ const IDENTITY = [
   ['nature', 'Natureza'],
   ['element', 'Elemento'],
   ['role', 'Papel'],
+  ['habitat', 'Habitat'],
 ] as const;
 
 const STATUS = [
@@ -71,8 +79,18 @@ const Editor = ({
     onChange,
     onStateChange,
   });
-  const { draft, change, test, errors, saving } = form;
+  const { draft, change, test, errors, saving, use } = form;
   const species = contextOf(draft, undefined, test);
+  const uses = usesOf(draft);
+  const summons = uses.includes('summon');
+  const animal = uses.includes('animal');
+  // Free traits and actions: the Bestiary's kind of text.
+  const entries =
+    animal ||
+    draft.forms.some(
+      ({ sheet }) =>
+        sheet.traits || sheet.actions || sheet.bonusActions || sheet.reactions
+    );
 
   const field = <K extends keyof ISummon>(key: K) => ({
     path: key,
@@ -101,80 +119,161 @@ const Editor = ({
           }
         }}
       >
-        <TestPanel value={test} onChange={form.setTest} />
+        <div className={handles.smfSticky}>
+          {uses.length > 1 && (
+            <div
+              className={`${handles.smfContext}${use ? ` ${applyModifiers(handles.smfContext, 'use')}` : ''}`}
+            >
+              <Segmented
+                label="O que você está editando"
+                value={use ?? ''}
+                options={[
+                  { value: '', label: 'Ficha comum' },
+                  ...(['summon', 'animal'] as const).map((u) => ({
+                    value: u,
+                    label: `Só como ${USE_NAMES[u]}`,
+                    ...(countOverrides(draft, u)
+                      ? { count: countOverrides(draft, u) }
+                      : {}),
+                  })),
+                ]}
+                onChange={(next) => form.setUse((next || null) as TUse | null)}
+              />
+              <p>
+                {use
+                  ? `O que mudar aqui vale só como ${USE_NAMES[use]}. A ficha comum fica como está.`
+                  : 'Vale para os dois usos, salvo onde um deles tem valor só dele.'}
+              </p>
+            </div>
+          )}
+          <TestPanel value={test} onChange={form.setTest} />
+        </div>
 
         <div className={handles.smfBody} inert={saving}>
-          <div className={handles.section}>
-            <h3 className={handles.sectionTitle}>Identidade</h3>
-            <div className={handles.smfGrid}>
-              {IDENTITY.map(([key, label]) => (
-                <TextInput
-                  key={key}
+          {use && (
+            <div className={handles.section}>
+              <h3 className={handles.sectionTitle}>Textos</h3>
+              <p className={handles.smfNote}>
+                Nome, família, natureza, habitat e ícone são da espécie: iguais
+                nos dois usos. Mude-os na ficha comum.
+              </p>
+              {(
+                [
+                  ['role', 'Papel'],
+                  ['summary', 'Resumo'],
+                  ['description', 'Descrição completa'],
+                ] as const
+              ).map(([key, label]) => (
+                <LayerText
+                  key={`${use}-${key}`}
+                  area={key !== 'role'}
+                  tall={key === 'description'}
                   label={label}
-                  value={draft[key]}
-                  {...field(key)}
+                  path={`overrides.${use}.${key}`}
+                  base={draft[key]}
+                  value={draft.overrides?.[use]?.[key]}
+                  useName={USE_NAMES[use]}
+                  onChange={(text) =>
+                    change((d) => setUseText(d, use, key, text))
+                  }
                 />
               ))}
             </div>
-            <div data-path="icon">
-              <ImageField
-                value={draft.icon ?? ''}
-                aspect="square"
-                subject="ícone"
-                hint="Ícone da espécie. Opcional."
-                onUploadingChange={form.onUploading}
-                onChange={(url) => change((d) => put(d, 'icon', url))}
-              />
-            </div>
-            <AreaInput
-              label="Resumo"
-              value={draft.summary}
-              {...field('summary')}
-            />
-            <AreaInput
-              tall
-              label="Descrição completa"
-              value={draft.description}
-              {...field('description')}
-            />
-          </div>
+          )}
 
-          <div className={handles.section}>
-            <h3 className={handles.sectionTitle}>Origem</h3>
-            <OriginSection
-              value={draft.origin}
-              onChange={(origin) => change((d) => put(d, 'origin', origin))}
-              freeClass={form.freeClass}
-              freeArchetype={form.freeArchetype}
-              onFreeClass={form.setFreeClass}
-              onFreeArchetype={form.setFreeArchetype}
-            />
-          </div>
+          {!use && (
+            <>
+              <div className={handles.section}>
+                <h3 className={handles.sectionTitle}>Usos da espécie</h3>
+                <UsesSection
+                  draft={draft}
+                  saved={mode === 'edit' ? (opened ?? initial) : undefined}
+                  onToggle={(u, on) => change((d) => toggleUse(d, u, on))}
+                />
+              </div>
 
-          <div className={handles.section} data-path="summoning">
-            <h3 className={handles.sectionTitle}>Invocação</h3>
-            {(Object.keys(SUMMONING_GROUPS) as TSummoningGroup[]).map(
-              (group) => (
-                <div key={group} className={handles.smfGroup}>
-                  <h4 className={handles.smfGroupTitle}>
-                    {SUMMONING_GROUPS[group].label}
-                  </h4>
-                  <SummoningFields
-                    group={group}
-                    value={draft.summoning ?? {}}
-                    path="summoning"
-                    context={species}
-                    onChange={summoningChange}
+              <div className={handles.section}>
+                <h3 className={handles.sectionTitle}>Identidade</h3>
+                <div className={handles.smfGrid}>
+                  {IDENTITY.map(([key, label]) => (
+                    <TextInput
+                      key={key}
+                      label={label}
+                      value={draft[key]}
+                      {...field(key)}
+                    />
+                  ))}
+                </div>
+                <div data-path="icon">
+                  <ImageField
+                    value={draft.icon ?? ''}
+                    aspect="square"
+                    subject="ícone"
+                    hint="Ícone da espécie. Opcional."
+                    onUploadingChange={form.onUploading}
+                    onChange={(url) => change((d) => put(d, 'icon', url))}
                   />
                 </div>
-              )
-            )}
-          </div>
+                <AreaInput
+                  label="Resumo"
+                  value={draft.summary}
+                  {...field('summary')}
+                />
+                <AreaInput
+                  tall
+                  label="Descrição completa"
+                  value={draft.description}
+                  {...field('description')}
+                />
+              </div>
+
+              {summons && (
+                <>
+                  <div className={handles.section}>
+                    <h3 className={handles.sectionTitle}>Origem</h3>
+                    <OriginSection
+                      value={draft.origin}
+                      onChange={(origin) =>
+                        change((d) => put(d, 'origin', origin))
+                      }
+                      freeClass={form.freeClass}
+                      freeArchetype={form.freeArchetype}
+                      onFreeClass={form.setFreeClass}
+                      onFreeArchetype={form.setFreeArchetype}
+                    />
+                  </div>
+
+                  <div className={handles.section} data-path="summoning">
+                    <h3 className={handles.sectionTitle}>Invocação</h3>
+                    {(Object.keys(SUMMONING_GROUPS) as TSummoningGroup[]).map(
+                      (group) => (
+                        <div key={group} className={handles.smfGroup}>
+                          <h4 className={handles.smfGroupTitle}>
+                            {SUMMONING_GROUPS[group].label}
+                          </h4>
+                          <SummoningFields
+                            group={group}
+                            value={draft.summoning ?? {}}
+                            path="summoning"
+                            context={species}
+                            onChange={summoningChange}
+                          />
+                        </div>
+                      )
+                    )}
+                  </div>
+                </>
+              )}
+            </>
+          )}
 
           <div className={handles.section}>
             <h3 className={handles.sectionTitle}>Formas</h3>
             <FormsSection
               draft={draft}
+              use={use}
+              bestiary={form.bestiary}
+              entries={entries}
               openId={form.openForm}
               onOpen={form.setOpenForm}
               onChange={change}
@@ -188,26 +287,73 @@ const Editor = ({
             />
           </div>
 
-          <div className={handles.section}>
-            <h3 className={handles.sectionTitle}>Habilidades</h3>
-            <PowersSection
-              draft={draft}
-              openId={form.openPower}
-              onOpen={form.setOpenPower}
-              onChange={change}
-              invoker={test}
-              suggested={form.suggested}
-              onSuggested={form.setSuggested}
-            />
-          </div>
+          {!use && (
+            <>
+              {animal && (
+                <>
+                  <div className={handles.section}>
+                    <h3 className={handles.sectionTitle}>Alimentação</h3>
+                    <DietFields
+                      value={draft.diet}
+                      items={form.items}
+                      onChange={(diet) => change((d) => put(d, 'diet', diet))}
+                    />
+                  </div>
+                  <div className={handles.section}>
+                    <h3 className={handles.sectionTitle}>Produção em vida</h3>
+                    <p className={handles.smfNote}>
+                      O que se recolhe sem matar o animal: leite, ovos, lã.
+                    </p>
+                    <YieldFields
+                      kind="products"
+                      draft={draft}
+                      items={form.items}
+                      onChange={(list) =>
+                        change((d) => put(d, 'products', list))
+                      }
+                    />
+                  </div>
+                  <div className={handles.section}>
+                    <h3 className={handles.sectionTitle}>Drops após a morte</h3>
+                    <p className={handles.smfNote}>
+                      O que se obtém do animal morto.
+                      {draft.forms.some((f) => f.monster?.useSheet) &&
+                        ' Forma ligada ao Bestiário e sem drop próprio mostra os da criatura de lá.'}
+                    </p>
+                    <YieldFields
+                      kind="drops"
+                      draft={draft}
+                      items={form.items}
+                      onChange={(list) => change((d) => put(d, 'drops', list))}
+                    />
+                  </div>
+                </>
+              )}
 
-          <div className={handles.section}>
-            <h3 className={handles.sectionTitle}>Progressão</h3>
-            <ProgressionSection
-              levels={draft.levels ?? []}
-              onChange={(levels) => change((d) => ({ ...d, levels }))}
-            />
-          </div>
+              <div className={handles.section}>
+                <h3 className={handles.sectionTitle}>Habilidades</h3>
+                <PowersSection
+                  draft={draft}
+                  openId={form.openPower}
+                  onOpen={form.setOpenPower}
+                  onChange={change}
+                  invoker={test}
+                  suggested={form.suggested}
+                  onSuggested={form.setSuggested}
+                />
+              </div>
+
+              {summons && (
+                <div className={handles.section}>
+                  <h3 className={handles.sectionTitle}>Progressão</h3>
+                  <ProgressionSection
+                    levels={draft.levels ?? []}
+                    onChange={(levels) => change((d) => ({ ...d, levels }))}
+                  />
+                </div>
+              )}
+            </>
+          )}
         </div>
 
         <div className={handles.smfActions}>

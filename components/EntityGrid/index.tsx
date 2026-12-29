@@ -54,7 +54,7 @@ interface IProps<T extends IGridEntity, F> {
   emptyForm: F;
   labels: ILabels;
   renderCard: (props: IEntityCardProps<T>) => ReactNode;
-  renderData: (entity: T) => ReactNode;
+  renderData: (entity: T, actions: { edit: () => void }) => ReactNode;
   renderForm: (props: IEntityFormProps<T, F>) => ReactNode;
   // Permite à tela de jogadores trocar o botão de criar por uma escolha entre
   // começar do zero e importar do fórum.
@@ -289,7 +289,10 @@ const EntityGrid = <T extends IGridEntity, F>({
       <Drawer>
         <DrawerHeader />
         <DrawerContent>
-          {selected && !activeTab && !directEdit && renderData(selected)}
+          {selected &&
+            !activeTab &&
+            !directEdit &&
+            renderData(selected, { edit: () => handleEditClick(selected) })}
         </DrawerContent>
       </Drawer>
 

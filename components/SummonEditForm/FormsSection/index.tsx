@@ -1,17 +1,23 @@
 'use client';
 
 import { useState } from 'react';
-import type { ISummon } from '@/db/summons/summon';
+import type { ISummon, TUse } from '@/db/summons/summon';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import type { IInvokerContext } from '@/lib/summon/formula';
 import InlineNotice from '../../InlineNotice';
 import { addForm, moveForm, newId, removeForm, type IRemoval } from '../draft';
 import { useFieldError } from '../formContext';
+import { setVariant } from '../layers';
+import type { IBestiary } from '../useBestiary';
 import FormCard from './FormCard';
 import FormsSectionHandles from './handles';
 
 interface IProps {
   draft: ISummon;
+  /** Editing only what one use says. */
+  use?: TUse;
+  bestiary: IBestiary;
+  entries: boolean;
   openId: string | null;
   onOpen: (id: string | null) => void;
   onChange: (change: (draft: ISummon) => ISummon) => void;
@@ -28,6 +34,9 @@ interface IProps {
 
 const FormsSection = ({
   draft,
+  use,
+  bestiary,
+  entries,
   openId,
   onOpen,
   onChange,
@@ -50,6 +59,10 @@ const FormsSection = ({
         <FormCard
           key={form.id}
           draft={draft}
+          use={use}
+          bestiary={bestiary}
+          users={usage?.[form.id] ?? 0}
+          entries={entries}
           index={index}
           open={openId === form.id}
           onToggle={() => onOpen(openId === form.id ? null : form.id)}
@@ -88,21 +101,52 @@ const FormsSection = ({
             : `${removals.length} formas saem ao salvar. Dá para desfazer no rodapé.`}
         </p>
       )}
-      <button
-        type="button"
-        className={handles.smfFormsAdd}
-        disabled={draft.forms.length >= 20}
-        onClick={() => {
-          const id = newId('forma');
-          onChange((d) => addForm(d, id));
-          onOpen(id);
-        }}
-      >
-        Adicionar forma
-      </button>
-      <p className={handles.smfFormsHint}>
-        A forma nova herda tudo da anterior. Marque como próprio só o que muda.
-      </p>
+      {!use && (
+        <>
+          <button
+            type="button"
+            className={handles.smfFormsAdd}
+            disabled={draft.forms.length >= 20}
+            onClick={() => {
+              const id = newId('forma');
+              onChange((d) => addForm(d, id));
+              onOpen(id);
+            }}
+          >
+            Adicionar forma à linha principal
+          </button>
+          <button
+            type="button"
+            className={handles.smfFormsAdd}
+            disabled={draft.forms.length >= 20}
+            onClick={() => {
+              const id = newId('forma');
+              // A new mutation enters hidden.
+              onChange((d) => {
+                const origin = d.forms.filter((f) => !f.parentId).pop()?.id;
+                const added = setVariant(
+                  addForm(d, id, origin),
+                  id,
+                  'mutation'
+                );
+                return {
+                  ...added,
+                  forms: added.forms.map((f) =>
+                    f.id === id ? { ...f, hidden: true } : f
+                  ),
+                };
+              });
+              onOpen(id);
+            }}
+          >
+            Adicionar mutação ou alternativa
+          </button>
+          <p className={handles.smfFormsHint}>
+            A forma nova herda tudo da anterior. Mutação nova já entra oculta:
+            revele quando decidir registrá-la.
+          </p>
+        </>
+      )}
     </div>
   );
 };

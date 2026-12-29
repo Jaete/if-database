@@ -35,6 +35,7 @@ const NAV_ENTRIES: readonly TNavEntry[] = [
     items: [
       { href: '/monsters', label: 'Bestiário' },
       { href: '/summons', label: 'Invocações' },
+      { href: '/animals', label: 'Animais e Companheiros' },
       { href: '/citizens', label: 'Cidadãos' },
       { href: '/races', label: 'Raças' },
       { href: '/taverna', label: 'Taverna' },

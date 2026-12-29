@@ -1,15 +1,19 @@
 'use client';
 
+import { useSummons } from '@/app/context/SummonsContext';
 import type {
   ISummon,
   ISummonPower,
   ISummonValue,
   TSummonActor,
   TSummonSection,
+  TUse,
 } from '@/db/summons/summon';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import type { IInvokerContext } from '@/lib/summon/formula';
+import { usesOf } from '@/lib/summon/uses';
 import { ChevronDownIcon, TrashIcon } from '../../Icons';
+import Segmented from '../../Segmented';
 import Activations from '../Activations';
 import AreaInput from '../AreaInput';
 import CheckboxInput from '../CheckboxInput';
@@ -42,8 +46,8 @@ const SECTIONS: [TSummonSection, string][] = [
   ['reaction', 'Reação'],
 ];
 
-const ACTORS: [TSummonActor, string][] = [
-  ['summoner', 'Invocador'],
+const actorsOf = (owner: string): [TSummonActor, string][] => [
+  ['summoner', owner === 'responsável' ? 'Responsável' : 'Invocador'],
   ['summon', 'Criatura'],
   ['none', 'Ninguém'],
 ];
@@ -67,6 +71,7 @@ const PowersSection = ({
   onSuggested,
 }: IProps) => {
   const handles = useCssHandles(PowersSectionHandles);
+  const owner = useSummons().use === 'animal' ? 'responsável' : 'invocador';
 
   return (
     <div className={handles.smfPowers} data-path="powers">
@@ -110,7 +115,7 @@ const PowersSection = ({
                   {power.actor === 'none'
                     ? 'Não gasta ação de ninguém.'
                     : power.actor === 'summoner'
-                      ? 'Quem gasta é o invocador.'
+                      ? `Quem gasta é o ${owner}.`
                       : 'Quem gasta é a criatura.'}
                 </small>
               </button>
@@ -164,7 +169,7 @@ const PowersSection = ({
                     label="Quem gasta a ação"
                     path={`${path}.actor`}
                     value={power.actor}
-                    options={ACTORS}
+                    options={actorsOf(owner)}
                     onChange={(actor) => {
                       onSuggested(suggested.filter((id) => id !== power.id));
                       change((p) => ({ ...p, actor: actor as TSummonActor }));
@@ -195,6 +200,29 @@ const PowersSection = ({
                     />
                   ))}
                 </div>
+                {usesOf(draft).length > 1 && (
+                  <div data-path={`${path}.uses`}>
+                    <p className={handles.smfFormsHint}>Em que uso ela vale</p>
+                    <Segmented
+                      label={`Uso de ${label}`}
+                      value={power.uses?.length === 1 ? power.uses[0] : 'both'}
+                      options={[
+                        { value: 'both', label: 'Os dois' },
+                        { value: 'summon', label: 'Invocação' },
+                        { value: 'animal', label: 'Animal' },
+                      ]}
+                      onChange={(next) =>
+                        change((p) =>
+                          put(
+                            p,
+                            'uses',
+                            next === 'both' ? undefined : [next as TUse]
+                          )
+                        )
+                      }
+                    />
+                  </div>
+                )}
                 <Activations
                   value={power}
                   path={path}

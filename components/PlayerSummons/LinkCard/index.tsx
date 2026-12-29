@@ -14,6 +14,8 @@ import AbilityCard from '@/components/AbilityCard';
 import FormulaValue from '@/components/FormulaValue';
 import InfoRow from '@/components/InfoRow';
 import InlineNotice from '@/components/InlineNotice';
+import EyeOffIcon from '@/components/Icons/EyeOffIcon';
+import LockIcon from '@/components/Icons/LockIcon';
 import SummonPortraitIcon from '@/components/Icons/SummonPortraitIcon';
 import { originMismatch } from '../origin';
 import type { TLinkDialogKind } from '../LinkDialog';
@@ -53,10 +55,23 @@ const LinkCard = ({
   const handles = useCssHandles(LinkCardHandles);
   const { summon } = link;
   const who = link.name || summon.name;
+  const use = link.category ?? 'summon';
   // Null when the form was removed meanwhile: the creature is still listed.
-  const resolved = resolveSummon(summon, link.formId, invoker);
+  const resolved = resolveSummon(summon, link.formId, invoker, use);
   const image = link.image || resolved?.form.image;
-  const warning = isStaff ? originMismatch(player, summon) : '';
+  // The origin says who invokes the species; it is not about animals.
+  const warning =
+    isStaff && use === 'summon' ? originMismatch(player, summon) : '';
+  // Staff only: the link is on a form the player does not know about.
+  const seen =
+    isStaff && link.playerFormId
+      ? summon.forms.find((f) => f.id === link.playerFormId)
+      : undefined;
+  const notes = [
+    ['Responsável:', link.caretaker],
+    ['Treinamento:', link.training],
+    ['Criação:', link.raising],
+  ].filter(([, text]) => !!text);
   const modes = Object.entries(resolved?.speed ?? {}) as [
     TSpeedMode,
     TFormulaResult,
@@ -102,19 +117,28 @@ const LinkCard = ({
                 </span>
               </span>
             </div>
-            {resolved && (
+            {seen && (
+              <div className={handles.playerSummonSees}>
+                <EyeOffIcon />
+                <p>
+                  <b>O jogador vê: {seen.name}.</b> {resolved?.form.name} está
+                  oculta, então ele não sabe desta forma.
+                </p>
+              </div>
+            )}
+            {(resolved || notes.length > 0) && (
               <div className={handles.playerSummonRows}>
-                {resolved.hp && (
+                {resolved?.hp && (
                   <InfoRow label="PV máximos:">
                     <FormulaValue result={resolved.hp.value} hasInvoker />
                   </InfoRow>
                 )}
-                {resolved.ac && (
+                {resolved?.ac && (
                   <InfoRow label="CA:">
                     <FormulaValue result={resolved.ac.value} hasInvoker />
                   </InfoRow>
                 )}
-                {(modes.length > 0 || resolved.speedNote) && (
+                {(modes.length > 0 || resolved?.speedNote) && (
                   <InfoRow label="Deslocamento:">
                     {plainSpeed
                       ? modes
@@ -132,12 +156,26 @@ const LinkCard = ({
                             <FormulaValue result={result} unit="m" hasInvoker />
                           </span>
                         ))}
-                    {resolved.speedNote &&
+                    {resolved?.speedNote &&
                       (modes.length
                         ? ` (${resolved.speedNote})`
                         : resolved.speedNote)}
                   </InfoRow>
                 )}
+                {notes.map(([label, text]) => (
+                  <InfoRow key={label} label={label} pre>
+                    {text}
+                  </InfoRow>
+                ))}
+              </div>
+            )}
+            {isStaff && link.notes && (
+              <div className={handles.playerSummonStaffNote}>
+                <b>
+                  <LockIcon />
+                  Só a staff vê
+                </b>
+                <p>{link.notes}</p>
               </div>
             )}
             {warning && (
@@ -151,9 +189,7 @@ const LinkCard = ({
               {button('Ver espécie', onView)}
               {canWrite && (
                 <>
-                  {button('Renomear', () => onAction('rename'))}
-                  {(summon.forms.length > 1 || !resolved) &&
-                    button('Trocar forma', () => onAction('form'))}
+                  {button('Editar vínculo', () => onAction('edit'))}
                   {button('Desvincular', () => onAction('unlink'), 'danger')}
                 </>
               )}

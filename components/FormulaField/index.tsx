@@ -114,7 +114,15 @@ const FormulaField = ({
     >
       <span className={handles.formulaFieldGroupName}>{name}</span>
       {FORMULA_VARIABLES.filter((v) => v.owner === owner).map((v) =>
-        chip(v.name, v.chip, v.name, 0, `Inserir ${v.words}`)
+        chip(
+          v.name,
+          v.chip,
+          context.ownerLabel
+            ? v.name.replace('_invocador', '_responsavel')
+            : v.name,
+          0,
+          `Inserir ${v.words}`
+        )
       )}
     </div>
   );
@@ -158,7 +166,7 @@ const FormulaField = ({
       </div>
       {open && (
         <div className={handles.formulaFieldPalette}>
-          {group('invoker', 'Invocador')}
+          {group('invoker', context.ownerLabel ? 'Responsável' : 'Invocador')}
           {rules?.variables !== 'invoker' && group('creature', 'Criatura')}
           <div
             className={handles.formulaFieldGroup}

@@ -2,9 +2,8 @@ const LinkDialogHandles = [
   'playerSummonDialog',
   'playerSummonField',
   'playerSummonHint',
-  'playerSummonPicks',
-  'playerSummonPick',
-  'playerSummonThumb',
+  'playerSummonSees',
+  'playerSummonSet',
   'playerSummonWarn',
 ] as const;
 

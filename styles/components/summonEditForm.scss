@@ -13,7 +13,7 @@
   }
 
   .section {
-    @include edit-form-section($nth-count: 8);
+    @include edit-form-section($nth-count: 12);
     // A jump from the section rail must clear the test panel.
     scroll-margin-top: $spacing-16;
 
@@ -502,4 +502,482 @@
   @include mobile {
     padding: $spacing-5 $spacing-4;
   }
+}
+
+// ── Animals: uses, layers, branches, diet and yields ──
+
+.summonEditForm {
+  --smf-step: #{$spacing-6};
+
+  @include mobile {
+    --smf-step: #{$spacing-3};
+  }
+
+  // The bar of what is being edited and the test panel stick together.
+  .smfSticky {
+    position: sticky;
+    top: -$spacing-6;
+    z-index: 7;
+    display: grid;
+    gap: $spacing-2;
+    width: 100%;
+
+    .smfTest {
+      position: static;
+    }
+
+    @include mobile {
+      top: -$spacing-5;
+    }
+  }
+
+  // It changes face when the edit is worth for one use only.
+  .smfContext {
+    display: grid;
+    gap: $spacing-2;
+    padding: $spacing-3 $spacing-4;
+    border: 1px solid $color-border-strong;
+    border-radius: $radius-md;
+    background: $surface-elevated;
+    @include elevation(2);
+
+    p {
+      @include main-sm($color-text-muted, $font-weight-regular, 1.45);
+    }
+
+    .segmented {
+      justify-self: start;
+    }
+
+    &--use {
+      border: 2px dashed $color-accent-line;
+    }
+
+    @include mobile {
+      padding: $spacing-2;
+
+      .segmented {
+        justify-self: stretch;
+      }
+    }
+  }
+
+  .smfNote,
+  .smfUsesHint,
+  .smfRefHint,
+  .smfDietHint {
+    @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+  }
+
+  .smfUses,
+  .smfDiet,
+  .smfYields,
+  .smfRef,
+  .smfLeaves,
+  .smfLeavesGroup,
+  .smfEntries {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: $spacing-4;
+    width: 100%;
+  }
+
+  .smfUsesCards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: $spacing-3;
+
+    @include mobile {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .smfUsesCard {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: $spacing-3;
+    align-items: center;
+    min-height: $spacing-16;
+    padding: $spacing-3 $spacing-4;
+    border: 1px solid $color-border-strong;
+    border-radius: $radius-md;
+    background: $surface;
+    cursor: pointer;
+    @include main-md($color-text, $font-weight-semibold, 1.35);
+
+    input {
+      width: $spacing-5;
+      height: $spacing-5;
+      accent-color: $color-accent-fill;
+    }
+
+    small {
+      display: block;
+      @include main-sm($color-text-muted, $font-weight-regular, 1.4);
+    }
+
+    &:has(input:checked) {
+      border-color: $color-accent-line;
+    }
+  }
+
+  // ── Branches and hidden forms ──
+
+  .smfCard[data-depth='1'] {
+    width: calc(100% - var(--smf-step));
+    margin-left: var(--smf-step);
+  }
+
+  .smfCard[data-depth='2'] {
+    width: calc(100% - 2 * var(--smf-step));
+    margin-left: calc(2 * var(--smf-step));
+  }
+
+  .smfCard--hidden {
+    border-style: dashed;
+    border-color: $color-border-control;
+  }
+
+  .smfSeal {
+    display: flex;
+    align-items: center;
+    gap: $spacing-1;
+    width: fit-content;
+    margin-top: $spacing-1;
+    padding: 0 $spacing-2;
+    border: 1px dashed $color-warning;
+    border-radius: $radius-sm;
+    @include main-xs($color-warning, $font-weight-semibold, 1.7);
+
+    svg {
+      flex: none;
+      width: $spacing-3;
+      height: $spacing-3;
+    }
+  }
+
+  // ── Where a value comes from ──
+
+  .smfSource {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: $spacing-1;
+    align-content: start;
+    width: 100%;
+    min-width: 0;
+  }
+
+  // Coming from elsewhere: dashed and dimmed, still editable.
+  .smfSource--from {
+    .smfControl,
+    .formulaFieldInput {
+      border-style: dashed;
+      color: $color-text-muted;
+
+      &:focus {
+        color: $color-text;
+      }
+    }
+  }
+
+  .smfSourceRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $spacing-1 $spacing-2;
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  .smfSourceTag {
+    padding: 0 $spacing-1;
+    border: 1px solid transparent;
+    border-radius: $radius-sm;
+    @include main-xs($color-text-muted, $font-weight-semibold, 1.5);
+
+    &--monster {
+      border-color: $color-border-control;
+    }
+
+    &--own {
+      background: $accent-overlay-hover;
+      border-color: $color-accent-line;
+      color: $color-accent;
+    }
+
+    &--use {
+      background: $color-accent-fill;
+      color: $color-text-on-accent;
+    }
+  }
+
+  .smfSource--from .smfSourceTag--own {
+    background: none;
+    border-color: transparent;
+    color: $color-text-muted;
+  }
+
+  .smfSourceBack,
+  .smfItemUnlink,
+  .smfRefLink,
+  .smfFormsLink {
+    @include btn-ghost;
+    @include main-sm($color-accent, $font-weight-semibold, 1.3);
+    display: inline-flex;
+    align-items: center;
+    gap: $spacing-1;
+    justify-self: start;
+    min-height: $spacing-8;
+    padding: 0 $spacing-1;
+    border-radius: $radius-sm;
+    cursor: pointer;
+
+    svg {
+      width: $spacing-4;
+      height: $spacing-4;
+    }
+
+    @include mobile {
+      min-height: $spacing-11;
+    }
+  }
+
+  .smfSourceElse {
+    @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+
+    b {
+      color: $color-text;
+    }
+  }
+
+  .smfLeavesTally {
+    padding: $spacing-3 $spacing-4;
+    border-radius: $radius-md;
+    background: $color-sunk;
+    @include main-sm($color-text, $font-weight-regular, 1.5);
+  }
+
+  .smfLeavesGroup {
+    padding-top: $spacing-4;
+    border-top: 1px solid $color-border;
+  }
+
+  .smfLeavesTitle,
+  .smfRefTitle,
+  .smfDietTitle {
+    @include main-md($color-text, $font-weight-semibold, 1.35);
+  }
+
+  .smfEntry {
+    display: grid;
+    gap: $spacing-3;
+    padding: $spacing-3;
+    border: 1px solid $color-border;
+    border-radius: $radius-md;
+  }
+
+  .smfEntryAdd,
+  .smfDietAdd,
+  .smfYieldAdd {
+    @include edit-form-add-button;
+    min-height: $spacing-11;
+  }
+
+  .smfEntryRemove,
+  .smfRefButton {
+    @include btn-secondary;
+    @include main-sm($color-text, $font-weight-semibold, 1.2);
+    justify-self: start;
+    min-height: $spacing-11;
+    padding: $spacing-2 $spacing-3;
+    border-radius: $radius-sm;
+    cursor: pointer;
+  }
+
+  .smfEntryRemove {
+    color: $color-danger;
+  }
+
+  // ── Bestiary reference ──
+
+  .smfRef {
+    padding-top: $spacing-4;
+    border-top: 1px solid $color-border;
+  }
+
+  .smfRefRow {
+    display: grid;
+    grid-template-columns: $spacing-12 minmax(0, 1fr) auto;
+    gap: $spacing-3;
+    align-items: center;
+
+    @include mobile {
+      grid-template-columns: $spacing-12 minmax(0, 1fr);
+
+      .smfRefActions {
+        grid-column: 1 / -1;
+      }
+    }
+  }
+
+  .smfRefThumb {
+    display: block;
+    flex: none;
+    width: $spacing-12;
+    height: $spacing-12;
+    border: 1px solid $color-border-strong;
+    border-radius: $radius-sm;
+    background: $surface-raised center / cover no-repeat;
+  }
+
+  .smfRefName {
+    b {
+      display: block;
+      @include main-md($color-text, $font-weight-semibold, 1.35);
+    }
+
+    small {
+      display: block;
+      @include main-sm($color-text-muted, $font-weight-regular, 1.4);
+    }
+  }
+
+  .smfRefActions {
+    display: flex;
+    gap: $spacing-2;
+  }
+
+  .smfRefHits,
+  .smfItemHits {
+    display: grid;
+    gap: $spacing-1;
+    padding: $spacing-1;
+    list-style: none;
+    border: 1px solid $color-border-strong;
+    border-radius: $radius-md;
+    background: $surface;
+
+    button {
+      display: flex;
+      align-items: center;
+      gap: $spacing-3;
+      width: 100%;
+      min-height: $spacing-11;
+      padding: $spacing-1 $spacing-2;
+      border: 0;
+      border-radius: $radius-sm;
+      background: none;
+      text-align: left;
+      cursor: pointer;
+      @include main-sm($color-text, $font-weight-regular, 1.4);
+      @include focus-ring;
+
+      &:hover {
+        background: $accent-overlay-hover;
+      }
+    }
+  }
+
+  .smfRefNone,
+  .smfItemHint {
+    padding: $spacing-2;
+    @include main-sm($color-text-muted, $font-weight-regular, 1.4);
+  }
+
+  // ── Diet and yields ──
+
+  .smfDietGroup {
+    display: grid;
+    gap: $spacing-3;
+    padding-top: $spacing-4;
+    border-top: 1px solid $color-border;
+  }
+
+  .smfDietRow,
+  .smfYieldHead {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto;
+    gap: $spacing-3;
+    align-items: start;
+
+    @include mobile {
+      grid-template-columns: minmax(0, 1fr) auto;
+
+      > :nth-child(2) {
+        grid-row: 2;
+      }
+    }
+  }
+
+  .smfItemName {
+    display: grid;
+    gap: $spacing-1;
+    align-content: start;
+    min-width: 0;
+  }
+
+  .smfItemRow {
+    display: flex;
+    align-items: center;
+    gap: $spacing-2;
+  }
+
+  .smfItemTag {
+    @include main-xs($color-text-muted, $font-weight-semibold, 1.5);
+  }
+
+  .smfDietRemove,
+  .smfYieldRemove {
+    @include btn-ghost;
+    @include flex-center;
+    width: $spacing-11;
+    height: $spacing-11;
+    margin-top: $spacing-6;
+    border-radius: $radius-sm;
+    color: $color-danger;
+    cursor: pointer;
+
+    svg {
+      width: $spacing-4;
+      height: $spacing-4;
+    }
+  }
+
+  .smfYield {
+    display: grid;
+    gap: $spacing-3;
+    padding: $spacing-4;
+    border: 1px solid $color-border;
+    border-radius: $radius-md;
+    background: $surface;
+
+    @include mobile {
+      padding: $spacing-3;
+    }
+  }
+
+  .smfYieldPair {
+    @include edit-form-grid(2);
+    align-items: start;
+
+    @include mobile {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .smfYieldFor {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: $spacing-3;
+    @include main-sm($color-text-muted, $font-weight-semibold, 1.4);
+  }
+}
+
+// Only names the field: the slot inside is what takes the grid cell.
+.smfLayerText {
+  display: contents;
 }

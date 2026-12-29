@@ -1,18 +1,23 @@
 'use client';
 
-import { useId } from 'react';
+import { useId, useState } from 'react';
+import Link from 'next/link';
 import { useAuth } from '@/app/context/AuthContext';
 import type {
   ISummonView,
   TSpeedMode,
   TSummonSection,
+  TUse,
 } from '@/db/summons/summon';
 import type { ISenses } from '@/db/creatures/creatures';
 import { attrMapping } from '@/db/l10n/attributesMapping';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import { formatModifier, type AttributeKey } from '@/lib/stats';
 import { formulaNumber, type IInvokerContext } from '@/lib/summon/formula';
-import { formulaReading } from '@/lib/summon/resolve';
+import { USE_NAMES } from '@/lib/summon/labels';
+import { formulaReading, speciesFor } from '@/lib/summon/resolve';
+import { usesOf } from '@/lib/summon/uses';
+import AbilityCard from '@/components/AbilityCard';
 import AttributesGrid from '@/components/AttributesGrid';
 import Chips from '@/components/Chips';
 import DefensesBlock from '@/components/DefensesBlock';
@@ -20,14 +25,21 @@ import EntityDescription from '@/components/EntityDescription';
 import EntityImage from '@/components/EntityImage';
 import EntityTitle from '@/components/EntityTitle';
 import FormulaValue from '@/components/FormulaValue';
+import InlineNotice from '@/components/InlineNotice';
 import InfoRow from '@/components/InfoRow';
 import Segmented from '@/components/Segmented';
 import SelectField from '@/components/SelectField';
 import StatSection from '@/components/StatSection';
+import BeastPortraitIcon from '@/components/Icons/BeastPortraitIcon';
 import SummonPortraitIcon from '@/components/Icons/SummonPortraitIcon';
 import Details from './Details';
+import Diet from './Diet';
+import Evolution from './Evolution';
+import FormPicker from './FormPicker';
 import Invocation from './Invocation';
 import PowerCard from './PowerCard';
+import StaffPanel from './StaffPanel';
+import Yields from './Yields';
 import { useSummonData } from './useSummonData';
 import SummonDataHandles from './handles';
 import '@/styles/components/summonData.scss';
@@ -37,7 +49,20 @@ interface IProps {
   /** The summoner of a link: replaces the "Ver números com" choice. */
   invoker?: IInvokerContext;
   initialFormId?: string;
+  /** Which use of the species is being read. */
+  use?: TUse;
+  /** Lets the staff reveal and hide a form from the sheet. */
+  onSetHidden?: (formId: string, hidden: boolean) => Promise<void>;
+  /** Opens the staff form, to fix a lost reference. */
+  onEdit?: () => void;
 }
+
+const ENTRIES = {
+  trait: 'traits',
+  action: 'actions',
+  bonusAction: 'bonusActions',
+  reaction: 'reactions',
+} as const;
 
 const ATTRIBUTES: [AttributeKey, string][] = [
   ['str', 'FOR'],
@@ -74,17 +99,35 @@ const SENSES: [keyof ISenses, string, string][] = [
   ['truesight', 'Visão verdadeira:', ' m'],
 ];
 
-const SummonData = ({ summon, invoker, initialFormId }: IProps) => {
+const SummonData = ({
+  summon,
+  invoker,
+  initialFormId,
+  use = 'summon',
+  onSetHidden,
+  onEdit,
+}: IProps) => {
   const handles = useCssHandles(SummonDataHandles);
   const { canEdit } = useAuth();
   const calcId = useId();
-  const { resolved, setFormId, calcFor, setCalcFor, hasInvoker } =
-    useSummonData({ summon, invoker, initialFormId });
+  const [view, setView] = useState(use);
+  const species = speciesFor(summon, view);
+  const { resolved, setFormId, calcFor, setCalcFor, hasInvoker, open } =
+    useSummonData({ summon, invoker, initialFormId, use: view });
 
   if (!resolved) return null;
   const { form, stats, speed, savingThrows, skills, senses } = resolved;
   const { origin, originStatus, forms } = summon;
   const several = forms.length > 1;
+  const animal = view === 'animal';
+  const other = usesOf(summon).find((u) => u !== view);
+  // The line with its branches; a plain list of levels keeps the tabs.
+  const tree = animal || forms.some((f) => f.parentId || f.variant || f.stage);
+  const index = forms.findIndex((f) => f.id === form.id);
+  const stored = forms[index];
+  const monster = summon.monsters?.[form.id];
+  const lost = canEdit && !!stored?.monster && !monster;
+  const owner = animal ? 'responsável' : 'invocador';
 
   const unregistered = (registered?: boolean) =>
     canEdit && registered === false ? ' (ainda não cadastrado)' : '';
@@ -92,23 +135,27 @@ const SummonData = ({ summon, invoker, initialFormId }: IProps) => {
   const identity: [string, React.ReactNode][] = [
     [
       'Classe:',
-      origin &&
+      !animal &&
+        origin &&
         `${origin.className}${canEdit && originStatus?.classRegistered === false ? ' (ainda não cadastrada)' : ''}`,
     ],
     [
       'Arquétipo:',
-      origin?.archetypeName &&
+      !animal &&
+        origin?.archetypeName &&
         `${origin.archetypeName}${unregistered(originStatus?.archetypeRegistered)}`,
     ],
     [
       'Desbloqueio:',
-      origin?.unlockLevel &&
+      !animal &&
+        origin?.unlockLevel &&
         `Nível ${origin.unlockLevel} de ${origin.className}`,
     ],
     ['Família:', summon.family],
     ['Natureza:', summon.nature],
     ['Elemento:', summon.element],
-    ['Papel:', summon.role],
+    ['Papel:', species.role],
+    ['Habitat:', summon.habitat],
     ['Forma:', !several && form.name],
   ];
   const identityRows = identity.filter(([, value]) => !!value);
@@ -159,7 +206,12 @@ const SummonData = ({ summon, invoker, initialFormId }: IProps) => {
     : [];
 
   const shownSenses = SENSES.filter(([key]) => !!senses?.[key]);
-  const levels = [...(summon.levels ?? [])].sort((a, b) => a.level - b.level);
+  const levels = animal
+    ? []
+    : [...(summon.levels ?? [])].sort((a, b) => a.level - b.level);
+  const ownDrops = (summon.drops ?? []).some(
+    (y) => !y.formIds?.length || y.formIds.includes(form.id)
+  );
 
   return (
     <div className={handles.summonData}>
@@ -175,7 +227,32 @@ const SummonData = ({ summon, invoker, initialFormId }: IProps) => {
         </div>
       )}
 
-      {several && (
+      {other && (
+        <div className={handles.summonDataUses}>
+          <span>
+            Você está vendo como <b>{USE_NAMES[view]}</b>. A mesma espécie
+            também é {USE_NAMES[other]}.
+          </span>
+          <button
+            type="button"
+            className={handles.summonDataLink}
+            onClick={() => setView(other)}
+          >
+            Ver como {USE_NAMES[other]}
+          </button>
+        </div>
+      )}
+
+      {several && tree && (
+        <FormPicker
+          summon={summon}
+          use={view}
+          formId={form.id}
+          onChange={setFormId}
+          staff={canEdit}
+        />
+      )}
+      {several && !tree && (
         <div className={handles.summonDataForms}>
           <Segmented
             variant="tabs"
@@ -191,6 +268,16 @@ const SummonData = ({ summon, invoker, initialFormId }: IProps) => {
         </div>
       )}
 
+      {canEdit && (
+        <StaffPanel
+          key={`staff-${form.id}`}
+          summon={summon}
+          formId={form.id}
+          onFormChange={setFormId}
+          onSetHidden={onSetHidden}
+        />
+      )}
+
       {form.image ? (
         <EntityImage
           key={form.id}
@@ -200,23 +287,34 @@ const SummonData = ({ summon, invoker, initialFormId }: IProps) => {
         />
       ) : (
         <div className={handles.summonDataNoImage}>
-          <SummonPortraitIcon />
+          {animal ? <BeastPortraitIcon /> : <SummonPortraitIcon />}
           <span>Sem imagem{several ? ' nesta forma' : ''}</span>
         </div>
       )}
 
-      {summon.summary && (
-        <EntityDescription>{summon.summary}</EntityDescription>
+      {species.summary && (
+        <EntityDescription>{species.summary}</EntityDescription>
       )}
-      {summon.description && (
-        <Details label="Descrição completa">{summon.description}</Details>
+      {species.description && (
+        <Details label="Descrição completa">{species.description}</Details>
       )}
       {form.description && (
         <p className={handles.summonDataFormText}>{form.description}</p>
       )}
 
+      {several && (animal || forms.some((f) => f.evolution || f.parentId)) && (
+        <Evolution
+          forms={forms}
+          formId={form.id}
+          onChange={setFormId}
+          staff={canEdit}
+        />
+      )}
+
       {identityRows.length > 0 && (
-        <StatSection title="Identidade e origem">
+        <StatSection
+          title={!animal && origin ? 'Identidade e origem' : 'Identidade'}
+        >
           {identityRows.map(([label, value]) => (
             <InfoRow key={label} label={label}>
               {value}
@@ -225,7 +323,52 @@ const SummonData = ({ summon, invoker, initialFormId }: IProps) => {
         </StatSection>
       )}
 
-      {!invoker && (
+      {monster && (
+        <StatSection title="No Bestiário">
+          <div className={handles.summonDataRef}>
+            <span
+              className={handles.summonDataRefThumb}
+              style={
+                monster.image
+                  ? { backgroundImage: `url(${JSON.stringify(monster.image)})` }
+                  : undefined
+              }
+              aria-hidden="true"
+            />
+            <span>
+              <b>{monster.name}</b>
+              <small>
+                {stored.monster?.useSheet
+                  ? 'A ficha desta forma acompanha esta criatura.'
+                  : 'Criatura de referência. A ficha não usa os números dela.'}
+              </small>
+            </span>
+            <Link className={handles.summonDataLink} href="/monsters">
+              Ir ao Bestiário
+            </Link>
+          </div>
+        </StatSection>
+      )}
+      {lost && (
+        <StatSection title="No Bestiário">
+          <InlineNotice tone="error">
+            Referência não encontrada: a criatura ligada a {form.name} foi
+            excluída do Bestiário. A ficha segue com os valores próprios e os
+            herdados. Só a staff vê este aviso.
+          </InlineNotice>
+          {onEdit && (
+            <button
+              type="button"
+              className={handles.summonDataLink}
+              onClick={onEdit}
+            >
+              Escolher outra criatura
+            </button>
+          )}
+        </StatSection>
+      )}
+
+      {!invoker && (!animal || open) && (
         <div className={handles.summonDataCalc}>
           <SelectField
             id={calcId}
@@ -233,7 +376,7 @@ const SummonData = ({ summon, invoker, initialFormId }: IProps) => {
             value={calcFor}
             onChange={setCalcFor}
             options={[
-              { value: '', label: 'Sem invocador: só as fórmulas' },
+              { value: '', label: `Sem ${owner}: só as fórmulas` },
               { value: 'example', label: 'Exemplo: nível 3, prof. +2, SAB +3' },
             ]}
           />
@@ -355,7 +498,7 @@ const SummonData = ({ summon, invoker, initialFormId }: IProps) => {
         </StatSection>
       )}
 
-      {resolved.summoning && (
+      {!animal && resolved.summoning && (
         <Invocation summoning={resolved.summoning} hasInvoker={hasInvoker} />
       )}
 
@@ -363,15 +506,23 @@ const SummonData = ({ summon, invoker, initialFormId }: IProps) => {
         const powers = resolved.powers.filter(
           (p) => p.power.section === section
         );
+        const entries =
+          section === 'command' ? [] : (form.sheet[ENTRIES[section]] ?? []);
         return (
-          powers.length > 0 && (
+          powers.length + entries.length > 0 && (
             <StatSection key={section} title={title}>
               <div className={handles.summonDataList}>
+                {entries.map((entry, i) => (
+                  <AbilityCard key={i} name={entry.name}>
+                    {entry.description}
+                  </AbilityCard>
+                ))}
                 {powers.map((p) => (
                   <PowerCard
                     key={p.power.id}
                     resolved={p}
                     hasInvoker={hasInvoker}
+                    owner={owner}
                   />
                 ))}
               </div>
@@ -397,6 +548,33 @@ const SummonData = ({ summon, invoker, initialFormId }: IProps) => {
         <StatSection title="Idiomas">
           <InfoRow label="">{resolved.languages.join(', ')}</InfoRow>
         </StatSection>
+      )}
+
+      {animal && (
+        <>
+          {summon.diet && <Diet diet={summon.diet} />}
+          <Yields
+            title="Produção em vida"
+            lead="Recolhe-se com o animal vivo, sem matá-lo."
+            here={form.products ?? []}
+            all={summon.products ?? []}
+            formId={form.id}
+            forms={forms}
+          />
+          <Yields
+            title="Drops após a morte"
+            lead="Só depois que o animal morre."
+            here={form.drops ?? []}
+            all={summon.drops ?? []}
+            formId={form.id}
+            forms={forms}
+            source={
+              canEdit && !ownDrops && form.drops && monster
+                ? `Vêm de ${monster.name}, no Bestiário. Cadastre drops próprios para trocar.`
+                : undefined
+            }
+          />
+        </>
       )}
 
       {levels.length > 0 && (

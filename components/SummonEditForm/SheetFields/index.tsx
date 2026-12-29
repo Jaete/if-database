@@ -1,5 +1,6 @@
 'use client';
 
+import { Fragment, type ReactNode } from 'react';
 import type { ISummonSheet, TSpeedMode } from '@/db/summons/summon';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { splitList } from '@/lib/listValues';
@@ -9,6 +10,7 @@ import FormulaField from '../../FormulaField';
 import { put, type TSheetGroup } from '../draft';
 import { useFormErrors } from '../formContext';
 import CheckboxInput from '../CheckboxInput';
+import EntriesFields from '../EntriesFields';
 import ListInput from '../ListInput';
 import NumberInput from '../NumberInput';
 import SelectInput from '../SelectInput';
@@ -23,6 +25,8 @@ interface IProps {
   path: string;
   context: IFormulaContext;
   onChange: (next: Partial<ISummonSheet>) => void;
+  /** Wraps each field of the sheet, named as in `layers.ts`. */
+  decorate?: (leaf: string, label: string, field: ReactNode) => ReactNode;
 }
 
 const ATTRIBUTES: [AttributeKey, string, string][] = [
@@ -59,6 +63,13 @@ const DEFENSES = [
   ['conditionImmunities', 'Imunidades a condições'],
 ] as const;
 
+const ENTRIES = [
+  ['traits', 'Traços'],
+  ['actions', 'Ações'],
+  ['bonusActions', 'Ações bônus'],
+  ['reactions', 'Reações'],
+] as const;
+
 const lines = (text: string) =>
   text
     .split('\n')
@@ -79,6 +90,7 @@ const SheetFields = ({
   path,
   context,
   onChange,
+  decorate = (_leaf, _label, field) => field,
 }: IProps) => {
   const handles = useCssHandles(SheetFieldsHandles);
   const errors = useFormErrors();
@@ -94,18 +106,25 @@ const SheetFields = ({
     return (
       <div className={handles.smfSheetStats}>
         {ATTRIBUTES.map(([key, label]) => (
-          <FormulaField
-            key={key}
-            label={label}
-            path={`${path}.stats.${key}`}
-            error={errors.get(`${path}.stats.${key}`)}
-            value={sheet.stats?.[key] ?? ''}
-            placeholder={hint(inherited.stats?.[key])}
-            context={context}
-            rules={CREATURE_STAT}
-            optional
-            onChange={(text) => set('stats', put(sheet.stats ?? {}, key, text))}
-          />
+          <Fragment key={key}>
+            {decorate(
+              `stats.${key}`,
+              label,
+              <FormulaField
+                label={label}
+                path={`${path}.stats.${key}`}
+                error={errors.get(`${path}.stats.${key}`)}
+                value={sheet.stats?.[key] ?? ''}
+                placeholder={hint(inherited.stats?.[key])}
+                context={context}
+                rules={CREATURE_STAT}
+                optional
+                onChange={(text) =>
+                  set('stats', put(sheet.stats ?? {}, key, text))
+                }
+              />
+            )}
+          </Fragment>
         ))}
       </div>
     );
@@ -149,59 +168,80 @@ const SheetFields = ({
     const size = sheet.size ?? '';
     return (
       <div className={handles.smfSheet}>
-        {stat('hp', 'PV máximos')}
-        {stat('ac', 'CA')}
+        {decorate('hp', 'PV máximos', stat('hp', 'PV máximos'))}
+        {decorate('ac', 'CA', stat('ac', 'CA'))}
         <div className={handles.smfSheetTrio}>
           {SPEEDS.map(([key, label]) => (
-            <FormulaField
-              key={key}
-              label={label}
-              unit="m"
-              path={`${path}.speed.${key}`}
-              error={errors.get(`${path}.speed.${key}`)}
-              value={sheet.speed?.[key] ?? ''}
-              placeholder={hint(inherited.speed?.[key])}
-              context={context}
-              optional
-              onChange={(text) => speed(key, text)}
-            />
+            <Fragment key={key}>
+              {decorate(
+                `speed.${key}`,
+                label,
+                <FormulaField
+                  label={label}
+                  unit="m"
+                  path={`${path}.speed.${key}`}
+                  error={errors.get(`${path}.speed.${key}`)}
+                  value={sheet.speed?.[key] ?? ''}
+                  placeholder={hint(inherited.speed?.[key])}
+                  context={context}
+                  optional
+                  onChange={(text) => speed(key, text)}
+                />
+              )}
+            </Fragment>
           ))}
-          <TextInput
-            label="Observação do deslocamento"
-            path={`${path}.speed.note`}
-            value={sheet.speed?.note}
-            onChange={(text) => speed('note', text)}
-          />
+          {decorate(
+            'speed.note',
+            'Observação do deslocamento',
+            <TextInput
+              label="Observação do deslocamento"
+              path={`${path}.speed.note`}
+              value={sheet.speed?.note}
+              onChange={(text) => speed('note', text)}
+            />
+          )}
         </div>
         <div className={handles.smfSheetPair}>
-          <SelectInput
-            label="Tamanho"
-            path={`${path}.size`}
-            value={size}
-            options={[
-              [
-                '',
-                inherited.size ? `Herda: ${inherited.size}` : 'Não definido',
-              ],
-              ...(size && !SIZES.includes(size) ? [[size, size] as const] : []),
-              ...SIZES.map((s) => [s, s] as const),
-            ]}
-            onChange={(next) => set('size', next)}
-          />
-          <TextInput
-            label="Área ocupada"
-            path={`${path}.area`}
-            value={sheet.area}
-            placeholder={hint(inherited.area)}
-            onChange={(next) => set('area', next)}
-          />
+          {decorate(
+            'size',
+            'Tamanho',
+            <SelectInput
+              label="Tamanho"
+              path={`${path}.size`}
+              value={size}
+              options={[
+                [
+                  '',
+                  inherited.size ? `Herda: ${inherited.size}` : 'Não definido',
+                ],
+                ...(size && !SIZES.includes(size)
+                  ? [[size, size] as const]
+                  : []),
+                ...SIZES.map((s) => [s, s] as const),
+              ]}
+              onChange={(next) => set('size', next)}
+            />
+          )}
+          {decorate(
+            'area',
+            'Área ocupada',
+            <TextInput
+              label="Área ocupada"
+              path={`${path}.area`}
+              value={sheet.area}
+              placeholder={hint(inherited.area)}
+              onChange={(next) => set('area', next)}
+            />
+          )}
         </div>
       </div>
     );
   }
 
   if (group === 'saves') {
-    return (
+    return decorate(
+      'savingThrows',
+      'Salvaguardas',
       <div className={handles.smfSheet} data-path={`${path}.savingThrows`}>
         <div role="group" aria-label="Salvaguardas com proficiência">
           {ATTRIBUTES.map(([key, label, short]) => (
@@ -250,7 +290,9 @@ const SheetFields = ({
   }
 
   if (group === 'skills') {
-    return (
+    return decorate(
+      'skills',
+      'Perícias',
       <div className={handles.smfSheet} data-path={`${path}.skills`}>
         {skills.map((skill, i) => {
           const change = (next: typeof skill) =>
@@ -303,48 +345,83 @@ const SheetFields = ({
     );
   }
 
+  if (group === 'entries') {
+    return (
+      <div className={handles.smfSheet}>
+        {ENTRIES.map(([key, label]) => (
+          <Fragment key={key}>
+            {decorate(
+              key,
+              label,
+              <EntriesFields
+                title={label}
+                path={`${path}.${key}`}
+                value={sheet[key] ?? []}
+                onChange={(list) => set(key, list)}
+              />
+            )}
+          </Fragment>
+        ))}
+      </div>
+    );
+  }
+
   return (
     <div className={handles.smfSheet}>
       <div className={handles.smfSheetPair}>
         {DEFENSES.map(([key, label]) => (
-          <ListInput
-            key={key}
-            label={label}
-            path={`${path}.defenses.${key}`}
-            placeholder="Separe por vírgula"
-            value={sheet.defenses?.[key]}
-            split={splitList}
-            join=", "
-            onChange={(list) =>
-              set('defenses', {
-                ...sheet.defenses,
-                [key]: list.length ? list : undefined,
-              })
-            }
-          />
+          <Fragment key={key}>
+            {decorate(
+              `defenses.${key}`,
+              label,
+              <ListInput
+                label={label}
+                path={`${path}.defenses.${key}`}
+                placeholder="Separe por vírgula"
+                value={sheet.defenses?.[key]}
+                split={splitList}
+                join=", "
+                onChange={(list) =>
+                  set('defenses', {
+                    ...sheet.defenses,
+                    [key]: list.length ? list : undefined,
+                  })
+                }
+              />
+            )}
+          </Fragment>
         ))}
       </div>
       <div className={handles.smfSheetTrio}>
         {SENSES.map(([key, label]) => (
-          <NumberInput
-            key={key}
-            label={label}
-            path={`${path}.senses.${key}`}
-            value={sheet.senses?.[key]}
-            onChange={(next) =>
-              set('senses', put(sheet.senses ?? {}, key, next))
-            }
-          />
+          <Fragment key={key}>
+            {decorate(
+              `senses.${key}`,
+              label,
+              <NumberInput
+                label={label}
+                path={`${path}.senses.${key}`}
+                value={sheet.senses?.[key]}
+                onChange={(next) =>
+                  set('senses', put(sheet.senses ?? {}, key, next))
+                }
+              />
+            )}
+          </Fragment>
         ))}
       </div>
-      <ListInput
-        label="Idiomas (um por linha)"
-        path={`${path}.languages`}
-        value={sheet.languages}
-        split={lines}
-        join={'\n'}
-        onChange={(list) => set('languages', list)}
-      />
+      {decorate(
+        'languages',
+        'Idiomas',
+        <ListInput
+          label="Idiomas (um por linha)"
+          path={`${path}.languages`}
+          value={sheet.languages}
+          split={lines}
+          join={'\n'}
+          onChange={(list) => set('languages', list)}
+        />
+      )}
     </div>
   );
 };

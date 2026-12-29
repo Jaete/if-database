@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import type { ISummonView } from '@/db/summons/summon';
+import type { ISummonView, TUse } from '@/db/summons/summon';
 import type { IInvokerContext } from '@/lib/summon/formula';
 import { resolveSummon } from '@/lib/summon/resolve';
 
@@ -17,16 +17,27 @@ interface IOptions {
   summon: ISummonView;
   invoker?: IInvokerContext;
   initialFormId?: string;
+  use: TUse;
 }
 
-export const useSummonData = ({ summon, invoker, initialFormId }: IOptions) => {
+export const useSummonData = ({
+  summon,
+  invoker,
+  initialFormId,
+  use,
+}: IOptions) => {
   const [formId, setFormId] = useState(initialFormId);
   const [calcFor, setCalcFor] = useState('');
   const used = invoker ?? (calcFor === 'example' ? EXAMPLE : undefined);
   // A form removed meanwhile falls back to the initial one.
-  const resolved =
-    resolveSummon(summon, formId, used) ??
-    resolveSummon(summon, undefined, used);
+  const resolve = (context?: IInvokerContext) =>
+    resolveSummon(summon, formId, context, use) ??
+    resolveSummon(summon, undefined, context, use);
+  const resolved = resolve(used);
+  // Whether any number depends on who is responsible: read without anyone.
+  const open = JSON.stringify(used ? resolve() : resolved, (key, value) =>
+    key === 'form' || key === 'power' ? undefined : value
+  )?.includes('"state":"open"');
 
   return {
     resolved,
@@ -34,5 +45,6 @@ export const useSummonData = ({ summon, invoker, initialFormId }: IOptions) => {
     calcFor,
     setCalcFor,
     hasInvoker: !!used,
+    open,
   };
 };

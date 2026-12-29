@@ -39,17 +39,17 @@ import { SUMMON_DOC_LIMITS, type ISummonDocResult } from './types';
 import { createReport } from './warnings';
 
 /** Sections written to whoever registers the sheet, not about the creature. */
-const IGNORED =
+export const IGNORED =
   /^(?:nota administrativa|orientac(?:ao|oes) (?:de (?:cadastro|implementac)|para (?:o |a )?(?:cadastro|implementac)|ao (?:jaete|claude|desenvolvedor|programador))|casos? de aceitacao|catalogo da especie|dados de habilidades e formulas|exemplos? de calculo)/;
 /** The closing line of the file. */
-const END_MARK =
+export const END_MARK =
   /^fim d[aoe] (?:amostra|ficha|documento|arquivo|cadastro|entrega)\b[^:]{0,80}$/;
-const PREAMBLE =
+export const PREAMBLE =
   /^(?:versao|direcao|escopo|co-desenvolvimento|implementacao|autor(?:es)?|data)\s*:/;
-const LABEL =
+export const LABEL =
   /^(resumo|descricao completa|descricao|exemplo de calculo|exemplo|origem)\b[^:]{0,60}:/;
 /** Labels that only name the field; a longer one stays in the text. */
-const BARE_LABEL = /^(?:resumo|descricao(?: completa)?|origem) ?:/;
+export const BARE_LABEL = /^(?:resumo|descricao(?: completa)?|origem) ?:/;
 const PILOT = /\bpiloto\b|\bnao publicar\b/;
 
 interface ITableFound {
@@ -58,21 +58,22 @@ interface ITableFound {
   section: ISection;
 }
 
-const emptyTexts = (): ITexts => ({
+export const emptyTexts = (): ITexts => ({
   summary: [],
   description: [],
   example: [],
   origin: [],
 });
 
-const textOf = (block: TBlock): string =>
+export const textOf = (block: TBlock): string =>
   block.t === 'list'
     ? block.items.map((item) => `- ${item}`).join('\n')
     : block.t === 'table'
       ? [block.head, ...block.rows].map((r) => r.join(' | ')).join('\n')
       : block.text;
 
-const joined = (texts: string[]) => texts.join('\n\n').trim() || undefined;
+export const joined = (texts: string[]) =>
+  texts.join('\n\n').trim() || undefined;
 
 /** "— nível 10" in the heading or in one above it. */
 const headingLevel = (section: ISection) => {
@@ -83,7 +84,7 @@ const headingLevel = (section: ISection) => {
   return undefined;
 };
 
-const idFrom = (name: string, taken: Set<string>, fallback: string) => {
+export const idFrom = (name: string, taken: Set<string>, fallback: string) => {
   const base = slugify(name).slice(0, 56).replace(/-+$/, '') || fallback;
   let id = base;
   for (let n = 2; taken.has(id); n += 1) id = `${base}-${n}`;
@@ -626,7 +627,7 @@ export function parseSummonDoc(markdown: string): ISummonDocResult | null {
 }
 
 /** Undefined texts are absent, not present and empty. */
-const prune = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+export const prune = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
 const FIELD_NAMES: Record<string, string> = {
   summary: 'resumo',

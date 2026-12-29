@@ -1,12 +1,13 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { useSummons } from '@/app/context/SummonsContext';
 import type { ISummon, ISummonView } from '@/db/summons/summon';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import ConfirmModal from '../ConfirmModal';
 import type { IEntityFormProps } from '../EntityGrid';
 import SummonEditForm from '../SummonEditForm';
-import { EMPTY_SUMMON, toDraft } from '../SummonEditForm/draft';
+import { EMPTY_SUMMON, toEditable } from '../SummonEditForm/draft';
 import SummonGrid from '../SummonGrid';
 import SummonImport from '../SummonImport';
 import SummonImportButton from '../SummonImportButton';
@@ -28,16 +29,24 @@ const SummonWorkspace = () => {
   } = useSummonWorkspace();
 
   const [importing, setImporting] = useState(false);
+  const { use } = useSummons();
 
   const form = useMemo(
     () => ({
       render: (props: IEntityFormProps<ISummonView, ISummon>) => (
         <SummonEditForm {...props} onStateChange={onStateChange} />
       ),
-      toFormData: toDraft,
-      emptyForm: EMPTY_SUMMON,
+      toFormData: toEditable,
+      emptyForm:
+        use === 'animal'
+          ? {
+              ...EMPTY_SUMMON,
+              categories: ['animal' as const],
+              forms: [{ ...EMPTY_SUMMON.forms[0], stage: 'baby' as const }],
+            }
+          : EMPTY_SUMMON,
     }),
-    [onStateChange]
+    [onStateChange, use]
   );
 
   return (

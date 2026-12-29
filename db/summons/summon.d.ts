@@ -8,6 +8,13 @@ export type TFormula = string;
 
 export type TSummonStatus = 'draft' | 'published';
 
+/** Where a species is used; one registration serves both. */
+export type TUse = 'summon' | 'animal';
+
+export type TFormStage = 'baby' | 'adolescent' | 'adult';
+
+export type TFormVariant = 'mutation' | 'alternative';
+
 export type TSpeedMode = 'walk' | 'fly' | 'swim' | 'climb' | 'burrow';
 
 export interface ISummonOrigin {
@@ -31,6 +38,76 @@ export interface ISummonSheet {
   defenses: IDefenses;
   senses: ISenses;
   languages: string[];
+  traits?: ISummonEntry[];
+  actions?: ISummonEntry[];
+  bonusActions?: ISummonEntry[];
+  reactions?: ISummonEntry[];
+}
+
+/** A named text of the sheet, as the Bestiary writes traits and actions. */
+export interface ISummonEntry {
+  name: string;
+  description?: string;
+}
+
+export interface IFood {
+  name: string;
+  /** Resolved on read; without the item the text stands. */
+  itemSlug?: string;
+  note?: string;
+}
+
+export interface IDiet {
+  type?: string;
+  accepted?: IFood[];
+  preferred?: IFood[];
+  unsuitable?: IFood[];
+  notes?: string;
+}
+
+/** A drop (after death) or a product (from the living animal). */
+export interface IYield {
+  id: string;
+  name: string;
+  itemSlug?: string;
+  quantity?: string;
+  chance?: string;
+  conditions?: string;
+  /** Products only. */
+  frequency?: string;
+  /** Absent = every form. */
+  formIds?: string[];
+}
+
+export interface IFormOverride {
+  description?: string;
+  image?: string;
+  sheet?: Partial<ISummonSheet>;
+}
+
+/** Name, family, nature and icon are the species' identity: not here. */
+export interface IUseOverride {
+  summary?: string;
+  description?: string;
+  role?: string;
+  /** By form id. */
+  forms?: Record<string, IFormOverride>;
+}
+
+export interface IFormMonster {
+  /** `_id` of the Bestiary monster: its slug may change. */
+  id: string;
+  useSheet?: boolean;
+}
+
+/** A Bestiary monster as a form reads it (`lib/summon/fromMonster.ts`). */
+export interface IAttachedMonster {
+  slug: string;
+  name: string;
+  image?: string;
+  description?: string;
+  sheet: Partial<ISummonSheet>;
+  drops: IYield[];
 }
 
 export interface ISummonCost {
@@ -119,6 +196,8 @@ export interface ISummonPower extends ISummonUsage {
   summary?: string;
   description?: string;
   values?: ISummonValue[];
+  /** Absent = both uses. */
+  uses?: TUse[];
 }
 
 export interface ISummonForm {
@@ -132,6 +211,17 @@ export interface ISummonForm {
   sheet: Partial<ISummonSheet>;
   /** An absent field is inherited from the previous form, then the species. */
   summoning?: Partial<ISummoning>;
+  stage?: TFormStage;
+  variant?: TFormVariant;
+  /** The form it comes from, listed before it. Absent = the main line. */
+  parentId?: string;
+  /** How one gets here. */
+  evolution?: string;
+  /** Hides the form and its descendants from readers. */
+  hidden?: boolean;
+  /** Never sent to readers. */
+  staffNotes?: string;
+  monster?: IFormMonster;
 }
 
 export interface ISummonLevel extends IMonsterLevel {
@@ -158,6 +248,15 @@ export interface ISummon {
   forms: ISummonForm[];
   powers: ISummonPower[];
   levels: ISummonLevel[];
+  /** Absent = ['summon']. */
+  categories?: TUse[];
+  habitat?: string;
+  diet?: IDiet;
+  /** After death. */
+  drops?: IYield[];
+  /** From the living animal. */
+  products?: IYield[];
+  overrides?: Partial<Record<TUse, IUseOverride>>;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -177,4 +276,6 @@ export interface ISummonView extends ISummon {
   originStatus?: ISummonOriginStatus;
   /** Links per form id. Staff only. */
   formUsage?: Record<string, number>;
+  /** Read only: the Bestiary sheets the forms follow, by form id. */
+  monsters?: Record<string, IAttachedMonster>;
 }

@@ -1,6 +1,10 @@
 const SummonDataHandles = [
   'summonData',
   'summonDataByline',
+  'summonDataUses',
+  'summonDataLink',
+  'summonDataRef',
+  'summonDataRefThumb',
   'summonDataSubtitle',
   'summonDataSeal',
   'summonDataForms',

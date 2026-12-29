@@ -14,6 +14,8 @@ const FormCardHandles = [
   'smfGroupTitle',
   'smfFormsHint',
   'smfFormsNotice',
+  'smfFormsLink',
+  'smfSeal',
 ] as const;
 
 export default FormCardHandles;

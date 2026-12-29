@@ -11,6 +11,7 @@ import Race from '../db/races/races';
 import Spell from '../db/spells/spells';
 import Summon from '../db/summons/summons';
 import Talent from '../db/talents/talents';
+import type { TUse } from '../db/summons/summon';
 import { adventureLabel } from '../lib/adventure';
 import { adventureTurn, isViewerTurn } from '../lib/adventureTurn';
 import type { PlayerStatus } from '../lib/creation';
@@ -29,6 +30,7 @@ import {
   loadAlertSheets,
   watcherSheets,
 } from './adventureAlerts.service';
+import { catalogFilter } from './summon.service';
 
 interface ISession {
   username: string;
@@ -188,18 +190,19 @@ async function showcaseRaces(): Promise<IHomeRace[]> {
   }));
 }
 
+/** A draft species only exists for the staff. */
+const speciesCount = async (use: TUse, role: string) =>
+  Summon.countDocuments({
+    ...catalogFilter(use),
+    ...(isStaff(role) ? {} : { status: 'published' }),
+  });
+
 /** Only for the narrow list; a section that fails just shows no number. */
 async function sectionCounts(role: string) {
   const queries: [string, () => Promise<number>][] = [
     ['/monsters', async () => Monster.estimatedDocumentCount()],
-    [
-      '/summons',
-      // A draft species only exists for the staff.
-      async () =>
-        isStaff(role)
-          ? Summon.estimatedDocumentCount()
-          : Summon.countDocuments({ status: 'published' }),
-    ],
+    ['/summons', () => speciesCount('summon', role)],
+    ['/animals', () => speciesCount('animal', role)],
     ['/citizens', async () => Citizen.estimatedDocumentCount()],
     ['/races', async () => Race.estimatedDocumentCount()],
     ['/players', async () => Player.estimatedDocumentCount()],

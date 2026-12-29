@@ -1,11 +1,16 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { ISummonView } from '@/db/summons/summon';
+import type { ISummonView, TUse } from '@/db/summons/summon';
 import { requestJson } from '../usePlayerSummons';
 
-/** The catalog, drafts included for staff. Loads only when `enabled`. */
-export const useSpecies = (enabled: boolean) => {
+const CATALOGS: Record<TUse, string> = {
+  summon: '/api/summons',
+  animal: '/api/animals',
+};
+
+/** The catalog of one use, drafts included for staff. Loads only when `enabled`. */
+export const useSpecies = (use: TUse, enabled: boolean) => {
   const [species, setSpecies] = useState<ISummonView[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -14,7 +19,7 @@ export const useSpecies = (enabled: boolean) => {
     if (!enabled) return;
     let current = true;
     requestJson<ISummonView[]>(
-      '/api/summons',
+      CATALOGS[use],
       'Não foi possível carregar as espécies.'
     ).then(
       (data) => {
@@ -31,7 +36,7 @@ export const useSpecies = (enabled: boolean) => {
     return () => {
       current = false;
     };
-  }, [enabled, attempt]);
+  }, [use, enabled, attempt]);
 
   return {
     species,

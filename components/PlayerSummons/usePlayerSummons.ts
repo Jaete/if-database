@@ -2,11 +2,17 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import type { IPlayerSummonView } from '@/db/playerSummons/playerSummon';
+import type { TUse } from '@/db/summons/summon';
 
 export interface ILinkChanges {
   summonId?: string;
   name?: string;
   formId?: string;
+  category?: TUse;
+  caretaker?: string;
+  training?: string;
+  raising?: string;
+  notes?: string;
 }
 
 export class RequestError extends Error {
@@ -55,7 +61,7 @@ export const usePlayerSummons = (slug: string, viewer?: string) => {
     const abort = new AbortController();
     requestJson<IPlayerSummonView[]>(
       base,
-      'Não foi possível carregar as invocações.',
+      'Não foi possível carregar os vínculos.',
       { signal: abort.signal }
     ).then(
       (data) => {
@@ -82,7 +88,7 @@ export const usePlayerSummons = (slug: string, viewer?: string) => {
   const link = async (data: ILinkChanges) => {
     const created = await requestJson<IPlayerSummonView>(
       base,
-      'Não foi possível vincular a invocação.',
+      'Não foi possível vincular.',
       send('POST', data)
     );
     setLinks((prev) => [...prev, created]);
@@ -101,7 +107,7 @@ export const usePlayerSummons = (slug: string, viewer?: string) => {
   const unlink = async (id: string) => {
     await requestJson(
       `${base}/${id}`,
-      'Não foi possível desvincular a invocação.',
+      'Não foi possível desvincular.',
       send('DELETE')
     );
     setLinks((prev) => prev.filter((l) => l._id !== id));

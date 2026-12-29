@@ -1,3 +1,5 @@
+import { randomBytes } from 'node:crypto';
+import { Types } from 'mongoose';
 import sharp, { type OutputInfo } from 'sharp';
 import CharacterClassModel from '../db/classes/classes';
 import CitizenModel from '../db/citizens/citizens';
@@ -83,6 +85,9 @@ export async function createImage(
   }
 
   const doc = await ImageModel.create({
+    // Fully random: a default ObjectId can be guessed from its neighbours, and
+    // an image may belong to something still hidden.
+    _id: new Types.ObjectId(randomBytes(12)),
     data: output,
     contentType: 'image/webp',
     width: info.width,
@@ -157,9 +162,16 @@ export async function deleteUnreferencedImages(ids: Iterable<string>) {
       ...(await PortalRevisionModel.find().lean<object[]>()),
     ]);
 
+    // Per-use images of a species sit under form ids: no fixed query path.
+    const overrides = JSON.stringify(
+      await SummonModel.find({ overrides: { $exists: true } })
+        .select('overrides')
+        .lean<object[]>()
+    );
+
     for (const [index, id] of candidates.entries()) {
       const url = urls[index];
-      if ([classes, portal].some((json) => json.includes(url))) {
+      if ([classes, portal, overrides].some((json) => json.includes(url))) {
         continue;
       }
       const used = await Promise.all([

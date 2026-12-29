@@ -25,6 +25,8 @@ export interface IFormulaContext {
   invoker?: IInvokerContext;
   /** Scores of the creature, already resolved. */
   creature?: Partial<Record<AttributeKey, number>>;
+  /** Who the invoker variables belong to, in words; 'invocador' when absent. */
+  ownerLabel?: string;
 }
 
 export interface IFormulaRules {
@@ -32,6 +34,8 @@ export interface IFormulaRules {
   integer?: boolean;
   /** `invoker`: creature variables are refused (creature attributes). */
   variables?: 'all' | 'invoker';
+  /** As in the context; only changes the error messages. */
+  ownerLabel?: string;
 }
 
 export type TFormulaResult =
@@ -107,7 +111,28 @@ const VARIABLES = new Map(FORMULA_VARIABLES.map((v) => [v.name, v]));
 const ALIASES = new Map([
   ['nivel_classe_vinculo', 'nivel'],
   ['bonus_proficiencia_invocador', 'proficiencia'],
+  ['nivel_responsavel', 'nivel'],
+  ['bonus_proficiencia_responsavel', 'proficiencia'],
+  // The same variables, written for whoever is responsible for an animal.
+  ...attributeVariables('invoker').map(({ name }): [string, string] => [
+    name.replace('_invocador', '_responsavel'),
+    name,
+  ]),
 ]);
+
+const DEFAULT_OWNER = 'invocador';
+
+/** The suffix that names the owner inside a formula. */
+const suffixOf = (ownerLabel: string) =>
+  ownerLabel === DEFAULT_OWNER ? DEFAULT_OWNER : 'responsavel';
+
+const wordsOfVariable = (
+  variable: IFormulaVariable,
+  ownerLabel = DEFAULT_OWNER
+) =>
+  variable.owner === 'invoker' && variable.attribute
+    ? `${variable.chip} do ${ownerLabel}`
+    : variable.words;
 
 export type TFormulaFunction = 'min' | 'max' | 'piso' | 'teto';
 
@@ -203,9 +228,9 @@ const distance = (a: string, b: string) => {
   return row[b.length];
 };
 
-const unknownName = (name: string): string => {
+const unknownName = (name: string, ownerLabel: string): string => {
   if (/^(mod|valor)_(for|des|con|int|sab|car)$/.test(name)) {
-    return `“${name}” não diz de quem é: use ${name}_invocador ou ${name}_criatura.`;
+    return `“${name}” não diz de quem é: use ${name}_${suffixOf(ownerLabel)} ou ${name}_criatura.`;
   }
   let best = '';
   let bestDistance = 5;
@@ -221,7 +246,7 @@ const unknownName = (name: string): string => {
     : `“${name}” não existe. Use os botões de variáveis.`;
 };
 
-function parseTokens(tokens: TToken[]): TFormulaNode {
+function parseTokens(tokens: TToken[], ownerLabel: string): TFormulaNode {
   let at = 0;
   let nodes = 0;
   let depth = 0;
@@ -311,7 +336,7 @@ function parseTokens(tokens: TToken[]): TFormulaNode {
       });
     }
     const name = ALIASES.get(token.name) ?? token.name;
-    if (!VARIABLES.has(name)) fail(unknownName(token.name));
+    if (!VARIABLES.has(name)) fail(unknownName(token.name, ownerLabel));
     return make({ type: 'variable', name });
   };
 
@@ -422,7 +447,7 @@ export type TFormulaParse =
 
 export function parseFormula(
   source: unknown,
-  { integer, variables = 'all' }: IFormulaRules = {}
+  { integer, variables = 'all', ownerLabel = DEFAULT_OWNER }: IFormulaRules = {}
 ): TFormulaParse {
   try {
     const text = typeof source === 'string' ? source.trim() : '';
@@ -430,14 +455,14 @@ export function parseFormula(
     if (text.length > FORMULA_LIMITS.chars) {
       fail(`A fórmula passa de ${FORMULA_LIMITS.chars} caracteres.`);
     }
-    const ast = parseTokens(tokenize(text));
+    const ast = parseTokens(tokenize(text), ownerLabel);
     checkConstants(ast);
     if (
       variables === 'invoker' &&
       variablesOf(ast).some((n) => VARIABLES.get(n)?.owner === 'creature')
     ) {
       fail(
-        'Os atributos da criatura só aceitam números e variáveis do invocador.'
+        `Os atributos da criatura só aceitam números e variáveis do ${ownerLabel}.`
       );
     }
     if (integer && mayBeFraction(ast)) {
@@ -481,19 +506,21 @@ const SIGNS: Record<TOperator, string> = {
   '/': '÷',
 };
 
-function words(node: TFormulaNode, top: boolean): string {
+function words(node: TFormulaNode, top: boolean, owner?: string): string {
   switch (node.type) {
     case 'number':
       return formulaNumber(node.value);
-    case 'variable':
-      return VARIABLES.get(node.name)?.words ?? node.name;
+    case 'variable': {
+      const variable = VARIABLES.get(node.name);
+      return variable ? wordsOfVariable(variable, owner) : node.name;
+    }
     case 'negate': {
-      const inner = words(node.operand, false);
+      const inner = words(node.operand, false, owner);
       return node.operand.type === 'binary' ? `−(${inner})` : `−${inner}`;
     }
     case 'binary': {
       const side = (child: TFormulaNode, right: boolean) => {
-        const text = words(child, false);
+        const text = words(child, false, owner);
         if (child.type !== 'binary') return text;
         const weaker = PRECEDENCE[child.op] < PRECEDENCE[node.op];
         const grouped =
@@ -508,7 +535,7 @@ function words(node: TFormulaNode, top: boolean): string {
       const wrap = (text: string) => (top ? text : `[${text}]`);
       if (node.fn === 'piso' || node.fn === 'teto') {
         const way = node.fn === 'piso' ? 'baixo' : 'cima';
-        const text = `${words(node.args[0], false)}, arredondado para ${way}`;
+        const text = `${words(node.args[0], false, owner)}, arredondado para ${way}`;
         return top ? text : `(${text})`;
       }
       const fixed = node.args.filter((a) => a.type === 'number');
@@ -516,18 +543,19 @@ function words(node: TFormulaNode, top: boolean): string {
       if (fixed.length === 1 && rest.length === 1) {
         const bound = node.fn === 'max' ? 'mínimo' : 'máximo';
         return wrap(
-          `${words(rest[0], false)} (${bound} ${words(fixed[0], false)})`
+          `${words(rest[0], false, owner)} (${bound} ${words(fixed[0], false, owner)})`
         );
       }
       const which = node.fn === 'max' ? 'maior' : 'menor';
       return wrap(
-        `o ${which} entre ${node.args.map((a) => words(a, false)).join(' e ')}`
+        `o ${which} entre ${node.args.map((a) => words(a, false, owner)).join(' e ')}`
       );
     }
   }
 }
 
-export const formulaWords = (ast: TFormulaNode) => words(ast, true);
+export const formulaWords = (ast: TFormulaNode, ownerLabel?: string) =>
+  words(ast, true, ownerLabel);
 
 // ── Result ─────────────────────────────────────────────────────────────────
 
@@ -559,14 +587,14 @@ export function resolveFormula(
   const parsed = parseFormula(source, rules);
   if (!parsed.ok) return { state: 'invalid', text: raw, error: parsed.error };
 
-  const text = formulaWords(parsed.ast);
+  const text = formulaWords(parsed.ast, context.ownerLabel);
   const values = new Map<string, number>();
   const missing: string[] = [];
   for (const name of variablesOf(parsed.ast)) {
     const variable = VARIABLES.get(name) as IFormulaVariable;
     const value = valueOf(variable, context);
     if (value === undefined || !Number.isFinite(value)) {
-      missing.push(variable.words);
+      missing.push(wordsOfVariable(variable, context.ownerLabel));
     } else {
       values.set(name, value);
     }

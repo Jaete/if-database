@@ -138,7 +138,9 @@ export function readAbility(
   table: TTable,
   name: string,
   section: string,
-  context: IContext
+  context: IContext,
+  /** Who acts when the sheet does not say; without it the sheet is asked. */
+  defaultActor?: TSummonActor
 ): ISummonPower {
   const { report, names } = context;
   const usage: ISummonUsage & {
@@ -196,8 +198,9 @@ export function readAbility(
   const kinds = (usage.activations ?? []).map((a) => a.kind);
   const spendsNothing =
     !!kinds.length && kinds.every((k) => SPENDS_NOTHING.includes(k));
-  const actor: TSummonActor = usage.actor ?? 'none';
-  if (!usage.actor && !spendsNothing) {
+  const actor: TSummonActor =
+    usage.actor ?? (spendsNothing ? 'none' : (defaultActor ?? 'none'));
+  if (!usage.actor && !spendsNothing && !defaultActor) {
     report.add(
       section,
       'O documento não diz quem gasta a ação: confira "quem age" e a seção da habilidade.',

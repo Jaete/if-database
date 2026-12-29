@@ -18,6 +18,7 @@ export const useSummonGrid = (summons: ISummonView[]) => {
   const [chosenClass, setClass] = useState('');
   const [chosenArchetype, setArchetype] = useState('');
   const [chosenFamily, setFamily] = useState('');
+  const [chosenDiet, setDiet] = useState('');
 
   const classes = optionsOf(
     'Todas',
@@ -36,6 +37,11 @@ export const useSummonGrid = (summons: ISummonView[]) => {
     summons.map((s) => s.family)
   );
   const family = kept(families, chosenFamily);
+  const diets = optionsOf(
+    'Todas',
+    summons.map((s) => s.diet?.type)
+  );
+  const diet = kept(diets, chosenDiet);
 
   return {
     classes,
@@ -50,15 +56,20 @@ export const useSummonGrid = (summons: ISummonView[]) => {
     families,
     family,
     setFamily,
-    filtersActive: !!(className || archetype || family),
+    diets,
+    diet,
+    setDiet,
+    filtersActive: !!(className || archetype || family || diet),
     filter: (s: ISummonView) =>
       (!className || s.origin?.className === className) &&
       (!archetype || s.origin?.archetypeName === archetype) &&
-      (!family || s.family === family),
+      (!family || s.family === family) &&
+      (!diet || s.diet?.type === diet),
     clear: () => {
       setClass('');
       setArchetype('');
       setFamily('');
+      setDiet('');
     },
   };
 };

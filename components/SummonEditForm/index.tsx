@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from 'react';
 import type { ISummon, ISummonView } from '@/db/summons/summon';
-import { toDraft } from './draft';
+import { toEditable } from './draft';
 import Editor from './Editor';
 import type { ISummonFormState } from './useSummonEditForm';
 import '@/styles/components/summonEditForm.scss';
@@ -38,7 +38,7 @@ const SummonEditForm = ({
   if (seen.data !== externalFormData) {
     setSeen({ data: externalFormData, turn: seen.turn + 1 });
   }
-  const [fallback] = useState(() => (entity ? toDraft(entity) : undefined));
+  const [fallback] = useState(() => (entity ? toEditable(entity) : undefined));
   const initial = externalFormData ?? fallback;
   const sync = useCallback(
     (data: ISummon) => {

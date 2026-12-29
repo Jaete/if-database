@@ -88,6 +88,7 @@ const SpeciesDrawer = ({ link, turn, invoker }: IProps) => {
       <DrawerContent key={`${link._id}-${turn}`}>
         <SummonData
           summon={link.summon}
+          use={link.category ?? 'summon'}
           invoker={invoker}
           initialFormId={link.formId}
         />

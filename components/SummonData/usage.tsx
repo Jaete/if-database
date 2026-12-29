@@ -12,12 +12,14 @@ const SPENDS_NOTHING = ['conditional', 'free', 'passive', 'narrative'];
 
 export const spenderText = (
   actor: TSummonActor,
-  activations: IKitActivation[] = []
+  activations: IKitActivation[] = [],
+  /** Who answers for the creature: the summoner, or an animal's keeper. */
+  owner = 'invocador'
 ) =>
   actor === 'none' || activations.every((a) => SPENDS_NOTHING.includes(a.kind))
     ? NOBODY
     : actor === 'summoner'
-      ? 'Quem gasta é o invocador.'
+      ? `Quem gasta é o ${owner}.`
       : 'Quem gasta é a criatura.';
 
 export const costFacts = (

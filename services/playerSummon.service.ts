@@ -12,8 +12,10 @@ import type {
 } from '../db/playerSummons/playerSummon';
 import SummonModel from '../db/summons/summons';
 import { redactSummon } from '../db/summons/redact';
-import type { ISummonView } from '../db/summons/summon';
+import type { ISummonView, TUse } from '../db/summons/summon';
 import { isImageUrl } from '../lib/imageUrl';
+import { visibleFormId } from '../lib/summon/tree';
+import { USE_LABELS, usesOf } from '../lib/summon/uses';
 import { deleteUnreferencedImages, uploadedImageIds } from './image.service';
 import { withStaffFields } from './summon.service';
 
@@ -29,12 +31,24 @@ export class PlayerSummonError extends Error {
 
 export const PLAYER_SUMMON_LIMITS = {
   name: 60,
+  caretaker: 120,
+  training: 1000,
+  raising: 1000,
   notes: 1000,
   url: 2000,
 } as const;
 
 const HIDDEN_SHEETS = ['blank', 'draft'];
-const EDITABLE = ['name', 'formId', 'image', 'notes'] as const;
+const EDITABLE = [
+  'name',
+  'formId',
+  'image',
+  'category',
+  'training',
+  'raising',
+  'caretaker',
+  'notes',
+] as const;
 
 type TEditable = (typeof EDITABLE)[number];
 /** Only the sent keys; an empty text means "clear the field". */
@@ -73,10 +87,16 @@ function readChanges(body: unknown, allowed: readonly string[]): TChanges {
     }
     changes[key as TEditable] = (value ?? '').trim();
   }
-  const { name, notes, image } = changes;
+  const { image, category } = changes;
+  if (category && !Object.hasOwn(USE_LABELS, category)) {
+    throw new PlayerSummonError('category: Categoria desconhecida.', 400);
+  }
   for (const [key, text, max] of [
-    ['name', name, PLAYER_SUMMON_LIMITS.name],
-    ['notes', notes, PLAYER_SUMMON_LIMITS.notes],
+    ['name', changes.name, PLAYER_SUMMON_LIMITS.name],
+    ['caretaker', changes.caretaker, PLAYER_SUMMON_LIMITS.caretaker],
+    ['training', changes.training, PLAYER_SUMMON_LIMITS.training],
+    ['raising', changes.raising, PLAYER_SUMMON_LIMITS.raising],
+    ['notes', changes.notes, PLAYER_SUMMON_LIMITS.notes],
     ['image', image, PLAYER_SUMMON_LIMITS.url],
   ] as const) {
     if (text && text.length > max) {
@@ -95,6 +115,17 @@ function readChanges(body: unknown, allowed: readonly string[]): TChanges {
 function requireForm(summon: { forms: { id: string }[] }, formId: string) {
   if (!summon.forms.some((form) => form.id === formId)) {
     throw new PlayerSummonError('formId: Essa forma não existe.', 400);
+  }
+}
+
+/** A link is only of a use its species has. */
+function requireUse(summon: { categories?: TUse[] }, category?: string) {
+  const use = (category || 'summon') as TUse;
+  if (!usesOf(summon).includes(use)) {
+    throw new PlayerSummonError(
+      `category: Essa espécie não está em ${USE_LABELS[use]}.`,
+      400
+    );
   }
 }
 
@@ -118,6 +149,15 @@ async function toViews(
       ...JSON.parse(JSON.stringify(link)),
       summon,
     };
+    // A hidden form reads as its nearest visible one, without its own image.
+    const playerFormId = visibleFormId(found.forms, link.formId);
+    if (playerFormId !== link.formId) {
+      if (isStaff) view.playerFormId = playerFormId;
+      else {
+        view.formId = playerFormId;
+        delete view.image;
+      }
+    }
     if (!isStaff) {
       delete view.notes;
       delete view.createdBy;
@@ -153,21 +193,25 @@ export async function linkPlayerSummon(
   const { summonId } = body as { summonId?: unknown };
   const summon =
     typeof summonId === 'string' && isValidObjectId(summonId)
-      ? await SummonModel.findById(summonId).select('forms').lean()
+      ? await SummonModel.findById(summonId).select('forms categories').lean()
       : null;
   if (!summon) {
     throw new PlayerSummonError('summonId: Espécie não encontrada.', 400);
   }
   const formId = changes.formId || summon.forms[0].id;
   requireForm(summon, formId);
+  requireUse(summon, changes.category);
 
   const created = await PlayerSummonModel.create({
     playerId: sheet._id,
     summonId: summon._id,
     formId,
-    ...(changes.name ? { name: changes.name } : {}),
-    ...(changes.image ? { image: changes.image } : {}),
-    ...(changes.notes ? { notes: changes.notes } : {}),
+    ...Object.fromEntries(
+      EDITABLE.filter((key) => key !== 'formId' && changes[key]).map((key) => [
+        key,
+        changes[key],
+      ])
+    ),
     createdBy: username,
   });
   return viewOf(created.toObject() as unknown as ILinkDoc);
@@ -195,12 +239,14 @@ export async function updatePlayerSummon(
 ): Promise<IPlayerSummonView> {
   const link = await findLink(slug, id);
   const changes = readChanges(body, EDITABLE);
-  if (changes.formId !== undefined) {
+  const { formId, category } = changes;
+  if (formId !== undefined || category !== undefined) {
     const summon = await SummonModel.findById(link.summonId)
-      .select('forms')
+      .select('forms categories')
       .lean();
     if (!summon) throw new PlayerSummonError('Espécie não encontrada.', 404);
-    requireForm(summon, changes.formId);
+    if (formId !== undefined) requireForm(summon, formId);
+    if (category !== undefined) requireUse(summon, category);
   }
 
   const set: Record<string, string> = { updatedBy: username };

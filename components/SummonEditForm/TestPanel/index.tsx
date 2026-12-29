@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useSummons } from '@/app/context/SummonsContext';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { formatModifier, type AttributeKey } from '@/lib/stats';
 import type { IInvokerContext } from '@/lib/summon/formula';
@@ -26,6 +27,7 @@ const ATTRIBUTES: [AttributeKey, string][] = [
 const TestPanel = ({ value, onChange }: IProps) => {
   const handles = useCssHandles(TestPanelHandles);
   const [open, setOpen] = useState(false);
+  const { use } = useSummons();
   const { level, proficiency, mods } = value;
   const signed = (n: number | undefined) =>
     n === undefined ? '?' : formatModifier(n);
@@ -70,8 +72,8 @@ const TestPanel = ({ value, onChange }: IProps) => {
             ))}
           </div>
           <p className={handles.smfTestHint}>
-            Modificadores de um invocador imaginário, só para conferir as
-            contas. Não são gravados.
+            Modificadores de um {use === 'animal' ? 'responsável' : 'invocador'}{' '}
+            imaginário, só para conferir as contas. Não são gravados.
           </p>
         </div>
       )}

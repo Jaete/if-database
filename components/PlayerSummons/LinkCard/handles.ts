@@ -9,6 +9,8 @@ const LinkCardHandles = [
   'playerSummonWarn',
   'playerSummonActions',
   'playerSummonButton',
+  'playerSummonSees',
+  'playerSummonStaffNote',
 ] as const;
 
 export default LinkCardHandles;

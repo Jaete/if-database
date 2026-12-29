@@ -14,9 +14,10 @@ import PowerCardHandles from './handles';
 interface IProps {
   resolved: IResolvedPower;
   hasInvoker: boolean;
+  owner?: string;
 }
 
-const PowerCard = ({ resolved, hasInvoker }: IProps) => {
+const PowerCard = ({ resolved, hasInvoker, owner }: IProps) => {
   const handles = useCssHandles(PowerCardHandles);
   const { canEdit } = useAuth();
   const { power, costs, limits, values } = resolved;
@@ -52,7 +53,7 @@ const PowerCard = ({ resolved, hasInvoker }: IProps) => {
                 activations: power.activations ?? [],
                 activationMode: power.activationMode,
               }}
-              meaning={spenderText(power.actor, power.activations)}
+              meaning={spenderText(power.actor, power.activations, owner)}
               extra={facts}
             />
           </div>

@@ -1,8 +1,17 @@
 'use client';
 
-import type { ISummon, ISummonForm } from '@/db/summons/summon';
+import type { ISummon, ISummonForm, TUse } from '@/db/summons/summon';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import type { IInvokerContext } from '@/lib/summon/formula';
+import {
+  kindOf,
+  STAGE_LABELS,
+  USE_NAMES,
+  VARIANT_LABELS,
+} from '@/lib/summon/labels';
+import { effectiveForm } from '@/lib/summon/resolve';
+import { hiddenFormIds, lineageOf, originIndex } from '@/lib/summon/tree';
+import { usesOf } from '@/lib/summon/uses';
 import ImageField from '../../../ImageField';
 import InlineNotice from '../../../InlineNotice';
 import Segmented from '../../../Segmented';
@@ -10,6 +19,7 @@ import {
   ArrowDownIcon,
   ArrowUpIcon,
   ChevronDownIcon,
+  EyeOffIcon,
   TrashIcon,
 } from '../../../Icons';
 import SummonPortraitIcon from '../../../Icons/SummonPortraitIcon';
@@ -17,6 +27,7 @@ import AreaInput from '../../AreaInput';
 import CheckboxInput from '../../CheckboxInput';
 import { contextOf } from '../../creatureContext';
 import {
+  asSaved,
   hasBlank,
   inheritedBy,
   isOwn,
@@ -29,14 +40,35 @@ import {
   type TSheetGroup,
   type TSummoningGroup,
 } from '../../draft';
+import {
+  countFormOverride,
+  leaksOf,
+  perField,
+  setOriginForm,
+  setUseForm,
+  setVariant,
+  type TFormSource,
+} from '../../layers';
+import LayerText from '../../LayerText';
+import LeafSheet from '../../LeafSheet';
+import MonsterRef from '../../MonsterRef';
 import NumberInput from '../../NumberInput';
+import SelectInput from '../../SelectInput';
 import SheetFields from '../../SheetFields';
 import SummoningFields from '../../SummoningFields';
 import TextInput from '../../TextInput';
+import type { IBestiary } from '../../useBestiary';
 import FormCardHandles from './handles';
 
 interface IProps {
   draft: ISummon;
+  /** Editing only what one use says; absent for the common sheet. */
+  use?: TUse;
+  bestiary: IBestiary;
+  /** Links that use the saved form. */
+  users: number;
+  /** Whether the free traits and actions are on the form. */
+  entries: boolean;
   index: number;
   open: boolean;
   onToggle: () => void;
@@ -58,6 +90,10 @@ const OWN_OPTIONS = [
 
 const FormCard = ({
   draft,
+  use,
+  bestiary,
+  users,
+  entries,
   index,
   open,
   onToggle,
@@ -71,11 +107,29 @@ const FormCard = ({
   const handles = useCssHandles(FormCardHandles);
   const form = draft.forms[index];
   const first = index === 0;
-  const inherited = inheritedBy(draft, index);
-  const image = form.image || inherited.image;
+  const source: TFormSource = { ...draft, monsters: bestiary.byForm };
+  const inherited = inheritedBy(source, index);
+  const image = effectiveForm(
+    { ...asSaved(source), monsters: bestiary.byForm } as TFormSource,
+    form.id,
+    use
+  )?.image;
   const label = form.name || 'Forma sem nome';
   const path = `forms[${index}]`;
-  const previous = draft.forms[index - 1]?.name || 'forma anterior';
+  const previous =
+    draft.forms[originIndex(draft.forms, index)]?.name || 'forma anterior';
+  const hidden = hiddenFormIds(draft.forms);
+  const line = lineageOf(draft.forms, index);
+  /** The closest one of the lineage whose mark hides this one. */
+  const hiddenBy = [...line].reverse().find((f) => f.hidden);
+  const byField = perField(draft, index, use);
+  const override = use ? draft.overrides?.[use]?.forms?.[form.id] : undefined;
+  const monster = form.monster?.id;
+  const lost =
+    !!monster &&
+    !!bestiary.index &&
+    !bestiary.index.some((m) => String(m._id) === monster);
+  const leaks = use ? [] : leaksOf(draft, form.id);
   // Written by id: an upload may finish after the forms moved.
   const set = (change: (f: ISummonForm) => ISummonForm) =>
     onChange((d) =>
@@ -93,16 +147,32 @@ const FormCard = ({
       .map((g) => g.short),
     ...(form.summoning ? ['invocação'] : []),
   ];
-  const summary = [
-    form.level ? `Nível ${form.level}. ` : '',
-    first
-      ? 'Define todos os valores'
-      : owned.length
-        ? `Muda: ${owned.join(', ')}`
-        : 'Herda tudo da anterior',
-  ].join('');
+  const changes = countFormOverride(override);
+  const summary = use
+    ? changes
+      ? `${changes} ${changes === 1 ? 'campo muda' : 'campos mudam'} só como ${USE_NAMES[use]}`
+      : 'Igual à ficha comum'
+    : [
+        `${form.level ? `Nível ${form.level}. ` : ''}${
+          form.monster?.useSheet && !lost
+            ? owned.length
+              ? `Muda: ${owned.join(', ')}`
+              : 'Segue a ficha do Bestiário'
+            : first
+              ? 'Define todos os valores'
+              : owned.length
+                ? `Muda: ${owned.join(', ')}`
+                : `Herda tudo de ${previous}`
+        }`,
+        kindOf(form),
+        form.parentId && `Vem de ${previous}`,
+        monster && (lost ? 'referência perdida' : 'ligada ao Bestiário'),
+        users && `em uso por ${users} ${users === 1 ? 'vínculo' : 'vínculos'}`,
+      ]
+        .filter(Boolean)
+        .join('. ');
 
-  const context = open ? contextOf(draft, form.id, invoker) : { invoker };
+  const context = open ? contextOf(source, form.id, invoker, use) : { invoker };
 
   const ownership = (
     title: string,
@@ -139,7 +209,12 @@ const FormCard = ({
   );
 
   return (
-    <div className={handles.smfCard} data-path={path}>
+    <div
+      className={`${handles.smfCard}${!use && hidden.has(form.id) ? ` ${applyModifiers(handles.smfCard, 'hidden')}` : ''}`}
+      data-path={path}
+      // Branches sit a step in from their origin.
+      data-depth={Math.min(line.filter((f) => f.parentId).length, 2)}
+    >
       <div className={handles.smfCardHead}>
         {thumb}
         <button
@@ -150,34 +225,44 @@ const FormCard = ({
         >
           {label}
           <small className={handles.smfCardMeta}>{summary}</small>
+          {hidden.has(form.id) && (
+            <span className={handles.smfSeal}>
+              <EyeOffIcon />
+              {form.hidden ? 'Oculta' : 'Oculta pela origem'}
+            </span>
+          )}
         </button>
         <span className={handles.smfTools}>
-          <button
-            type="button"
-            className={handles.smfTool}
-            aria-label={`Subir ${label}`}
-            disabled={first}
-            onClick={() => onMove(-1)}
-          >
-            <ArrowUpIcon />
-          </button>
-          <button
-            type="button"
-            className={handles.smfTool}
-            aria-label={`Descer ${label}`}
-            disabled={index === draft.forms.length - 1}
-            onClick={() => onMove(1)}
-          >
-            <ArrowDownIcon />
-          </button>
-          <button
-            type="button"
-            className={`${handles.smfTool} ${applyModifiers(handles.smfTool, 'danger')}`}
-            aria-label={`Remover ${label}`}
-            onClick={onRemove}
-          >
-            <TrashIcon />
-          </button>
+          {!use && (
+            <>
+              <button
+                type="button"
+                className={handles.smfTool}
+                aria-label={`Subir ${label}`}
+                disabled={first}
+                onClick={() => onMove(-1)}
+              >
+                <ArrowUpIcon />
+              </button>
+              <button
+                type="button"
+                className={handles.smfTool}
+                aria-label={`Descer ${label}`}
+                disabled={index === draft.forms.length - 1}
+                onClick={() => onMove(1)}
+              >
+                <ArrowDownIcon />
+              </button>
+              <button
+                type="button"
+                className={`${handles.smfTool} ${applyModifiers(handles.smfTool, 'danger')}`}
+                aria-label={`Remover ${label}`}
+                onClick={onRemove}
+              >
+                <TrashIcon />
+              </button>
+            </>
+          )}
           <button
             type="button"
             className={handles.smfTool}
@@ -196,7 +281,76 @@ const FormCard = ({
         </div>
       )}
 
-      {open && (
+      {open && use && (
+        <div className={handles.smfCardBody}>
+          <LayerText
+            area
+            label="Texto desta forma"
+            path={`overrides.${use}.forms.${form.id}.description`}
+            base={form.description}
+            value={override?.description}
+            useName={USE_NAMES[use]}
+            onChange={(text) =>
+              onChange((d) =>
+                setUseForm(d, use, form.id, (o) => put(o, 'description', text))
+              )
+            }
+          />
+          <div
+            className={handles.smfGroup}
+            data-path={`overrides.${use}.forms.${form.id}.image`}
+          >
+            {ownership('Imagem', false, () => {}, false)}
+            <ImageField
+              value={override?.image ?? ''}
+              subject={`${label}, só como ${USE_NAMES[use]}`}
+              hint={
+                override?.image
+                  ? `Aparece só como ${USE_NAMES[use]}.`
+                  : 'Igual à ficha comum.'
+              }
+              onUploadingChange={onUploading}
+              onChange={(url) =>
+                onChange((d) =>
+                  setUseForm(d, use, form.id, (o) => put(o, 'image', url))
+                )
+              }
+            />
+            {override?.image && (
+              <button
+                type="button"
+                className={handles.smfFormsLink}
+                onClick={() =>
+                  onChange((d) =>
+                    setUseForm(d, use, form.id, (o) =>
+                      put(o, 'image', undefined)
+                    )
+                  )
+                }
+              >
+                Voltar à imagem comum
+              </button>
+            )}
+          </div>
+          <LeafSheet
+            source={source}
+            index={index}
+            use={use}
+            context={context}
+            entries={entries}
+            onChange={(change) =>
+              onChange((d) =>
+                setUseForm(d, use, form.id, (o) => ({
+                  ...o,
+                  sheet: change(o.sheet ?? {}),
+                }))
+              )
+            }
+          />
+        </div>
+      )}
+
+      {open && !use && (
         <div className={handles.smfCardBody}>
           <div className={handles.smfPair}>
             <TextInput
@@ -212,12 +366,116 @@ const FormCard = ({
               onChange={(level) => set((f) => put(f, 'level', level))}
             />
           </div>
+          <div className={handles.smfPair}>
+            {!first && (
+              <SelectInput
+                label="Lugar na evolução"
+                path={`${path}.variant`}
+                value={form.variant ?? ''}
+                options={[
+                  ['', 'Linha principal'],
+                  ...Object.entries(VARIANT_LABELS),
+                ]}
+                onChange={(variant) =>
+                  onChange((d) =>
+                    setVariant(
+                      d,
+                      form.id,
+                      variant as NonNullable<ISummonForm['variant']> | ''
+                    )
+                  )
+                }
+              />
+            )}
+            {form.variant || form.parentId ? (
+              <SelectInput
+                label="Evolui de"
+                path={`${path}.parentId`}
+                value={form.parentId ?? ''}
+                options={draft.forms
+                  .slice(0, index)
+                  .map((f, i) => [f.id, f.name || `Forma ${i + 1}`] as const)}
+                onChange={(parentId) =>
+                  onChange((d) => setOriginForm(d, form.id, parentId))
+                }
+              />
+            ) : (
+              <SelectInput
+                label="Fase"
+                path={`${path}.stage`}
+                value={form.stage ?? ''}
+                options={[['', 'Sem fase'], ...Object.entries(STAGE_LABELS)]}
+                onChange={(stage) =>
+                  set((f) => put(f, 'stage', stage as ISummonForm['stage']))
+                }
+              />
+            )}
+          </div>
+          {!first && (
+            <>
+              <AreaInput
+                label="Como evolui"
+                path={`${path}.evolution`}
+                value={form.evolution}
+                onChange={(text) => set((f) => put(f, 'evolution', text))}
+              />
+              <p className={handles.smfFormsHint}>
+                A condição para chegar a esta forma. O jogador lê, se a forma
+                estiver visível.
+              </p>
+            </>
+          )}
           <AreaInput
             label="Texto desta forma"
             path={`${path}.description`}
             value={form.description}
             onChange={(text) => set((f) => put(f, 'description', text))}
           />
+
+          {!first && (
+            <div className={handles.smfGroup} data-path={`${path}.hidden`}>
+              <div className={handles.smfGroupHead}>
+                <h4 className={handles.smfGroupTitle}>Visibilidade</h4>
+                <Segmented
+                  label="Visibilidade"
+                  value={form.hidden ? 'hidden' : 'shown'}
+                  options={[
+                    { value: 'shown', label: 'Visível' },
+                    { value: 'hidden', label: 'Oculta' },
+                  ]}
+                  onChange={(next) =>
+                    set((f) =>
+                      put(f, 'hidden', next === 'hidden' ? true : undefined)
+                    )
+                  }
+                />
+              </div>
+              <p className={handles.smfFormsHint}>
+                {hiddenBy && !form.hidden
+                  ? `Já fica oculta por causa de ${hiddenBy.name || 'uma forma sem nome'}, de onde ela vem.`
+                  : form.hidden
+                    ? 'Só a staff vê. As formas que saem desta ficam ocultas junto.'
+                    : 'Todos os jogadores veem depois que a espécie é publicada. Isso não garante que consigam a forma.'}
+              </p>
+              {leaks.length > 0 && (
+                <InlineNotice tone="info">
+                  O nome “{form.name}” aparece em{' '}
+                  {new Intl.ListFormat('pt-BR').format(leaks)}, que os jogadores
+                  leem. O texto não é escondido sozinho.
+                </InlineNotice>
+              )}
+            </div>
+          )}
+          <AreaInput
+            label="Notas da staff"
+            path={`${path}.staffNotes`}
+            value={form.staffNotes}
+            onChange={(text) => set((f) => put(f, 'staffNotes', text))}
+          />
+          <p className={handles.smfFormsHint}>
+            Nunca aparece para jogadores, nem depois de revelar. Bom lugar para
+            dizer quem descobriu.
+          </p>
 
           <div className={handles.smfGroup} data-path={`${path}.image`}>
             {ownership(
@@ -235,7 +493,9 @@ const FormCard = ({
               subject={label}
               hint={
                 !form.image && inherited.image
-                  ? `Igual a ${previous}. Envie outra para mudar.`
+                  ? bestiary.byForm[form.id]?.image === inherited.image
+                    ? 'A imagem vem do Bestiário. Envie outra para mudar.'
+                    : `Igual a ${previous}. Envie outra para mudar.`
                   : 'Opcional.'
               }
               onUploadingChange={onUploading}
@@ -246,38 +506,63 @@ const FormCard = ({
             )}
           </div>
 
-          {(Object.keys(SHEET_GROUPS) as TSheetGroup[]).map((group) => {
-            const { label: title, keys } = SHEET_GROUPS[group];
-            const own = first || isOwn(form.sheet, keys);
-            return (
-              <div key={group} className={handles.smfGroup}>
-                {ownership(
-                  title,
-                  own,
-                  (next) =>
-                    onChange((d) => setGroupOwn(d, index, 'sheet', keys, next)),
-                  !first
-                )}
-                {!first && hasBlank(form.sheet, keys) && (
-                  <p className={handles.smfFormsHint} role="status">
-                    {BLANK_HINT}
-                  </p>
-                )}
-                {own ? (
-                  <SheetFields
-                    group={group}
-                    sheet={form.sheet}
-                    inherited={inherited.sheet}
-                    path={`${path}.sheet`}
-                    context={context}
-                    onChange={(sheet) => set((f) => ({ ...f, sheet }))}
-                  />
-                ) : (
-                  <p className={handles.smfFormsHint}>Igual a {previous}.</p>
-                )}
-              </div>
-            );
-          })}
+          <MonsterRef
+            path={`${path}.monster`}
+            value={form.monster}
+            bestiary={bestiary}
+            onChange={(next) => set((f) => put(f, 'monster', next))}
+          />
+
+          {byField ? (
+            <LeafSheet
+              source={source}
+              index={index}
+              context={context}
+              entries={entries}
+              onChange={(change) =>
+                set((f) => ({ ...f, sheet: change(f.sheet) }))
+              }
+            />
+          ) : (
+            (Object.keys(SHEET_GROUPS) as TSheetGroup[])
+              .filter((group) => group !== 'entries' || entries)
+              .map((group) => {
+                const { label: title, keys } = SHEET_GROUPS[group];
+                const own = first || isOwn(form.sheet, keys);
+                return (
+                  <div key={group} className={handles.smfGroup}>
+                    {ownership(
+                      title,
+                      own,
+                      (next) =>
+                        onChange((d) =>
+                          setGroupOwn(d, index, 'sheet', keys, next)
+                        ),
+                      !first
+                    )}
+                    {!first && hasBlank(form.sheet, keys) && (
+                      <p className={handles.smfFormsHint} role="status">
+                        {BLANK_HINT}
+                      </p>
+                    )}
+                    {own ? (
+                      <SheetFields
+                        group={group}
+                        sheet={form.sheet}
+                        inherited={inherited.sheet}
+                        path={`${path}.sheet`}
+                        context={context}
+                        onChange={(sheet) => set((f) => ({ ...f, sheet }))}
+                      />
+                    ) : (
+                      <p className={handles.smfFormsHint}>
+                        Igual a {previous}.
+                      </p>
+                    )}
+                  </div>
+                );
+              })
+          )}
 
           <div className={handles.smfGroup}>
             {ownership('Habilidades', true, () => {}, false)}
@@ -307,44 +592,46 @@ const FormCard = ({
             )}
           </div>
 
-          <div className={handles.smfGroup} data-path={`${path}.summoning`}>
-            {ownership('Invocação desta forma', true, () => {}, false)}
-            {(Object.keys(SUMMONING_GROUPS) as TSummoningGroup[]).map(
-              (group) => {
-                const { label: title, keys } = SUMMONING_GROUPS[group];
-                const own = isOwn(form.summoning, keys);
-                return (
-                  <div key={group} className={handles.smfGroup}>
-                    {ownership(title, own, (next) =>
-                      onChange((d) =>
-                        setGroupOwn(d, index, 'summoning', keys, next)
-                      )
-                    )}
-                    {hasBlank(form.summoning, keys) && (
-                      <p className={handles.smfFormsHint} role="status">
-                        {BLANK_HINT}
-                      </p>
-                    )}
-                    {own ? (
-                      <SummoningFields
-                        group={group}
-                        value={form.summoning ?? {}}
-                        path={`${path}.summoning`}
-                        context={context}
-                        onChange={(summoning) =>
-                          set((f) => ({ ...f, summoning }))
-                        }
-                      />
-                    ) : (
-                      <p className={handles.smfFormsHint}>
-                        Igual a {first ? 'espécie' : previous}.
-                      </p>
-                    )}
-                  </div>
-                );
-              }
-            )}
-          </div>
+          {usesOf(draft).includes('summon') && (
+            <div className={handles.smfGroup} data-path={`${path}.summoning`}>
+              {ownership('Invocação desta forma', true, () => {}, false)}
+              {(Object.keys(SUMMONING_GROUPS) as TSummoningGroup[]).map(
+                (group) => {
+                  const { label: title, keys } = SUMMONING_GROUPS[group];
+                  const own = isOwn(form.summoning, keys);
+                  return (
+                    <div key={group} className={handles.smfGroup}>
+                      {ownership(title, own, (next) =>
+                        onChange((d) =>
+                          setGroupOwn(d, index, 'summoning', keys, next)
+                        )
+                      )}
+                      {hasBlank(form.summoning, keys) && (
+                        <p className={handles.smfFormsHint} role="status">
+                          {BLANK_HINT}
+                        </p>
+                      )}
+                      {own ? (
+                        <SummoningFields
+                          group={group}
+                          value={form.summoning ?? {}}
+                          path={`${path}.summoning`}
+                          context={context}
+                          onChange={(summoning) =>
+                            set((f) => ({ ...f, summoning }))
+                          }
+                        />
+                      ) : (
+                        <p className={handles.smfFormsHint}>
+                          Igual a {first ? 'espécie' : previous}.
+                        </p>
+                      )}
+                    </div>
+                  );
+                }
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>

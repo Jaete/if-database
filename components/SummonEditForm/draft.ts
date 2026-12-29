@@ -10,9 +10,13 @@ import type {
   ISummonSheet,
   ISummonUsage,
   ISummonView,
+  IUseOverride,
+  IFormOverride,
+  TUse,
 } from '../../db/summons/summon';
 import { slugify } from '../../lib/raceDoc/text';
 import { effectiveForm, type IEffectiveForm } from '../../lib/summon/resolve';
+import { hiddenFormIds, lineageOf, originIndex } from '../../lib/summon/tree';
 import { validateSummon, type ISummonError } from '../../lib/summon/validate';
 
 type TRecord = Record<string, unknown>;
@@ -25,6 +29,7 @@ const SERVER_FIELDS = [
   'updatedAt',
   'originStatus',
   'formUsage',
+  'monsters',
 ];
 
 export function toDraft(summon: ISummon | ISummonView): ISummon {
@@ -32,6 +37,12 @@ export function toDraft(summon: ISummon | ISummonView): ISummon {
   for (const key of SERVER_FIELDS) delete copy[key];
   return copy as unknown as ISummon;
 }
+
+/** A draft that remembers the version it was read at, which saving sends. */
+export const toEditable = (summon: ISummonView): ISummon => ({
+  ...toDraft(summon),
+  ...(summon.updatedAt ? { updatedAt: summon.updatedAt } : {}),
+});
 
 export const EMPTY_SUMMON: ISummon = {
   slug: '',
@@ -111,6 +122,11 @@ export const SHEET_GROUPS = {
     label: 'Defesas, sentidos e idiomas',
     keys: ['defenses', 'senses', 'languages'],
   },
+  entries: {
+    short: 'traços e ações',
+    label: 'Traços e ações escritos na ficha',
+    keys: ['traits', 'actions', 'bonusActions', 'reactions'],
+  },
 } as const satisfies Record<
   string,
   { label: string; short: string; keys: readonly (keyof ISummonSheet)[] }
@@ -163,6 +179,7 @@ const BLANK: TRecord = {
   castRange: {},
   activeLimit: {},
   requirements: '',
+  traits: [],
 };
 
 export const isOwn = (values: object | undefined, keys: readonly string[]) =>
@@ -252,16 +269,16 @@ export function compactSummoning(
 /** What form `index` would show for what it does not set itself. */
 export function inheritedBy(draft: ISummon, index: number) {
   const saved = asSaved(draft);
-  const before = index
-    ? effectiveForm(
-        { ...saved, forms: saved.forms.slice(0, index) },
-        saved.forms[index - 1].id
-      )
-    : null;
+  const bare: ISummonForm = { ...saved.forms[index], sheet: {} };
+  delete bare.summoning;
+  delete bare.image;
+  const before = effectiveForm(
+    { ...saved, forms: saved.forms.map((f, i) => (i === index ? bare : f)) },
+    bare.id
+  );
   return {
     sheet: (before?.sheet ?? {}) as Partial<ISummonSheet>,
-    summoning: ((before ? before.summoning : saved.summoning) ??
-      {}) as Partial<ISummoning>,
+    summoning: (before?.summoning ?? {}) as Partial<ISummoning>,
     image: before?.image,
   };
 }
@@ -309,8 +326,27 @@ export function setGroupOwn(
 
 // ── Adding, removing and reordering ────────────────────────────────────────
 
-export function addForm(draft: ISummon, id = newId('forma')): ISummon {
-  const last = draft.forms[draft.forms.length - 1];
+/** A record that lists `from` lists `id` too. */
+const following = <T extends { formIds?: string[] }>(
+  records: T[],
+  from: string | undefined,
+  id: string
+) =>
+  records.map((record) =>
+    from && record.formIds?.includes(from)
+      ? { ...record, formIds: [...record.formIds, id] }
+      : record
+  );
+
+/** With `parentId`, a branch of that form; without, the main line goes on. */
+export function addForm(
+  draft: ISummon,
+  id = newId('forma'),
+  parentId?: string
+): ISummon {
+  const origin = draft.forms
+    .filter((f) => (parentId ? f.id === parentId : !f.parentId))
+    .pop();
   return {
     ...draft,
     forms: [
@@ -318,16 +354,17 @@ export function addForm(draft: ISummon, id = newId('forma')): ISummon {
       {
         id,
         name: '',
-        ...(last?.level ? { level: Math.min(20, last.level + 1) } : {}),
+        ...(origin?.level ? { level: Math.min(20, origin.level + 1) } : {}),
         sheet: {},
+        ...(parentId ? { parentId } : {}),
       },
     ],
-    // The new form starts equal to the last one, abilities included.
-    powers: draft.powers.map((power) =>
-      last && power.formIds?.includes(last.id)
-        ? { ...power, formIds: [...power.formIds, id] }
-        : power
-    ),
+    // The new form starts equal to its origin, abilities and yields included.
+    powers: following(draft.powers, origin?.id, id),
+    ...(draft.drops ? { drops: following(draft.drops, origin?.id, id) } : {}),
+    ...(draft.products
+      ? { products: following(draft.products, origin?.id, id) }
+      : {}),
   };
 }
 
@@ -358,6 +395,10 @@ const PART_NAMES: Record<string, string> = {
   endsWhen: 'término',
   resummon: 'reinvocação',
   description: 'outras regras da invocação',
+  traits: 'traços',
+  actions: 'ações',
+  bonusActions: 'ações bônus',
+  reactions: 'reações',
 };
 
 /** Keys whose "nothing" can be written down, so it is kept by writing it. */
@@ -370,6 +411,10 @@ const EMPTY_VALUES: Record<string, () => unknown> = {
   languages: () => [],
   defenses: () => ({}),
   senses: () => ({}),
+  traits: () => [],
+  actions: () => [],
+  bonusActions: () => [],
+  reactions: () => [],
 };
 
 const same = (a: unknown, b: unknown): boolean => {
@@ -391,6 +436,13 @@ const shownById = (draft: ISummon) =>
     draft.forms.map((f) => [f.id, shownAs(draft, draft.forms, f.id)] as const)
   );
 
+/** The forms of a line whose sheet comes from the Bestiary. */
+const bestiaryIn = (line: ISummonForm[]) =>
+  line
+    .filter((f) => f.monster?.useSheet)
+    .map((f) => f.id)
+    .join();
+
 /**
  * The forms in a new order (or without or with one of them), each still showing
  * what `shown` says: what would change, whether it came from another form or
@@ -400,13 +452,17 @@ const shownById = (draft: ISummon) =>
 function keepingValues(
   draft: ISummon,
   next: ISummonForm[],
-  shown: Map<string, IEffectiveForm>
+  shown: Map<string, IEffectiveForm>,
+  hidden = hiddenFormIds(draft.forms)
 ) {
   const forms: ISummonForm[] = [];
   const notes: string[] = [];
   for (const original of next) {
     const old = shown.get(original.id) as IEffectiveForm;
     const now = shownAs(draft, [...forms, original], original.id);
+    // A sheet that follows the Bestiary is not in the draft: writing what it
+    // shows would cover the live one, so only the staff can check it.
+    const follows = !!original.monster?.useSheet;
     const gained: string[] = [];
     let form = original;
     const write = (
@@ -420,7 +476,10 @@ function keepingValues(
       };
     };
 
-    for (const part of ['sheet', 'summoning'] as const) {
+    const parts = follows
+      ? (['summoning'] as const)
+      : (['sheet', 'summoning'] as const);
+    for (const part of parts) {
       const was = (old[part] ?? {}) as TRecord;
       const is = (now[part] ?? {}) as TRecord;
       for (const key of new Set([...Object.keys(was), ...Object.keys(is)])) {
@@ -451,7 +510,7 @@ function keepingValues(
         }
       }
     }
-    if (old.image !== now.image) {
+    if (!follows && old.image !== now.image) {
       if (old.image) form = { ...form, image: old.image };
       else gained.push('imagem');
     }
@@ -460,6 +519,25 @@ function keepingValues(
         `${form.name || 'A forma sem nome'} passou a herdar ${[...new Set(gained)].join(', ')}, que não tinha.`
       );
     }
+    const name = form.name || 'A forma sem nome';
+    const at = draft.forms.findIndex((f) => f.id === form.id);
+    if (
+      at >= 0 &&
+      bestiaryIn(lineageOf(draft.forms, at)) !==
+        bestiaryIn(lineageOf([...forms, form], forms.length))
+    ) {
+      notes.push(
+        `${name} mudou de origem em relação a uma ficha do Bestiário: confira o que ela mostra.`
+      );
+    }
+    // Reordering or removing never reveals a form.
+    const covered = hiddenFormIds([...forms, form]).has(form.id);
+    if (hidden.has(form.id) && !covered) {
+      form = { ...form, hidden: true };
+      notes.push(`${name} foi marcada como oculta, para continuar escondida.`);
+    } else if (!hidden.has(form.id) && covered) {
+      notes.push(`${name} passou a ficar oculta, por vir de uma forma oculta.`);
+    }
     forms.push(form);
   }
   return { forms, notes };
@@ -467,10 +545,21 @@ function keepingValues(
 
 export function moveForm(draft: ISummon, index: number, step: -1 | 1) {
   const next = [...draft.forms];
-  [next[index], next[index + step]] = [next[index + step], next[index]];
+  const [first, second] = [next[index], next[index + step]];
+  if (first.parentId === second.id || second.parentId === first.id) {
+    return {
+      draft,
+      notes: ['Uma forma não pode vir antes da forma de que ela se origina.'],
+    };
+  }
+  [next[index], next[index + step]] = [second, first];
   const { forms, notes } = keepingValues(draft, next, shownById(draft));
   return { draft: { ...draft, forms }, notes };
 }
+
+type TYields = 'drops' | 'products';
+const YIELDS: TYields[] = ['drops', 'products'];
+const USES: TUse[] = ['summon', 'animal'];
 
 /** What a removal took away, so that it can be undone before saving. */
 export interface IRemoval {
@@ -478,15 +567,41 @@ export interface IRemoval {
   index: number;
   /** What the form read as when it was removed. */
   shown: IEffectiveForm;
+  /** It was hidden, by its own mark or its origin's. */
+  hidden: boolean;
   /** Ids of the abilities that listed the form. */
   powerIds: string[];
-  /** The neighbour as it was and as the removal left it. */
+  yieldIds: Record<TYields, string[]>;
+  /** What each use said about the form. */
+  overrides: Partial<Record<TUse, IFormOverride>>;
+  /** The next of the main line as it was and as the removal left it. */
   neighbour?: { before: ISummonForm; after: ISummonForm };
 }
 
 export type TRemoveResult =
   | { ok: false; reason: string }
   | { ok: true; draft: ISummon; removal: IRemoval; notes: string[] };
+
+/** The overrides with the entry of `formId` set, or taken out. */
+function withOverride(
+  overrides: ISummon['overrides'],
+  formId: string,
+  taken: IRemoval['overrides']
+): ISummon['overrides'] {
+  const next: NonNullable<ISummon['overrides']> = { ...overrides };
+  for (const use of USES) {
+    const override: IUseOverride = { ...next[use] };
+    const forms = { ...override.forms };
+    const back = taken[use];
+    if (back) forms[formId] = back;
+    else delete forms[formId];
+    if (isEmpty(forms)) delete override.forms;
+    else override.forms = forms;
+    if (isEmpty(override)) delete next[use];
+    else next[use] = override;
+  }
+  return isEmpty(next) ? undefined : next;
+}
 
 /** `usage`: links per form id, so that a form in use is refused at once. */
 export function removeForm(
@@ -505,9 +620,17 @@ export function removeForm(
       reason: `Esta forma não pode ser removida: ${links === 1 ? '1 vínculo a usa' : `${links} vínculos a usam`}. Antes, troque a forma ${links === 1 ? 'dele' : 'deles'} ou desvincule na gaveta do jogador.`,
     };
   }
-  const only = draft.powers.filter(
-    (p) => p.formIds?.length && p.formIds.every((id) => id === form.id)
-  );
+  const branches = draft.forms.filter((f) => f.parentId === form.id);
+  if (branches.length) {
+    const names = branches.map((f) => f.name || 'forma sem nome').join(', ');
+    return {
+      ok: false,
+      reason: `Outras formas se originam desta: ${names}. Remova-as ou mude a origem delas antes.`,
+    };
+  }
+  const isOnly = (r: { formIds?: string[] }) =>
+    !!r.formIds?.length && r.formIds.every((id) => id === form.id);
+  const only = draft.powers.filter(isOnly);
   if (only.length) {
     const names = only.map((p) => p.name || 'habilidade sem nome').join(', ');
     return {
@@ -515,13 +638,48 @@ export function removeForm(
       reason: `Só esta forma tem: ${names}. Marque outra forma na habilidade ou remova a habilidade antes.`,
     };
   }
+  const yields = YIELDS.flatMap((key) => (draft[key] ?? []).filter(isOnly));
+  if (yields.length) {
+    return {
+      ok: false,
+      reason: `Só esta forma dá: ${yields.map((y) => y.name).join(', ')}. Mude as formas desses itens ou remova-os antes.`,
+    };
+  }
   const shown = shownById(draft);
+  const hidden = hiddenFormIds(draft.forms);
   const { forms, notes } = keepingValues(
     draft,
     draft.forms.filter((_, i) => i !== index),
-    shown
+    shown,
+    hidden
   );
-  const before = draft.forms[index + 1];
+  const before = form.parentId
+    ? undefined
+    : draft.forms.find((f, i) => i > index && !f.parentId);
+
+  const listing = (records: { id: string; formIds?: string[] }[] = []) =>
+    records.filter((r) => r.formIds?.includes(form.id)).map((r) => r.id);
+  const without = <T extends { formIds?: string[] }>(records: T[]) =>
+    records.map((r) =>
+      r.formIds?.includes(form.id)
+        ? { ...r, formIds: r.formIds.filter((id) => id !== form.id) }
+        : r
+    );
+  const next: ISummon = { ...draft, forms, powers: without(draft.powers) };
+  if (draft.drops) next.drops = without(draft.drops);
+  if (draft.products) next.products = without(draft.products);
+
+  const overrides: IRemoval['overrides'] = {};
+  for (const use of USES) {
+    const taken = draft.overrides?.[use]?.forms?.[form.id];
+    if (taken) overrides[use] = taken;
+  }
+  if (!isEmpty(overrides)) {
+    const rest = withOverride(draft.overrides, form.id, {});
+    if (rest) next.overrides = rest;
+    else delete next.overrides;
+  }
+
   return {
     ok: true,
     notes,
@@ -529,20 +687,23 @@ export function removeForm(
       form,
       index,
       shown: shown.get(form.id) as IEffectiveForm,
-      powerIds: draft.powers
-        .filter((p) => p.formIds?.includes(form.id))
-        .map((p) => p.id),
-      ...(before ? { neighbour: { before, after: forms[index] } } : {}),
+      hidden: hidden.has(form.id),
+      powerIds: listing(draft.powers),
+      yieldIds: {
+        drops: listing(draft.drops),
+        products: listing(draft.products),
+      },
+      overrides,
+      ...(before
+        ? {
+            neighbour: {
+              before,
+              after: forms.find((f) => f.id === before.id) as ISummonForm,
+            },
+          }
+        : {}),
     },
-    draft: {
-      ...draft,
-      forms,
-      powers: draft.powers.map((p) =>
-        p.formIds?.includes(form.id)
-          ? { ...p, formIds: p.formIds.filter((id) => id !== form.id) }
-          : p
-      ),
-    },
+    draft: next,
   };
 }
 
@@ -551,30 +712,46 @@ export function removeForm(
  * as they do now, even if they were reordered in between.
  */
 export function undoRemoval(draft: ISummon, removal: IRemoval) {
-  const { form, index, powerIds, neighbour } = removal;
+  const { form, index, powerIds, yieldIds, neighbour } = removal;
   const restored = draft.forms.map((f) =>
     neighbour && f === neighbour.after ? neighbour.before : f
   );
-  restored.splice(Math.min(index, restored.length), 0, form);
+  // A branch never comes back before its origin, wherever that went.
+  const origin = originIndex([...restored, form], restored.length);
+  const at = form.parentId ? Math.max(index, origin + 1) : index;
+  restored.splice(Math.min(at, restored.length), 0, form);
   const shown = shownById(draft).set(form.id, removal.shown);
-  const { forms, notes } = keepingValues(draft, restored, shown);
-  return {
-    notes,
-    draft: {
-      ...draft,
-      forms,
-      powers: draft.powers.map((p) =>
-        powerIds.includes(p.id) && p.formIds
-          ? {
-              ...p,
-              formIds: forms
-                .map((f) => f.id)
-                .filter((id) => id === form.id || p.formIds?.includes(id)),
-            }
-          : p
-      ),
-    },
+  const hidden = hiddenFormIds(draft.forms);
+  if (removal.hidden) hidden.add(form.id);
+  const { forms, notes } = keepingValues(draft, restored, shown, hidden);
+
+  const relisted = <T extends { id: string; formIds?: string[] }>(
+    records: T[],
+    ids: string[]
+  ) =>
+    records.map((r) =>
+      ids.includes(r.id) && r.formIds
+        ? {
+            ...r,
+            formIds: forms
+              .map((f) => f.id)
+              .filter((id) => id === form.id || r.formIds?.includes(id)),
+          }
+        : r
+    );
+  const next: ISummon = {
+    ...draft,
+    forms,
+    powers: relisted(draft.powers, powerIds),
   };
+  if (draft.drops) next.drops = relisted(draft.drops, yieldIds.drops);
+  if (draft.products) {
+    next.products = relisted(draft.products, yieldIds.products);
+  }
+  if (!isEmpty(removal.overrides)) {
+    next.overrides = withOverride(draft.overrides, form.id, removal.overrides);
+  }
+  return { notes, draft: next };
 }
 
 /** Null when the ability would be left without any form. */
@@ -688,8 +865,13 @@ export function placeOf(draft: ISummon, path: string): string {
     return at ? `Habilidade ${draft.powers[i]?.name || i + 1}` : 'Habilidades';
   }
   if (root === 'levels') return 'Progressão';
+  if (root === 'categories') return 'Usos da espécie';
   if (root === 'origin') return 'Origem';
   if (root === 'summoning') return 'Invocação';
+  if (root === 'diet') return 'Alimentação';
+  if (root === 'drops') return 'Drops';
+  if (root === 'products') return 'Produção em vida';
+  if (root === 'overrides') return 'Sobrescritas por uso';
   return 'Identidade';
 }
 

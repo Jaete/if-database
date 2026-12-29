@@ -21,6 +21,13 @@ const SummonSchema = new Schema<ISummon>(
     forms: [Schema.Types.Mixed],
     powers: [Schema.Types.Mixed],
     levels: [Schema.Types.Mixed],
+    // Without `default: undefined` a new document would store empty lists.
+    categories: { type: [String], default: undefined },
+    habitat: String,
+    diet: Schema.Types.Mixed,
+    drops: { type: [Schema.Types.Mixed], default: undefined },
+    products: { type: [Schema.Types.Mixed], default: undefined },
+    overrides: Schema.Types.Mixed,
   },
   // `minimize` would drop the empty groups (`sheet: {}`) of a draft.
   { timestamps: true, versionKey: false, minimize: false }

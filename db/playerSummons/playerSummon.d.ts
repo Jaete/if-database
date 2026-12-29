@@ -1,5 +1,5 @@
 import type { Types } from 'mongoose';
-import type { ISummonView } from '../summons/summon';
+import type { ISummonView, TUse } from '../summons/summon';
 
 /** A species linked to one player sheet (collection `playersummons`). */
 export interface IPlayerSummon {
@@ -9,6 +9,14 @@ export interface IPlayerSummon {
   name?: string;
   formId: string;
   image?: string;
+  /** Which use of the species this link is; absent = 'summon'. */
+  category?: TUse;
+  /** Progression and training. */
+  training?: string;
+  /** Notes on how it was raised; the player reads them. */
+  raising?: string;
+  /** Who answers for it, when that is not the character. */
+  caretaker?: string;
   /** Staff only. */
   notes?: string;
   createdBy: string;
@@ -28,5 +36,7 @@ export interface IPlayerSummonView extends Omit<IPlayerSummon, 'createdBy'> {
   _id: string;
   /** Staff only. */
   createdBy?: string;
+  /** Staff only: the form the player sees, when `formId` is hidden. */
+  playerFormId?: string;
   summon: ISummonView;
 }

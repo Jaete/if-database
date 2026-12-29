@@ -16,13 +16,17 @@ interface IProps {
 /** Choose a sheet, check what was read, open it in the form. Saves nothing. */
 const SummonImport = ({ onClose }: IProps) => {
   const handles = useCssHandles(SummonImportHandles);
-  const { error, preview, loading, unsaved, pick, open } =
+  const { use, error, preview, loading, unsaved, pick, open } =
     useSummonImport(onClose);
   const fileId = useId();
   const errorId = useId();
 
   return (
-    <Modal isOpen onClose={onClose} title="Importar invocação">
+    <Modal
+      isOpen
+      onClose={onClose}
+      title={use === 'animal' ? 'Importar animal' : 'Importar invocação'}
+    >
       <div className={handles.summonImport}>
         <p className={handles.summonImportIntro}>
           Escolha a ficha em Markdown. Nada é gravado aqui: depois de conferir,
@@ -63,6 +67,7 @@ const SummonImport = ({ onClose }: IProps) => {
             warnings={preview.warnings}
             registered={preview.match?.name}
             published={preview.match?.status === 'published'}
+            refused={preview.refused}
             waiting={loading}
             unsaved={unsaved}
             onOpen={open}
