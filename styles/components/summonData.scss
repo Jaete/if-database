@@ -1,0 +1,225 @@
+@use '../../styles/globals' as *;
+
+.summonData {
+  @include flex-col-start();
+  width: 100%;
+  color: $color-text;
+}
+
+.summonDataByline {
+  display: grid;
+  justify-items: start;
+  gap: $spacing-3;
+  width: 100%;
+  margin: (-$spacing-3) 0 $spacing-5;
+}
+
+.summonDataSubtitle {
+  @include main-md($color-text-muted, $font-weight-regular, 1.4);
+}
+
+// Same seal as the card's, which sits over artwork.
+.summonDataSeal {
+  @include theme-scope(dark);
+  @include main-xs($color-accent, $font-weight-bold, 1.2);
+  padding: $spacing-1 $spacing-2;
+  border: 1px dashed $color-accent-line;
+  border-radius: $radius-sm;
+  background: with-alpha($surface, 0.95);
+}
+
+// The form tabs stay at hand while the sheet scrolls.
+.summonDataForms {
+  position: sticky;
+  top: -$spacing-8;
+  z-index: 8;
+  width: 100%;
+  margin-bottom: $spacing-4;
+  padding-top: $spacing-2;
+  background: $surface-elevated;
+
+  @include mobile {
+    top: -$spacing-5;
+  }
+}
+
+.summonDataNoImage {
+  @include flex-col-center();
+  gap: $spacing-2;
+  width: 100%;
+  margin-bottom: $spacing-2;
+  padding: $spacing-6 $spacing-4;
+  border: 1px dashed $color-border-strong;
+  border-radius: $radius-lg;
+  background: $surface;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.4, 0, center);
+
+  svg {
+    width: $spacing-16;
+    height: $spacing-16;
+    color: $color-accent-line;
+  }
+}
+
+.summonDataFormText {
+  width: 100%;
+  margin-top: $spacing-3;
+  white-space: pre-line;
+  @include main-sm($color-text, $font-weight-regular, 1.65);
+}
+
+.summonDetails {
+  width: 100%;
+  margin-top: $spacing-2;
+
+  > summary {
+    display: inline-flex;
+    align-items: center;
+    gap: $spacing-2;
+    min-height: $spacing-11;
+    list-style: none;
+    cursor: pointer;
+    @include main-sm($color-accent, $font-weight-semibold, 1.4);
+    @include focus-ring;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    svg {
+      width: $spacing-4;
+      height: $spacing-4;
+      transition: rotate 0.15s;
+    }
+  }
+
+  &[open] > summary svg {
+    rotate: 180deg;
+  }
+}
+
+.summonDetailsText {
+  white-space: pre-line;
+  @include main-sm($color-text, $font-weight-regular, 1.65);
+}
+
+.summonDataCalc {
+  width: 100%;
+  margin-top: $spacing-5;
+  padding: $spacing-4;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  background: $surface;
+}
+
+// Label column: the values may be long.
+.summonDataRows {
+  .infoRow {
+    display: grid;
+    grid-template-columns: $spacing-20 * 1.6 minmax(0, 1fr);
+    gap: $spacing-3;
+    padding: $spacing-2 0;
+
+    @include mobile {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+    }
+  }
+
+  abbr {
+    text-decoration: none;
+  }
+}
+
+.summonDataNote {
+  display: block;
+  color: $color-text-muted;
+}
+
+// Term and number share a line; the reading goes below them.
+.summonDataList {
+  display: block;
+  width: 100%;
+
+  > abbr {
+    margin-right: $spacing-2;
+  }
+
+  > .formulaValue {
+    display: inline;
+  }
+}
+
+// The cards of one section, stacked.
+.statSection > .summonDataList {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-3;
+}
+
+// Use blocks: a wider term column, and flush inside an ability card.
+.summonPowerUse,
+.summonInvocationUse {
+  width: 100%;
+
+  .powerUsage.powerUsage {
+    overflow-wrap: break-word;
+
+    .powerUsageFacts > div {
+      grid-template-columns: $spacing-20 * 1.45 minmax(0, 1fr);
+    }
+  }
+}
+
+.summonPowerUse .powerUsage.powerUsage {
+  margin-top: $spacing-3;
+  border-width: 1px 0 0;
+  border-radius: 0;
+  background: none;
+
+  .powerUsagePart,
+  .powerUsageFacts {
+    padding-inline: 0;
+  }
+}
+
+.summonInvocationNote {
+  margin-top: $spacing-2;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+}
+
+.summonPowerStaff {
+  margin-top: $spacing-2;
+  @include mono-xs($color-text-muted, $font-weight-regular, 1.4);
+}
+
+.summonDataMarks {
+  width: 100%;
+  list-style: none;
+}
+
+.summonDataMark {
+  display: grid;
+  grid-template-columns: $spacing-20 minmax(0, 1fr) auto;
+  gap: $spacing-3;
+  align-items: center;
+  min-height: $spacing-11;
+  border-bottom: 1px solid $color-border;
+
+  &:last-child {
+    border-bottom: 0;
+  }
+
+  > span:first-child {
+    @include mono-sm($color-text-muted, $font-weight-regular);
+  }
+
+  > b {
+    @include main-sm($color-text, $font-weight-semibold, 1.35);
+  }
+
+  &--open > b {
+    color: $color-text-muted;
+    font-weight: $font-weight-regular;
+  }
+}

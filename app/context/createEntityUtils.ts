@@ -35,7 +35,10 @@ export function createEntityUtils<T extends IEntityRef>({
    */
   const failure = async (res: Response, fallback: string) => {
     const body = await res.json().catch(() => null);
-    return new Error(body?.error || fallback);
+    // `errors`: where each problem is, for the forms that can point at it.
+    return Object.assign(new Error(body?.error || fallback), {
+      errors: body?.errors,
+    });
   };
   // O JSON.stringify fica dentro de try/catch porque um formulário com
   // referência circular falharia aqui de um jeito difícil de rastrear.

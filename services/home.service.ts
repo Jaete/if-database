@@ -9,6 +9,7 @@ import Monster from '../db/monsters/monsters';
 import Player from '../db/players/players';
 import Race from '../db/races/races';
 import Spell from '../db/spells/spells';
+import Summon from '../db/summons/summons';
 import Talent from '../db/talents/talents';
 import { adventureLabel } from '../lib/adventure';
 import { adventureTurn, isViewerTurn } from '../lib/adventureTurn';
@@ -191,6 +192,14 @@ async function showcaseRaces(): Promise<IHomeRace[]> {
 async function sectionCounts(role: string) {
   const queries: [string, () => Promise<number>][] = [
     ['/monsters', async () => Monster.estimatedDocumentCount()],
+    [
+      '/summons',
+      // A draft species only exists for the staff.
+      async () =>
+        isStaff(role)
+          ? Summon.estimatedDocumentCount()
+          : Summon.countDocuments({ status: 'published' }),
+    ],
     ['/citizens', async () => Citizen.estimatedDocumentCount()],
     ['/races', async () => Race.estimatedDocumentCount()],
     ['/players', async () => Player.estimatedDocumentCount()],

@@ -152,6 +152,69 @@
   pointer-events: none;
 }
 
+.cgSearchField {
+  position: relative;
+}
+
+.cgFilters {
+  margin-top: $spacing-4;
+}
+
+// Optional, with filters: the header stays in the flow, and the count and the
+// clear button stick to the top instead.
+.cgHeader--static {
+  position: static;
+  width: 100%;
+}
+
+.cgSearchContainer--clearable {
+  margin-bottom: 0;
+}
+
+// Keeps its height while empty, so filtering never shifts the grid.
+.cgFilterNote {
+  @include flex-row-between();
+  flex-wrap: wrap;
+  align-items: center;
+  width: 100%;
+  max-width: 600px;
+  min-height: $spacing-11;
+  margin-bottom: $spacing-2;
+  position: sticky;
+  top: $spacing-4;
+  z-index: 10;
+  border-radius: $radius-md;
+  pointer-events: none;
+  @include main-sm($color-text-muted, $font-weight-regular);
+  @include focus-ring;
+
+  // Level with the menu button fixed at the corner, and clear of it.
+  @include mobile {
+    top: $spacing-3;
+  }
+
+  &--active {
+    padding-left: $spacing-3;
+    box-shadow: inset 0 0 0 1px $color-border;
+    background: $color-bg;
+    pointer-events: auto;
+
+    @include mobile {
+      padding-left: $spacing-11;
+    }
+  }
+}
+
+.cgClearFilters {
+  @include btn-ghost;
+  @include main-sm($color-accent, $font-weight-semibold);
+  min-height: $spacing-11;
+  padding: 0 $spacing-3;
+  border-radius: $radius-md;
+  cursor: pointer;
+  @include focus-ring;
+}
+
 .cgCompactSearchBar {
   display: none;
   width: 100%;
@@ -261,4 +324,20 @@
   to {
     background-position: -200% 0;
   }
+}
+
+// Optional wider columns, for detailed cards. After the rules above, whose
+// column counts they replace.
+.cgGrid--wide,
+.cgGridLoading--wide {
+  grid-template-columns: repeat(auto-fill, minmax(min(350px, 100%), 1fr));
+
+  @include mobile {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.cgGridLoading--wide .cgGridSkeleton {
+  aspect-ratio: auto;
+  height: 160px;
 }

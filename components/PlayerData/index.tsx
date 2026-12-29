@@ -4,6 +4,7 @@ import type IPlayer from '@/db/players/player';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import CitizenData from '../CitizenData';
 import CopyFichaTag from '../CopyFichaTag';
+import PlayerSummons from '../PlayerSummons';
 import AuditLog from '../AuditLog';
 import StatSection from '../StatSection';
 import InfoRow from '../InfoRow';
@@ -53,6 +54,8 @@ const PlayerData = ({ player }: IProps) => {
         </StatSection>
       )}
       <CitizenData citizen={player} />
+      {/* Keyed: nothing of one sheet's list survives into the next. */}
+      <PlayerSummons key={player.slug} player={player} />
     </>
   );
 };

@@ -2,10 +2,17 @@
 
 import { useCssHandles, applyModifiers } from '@/hooks/useCssHandles';
 import TabBarHandles from './handles';
-import { useTabs } from '@/app/context/TabContext';
+import { useTabs, type ITab } from '@/app/context/TabContext';
 import '@/styles/components/tabBar.scss';
 
-const TabBar = () => {
+interface IProps {
+  /** Takes over closing a tab, to ask first; `close` then does it. */
+  beforeClose?: (tab: ITab, close: () => void) => void;
+  /** No switching nor closing for now. */
+  locked?: boolean;
+}
+
+const TabBar = ({ beforeClose, locked }: IProps) => {
   const handles = useCssHandles(TabBarHandles);
   const { tabs, activeTabId, setActiveTabId, closeTab } = useTabs();
 
@@ -25,14 +32,19 @@ const TabBar = () => {
               key={tab.id}
               type="button"
               className={itemClass}
-              onClick={() => setActiveTabId(tab.id)}
+              aria-disabled={locked || undefined}
+              onClick={() => {
+                if (!locked) setActiveTabId(tab.id);
+              }}
             >
               <span className={handles.tabBarLabel}>{tab.label}</span>
               <span
                 className={handles.tabBarCloseBtn}
                 onClick={(e) => {
                   e.stopPropagation();
-                  closeTab(tab.id);
+                  if (locked) return;
+                  if (beforeClose) beforeClose(tab, () => closeTab(tab.id));
+                  else closeTab(tab.id);
                 }}
                 role="button"
                 aria-label={`Fechar ${tab.label}`}

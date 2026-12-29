@@ -7,10 +7,12 @@ import ItemModel from '../db/items/items';
 import MedalModel from '../db/medals/medals';
 import MonsterModel from '../db/monsters/monsters';
 import PlayerModel from '../db/players/players';
+import PlayerSummonModel from '../db/playerSummons/playerSummons';
 import PortalModel from '../db/portal/portals';
 import PortalRevisionModel from '../db/portalRevisions/portalRevisions';
 import RaceModel from '../db/races/races';
 import SpellModel from '../db/spells/spells';
+import SummonModel from '../db/summons/summons';
 import { IMAGE_ID, uploadedImageId } from '../lib/imageUrl';
 
 export const MAX_INPUT_BYTES = 10 * 1024 * 1024;
@@ -176,6 +178,8 @@ export async function deleteUnreferencedImages(ids: Iterable<string>) {
         ItemModel.exists({ icon: url }),
         ItemCategoryModel.exists({ banner: url }),
         MedalModel.exists({ icon: url }),
+        SummonModel.exists({ $or: [{ icon: url }, { 'forms.image': url }] }),
+        PlayerSummonModel.exists({ image: url }),
       ]);
       if (used.some(Boolean)) continue;
       await ImageModel.deleteOne({ _id: id });

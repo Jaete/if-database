@@ -8,7 +8,13 @@ import '@/styles/components/segmented.scss';
 interface IProps {
   label: string;
   value: string;
-  options: readonly { value: string; label: string; count?: number }[];
+  options: readonly {
+    value: string;
+    label: string;
+    count?: number;
+    /** Small text after the label. */
+    note?: string;
+  }[];
   onChange: (next: string) => void;
   /** `tabs`: underlined row that scrolls; `boxed`: segmented control. */
   variant?: 'boxed' | 'tabs';
@@ -67,6 +73,9 @@ const Segmented = ({
             {option.label}
             {option.count !== undefined && (
               <small className={handles.segmentedCount}>{option.count}</small>
+            )}
+            {option.note && (
+              <small className={handles.segmentedCount}>{option.note}</small>
             )}
           </button>
         );

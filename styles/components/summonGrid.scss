@@ -1,0 +1,41 @@
+@use '../../styles/globals' as *;
+
+.summonGrid {
+  display: contents;
+
+  // A summon sheet is long and wordy: a wider drawer between the phone and a
+  // large screen, on this page only.
+  .drawer:not(.drawer--left) {
+    @media (min-width: 750px) and (max-width: 1100px) {
+      width: 60%;
+    }
+  }
+
+  .cgTitle {
+    @include mobile {
+      text-align: center;
+    }
+  }
+
+  .drawerContent {
+    padding-bottom: $spacing-20;
+  }
+}
+
+.summonGridFilters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: $spacing-3;
+
+  @include mobile {
+    gap: $spacing-2;
+  }
+}
+
+.summonGridPortrait {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: with-alpha($color-accent-line, 0.45);
+}

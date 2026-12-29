@@ -22,6 +22,8 @@ interface IProps {
   showNone?: boolean;
   /** How to open the ability a variation names; undefined = plain text. */
   openPower?: (powerId: string) => (() => void) | undefined;
+  /** Replaces the meaning under each activation (e.g. who spends it). */
+  meaning?: string;
 }
 
 /** A short cost sits beside the only activation; a long one gets its line. */
@@ -31,7 +33,13 @@ const SIDE_COST = 13;
  * The use of one ability, always in this order: activation and cost, trigger,
  * duration, range and limit. Only what it has.
  */
-const PowerUsage = ({ usage, extra = [], showNone, openPower }: IProps) => {
+const PowerUsage = ({
+  usage,
+  extra = [],
+  showNone,
+  openPower,
+  meaning,
+}: IProps) => {
   const handles = useCssHandles(PowerUsageHandles);
   const { head, join, parts } = partsOf(usage);
   const { cost } = usage;
@@ -123,7 +131,7 @@ const PowerUsage = ({ usage, extra = [], showNone, openPower }: IProps) => {
               )}
               {part.meaning && (
                 <span className={handles.powerUsageMeaning}>
-                  {part.meaning}
+                  {meaning ?? part.meaning}
                 </span>
               )}
               {part.trigger && (
@@ -144,8 +152,8 @@ const PowerUsage = ({ usage, extra = [], showNone, openPower }: IProps) => {
       )}
       {facts.length > 0 && (
         <dl className={handles.powerUsageFacts}>
-          {facts.map(([term, value]) => (
-            <div key={term}>
+          {facts.map(([term, value], i) => (
+            <div key={`${term}-${i}`}>
               <dt>{term}</dt>
               <dd>{value}</dd>
             </div>

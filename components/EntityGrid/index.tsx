@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import type { IGridEntity } from './useEntityGrid';
@@ -29,6 +29,10 @@ export interface IEntityFormProps<T, F> {
   externalFormData?: F;
   onFormDataChange?: (data: F) => void;
   onClose: () => void;
+  /** The tab's data as it was opened. */
+  openedFormData?: F;
+  /** Given with `beforeCloseForm`: the form's "cancel", which may ask. */
+  onCancel?: () => void;
 }
 
 interface ILabels {
@@ -56,6 +60,30 @@ interface IProps<T extends IGridEntity, F> {
   // começar do zero e importar do fórum.
   renderCreateAction?: (start: (formData?: F) => void) => ReactNode;
   initialSelectedSlug?: string;
+  /**
+   * Controls under the search field. With them the header neither sticks nor
+   * collapses, so scrolling never moves the page.
+   */
+  filters?: ReactNode;
+  /** Narrows the list on top of the search by name. */
+  filter?: (entity: T) => boolean;
+  /** Whether `filter` is narrowing the list now. */
+  filtersActive?: boolean;
+  /** Empty state while searching or filtering; else `labels.emptyState`. */
+  filteredEmptyState?: string;
+  /**
+   * Used only with `filters`: while searching or filtering, a bar that sticks
+   * to the top shows the count and a button that clears the search and calls
+   * this.
+   */
+  onClearFilters?: () => void;
+  /** Columns of at least 350px, for detailed cards; four columns otherwise. */
+  wideCards?: boolean;
+  /**
+   * Takes over closing a form (X, Escape, cancel), to ask or to wait; `close`
+   * then does it. Saving closes without going through here.
+   */
+  beforeCloseForm?: (close: () => void) => void;
 }
 
 const EntityGrid = <T extends IGridEntity, F>({
@@ -70,6 +98,13 @@ const EntityGrid = <T extends IGridEntity, F>({
   renderForm,
   renderCreateAction,
   initialSelectedSlug,
+  filters,
+  filter,
+  filtersActive,
+  filteredEmptyState,
+  onClearFilters,
+  wideCards,
+  beforeCloseForm,
 }: IProps<T, F>) => {
   const handles = useCssHandles(EntityGridHandles);
   const {
@@ -103,7 +138,11 @@ const EntityGrid = <T extends IGridEntity, F>({
     emptyForm,
     createTabLabel: labels.createTab,
     initialSelectedSlug,
+    filter,
   });
+
+  const guarded = (close: () => void) =>
+    beforeCloseForm ? () => beforeCloseForm(close) : close;
 
   const createButton = (compact: boolean) =>
     renderCreateAction ? (
@@ -118,10 +157,33 @@ const EntityGrid = <T extends IGridEntity, F>({
       </button>
     );
 
+  // Cleared along with its button, the focus goes to the bar, which stays on
+  // screen; focusing the search field would scroll, or open a phone keyboard.
+  const filterNoteRef = useRef<HTMLDivElement>(null);
+  const clearable = !!filters && !!onClearFilters;
+  // Collapsing the header shortens the page, which can undo the very scroll.
+  const compact = isSticky && !filters;
+  const wide = (handle: string) =>
+    wideCards ? `${handle} ${applyModifiers(handle, 'wide')}` : handle;
+
+  const narrowed = searchTerm.length > 0 || !!filtersActive;
+  const countLabel = `${filtered.length} resultado${filtered.length !== 1 ? 's' : ''}`;
   const resultsCount = searchTerm.length > 0 && (
-    <span className={handles.cgResultsCount}>
-      {filtered.length} resultado{filtered.length !== 1 ? 's' : ''}
-    </span>
+    <span className={handles.cgResultsCount}>{countLabel}</span>
+  );
+
+  const searchField = (
+    <>
+      <input
+        type="text"
+        className={handles.cgSearchInput}
+        placeholder={labels.searchPlaceholder}
+        value={searchTerm}
+        onChange={(e) => setSearchTerm(e.target.value)}
+      />
+      {/* With a clear button, the count goes beside it. */}
+      {!clearable && resultsCount}
+    </>
   );
 
   return (
@@ -130,7 +192,7 @@ const EntityGrid = <T extends IGridEntity, F>({
     >
       <div ref={sentinelRef} className={handles.cgHeaderSentinel} />
       <header
-        className={`${handles.cgHeader}${isSticky ? ` ${applyModifiers(handles.cgHeader, 'compact')}` : ''}`}
+        className={`${handles.cgHeader}${compact ? ` ${applyModifiers(handles.cgHeader, 'compact')}` : ''}${filters ? ` ${applyModifiers(handles.cgHeader, 'static')}` : ''}`}
       >
         <h1 className={handles.cgTitle}>{labels.title}</h1>
         <p className={handles.cgSubtitle}>{labels.subtitle}</p>
@@ -154,21 +216,45 @@ const EntityGrid = <T extends IGridEntity, F>({
       </header>
 
       <div
-        className={`${handles.cgSearchContainer}${isSticky ? ` ${applyModifiers(handles.cgSearchContainer, 'hidden')}` : ''}`}
+        className={`${handles.cgSearchContainer}${compact ? ` ${applyModifiers(handles.cgSearchContainer, 'hidden')}` : ''}${clearable ? ` ${applyModifiers(handles.cgSearchContainer, 'clearable')}` : ''}`}
       >
-        <input
-          type="text"
-          className={handles.cgSearchInput}
-          placeholder={labels.searchPlaceholder}
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-        />
-        {resultsCount}
+        {filters ? (
+          // The count is positioned against its own field, not the filters.
+          <div className={handles.cgSearchField}>{searchField}</div>
+        ) : (
+          searchField
+        )}
+        {filters && <div className={handles.cgFilters}>{filters}</div>}
       </div>
 
-      <div className={handles.cgGrid}>
+      {/* Outside the search container, so it can stick for the whole list.
+          Always mounted: a live region has to exist before its text changes. */}
+      {clearable && (
+        <div
+          ref={filterNoteRef}
+          tabIndex={-1}
+          className={`${handles.cgFilterNote}${narrowed ? ` ${applyModifiers(handles.cgFilterNote, 'active')}` : ''}`}
+        >
+          <span role="status">{narrowed ? countLabel : ''}</span>
+          {narrowed && (
+            <button
+              type="button"
+              className={handles.cgClearFilters}
+              onClick={() => {
+                filterNoteRef.current?.focus({ preventScroll: true });
+                setSearchTerm('');
+                onClearFilters?.();
+              }}
+            >
+              Limpar busca e filtros
+            </button>
+          )}
+        </div>
+      )}
+
+      <div className={wide(handles.cgGrid)}>
         {loading ? (
-          <div className={handles.cgGridLoading}>
+          <div className={wide(handles.cgGridLoading)}>
             {Array.from({ length: 8 }).map((_, i) => (
               <div key={i} className={handles.cgGridSkeleton} />
             ))}
@@ -187,7 +273,9 @@ const EntityGrid = <T extends IGridEntity, F>({
           ))
         )}
         {!loading && filtered.length === 0 && (
-          <div className={handles.cgEmptyState}>{labels.emptyState}</div>
+          <div className={handles.cgEmptyState}>
+            {(narrowed && filteredEmptyState) || labels.emptyState}
+          </div>
         )}
       </div>
 
@@ -201,7 +289,7 @@ const EntityGrid = <T extends IGridEntity, F>({
       {/* Edição direta (clique em editar, sem abrir aba) */}
       <Modal
         isOpen={isDirectModalOpen && !!directEdit}
-        onClose={handleDirectModalClose}
+        onClose={guarded(handleDirectModalClose)}
         title={`Editando: ${directEdit?.name || ''}`}
         sectionRail
       >
@@ -210,13 +298,16 @@ const EntityGrid = <T extends IGridEntity, F>({
             entity: directEdit,
             mode: 'edit',
             onClose: handleDirectModalClose,
+            ...(beforeCloseForm && {
+              onCancel: guarded(handleDirectModalClose),
+            }),
           })}
       </Modal>
 
       {/* Edição por aba */}
       <Modal
         isOpen={!!activeTab}
-        onClose={handleTabModalClose}
+        onClose={guarded(handleTabModalClose)}
         title={activeTab?.label || 'Formulário'}
         sectionRail
       >
@@ -226,6 +317,10 @@ const EntityGrid = <T extends IGridEntity, F>({
             externalFormData: activeTab.formData,
             onFormDataChange: handleTabFormDataChange,
             onClose: handleTabModalClose,
+            openedFormData: activeTab.openedData,
+            ...(beforeCloseForm && {
+              onCancel: guarded(handleTabModalClose),
+            }),
           })}
       </Modal>
 

@@ -11,7 +11,7 @@ import {
   TextField,
   withKey,
   without,
-} from './fields';
+} from '../../PowerFields';
 import PowerFormHandles from './handles';
 
 interface IProps {

@@ -1,0 +1,35 @@
+@use '../../styles/globals' as *;
+
+.formulaValue {
+  display: block;
+  min-width: 0;
+}
+
+.formulaValueNumber {
+  @include mono-xl($color-text, $font-weight-bold, 1.25);
+}
+
+.formulaValueUnit {
+  @include main-sm($color-text-muted, $font-weight-regular);
+}
+
+.formulaValueReading {
+  display: block;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.45);
+}
+
+.formulaValueMissing {
+  display: block;
+  @include main-sm($color-warning, $font-weight-semibold, 1.45);
+}
+
+.formulaValueError {
+  display: block;
+  @include main-sm($color-error, $font-weight-semibold, 1.45);
+}
+
+.formulaValueCode {
+  display: block;
+  @include mono-sm($color-text, $font-weight-regular, 1.45);
+  overflow-wrap: anywhere;
+}

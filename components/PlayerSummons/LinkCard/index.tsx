@@ -1,0 +1,168 @@
+'use client';
+
+import type { IPlayerSummonView } from '@/db/playerSummons/playerSummon';
+import type IPlayer from '@/db/players/player';
+import type { TSpeedMode } from '@/db/summons/summon';
+import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
+import {
+  formulaNumber,
+  type IInvokerContext,
+  type TFormulaResult,
+} from '@/lib/summon/formula';
+import { formulaReading, resolveSummon } from '@/lib/summon/resolve';
+import AbilityCard from '@/components/AbilityCard';
+import FormulaValue from '@/components/FormulaValue';
+import InfoRow from '@/components/InfoRow';
+import InlineNotice from '@/components/InlineNotice';
+import SummonPortraitIcon from '@/components/Icons/SummonPortraitIcon';
+import { originMismatch } from '../origin';
+import type { TLinkDialogKind } from '../LinkDialog';
+import LinkCardHandles from './handles';
+
+interface IProps {
+  link: IPlayerSummonView;
+  player: IPlayer;
+  invoker: IInvokerContext;
+  isStaff: boolean;
+  canWrite: boolean;
+  /** Set when another card has the same name: tells their buttons apart. */
+  ordinal?: number;
+  onView: () => void;
+  onAction: (kind: TLinkDialogKind) => void;
+}
+
+/** Walking needs no name. */
+const SPEED_NAMES: Record<TSpeedMode, string> = {
+  walk: '',
+  fly: 'voo ',
+  swim: 'nado ',
+  climb: 'escalar ',
+  burrow: 'escavação ',
+};
+
+const LinkCard = ({
+  link,
+  player,
+  invoker,
+  isStaff,
+  canWrite,
+  ordinal,
+  onView,
+  onAction,
+}: IProps) => {
+  const handles = useCssHandles(LinkCardHandles);
+  const { summon } = link;
+  const who = link.name || summon.name;
+  // Null when the form was removed meanwhile: the creature is still listed.
+  const resolved = resolveSummon(summon, link.formId, invoker);
+  const image = link.image || resolved?.form.image;
+  const warning = isStaff ? originMismatch(player, summon) : '';
+  const modes = Object.entries(resolved?.speed ?? {}) as [
+    TSpeedMode,
+    TFormulaResult,
+  ][];
+  // Plain numbers fit in one line; a formula needs its own.
+  const plainSpeed = modes.every(
+    ([, r]) => r.state === 'number' && r.text === formulaNumber(r.value)
+  );
+
+  const button = (label: string, onClick: () => void, modifier?: string) => (
+    <button
+      type="button"
+      className={`${handles.playerSummonButton}${modifier ? ` ${applyModifiers(handles.playerSummonButton, modifier)}` : ''}`}
+      aria-label={`${label}: ${who}${ordinal ? `, ${ordinal}º vínculo` : ''}`}
+      onClick={onClick}
+    >
+      {label}
+    </button>
+  );
+
+  return (
+    <div className={handles.playerSummonCard} data-link={link._id}>
+      <AbilityCard
+        footer={
+          <>
+            <div className={handles.playerSummonHead}>
+              <span className={handles.playerSummonThumb}>
+                {image ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={image} alt="" />
+                ) : (
+                  <SummonPortraitIcon />
+                )}
+              </span>
+              <span>
+                <strong className={handles.playerSummonName}>{who}</strong>
+                <span className={handles.playerSummonMeta}>
+                  Espécie: {summon.name}
+                  {summon.status === 'draft' && ' (rascunho)'}
+                </span>
+                <span className={handles.playerSummonMeta}>
+                  Forma: {resolved?.form.name ?? 'não encontrada'}
+                </span>
+              </span>
+            </div>
+            {resolved && (
+              <div className={handles.playerSummonRows}>
+                {resolved.hp && (
+                  <InfoRow label="PV máximos:">
+                    <FormulaValue result={resolved.hp.value} hasInvoker />
+                  </InfoRow>
+                )}
+                {resolved.ac && (
+                  <InfoRow label="CA:">
+                    <FormulaValue result={resolved.ac.value} hasInvoker />
+                  </InfoRow>
+                )}
+                {(modes.length > 0 || resolved.speedNote) && (
+                  <InfoRow label="Deslocamento:">
+                    {plainSpeed
+                      ? modes
+                          .map(
+                            ([mode, result]) =>
+                              `${SPEED_NAMES[mode]}${formulaReading(result)} m`
+                          )
+                          .join(', ')
+                      : modes.map(([mode, result]) => (
+                          <span
+                            key={mode}
+                            className={handles.playerSummonSpeed}
+                          >
+                            {SPEED_NAMES[mode]}
+                            <FormulaValue result={result} unit="m" hasInvoker />
+                          </span>
+                        ))}
+                    {resolved.speedNote &&
+                      (modes.length
+                        ? ` (${resolved.speedNote})`
+                        : resolved.speedNote)}
+                  </InfoRow>
+                )}
+              </div>
+            )}
+            {warning && (
+              <div className={handles.playerSummonWarn}>
+                <InlineNotice tone="info">
+                  {warning} O vínculo continua valendo.
+                </InlineNotice>
+              </div>
+            )}
+            <div className={handles.playerSummonActions}>
+              {button('Ver espécie', onView)}
+              {canWrite && (
+                <>
+                  {button('Renomear', () => onAction('rename'))}
+                  {(summon.forms.length > 1 || !resolved) &&
+                    button('Trocar forma', () => onAction('form'))}
+                  {button('Desvincular', () => onAction('unlink'), 'danger')}
+                </>
+              )}
+            </div>
+          </>
+        }
+      />
+    </div>
+  );
+};
+
+export default LinkCard;

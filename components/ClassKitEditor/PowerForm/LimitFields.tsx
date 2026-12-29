@@ -11,10 +11,10 @@ import {
   RemoveButton,
   replaced,
   TextField,
-  Times,
   withKey,
   without,
-} from './fields';
+} from '../../PowerFields';
+import { Times } from './fields';
 import PowerFormHandles from './handles';
 
 export interface IPowerOption {

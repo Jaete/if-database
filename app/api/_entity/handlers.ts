@@ -44,7 +44,7 @@ interface IOptions<T> {
    * Reconhece o erro de validação do corpo que `update` lança: devolve a
    * mensagem para responder 400, ou null para seguir como falha interna.
    */
-  clientError?: (error: unknown) => string | null;
+  clientError?: (error: unknown) => string | Record<string, unknown> | null;
   /**
    * Redige o que a leitura PÚBLICA devolve (GET de lista e de item). Recebe se
    * quem lê é a staff do app (admin ou editor). `null` esconde o documento:
@@ -73,11 +73,13 @@ interface IOptions<T> {
   ) => ReturnType<IEntityService<T>['create']>;
 }
 
-// Classe ou raça única tomada por outra ficha ao mesmo tempo, ou ficha alterada
-// depois de carregada no editor: 409, não 400.
+// Classe ou raça única tomada por outra ficha ao mesmo tempo, ficha alterada
+// depois de carregada no editor, ou invocação em uso: 409, não 400.
 const isConflict = (error: unknown): error is Error =>
   error instanceof Error &&
-  ['UniqueConflictError', 'SheetConflictError'].includes(error.name);
+  ['UniqueConflictError', 'SheetConflictError', 'SummonConflictError'].includes(
+    error.name
+  );
 
 type SlugContext = { params: Promise<{ slug: string }> };
 
@@ -165,7 +167,10 @@ export function createCollectionHandlers<T>({
         }
         const refused = clientError?.(error);
         if (refused) {
-          return NextResponse.json({ error: refused }, { status: 400 });
+          return NextResponse.json(
+            typeof refused === 'string' ? { error: refused } : refused,
+            { status: 400 }
+          );
         }
         return serverError(error);
       }
@@ -235,7 +240,10 @@ export function createSlugHandlers<T>({
         }
         const refused = clientError?.(error);
         if (refused) {
-          return NextResponse.json({ error: refused }, { status: 400 });
+          return NextResponse.json(
+            typeof refused === 'string' ? { error: refused } : refused,
+            { status: 400 }
+          );
         }
         return serverError(error);
       }
@@ -254,6 +262,9 @@ export function createSlugHandlers<T>({
         if (!result.success) return notFound();
         return NextResponse.json({ success: true });
       } catch (error) {
+        if (isConflict(error)) {
+          return NextResponse.json({ error: error.message }, { status: 409 });
+        }
         return serverError(error);
       }
     },

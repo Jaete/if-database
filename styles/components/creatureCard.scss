@@ -230,3 +230,79 @@
     }
   }
 }
+
+// Optional parts, none of them in the bestiary card.
+.creatureCard--detailed {
+  height: 100%;
+  min-height: 160px;
+
+  @include mobile {
+    height: 100%;
+    min-height: 140px;
+  }
+
+  .creatureCardImage {
+    width: 150px;
+    height: auto;
+    align-self: stretch;
+
+    @include mobile {
+      width: 120px;
+    }
+  }
+
+  .creatureCardImg {
+    position: absolute;
+    inset: 0;
+  }
+
+  .creatureCardInfo {
+    min-width: 0;
+    padding: $spacing-4 $spacing-5;
+
+    @include mobile {
+      padding: $spacing-4 $spacing-3;
+    }
+  }
+
+  .creatureCardRarity {
+    max-width: 100%;
+  }
+
+  .creatureCardButton {
+    margin-top: $spacing-1;
+    min-height: $spacing-9;
+
+    @include mobile {
+      min-height: $spacing-11;
+    }
+  }
+}
+
+.creatureCardMeta {
+  @include main-sm($color-text-muted, $font-weight-regular, 1.35);
+}
+
+.creatureCardOpen {
+  all: unset;
+  cursor: pointer;
+}
+
+.creatureCard:has(.creatureCardOpen:focus-visible) {
+  outline: 2px solid $color-focus;
+  outline-offset: 2px;
+}
+
+// Over the artwork, which stays dark in both themes.
+.creatureCardSeal {
+  @include theme-scope(dark);
+  @include main-xs($color-accent, $font-weight-bold, 1.2);
+  position: absolute;
+  top: $spacing-2;
+  left: $spacing-2;
+  z-index: 3;
+  padding: $spacing-1 $spacing-2;
+  border: 1px dashed $color-accent-line;
+  border-radius: $radius-sm;
+  background: with-alpha($surface, 0.95);
+}

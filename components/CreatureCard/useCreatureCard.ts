@@ -1,20 +1,27 @@
 'use client';
 
-import type ICreature from '@/db/creatures/creatures.d';
 import { useAuth } from '@/app/context/AuthContext';
 import { useEntityCardMenu } from '../useEntityCardMenu';
 
-interface IUseCreatureCardParams {
-  creature: ICreature;
-  onEdit?: (creature: ICreature) => void;
-  onDelete?: (creature: ICreature) => void;
+/** What a card needs of its entity: a creature, a summon species… */
+export interface ICardEntity {
+  slug: string;
+  name: string;
+  image?: string | null;
+  rarity?: string;
 }
 
-export const useCreatureCard = ({
-  creature,
+interface IUseCreatureCardParams<T> {
+  image?: string | null;
+  onEdit?: (entity: T) => void;
+  onDelete?: (entity: T) => void;
+}
+
+export const useCreatureCard = <T extends ICardEntity>({
+  image,
   onEdit,
   onDelete,
-}: IUseCreatureCardParams) => {
+}: IUseCreatureCardParams<T>) => {
   const { canEdit } = useAuth();
   const {
     hasImage,
@@ -28,8 +35,8 @@ export const useCreatureCard = ({
     handleDeleteClick,
     handleMenuToggle,
     handleContextMenu,
-  } = useEntityCardMenu<ICreature>({
-    hasSource: !!creature.image,
+  } = useEntityCardMenu<T>({
+    hasSource: !!image,
     onEdit,
     onDelete,
   });

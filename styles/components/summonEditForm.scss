@@ -1,0 +1,505 @@
+@use '../../styles/globals' as *;
+@use './editFormBase' as *;
+
+.summonEditForm {
+  @include flex-col-start;
+  gap: $spacing-6;
+  width: 100%;
+
+  .smfBody {
+    @include flex-col-start;
+    gap: $spacing-6;
+    width: 100%;
+  }
+
+  .section {
+    @include edit-form-section($nth-count: 8);
+    // A jump from the section rail must clear the test panel.
+    scroll-margin-top: $spacing-16;
+
+    // The entrance must not leave each section in its own layer.
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+      opacity: 1;
+    }
+  }
+
+  .sectionTitle {
+    @include edit-form-section-title;
+  }
+
+  .smfGrid,
+  .smfPair,
+  .smfOriginPair,
+  .smfSheetPair,
+  .smfSummoningPair {
+    @include edit-form-grid(2);
+    align-items: start;
+  }
+
+  .smfSheetStats,
+  .smfSheetTrio {
+    @include edit-form-grid(3);
+    align-items: start;
+  }
+
+  .smfOrigin,
+  .smfSheet,
+  .smfSummoning,
+  .smfUsage,
+  .smfForms,
+  .smfPowers,
+  .smfProgression {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: $spacing-4;
+    width: 100%;
+  }
+
+  [data-path] {
+    min-width: 0;
+  }
+
+  > .smfBody [data-path] {
+    width: 100%;
+  }
+
+  // ── Plain controls ──
+
+  .smfField {
+    @include edit-form-field-group;
+    align-content: start;
+  }
+
+  .smfLabel {
+    @include edit-form-label;
+    white-space: normal;
+  }
+
+  .smfControl {
+    @include edit-form-input;
+    min-height: $spacing-11;
+
+    &[aria-invalid='true'] {
+      border-color: $color-error;
+    }
+  }
+
+  .smfArea {
+    resize: vertical;
+    min-height: $spacing-20;
+  }
+
+  .smfAreaTall {
+    resize: vertical;
+    min-height: $spacing-20 * 2;
+  }
+
+  .smfError {
+    @include main-sm($color-error, $font-weight-semibold, 1.45);
+  }
+
+  .smfCheck {
+    display: inline-flex;
+    align-items: center;
+    gap: $spacing-3;
+    min-height: $spacing-11;
+    margin-right: $spacing-6;
+    cursor: pointer;
+    @include main-sm($color-text, $font-weight-regular, 1.4);
+
+    input {
+      flex: none;
+      width: $spacing-5;
+      height: $spacing-5;
+      accent-color: $color-accent-fill;
+    }
+  }
+
+  // ── Test panel ──
+
+  .smfTest {
+    position: sticky;
+    top: -$spacing-6;
+    z-index: 5;
+    width: 100%;
+    border: 1px solid $color-border-strong;
+    border-radius: $radius-md;
+    background: $surface-elevated;
+    @include elevation(2);
+  }
+
+  .smfTestToggle {
+    @include flex-row-between;
+    align-items: center;
+    gap: $spacing-3;
+    width: 100%;
+    min-height: $spacing-11;
+    padding: $spacing-2 $spacing-4;
+    border: 0;
+    background: none;
+    text-align: left;
+    cursor: pointer;
+    @include main-sm($color-text, $font-weight-regular, 1.4);
+    @include focus-ring;
+
+    svg {
+      flex: none;
+      color: $color-accent;
+    }
+
+    &[aria-expanded='true'] svg {
+      rotate: 180deg;
+    }
+  }
+
+  .smfTestSummary b {
+    color: $color-accent;
+    margin-right: $spacing-2;
+  }
+
+  .smfTestBody {
+    display: grid;
+    gap: $spacing-3;
+    padding: 0 $spacing-4 $spacing-4;
+  }
+
+  .smfTestGrid {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: $spacing-2;
+  }
+
+  .smfTestCell {
+    display: grid;
+    gap: $spacing-1;
+    @include main-xs($color-text-muted, $font-weight-semibold, 1.3);
+
+    input {
+      @include field-input;
+      @include mono-md($color-text, $font-weight-regular, 1.2, 0, center);
+      width: 100%;
+      min-width: 0;
+      min-height: $spacing-11;
+      border-radius: $radius-sm;
+    }
+  }
+
+  .smfTestHint,
+  .smfFormsHint,
+  .smfOrigin > p {
+    @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+  }
+
+  // ── Items of a list ──
+
+  .smfItem,
+  .smfValue,
+  .smfPerk,
+  .smfSheetItem {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: $spacing-3;
+    padding: $spacing-3;
+    border: 1px solid $color-border;
+    border-radius: $radius-md;
+  }
+
+  .smfMark {
+    @include edit-form-array-item;
+    gap: $spacing-3;
+
+    > * {
+      width: 100%;
+    }
+  }
+
+  .smfAdd,
+  .smfSheetAdd,
+  .smfFormsAdd {
+    @include edit-form-add-button;
+    min-height: $spacing-11;
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  }
+
+  .smfRemove,
+  .smfSheetRemove,
+  .smfFormsRemove {
+    @include btn-danger;
+    @include main-sm($color-danger, $font-weight-semibold, 1.2);
+    justify-self: start;
+    min-height: $spacing-11;
+    padding: $spacing-2 $spacing-3;
+    border-radius: $radius-sm;
+    cursor: pointer;
+  }
+
+  // ── Forms and abilities ──
+
+  .smfCard {
+    width: 100%;
+    border: 1px solid $color-border;
+    border-radius: $radius-md;
+    background: $surface;
+  }
+
+  .smfCardHead {
+    display: grid;
+    grid-template-columns: $spacing-12 minmax(0, 1fr) auto;
+    gap: $spacing-3;
+    align-items: center;
+    padding: $spacing-3;
+  }
+
+  .smfCardHeadPlain {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .smfThumb {
+    position: relative;
+    overflow: hidden;
+    width: $spacing-12;
+    height: $spacing-12;
+    border: 1px solid $color-border-strong;
+    border-radius: $radius-sm;
+    background: $surface-raised center / cover no-repeat;
+  }
+
+  .smfThumbArt {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    color: with-alpha($color-accent-line, 0.45);
+  }
+
+  .smfCardOpen {
+    min-width: 0;
+    min-height: $spacing-11;
+    padding: 0;
+    border: 0;
+    background: none;
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+    @include cinzel-md($color-text, $font-weight-bold, 1.35);
+    @include focus-ring;
+
+    &:hover {
+      color: $color-accent;
+    }
+  }
+
+  .smfCardMeta {
+    display: block;
+    @include main-sm($color-text-muted, $font-weight-regular, 1.4);
+  }
+
+  .smfTools {
+    display: flex;
+    gap: $spacing-1;
+  }
+
+  .smfTool {
+    @include btn-ghost;
+    @include flex-center;
+    width: $spacing-11;
+    height: $spacing-11;
+    border-radius: $radius-sm;
+    cursor: pointer;
+
+    svg {
+      width: $spacing-4;
+      height: $spacing-4;
+    }
+
+    &:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    &--danger {
+      color: $color-danger;
+    }
+
+    &[aria-expanded='true'] {
+      color: $color-accent;
+
+      svg {
+        rotate: 180deg;
+      }
+    }
+  }
+
+  .smfCardBody {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: $spacing-5;
+    padding: $spacing-4;
+    border-top: 1px solid $color-border;
+  }
+
+  .smfFormsNotice {
+    padding: 0 $spacing-3 $spacing-3;
+  }
+
+  .smfGroup {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: $spacing-4;
+    width: 100%;
+    padding-top: $spacing-4;
+    border-top: 1px solid $color-border;
+  }
+
+  .smfGroupHead {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $spacing-3;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .smfGroupTitle {
+    @include main-md($color-text, $font-weight-semibold, 1.35);
+  }
+
+  .segmentedOption {
+    @include mobile {
+      min-height: $spacing-11;
+    }
+  }
+
+  .inlineNotice {
+    width: 100%;
+  }
+
+  // ── Footer ──
+
+  .smfActions {
+    @include edit-form-actions;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    z-index: 6;
+  }
+
+  .smfProblems {
+    width: 100%;
+    max-height: 30dvh;
+    overflow-y: auto;
+  }
+
+  .smfProblem {
+    @include btn-ghost;
+    @include main-sm($color-accent, $font-weight-semibold, 1.4);
+    display: block;
+    min-height: $spacing-9;
+    padding: $spacing-1 $spacing-2;
+    border-radius: $radius-sm;
+    text-align: left;
+    cursor: pointer;
+
+    @include mobile {
+      min-height: $spacing-11;
+    }
+  }
+
+  .smfSpacer {
+    flex: 1;
+  }
+
+  .smfCancel {
+    @include edit-form-cancel-button;
+    min-height: $spacing-11;
+  }
+
+  .smfSubmit {
+    @include edit-form-submit-button;
+    min-height: $spacing-11;
+  }
+
+  .smfSpinner {
+    @include edit-form-spinner;
+  }
+
+  @include mobile {
+    .smfGrid,
+    .smfPair,
+    .smfOriginPair,
+    .smfSheetPair,
+    .smfSummoningPair {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .smfSheetStats,
+    .smfSheetTrio {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .smfTestGrid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .smfTest {
+      top: -$spacing-5;
+    }
+
+    // powerForm.scss only stacks the pair inside its own container.
+    .kpfPair {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .section {
+      padding: $spacing-5 $spacing-3 $spacing-4;
+    }
+
+    .smfCardHead {
+      grid-template-columns: $spacing-12 minmax(0, 1fr);
+    }
+
+    .smfCardHeadPlain {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .smfTools {
+      grid-column: 1 / -1;
+      justify-content: flex-end;
+    }
+
+    .smfCardBody {
+      padding: $spacing-3;
+    }
+
+    .smfActions {
+      gap: $spacing-3;
+      bottom: -$spacing-5;
+      margin: $spacing-2 (-$spacing-4) (-$spacing-5);
+      padding: $spacing-3 $spacing-4;
+    }
+
+    .smfSpacer {
+      flex: 0 0 100%;
+      height: 0;
+      margin-top: -$spacing-3;
+    }
+
+    .smfCancel,
+    .smfSubmit {
+      flex: 1;
+      justify-content: center;
+      text-align: center;
+    }
+  }
+}
+
+// The modal pads too much for this form on a phone.
+.overlay .content:has(> .summonEditForm) {
+  @include mobile {
+    padding: $spacing-5 $spacing-4;
+  }
+}

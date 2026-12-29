@@ -29,6 +29,8 @@ interface IOptions<T extends IGridEntity, F> {
   createTabLabel: string;
   // Entidade cujo painel abre na montagem (link direto).
   initialSelectedSlug?: string;
+  // Recorte além da busca por nome.
+  filter?: (entity: T) => boolean;
 }
 
 export const useEntityGrid = <T extends IGridEntity, F>({
@@ -39,6 +41,7 @@ export const useEntityGrid = <T extends IGridEntity, F>({
   emptyForm,
   createTabLabel,
   initialSelectedSlug,
+  filter,
 }: IOptions<T, F>) => {
   const { canEdit } = useAuth();
   const [searchTerm, setSearchTerm] = useState('');
@@ -58,11 +61,15 @@ export const useEntityGrid = <T extends IGridEntity, F>({
 
   const filtered = useMemo(
     () =>
-      entities.filter((entity) =>
-        // Ficha em criação ainda pode não ter nome.
-        (entity.name ?? '').toLowerCase().includes(searchTerm.toLowerCase())
+      entities.filter(
+        (entity) =>
+          // Ficha em criação ainda pode não ter nome.
+          (entity.name ?? '')
+            .toLowerCase()
+            .includes(searchTerm.toLowerCase()) &&
+          (!filter || filter(entity))
       ),
-    [entities, searchTerm]
+    [entities, searchTerm, filter]
   );
 
   // O efeito do Drawer (filho) roda antes deste, então já há quem escute.

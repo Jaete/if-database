@@ -14,6 +14,8 @@ export interface ITab<T = unknown> {
   slug?: string;
   label: string;
   formData: T;
+  /** `formData` as the tab was opened; set by the provider. */
+  openedData?: T;
 }
 
 interface ITabContextValue<T = unknown> {
@@ -51,7 +53,11 @@ export function TabProvider<T = unknown>({ children }: ITabProviderProps) {
           return prev;
         }
         const newId = `edit-${tab.slug}`;
-        const newTab: ITab<T> = { ...tab, id: newId };
+        const newTab: ITab<T> = {
+          ...tab,
+          openedData: tab.formData,
+          id: newId,
+        };
         setActiveTabId(newId);
         return [...prev, newTab];
       });
@@ -59,7 +65,11 @@ export function TabProvider<T = unknown>({ children }: ITabProviderProps) {
       // Create tabs get a unique counter-based ID
       counterRef.current += 1;
       const newId = `new-${counterRef.current}`;
-      const newTab: ITab<T> = { ...tab, id: newId };
+      const newTab: ITab<T> = {
+        ...tab,
+        openedData: tab.formData,
+        id: newId,
+      };
       setTabs((prev) => [...prev, newTab]);
       setActiveTabId(newId);
     }
@@ -73,12 +83,18 @@ export function TabProvider<T = unknown>({ children }: ITabProviderProps) {
         );
         if (existing) return prev;
         const newId = `edit-${tab.slug}`;
-        return [...prev, { ...tab, id: newId } as ITab<T>];
+        return [
+          ...prev,
+          { ...tab, openedData: tab.formData, id: newId } as ITab<T>,
+        ];
       });
     } else {
       counterRef.current += 1;
       const newId = `new-${counterRef.current}`;
-      setTabs((prev) => [...prev, { ...tab, id: newId } as ITab<T>]);
+      setTabs((prev) => [
+        ...prev,
+        { ...tab, openedData: tab.formData, id: newId } as ITab<T>,
+      ]);
     }
   }, []);
 

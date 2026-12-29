@@ -1,0 +1,128 @@
+@use '../../styles/globals' as *;
+@use './editFormBase' as *;
+
+.formulaField {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: $spacing-1;
+  width: 100%;
+  min-width: 0;
+}
+
+.formulaFieldTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 $spacing-2;
+  min-height: $spacing-8;
+}
+
+.formulaFieldLabel {
+  @include edit-form-label;
+  white-space: normal;
+}
+
+.formulaFieldToggle {
+  @include btn-ghost;
+  @include main-sm($color-accent, $font-weight-semibold, 1.2);
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-1;
+  min-height: $spacing-8;
+  padding: 0 $spacing-2;
+  border-radius: $radius-sm;
+  cursor: pointer;
+
+  &[aria-expanded='true'] svg {
+    rotate: 180deg;
+  }
+
+  @include mobile {
+    min-height: $spacing-11;
+  }
+}
+
+.formulaFieldRow {
+  display: flex;
+  align-items: center;
+  gap: $spacing-2;
+}
+
+.formulaFieldInput {
+  @include field-input;
+  @include mono-md($color-text, $font-weight-regular, 1.5);
+  display: block;
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  min-height: $spacing-11;
+  padding: $spacing-2 $spacing-3;
+  border-radius: $radius-sm;
+  resize: none;
+  overflow: hidden;
+
+  &[aria-invalid='true'] {
+    border-color: $color-error;
+  }
+}
+
+.formulaFieldUnit {
+  @include main-sm($color-text-muted, $font-weight-regular);
+}
+
+.formulaFieldPalette {
+  display: grid;
+  gap: $spacing-3;
+  padding: $spacing-3;
+  border: 1px solid $color-border;
+  border-radius: $radius-sm;
+  background: $color-sunk;
+}
+
+.formulaFieldGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2;
+}
+
+.formulaFieldGroupName {
+  flex: 0 0 100%;
+  @include main-xs($color-text-muted, $font-weight-semibold, 1.3);
+}
+
+.formulaFieldChip {
+  @include btn-secondary;
+  @include main-xs($color-text, $font-weight-semibold, 1.3);
+  min-height: $spacing-9;
+  padding: $spacing-1 $spacing-3;
+  border-radius: $radius-full;
+  cursor: pointer;
+
+  @include mobile {
+    min-height: $spacing-11;
+  }
+}
+
+.formulaFieldRead {
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+
+  b {
+    color: $color-text;
+  }
+}
+
+.formulaFieldError {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-2;
+  @include main-sm($color-error, $font-weight-semibold, 1.45);
+
+  svg {
+    flex: none;
+    width: $spacing-4;
+    height: $spacing-4;
+    margin-top: $spacing-1;
+  }
+}

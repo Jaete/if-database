@@ -1,0 +1,223 @@
+@use '../../styles/globals' as *;
+
+.playerSummons {
+  width: 100%;
+}
+
+.playerSummonsList {
+  @include flex-col-start();
+  gap: $spacing-3;
+  width: 100%;
+}
+
+.playerSummonsEmpty {
+  width: 100%;
+  padding: $spacing-5 $spacing-4;
+  border: 1px dashed $color-border-strong;
+  border-radius: $radius-md;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+}
+
+.playerSummonsError {
+  display: grid;
+  justify-items: start;
+  gap: $spacing-3;
+  width: 100%;
+  @include focus-ring;
+}
+
+.playerSummonsError + .playerSummonsList,
+.playerSummonsError + .playerSummonsEmpty {
+  margin-top: $spacing-3;
+}
+
+.playerSummonButton {
+  @include btn-secondary;
+  @include main-sm($color-text, $font-weight-semibold, 1.2);
+  min-height: $spacing-11;
+  padding: $spacing-2 $spacing-3;
+  border-radius: $radius-sm;
+  cursor: pointer;
+
+  &--danger {
+    @include btn-danger;
+  }
+
+  &--main {
+    @include btn-primary;
+    @include main-sm($color-text-on-accent, $font-weight-bold, 1.2);
+  }
+}
+
+// The section's own button, below the list or the empty note.
+.playerSummons .statSection > .playerSummonButton {
+  margin-top: $spacing-4;
+}
+
+// ── Card ──
+
+.playerSummonCard {
+  width: 100%;
+
+  .abilityCard {
+    padding: $spacing-4;
+  }
+}
+
+.playerSummonHead {
+  display: grid;
+  grid-template-columns: $spacing-16 minmax(0, 1fr);
+  gap: $spacing-3;
+  align-items: center;
+  margin-bottom: $spacing-3;
+
+  .playerSummonThumb {
+    width: $spacing-16;
+    height: $spacing-16;
+  }
+}
+
+.playerSummonThumb {
+  position: relative;
+  overflow: hidden;
+  flex: none;
+  width: $spacing-12;
+  height: $spacing-12;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-sm;
+  background: $surface-raised;
+
+  img,
+  svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  svg {
+    color: with-alpha($color-accent-line, 0.45);
+  }
+}
+
+.playerSummonName {
+  display: block;
+  overflow-wrap: anywhere;
+  @include cinzel-lg($color-accent, $font-weight-bold, 1.25);
+}
+
+.playerSummonMeta {
+  display: block;
+  overflow-wrap: anywhere;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.4);
+}
+
+.playerSummonRows {
+  .infoRow {
+    display: grid;
+    grid-template-columns: $spacing-20 * 1.6 minmax(0, 1fr);
+    gap: $spacing-3;
+    padding: $spacing-2 0;
+
+    @include mobile {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+    }
+  }
+}
+
+// Mode and number share a line; the reading goes below them.
+.playerSummonSpeed {
+  display: block;
+
+  > .formulaValue {
+    display: inline;
+  }
+}
+
+// The notice has no warning tone of its own.
+.playerSummonWarn {
+  width: 100%;
+
+  .inlineNotice {
+    border-color: $warning-border;
+    background: $warning-bg;
+
+    > svg {
+      color: $color-warning;
+    }
+  }
+}
+
+.playerSummonActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2;
+  margin-top: $spacing-3;
+  padding-top: $spacing-3;
+  border-top: 1px solid $color-border;
+}
+
+// ── Dialogs ──
+
+.playerSummonDialog {
+  .promptCancel,
+  .promptConfirm {
+    min-height: $spacing-11;
+  }
+
+  .promptInput {
+    min-height: $spacing-11;
+  }
+
+  .promptActions {
+    justify-content: flex-end;
+  }
+}
+
+.playerSummonField,
+.playerSummonPicks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: $spacing-2;
+  width: 100%;
+}
+
+.playerSummonHint {
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+}
+
+.playerSummonPick {
+  display: grid;
+  grid-template-columns: auto $spacing-12 minmax(0, 1fr);
+  gap: $spacing-3;
+  align-items: center;
+  width: 100%;
+  padding: $spacing-2 $spacing-3;
+  border: 1px solid $color-border-control;
+  border-radius: $radius-md;
+  cursor: pointer;
+  @include main-md($color-text, $font-weight-semibold, 1.35);
+
+  small {
+    display: block;
+    @include main-sm($color-text-muted, $font-weight-regular, 1.35);
+  }
+
+  input {
+    width: $spacing-5;
+    height: $spacing-5;
+    accent-color: $color-accent-fill;
+  }
+
+  &:has(:checked) {
+    border-color: $color-accent-line;
+    background: $accent-overlay-hover;
+  }
+
+  &:has(:focus-visible) {
+    outline: 2px solid $color-focus;
+    outline-offset: 2px;
+  }
+}

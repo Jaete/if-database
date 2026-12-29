@@ -10,9 +10,9 @@ import {
   KIND_ORDER,
   type TUsageKind,
 } from '@/lib/classView/usage';
-import Dropdown from '../../Dropdown';
-import { ActivationIcon, CheckIcon } from '../../Icons';
-import Segmented from '../../Segmented';
+import Dropdown from '../Dropdown';
+import { ActivationIcon, CheckIcon } from '../Icons';
+import Segmented from '../Segmented';
 import {
   AddButton,
   MAX_ENTRIES,
@@ -21,12 +21,15 @@ import {
   TextField,
   withKey,
   without,
-} from './fields';
-import PowerFormHandles from './handles';
+} from '../PowerFields';
+import ActivationFieldsHandles from './handles';
+import '@/styles/components/powerForm.scss';
 
 interface IProps {
-  draft: IPowerDraft;
+  draft: Pick<IPowerDraft, 'activations' | 'variesBy' | 'feature' | 'mode'>;
   onChange: (next: Partial<IPowerDraft>) => void;
+  /** Only activations and how they join: no feature, nothing that varies. */
+  basic?: boolean;
 }
 
 const KINDS = KIND_ORDER.filter((kind) => kind !== 'varies').map((kind) => ({
@@ -40,10 +43,11 @@ const KINDS = KIND_ORDER.filter((kind) => kind !== 'varies').map((kind) => ({
 }));
 
 /** Activations, how they relate and what they vary by. */
-const ActivationFields = ({ draft, onChange }: IProps) => {
-  const handles = useCssHandles(PowerFormHandles);
+const ActivationFields = ({ draft, onChange, basic }: IProps) => {
+  const handles = useCssHandles(ActivationFieldsHandles);
   const { activations, variesBy, feature, mode } = draft;
   const several = activations.length > 1;
+  const kinds = basic ? KINDS.filter((k) => k.value !== 'feature') : KINDS;
 
   const setKind = (index: number, kind: TUsageKind) => {
     if (kind === 'feature') {
@@ -83,7 +87,7 @@ const ActivationFields = ({ draft, onChange }: IProps) => {
               showLabel
               label="Ativação"
               value="feature"
-              options={KINDS}
+              options={kinds}
               onChange={(kind) => {
                 if (kind === 'feature') return;
                 onChange({
@@ -111,7 +115,7 @@ const ActivationFields = ({ draft, onChange }: IProps) => {
                   showLabel
                   label="Ativação"
                   value={entry.kind}
-                  options={KINDS}
+                  options={kinds}
                   onChange={(kind) => setKind(i, kind as TUsageKind)}
                 />
                 <RemoveButton
@@ -177,33 +181,35 @@ const ActivationFields = ({ draft, onChange }: IProps) => {
           <AddButton disabled={activations.length >= MAX_ENTRIES} onClick={add}>
             Ativação
           </AddButton>
-          <div className={handles.kpfField}>
-            <span>
-              {several ? 'Como se juntam' : 'Depende de outra escolha?'}
-            </span>
-            <Segmented
-              label={several ? 'Como se juntam' : 'Depende de outra escolha?'}
-              value={relation}
-              options={[
-                ...(several
-                  ? [
-                      { value: 'or', label: 'Uma das opções' },
-                      { value: 'and', label: 'Partes separadas' },
-                    ]
-                  : [{ value: 'one', label: 'Não varia' }]),
-                { value: 'var', label: 'Varia por…' },
-              ]}
-              onChange={(next) => {
-                if (next === 'var') onChange({ variesBy: variesBy ?? '' });
-                else {
-                  onChange({
-                    variesBy: null,
-                    mode: next === 'one' ? '' : (next as 'or' | 'and'),
-                  });
-                }
-              }}
-            />
-          </div>
+          {(!basic || several) && (
+            <div className={handles.kpfField}>
+              <span>
+                {several ? 'Como se juntam' : 'Depende de outra escolha?'}
+              </span>
+              <Segmented
+                label={several ? 'Como se juntam' : 'Depende de outra escolha?'}
+                value={relation}
+                options={[
+                  ...(several
+                    ? [
+                        { value: 'or', label: 'Uma das opções' },
+                        { value: 'and', label: 'Partes separadas' },
+                      ]
+                    : [{ value: 'one', label: 'Não varia' }]),
+                  ...(basic ? [] : [{ value: 'var', label: 'Varia por…' }]),
+                ]}
+                onChange={(next) => {
+                  if (next === 'var') onChange({ variesBy: variesBy ?? '' });
+                  else {
+                    onChange({
+                      variesBy: null,
+                      mode: next === 'one' ? '' : (next as 'or' | 'and'),
+                    });
+                  }
+                }}
+              />
+            </div>
+          )}
           {variesBy !== null && (
             <TextField
               label="Varia conforme"

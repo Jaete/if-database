@@ -53,6 +53,7 @@ import {
   type IStoredSheetLinks,
 } from './playerSheetLinks.service';
 import { applyKitConPools } from './kitConPools';
+import { removeSummonsOfPlayer } from './playerSummon.service';
 
 const service = createEntityService<IPlayer>(PlayerModel);
 
@@ -773,6 +774,14 @@ export async function deletePlayer(slug: string, actor?: IAuditActor) {
     .lean<{ _id: unknown }>();
   const snapshot = found ? await rawSheet(found._id) : null;
   const result = await service.remove(slug);
+  if (found && result.success) {
+    // The sheet is already gone: a failure here must not say it is not.
+    try {
+      await removeSummonsOfPlayer(found._id);
+    } catch (error) {
+      console.error('Falha ao apagar os vínculos de invocação', error);
+    }
+  }
   if (found && snapshot && result.success) {
     const isDraft = ['blank', 'draft'].includes(String(snapshot.status ?? ''));
     await recordAudit(
