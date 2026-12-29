@@ -1,6 +1,7 @@
 'use server';
 
 import SpellModel from '../db/spells/spells';
+import { LISTED } from '../db/compendium/fields';
 import type ISpell from '../db/spells/spell.d';
 import { spellSlug } from '../db/l10n/spells';
 import { createEntityService } from './createEntityService';
@@ -14,7 +15,7 @@ import { parseSpellTopic } from './spellTopic.service';
 const service = createEntityService<ISpell>(SpellModel);
 
 export async function getAllSpells() {
-  return service.getAll();
+  return SpellModel.find(LISTED).select('-__v').lean<ISpell[]>();
 }
 
 /**
@@ -30,7 +31,7 @@ export async function getSpellOptions(filter: {
   circle?: number;
   maxCircle?: number;
 }) {
-  const query: Record<string, unknown> = {};
+  const query: Record<string, unknown> = { ...LISTED };
   if (filter.classId && /^[0-9a-f]{24}$/i.test(filter.classId)) {
     query.classIds = filter.classId;
   }

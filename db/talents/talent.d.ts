@@ -1,4 +1,9 @@
 import { Document } from 'mongoose';
+import type { IKitCost } from '../classes/classKit';
+import type {
+  ICompendiumFields,
+  TRequirementNode,
+} from '../compendium/compendium';
 
 /**
  * Um talento geral — entidade própria, como a magia do grimório.
@@ -14,7 +19,7 @@ import { Document } from 'mongoose';
  * personagem: não há `classIds` aqui, só a `category` que o tópico do fórum
  * usa para agrupá-los (Combate, Metamágica, Reserva, Estilo...).
  */
-export interface ITalentDoc extends Document {
+export interface ITalentDoc extends Document, ICompendiumFields {
   name: string;
   slug: string;
 
@@ -36,6 +41,8 @@ export interface ITalentDoc extends Document {
 
   /** "Pré-requisitos:" do tópico. Ausente quando a linha trazia só "—". */
   prerequisites?: string;
+  /** Structured version of `prerequisites`; not evaluated yet. */
+  requirements?: TRequirementNode;
   /** "Benefício:" — o que o talento faz. */
   benefit?: string;
   /** "Normal:" — o que quem não tem o talento fica impedido de fazer. */
@@ -44,6 +51,8 @@ export interface ITalentDoc extends Document {
   special?: string;
   /** "Aumento de Slot:" — só nos de metamágica e metacanto. */
   slotIncrease?: string;
+  /** The 2.0 version of `slotIncrease`: extra resource spent. */
+  costIncrease?: IKitCost;
 
   /** O que não casou com nenhum rótulo conhecido, preservado em vez de perdido. */
   description?: string;

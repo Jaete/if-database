@@ -16,6 +16,8 @@ export function useTalentGrid(initialTalents: ITalentDoc[]) {
   // uma escrita, que é um evento — e não dentro de um efeito.
   const [talents, setTalents] = useState<ITalentDoc[]>(initialTalents);
   const [query, setQuery] = useState('');
+  /** Staff filter; '' = every status. */
+  const [status, setStatus] = useState('');
   const [category, setCategory] = useState('');
   const [feedback, setFeedback] = useState<{
     text: string;
@@ -24,7 +26,7 @@ export function useTalentGrid(initialTalents: ITalentDoc[]) {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch('/api/talents');
+      const res = await fetch('/api/talents?todos');
       if (!res.ok) throw new Error('Falha ao carregar os talentos.');
       setTalents(await res.json());
     } catch (error) {
@@ -40,11 +42,12 @@ export function useTalentGrid(initialTalents: ITalentDoc[]) {
       if (res.ok) {
         setFeedback({ text: success, isError: false });
         await load();
-        return true;
+        return '';
       }
       const body = await res.json().catch(() => ({}));
-      setFeedback({ text: body.error ?? 'Não deu certo.', isError: true });
-      return false;
+      const message: string = body.error ?? 'Não deu certo.';
+      setFeedback({ text: message, isError: true });
+      return message;
     },
     [load]
   );
@@ -55,7 +58,11 @@ export function useTalentGrid(initialTalents: ITalentDoc[]) {
       // identidade e a próxima importação criaria um segundo talento.
       const body = JSON.stringify({
         ...data,
-        slug: classSlug(data.name ?? ''),
+        // Só muda junto com o nome: há slugs com sufixo de categoria.
+        slug:
+          existing && data.name === existing.name
+            ? existing.slug
+            : classSlug(data.name ?? ''),
       });
       const res = existing
         ? await fetch(`/api/talents/${existing.slug}`, {
@@ -123,11 +130,12 @@ export function useTalentGrid(initialTalents: ITalentDoc[]) {
     const found = talents.filter(
       (talent) =>
         (!needle || classSlug(talent.name).includes(needle)) &&
-        (!category || talent.category === category)
+        (!category || talent.category === category) &&
+        (!status || (talent.status ?? 'published') === status)
     );
     // Só pelo nome, para a lista não mudar de ordem a cada importação.
     return [...found].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
-  }, [talents, query, category]);
+  }, [talents, query, category, status]);
 
   return {
     talents,
@@ -135,6 +143,9 @@ export function useTalentGrid(initialTalents: ITalentDoc[]) {
     categories,
     query,
     setQuery,
+    status,
+    setStatus,
+    reload: load,
     category,
     setCategory,
     feedback,

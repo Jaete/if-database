@@ -1,5 +1,6 @@
 import { Schema } from 'mongoose';
 import type ISpell from './spell.d';
+import { compendiumFields, optionalList } from '../compendium/fields';
 
 /**
  * O slug é derivado do nome sem acento nem caixa, e é único: é ele que faz a
@@ -11,12 +12,15 @@ const SpellSchema = new Schema<ISpell>(
     slug: { type: String, required: true, unique: true },
     circle: { type: Number, required: true, min: 0, max: 9 },
 
+    ...compendiumFields,
     school: String,
+    schools: optionalList(String),
+    elements: optionalList(String),
+    functions: optionalList(String),
+    access: optionalList(Schema.Types.Mixed),
     classes: String,
     castingTime: String,
-    range: String,
     components: String,
-    duration: String,
     target: String,
     area: String,
     effect: String,

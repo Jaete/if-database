@@ -11,6 +11,10 @@ import {
   grimoireSpellFromPrompt,
 } from '@/db/l10n/spells';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
+import {
+  compendiumFromPrompt,
+  compendiumPromptFields,
+} from '@/lib/compendiumDoc';
 import { useOptionalAuth } from '@/app/context/AuthContext';
 import {
   CheckIcon,
@@ -20,6 +24,7 @@ import {
   SearchIcon,
 } from '../Icons';
 import ChoiceTag from '../ChoiceTag';
+import CompendiumImport from '../CompendiumImport';
 import EmbedBackLink from '../EmbedBackLink';
 import ImageField from '../ImageField';
 import PromptModal from '../PromptModal';
@@ -174,6 +179,9 @@ const SpellGrid = ({
     groups,
     query,
     setQuery,
+    status,
+    setStatus,
+    reload,
     activeCircle,
     jumpToCircle,
     viewing,
@@ -190,6 +198,8 @@ const SpellGrid = ({
   // `null` = fechado, `undefined` = magia nova.
   const [editing, setEditing] = useState<ISpell | undefined | null>(null);
   const [importing, setImporting] = useState(false);
+  const [importingDoc, setImportingDoc] = useState(false);
+  const [formError, setFormError] = useState('');
   // Fora da lista da classe, só para consulta (nada a preparar).
   const [wholeBook, setWholeBook] = useState(false);
   const groupsRef = useRef<HTMLDivElement>(null);
@@ -241,8 +251,75 @@ const SpellGrid = ({
     </p>
   );
 
+  const closeForm = () => {
+    setEditing(null);
+    setFormError('');
+  };
+
+  const submitForm = async (values: Record<string, string>) => {
+    const record = editing ?? undefined;
+    let extra: Partial<ISpell>;
+    try {
+      extra = compendiumFromPrompt('spells', values, record);
+    } catch (error) {
+      setFormError((error as Error).message);
+      return;
+    }
+    const error = await save(
+      { ...grimoireSpellFromPrompt(values), ...extra },
+      record
+    );
+    if (error) setFormError(error);
+    else closeForm();
+  };
+
+  const [nameField, ...oldFields] = grimoireSpellFields(editing ?? undefined);
+  const [statusField, ...newFields] = compendiumPromptFields(
+    'spells',
+    editing ?? undefined
+  );
+  const formFields = [
+    nameField,
+    statusField,
+    ...oldFields.map((field) =>
+      field.name === 'image'
+        ? {
+            ...field,
+            render: (value: string, onChange: (next: string) => void) => (
+              <ImageField
+                value={value}
+                onChange={onChange}
+                aspect="landscape"
+                hint="Paisagem, ~16:9. A linha mostra a faixa central; o detalhe, a imagem inteira. Vazio volta ao astrolábio."
+              />
+            ),
+          }
+        : field
+    ),
+    ...newFields,
+  ];
+
   const newSpell = canEdit && (
     <div className={handles.spellbookActions}>
+      <select
+        className={handles.spellbookSearch}
+        value={status}
+        onChange={(event) => setStatus(event.target.value)}
+        aria-label="Filtrar por estado"
+      >
+        <option value="">Todos os estados</option>
+        <option value="published">Publicadas</option>
+        <option value="draft">Rascunhos</option>
+        <option value="archived">Arquivadas</option>
+      </select>
+      <button
+        type="button"
+        className={`${handles.spellbookButton} ${handles.spellbookImport}`}
+        onClick={() => setImportingDoc(true)}
+      >
+        <DownloadIcon />
+        Importar .md
+      </button>
       <button
         type="button"
         className={`${handles.spellbookButton} ${handles.spellbookImport}`}
@@ -436,30 +513,24 @@ const SpellGrid = ({
 
       <PromptModal
         isOpen={editing !== null}
-        onClose={() => setEditing(null)}
+        onClose={closeForm}
         title={editing ? 'Editar magia' : 'Nova magia'}
         confirmLabel={editing ? 'Salvar' : 'Adicionar'}
-        fields={grimoireSpellFields(editing ?? undefined).map((field) =>
-          field.name === 'image'
-            ? {
-                ...field,
-                render: (value: string, onChange: (next: string) => void) => (
-                  <ImageField
-                    value={value}
-                    onChange={onChange}
-                    aspect="landscape"
-                    hint="Paisagem, ~16:9. A linha mostra a faixa central; o detalhe, a imagem inteira. Vazio volta ao astrolábio."
-                  />
-                ),
-              }
-            : field
-        )}
+        fields={formFields}
+        keepOpen
+        error={formError}
         onDelete={editing ? () => remove(editing) : undefined}
         deleteLabel="Excluir do grimório"
-        onSubmit={(values) =>
-          save(grimoireSpellFromPrompt(values), editing ?? undefined)
-        }
+        onSubmit={submitForm}
       />
+
+      {importingDoc && (
+        <CompendiumImport
+          kind="spells"
+          onClose={() => setImportingDoc(false)}
+          onDone={reload}
+        />
+      )}
 
       <PromptModal
         isOpen={importing}

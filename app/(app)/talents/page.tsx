@@ -1,5 +1,7 @@
 import { connectDB } from '@/lib/db';
-import { getAllTalents } from '@/services/talent.service';
+import { listTalents } from '@/services/compendium.service';
+import { getAuthorizedSession } from '@/services/auth.service';
+import { canEditCatalog } from '@/lib/roles';
 import type ITalentDoc from '@/db/talents/talent.d';
 import TalentGrid from '@/components/TalentGrid';
 
@@ -9,7 +11,12 @@ export default async function TalentsPage() {
   let serialized: ITalentDoc[] = [];
   try {
     await connectDB();
-    serialized = JSON.parse(JSON.stringify(await getAllTalents()));
+    const session = await getAuthorizedSession();
+    serialized = JSON.parse(
+      JSON.stringify(
+        await listTalents(!!session && canEditCatalog(session.role))
+      )
+    );
   } catch (error) {
     console.error('Failed to load talents:', error);
   }

@@ -1,5 +1,6 @@
 import { Schema } from 'mongoose';
 import type ITalentDoc from './talent.d';
+import { compendiumFields } from '../compendium/fields';
 
 /**
  * O slug é derivado do nome sem acento nem caixa, e é único: é ele que faz a
@@ -16,11 +17,14 @@ const TalentDocSchema = new Schema<ITalentDoc>(
     // Como o documento nasceu quando não veio do tópico (ex.: 'grant-gap').
     source: String,
 
+    ...compendiumFields,
     prerequisites: String,
+    requirements: Schema.Types.Mixed,
     benefit: String,
     normal: String,
     special: String,
     slotIncrease: String,
+    costIncrease: Schema.Types.Mixed,
     description: String,
     // Ausente = detectar pelo texto (lib/stackableTalent.ts); true/false é
     // decisão de quem edita e sobrevive à reimportação.

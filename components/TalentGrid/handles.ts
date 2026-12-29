@@ -23,6 +23,7 @@ const TalentGridHandles = [
   'grimoireEmpty',
   'talentCategory',
   'talentFilter',
+  'talentStatus',
 ] as const;
 
 export default TalentGridHandles;

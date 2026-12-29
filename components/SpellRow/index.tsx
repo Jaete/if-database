@@ -8,6 +8,7 @@ import {
   spellSchoolKey,
   spellSchoolLabel,
 } from '@/db/l10n/spells';
+import { statusLabel } from '@/lib/compendiumDoc';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import { AstrolabeIcon, SpellSchoolIcon } from '../Icons';
 import SpellRowHandles from './handles';
@@ -34,9 +35,14 @@ const rotationOf = (slug: string) =>
 const SpellRow = ({ spell, isCurrent = false, onOpen }: IProps) => {
   const handles = useCssHandles(SpellRowHandles);
   const school = spellSchoolKey(spell.school);
+  // Só a staff recebe o que não está publicado.
+  const hidden =
+    spell.status && spell.status !== 'published'
+      ? statusLabel(spell.status)
+      : '';
   const label = `${spell.name}, ${circleTitle(spell.circle).toLowerCase()}, ${
     spell.school || 'escola não informada'
-  }`;
+  }${hidden ? `, ${hidden.toLowerCase()}` : ''}`;
 
   return (
     <button
@@ -52,6 +58,7 @@ const SpellRow = ({ spell, isCurrent = false, onOpen }: IProps) => {
       </span>
       <span className={handles.spellbookRowText} aria-hidden="true">
         <span className={handles.spellbookRowName}>{spell.name}</span>
+        {hidden && <span className={handles.spellbookRowStatus}>{hidden}</span>}
         {spell.school && (
           <span className={handles.spellbookRowSchool}>
             {spellSchoolLabel(spell.school)}

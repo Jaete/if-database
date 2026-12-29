@@ -2,6 +2,7 @@
 
 import { loadClassForTalents } from './playerSheetLinks.service';
 import TalentModel from '../db/talents/talents';
+import { LISTED } from '../db/compendium/fields';
 import type ITalentDoc from '../db/talents/talent.d';
 import { createEntityService } from './createEntityService';
 import {
@@ -22,7 +23,7 @@ const service = createEntityService<ITalentDoc>(TalentModel);
 
 /** O catálogo geral: os talentos de escopo de classe ficam de fora. */
 export async function getAllTalents() {
-  return TalentModel.find({ classSlug: { $in: [null, ''] } })
+  return TalentModel.find({ ...LISTED, classSlug: { $in: [null, ''] } })
     .select('-__v')
     .lean<ITalentDoc[]>();
 }
@@ -70,6 +71,7 @@ export async function getTalentOptions(
 
   // Geral para todos; o de escopo de classe só para a própria classe.
   const general = await TalentModel.find({
+    ...LISTED,
     classSlug: { $in: [null, '', ...(klass?.slug ? [klass.slug] : [])] },
   })
     .select(GENERAL_TALENT_FIELDS)

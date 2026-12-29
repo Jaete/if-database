@@ -1,5 +1,7 @@
 import { connectDB } from '@/lib/db';
-import { getAllSpells } from '@/services/spell.service';
+import { listSpells } from '@/services/compendium.service';
+import { getAuthorizedSession } from '@/services/auth.service';
+import { canEditCatalog } from '@/lib/roles';
 import type ISpell from '@/db/spells/spell.d';
 import SpellGrid from '@/components/SpellGrid';
 
@@ -14,7 +16,12 @@ export default async function SpellsPage({
   let serialized: ISpell[] = [];
   try {
     await connectDB();
-    serialized = JSON.parse(JSON.stringify(await getAllSpells()));
+    const session = await getAuthorizedSession();
+    serialized = JSON.parse(
+      JSON.stringify(
+        await listSpells(!!session && canEditCatalog(session.role))
+      )
+    );
   } catch (error) {
     console.error('Failed to load spells:', error);
   }

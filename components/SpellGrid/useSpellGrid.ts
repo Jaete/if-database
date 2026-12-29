@@ -28,6 +28,8 @@ export function useSpellGrid(initialSpells: ISpell[], initialSlug?: string) {
   // de uma escrita, que é um evento.
   const [spells, setSpells] = useState<ISpell[]>(initialSpells);
   const [query, setQuery] = useState('');
+  /** Staff filter; '' = every status. */
+  const [status, setStatus] = useState('');
   // A magia aberta por cima da lista e a última que foi aberta (fica marcada
   // ao voltar). Guardar o slug, e não o documento, mantém o detalhe em dia
   // depois de uma edição.
@@ -50,7 +52,7 @@ export function useSpellGrid(initialSpells: ISpell[], initialSlug?: string) {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch('/api/spells');
+      const res = await fetch('/api/spells?todos');
       if (!res.ok) throw new Error('Falha ao carregar o grimório.');
       setSpells(await res.json());
     } catch (error) {
@@ -66,44 +68,46 @@ export function useSpellGrid(initialSpells: ISpell[], initialSlug?: string) {
       if (res.ok) {
         setFeedback({ text: success, isError: false });
         await load();
-        return true;
+        return '';
       }
       const body = await res.json().catch(() => ({}));
-      setFeedback({ text: body.error ?? 'Não deu certo.', isError: true });
-      return false;
+      const message: string = body.error ?? 'Não deu certo.';
+      setFeedback({ text: message, isError: true });
+      return message;
     },
     [load]
   );
 
   const save = useCallback(
     async (data: Partial<ISpell>, existing?: ISpell) => {
+      const nextSlug =
+        existing && data.name === existing.name
+          ? existing.slug
+          : spellSlug(data.name ?? '');
       const res = existing
         ? await fetch(`/api/spells/${existing.slug}`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            // O slug acompanha o nome: sem isso, renomear descolaria a chave
-            // de identidade e a próxima importação criaria uma segunda magia.
-            body: JSON.stringify({ ...data, slug: spellSlug(data.name ?? '') }),
+            // O slug só muda junto com o nome: recalculá-lo a cada edição
+            // moveria um slug que não nasceu dele.
+            body: JSON.stringify({ ...data, slug: nextSlug }),
           })
         : await fetch('/api/spells', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              ...data,
-              slug: spellSlug(data.name ?? ''),
-            }),
+            body: JSON.stringify({ ...data, slug: nextSlug }),
           });
-      const ok = await report(
+      const error = await report(
         res,
         existing ? 'Magia atualizada.' : 'Magia criada.'
       );
       // O slug acompanha o nome: sem isto, renomear fecharia o detalhe aberto.
-      if (ok && existing && data.name) {
-        const next = spellSlug(data.name);
+      if (!error && existing && data.name) {
+        const next = nextSlug;
         setViewingSlug((slug) => (slug === existing.slug ? next : slug));
         setCurrentSlug((slug) => (slug === existing.slug ? next : slug));
       }
-      return ok;
+      return error;
     },
     [report]
   );
@@ -113,12 +117,12 @@ export function useSpellGrid(initialSpells: ISpell[], initialSlug?: string) {
       const res = await fetch(`/api/spells/${spell.slug}`, {
         method: 'DELETE',
       });
-      const ok = await report(res, `"${spell.name}" removida do grimório.`);
-      if (ok) {
+      const error = await report(res, `"${spell.name}" removida do grimório.`);
+      if (!error) {
         setViewingSlug((slug) => (slug === spell.slug ? null : slug));
         setCurrentSlug((slug) => (slug === spell.slug ? null : slug));
       }
-      return ok;
+      return error;
     },
     [report]
   );
@@ -156,13 +160,15 @@ export function useSpellGrid(initialSpells: ISpell[], initialSlug?: string) {
   // Círculo e depois nome: o círculo é o que o jogador escolhe primeiro.
   const visible = useMemo(() => {
     const needle = spellSlug(query);
-    const found = needle
-      ? spells.filter((spell) => spellSlug(spell.name).includes(needle))
-      : spells;
+    const found = spells.filter(
+      (spell) =>
+        (!needle || spellSlug(spell.name).includes(needle)) &&
+        (!status || (spell.status ?? 'published') === status)
+    );
     return [...found].sort(
       (a, b) => a.circle - b.circle || a.name.localeCompare(b.name, 'pt-BR')
     );
-  }, [spells, query]);
+  }, [spells, query, status]);
 
   // Só os círculos com resultado; durante a busca, a contagem é a filtrada.
   const groups = useMemo<ISpellGroup[]>(
@@ -299,6 +305,9 @@ export function useSpellGrid(initialSpells: ISpell[], initialSlug?: string) {
     groups,
     query,
     setQuery,
+    status,
+    setStatus,
+    reload: load,
     activeCircle,
     jumpToCircle,
     viewing,

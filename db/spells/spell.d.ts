@@ -1,4 +1,8 @@
 import { Document } from 'mongoose';
+import type {
+  ICompendiumAccess,
+  ICompendiumFields,
+} from '../compendium/compendium';
 
 /**
  * Uma magia do grimório — entidade própria, não mais um subdocumento da ficha.
@@ -12,18 +16,22 @@ import { Document } from 'mongoose';
  * fórum ("Área: linha de 9 metros", "Efeito: 2 raios") e eram perdidos na
  * importação.
  */
-export interface ISpell extends Document {
+export interface ISpell extends Document, ICompendiumFields {
   name: string;
   slug: string;
   /** Círculo, de 0 (truques) a 9. Vem do formulário de importação. */
   circle: number;
 
   school?: string;
+  /** Multiple classifications; `school` stays as the imported text. */
+  schools?: string[];
+  elements?: string[];
+  functions?: string[];
+  /** 2.0 authorization by class/archetype; `classIds` still feeds the screens. */
+  access?: ICompendiumAccess[];
   classes?: string;
   castingTime?: string;
-  range?: string;
   components?: string;
-  duration?: string;
   target?: string;
   area?: string;
   effect?: string;

@@ -11,6 +11,7 @@ const SpellRowHandles = [
   'spellbookRowRing',
   'spellbookRowGlyph',
   'spellbookRowSchoolBar',
+  'spellbookRowStatus',
 ] as const;
 
 export default SpellRowHandles;

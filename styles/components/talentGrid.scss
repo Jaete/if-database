@@ -159,3 +159,8 @@
     flex-basis: auto;
   }
 }
+
+.talentStatus {
+  margin-left: $spacing-2;
+  @include caption($color-error, $font-weight-semibold);
+}

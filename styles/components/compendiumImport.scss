@@ -1,0 +1,63 @@
+@use '../../styles/globals' as *;
+
+.compendiumImport {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-4;
+}
+
+.compendiumImportText {
+  margin: 0;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+
+  a {
+    color: $color-accent;
+  }
+}
+
+.compendiumImportFile {
+  width: 100%;
+  min-width: 0;
+  padding: $spacing-2;
+  border-radius: $radius-md;
+  @include main-sm($color-text, $font-weight-regular);
+  @include field-input;
+  @include focus-ring;
+}
+
+.compendiumImportList,
+.compendiumImportError {
+  max-height: 40vh;
+  margin: 0;
+  padding: $spacing-3 $spacing-4 $spacing-3 $spacing-7;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  @include main-sm($color-text, $font-weight-regular, 1.5);
+}
+
+.compendiumImportError {
+  border-color: $error-border;
+  background: $error-bg;
+  color: $color-error;
+}
+
+.compendiumImportActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: $spacing-3;
+}
+
+.compendiumImportButton {
+  padding: $spacing-3 $spacing-6;
+  border-radius: $radius-md;
+  cursor: pointer;
+  @include main-xs($color-text, $font-weight-bold);
+  @include btn-secondary;
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+}

@@ -9,7 +9,13 @@ import {
 } from '@/db/l10n/talents';
 import type { ITalentChoice } from '@/lib/catalogChoice';
 import { useCssHandles } from '@/hooks/useCssHandles';
+import {
+  compendiumFromPrompt,
+  compendiumPromptFields,
+  statusLabel,
+} from '@/lib/compendiumDoc';
 import { useOptionalAuth } from '@/app/context/AuthContext';
+import CompendiumImport from '../CompendiumImport';
 import PromptModal from '../PromptModal';
 import TalentChoiceList from './TalentChoiceList';
 import { useTalentGrid } from './useTalentGrid';
@@ -50,6 +56,9 @@ const TalentGrid = ({ initialTalents, readOnly = false, choice }: IProps) => {
     categories,
     query,
     setQuery,
+    status,
+    setStatus,
+    reload,
     category,
     setCategory,
     feedback,
@@ -61,8 +70,40 @@ const TalentGrid = ({ initialTalents, readOnly = false, choice }: IProps) => {
   // `null` = fechado, `undefined` = talento novo.
   const [editing, setEditing] = useState<ITalentDoc | undefined | null>(null);
   const [importing, setImporting] = useState(false);
+  const [importingDoc, setImportingDoc] = useState(false);
+  const [formError, setFormError] = useState('');
 
   if (choice) return <TalentChoiceList choice={choice} />;
+
+  const closeForm = () => {
+    setEditing(null);
+    setFormError('');
+  };
+
+  const submitForm = async (values: Record<string, string>) => {
+    const record = editing ?? undefined;
+    let extra: Partial<ITalentDoc>;
+    try {
+      extra = compendiumFromPrompt(
+        'talents',
+        values,
+        record
+      ) as Partial<ITalentDoc>;
+    } catch (error) {
+      setFormError((error as Error).message);
+      return;
+    }
+    const error = await save({ ...talentFromPrompt(values), ...extra }, record);
+    if (error) setFormError(error);
+    else closeForm();
+  };
+
+  const [nameField, ...oldFields] = talentPromptFields(editing ?? undefined);
+  const [statusField, ...newFields] = compendiumPromptFields(
+    'talents',
+    editing ?? undefined
+  );
+  const formFields = [nameField, statusField, ...oldFields, ...newFields];
 
   return (
     <div className={handles.grimoire}>
@@ -97,6 +138,24 @@ const TalentGrid = ({ initialTalents, readOnly = false, choice }: IProps) => {
         </select>
         {canEdit && (
           <div className={handles.grimoireActions}>
+            <select
+              className={handles.talentFilter}
+              value={status}
+              onChange={(event) => setStatus(event.target.value)}
+              aria-label="Filtrar por estado"
+            >
+              <option value="">Todos os estados</option>
+              <option value="published">Publicados</option>
+              <option value="draft">Rascunhos</option>
+              <option value="archived">Arquivados</option>
+            </select>
+            <button
+              type="button"
+              className={handles.grimoireImport}
+              onClick={() => setImportingDoc(true)}
+            >
+              IMPORTAR .MD
+            </button>
             <button
               type="button"
               className={handles.grimoireImport}
@@ -146,7 +205,14 @@ const TalentGrid = ({ initialTalents, readOnly = false, choice }: IProps) => {
               <span className={handles.talentCategory}>
                 {talent.category ?? '—'}
               </span>
-              <span className={handles.grimoireName}>{talent.name}</span>
+              <span className={handles.grimoireName}>
+                {talent.name}
+                {talent.status && talent.status !== 'published' && (
+                  <span className={handles.talentStatus}>
+                    {statusLabel(talent.status)}
+                  </span>
+                )}
+              </span>
               <span className={handles.grimoireMeta}>
                 {talentSummary(talent)}
               </span>
@@ -157,16 +223,24 @@ const TalentGrid = ({ initialTalents, readOnly = false, choice }: IProps) => {
 
       <PromptModal
         isOpen={editing !== null}
-        onClose={() => setEditing(null)}
+        onClose={closeForm}
         title={editing ? 'Editar talento' : 'Novo talento'}
         confirmLabel={editing ? 'Salvar' : 'Adicionar'}
-        fields={talentPromptFields(editing ?? undefined)}
+        fields={formFields}
+        keepOpen
+        error={formError}
         onDelete={editing ? () => remove(editing) : undefined}
         deleteLabel="Excluir do catálogo"
-        onSubmit={(values) =>
-          save(talentFromPrompt(values), editing ?? undefined)
-        }
+        onSubmit={submitForm}
       />
+
+      {importingDoc && (
+        <CompendiumImport
+          kind="talents"
+          onClose={() => setImportingDoc(false)}
+          onDone={reload}
+        />
+      )}
 
       <PromptModal
         isOpen={importing}
