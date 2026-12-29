@@ -1,6 +1,7 @@
 import type ICharacterClass from '../db/classes/class.d';
 import type ITalentDoc from '../db/talents/talent.d';
 import { classSlug } from '../db/l10n/classes';
+import { compendiumFacts } from '../lib/compendiumDoc';
 import {
   classNameVariants,
   talentRequirementText,
@@ -52,7 +53,12 @@ export const talentSlug = classSlug;
 
 /** Junta os campos do talento geral num texto só, para a tela de leitura. */
 function describeGeneral(talent: ITalentDoc): string {
+  const facts = compendiumFacts('talents', talent)
+    .map((f) => `${f.label}: ${f.value.replace(/\n/g, '; ')}`)
+    .join('\n');
   return [
+    talent.summary,
+    facts,
     talent.benefit && `Benefício: ${talent.benefit}`,
     talent.slotIncrease && `Aumento de Slot: ${talent.slotIncrease}`,
     talent.normal && `Normal: ${talent.normal}`,
@@ -64,7 +70,7 @@ function describeGeneral(talent: ITalentDoc): string {
 }
 
 export const GENERAL_TALENT_FIELDS =
-  'name slug category classSlug prerequisites benefit normal special slotIncrease description stackable';
+  'name slug category classSlug prerequisites benefit normal special slotIncrease description stackable summary activations activationMode costs trigger duration range limits limitNote concentration values requirements costIncrease';
 
 export function generalTalentOption(talent: ITalentDoc): ITalentOption {
   const description = describeGeneral(talent);

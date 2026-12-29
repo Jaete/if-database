@@ -613,3 +613,51 @@ O texto completo da magia.
 ### Benefício
 O texto completo do talento.
 `;
+
+// ── Reading ──────────────────────────────────────────────
+
+/** Shown elsewhere on the screen, or staff only. */
+const NOT_A_FACT = ['status', 'summary', 'access'];
+
+const capitalized = (value: string) =>
+  value.charAt(0).toUpperCase() + value.slice(1);
+
+/** The 2.0 fields a record has, as label and text, for the reading screens. */
+export function compendiumFacts(
+  kind: TCompendiumKind,
+  record: object
+): { label: string; value: string }[] {
+  const data = record as TRecord;
+  const facts = of(kind, NEW_FIELDS)
+    .filter((f) => !NOT_A_FACT.includes(f.key))
+    .flatMap((f) => {
+      const value = f.format(data[f.key]);
+      return value
+        ? [{ label: f.label, value: capitalized(value.replace(/; /g, '\n')) }]
+        : [];
+    });
+  if (kind === 'spells' && typeof data.mpCost === 'number') {
+    facts.unshift({ label: 'Custo em PM', value: String(data.mpCost) });
+  }
+  return facts;
+}
+
+interface IClassName {
+  _id: string;
+  name: string;
+  slug?: string;
+  kit?: { archetypes?: { id: string; name: string }[] };
+}
+
+/** Names by class id, class slug and `slug/archetype`, for the spell chips. */
+export const classNameMap = (options: IClassName[]): Record<string, string> =>
+  Object.fromEntries(
+    options.flatMap((o) => [
+      [o._id, o.name],
+      [o.slug ?? o._id, o.name],
+      ...(o.kit?.archetypes ?? []).map((a) => [
+        `${o.slug}/${a.id}`,
+        `${o.name}: ${a.name}`,
+      ]),
+    ])
+  );

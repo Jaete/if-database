@@ -11,6 +11,7 @@ import {
   PencilIcon,
   SpellSchoolIcon,
 } from '../Icons';
+import { compendiumFacts } from '@/lib/compendiumDoc';
 import SpellDetailHandles from './handles';
 import '@/styles/components/spellDetail.scss';
 
@@ -105,9 +106,20 @@ const SpellDetail = ({
 
   const primary = PRIMARY_FIELDS.filter((f) => spell[f.name]);
   const secondary = SECONDARY_FIELDS.filter((f) => spell[f.name]);
-  const linked = (spell.classIds ?? [])
-    .map((id) => classNames?.[id])
-    .filter((name): name is string => !!name);
+  const facts = compendiumFacts('spells', spell);
+  // Classes vinculadas pelo id e as autorizadas por classe ou arquétipo.
+  const linked = [
+    ...new Set(
+      [
+        ...(spell.classIds ?? []).map(String),
+        ...(spell.access ?? []).map((a) =>
+          a.archetypeId ? `${a.classSlug}/${a.archetypeId}` : a.classSlug
+        ),
+      ]
+        .map((key) => classNames?.[key])
+        .filter((name): name is string => !!name)
+    ),
+  ];
   // O texto do fórum só entra quando nenhuma classe foi vinculada.
   const loose =
     linked.length === 0 && spell.classes
@@ -123,6 +135,7 @@ const SpellDetail = ({
   const hasSheet =
     primary.length > 0 ||
     secondary.length > 0 ||
+    facts.length > 0 ||
     linked.length > 0 ||
     loose.length > 0 ||
     !!source;
@@ -209,6 +222,9 @@ const SpellDetail = ({
               <span aria-hidden="true">·</span>
               {circleTitle(spell.circle)}
             </div>
+            {spell.summary && (
+              <p className={handles.spellDetailSummary}>{spell.summary}</p>
+            )}
           </div>
         </div>
 
@@ -242,15 +258,21 @@ const SpellDetail = ({
                 </div>
               )}
 
-              {secondary.length > 0 && (
+              {secondary.length + facts.length > 0 && (
                 <dl className={handles.spellDetailFields}>
-                  {secondary.map((field) => (
-                    <div key={field.name} className={handles.spellDetailField}>
+                  {[
+                    ...facts,
+                    ...secondary.map((field) => ({
+                      label: field.label,
+                      value: spell[field.name],
+                    })),
+                  ].map((field) => (
+                    <div key={field.label} className={handles.spellDetailField}>
                       <dt className={handles.spellDetailFieldTerm}>
                         {field.label}
                       </dt>
                       <dd className={handles.spellDetailFieldValue}>
-                        {spell[field.name]}
+                        {field.value}
                       </dd>
                     </div>
                   ))}

@@ -18,6 +18,7 @@ const SpellDetailHandles = [
   'spellDetailSchool',
   'spellDetailSchoolGlyph',
   'spellDetailSchoolText',
+  'spellDetailSummary',
   'spellDetailBody',
   'spellDetailSheet',
   'spellDetailQuad',

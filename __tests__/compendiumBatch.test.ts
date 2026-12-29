@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { planImport } from '../lib/compendiumBatch';
 import {
+  compendiumFacts,
   compendiumFromPrompt,
   compendiumPromptFields,
   compendiumTemplate,
@@ -95,5 +96,20 @@ assert.equal(
   parseCompendiumDoc('spells', '## X\n- Elemnto: fogo').errors.length,
   1
 );
+
+// Reading screens: only filled fields, no status.
+assert.deepEqual(
+  compendiumFacts('spells', {
+    status: 'draft',
+    mpCost: 3,
+    activations: [{ kind: 'bonus' }],
+    elements: [],
+  }),
+  [
+    { label: 'Custo em PM', value: '3' },
+    { label: 'Ativação', value: 'Bônus' },
+  ]
+);
+assert.deepEqual(compendiumFacts('talents', {}), []);
 
 console.log('compendiumBatch ok');

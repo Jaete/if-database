@@ -17,6 +17,7 @@ import {
 import { useOptionalAuth } from '@/app/context/AuthContext';
 import CompendiumImport from '../CompendiumImport';
 import PromptModal from '../PromptModal';
+import TalentDetail from '../TalentDetail';
 import TalentChoiceList from './TalentChoiceList';
 import { useTalentGrid } from './useTalentGrid';
 import TalentGridHandles from './handles';
@@ -72,6 +73,7 @@ const TalentGrid = ({ initialTalents, readOnly = false, choice }: IProps) => {
   const [importing, setImporting] = useState(false);
   const [importingDoc, setImportingDoc] = useState(false);
   const [formError, setFormError] = useState('');
+  const [viewing, setViewing] = useState<ITalentDoc | null>(null);
 
   if (choice) return <TalentChoiceList choice={choice} />;
 
@@ -200,7 +202,9 @@ const TalentGrid = ({ initialTalents, readOnly = false, choice }: IProps) => {
             <button
               type="button"
               className={handles.grimoireRow}
-              onClick={() => canEdit && setEditing(talent)}
+              onClick={() =>
+                canEdit ? setEditing(talent) : setViewing(talent)
+              }
             >
               <span className={handles.talentCategory}>
                 {talent.category ?? '—'}
@@ -214,7 +218,7 @@ const TalentGrid = ({ initialTalents, readOnly = false, choice }: IProps) => {
                 )}
               </span>
               <span className={handles.grimoireMeta}>
-                {talentSummary(talent)}
+                {talent.summary || talentSummary(talent)}
               </span>
             </button>
           </li>
@@ -233,6 +237,10 @@ const TalentGrid = ({ initialTalents, readOnly = false, choice }: IProps) => {
         deleteLabel="Excluir do catálogo"
         onSubmit={submitForm}
       />
+
+      {viewing && (
+        <TalentDetail talent={viewing} onClose={() => setViewing(null)} />
+      )}
 
       {importingDoc && (
         <CompendiumImport

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { classNameMap } from '@/lib/compendiumDoc';
 import type ISpell from '@/db/spells/spell.d';
 
 interface IPeekState {
@@ -36,14 +37,7 @@ export function useSpellPeek(slug: string) {
         setState({
           slug,
           spell,
-          classNames: options
-            ? Object.fromEntries(
-                (options as { _id: string; name: string }[]).map((o) => [
-                  o._id,
-                  o.name,
-                ])
-              )
-            : null,
+          classNames: options ? classNameMap(options) : null,
           error: !spell,
         });
       })

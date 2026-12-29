@@ -240,6 +240,11 @@
   color: $color-text;
 }
 
+.spellDetailSummary {
+  margin: $spacing-2 0 0;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.5);
+}
+
 .spellDetailBody {
   display: grid;
   grid-template-columns: 19rem minmax(0, 1fr);
@@ -322,6 +327,7 @@
 
 .spellDetailFieldValue {
   margin: 0;
+  white-space: pre-line;
   overflow-wrap: anywhere;
   @include main-sm($color-text, $font-weight-regular, 1.45);
 }

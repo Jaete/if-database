@@ -1,0 +1,36 @@
+@use '../../styles/globals' as *;
+
+.talentDetail {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-4;
+}
+
+.talentDetailSummary {
+  margin: 0;
+  @include main-md($color-text-muted, $font-weight-regular, 1.6);
+}
+
+.talentDetailFields {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-3;
+  margin: 0;
+}
+
+.talentDetailField {
+  padding-bottom: $spacing-3;
+  border-bottom: 1px solid $color-border;
+}
+
+.talentDetailTerm {
+  margin: 0 0 $spacing-1;
+  @include caption($color-text-muted, $font-weight-semibold);
+}
+
+.talentDetailValue {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  @include main-md($color-text, $font-weight-regular, 1.6);
+}

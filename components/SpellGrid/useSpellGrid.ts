@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type ISpell from '@/db/spells/spell.d';
 import { spellSlug } from '@/db/l10n/spells';
+import { classNameMap } from '@/lib/compendiumDoc';
 
 // Quão abaixo do topo um grupo conta como "o que está à vista" no índice.
 const SPY_OFFSET = 120;
@@ -226,7 +227,7 @@ export function useSpellGrid(initialSpells: ISpell[], initialSlug?: string) {
       const res = await fetch('/api/classes/options');
       if (!res.ok) return;
       const options: { _id: string; name: string }[] = await res.json();
-      setClassNames(Object.fromEntries(options.map((o) => [o._id, o.name])));
+      setClassNames(classNameMap(options));
     } catch {
       // Sem os nomes, o detalhe cai no texto do fórum.
     }
@@ -251,7 +252,7 @@ export function useSpellGrid(initialSpells: ISpell[], initialSlug?: string) {
       .then((res) => (res.ok ? res.json() : null))
       .then((options: { _id: string; name: string }[] | null) => {
         if (!alive || !options) return;
-        setClassNames(Object.fromEntries(options.map((o) => [o._id, o.name])));
+        setClassNames(classNameMap(options));
       })
       .catch(() => {
         // Sem os nomes, o detalhe cai no texto do fórum.
