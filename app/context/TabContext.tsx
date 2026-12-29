@@ -14,7 +14,10 @@ export interface ITab<T = unknown> {
   slug?: string;
   label: string;
   formData: T;
-  /** `formData` as the tab was opened; set by the provider. */
+  /**
+   * What the unsaved changes are measured against. `openTab` takes `formData`
+   * unless given, for data that is already a change (an import).
+   */
   openedData?: T;
 }
 
@@ -55,7 +58,7 @@ export function TabProvider<T = unknown>({ children }: ITabProviderProps) {
         const newId = `edit-${tab.slug}`;
         const newTab: ITab<T> = {
           ...tab,
-          openedData: tab.formData,
+          openedData: tab.openedData ?? tab.formData,
           id: newId,
         };
         setActiveTabId(newId);
@@ -67,7 +70,7 @@ export function TabProvider<T = unknown>({ children }: ITabProviderProps) {
       const newId = `new-${counterRef.current}`;
       const newTab: ITab<T> = {
         ...tab,
-        openedData: tab.formData,
+        openedData: tab.openedData ?? tab.formData,
         id: newId,
       };
       setTabs((prev) => [...prev, newTab]);

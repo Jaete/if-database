@@ -1,0 +1,167 @@
+@use '../../styles/globals' as *;
+
+.summonImportButton {
+  padding: $spacing-3 $spacing-6;
+  border-radius: $radius-md;
+  cursor: pointer;
+  @include main-xs($color-text, $font-weight-bold, 1.5, 0, center);
+  @include btn-secondary;
+
+  @include mobile {
+    width: 100%;
+  }
+}
+
+.summonImport {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-5;
+}
+
+.summonImportIntro,
+.summonImportError,
+.summonImportBlocked {
+  margin: 0;
+}
+
+// For screen readers only; the report shows the same to the eye.
+.summonImportStatus {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.summonImportField {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-2;
+
+  label {
+    @include main-sm($color-text-muted, $font-weight-semibold);
+  }
+}
+
+.summonImportFile {
+  width: 100%;
+  min-width: 0;
+  padding: $spacing-2;
+  border-radius: $radius-md;
+  @include main-sm($color-text, $font-weight-regular);
+  @include field-input;
+  @include focus-ring;
+
+  &::file-selector-button {
+    margin-right: $spacing-3;
+    padding: $spacing-2 $spacing-4;
+    border: 1px solid $color-border-control;
+    border-radius: $radius-sm;
+    background: transparent;
+    cursor: pointer;
+    @include main-xs($color-text, $font-weight-bold);
+  }
+
+  // `btn-secondary` nests its hover inside, which is invalid after a
+  // pseudo-element and fails the build.
+  &:hover::file-selector-button {
+    border-color: $color-accent-line;
+    color: $color-accent;
+    background: $accent-overlay;
+  }
+}
+
+.summonImportError,
+.summonImportBlocked {
+  padding: $spacing-3 $spacing-4;
+  border: 1px solid $error-border;
+  border-radius: $radius-md;
+  background: $error-bg;
+  @include main-sm($color-error, $font-weight-semibold, 1.5);
+}
+
+.summonImportReport {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-4;
+}
+
+.summonImportSummary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: $spacing-3 $spacing-4;
+  margin: 0;
+  padding: $spacing-4;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  background: $color-sunk;
+
+  dt {
+    @include main-xs($color-text-muted, $font-weight-semibold);
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+    @include main-md($color-text, $font-weight-semibold);
+  }
+}
+
+.summonImportOpen {
+  align-self: stretch;
+  padding: $spacing-3 $spacing-6;
+  border-radius: $radius-md;
+  cursor: pointer;
+  @include main-sm($color-text-on-accent, $font-weight-bold, 1.5, 0, center);
+  @include btn-primary;
+}
+
+.summonImportCancel {
+  align-self: center;
+  padding: $spacing-2 $spacing-6;
+  border-radius: $radius-md;
+  cursor: pointer;
+  @include main-sm($color-text-muted, $font-weight-semibold);
+  @include btn-ghost;
+}
+
+.summonImportWarningsTitle {
+  margin: 0;
+  @include cinzel-sm($color-accent, $font-weight-bold);
+}
+
+.summonImportWarnings {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-3;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding: $spacing-3 $spacing-4;
+    border: 1px solid $warning-border;
+    border-radius: $radius-md;
+    background: $warning-bg;
+    overflow-wrap: anywhere;
+  }
+
+  p {
+    margin: $spacing-1 0 0;
+    @include main-sm($color-text, $font-weight-regular, 1.5);
+  }
+}
+
+.summonImportWhere {
+  @include main-xs($color-warning, $font-weight-bold);
+}
+
+// The document's own words, line by line.
+.summonImportWarnings .summonImportText {
+  white-space: pre-wrap;
+  max-height: $spacing-20;
+  overflow-y: auto;
+  color: $color-text-muted;
+}

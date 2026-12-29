@@ -27,9 +27,15 @@ interface IProps<F> {
   };
   /** See `EntityGrid`. */
   beforeCloseForm?: (close: () => void) => void;
+  /** See `EntityGrid`. */
+  renderExtraAction?: () => ReactNode;
 }
 
-const SummonGrid = <F,>({ form, beforeCloseForm }: IProps<F>) => {
+const SummonGrid = <F,>({
+  form,
+  beforeCloseForm,
+  renderExtraAction,
+}: IProps<F>) => {
   const handles = useCssHandles(SummonGridHandles);
   const { canEdit } = useAuth();
   const { summons, loading, remove } = useSummons();
@@ -85,6 +91,7 @@ const SummonGrid = <F,>({ form, beforeCloseForm }: IProps<F>) => {
         renderCreateAction={form ? undefined : () => null}
         wideCards
         beforeCloseForm={beforeCloseForm}
+        renderExtraAction={renderExtraAction}
         filters={
           <div className={handles.summonGridFilters}>
             <Dropdown

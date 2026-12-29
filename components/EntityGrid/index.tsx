@@ -59,6 +59,11 @@ interface IProps<T extends IGridEntity, F> {
   // Permite à tela de jogadores trocar o botão de criar por uma escolha entre
   // começar do zero e importar do fórum.
   renderCreateAction?: (start: (formData?: F) => void) => ReactNode;
+  /**
+   * A second action beside the create one, shown to who can edit. Not repeated
+   * in the collapsed header, which `filters` turns off.
+   */
+  renderExtraAction?: () => ReactNode;
   initialSelectedSlug?: string;
   /**
    * Controls under the search field. With them the header neither sticks nor
@@ -97,6 +102,7 @@ const EntityGrid = <T extends IGridEntity, F>({
   renderData,
   renderForm,
   renderCreateAction,
+  renderExtraAction,
   initialSelectedSlug,
   filters,
   filter,
@@ -198,6 +204,7 @@ const EntityGrid = <T extends IGridEntity, F>({
         <p className={handles.cgSubtitle}>{labels.subtitle}</p>
         <div className={handles.cgNavButtons}>
           {canEdit && createButton(false)}
+          {canEdit && renderExtraAction?.()}
         </div>
 
         <div className={handles.cgCompactSearchBar}>

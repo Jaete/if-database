@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { ISummon, ISummonView } from '@/db/summons/summon';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import ConfirmModal from '../ConfirmModal';
@@ -8,6 +8,8 @@ import type { IEntityFormProps } from '../EntityGrid';
 import SummonEditForm from '../SummonEditForm';
 import { EMPTY_SUMMON, toDraft } from '../SummonEditForm/draft';
 import SummonGrid from '../SummonGrid';
+import SummonImport from '../SummonImport';
+import SummonImportButton from '../SummonImportButton';
 import TabBar from '../TabBar';
 import { useSummonWorkspace } from './useSummonWorkspace';
 import SummonWorkspaceHandles from './handles';
@@ -25,6 +27,8 @@ const SummonWorkspace = () => {
     cancel,
   } = useSummonWorkspace();
 
+  const [importing, setImporting] = useState(false);
+
   const form = useMemo(
     () => ({
       render: (props: IEntityFormProps<ISummonView, ISummon>) => (
@@ -38,8 +42,15 @@ const SummonWorkspace = () => {
 
   return (
     <div className={handles.summonWorkspace}>
-      <SummonGrid form={form} beforeCloseForm={beforeCloseForm} />
+      <SummonGrid
+        form={form}
+        beforeCloseForm={beforeCloseForm}
+        renderExtraAction={() => (
+          <SummonImportButton onClick={() => setImporting(true)} />
+        )}
+      />
       <TabBar beforeClose={beforeCloseTab} locked={saving || asking} />
+      {importing && <SummonImport onClose={() => setImporting(false)} />}
       {/* Mounted only while asking, so that it lands on top of the form. */}
       {asking && (
         <ConfirmModal
