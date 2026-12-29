@@ -39,6 +39,8 @@ export interface IClassOverlay {
   /** File name of the document this overlay completes. */
   document?: string;
   slug?: string;
+  /** Selector art, set on the class by the import script, outside the kit. */
+  cardImage?: { url: string; quote: string };
   expected?: Record<string, number>;
   /** Headings, besides "Habilidades-base", whose powers are base abilities. */
   baseSections?: string[];

@@ -47,6 +47,8 @@ const TECHNIQUE_START = /^[A-Z]{2,5}(?:-[A-Z]{2})?-T\d+/;
 /** "01/11 — Name", or "4.1. NAME — 01/11". */
 const SLOT = /^(\d\d)\/\d\d [—-] (.+)$/;
 const NUMBERED_SLOT = /^\d+(?:\.\d+)+\.? (.+?) [—-] (\d\d)\/\d\d$/;
+/** "4.1 Name", with no slot: numbered by the order in the document. */
+const PLAIN_SLOT = /^\d+\.\d+ ([^—]+)$/;
 /** "5.2.1. " in front of a heading. */
 const SECTION_NUMBER = /^\d+(?:\.\d+)*\.? /;
 /** Stated by the exclusivity itself. */
@@ -423,7 +425,9 @@ function archetype(
   section: ISection,
   index: string,
   name: string,
-  identityCell?: string
+  identityCell?: string,
+  /** This layout opens with plain prose and names no roles. */
+  plain?: boolean
 ) {
   ctx.used.add(section.line);
   const entry: IKitArchetype = {
@@ -508,7 +512,7 @@ function archetype(
     // Any other block is left unread, and fails the import.
   }
   if (!entry.roles.length && identityCell) entry.roles = [identityCell];
-  if (!entry.roles.length && !prose) {
+  if (!entry.roles.length && !prose && !plain) {
     error(
       ctx,
       name,
@@ -656,7 +660,9 @@ export function parseTabular(ctx: IParseContext, sections: ISection[]) {
       owner = undefined;
     }
     const grouping = /^Técnicas /.test(area)
-      ? title.match(/^(?:\d+\.(?:\d+\.?)? )?Técnicas (gerais|exclusivas)\b/)
+      ? title.match(
+          /^(?:\d+\.(?:\d+\.?)? )?Técnicas (?:naturais )?(gerais|exclusivas)\b/
+        )
       : null;
     if (grouping) group = grouping[1];
     // Its text would be read as a public rule.
@@ -689,14 +695,16 @@ export function parseTabular(ctx: IParseContext, sections: ISection[]) {
     } else if (/^Referências de importação/.test(area)) {
       ctx.used.add(section.line);
       for (const block of section.blocks) note(ctx, title, block);
-    } else if (/^(Convenções|Regras de resolução)/.test(area)) {
+    } else if (/^(Convenções|Regras (transversais )?de resolução)/.test(area)) {
       ctx.used.add(section.line);
       for (const block of section.blocks) {
         if (block.kind === 'table') tableRule(ctx, title, block);
         else if (block.kind === 'bullets') registrationAside(ctx, title, block);
         else rule(ctx, title, block);
       }
-    } else if (/^Habilidades-base( \(\d+\))?$/.test(area)) {
+    } else if (
+      /^Habilidades-base( do \p{L}+)?( \(\d+( registros)?\))?$/u.test(area)
+    ) {
       if (BASE_HEADING.test(title)) {
         headedAbility(ctx, section, BASE_HEADING, 'base');
       } else if (top) rules(section);
@@ -705,7 +713,13 @@ export function parseTabular(ctx: IParseContext, sections: ISection[]) {
     } else if (/^Arquétipos\b/.test(area)) {
       const slot = title.match(SLOT);
       const numbered = title.match(NUMBERED_SLOT);
-      if (slot || numbered) {
+      const plain =
+        depth === 3 && !slot && !numbered ? title.match(PLAIN_SLOT) : null;
+      if (plain) {
+        const index = String(read.length + 1).padStart(2, '0');
+        current = archetype(ctx, section, index, plain[1], undefined, true);
+        read.push(current);
+      } else if (slot || numbered) {
         const index = slot ? slot[1] : numbered![2];
         const row = catalog.get(index);
         // A heading in capitals takes the name as the list writes it.
@@ -757,7 +771,7 @@ export function parseTabular(ctx: IParseContext, sections: ISection[]) {
         title
           .replace(/^\d\d — /, '')
           .replace(SECTION_NUMBER, '')
-          .replace(/ [—-] \d+ técnicas exclusivas$/, '')
+          .replace(/ [—-] (?:\d+ )?técnicas exclusivas$/, '')
       );
       owner = ctx.kit.archetypes.find((a) => fold(a.name) === named);
       const heading = !!top || !!grouping;
@@ -788,6 +802,13 @@ export function parseTabular(ctx: IParseContext, sections: ISection[]) {
     } else if (/^Técnicas /.test(area)) {
       // What comes before the first group: rules of every technique.
       rules(section);
+    } else if (/^Imagem do card/.test(area)) {
+      // The card art is a field of the class, not of the kit (see overlay).
+      ctx.used.add(section.line);
+      for (const block of section.blocks) {
+        if (block.kind === 'image') skip(ctx, block.lines, 'arte do card');
+        else note(ctx, title, block);
+      }
     } else if (/^(Artes|Registro de mídia)/.test(area)) {
       media(ctx, section);
     }

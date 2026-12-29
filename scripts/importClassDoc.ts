@@ -48,6 +48,7 @@ const IMPORTABLE: Record<string, IClassImportConfig> = {
   arqueiro: { replacesSameSlug: true },
   berserker: { replacesSameSlug: true },
   'mago-branco': { replacesSameSlug: true },
+  druida: { replacesSameSlug: true },
 };
 
 const DOCS_DIR =
@@ -60,7 +61,7 @@ const FLAGS = [
   '--verbose',
   '--allow-removed-ids',
 ];
-const ART_HOST = 'i.imgur.com';
+const ART_HOSTS = ['i.imgur.com', 'i.ibb.co'];
 const MAX_ART_BYTES = 10 * 1024 * 1024;
 
 /** Takes over the uploads of the stored class (same source, still stored). */
@@ -81,7 +82,7 @@ async function reuseImages(kit: IClassKit, previous?: IClassKit) {
 
 async function download(url: string) {
   const { protocol, hostname } = new URL(url);
-  if (protocol !== 'https:' || hostname !== ART_HOST) {
+  if (protocol !== 'https:' || !ART_HOSTS.includes(hostname)) {
     throw new Error(`origem não permitida (${hostname})`);
   }
   const res = await fetch(url, { signal: AbortSignal.timeout(30_000) });
@@ -107,6 +108,36 @@ async function uploadImages(kit: IClassKit, created: string[]) {
     } catch (error) {
       console.log(`  ⚠ imagem ${image.alt}: ${String(error)}`);
     }
+  }
+}
+
+/**
+ * The selector art is a field of the class, not of the kit, and may be changed
+ * on screen: it is only sent when the class has none.
+ */
+async function sendCardImage(slug: string, url: string, apply: boolean) {
+  const stored = await CharacterClassModel.findOne({ slug })
+    .select('cardImage')
+    .lean<{ cardImage?: string }>();
+  if (stored?.cardImage) {
+    console.log(`\nArte do card: mantida (${stored.cardImage}).`);
+    return;
+  }
+  console.log(`\nArte do card: ${apply ? 'enviar' : 'será enviada'} (${url}).`);
+  if (!apply) return;
+  const { id } = await createImage(await download(url), 'jaete', {
+    maxSide: 1440,
+    quality: 80,
+  });
+  try {
+    await CharacterClassModel.updateOne(
+      { slug },
+      { $set: { cardImage: `/api/images/${id}` } },
+      { runValidators: true }
+    );
+    console.log(`Arte do card gravada: /api/images/${id}.`);
+  } finally {
+    await deleteUnreferencedImages([id]);
   }
 }
 
@@ -181,6 +212,12 @@ async function main() {
   // The document as last imported, without the screen edits.
   const previous =
     stored?.edition === 2 ? (stored.kitBase ?? stored.kit) : undefined;
+  if (overlay.cardImage) {
+    const { url, quote } = overlay.cardImage;
+    if (!source.includes(quote) || !source.includes(url)) {
+      throw new Error('cardImage: trecho ou endereço fora do documento.');
+    }
+  }
   const result = buildClassDoc(source, overlay, { previous: previous?.powers });
   const { kit, issues, counts, pendings, review, ignored, unclassified } =
     result;
@@ -278,6 +315,9 @@ async function main() {
       upload: (draft) => uploadImages(draft, created),
     });
     if (!done) process.exitCode = 1;
+    else if (overlay.cardImage) {
+      await sendCardImage(slug, overlay.cardImage.url, apply);
+    }
   } finally {
     // Only what no document ended up using goes.
     await deleteUnreferencedImages(created);
