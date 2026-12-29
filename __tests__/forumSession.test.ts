@@ -123,12 +123,13 @@ test('parseForumState: id do fórum liga o sino, com as listas filtradas', () =>
   const marks = { dismissed: ['t1-r2-all', 'a b', 3, ''], seen: 'x' };
   assert.deepEqual(
     parseForumState(state(member(42), { alerts: marks }))?.alerts,
-    { userId: 42, dismissed: ['t1-r2-all'], seen: [] }
+    { userId: 42, dismissed: ['t1-r2-all'], seen: [], read: [] }
   );
   assert.deepEqual(parseForumState(state(member(999_999_999)))?.alerts, {
     userId: 999_999_999,
     dismissed: [],
     seen: [],
+    read: [],
   });
 });
 
@@ -147,15 +148,17 @@ test('parseAlertIds: os 50 mais novos', () => {
   assert.deepEqual(parseAlertIds(ids), ids.slice(10));
 });
 
-test('applyAlertOp: dispensar, desfazer e marcar visto', () => {
-  const start = { dismissed: ['a'], seen: [] };
+test('applyAlertOp: dispensar, desfazer, marcar visto e lido', () => {
+  const start = { dismissed: ['a'], seen: [], read: [] };
   const off = applyAlertOp(start, 'dismiss', ['a', 'b']);
   assert.deepEqual(off.dismissed, ['a', 'b']);
   assert.deepEqual(applyAlertOp(off, 'restore', ['a']).dismissed, ['b']);
   assert.deepEqual(applyAlertOp(off, 'seen', ['c']), {
     dismissed: ['a', 'b'],
     seen: ['c'],
+    read: [],
   });
+  assert.deepEqual(applyAlertOp(off, 'read', ['d']).read, ['d']);
 });
 
 test('cleanAlerts: só tipos conhecidos e caminhos de tópico', () => {

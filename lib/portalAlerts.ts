@@ -12,13 +12,15 @@ export interface IBellAlert {
   path: string;
 }
 
-// Alert ids the user dismissed or already saw in the strip (saved by the forum).
+// Alert ids the user dismissed, already saw in the strip or read by opening the
+// panel (saved by the forum).
 export interface IAlertMarks {
   dismissed: string[];
   seen: string[];
+  read: string[];
 }
 
-export type AlertOp = 'dismiss' | 'restore' | 'seen';
+export type AlertOp = 'dismiss' | 'restore' | 'seen' | 'read';
 
 const KEEP = 50;
 const MAX_ALERTS = 20;
@@ -54,6 +56,7 @@ export function applyAlertOp(
   const add = (list: string[]) =>
     [...list, ...ids.filter((id) => !list.includes(id))].slice(-KEEP);
   if (op === 'seen') return { ...marks, seen: add(marks.seen) };
+  if (op === 'read') return { ...marks, read: add(marks.read) };
   return {
     ...marks,
     dismissed:

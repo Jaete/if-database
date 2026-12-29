@@ -15,6 +15,7 @@ interface IProps {
   userId: number;
   dismissed: string[];
   seen: string[];
+  read: string[];
   onMark: (op: AlertOp, ids: string[]) => void;
 }
 
@@ -29,6 +30,7 @@ const AlertsBell = ({
   userId,
   dismissed,
   seen,
+  read,
   onMark,
 }: IProps) => {
   const handles = useCssHandles(PortalAlertsBellHandles);
@@ -42,6 +44,8 @@ const AlertsBell = ({
     shown,
     voice,
     count,
+    total,
+    follow,
     toggle,
     openFromStrip,
     closeStrip,
@@ -52,6 +56,7 @@ const AlertsBell = ({
     alerts: (feed ?? NO_FEED).alerts,
     dismissed,
     seen,
+    read,
     onMark,
   });
 
@@ -66,6 +71,9 @@ const AlertsBell = ({
       href={forumOrigin + alert.path}
       target="_top"
       aria-label={`Ir para o tópico: ${alert.title}`}
+      onClick={() => follow(alert.id)}
+      // Middle button: opened in a new tab.
+      onAuxClick={(event) => event.button === 1 && follow(alert.id)}
     >
       Ir para o tópico
     </a>
@@ -85,7 +93,13 @@ const AlertsBell = ({
           type="button"
           className={`${handles.portalAlertsButton}${count ? ` ${handles.portalAlertsButton}--active` : ''}`}
           data-count={count ? (count > 9 ? '9+' : count) : undefined}
-          aria-label={`Avisos de aventura, ${count ? `${count} ${count > 1 ? 'avisos' : 'aviso'}` : 'nenhum aviso'}`}
+          aria-label={`Avisos de aventura, ${
+            count
+              ? `${count} ${count > 1 ? 'avisos novos' : 'aviso novo'}`
+              : total
+                ? `${total} ${total > 1 ? 'avisos' : 'aviso'}`
+                : 'nenhum aviso'
+          }`}
           aria-expanded={open}
           aria-controls="portal-alerts-panel"
           onClick={toggle}

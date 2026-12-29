@@ -143,6 +143,7 @@ const Header = ({
             userId={alerts.userId}
             dismissed={alerts.dismissed}
             seen={alerts.seen}
+            read={alerts.read}
             onMark={onAlertsChange}
           />
         )}

@@ -11,11 +11,13 @@ export function useAlertsBell({
   alerts,
   dismissed,
   seen,
+  read,
   onMark,
 }: {
   alerts: IBellAlert[];
   dismissed: string[];
   seen: string[];
+  read: string[];
   onMark: (op: AlertOp, ids: string[]) => void;
 }) {
   const [open, setOpenState] = useState(false);
@@ -40,6 +42,9 @@ export function useAlertsBell({
     (a) => !seen.includes(a.id) && !stripIds.includes(a.id)
   );
   const pendingKey = pending.map((a) => a.id).join(' ');
+  // Not yet read in the panel: the number on the bell.
+  const unread = active.filter((a) => !read.includes(a.id));
+  const unreadKey = unread.map((a) => a.id).join(' ');
   const shownKey = shown.map((a) => a.id).join(' ');
 
   const showPending = useEffectEvent(() => {
@@ -59,6 +64,18 @@ export function useAlertsBell({
     const timer = window.setTimeout(showPending, 60);
     return () => window.clearTimeout(timer);
   }, [pendingKey, open, wake]);
+
+  // An open panel reads what it lists, what arrives while it is open included.
+  const markRead = useEffectEvent(() => {
+    onMark(
+      'read',
+      unread.map((a) => a.id)
+    );
+  });
+
+  useEffect(() => {
+    if (open && unreadKey) markRead();
+  }, [open, unreadKey]);
 
   // The strip leaves after 8 s, unless hovered, focused or in a hidden tab.
   useEffect(() => {
@@ -149,7 +166,8 @@ export function useAlertsBell({
     rows,
     shown,
     voice,
-    count: active.length,
+    count: unread.length,
+    total: active.length,
     toggle: () => setOpen(!open),
     openFromStrip: () => {
       setOpen(true);
@@ -159,6 +177,16 @@ export function useAlertsBell({
     onBlur: (event: FocusEvent<HTMLDivElement>) => {
       const next = event.relatedTarget;
       if (next && !event.currentTarget.contains(next)) setOpen(false);
+    },
+    // "Ir para o tópico" also dismisses. Only after the click: a link that left
+    // the page is not followed.
+    follow: (id: string) => {
+      window.setTimeout(() => {
+        onMark('dismiss', [id]);
+        setStripIds([]);
+        setQuiet([]);
+        setOpenState(false);
+      }, 0);
     },
     dismiss: (id: string) => {
       setQuiet((prev) => [...prev, id]);

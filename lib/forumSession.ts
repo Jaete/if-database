@@ -142,5 +142,6 @@ function forumAlerts(userId: unknown, marks: unknown): IForumAlerts | null {
     userId,
     dismissed: parseAlertIds(record.dismissed),
     seen: parseAlertIds(record.seen),
+    read: parseAlertIds(record.read),
   };
 }
