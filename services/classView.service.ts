@@ -1,7 +1,10 @@
 // Deliberately not 'use server': screens call it from server components, and
 // it must never become an action a browser can post to.
 import CharacterClassModel from '../db/classes/classes';
+import { LISTED } from '../db/compendium/fields';
+import SpellModel from '../db/spells/spells';
 import { selectClassView, type IStoredClass } from '../lib/classView/select';
+import { spellListOf, type IClassSpellRow } from '../lib/classView/spells';
 import type { IClassView } from '../lib/classView/types';
 import { isClassStaff } from './classViewer';
 
@@ -17,7 +20,17 @@ export async function getClassView(slug: string): Promise<IClassView | null> {
     .select(
       `-candidate -unparsedSections -contentBlocks${isStaff ? ' +kitBase +kitEdits' : ''}`
     )
-    .lean<IStoredClass>();
+    .lean<IStoredClass & { _id: unknown }>();
   const view = selectClassView(klass, { isStaff });
+  if (klass && view?.edition === 2) {
+    const spells = await SpellModel.find({
+      classIds: klass._id,
+      ...(isStaff ? { status: { $ne: 'archived' } } : LISTED),
+    })
+      .select('name slug circle summary')
+      .lean<IClassSpellRow[]>();
+    const list = spellListOf(spells, klass.kit?.casting);
+    if (list) view.lists.push(list);
+  }
   return view ? (JSON.parse(JSON.stringify(view)) as IClassView) : null;
 }

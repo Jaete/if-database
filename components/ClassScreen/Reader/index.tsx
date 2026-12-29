@@ -39,7 +39,8 @@ const Reader = ({ screen, item }: IProps) => {
 
   // Other abilities named in the text become links.
   const named = items.filter(
-    (i) => i.key !== item.key && i.power.name.includes(' ')
+    // Spells have no reader page to link to.
+    (i) => i.key !== item.key && !i.linked && i.power.name.includes(' ')
   );
   const byName = new Map(named.map((i) => [i.power.name, i]));
   const nameRe = named.length

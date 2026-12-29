@@ -35,47 +35,50 @@ const SpellPeek = ({ slug, onClose }: IProps) => {
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [onClose]);
 
-  if (spell) {
-    return (
-      <SpellDetail
-        key={spell.slug}
-        spell={spell}
-        classNames={classNames}
-        canEdit={false}
-        overlay
-        backLabel="Voltar à lista"
-        onClose={onClose}
-        onEdit={() => {}}
-      />
-    );
-  }
-
+  // The embed bridge: a spell open over the class (loading and error too)
+  // keeps Escape, so the forum modal's X does not close the whole class. The
+  // wrapper has no box of its own; the fixed layers inside lay out as before.
   return (
-    <div className={handles.clsPeekStatus} role="status">
-      {loading ? (
-        <p className={handles.clsPeekText}>Abrindo a magia…</p>
+    <div className={handles.clsPeek} data-inner-open>
+      {spell ? (
+        <SpellDetail
+          key={spell.slug}
+          spell={spell}
+          classNames={classNames}
+          canEdit={false}
+          overlay
+          backLabel="Voltar à lista"
+          onClose={onClose}
+          onEdit={() => {}}
+        />
       ) : (
-        error && (
-          <>
-            <p className={handles.clsPeekText}>
-              Não consegui abrir essa magia.
-            </p>
-            <Link
-              href={`/spells?magia=${encodeURIComponent(slug)}`}
-              className={handles.clsPeekLink}
-              prefetch={false}
-            >
-              Procurar no grimório
-            </Link>
-            <button
-              type="button"
-              className={handles.clsPeekLink}
-              onClick={onClose}
-            >
-              Voltar à lista
-            </button>
-          </>
-        )
+        <div className={handles.clsPeekStatus} role="status">
+          {loading ? (
+            <p className={handles.clsPeekText}>Abrindo a magia…</p>
+          ) : (
+            error && (
+              <>
+                <p className={handles.clsPeekText}>
+                  Não consegui abrir essa magia.
+                </p>
+                <Link
+                  href={`/spells?magia=${encodeURIComponent(slug)}`}
+                  className={handles.clsPeekLink}
+                  prefetch={false}
+                >
+                  Procurar no grimório
+                </Link>
+                <button
+                  type="button"
+                  className={handles.clsPeekLink}
+                  onClick={onClose}
+                >
+                  Voltar à lista
+                </button>
+              </>
+            )
+          )}
+        </div>
       )}
     </div>
   );

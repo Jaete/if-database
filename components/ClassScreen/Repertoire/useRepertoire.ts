@@ -31,17 +31,22 @@ export function useRepertoire(screen: IScreen) {
     );
   const tab = tabs.some((t) => t.id === filters.tab) ? filters.tab : 'all';
 
-  const hasKinds = items.some((i) => i.kind);
+  // The spells tab has no activation to group by: its origin is the circle.
+  const linkedTab = view.lists.some((l) => l.linked && `l.${l.id}` === tab);
+  const own = items.filter((i) => !i.linked);
+  const hasKinds = !linkedTab && own.some((i) => i.kind);
   const hasLevels = items.some((i) => i.level);
   const groupings = [
     ...(hasKinds ? [{ value: 'kind', label: 'Por ativação' }] : []),
     ...(hasLevels ? [{ value: 'level', label: 'Por nível' }] : []),
-    { value: 'origin', label: 'Por origem' },
+    { value: 'origin', label: linkedTab ? 'Por círculo' : 'Por origem' },
   ];
   // Grouping by level is useless when most entries have none (spell lists).
-  const leveled = items.filter((i) => i.level).length;
+  const leveled = own.filter((i) => i.level).length;
   const fallback =
-    !hasKinds && leveled * 2 < items.length ? 'origin' : groupings[0].value;
+    linkedTab || (!hasKinds && leveled * 2 < own.length)
+      ? 'origin'
+      : groupings[0].value;
   const group = groupings.some((g) => g.value === filters.group)
     ? filters.group
     : fallback;
@@ -55,7 +60,7 @@ export function useRepertoire(screen: IScreen) {
       (!filters.only || mine(i)) &&
       hasKind(i, filters.activation) &&
       (!filters.archetype || i.archetype?.id === filters.archetype) &&
-      (!filters.cost || i.cost === filters.cost) &&
+      (!filters.cost || (!i.linked && i.cost === filters.cost)) &&
       (!filters.tag || i.power.tags.includes(filters.tag)) &&
       (!matches || matches(i.haystack))
   );
@@ -99,13 +104,18 @@ export function useRepertoire(screen: IScreen) {
   } else {
     const origin = (i: IRepItem) =>
       i.power.group ?? (i.archetype ? i.archetype.name : i.from);
-    groups = [...new Set(sorted.map(origin))].map((name) => {
+    // Circle groups come last and keep circle order, whatever the sort did.
+    const names = new Set([
+      ...sorted.filter((i) => !i.linked).map(origin),
+      ...items.filter((i) => i.linked).map(origin),
+    ]);
+    groups = [...names].map((name) => {
       const list = sorted.filter((i) => origin(i) === name);
       return bucket(
         name,
         name,
         list,
-        list[0].power.groupNote ?? list[0].archetype?.roles.join(', ')
+        list[0]?.power.groupNote ?? list[0]?.archetype?.roles.join(', ')
       );
     });
   }

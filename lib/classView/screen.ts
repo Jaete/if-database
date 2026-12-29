@@ -125,6 +125,8 @@ export interface IRepItem {
   tab: string;
   power: IClassViewPower;
   archetype?: IClassViewArchetype;
+  /** From a linked list: not part of the kit. */
+  linked?: boolean;
   /** 0 when the source has none. */
   level: number;
   /** Every activation kind the filter finds it by. */
@@ -144,7 +146,8 @@ export function repertoireOf(view: IClassView): IRepItem[] {
     scope: string,
     tab: string,
     from: string,
-    archetype?: IClassViewArchetype
+    archetype?: IClassViewArchetype,
+    linked?: boolean
   ) =>
     list.forEach((power, index) => {
       out.push({
@@ -154,6 +157,7 @@ export function repertoireOf(view: IClassView): IRepItem[] {
         tab,
         power,
         archetype,
+        linked,
         level: power.level ?? 0,
         kinds: kindsOf(power),
         kind: primaryKind(power),
@@ -186,7 +190,14 @@ export function repertoireOf(view: IClassView): IRepItem[] {
   add(view.techniques, 'gen', 'tec', 'Técnica geral');
   add(view.talents, 'tal', 'tal', 'Talento da classe');
   for (const list of view.lists) {
-    add(list.items, `l.${list.id}`, `l.${list.id}`, list.name);
+    add(
+      list.items,
+      `l.${list.id}`,
+      `l.${list.id}`,
+      list.name,
+      undefined,
+      list.linked
+    );
   }
   return out;
 }
@@ -227,20 +238,30 @@ export function totalsUntil(view: IClassView, level: number) {
 export const hasKind = (item: Pick<IRepItem, 'kinds'>, filter: string) =>
   !filter || item.kinds.some((kind) => kind === filter);
 
-/** "Por ativação": each ability once, in the group of its primary kind. */
+/**
+ * "Por ativação": each ability once, in the group of its primary kind. Linked
+ * spells have no activation to miss and close the list in their own group.
+ */
 export function groupsByKind(items: IRepItem[]) {
+  const own = items.filter((i) => !i.linked);
   return [
     ...KIND_ORDER.map((kind) => ({
       id: kind as string,
       title: KIND_INFO[kind].name,
       note: capitalize(KIND_INFO[kind].note),
-      items: items.filter((i) => i.kind === kind),
+      items: own.filter((i) => i.kind === kind),
     })),
     {
       id: 'none',
       title: NO_ACTIVATION,
       note: undefined,
-      items: items.filter((i) => !i.kind),
+      items: own.filter((i) => !i.kind),
+    },
+    {
+      id: 'magias',
+      title: 'Magias',
+      note: undefined,
+      items: items.filter((i) => i.linked),
     },
   ].filter((group) => group.items.length);
 }

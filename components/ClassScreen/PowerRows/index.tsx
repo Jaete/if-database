@@ -101,7 +101,7 @@ const PowerRows = ({ screen, items, inSearch }: IProps) => {
             {power.cost && <b className={handles.csRowCost}>{power.cost}</b>}
           </span>
         </button>
-        {screen.edit && (
+        {screen.edit && !item.linked && (
           <EditTools
             name={power.name}
             onEdit={() => screen.edit!.power(item.scope, item.index)}

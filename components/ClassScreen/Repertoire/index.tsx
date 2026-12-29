@@ -122,7 +122,7 @@ const Repertoire = ({ screen }: IProps) => {
         value,
         label,
         hint: hint || undefined,
-        count: count((i) => i.cost === value),
+        count: count((i) => !i.linked && i.cost === value),
       })).filter((o) => o.count)
     : [];
   const tagOptions = tags.map((t) => ({
@@ -256,7 +256,7 @@ const Repertoire = ({ screen }: IProps) => {
         <div className={handles.csRepList}>
           <div className={handles.csRepListHead}>
             <h3>{list.name}</h3>
-            {edit?.list && (
+            {edit?.list && !list.linked && (
               <EditTools
                 name={list.name}
                 onEdit={() => edit.list?.(listIndex)}
@@ -306,7 +306,7 @@ const Repertoire = ({ screen }: IProps) => {
           {(tab === 'all' || tab === 'tal') && (
             <EditTools add="Talento" onAdd={() => edit.addPower!('tal')} />
           )}
-          {list && (
+          {list && !list.linked && (
             <EditTools
               add={
                 list.kind === 'magias'

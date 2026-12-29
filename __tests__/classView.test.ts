@@ -13,7 +13,12 @@ import {
   type IClassViewSource,
   type IStoredClass,
 } from '../lib/classView';
-import { costKindOf } from '../lib/classView/screen';
+import {
+  costKindOf,
+  groupsByKind,
+  repertoireOf,
+} from '../lib/classView/screen';
+import { spellListOf } from '../lib/classView/spells';
 
 let passed = 0;
 const test = (name: string, fn: () => void) => {
@@ -253,6 +258,42 @@ test('the resource only goes with an actual energy die', () => {
   assert.deepEqual(header('Nenhum concedido pela classe'), {
     die: 'Nenhum concedido pela classe',
   });
+});
+
+test('class spells become a list by circle, with the level each opens', () => {
+  const casting = {
+    circles: [
+      { fromLevel: 1, maxCircle: 1 },
+      { fromLevel: 5, maxCircle: 2 },
+    ],
+  };
+  const spells = [
+    { _id: 'c', name: 'Zunido', slug: 'zunido', circle: 1 },
+    { _id: 'd', name: 'Véu', slug: 'veu', circle: 3 },
+    { _id: 'b', name: 'Água', slug: 'agua', circle: 1, summary: 'Molha.' },
+    { _id: 'a', name: 'Faísca', slug: 'faisca', circle: 0 },
+  ];
+  const list = spellListOf(spells, casting)!;
+  assert.equal(list.linked, true);
+  assert.deepEqual(
+    list.items.map((i) => [i.spell, i.group, i.level]),
+    [
+      ['faisca', 'Truques', 1],
+      ['agua', '1º Círculo', 1],
+      ['zunido', '1º Círculo', 1],
+      ['veu', '3º Círculo', undefined],
+    ]
+  );
+  assert.equal(list.items[1].summary, 'Molha.');
+  assert.equal(spellListOf(spells)!.items[0].level, undefined);
+  assert.equal(spellListOf([], casting), null);
+
+  const view = viewFromKit(kit, { isStaff: true, selectable: true })!;
+  view.lists.push(list);
+  const groups = groupsByKind(repertoireOf(view));
+  assert.equal(groups.at(-1)!.title, 'Magias');
+  assert.equal(groups.at(-1)!.items.length, 4);
+  assert.ok(groups.slice(0, -1).every((g) => g.items.every((i) => !i.linked)));
 });
 
 console.log(`\n${passed} testes passaram.`);

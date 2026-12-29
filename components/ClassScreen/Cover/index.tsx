@@ -83,7 +83,7 @@ const Cover = ({ screen, meta, about, candidate }: IProps) => {
       if (moments.some(([n]) => n)) {
         return moments.map(([n, label]) => count(n as number, label as string));
       }
-      return count(items.length, 'opções');
+      return count(items.filter((i) => !i.linked).length, 'opções');
     }
     return count(view.staff?.pendings.length ?? 0, 'itens em aberto');
   };

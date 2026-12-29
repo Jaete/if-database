@@ -1,4 +1,5 @@
 const SpellPeekHandles = [
+  'clsPeek',
   'clsPeekStatus',
   'clsPeekText',
   'clsPeekLink',

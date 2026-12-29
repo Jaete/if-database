@@ -185,8 +185,10 @@ export function useClassScreen({
   const apply = (target: string) => {
     if (target.startsWith('h-')) {
       const key = target.slice(2);
-      if (byKey.has(key)) {
-        setOpen(key);
+      const item = byKey.get(key);
+      if (item) {
+        // Linked items (grimoire spells) have no reader: the hash is ignored.
+        if (!item.linked) setOpen(key);
         return;
       }
     }

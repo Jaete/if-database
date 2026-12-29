@@ -205,6 +205,8 @@ export interface IClassViewList {
   groupB?: IRelationGroup;
   pickable?: boolean;
   requiresArchetype?: string;
+  /** Synthesized from the grimoire: not part of the kit, never editable. */
+  linked?: boolean;
 }
 
 export interface IClassViewHeader {

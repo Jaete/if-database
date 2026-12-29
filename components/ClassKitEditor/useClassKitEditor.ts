@@ -119,7 +119,8 @@ export function useClassKitEditor(initialView: IClassView) {
   /** What the ability form needs beyond the values it opened with. */
   const abilityForm = () => {
     if (!form?.target.startsWith('power:')) return null;
-    const items = repertoireOf(view);
+    // Linked spells are not kit powers.
+    const items = repertoireOf(view).filter((i) => !i.linked);
     const item = items.find((i) => `power:${i.power.id}` === form.target);
     if (!item) return null;
     return {
