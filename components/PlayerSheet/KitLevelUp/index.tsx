@@ -639,13 +639,13 @@ const Inner = ({ plan }: { plan: IKitLevelPlan }) => {
       : {}),
   });
 
-  // Circles this level opens for an archetype that casts.
+  // Circles this level opens, for a class or an archetype that casts.
   const circlesOpened = () => {
-    const opensAt = chosen
-      ? chosen.casting?.opensAt
-      : player.classSheet?.archetype?.casting?.opensAt;
+    // An archetype that brings casting opens every circle up to this level.
+    const own = chosen?.casting?.opensAt;
+    const opensAt = own ?? player.classSheet?.casting?.opensAt;
     return (opensAt ?? []).flatMap((at, circle) =>
-      (chosen ? at <= plan.level : at === plan.level) ? [circle] : []
+      (own ? at <= plan.level : at === plan.level) ? [circle] : []
     );
   };
 

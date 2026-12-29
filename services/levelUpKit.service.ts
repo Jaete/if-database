@@ -281,7 +281,9 @@ async function storedRolls(
   level: number
 ): Promise<Partial<Record<TPool, IKitRoll>>> {
   const out: Partial<Record<TPool, IKitRoll>> = {};
-  const hasMana = kit.archetypes.some((a) => manaRuleOf(kit, a.id));
+  const hasMana =
+    !!manaRuleOf(kit, null) ||
+    kit.archetypes.some((a) => manaRuleOf(kit, a.id));
   for (const pool of ['hp', 'energy', 'mana'] as const) {
     if (pool === 'mana' ? !hasMana : !poolDie(kit, pool)) continue;
     const roll = await storedRoll(player, pool, level);
@@ -563,7 +565,11 @@ function poolChanges(
     .find((a) => a.id === archetypeSlug)
     ?.energy?.find((e) => e.pool === 'chi');
   const die = rule && poolDieAt(kit, 'energy', rule.fromLevel, archetypeSlug);
-  const reserve = manaRuleOf(kit, archetypeSlug);
+  // The class's own reserve does not change with the archetype.
+  const ownMana = kit.archetypes
+    .find((a) => a.id === archetypeSlug)
+    ?.energy?.some((e) => e.pool === 'mana');
+  const reserve = ownMana ? manaRuleOf(kit, archetypeSlug) : null;
   const own = classEnergyAttribute(state.picks?.choices);
   return {
     ...(state.chi && chi !== undefined && chi !== state.chi.max
@@ -751,13 +757,14 @@ async function planFor(
     const first = level === rule.fromLevel;
     const roll = first ? undefined : rolls.mana;
     // What the previewed archetype gives for the levels already concluded.
-    const retro = state.archetypeSlug
-      ? 0
-      : (theoreticalMana(kit, {
-          ...state,
-          level: level - 1,
-          archetypeSlug: slug,
-        }) ?? 0);
+    const retro =
+      state.archetypeSlug || manaRuleOf(kit, null)
+        ? 0
+        : (theoreticalMana(kit, {
+            ...state,
+            level: level - 1,
+            archetypeSlug: slug,
+          }) ?? 0);
     return {
       die: rule.die,
       fixed: fixedHpGain(rule.die),

@@ -33,13 +33,29 @@ import { applyFields, limitOf, parseCosts } from './powers';
  * their own, it is text of the archetype itself. Techniques may have headings
  * too ("XXX-T01 - …"), with an index table that is only checked against them.
  * A heading may separate its number from the name with "—" or "-".
+ * Numbers may also name the archetype by two letters ("XXX-YY-03",
+ * "XXX-YY-T01"), archetype headings may read "4.1. NAME — 01/11", and each
+ * archetype may open with a "Nível | Habilidade" index of its abilities.
  */
 
 const BASE_HEADING = /^([A-Z]{2,5}-B\d+) [—-] (.+?) \(n[íi]vel (\d+)\)$/;
 const ABILITY_HEADING =
-  /^([A-Z]{2,5}-A\d+-N\d+) [—-] (.+?) \(n[íi]vel (\d+)\)$/;
-const TECHNIQUE_HEADING = /^([A-Z]{2,5}-T\d+) [—-] (.+?) \(n[íi]vel (\d+)\)$/;
-const TECHNIQUE_START = /^[A-Z]{2,5}-T\d+/;
+  /^([A-Z]{2,5}-(?:A\d+-N\d+|[A-Z]{2}-\d{2})) [—-] (.+?) \(n[íi]vel (\d+)\)$/;
+const TECHNIQUE_HEADING =
+  /^([A-Z]{2,5}(?:-[A-Z]{2})?-T\d+) [—-] (.+?) \(n[íi]vel (\d+)\)$/;
+const TECHNIQUE_START = /^[A-Z]{2,5}(?:-[A-Z]{2})?-T\d+/;
+/** "01/11 — Name", or "4.1. NAME — 01/11". */
+const SLOT = /^(\d\d)\/\d\d [—-] (.+)$/;
+const NUMBERED_SLOT = /^\d+(?:\.\d+)+\.? (.+?) [—-] (\d\d)\/\d\d$/;
+/** "5.2.1. " in front of a heading. */
+const SECTION_NUMBER = /^\d+(?:\.\d+)*\.? /;
+/** Stated by the exclusivity itself. */
+const SHARED_REQUIREMENT = /^Requisito de todas: possuir o arquétipo /;
+/** Rule bullets that only speak to whoever registers the class. */
+const REGISTRATION_BULLET = /^- \*\*(?:Campos|Retreino e publicação):\*\*/;
+/** A frequency written as "1 por turno". */
+const PER_LIMIT =
+  /^(\d+) por (turno próprio|turno|rodada|combate|descanso curto ou longo|descanso longo)$/;
 
 export const isTabular = (sections: ISection[]) =>
   sections.some((s) => s.depth === 3 && BASE_HEADING.test(s.title));
@@ -107,11 +123,14 @@ function applyData(
   if (costs) power.costs = costsOf(costs);
   if (limit && limit !== '—') {
     const text = limit.replace(/^1\/(uso|ativação)$/, '');
-    const limits = text ? limitOf(limit) : undefined;
+    const per = text.match(PER_LIMIT);
+    const limits = text
+      ? limitOf(per ? `${per[1]}/${per[2]}` : limit)
+      : undefined;
     if (!text) power.limits = [{ max: 1, per: 'activation' }];
     else if (limits) power.limits = limits;
     // Anything else in the cell is kept for whoever writes the overlay.
-    if (text && !SIMPLE_LIMIT.test(limit)) power.limitNote = limit;
+    if (text && !per && !SIMPLE_LIMIT.test(limit)) power.limitNote = limit;
   }
   labelActivation(ctx, power, fields.ativacao);
 }
@@ -382,11 +401,29 @@ function auxiliary(ctx: IParseContext, powers: IKitPower[], section: ISection) {
   if (tables.length) owner.tables = tables;
 }
 
+/** "Nº | Arquétipo | Identidade mecânica", the list that opens the area. */
+interface ICatalogRow {
+  name: string;
+  identity: string;
+}
+
+function readCatalog(section: ISection, catalog: Map<string, ICatalogRow>) {
+  for (const block of section.blocks) {
+    if (block.kind !== 'table') continue;
+    const { head, rows: values } = tableOf(block.raw);
+    if (head.map(fold).join() !== 'nº,arquetipo,identidade mecanica') continue;
+    for (const [slot, name, identity] of values) {
+      catalog.set(slot.split('/')[0], { name, identity });
+    }
+  }
+}
+
 function archetype(
   ctx: IParseContext,
   section: ISection,
   index: string,
-  name: string
+  name: string,
+  identityCell?: string
 ) {
   ctx.used.add(section.line);
   const entry: IKitArchetype = {
@@ -403,6 +440,8 @@ function archetype(
   };
   ctx.kit.archetypes.push(entry);
   const powers: IKitPower[] = [];
+  /** The "Nível | Habilidade" index, checked once the abilities are read. */
+  const listed: string[][] = [];
   let prose = false;
   for (const block of section.blocks) {
     const first = block.raw[0];
@@ -432,6 +471,9 @@ function archetype(
           );
         }
         take(ctx, block);
+      } else if (head.map(fold).join() === 'nivel,habilidade') {
+        listed.push(...values);
+        take(ctx, block);
       } else {
         powers.push(
           ...rows(ctx, section, block, 'habilidade', 'archetype', entry.id)
@@ -445,7 +487,9 @@ function archetype(
         !!lead && !/[·•]/.test(lead) && lead.trim().split(/\s+/).length > 3;
       // "Identidade: Papel · Papel. Text." opens with the roles.
       const identity = textOf(block).match(/^Identidade: ([^.]+)\. *(.*)$/);
-      if (specialty) {
+      if (/^\*[^*].*\*$/.test(first.trim()) && !entry.quote) {
+        entry.quote = textOf(block);
+      } else if (specialty) {
         entry.roles = specialty[1].split(', ').map(upperFirst);
       } else if (prosaic) {
         prose = true;
@@ -463,6 +507,7 @@ function archetype(
     }
     // Any other block is left unread, and fails the import.
   }
+  if (!entry.roles.length && identityCell) entry.roles = [identityCell];
   if (!entry.roles.length && !prose) {
     error(
       ctx,
@@ -478,7 +523,7 @@ function archetype(
     availability: 'Geral',
   });
   entry.availability = 'Geral';
-  return { entry, powers, headed: false };
+  return { entry, powers, listed, headed: false };
 }
 
 /** "… — não alterar a classe-base" speaks to who registers the class. */
@@ -537,6 +582,21 @@ function media(ctx: IParseContext, section: ISection) {
 
 // ── Sections ─────────────────────────────────────────────
 
+/** An ability index is never a source: it only has to match the headings. */
+function checkAbilityIndex(
+  ctx: IParseContext,
+  { entry, listed }: ReturnType<typeof archetype>
+) {
+  if (!listed.length) return;
+  const read = ctx.kit.powers
+    .filter((p) => p.archetypeId === entry.id && p.origin === 'archetype')
+    .map((p) => `${p.level} ${p.name}`);
+  const written = listed.map((row) => `${row[0]} ${row[1]}`);
+  if (read.join('|') !== written.join('|')) {
+    error(ctx, entry.name, 'A lista de habilidades diverge dos registros.');
+  }
+}
+
 /** A table of the rule areas is read by the player: one rule per row. */
 function tableRule(ctx: IParseContext, section: string, block: IBlock) {
   if (/não publicar|nota editorial/i.test(textOf(block))) {
@@ -551,12 +611,33 @@ function tableRule(ctx: IParseContext, section: string, block: IBlock) {
   take(ctx, block);
 }
 
+/** A rule list with the registration bullets kept for the staff. */
+function registrationAside(ctx: IParseContext, section: string, block: IBlock) {
+  /** One bullet with its wrapped lines, so each goes one way as a whole. */
+  const bullets: IBlock[] = [];
+  block.raw.forEach((line, i) => {
+    const last = bullets.at(-1);
+    if (!last || /^ *- /.test(line)) {
+      bullets.push({ kind: 'bullets', lines: [block.lines[i]], raw: [line] });
+    } else {
+      last.lines.push(block.lines[i]);
+      last.raw.push(line);
+    }
+  });
+  for (const bullet of bullets) {
+    if (REGISTRATION_BULLET.test(bullet.raw[0])) note(ctx, section, bullet);
+    else rule(ctx, section, bullet);
+  }
+}
+
 /** Routes by the numbered top section; unknown pieces stay unconsumed. */
 export function parseTabular(ctx: IParseContext, sections: ISection[]) {
   let area = '';
   let preambleOpen = true;
-  /** The archetype being read, for its abilities and subsections. */
+  /** The archetypes read, the last one owning what follows. */
+  const read: ReturnType<typeof archetype>[] = [];
   let current: ReturnType<typeof archetype> | undefined;
+  const catalog = new Map<string, ICatalogRow>();
   /** "gerais" or "exclusivas", from the heading that opened the group. */
   let group: string | undefined;
   /** The archetype of the exclusive techniques being read. */
@@ -575,7 +656,7 @@ export function parseTabular(ctx: IParseContext, sections: ISection[]) {
       owner = undefined;
     }
     const grouping = /^Técnicas /.test(area)
-      ? title.match(/^(?:\d+\.(?:\d+)? )?Técnicas (gerais|exclusivas)\b/)
+      ? title.match(/^(?:\d+\.(?:\d+\.?)? )?Técnicas (gerais|exclusivas)\b/)
       : null;
     if (grouping) group = grouping[1];
     // Its text would be read as a public rule.
@@ -597,12 +678,22 @@ export function parseTabular(ctx: IParseContext, sections: ISection[]) {
     } else if (/^Informações fundamentais/.test(area)) {
       ctx.used.add(section.line);
       if (top) info(ctx, section);
-      else if (title === 'Progressão') progression(ctx, section);
-      else rules(section);
+      else if (/^(?:\d+\.\d+ )?Progressão\b/.test(title)) {
+        progression(ctx, section);
+      } else if (/^\d+\.\d+ /.test(title)) {
+        for (const block of section.blocks) {
+          if (block.kind === 'table') tableRule(ctx, title, block);
+          else rule(ctx, title, block);
+        }
+      } else rules(section);
+    } else if (/^Referências de importação/.test(area)) {
+      ctx.used.add(section.line);
+      for (const block of section.blocks) note(ctx, title, block);
     } else if (/^(Convenções|Regras de resolução)/.test(area)) {
       ctx.used.add(section.line);
       for (const block of section.blocks) {
         if (block.kind === 'table') tableRule(ctx, title, block);
+        else if (block.kind === 'bullets') registrationAside(ctx, title, block);
         else rule(ctx, title, block);
       }
     } else if (/^Habilidades-base( \(\d+\))?$/.test(area)) {
@@ -612,9 +703,19 @@ export function parseTabular(ctx: IParseContext, sections: ISection[]) {
       else
         error(ctx, title, 'Título de habilidade-base inválido.', section.line);
     } else if (/^Arquétipos\b/.test(area)) {
-      const slot = title.match(/^(\d\d)\/\d\d [—-] (.+)$/);
-      if (slot) current = archetype(ctx, section, slot[1], slot[2]);
-      else if (current && ABILITY_HEADING.test(title)) {
+      const slot = title.match(SLOT);
+      const numbered = title.match(NUMBERED_SLOT);
+      if (slot || numbered) {
+        const index = slot ? slot[1] : numbered![2];
+        const row = catalog.get(index);
+        // A heading in capitals takes the name as the list writes it.
+        const name =
+          row && fold(row.name) === fold(numbered?.[1] ?? '')
+            ? row.name
+            : (slot?.[2] ?? numbered![1]);
+        current = archetype(ctx, section, index, name, row?.identity);
+        read.push(current);
+      } else if (current && ABILITY_HEADING.test(title)) {
         current.headed = true;
         headedAbility(
           ctx,
@@ -626,8 +727,10 @@ export function parseTabular(ctx: IParseContext, sections: ISection[]) {
       } else if (depth > 3) {
         if (current?.headed) archetypeText(ctx, current.entry, section);
         else auxiliary(ctx, current?.powers ?? [], section);
-      } else if (top) rules(section);
-      else error(ctx, title, 'Título de arquétipo inválido.', section.line);
+      } else if (top) {
+        readCatalog(section, catalog);
+        rules(section);
+      } else error(ctx, title, 'Título de arquétipo inválido.', section.line);
     } else if (/^Técnicas /.test(area) && group) {
       const general = group === 'gerais';
       if (TECHNIQUE_HEADING.test(title)) {
@@ -653,6 +756,7 @@ export function parseTabular(ctx: IParseContext, sections: ISection[]) {
       const named = fold(
         title
           .replace(/^\d\d — /, '')
+          .replace(SECTION_NUMBER, '')
           .replace(/ [—-] \d+ técnicas exclusivas$/, '')
       );
       owner = ctx.kit.archetypes.find((a) => fold(a.name) === named);
@@ -665,7 +769,9 @@ export function parseTabular(ctx: IParseContext, sections: ISection[]) {
         skip(ctx, [section.line], 'subtítulo das técnicas gerais');
       } else ctx.used.add(section.line);
       for (const block of section.blocks) {
-        if (block.kind !== 'table') rule(ctx, title, block);
+        if (owner && SHARED_REQUIREMENT.test(textOf(block))) {
+          skip(ctx, block.lines, 'requisito já estruturado na exclusividade');
+        } else if (block.kind !== 'table') rule(ctx, title, block);
         else if (tableOf(block.raw).head.map(fold).join() === INDEX_HEAD) {
           readIndex(ctx, index, block);
         } else {
@@ -687,6 +793,7 @@ export function parseTabular(ctx: IParseContext, sections: ISection[]) {
     }
   }
   checkIndex(ctx, index);
+  read.forEach((a) => checkAbilityIndex(ctx, a));
   missingSummaries(ctx);
 }
 

@@ -353,7 +353,13 @@ export const useCatalogLayerState = (
   const limits: number[] = [];
   // Preparadas: o TOTAL de espaços, de qualquer círculo.
   let preparedLimit = 0;
-  if (classDirty && classDoc) {
+  const repertoire = request.kind === 'spells' ? request.repertoire : undefined;
+  if (repertoire) {
+    cantripsKnown = repertoire.cantrips;
+    maxCircle = repertoire.maxCircle;
+    preparedLimit = repertoire.spells;
+    limits[0] = cantripsKnown;
+  } else if (classDirty && classDoc) {
     // Classe trocada no rascunho: a tabela é a da nova classe, no nível de hoje.
     const row = [...(classDoc.levels ?? [])]
       .filter((l) => l.level <= level)
@@ -382,6 +388,9 @@ export const useCatalogLayerState = (
     );
     if (row) opensAt[circle] = row.level;
   }
+  repertoire?.opensAt.forEach((at, circle) => {
+    opensAt[circle] = at;
+  });
   const spellById = useMemo(
     () => new Map((spells ?? []).map((s) => [String(s._id), s])),
     [spells]
@@ -398,6 +407,7 @@ export const useCatalogLayerState = (
     saved: savedKnown,
     limits,
     preparedLimit,
+    learns: !!repertoire,
     preparedCount: counts.slice(1).reduce((sum, n) => sum + n, 0),
     counts,
     maxCircle,
@@ -420,13 +430,15 @@ export const useCatalogLayerState = (
   const at = request.kind === 'talents' ? request.at : level;
   const withPicks: ICitizenTalent[] = [
     ...talents,
-    ...talentPicks.map((o): ICitizenTalent => ({
-      key: o.key,
-      level: at,
-      name: o.name,
-      scope: o.scope,
-      stackable: o.stackable,
-    })),
+    ...talentPicks.map(
+      (o): ICitizenTalent => ({
+        key: o.key,
+        level: at,
+        name: o.name,
+        scope: o.scope,
+        stackable: o.stackable,
+      })
+    ),
   ];
   const progress = talentProgress(
     slots,
@@ -629,8 +641,8 @@ export const useCatalogLayerState = (
       const label = (id: string) => spellById.get(id)?.name ?? 'Magia';
       return {
         ...base,
-        before: `${savedKnown.length} preparadas`,
-        after: `${known.length} preparadas`,
+        before: `${savedKnown.length} ${repertoire ? 'conhecidas' : 'preparadas'}`,
+        after: `${known.length} ${repertoire ? 'conhecidas' : 'preparadas'}`,
         changed: added.length + removed.length > 0,
         canApply: added.length + removed.length > 0,
         gains: added.map((id) => ({ text: label(id) })),

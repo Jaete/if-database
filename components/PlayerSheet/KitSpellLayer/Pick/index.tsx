@@ -57,7 +57,11 @@ const Pick = ({ spells, limits, known, staff, busy, onTake }: IProps) => {
     .sort(
       (a, b) => a.circle - b.circle || a.name.localeCompare(b.name, 'pt-BR')
     );
-  const other = (s: ISpell) => limits.only === 'protection' && !s.protection;
+  const unlisted = (s: ISpell) =>
+    !!limits.classId &&
+    !(s.classIds ?? []).map(String).includes(limits.classId);
+  const other = (s: ISpell) =>
+    (limits.only === 'protection' && !s.protection) || unlisted(s);
   const circles = [
     ...new Set(shown.filter((s) => !other(s)).map((s) => s.circle)),
   ];
@@ -75,7 +79,10 @@ const Pick = ({ spells, limits, known, staff, busy, onTake }: IProps) => {
     {
       key: 'other',
       title: 'Outras magias',
-      note: 'Só magias de Proteção',
+      note:
+        limits.only === 'protection'
+          ? 'Só magias de Proteção'
+          : 'Fora da lista da classe',
       spells: shown.filter(other),
     },
   ].filter((g) => g.spells.length);

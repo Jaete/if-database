@@ -18,7 +18,12 @@ import type { AttributeKey } from '../stats';
 import { MAX_LEVEL } from '../xp';
 import { dueChoices } from './choices';
 import { awaitedAbilities, awaitedText, raceWarnings } from './eligibility';
-import { opensAt } from './casting';
+import {
+  castingRuleOf,
+  knownBudget,
+  opensAt,
+  type IKnownBudget,
+} from './casting';
 import { ENERGY_ATTRIBUTE_SET, energyAttributeAt } from './hp';
 import { toClassSheet, type IPlayerClassSource } from './fromPlayer';
 import { heldChoices, optionSetOf, replacementOf } from './options';
@@ -77,8 +82,6 @@ export interface IKitSheetArchetype {
   sets: { id: string; name: string; values: string[] }[];
   abilities: IKitSheetEntry[];
   later: IKitSheetEntry[];
-  /** Only for an archetype that casts, on a published class. */
-  casting?: IKitSheetCasting;
 }
 
 export interface IKitSheetCasting {
@@ -89,9 +92,15 @@ export interface IKitSheetCasting {
   opensAt: number[];
   only?: 'protection';
   referenceCosts?: number[];
+  /** Only spells linked to this class. */
+  classId?: string;
+  /** Most spells known at the sheet's level. */
+  budget?: IKnownBudget;
 }
 
 export interface IKitSheetView {
+  /** Only for a class or archetype that casts, on a published class. */
+  casting?: IKitSheetCasting;
   level: number;
   stances: IKitSheetStance[];
   abilities: IKitSheetEntry[];
@@ -321,6 +330,7 @@ function combatRules(
 // ── Build ────────────────────────────────────────────────
 
 export interface IKitSheetSource extends IPlayerClassSource {
+  classId?: unknown;
   playerStats?: Partial<Record<AttributeKey, { modifier?: number }>>;
 }
 
@@ -404,10 +414,15 @@ export function buildKitSheet(
   };
   const dc = saveDc();
   const castingView = (): IKitSheetCasting | undefined => {
-    const rule = kit.archetypes.find((a) => a.id === chosen?.id)?.casting;
+    const rule = castingRuleOf(kit, chosen?.id);
     if (!published || !rule) return undefined;
     const modifier = player.playerStats?.[rule.attribute]?.modifier;
+    const budget = knownBudget(rule, sheet.level, modifier ?? 0);
     return {
+      ...(rule.list && player.classId
+        ? { classId: String(player.classId) }
+        : {}),
+      ...(budget ? { budget } : {}),
       attribute: rule.attribute,
       ...(typeof modifier === 'number' ? { modifier } : {}),
       ...(pb !== undefined ? { proficiency: pb } : {}),
@@ -547,7 +562,6 @@ export function buildKitSheet(
       abilities: own.filter((e) => e.level <= sheet.level),
       // What is not earned yet stays hidden while the class is unfinished.
       later: published ? own.filter((e) => e.level > sheet.level) : [],
-      ...(casting ? { casting } : {}),
     };
   };
   const archetype = archetypeView();
@@ -575,6 +589,7 @@ export function buildKitSheet(
 
   return {
     level: sheet.level,
+    ...(casting ? { casting } : {}),
     stances: published
       ? view.stances.map((s) => {
           const note = stanceTextAt(s.summary, sheet.level);

@@ -71,6 +71,7 @@ test('the casting rule is read from the quoted table of the power', () => {
     ref: 'P56',
     name: 'Energia',
     tags: [],
+    costs: [],
     archetypeId: 'arcano',
     description: 'Atributo de conjuração: INT. Só Proteção.',
     tables: [
@@ -213,6 +214,17 @@ const refuses = async (spell: string, message: RegExp, actor = owner) => {
   await assert.rejects(learnSpell(ID, spell.repeat(24), actor), message);
   assert.equal(written, null);
 };
+
+test('a draft spell is never learned', async () => {
+  player = sheet();
+  SPELLS['4'.repeat(24)] = {
+    _id: '4'.repeat(24),
+    name: 'Rascunho',
+    status: 'draft',
+    ...ward(1),
+  };
+  await refuses('4', /não encontrada/);
+});
 
 test('the owner learns an eligible spell', async () => {
   player = sheet();

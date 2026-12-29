@@ -34,7 +34,7 @@ interface IProps {
   casting: IKitSheetCasting;
 }
 
-/** The "Magias" tab of a class 2.0 archetype that casts: known spells. */
+/** The "Magias" tab of a class 2.0 that casts: known spells. */
 const KitSpells = ({ casting }: IProps) => {
   const handles = useCssHandles(KitSpellsHandles);
   const { editable, objects, setField } = useEditing();
@@ -50,11 +50,15 @@ const KitSpells = ({ casting }: IProps) => {
   // Only who may add needs the grimoire.
   const grimoire = useGrimoire((owner || editable) && !hidden);
   const known = knownSpells(refs, levels, grimoire.spells ?? []);
+  // Circle and list only: the room left never faults what is already known.
   const limits = {
     level: player.classSheet?.level ?? 1,
     opensAt: casting.opensAt,
     only: casting.only,
+    classId: casting.classId,
   };
+  const { budget } = casting;
+  const full = !!budget && known.length >= budget.total;
 
   const open = known.find((k) => k.key === openKey);
   useEscapeLayer(!!open, () => setOpenKey(''));
@@ -65,6 +69,8 @@ const KitSpells = ({ casting }: IProps) => {
           {
             circle: k.circle,
             protection: k.spellId ? k.spell.protection : true,
+            classIds: (k.spell as { classIds?: unknown[] }).classIds,
+            byHand: !k.spellId,
           },
           limits
         )
@@ -92,9 +98,13 @@ const KitSpells = ({ casting }: IProps) => {
   // The catalog holds nothing the owner could learn.
   const empty =
     !editable &&
-    casting.only === 'protection' &&
     !!grimoire.spells &&
-    !grimoire.spells.some((s) => s.protection);
+    (casting.only === 'protection'
+      ? !grimoire.spells.some((s) => s.protection)
+      : !!casting.classId &&
+        !grimoire.spells.some((s) =>
+          (s.classIds ?? []).map(String).includes(casting.classId!)
+        ));
 
   const actions = editable ? (
     <div className={handles.ksActs}>
@@ -116,7 +126,7 @@ const KitSpells = ({ casting }: IProps) => {
       <div className={handles.ksActs}>
         <LevelUpButton
           variant="primary"
-          disabled={empty}
+          disabled={empty || full}
           onClick={() => openPick({ kind: 'spells' })}
         >
           Aprender magia
@@ -177,7 +187,9 @@ const KitSpells = ({ casting }: IProps) => {
           <p className={handles.ksText}>
             {casting.only === 'protection'
               ? 'Só magias de Proteção, aprendidas uma a uma, sem limite de quantidade.'
-              : 'Magias aprendidas uma a uma, sem limite de quantidade.'}
+              : budget
+                ? `${known.length} de ${budget.total} magias conhecidas neste nível.`
+                : 'Magias aprendidas uma a uma, sem limite de quantidade.'}
           </p>
           {actions}
         </div>
@@ -193,11 +205,17 @@ const KitSpells = ({ casting }: IProps) => {
             <div className={handles.ksEmpty}>
               <h3>Nenhuma magia aprendida</h3>
               <p>
-                {empty && owner
-                  ? 'O catálogo ainda não tem magias de Proteção, as únicas que este arquétipo aprende. Quando elas entrarem, você aprende por aqui.'
-                  : owner
-                    ? 'O arquétipo abre os círculos, mas não dá magias. Aprenda a primeira entre as de Proteção.'
-                    : 'Este personagem ainda não aprendeu magias de Proteção.'}
+                {casting.only === 'protection'
+                  ? empty && owner
+                    ? 'O catálogo ainda não tem magias de Proteção, as únicas que este arquétipo aprende. Quando elas entrarem, você aprende por aqui.'
+                    : owner
+                      ? 'O arquétipo abre os círculos, mas não dá magias. Aprenda a primeira entre as de Proteção.'
+                      : 'Este personagem ainda não aprendeu magias de Proteção.'
+                  : empty && owner
+                    ? 'O catálogo ainda não tem magias publicadas desta classe. Quando elas entrarem, você aprende por aqui.'
+                    : owner
+                      ? `Aprenda as magias da sua classe${budget ? `, até ${budget.total} neste nível` : ''}.`
+                      : 'Este personagem ainda não aprendeu magias.'}
               </p>
               {actions}
             </div>

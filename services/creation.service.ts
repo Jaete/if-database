@@ -16,7 +16,10 @@ import type { IClassKit } from '../db/classes/classKit.d';
 import type { ICreationKit } from '../db/players/player.d';
 import { stripUnsafeKeys } from '../lib/sanitize';
 import { hitDieSides, maxHp } from '../lib/classRules';
-import { classEnergyAttribute } from '../lib/classRules/hp';
+import { opensAt } from '../lib/classRules/casting';
+import { classEnergyAttribute, manaRuleOf } from '../lib/classRules/hp';
+import { assertCreationSpells, listedRepertoire } from './kitSpells.service';
+import { LevelUpError } from './levelUp.service';
 import { readerView } from '../lib/classRules/readerView';
 import { KitRuleError, poolDie } from '../lib/levelUpKit';
 import {
@@ -346,6 +349,16 @@ export interface IClassInfo {
   preparedLimit: number;
   maxCircle: number;
   caster: boolean;
+  /**
+   * Class 2.0 that casts from level 1: `cantripsKnown` and `preparedLimit`
+   * are the spells to learn, the latter following the sheet's attribute.
+   */
+  repertoire?: {
+    cantrips: number;
+    spells: number;
+    perLevel: number;
+    opensAt: number[];
+  };
   /** Class 2.0 only. `locked` = unfinished, and the reader is not staff. */
   kit?: Partial<IKitCreationView> & { locked?: boolean };
 }
@@ -529,11 +542,53 @@ function kitClassInfo(
     featureText: Object.fromEntries(base.map((p) => [p.name, p.description])),
     featurePicks: [],
     grantPicks: [],
-    cantripsKnown: 0,
-    slots: [],
-    preparedLimit: 0,
-    maxCircle: 0,
-    caster: false,
+    ...kitCasting(kit),
+  };
+}
+
+/** What the class itself casts at level 1; an archetype only comes later. */
+function kitCasting(kit: IClassKit) {
+  const rule = kit.casting;
+  const maxCircle = rule
+    ? opensAt(rule).filter((level) => level <= 1).length - 1
+    : -1;
+  if (!rule?.known || maxCircle < 0) {
+    return {
+      cantripsKnown: 0,
+      slots: [] as number[],
+      preparedLimit: 0,
+      maxCircle: 0,
+      caster: false,
+    };
+  }
+  return {
+    cantripsKnown: rule.known.cantrips,
+    slots: [] as number[],
+    // Without an attribute yet; see `withRepertoire`.
+    preparedLimit: Math.max(1, rule.known.spells),
+    maxCircle,
+    caster: true,
+    spellcastingAbility: rule.attribute,
+    repertoire: { ...rule.known, opensAt: opensAt(rule) },
+  };
+}
+
+/** The class as this sheet's attribute makes it. */
+function withRepertoire(
+  klass: IClassInfo | null,
+  sheet: ISheet
+): IClassInfo | null {
+  if (!klass?.repertoire || !klass.spellcastingAbility) return klass;
+  const stats = sheet.playerStats as
+    | Partial<Record<AttributeKey, { total?: number }>>
+    | undefined;
+  const total = stats?.[klass.spellcastingAbility]?.total;
+  return {
+    ...klass,
+    preparedLimit: Math.max(
+      1,
+      klass.repertoire.spells + modifierOf(Number(total ?? 10))
+    ),
   };
 }
 
@@ -545,6 +600,10 @@ const lockedClassInfo = (info: IClassInfo): IClassInfo => ({
   savingThrows: [],
   autoFeatures: [],
   featureText: {},
+  caster: false,
+  cantripsKnown: 0,
+  preparedLimit: 0,
+  repertoire: undefined,
   kit: { locked: true },
 });
 
@@ -724,6 +783,12 @@ export async function evaluateSheet(
   const creation = sheet.creation ?? {};
   const counts = await spellCounts(sheet.playerSpellcasting?.spellRefs ?? []);
   const g = grantsOf(context, sheet);
+  const klass = withRepertoire(context.klass, sheet);
+  // An unpublished spell cannot be demanded from who cannot see it.
+  const available =
+    klass?.repertoire && !locked
+      ? await listedRepertoire(klass.id, klass.maxCircle)
+      : undefined;
   const input: ICreationInput = {
     name: sheet.name,
     race: context.race ?? undefined,
@@ -757,9 +822,15 @@ export async function evaluateSheet(
           featureChoiceCount: context.klass.featureChoices.length,
           featurePicks: context.klass.featurePicks,
           grantPicks: context.klass.grantPicks,
-          cantripsKnown: context.klass.cantripsKnown,
-          preparedLimit: context.klass.preparedLimit,
-          caster: context.klass.caster,
+          cantripsKnown: Math.min(
+            klass!.cantripsKnown,
+            available?.cantrips ?? Infinity
+          ),
+          preparedLimit: Math.min(
+            klass!.preparedLimit,
+            available?.spells ?? Infinity
+          ),
+          caster: klass!.caster,
         }
       : undefined,
     method: creation.method,
@@ -783,6 +854,19 @@ export async function evaluateSheet(
     },
   };
   const issues = creationIssues(input);
+  // The attribute may drop after the spells were picked.
+  if (
+    available &&
+    sheet.status !== 'approved' &&
+    (counts.cantrips > klass!.cantripsKnown ||
+      counts.prepared > klass!.preparedLimit)
+  ) {
+    issues.push({
+      step: 'magias',
+      kind: 'required',
+      message: `Magias demais: a classe aprende ${klass!.cantripsKnown} truques e ${klass!.preparedLimit} magias no nível 1.`,
+    });
+  }
   if (locked) {
     issues.push({
       step: 'classe',
@@ -1034,7 +1118,8 @@ async function recomputeOnce(id: string): Promise<boolean> {
       ...(picks.ok ? picks.grantPicks : []).map((p) => ({ ...p, level: 1 })),
     ];
 
-    if (ctx.klass.caster && ctx.klass.spellcastingAbility) {
+    // A class 2.0 derives DC and attack on the sheet itself.
+    if (ctx.klass.caster && ctx.klass.spellcastingAbility && !ctx.kit) {
       const key = ctx.klass.spellcastingAbility;
       const nums = castingNumbers(totals[key].total, pb);
       set['playerSpellcasting.ability'] = ATTRIBUTE_LABELS[key][1];
@@ -1175,6 +1260,19 @@ async function recomputeKit(
     }
   } else {
     unset.chi = '';
+  }
+
+  const mana = loaded && totals ? manaRuleOf(loaded.kit, null) : null;
+  if (mana && mana.fromLevel <= 1) {
+    const max = maxHp(
+      mana.die,
+      [],
+      modifierOf(totals![mana.attribute].total),
+      'Mana'
+    );
+    set.mana = { current: max, max };
+    // Mongo refuses to set and unset the same path.
+    delete unset.mana;
   }
 
   const grants = loaded?.kit.creation?.equipment.grants ?? [];
@@ -1413,7 +1511,8 @@ function classForReader(
   if (!ctx.klass || !ctx.kit) return ctx.klass;
   if (lockedFor(ctx, actor)) return lockedClassInfo(ctx.klass);
   const view = kitCreationView(ctx.kit, usableCreation(ctx, sheet)?.kit);
-  return view ? { ...ctx.klass, kit: view } : ctx.klass;
+  const klass = withRepertoire(ctx.klass, sheet)!;
+  return view ? { ...klass, kit: view } : klass;
 }
 
 export async function getCreation(id: string, actor: IActor) {
@@ -1681,11 +1780,15 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
   }
 
   // Magias: truques e preparadas juntos em `spellRefs`, dentro dos limites.
-  // Class 2.0: the owner learns on the approved sheet (`learnSpell`); what a
-  // player sends here is ignored, and what the staff stored stays.
+  // Class 2.0: a player picks here only for a class that casts from level 1.
+  // Otherwise the owner learns on the approved sheet (`learnSpell`), what a
+  // player sends is ignored and what the staff stored stays.
+  const kitClass = await isKitClass(nextClass);
   const castingIn =
     isRecord(fields.playerSpellcasting) &&
-    (actor.isStaff || !(await isKitClass(nextClass)))
+    (actor.isStaff ||
+      !kitClass ||
+      (await assertCreationSpells(nextClass, sheet, null)))
       ? fields.playerSpellcasting
       : null;
   let nextRefs: { spellId: string; prepared: boolean }[] | null = null;
@@ -1698,6 +1801,9 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
   if (classChanged) nextRefs = [];
   if (nextRefs) {
     try {
+      if (kitClass && !actor.isStaff) {
+        await assertCreationSpells(nextClass, sheet, nextRefs);
+      }
       await assertSpellLimits({
         classId: nextClass || null,
         level: 1,
@@ -1705,7 +1811,7 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
         storedRefs: sheet.playerSpellcasting?.spellRefs,
       });
     } catch (error) {
-      if (error instanceof PlayerSheetError) {
+      if (error instanceof PlayerSheetError || error instanceof LevelUpError) {
         throw new CreationError(error.message, 400);
       }
       throw error;

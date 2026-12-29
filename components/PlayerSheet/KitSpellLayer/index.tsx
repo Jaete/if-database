@@ -44,18 +44,20 @@ const KitSpellLayer = () => {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
 
-  const casting = player.classSheet?.archetype?.casting;
+  const casting = player.classSheet?.casting;
   if (!casting) return null;
+  const refs = objects<IPlayerSpellRef>(REFS_PATH);
+  const levels = objects<IPlayerSpellLevel>(LEVELS_PATH);
+  const held = knownSpells(refs, levels, spells ?? []);
+  const known = new Set(held.flatMap((k) => k.spellId ?? []));
   const limits = {
     level: player.classSheet?.level ?? 1,
     opensAt: casting.opensAt,
     only: casting.only,
+    classId: casting.classId,
+    budget: casting.budget,
+    held: held.map((k) => k.circle),
   };
-  const refs = objects<IPlayerSpellRef>(REFS_PATH);
-  const levels = objects<IPlayerSpellLevel>(LEVELS_PATH);
-  const known = new Set(
-    knownSpells(refs, levels, spells ?? []).flatMap((k) => k.spellId ?? [])
-  );
   const name = String(player.name);
 
   const keepReason = (what: string, reason: string) => {
@@ -137,7 +139,9 @@ const KitSpellLayer = () => {
         <Write
           opensAt={casting.opensAt}
           referenceCosts={casting.referenceCosts}
-          whyNot={(circle) => whyNotLearn({ circle, protection: true }, limits)}
+          whyNot={(circle) =>
+            whyNotLearn({ circle, protection: true, byHand: true }, limits)
+          }
           onCancel={close}
           onAdd={write}
         />

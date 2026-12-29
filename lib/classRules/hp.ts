@@ -120,21 +120,22 @@ export const energyAttributeAt = (
   chiRuleAt(kit, archetypeId, level)?.attribute ??
   classEnergyAttribute(choices);
 
-/** An archetype's Mana reserve: its die, attribute and first eligible level. */
+/** A Mana reserve: its die, attribute and first eligible level. */
 export interface IManaRule {
   die: number;
   attribute: AttributeKey;
   fromLevel: number;
 }
 
-/** `null` when the archetype gives no Mana. */
+/** The archetype's reserve, else the class's; `null` when neither gives Mana. */
 export function manaRuleOf(
-  kit: Pick<IClassKit, 'archetypes'>,
+  kit: Pick<IClassKit, 'archetypes' | 'energy'>,
   archetypeId: string | null | undefined
 ): IManaRule | null {
-  const rule = kit.archetypes
-    .find((a) => a.id === archetypeId)
-    ?.energy?.find((e) => e.pool === 'mana');
+  const isMana = (e: { pool: string }) => e.pool === 'mana';
+  const rule =
+    kit.archetypes.find((a) => a.id === archetypeId)?.energy?.find(isMana) ??
+    kit.energy?.find(isMana);
   const die = hitDieSides(rule?.die);
   return rule && die
     ? { die, attribute: rule.attribute, fromLevel: rule.fromLevel }

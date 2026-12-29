@@ -4,6 +4,7 @@ import type {
   IKitWeaponRestriction,
   IKitClassification,
   IKitCreation,
+  IKitCastingRule,
   IKitEnergyRule,
   IKitLimit,
   IKitLimitVariation,
@@ -69,6 +70,20 @@ export interface IClassOverlay {
   };
   /** An archetype's own energy die; the quote states die, level and attribute. */
   archetypeEnergy?: (IKitEnergyRule & { id: string; quote: string })[];
+  /** The class's own energy die; the quote states die and attribute. */
+  classEnergy?: IKitEnergyRule & { quote: string };
+  /**
+   * The class casts from its own list. Each part with the line that states it.
+   */
+  classCasting?: {
+    attribute: AttributeKey;
+    quote: string;
+    circles: IKitCastingRule['circles'];
+    circlesQuote: string;
+    known: NonNullable<IKitCastingRule['known']>;
+    knownQuote: string;
+    referenceCosts?: number[];
+  };
   /**
    * An archetype that casts. The circles come from the table of the power
    * `ref`; `quote` states the attribute and `onlyQuote` the classification.

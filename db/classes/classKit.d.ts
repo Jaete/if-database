@@ -221,7 +221,7 @@ export interface IKitProfile {
   protection: number;
 }
 
-/** An archetype's own energy die, in place of the class die from a level on. */
+/** An energy die of the class or of an archetype, from a level on. */
 export interface IKitEnergyRule {
   pool: 'chi' | 'mana';
   /** As `energyDie`: "d12". */
@@ -230,7 +230,7 @@ export interface IKitEnergyRule {
   fromLevel: number;
 }
 
-/** How an archetype casts: individual known spells paid with Mana. */
+/** How a class or archetype casts: individual known spells paid with Mana. */
 export interface IKitCastingRule {
   attribute: AttributeKey;
   /** By level, the highest circle open (0 = cantrips). */
@@ -239,6 +239,14 @@ export interface IKitCastingRule {
   only?: 'protection';
   /** Reference Mana cost by circle, for spells written by hand. */
   referenceCosts?: number[];
+  /** Only the spells linked to the class may be learned. */
+  list?: 'class';
+  /**
+   * How many spells are known. Level 1: `cantrips` of circle 0 and `spells` +
+   * the attribute modifier (min 1) above it; each later level adds `perLevel`
+   * of any open circle. Absent = no limit.
+   */
+  known?: { cantrips: number; spells: number; perLevel: number };
 }
 
 export interface IKitWeaponClause {
@@ -467,6 +475,10 @@ export interface IClassKit {
   archetypes: IKitArchetype[];
   powers: IKitPower[];
   combat?: IKitCombat;
+  /** The class's own reserves; an archetype rule of the same pool wins. */
+  energy?: IKitEnergyRule[];
+  /** The class casts; an archetype's own rule wins. */
+  casting?: IKitCastingRule;
   choiceSets: IKitChoiceSet[];
   resources: IKitResource[];
   notes: IKitNote[];

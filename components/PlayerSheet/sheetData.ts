@@ -469,7 +469,7 @@ export const countEquipped = (player: IPublicPlayer): number =>
   EQUIPMENT_SLOTS.filter((s) => readItem(player.equipment?.[s.key])).length;
 
 const kitSpellDC = (player: IPublicPlayer) => {
-  const casting = player.classSheet?.archetype?.casting;
+  const casting = player.classSheet?.casting;
   return (
     casting &&
     castingNumbersOf(
@@ -504,7 +504,7 @@ export const buildMenu = (
   ]).size;
   // Class 2.0: its abilities come from `classSheet`; the lists keep the rest.
   const kit = player.classSheet;
-  const casting = kit?.archetype?.casting;
+  const casting = kit?.casting;
   const abilities = kit
     ? kit.abilities.length + countAbilities(player) - countClassGiven(player)
     : countAbilities(player);

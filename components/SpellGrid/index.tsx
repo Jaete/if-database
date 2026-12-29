@@ -128,11 +128,15 @@ const SpellToggle = ({
   const known = state.kind === 'known';
   const full = state.kind === 'full';
   const swapOnly = full;
+  // A class with a repertoire learns its spells; the others prepare them.
+  const verb = choice.learns ? 'Aprender' : 'Preparar';
   const text = known
-    ? 'Preparada'
+    ? choice.learns
+      ? 'Aprendida'
+      : 'Preparada'
     : swapOnly
-      ? 'Limite de preparadas: troque'
-      : 'Preparar';
+      ? `Limite de ${choice.learns ? 'magias' : 'preparadas'}: troque`
+      : verb;
   return (
     <button
       type="button"
@@ -143,7 +147,9 @@ const SpellToggle = ({
       disabled={swapOnly}
       title={
         swapOnly
-          ? 'Você já preparou o total de espaços. Desmarque uma magia para trocar.'
+          ? choice.learns
+            ? 'Você já aprendeu o total de magias. Desmarque uma para trocar.'
+            : 'Você já preparou o total de espaços. Desmarque uma magia para trocar.'
           : undefined
       }
       onClick={() =>
@@ -156,7 +162,7 @@ const SpellToggle = ({
     >
       {known && <CheckIcon />}
       {swapOnly && <LockIcon />}
-      {labelled || known || swapOnly ? text : 'Preparar'}
+      {labelled || known || swapOnly ? text : verb}
     </button>
   );
 };
@@ -387,7 +393,8 @@ const SpellGrid = ({
             role="status"
             aria-live="polite"
           >
-            Preparadas: <b>{choice.preparedCount}</b> / {choice.preparedLimit}
+            {choice.learns ? 'Conhecidas' : 'Preparadas'}:{' '}
+            <b>{choice.preparedCount}</b> / {choice.preparedLimit}
           </p>
         )}
 

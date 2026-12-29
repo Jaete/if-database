@@ -42,7 +42,9 @@ async function buildClassIndex(): Promise<Map<string, string>> {
  * Deriva os vínculos de magia para classe a partir do texto livre.
  *
  * A seta é sempre `classes` → `classIds`, nunca o contrário: o texto é o que o
- * fórum escreveu, e é o que permite reauditar o casamento depois.
+ * fórum escreveu, e é o que permite reauditar o casamento depois. O `access`
+ * da magia (compêndio 2.0) soma a classe inteira, senão uma magia sem texto de
+ * classes perderia o vínculo aqui.
  */
 export async function linkSpellsToClasses(options?: {
   dryRun?: boolean;
@@ -58,7 +60,7 @@ export async function linkSpellsToClasses(options?: {
   }
 
   const spells = await SpellModel.find()
-    .select('_id name classes classIds')
+    .select('_id name classes classIds access')
     .lean<ISpell[]>();
 
   const matched: Record<string, number> = {};
@@ -67,6 +69,13 @@ export async function linkSpellsToClasses(options?: {
 
   for (const spell of spells) {
     const ids: string[] = [];
+    for (const { classSlug, archetypeId } of spell.access ?? []) {
+      // Acesso de arquétipo não abre a magia à classe toda.
+      const id = archetypeId
+        ? undefined
+        : index.get(normalizeClassName(classSlug));
+      if (id && !ids.includes(id)) ids.push(id);
+    }
     for (const token of splitSpellClasses(spell.classes)) {
       const id = index.get(token);
       if (id) {

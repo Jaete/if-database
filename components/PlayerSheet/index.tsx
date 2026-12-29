@@ -292,11 +292,11 @@ const PlayerSheet = ({
         };
       }
       case 'magias':
-        if (classSheet?.archetype?.casting) {
+        if (classSheet?.casting) {
           return {
             title: 'Magias',
             sub: undefined,
-            body: <KitSpells casting={classSheet.archetype.casting} />,
+            body: <KitSpells casting={classSheet.casting} />,
           };
         }
         return {

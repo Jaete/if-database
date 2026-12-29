@@ -76,6 +76,8 @@ export interface ISpellChoice {
    * conhecidas; preparar é que tem teto.
    */
   preparedLimit: number;
+  /** The class learns its spells instead of preparing them. */
+  learns?: boolean;
   /** Quantas preparadas já há (truques de fora), rascunho incluído. */
   preparedCount: number;
   /** Quantas já preparadas por círculo (a camada mede com o catálogo). */

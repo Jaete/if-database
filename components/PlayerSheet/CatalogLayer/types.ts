@@ -37,7 +37,17 @@ export type ClassicRequest =
     }
   | { kind: 'class' }
   | { kind: 'archetype' }
-  | { kind: 'spells'; circle?: number }
+  | {
+      kind: 'spells';
+      circle?: number;
+      /** Class 2.0 at creation: the sheet has no slot table to read. */
+      repertoire?: {
+        cantrips: number;
+        spells: number;
+        maxCircle: number;
+        opensAt: number[];
+      };
+    }
   | { kind: 'talents'; at: number };
 
 /** Uma tela empilhada: a lista, a página de uma raça, ou uma origem. */

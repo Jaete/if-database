@@ -137,9 +137,16 @@ export function preamble(ctx: IParseContext, section: ISection) {
 }
 
 export function classHeader(ctx: IParseContext, section: ISection) {
+  // "MAGO BRANCO" → "Mago Branco"; the linking words stay small.
   ctx.kit.name = section.title
     .toLocaleLowerCase('pt-BR')
-    .replace(/^./, (c) => c.toLocaleUpperCase('pt-BR'));
+    .split(' ')
+    .map((word, i) =>
+      i && /^d(?:[aeo]s?)$/.test(word)
+        ? word
+        : word.replace(/^./, (c) => c.toLocaleUpperCase('pt-BR'))
+    )
+    .join(' ');
   ctx.kit.slug = slugify(section.title);
   ctx.used.add(section.line);
   const [head, ...rest] = section.blocks;
@@ -174,12 +181,15 @@ export function info(ctx: IParseContext, section: ISection) {
       rule(ctx, section.title, block);
       continue;
     }
-    for (const [field, value] of tableOf(block.raw).rows) {
+    for (const [field, cell] of tableOf(block.raw).rows) {
       const label = INFO_LABELS[field] ?? field;
+      // "(R)" marks a reconstructed value for the staff, never the reader.
+      const value = cell.replace(/ *\(R\)$/, '');
       const pending = UNSETTLED.test(value) ? [`${label}: ${value}`] : [];
       ctx.kit.info.push({ label, value, pending });
       if (/^Dado de Vida/.test(label)) ctx.kit.hitDie = value;
-      if (/^Dado de Energia/.test(label)) ctx.kit.energyDie = value;
+      // A class that only spends Mana states its die under that name.
+      if (/^Dado de (Energia|Mana)/.test(label)) ctx.kit.energyDie = value;
     }
     take(ctx, block);
   }

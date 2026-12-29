@@ -13,7 +13,7 @@ import { useStep } from '../useStep';
 
 /**
  * Magias: truques mais as preparadas, até o TOTAL de espaços (de qualquer
- * círculo). A escolha acontece no grimório, em modo escolha; o servidor confere
+ * círculo), ou o repertório conhecido de uma classe 2.0. A escolha acontece no grimório, em modo escolha; o servidor confere
  * os limites.
  */
 const SpellsStep = () => {
@@ -59,6 +59,7 @@ const SpellsStep = () => {
   const cantrips = rows.filter((r) => r.circle === 0);
   const prepared = rows.filter((r) => r.circle !== 0);
   const ability = k.spellcastingAbility;
+  const { repertoire } = k;
 
   return (
     <div className={lu.luContent}>
@@ -66,9 +67,19 @@ const SpellsStep = () => {
         <div className={lu.luPaneHead}>
           <h3>Magias</h3>
           <p>
-            Você conhece todas as magias da classe até o {k.maxCircle}º círculo.
-            Prepara <b>{k.preparedLimit}</b> (a soma dos espaços) e conhece{' '}
-            <b>{k.cantripsKnown}</b> truques.
+            {repertoire ? (
+              <>
+                Você aprende <b>{k.cantripsKnown}</b> truques e{' '}
+                <b>{k.preparedLimit}</b> magias de {k.maxCircle}º círculo da
+                lista da classe.
+              </>
+            ) : (
+              <>
+                Você conhece todas as magias da classe até o {k.maxCircle}º
+                círculo. Prepara <b>{k.preparedLimit}</b> (a soma dos espaços) e
+                conhece <b>{k.cantripsKnown}</b> truques.
+              </>
+            )}
             {ability && d.casting && (
               <>
                 {' '}
@@ -81,7 +92,8 @@ const SpellsStep = () => {
         </div>
         <div className={lu.luCounter}>
           <b>{cantrips.length}</b> de {k.cantripsKnown} truques ·{' '}
-          <b>{prepared.length}</b> de {k.preparedLimit} preparadas
+          <b>{prepared.length}</b> de {k.preparedLimit}{' '}
+          {repertoire ? 'magias' : 'preparadas'}
         </div>
         <div>
           <LevelUpButton
@@ -90,7 +102,19 @@ const SpellsStep = () => {
             disabled={!creation.canEdit}
             onClick={() => {
               sheetSounds.play('paperSlide');
-              catalog.open({ kind: 'spells' });
+              catalog.open({
+                kind: 'spells',
+                ...(repertoire
+                  ? {
+                      repertoire: {
+                        cantrips: k.cantripsKnown,
+                        spells: k.preparedLimit,
+                        maxCircle: k.maxCircle,
+                        opensAt: repertoire.opensAt,
+                      },
+                    }
+                  : {}),
+              });
             }}
           >
             Abrir o grimório
@@ -114,7 +138,11 @@ const SpellsStep = () => {
       <LevelUpDetail
         kind="Conjuração"
         title={k.name}
-        body={`Espaços no nível 1: ${k.slots.map((n, i) => `${i + 1}º círculo: ${n}`).join(' · ') || 'nenhum'}.\nA CD e o ataque saem da classe, e não do texto de cada magia.`}
+        body={`${
+          repertoire
+            ? `A cada nível seguinte você aprende ${repertoire.perLevel} magias de círculos abertos, pela aba Magias da ficha.`
+            : `Espaços no nível 1: ${k.slots.map((n, i) => `${i + 1}º círculo: ${n}`).join(' · ') || 'nenhum'}.`
+        }\nA CD e o ataque saem da classe, e não do texto de cada magia.`}
       />
     </div>
   );

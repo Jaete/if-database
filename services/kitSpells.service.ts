@@ -1,14 +1,18 @@
 import type { IPlayerSpellRef } from '../db/citizens/citizen';
 import type { IClassKit, IKitCastingRule } from '../db/classes/classKit.d';
 import CharacterClassModel from '../db/classes/classes';
+import { LISTED } from '../db/compendium/fields';
 import PlayerModel from '../db/players/players';
 import SpellModel from '../db/spells/spells';
 import {
+  castingRuleOf,
+  knownBudget,
   opensAt,
   whyNotLearn,
   type ICastingLimits,
 } from '../lib/classRules/casting';
 import { isPublicClass } from '../lib/classView/visibility';
+import { modifierOf } from '../lib/stats';
 import { rawSheet, recordAudit } from './sheetAudit';
 import {
   LevelUpError,
@@ -19,25 +23,46 @@ import {
 } from './levelUp.service';
 
 /**
- * Known spells of a class 2.0 archetype that casts. They live in
+ * Known spells of a class 2.0 that casts, by itself or through the archetype.
+ * They live in
  * `playerSpellcasting`: `spellRefs` for the grimoire, `spellLevels[].spells`
  * for the ones written by hand. No slots and no preparation.
  */
 
 const OBJECT_ID = /^[0-9a-f]{24}$/i;
 
-export const castingRuleOf = (
-  kit: IClassKit | undefined,
-  archetypeSlug: string | undefined
-): IKitCastingRule | undefined =>
-  kit?.archetypes.find((a) => a.id === archetypeSlug && a.status !== 'reserved')
-    ?.casting;
-
 interface ICatalogSpell {
   _id?: unknown;
   name: string;
   circle: number;
   protection?: boolean;
+  classIds?: unknown[];
+  status?: string;
+}
+
+const CATALOG_FIELDS = 'name circle protection classIds status';
+
+type TStats = Record<string, { total?: number; base?: number } | undefined>;
+
+/** The limits of a sheet under a casting rule. */
+export function castingLimitsOf(
+  rule: IKitCastingRule,
+  sheet: { level?: unknown; playerStats?: unknown; classId?: unknown }
+): ICastingLimits {
+  const level = Number(sheet.level) || 1;
+  const stat = (sheet.playerStats as TStats | undefined)?.[rule.attribute];
+  const budget = knownBudget(
+    rule,
+    level,
+    modifierOf(Number(stat?.total ?? stat?.base ?? 10))
+  );
+  return {
+    level,
+    opensAt: opensAt(rule),
+    ...(rule.only ? { only: rule.only } : {}),
+    ...(rule.list ? { classId: String(sheet.classId) } : {}),
+    ...(budget ? { budget } : {}),
+  };
 }
 
 /** Why the owner may not learn this spell; empty when they may. */
@@ -81,16 +106,35 @@ export function outsideAdditions(
 ): string[] {
   const had = new Set((stored?.spellRefs ?? []).map((r) => String(r.spellId)));
   const byId = new Map(catalog.map((s) => [String(s._id), s]));
+  const hadByHand = handKeys(stored);
+  // What stays takes its room first; each addition then takes one more.
+  const held = [
+    ...(next.spellRefs ?? []).flatMap((ref) => {
+      const id = String(ref.spellId);
+      return had.has(id) ? (byId.get(id)?.circle ?? []) : [];
+    }),
+    ...(next.spellLevels ?? []).flatMap((l) =>
+      (l.spells ?? [])
+        .filter((s) => !s.spellId && hadByHand.has(`${l.level}:${s.name}`))
+        .map(() => l.level)
+    ),
+  ];
+  const refused = (spell: Parameters<typeof whyNotLearn>[0]) => {
+    const why = whyNotLearn(spell, { ...limits, held });
+    held.push(spell.circle);
+    return why;
+  };
   const fromCatalog = (next.spellRefs ?? []).flatMap((ref) => {
     const id = String(ref.spellId);
     const spell = had.has(id) ? undefined : byId.get(id);
-    return spell && whyNotLearn(spell, limits) ? [spell.name] : [];
+    return spell && refused(spell) ? [spell.name] : [];
   });
-  const held = handKeys(stored);
   const byHand = (next.spellLevels ?? []).flatMap((l) =>
     (l.spells ?? [])
-      .filter((s) => !s.spellId && !held.has(`${l.level}:${s.name}`))
-      .filter(() => whyNotLearn({ circle: l.level, protection: true }, limits))
+      .filter((s) => !s.spellId && !hadByHand.has(`${l.level}:${s.name}`))
+      .filter(() =>
+        refused({ circle: l.level, protection: true, byHand: true })
+      )
       .map((s) => String(s.name))
   );
   return [...fromCatalog, ...byHand];
@@ -118,18 +162,107 @@ export async function staffOutsideSpells(
     .map((r) => String(r.spellId))
     .filter((id) => OBJECT_ID.test(id));
   const catalog = await SpellModel.find({ _id: { $in: ids } })
-    .select('name circle protection')
+    .select(CATALOG_FIELDS)
     .lean<ICatalogSpell[]>();
   return outsideAdditions(
     before.playerSpellcasting as IStoredCasting | undefined,
     next,
     catalog,
-    {
-      level: Number(before.level) || 1,
-      opensAt: opensAt(rule),
-      only: rule.only,
-    }
+    castingLimitsOf(rule, {
+      level: before.level,
+      playerStats: data.playerStats ?? before.playerStats,
+      classId,
+    })
   );
+}
+
+const isUnlisted = (spell: ICatalogSpell) =>
+  LISTED.status.$nin.includes(String(spell.status));
+
+/** Circles of everything the sheet already knows. */
+async function heldCircles(casting: IStoredCasting): Promise<number[]> {
+  const ids = (casting.spellRefs ?? []).map((r) => String(r.spellId));
+  const docs = ids.length
+    ? await SpellModel.find({ _id: { $in: ids } })
+        .select('circle')
+        .lean<ICatalogSpell[]>()
+    : [];
+  return [
+    ...docs.map((d) => d.circle),
+    ...(casting.spellLevels ?? []).flatMap((l) =>
+      (l.spells ?? []).filter((s) => !s.spellId).map(() => l.level)
+    ),
+  ];
+}
+
+/** The casting a class itself grants from level 1 with a fixed repertoire. */
+async function classRepertoire(classId: string) {
+  if (!OBJECT_ID.test(classId)) return undefined;
+  const klass = await CharacterClassModel.findById(classId)
+    .select('edition kit')
+    .lean<{ edition?: number; kit?: IClassKit }>();
+  if (klass?.edition !== 2 || !isPublicClass(klass)) return undefined;
+  const rule = klass.kit?.casting;
+  return rule?.known ? rule : undefined;
+}
+
+/**
+ * The spells a player picks while creating a level 1 sheet. `false` when the
+ * class takes no pick at creation; throws on a spell the rules refuse.
+ */
+export async function assertCreationSpells(
+  classId: string,
+  sheet: { playerStats?: unknown; playerSpellcasting?: unknown },
+  nextRefs: IPlayerSpellRef[] | null
+): Promise<boolean> {
+  const rule = await classRepertoire(classId);
+  if (!rule) return false;
+  if (!nextRefs) return true;
+  const stored = sheet.playerSpellcasting as IStoredCasting | undefined;
+  const had = new Set((stored?.spellRefs ?? []).map((r) => String(r.spellId)));
+  const ids = nextRefs.map((r) => String(r.spellId));
+  if (new Set(ids).size !== ids.length) {
+    throw new LevelUpError('Magia repetida.', 400);
+  }
+  const catalog = await SpellModel.find({ _id: { $in: ids } })
+    .select(CATALOG_FIELDS)
+    .lean<ICatalogSpell[]>();
+  const byId = new Map(catalog.map((s) => [String(s._id), s]));
+  const missing = ids.some((id) => {
+    const spell = byId.get(id);
+    return !had.has(id) && (!spell || isUnlisted(spell));
+  });
+  if (missing) throw new LevelUpError('Magia não encontrada.', 400);
+  const outside = outsideAdditions(
+    stored,
+    { spellRefs: nextRefs, spellLevels: stored?.spellLevels },
+    catalog,
+    castingLimitsOf(rule, {
+      level: 1,
+      playerStats: sheet.playerStats,
+      classId,
+    })
+  );
+  if (outside.length) {
+    throw new LevelUpError(
+      `Fora das regras da classe: ${outside.join(', ')}.`,
+      400
+    );
+  }
+  return true;
+}
+
+/** Published spells of a class per creation bucket, for what may be demanded. */
+export async function listedRepertoire(classId: string, maxCircle: number) {
+  const [cantrips, spells] = await Promise.all([
+    SpellModel.countDocuments({ ...LISTED, classIds: classId, circle: 0 }),
+    SpellModel.countDocuments({
+      ...LISTED,
+      classIds: classId,
+      circle: { $gte: 1, $lte: maxCircle },
+    }),
+  ]);
+  return { cantrips, spells };
 }
 
 /** The owner learns one spell of the catalog; only the staff removes it. */
@@ -158,18 +291,25 @@ export async function learnSpell(id: string, spellId: string, actor: IActor) {
     throw new LevelUpError('Magia não encontrada.', 404);
   }
   const spell = await SpellModel.findById(spellId)
-    .select('name circle protection')
+    .select(CATALOG_FIELDS)
     .lean<ICatalogSpell>();
-  if (!spell) throw new LevelUpError('Magia não encontrada.', 404);
+  // A draft or archived spell does not exist for a player.
+  if (!spell || isUnlisted(spell)) {
+    throw new LevelUpError('Magia não encontrada.', 404);
+  }
 
   const casting = (player.playerSpellcasting ?? {}) as IStoredCasting;
   const refs = casting.spellRefs ?? [];
+  const limits = castingLimitsOf(rule, {
+    level: player.level,
+    playerStats: player.playerStats,
+    classId: player.classId,
+  });
   const refusal = learnRefusal(
     spell,
     {
-      level: Number(player.level) || 1,
-      opensAt: opensAt(rule),
-      only: rule.only,
+      ...limits,
+      ...(limits.budget ? { held: await heldCircles(casting) } : {}),
     },
     refs.map((r) => String(r.spellId))
   );

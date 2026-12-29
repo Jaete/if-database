@@ -301,6 +301,28 @@ export function applyOverlay(
     }
   }
 
+  if (overlay.classEnergy) {
+    const { quote, ...rule } = overlay.classEnergy;
+    if (quoted('classEnergy', quote)) {
+      if (
+        !new RegExp(`(?<![a-z])${rule.die}\\b`).test(quote) ||
+        !quote.includes(ATTRIBUTE_ABBR[rule.attribute])
+      ) {
+        fail('classEnergy', 'Dado ou atributo fora do trecho citado.');
+      } else kit.energy = [rule];
+    }
+  }
+
+  if (overlay.classCasting) {
+    const { quote, circlesQuote, knownQuote, ...rule } = overlay.classCasting;
+    const where = 'classCasting';
+    if ([quote, circlesQuote, knownQuote].every((q) => quoted(where, q))) {
+      if (!quote.includes(ATTRIBUTE_ABBR[rule.attribute])) {
+        fail(where, 'Atributo de conjuração fora do trecho citado.');
+      } else kit.casting = { ...rule, list: 'class' };
+    }
+  }
+
   for (const entry of overlay.archetypeCasting ?? []) {
     const where = `archetype:${entry.id}`;
     const power = byRef(entry.ref);

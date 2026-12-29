@@ -1,6 +1,6 @@
-/** Circle rules of a class 2.0 archetype that casts. Pure. */
+/** Circle and repertoire rules of a class 2.0 that casts. Pure. */
 
-import type { IKitCastingRule } from '../../db/classes/classKit.d';
+import type { IClassKit, IKitCastingRule } from '../../db/classes/classKit.d';
 import { attributeKeyOf, spellSaveDC, type AttributeKey } from '../stats';
 
 /** By circle (index 0 = cantrips), the level it opens at. */
@@ -15,6 +15,57 @@ export function opensAt(rule: Pick<IKitCastingRule, 'circles'>): number[] {
   );
 }
 
+/** The archetype's casting, else the class's. */
+export const castingRuleOf = (
+  kit: Pick<IClassKit, 'archetypes' | 'casting'> | undefined,
+  archetypeSlug: string | null | undefined
+): IKitCastingRule | undefined =>
+  kit?.archetypes.find((a) => a.id === archetypeSlug && a.status !== 'reserved')
+    ?.casting ?? kit?.casting;
+
+/** Most spells a sheet may know: circle 0, the circles above and both. */
+export interface IKnownBudget {
+  cantrips: number;
+  spells: number;
+  total: number;
+}
+
+export function knownBudget(
+  rule: Pick<IKitCastingRule, 'known'>,
+  level: number,
+  modifier: number
+): IKnownBudget | undefined {
+  const { known } = rule;
+  if (!known) return undefined;
+  const later = known.perLevel * Math.max(0, level - 1);
+  const first = Math.max(1, known.spells + modifier);
+  return {
+    cantrips: known.cantrips + later,
+    spells: first + later,
+    total: known.cantrips + first + later,
+  };
+}
+
+/** Why one more spell of `circle` does not fit beside the `held` circles. */
+export function whyNoRoom(
+  circle: number,
+  held: readonly number[],
+  budget: IKnownBudget
+): string {
+  if (held.length >= budget.total) {
+    return `Limite de magias conhecidas atingido (${budget.total}).`;
+  }
+  const cantrips = held.filter((c) => c === 0).length;
+  if (circle === 0) {
+    return cantrips >= budget.cantrips
+      ? `Limite de truques atingido (${budget.cantrips}).`
+      : '';
+  }
+  return held.length - cantrips >= budget.spells
+    ? `Limite de magias de 1º círculo ou acima atingido (${budget.spells}).`
+    : '';
+}
+
 export const circleName = (circle: number) =>
   circle === 0 ? 'Truques' : `${circle}º Círculo`;
 
@@ -22,6 +73,11 @@ export interface ICastingLimits {
   level: number;
   opensAt: number[];
   only?: 'protection';
+  /** Only spells linked to this class. */
+  classId?: string;
+  budget?: IKnownBudget;
+  /** Circles of the spells already known, for `budget`. */
+  held?: number[];
 }
 
 export const isCircleOpen = (circle: number, limits: ICastingLimits) =>
@@ -29,16 +85,33 @@ export const isCircleOpen = (circle: number, limits: ICastingLimits) =>
 
 /**
  * Why the rules refuse a spell; empty when they allow it. A spell written by
- * hand has no classification: pass `protection: true` to judge its circle only.
+ * hand has no classification: pass `protection` and `byHand` to judge its
+ * circle and the room for it only.
  */
 export function whyNotLearn(
-  spell: { circle: number; protection?: boolean },
+  spell: {
+    circle: number;
+    protection?: boolean;
+    classIds?: unknown[];
+    byHand?: boolean;
+  },
   limits: ICastingLimits
 ): string {
   if (limits.only === 'protection' && !spell.protection) {
     return 'Não é magia de Proteção.';
   }
-  if (isCircleOpen(spell.circle, limits)) return '';
+  if (
+    limits.classId &&
+    !spell.byHand &&
+    !(spell.classIds ?? []).map(String).includes(limits.classId)
+  ) {
+    return 'Não está na lista da classe.';
+  }
+  if (isCircleOpen(spell.circle, limits)) {
+    return limits.budget
+      ? whyNoRoom(spell.circle, limits.held ?? [], limits.budget)
+      : '';
+  }
   const at = limits.opensAt[spell.circle];
   return at === undefined
     ? `O ${circleName(spell.circle).toLowerCase()} não abre neste arquétipo.`
