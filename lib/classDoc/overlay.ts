@@ -460,7 +460,11 @@ export function applyOverlay(
     if (!quoted(entry.id, entry.quote, owner)) continue;
     let names = entry.options ?? [];
     for (const name of names) {
-      if (!fold(source).includes(fold(name))) {
+      // A granted skill takes the sheet's name, which the document may not use.
+      const spelled =
+        fold(source).includes(fold(name)) ||
+        (entry.grantsSkill && skillSpelledIn(name, source));
+      if (!spelled) {
         fail(entry.id, `Opção "${name}" não aparece no documento.`);
       }
     }

@@ -61,7 +61,8 @@ const BARS =
 /** "5.2.1. " in front of a heading. */
 const SECTION_NUMBER = /^\d+(?:\.\d+)*\.? /;
 /** Stated by the exclusivity itself. */
-const SHARED_REQUIREMENT = /^Requisito de todas: possuir o arquétipo /;
+const SHARED_REQUIREMENT =
+  /^(?:Requisito de todas: possuir o arquétipo |Requisito obrigatório: arquétipo .+ e habilidade específica listada no registro\.$)/;
 /** Rule bullets that only speak to whoever registers the class. */
 const REGISTRATION_BULLET = /^- \*\*(?:Campos|Retreino e publicação):\*\*/;
 /** A frequency written as "1 por turno". */
@@ -103,7 +104,7 @@ function costsOf(cell: string): IKitCost[] {
     // "0 adicional; …" is free, whatever follows.
     if (/^0 adicional\b/.test(cost.text)) return { ...cost, amount: 0 };
     // "munição de cada resposta; sem PC adicionais" is not a PC price.
-    if (/\bsem (?:PC|MP)\b/.test(cost.text)) return cost;
+    if (/\b(?:sem|não) (?:PC|MP)\b/.test(cost.text)) return cost;
     const unit = /\bPC\b/.test(cost.text)
       ? 'pc'
       : /\bMP\b/.test(cost.text)
@@ -165,6 +166,27 @@ const powerText = (
 // ── Headed abilities ───────────────────────────────────────
 
 const LABELLED = /^\*\*Ativaç(?:ão|ões):\*\*/;
+/** Labels that may follow the text before them with no blank line between. */
+const STARTS_OWN_PARAGRAPH =
+  /^\*\*(?:Descrição completa|Estado editorial \(admin\)):\*\*/;
+/** Editorial control of one record: never a rule of the game. */
+const EDITORIAL_STATE = /^\*\*Estado editorial \(admin\):\*\*/;
+
+function ownParagraphs(block: IBlock): IBlock[] {
+  if (block.kind !== 'p') return [block];
+  const out: IBlock[] = [];
+  block.raw.forEach((line, i) => {
+    const last = out.at(-1);
+    if (!last || STARTS_OWN_PARAGRAPH.test(line)) {
+      out.push({ kind: 'p', lines: [block.lines[i]], raw: [line] });
+    } else {
+      last.lines.push(block.lines[i]);
+      last.raw.push(line);
+    }
+  });
+  return out;
+}
+
 /** A label whose bold marks are wrong would hide inside the previous field. */
 const STRAY_LABEL =
   /\*\*|\b(?:Gatilho|Custo|Limite|Duração|Alcance|Requisitos?)\s*\**\s*:/i;
@@ -183,9 +205,13 @@ function headedAbility(
   const paragraphs: string[] = [];
   let summary: string | undefined;
   let labelled = false;
-  for (const block of section.blocks) {
+  for (const block of section.blocks.flatMap(ownParagraphs)) {
     if (block.kind !== 'p') {
       error(ctx, ref, 'Bloco não reconhecido na habilidade.');
+      continue;
+    }
+    if (EDITORIAL_STATE.test(block.raw[0])) {
+      skip(ctx, block.lines, 'estado editorial da habilidade');
       continue;
     }
     if (LABELLED.test(block.raw[0])) {
@@ -241,8 +267,12 @@ const INDEX_FIELDS: Record<string, number> = {
   tecnica: 0,
   nivel: 1,
   'nivel minimo': 1,
+  'nivel min.': 1,
   ativacao: 2,
   custo: 3,
+  // Named by some indexes, and not compared.
+  limite: 4,
+  arquetipo: 5,
 };
 
 /** An index names the technique and its level, and never its text. */
@@ -391,7 +421,10 @@ function ownersOf(powers: IKitPower[], heading: string) {
   const steps = [
     (p: IKitPower) => title.includes(fold(p.name)),
     (p: IKitPower) => fold(p.description).includes(title),
-    (p: IKitPower) => /\b(?:tabela|lista) propria\b/.test(fold(p.description)),
+    (p: IKitPower) =>
+      /\b(?:tabela|lista) propria\b|\blistados em tabela abaixo\b/.test(
+        fold(p.description)
+      ),
   ];
   for (const step of steps) {
     const found = powers.filter(step);
@@ -413,7 +446,8 @@ function auxiliary(ctx: IParseContext, powers: IKitPower[], section: ISection) {
   }
   ctx.used.add(section.line);
   const tables: IKitTable[] = owner.tables ?? [];
-  const parts = [owner.description, section.title];
+  const title = section.title.replace(/ \(fichas futuras\)$/, '');
+  const parts = [owner.description, title];
   for (const block of section.blocks) {
     if (block.kind === 'table') {
       parts.push(`[[tabela:${tables.length}]]`);
@@ -474,6 +508,35 @@ function openingLines(ctx: IParseContext, entry: IKitArchetype, block: IBlock) {
   take(ctx, block);
 }
 
+/**
+ * "**P01 — Identidade:**" has the shape of a power header, so it swallows the
+ * lines after it: they are read as the paragraphs they are.
+ */
+const NUMBERED_IDENTITY = /^\*\*P\d+ — Identidade:\*\*/;
+
+function identityParagraphs(block: IBlock): IBlock[] {
+  if (block.kind !== 'power' || !NUMBERED_IDENTITY.test(block.raw[0])) {
+    return [block];
+  }
+  const out: IBlock[] = [];
+  let filled = 0;
+  let open = false;
+  for (const line of block.raw) {
+    if (!line.trim()) {
+      open = false;
+      continue;
+    }
+    // "lines" only counts the filled ones, in order.
+    const at = block.lines[filled++];
+    if (open) {
+      out.at(-1)!.lines.push(at);
+      out.at(-1)!.raw.push(line);
+    } else out.push({ kind: 'p', lines: [at], raw: [line] });
+    open = true;
+  }
+  return out;
+}
+
 function archetype(
   ctx: IParseContext,
   section: ISection,
@@ -501,7 +564,7 @@ function archetype(
   /** The "Nível | Habilidade" index, checked once the abilities are read. */
   const listed: string[][] = [];
   let prose = false;
-  for (const block of section.blocks) {
+  for (const block of section.blocks.flatMap(identityParagraphs)) {
     const first = block.raw[0];
     if (block.kind === 'image') {
       const image = first.match(/^!\[[^\]]*\]\(([^)]+)\)/);
@@ -543,20 +606,22 @@ function archetype(
     ) {
       openingLines(ctx, entry, block);
     } else if (block.kind === 'p') {
-      const specialty = textOf(block).match(/^Especialidades: (.+?)\.?$/);
+      // "P01 — Identidade:" carries the editorial number of the document.
+      const text = textOf(block).replace(/^P\d+ — (?=Identidade: )/, '');
+      const specialty = text.match(/^Especialidades: (.+?)\.?$/);
       // A long opening without "·" or "•" is plain prose, and names no roles.
-      const lead = textOf(block).match(/^Identidade: ([^.]+)/)?.[1];
+      const lead = text.match(/^Identidade: ([^.]+)/)?.[1];
       const prosaic =
         !!lead && !/[·•]/.test(lead) && lead.trim().split(/\s+/).length > 3;
       // "Identidade: Papel · Papel. Text." opens with the roles.
-      const identity = textOf(block).match(/^Identidade: ([^.]+)\. *(.*)$/);
+      const identity = text.match(/^Identidade: ([^.]+)\. *(.*)$/);
       if (/^\*[^*].*\*$/.test(first.trim()) && !entry.quote) {
-        entry.quote = textOf(block);
+        entry.quote = text;
       } else if (specialty) {
         entry.roles = specialty[1].split(', ').map(upperFirst);
       } else if (prosaic) {
         prose = true;
-        entry.description.push(textOf(block).slice('Identidade: '.length));
+        entry.description.push(text.slice('Identidade: '.length));
       } else if (identity) {
         entry.roles = identity[1]
           .split(/[·•]/)
@@ -564,7 +629,7 @@ function archetype(
           .filter(Boolean);
         if (identity[2]) entry.description.push(identity[2]);
       } else {
-        entry.description.push(textOf(block));
+        entry.description.push(text);
       }
       take(ctx, block);
     }
@@ -756,7 +821,7 @@ export function parseTabular(ctx: IParseContext, sections: ISection[]) {
       ctx.used.add(section.line);
       for (const block of section.blocks) note(ctx, title, block);
     } else if (
-      /^(Convenções|Regras (transversais )?de resolução)|regras compartilhadas$/.test(
+      /^(Convenções|Regras (transversais )?de resolução|Regras compartilhadas de invocação)|regras compartilhadas$/.test(
         area
       )
     ) {
@@ -805,8 +870,17 @@ export function parseTabular(ctx: IParseContext, sections: ISection[]) {
           current.entry.id
         );
       } else if (depth > 3) {
-        if (current?.headed) archetypeText(ctx, current.entry, section);
-        else auxiliary(ctx, current?.powers ?? [], section);
+        // A table is data of one ability, even when abilities have headings.
+        const tabled = section.blocks.some((b) => b.kind === 'table');
+        if (current?.headed && !tabled)
+          archetypeText(ctx, current.entry, section);
+        else {
+          const { id } = current?.entry ?? {};
+          const headed = current?.headed
+            ? ctx.kit.powers.filter((p) => p.archetypeId === id)
+            : current?.powers;
+          auxiliary(ctx, headed ?? [], section);
+        }
       } else if (top) {
         readCatalog(section, catalog);
         rules(section);
@@ -837,6 +911,7 @@ export function parseTabular(ctx: IParseContext, sections: ISection[]) {
         title
           .replace(/^\d\d — /, '')
           .replace(SECTION_NUMBER, '')
+          .replace(/^Técnicas exclusivas [—-] /, '')
           .replace(/ [—-] (?:\d+ )?técnicas exclusivas$/, '')
       );
       owner = ctx.kit.archetypes.find((a) => fold(a.name) === named);

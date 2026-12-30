@@ -50,6 +50,7 @@ const IMPORTABLE: Record<string, IClassImportConfig> = {
   'mago-branco': { replacesSameSlug: true },
   druida: { replacesSameSlug: true },
   bardo: { replacesSameSlug: true },
+  invocador: { replacesSameSlug: true },
 };
 
 const DOCS_DIR =
