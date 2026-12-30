@@ -84,7 +84,8 @@ function baseProficiencies(kit: IClassKit): ISheetProficiency[] {
     ({ label, value, pending }): ISheetProficiency[] => {
       const list = INFO_LISTS[label];
       const text = value.split(';')[0].trim().replace(/\.$/, '');
-      if (!list || pending.length || !text || /^nenhum/i.test(text)) return [];
+      if (!list || pending.length || !text || /^(nenhum|sem )/i.test(text))
+        return [];
       return [
         {
           origin,

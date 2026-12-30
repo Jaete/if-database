@@ -36,19 +36,28 @@ import { applyFields, limitOf, parseCosts } from './powers';
  * Numbers may also name the archetype by two letters ("XXX-YY-03",
  * "XXX-YY-T01"), archetype headings may read "4.1. NAME — 01/11", and each
  * archetype may open with a "Nível | Habilidade" index of its abilities.
+ * Numbers may also carry a three letter code ("XXX-YYY-N03", "XXX-YYY-T01",
+ * "XXX-TG-01"), under "4.1 Name — XXX-YYY" headings, whose opening lines are
+ * "Especialidades:", "Requisito:" and "Barras:".
  */
 
 const BASE_HEADING = /^([A-Z]{2,5}-B\d+) [—-] (.+?) \(n[íi]vel (\d+)\)$/;
 const ABILITY_HEADING =
-  /^([A-Z]{2,5}-(?:A\d+-N\d+|[A-Z]{2}-\d{2})) [—-] (.+?) \(n[íi]vel (\d+)\)$/;
+  /^([A-Z]{2,5}-(?:A\d+-N\d+|[A-Z]{2}-\d{2}|[A-Z]{3}-N\d+)) [—-] (.+?) \(n[íi]vel (\d+)\)$/;
 const TECHNIQUE_HEADING =
-  /^([A-Z]{2,5}(?:-[A-Z]{2})?-T\d+) [—-] (.+?) \(n[íi]vel (\d+)\)$/;
-const TECHNIQUE_START = /^[A-Z]{2,5}(?:-[A-Z]{2})?-T\d+/;
+  /^([A-Z]{2,5}(?:-[A-Z]{2,3})?-T\d+|[A-Z]{2,5}-TG-\d+) [—-] (.+?) \(n[íi]vel (\d+)\)$/;
+const TECHNIQUE_START = /^[A-Z]{2,5}(?:(?:-[A-Z]{2,3})?-T|-TG-)\d+/;
 /** "01/11 — Name", or "4.1. NAME — 01/11". */
 const SLOT = /^(\d\d)\/\d\d [—-] (.+)$/;
 const NUMBERED_SLOT = /^\d+(?:\.\d+)+\.? (.+?) [—-] (\d\d)\/\d\d$/;
 /** "4.1 Name", with no slot: numbered by the order in the document. */
 const PLAIN_SLOT = /^\d+\.\d+ ([^—]+)$/;
+/** "4.1 Name — XXX-YYY", numbered by the order in the document. */
+const CODED_SLOT = /^\d+\.\d+ ([^—]+) — [A-Z]{2,5}-[A-Z]{3}$/;
+/** The labelled lines that may open an archetype, in one paragraph. */
+const OPENING = /^\*\*Especialidades:\*\* *(.+?) *$/;
+const BARS =
+  /^\*\*Barras:\*\* Ofensividade (\d)\/5 \| Resistência (\d)\/5 \| Controle de campo (\d)\/5 \| Mobilidade (\d)\/5 \| Proteção de aliados (\d)\/5\.? *$/;
 /** "5.2.1. " in front of a heading. */
 const SECTION_NUMBER = /^\d+(?:\.\d+)*\.? /;
 /** Stated by the exclusivity itself. */
@@ -227,7 +236,20 @@ function headedAbility(
 
 // ── Technique index ──────────────────────────────────────
 
-const INDEX_HEAD = 'id,tecnica,nivel minimo,ativacao,custo';
+/** Index columns → position of what they must agree on. */
+const INDEX_FIELDS: Record<string, number> = {
+  tecnica: 0,
+  nivel: 1,
+  'nivel minimo': 1,
+  ativacao: 2,
+  custo: 3,
+};
+
+/** An index names the technique and its level, and never its text. */
+const isIndex = (head: string[]) =>
+  head[0] === 'id' &&
+  head.includes('tecnica') &&
+  head.slice(1).every((h) => INDEX_FIELDS[h] !== undefined);
 
 /** What an index row and the record it points to must agree on. */
 const INDEX_COLUMNS = ['nome', 'nível', 'ativação', 'custo'];
@@ -236,7 +258,7 @@ const indexCell = (text = '') => clean(text).replace(/\.$/, '');
 
 /** Index tables of the techniques, and the records read under headings. */
 interface ITechniqueIndex {
-  listed: Map<string, string[]>;
+  listed: Map<string, (string | undefined)[]>;
   records: Map<string, string[]>;
 }
 
@@ -245,9 +267,13 @@ function readIndex(
   { listed }: ITechniqueIndex,
   block: IBlock
 ) {
-  for (const [ref, ...cells] of tableOf(block.raw).rows) {
+  const { head, rows } = tableOf(block.raw);
+  const columns = head.map((h) => INDEX_FIELDS[fold(h)]);
+  for (const [ref, ...cells] of rows) {
     if (listed.has(ref)) error(ctx, ref, 'Técnica repetida no índice.');
-    listed.set(ref, cells.map(indexCell));
+    const row: (string | undefined)[] = [];
+    cells.forEach((cell, i) => (row[columns[i + 1]] = indexCell(cell)));
+    listed.set(ref, row);
   }
   take(ctx, block);
 }
@@ -261,7 +287,9 @@ function checkIndex(ctx: IParseContext, { listed, records }: ITechniqueIndex) {
       error(ctx, ref, 'Técnica fora do índice.');
       continue;
     }
-    const differing = INDEX_COLUMNS.filter((_, i) => row[i] !== record[i]);
+    const differing = INDEX_COLUMNS.filter(
+      (_, i) => row[i] !== undefined && row[i] !== record[i]
+    );
     if (differing.length) {
       error(ctx, ref, `Índice diverge do registro: ${differing.join(', ')}.`);
     }
@@ -420,6 +448,32 @@ function readCatalog(section: ISection, catalog: Map<string, ICatalogRow>) {
   }
 }
 
+/** Roles, the choice requirement and the profile, one labelled line each. */
+function openingLines(ctx: IParseContext, entry: IKitArchetype, block: IBlock) {
+  for (const line of block.raw) {
+    const bars = line.match(BARS);
+    const specialty = line.match(OPENING);
+    if (specialty) {
+      entry.roles = specialty[1]
+        .split(/[·•]/)
+        .map((role) => upperFirst(role.trim()))
+        .filter(Boolean);
+    } else if (bars) {
+      entry.profile = Object.fromEntries(
+        PROFILE_KEYS.map((key, i) => [key, Number(bars[i + 1])])
+      ) as unknown as IKitArchetype['profile'];
+    } else if (
+      // Choosing it asks for nothing beyond the class itself.
+      !/^\*\*Requisito:\*\* \p{Lu}[\p{L} ]+ nível \d+, escolha deste arquétipo\. *$/u.test(
+        line
+      )
+    ) {
+      error(ctx, entry.name, `Linha de abertura não reconhecida: "${line}".`);
+    }
+  }
+  take(ctx, block);
+}
+
 function archetype(
   ctx: IParseContext,
   section: ISection,
@@ -483,6 +537,11 @@ function archetype(
           ...rows(ctx, section, block, 'habilidade', 'archetype', entry.id)
         );
       }
+    } else if (
+      block.kind === 'p' &&
+      block.raw.some((line) => BARS.test(line))
+    ) {
+      openingLines(ctx, entry, block);
     } else if (block.kind === 'p') {
       const specialty = textOf(block).match(/^Especialidades: (.+?)\.?$/);
       // A long opening without "·" or "•" is plain prose, and names no roles.
@@ -659,9 +718,10 @@ export function parseTabular(ctx: IParseContext, sections: ISection[]) {
       group = undefined;
       owner = undefined;
     }
-    const grouping = /^Técnicas /.test(area)
+    const techniques = /^(?:Técnicas |Catálogo de técnicas )/.test(area);
+    const grouping = techniques
       ? title.match(
-          /^(?:\d+\.(?:\d+\.?)? )?Técnicas (?:naturais )?(gerais|exclusivas)\b/
+          /^(?:\d+\.(?:\d+\.?)? )?(?:Índice de t|T)écnicas (?:naturais )?(gerais|exclusivas)\b/
         )
       : null;
     if (grouping) group = grouping[1];
@@ -695,7 +755,11 @@ export function parseTabular(ctx: IParseContext, sections: ISection[]) {
     } else if (/^Referências de importação/.test(area)) {
       ctx.used.add(section.line);
       for (const block of section.blocks) note(ctx, title, block);
-    } else if (/^(Convenções|Regras (transversais )?de resolução)/.test(area)) {
+    } else if (
+      /^(Convenções|Regras (transversais )?de resolução)|regras compartilhadas$/.test(
+        area
+      )
+    ) {
       ctx.used.add(section.line);
       for (const block of section.blocks) {
         if (block.kind === 'table') tableRule(ctx, title, block);
@@ -715,9 +779,11 @@ export function parseTabular(ctx: IParseContext, sections: ISection[]) {
       const numbered = title.match(NUMBERED_SLOT);
       const plain =
         depth === 3 && !slot && !numbered ? title.match(PLAIN_SLOT) : null;
-      if (plain) {
+      const coded = title.match(CODED_SLOT);
+      if (plain || coded) {
         const index = String(read.length + 1).padStart(2, '0');
-        current = archetype(ctx, section, index, plain[1], undefined, true);
+        const name = (plain ?? coded)![1];
+        current = archetype(ctx, section, index, name, undefined, true);
         read.push(current);
       } else if (slot || numbered) {
         const index = slot ? slot[1] : numbered![2];
@@ -745,7 +811,7 @@ export function parseTabular(ctx: IParseContext, sections: ISection[]) {
         readCatalog(section, catalog);
         rules(section);
       } else error(ctx, title, 'Título de arquétipo inválido.', section.line);
-    } else if (/^Técnicas /.test(area) && group) {
+    } else if (techniques && group) {
       const general = group === 'gerais';
       if (TECHNIQUE_HEADING.test(title)) {
         if (!general && !owner) {
@@ -786,7 +852,7 @@ export function parseTabular(ctx: IParseContext, sections: ISection[]) {
         if (owner && SHARED_REQUIREMENT.test(textOf(block))) {
           skip(ctx, block.lines, 'requisito já estruturado na exclusividade');
         } else if (block.kind !== 'table') rule(ctx, title, block);
-        else if (tableOf(block.raw).head.map(fold).join() === INDEX_HEAD) {
+        else if (isIndex(tableOf(block.raw).head.map(fold))) {
           readIndex(ctx, index, block);
         } else {
           rows(
@@ -799,7 +865,7 @@ export function parseTabular(ctx: IParseContext, sections: ISection[]) {
           );
         }
       }
-    } else if (/^Técnicas /.test(area)) {
+    } else if (techniques) {
       // What comes before the first group: rules of every technique.
       rules(section);
     } else if (/^Imagem do card/.test(area)) {

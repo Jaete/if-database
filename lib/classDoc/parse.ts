@@ -156,6 +156,11 @@ export function classHeader(ctx: IParseContext, section: ISection) {
   ctx.kit.resourceLabel = parts[2]?.replace(/^Recurso: */, '');
   take(ctx, head);
   for (const block of rest) {
+    // The selector art is a field of the class, not of the kit (see overlay).
+    if (block.kind === 'image' && /^!\[Card\b/.test(block.raw[0])) {
+      skip(ctx, block.lines, 'arte do card');
+      continue;
+    }
     if (block.kind !== 'p') continue;
     const text = textOf(block);
     if (text.startsWith('Identidade:')) {
@@ -201,7 +206,7 @@ export function info(ctx: IParseContext, section: ISection) {
     for (const [field, cell] of tableOf(block.raw).rows.flatMap(splitShields)) {
       const label = INFO_LABELS[field] ?? field;
       // "(R)" marks a reconstructed value for the staff, never the reader.
-      const value = cell.replace(/ *\(R\)$/, '');
+      const value = cell.replace(/ *\(R\)/g, '');
       const pending = UNSETTLED.test(value) ? [`${label}: ${value}`] : [];
       ctx.kit.info.push({ label, value, pending });
       if (/^Dado de Vida/.test(label)) ctx.kit.hitDie = value;

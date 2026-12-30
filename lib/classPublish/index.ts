@@ -41,7 +41,7 @@ export function classFields(kit: IClassKit): Doc {
     kit.info.find((i) => i.label === label && !i.pending.length)?.value;
   const armor = info('Proficiências em armaduras');
   const shields = info('Proficiências em escudos');
-  // Some documents write it in the singular. "Nenhuma…" grants nothing.
+  // Some documents write it in the singular. "Nenhuma…" and "Sem…" grant nothing.
   const tools = info('Ferramentas') ?? info('Ferramenta');
   return json({
     name: kit.name,
@@ -56,7 +56,7 @@ export function classFields(kit: IClassKit): Doc {
         .filter(Boolean)
         .join('. '),
       weapons: info('Proficiências em armas'),
-      tools: tools && !/^nenhum/i.test(tools) ? tools : undefined,
+      tools: tools && !/^(nenhum|sem )/i.test(tools) ? tools : undefined,
       savingThrows: info('Salvaguardas'),
       skills: info('Perícias'),
     },

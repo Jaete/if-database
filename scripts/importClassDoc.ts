@@ -49,6 +49,7 @@ const IMPORTABLE: Record<string, IClassImportConfig> = {
   berserker: { replacesSameSlug: true },
   'mago-branco': { replacesSameSlug: true },
   druida: { replacesSameSlug: true },
+  bardo: { replacesSameSlug: true },
 };
 
 const DOCS_DIR =
