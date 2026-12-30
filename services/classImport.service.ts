@@ -380,6 +380,8 @@ export async function importClassKit(
     isUnique: kept?.isUnique as boolean | undefined,
   });
   const { base: kit, fields } = plan;
+  // Uniqueness is decided in the app, so a replaced class keeps being unique.
+  if (replacing && existing.isUnique) fields.isUnique = true;
   const fromDocument = { ...fields };
   const storedKit = kept?.kit as IClassKit | undefined;
   const onCard =

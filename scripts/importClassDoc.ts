@@ -51,6 +51,7 @@ const IMPORTABLE: Record<string, IClassImportConfig> = {
   druida: { replacesSameSlug: true },
   bardo: { replacesSameSlug: true },
   invocador: { replacesSameSlug: true },
+  necromante: { replacesSameSlug: true },
 };
 
 const DOCS_DIR =

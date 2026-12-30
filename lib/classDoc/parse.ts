@@ -153,7 +153,7 @@ export function classHeader(ctx: IParseContext, section: ISection) {
   const parts = head.raw[0].split('|').map((p) => clean(p));
   ctx.kit.roles = splitRoles(parts[0] ?? '');
   ctx.kit.classType = parts[1];
-  ctx.kit.resourceLabel = parts[2]?.replace(/^Recurso: */, '');
+  ctx.kit.resourceLabel = parts[2]?.replace(/^Recurso(?: principal)?: */, '');
   take(ctx, head);
   for (const block of rest) {
     // The selector art is a field of the class, not of the kit (see overlay).

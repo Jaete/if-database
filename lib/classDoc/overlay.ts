@@ -107,7 +107,8 @@ function applyClassification(
 
 /**
  * Takes a remark to whoever registers the class out of the texts the player
- * reads (class rules and archetype text, never an ability) into the notes.
+ * reads (class info, rules and archetype text, never an ability) into the
+ * notes.
  */
 function moveToStaff(kit: IClassKit, quote: string) {
   let found = false;
@@ -121,10 +122,16 @@ function moveToStaff(kit: IClassKit, quote: string) {
         .join('')
         .replace(/ {2,}/g, ' ')
         .replace(/ +$/gm, '')
+        .trim()
+        // A label whose whole text was cut goes with it.
+        .replace(/(^|\. )\p{Lu}[\p{L} ]{0,30}:$/u, '$1')
         .trim();
       return rest && rest !== '-' ? [rest] : [];
     });
   kit.sharedRules = cut('regras', kit.sharedRules);
+  for (const row of kit.info) {
+    row.value = cut('info', [row.value])[0] ?? '';
+  }
   for (const a of kit.archetypes) {
     a.description = cut(`archetype:${a.id}`, a.description);
   }
@@ -269,7 +276,7 @@ export function applyOverlay(
       fail(where, `Trecho citado não está em "${archetype.name}": "${quote}"`);
     } else if (
       !new RegExp(`\\b${rule.die}\\b`).test(quote) ||
-      !new RegExp(`\\bnível ${rule.fromLevel}\\b`).test(quote) ||
+      !new RegExp(`\\b(?:nível |N)${rule.fromLevel}\\b`).test(quote) ||
       !quote.includes(ATTRIBUTE_ABBR[rule.attribute])
     ) {
       fail(where, 'Dado, nível ou atributo fora do trecho citado.');
@@ -289,7 +296,7 @@ export function applyOverlay(
     } else if (grant.skill && !SKILL_ATTR[grant.skill]) {
       fail(where, `"${grant.skill}" não é uma das perícias.`);
     } else if (
-      !/proficiência/i.test(quote) ||
+      !/proficiên|proficiente/i.test(quote) ||
       (grant.skill && !skillSpelledIn(grant.skill, quote))
     ) {
       fail(where, `Proficiência fora do trecho citado: "${quote}"`);

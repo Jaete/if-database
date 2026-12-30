@@ -168,9 +168,9 @@ const powerText = (
 const LABELLED = /^\*\*Ativaç(?:ão|ões):\*\*/;
 /** Labels that may follow the text before them with no blank line between. */
 const STARTS_OWN_PARAGRAPH =
-  /^\*\*(?:Descrição completa|Estado editorial \(admin\)):\*\*/;
+  /^\*\*(?:Descrição completa|Estado editorial(?: \(admin\))?):\*\*/;
 /** Editorial control of one record: never a rule of the game. */
-const EDITORIAL_STATE = /^\*\*Estado editorial \(admin\):\*\*/;
+const EDITORIAL_STATE = /^\*\*Estado editorial(?: \(admin\))?:\*\*/;
 
 function ownParagraphs(block: IBlock): IBlock[] {
   if (block.kind !== 'p') return [block];
@@ -273,6 +273,7 @@ const INDEX_FIELDS: Record<string, number> = {
   // Named by some indexes, and not compared.
   limite: 4,
   arquetipo: 5,
+  elegibilidade: 5,
 };
 
 /** An index names the technique and its level, and never its text. */
@@ -611,10 +612,13 @@ function archetype(
       const specialty = text.match(/^Especialidades: (.+?)\.?$/);
       // A long opening without "·" or "•" is plain prose, and names no roles.
       const lead = text.match(/^Identidade: ([^.]+)/)?.[1];
-      const prosaic =
-        !!lead && !/[·•]/.test(lead) && lead.trim().split(/\s+/).length > 3;
       // "Identidade: Papel · Papel. Text." opens with the roles.
       const identity = text.match(/^Identidade: ([^.]+)\. *(.*)$/);
+      // Where prose is the norm, a lone sentence is a tagline, however short.
+      const prosaic =
+        !!lead &&
+        !/[·•]/.test(lead) &&
+        (lead.trim().split(/\s+/).length > 3 || (!!plain && !identity?.[2]));
       if (/^\*[^*].*\*$/.test(first.trim()) && !entry.quote) {
         entry.quote = text;
       } else if (specialty) {
@@ -786,7 +790,7 @@ export function parseTabular(ctx: IParseContext, sections: ISection[]) {
     const techniques = /^(?:Técnicas |Catálogo de técnicas )/.test(area);
     const grouping = techniques
       ? title.match(
-          /^(?:\d+\.(?:\d+\.?)? )?(?:Índice de t|T)écnicas (?:naturais )?(gerais|exclusivas)\b/
+          /^(?:\d+\.(?:\d+\.?)? )?(?:Índice de t|Registros completos: t|T)écnicas (?:naturais )?(gerais|exclusivas)\b/
         )
       : null;
     if (grouping) group = grouping[1];
@@ -795,7 +799,10 @@ export function parseTabular(ctx: IParseContext, sections: ISection[]) {
       error(ctx, title, 'Título de técnica inválido.', section.line);
       continue;
     }
-    if (depth === 1 && /Recurso:/.test(section.blocks[0]?.raw[0] ?? '')) {
+    if (
+      depth === 1 &&
+      /Recurso(?: principal)?:/.test(section.blocks[0]?.raw[0] ?? '')
+    ) {
       preambleOpen = false;
       classHeader(ctx, section);
     } else if (preambleOpen) {
@@ -821,7 +828,7 @@ export function parseTabular(ctx: IParseContext, sections: ISection[]) {
       ctx.used.add(section.line);
       for (const block of section.blocks) note(ctx, title, block);
     } else if (
-      /^(Convenções|Regras (transversais )?de resolução|Regras compartilhadas de invocação)|regras compartilhadas$/.test(
+      /^(Convenções|Regras (transversais )?de resolução|Regras compartilhadas de invocação|Capacidade de Invocação\b|Criaturas\b)|regras compartilhadas$/.test(
         area
       )
     ) {
@@ -832,7 +839,9 @@ export function parseTabular(ctx: IParseContext, sections: ISection[]) {
         else rule(ctx, title, block);
       }
     } else if (
-      /^Habilidades-base( do \p{L}+)?( \(\d+( registros)?\))?$/u.test(area)
+      /^(?:Habilidades-base( do \p{L}+)?( \(\d+( registros)?\))?|Os \d+ registros de habilidades-base)$/u.test(
+        area
+      )
     ) {
       if (BASE_HEADING.test(title)) {
         headedAbility(ctx, section, BASE_HEADING, 'base');
@@ -941,8 +950,17 @@ export function parseTabular(ctx: IParseContext, sections: ISection[]) {
         }
       }
     } else if (techniques) {
-      // What comes before the first group: rules of every technique.
-      rules(section);
+      // What comes before the first group: rules of every technique, and
+      // maybe one index of them all.
+      ctx.used.add(section.line);
+      for (const block of section.blocks) {
+        if (
+          block.kind === 'table' &&
+          isIndex(tableOf(block.raw).head.map(fold))
+        ) {
+          readIndex(ctx, index, block);
+        } else rule(ctx, section.title, block);
+      }
     } else if (/^Imagem do card/.test(area)) {
       // The card art is a field of the class, not of the kit (see overlay).
       ctx.used.add(section.line);
