@@ -11,6 +11,7 @@ import type { PortalEditorApi } from '../../usePortalEditor';
 import { portalFieldId } from '../../paths';
 import LinesField from '../../../LinesField';
 import ListEditor from '../../../ListEditor';
+import SocialGlyph from '../../../SocialGlyph';
 import { useListSection } from '../../useListSection';
 import { useSectionFields } from '../../useSectionFields';
 import SectionFormHandles from '../handles';
@@ -69,13 +70,13 @@ const RodapeFields = ({ editor }: IProps) => {
         addLabel="Adicionar rede"
         itemTitle={(item) => item.name}
         itemSubtitle={(item) => item.href ?? 'Ainda não cadastrada'}
-        itemGlyph={(item) => item.icon}
+        itemGlyph={(item) => <SocialGlyph icon={item.icon} />}
         renderBody={(_, index) => {
           const at = (field: string) => `socials.${index}.${field}`;
           return (
             <div className={handles.portalEditorGrid}>
               {f.text(at('name'), 'Nome', PORTAL_TEXT.short)}
-              {f.symbol(at('icon'), 'Ícone')}
+              {f.symbol(at('icon'), 'Ícone', { brands: true })}
               {f.full(f.link(at('href'), 'Link', { nullable: true }))}
             </div>
           );

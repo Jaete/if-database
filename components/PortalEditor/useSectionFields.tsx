@@ -59,8 +59,13 @@ export const useSectionFields = (editor: PortalEditorApi) => {
         {...options}
       />
     ),
-    symbol: (path: string, label = 'Símbolo') => (
+    symbol: (
+      path: string,
+      label = 'Símbolo',
+      options: { brands?: boolean } = {}
+    ) => (
       <SymbolField
+        brands={options.brands}
         id={portalFieldId(path)}
         label={label}
         value={str(path)}

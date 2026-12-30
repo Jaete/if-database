@@ -59,12 +59,18 @@ const mapBlock = (c: IPortalContent) => block(c, 'mapa') as IPortalMapBlock;
 const messageAt = (raw: unknown, path: string) =>
   errorsOf(raw).find((e) => e.path === path)?.message;
 
+// The default footer kept only Discord; a stored v1 keeps its own channels.
+const V1_UPGRADED = {
+  ...PORTAL_CONTENT,
+  socials: PORTAL_CONTENT_V1.socials,
+};
+
 test('PORTAL_CONTENT v2 passa no estrito sem erro e equivale ao upgrade do v1', () => {
   const result = validatePortalContent(PORTAL_CONTENT);
   assert.deepEqual(result.ok ? [] : result.errors, []);
   assert.ok(result.ok);
   assert.deepEqual(result.content, PORTAL_CONTENT);
-  assert.deepEqual(upgradePortalContent(PORTAL_CONTENT_V1), PORTAL_CONTENT);
+  assert.deepEqual(upgradePortalContent(PORTAL_CONTENT_V1), V1_UPGRADED);
 });
 
 test('estrito recusa v1 em schemaVersion com a mensagem de recarregar', () => {
@@ -464,7 +470,7 @@ test('sanitize: link para bloco removido vira pendente (sem derrubar a home)', (
 
 test('sanitize: v1 guardado no banco é migrado em leitura', () => {
   const out = sanitizePortalContent(PORTAL_CONTENT_V1);
-  assert.deepEqual(out, PORTAL_CONTENT);
+  assert.deepEqual(out, V1_UPGRADED);
 });
 
 test('sanitize: bloco desconhecido é descartado e as linhas compactam', () => {
@@ -604,7 +610,8 @@ test('spotlight: ads.autoplay antigo é aceito e descartado (estrito e tolerante
   assert.deepEqual(errorsOf(withSpotlight(legacy)), []);
   const out = sanitizePortalContent(withSpotlight(legacy));
   const block = blocks(out).find((x) => x?.type === 'spotlight') as
-    IPortalSpotlightBlock | undefined;
+    | IPortalSpotlightBlock
+    | undefined;
   assert.ok(block && !('autoplay' in block.ads));
 });
 
@@ -767,7 +774,8 @@ test('spotlight: leitura tolerante nunca derruba a home', () => {
   const sane = (c: IPortalContent) => sanitizePortalContent(c);
   const find = (c: IPortalContent) =>
     blocks(c).find((b) => b?.type === 'spotlight') as
-      IPortalSpotlightBlock | undefined;
+      | IPortalSpotlightBlock
+      | undefined;
 
   const ok = sane(withSpotlight());
   assert.notEqual(ok, PORTAL_CONTENT);
@@ -1063,7 +1071,8 @@ test('online tolerante: repara sem derrubar a home', () => {
   const sane = (c: IPortalContent) => sanitizePortalContent(c);
   const find = (c: IPortalContent) =>
     blocks(c).find((b) => b?.type === 'online') as
-      IPortalOnlineBlock | undefined;
+      | IPortalOnlineBlock
+      | undefined;
 
   const ok = sane(withOnline());
   assert.notEqual(ok, PORTAL_CONTENT);

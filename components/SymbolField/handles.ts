@@ -1,6 +1,8 @@
 const SymbolFieldHandles = [
   'symbolFieldRow',
+  'symbolFieldBox',
   'symbolFieldInput',
+  'symbolFieldBrand',
   'symbolFieldPicks',
   'symbolFieldPick',
 ] as const;

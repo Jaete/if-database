@@ -4,6 +4,7 @@ import { useCssHandles } from '@/hooks/useCssHandles';
 import FieldFrame from '../FieldFrame';
 import { fieldAria } from '../FieldFrame/aria';
 import FieldFrameHandles from '../FieldFrame/handles';
+import SocialGlyph, { BRAND_ICONS } from '../SocialGlyph';
 import SymbolFieldHandles from './handles';
 import '@/styles/components/symbolField.scss';
 
@@ -15,6 +16,8 @@ interface IProps {
   error?: string | null;
   optional?: boolean;
   suggestions?: readonly string[];
+  /** Also offers the brand icons (only where the portal draws them). */
+  brands?: boolean;
 }
 
 const SUGGESTIONS = [
@@ -53,9 +56,12 @@ const SymbolField = ({
   error,
   optional,
   suggestions = SUGGESTIONS,
+  brands,
 }: IProps) => {
   const handles = useCssHandles(SymbolFieldHandles);
   const frame = useCssHandles(FieldFrameHandles);
+
+  const isBrand = !!brands && Object.hasOwn(BRAND_ICONS, value);
 
   // Digitar sobre um símbolo já preenchido deixa dois: vale o mais novo.
   const handleChange = (next: string) => {
@@ -72,20 +78,40 @@ const SymbolField = ({
       error={error}
     >
       <div className={handles.symbolFieldRow}>
-        <input
-          id={id}
-          className={`${frame.fieldFrameInput} ${handles.symbolFieldInput}`}
-          type="text"
-          autoComplete="off"
-          value={value}
-          onChange={(event) => handleChange(event.target.value)}
-          {...fieldAria(id, { hasHint: true, error })}
-        />
+        <span className={handles.symbolFieldBox}>
+          <input
+            id={id}
+            className={`${frame.fieldFrameInput} ${handles.symbolFieldInput}`}
+            type="text"
+            autoComplete="off"
+            value={isBrand ? '' : value}
+            onChange={(event) => handleChange(event.target.value)}
+            {...fieldAria(id, { hasHint: true, error })}
+          />
+          {isBrand && (
+            <span className={handles.symbolFieldBrand} aria-hidden="true">
+              <SocialGlyph icon={value} />
+            </span>
+          )}
+        </span>
         <div
           className={handles.symbolFieldPicks}
           role="group"
           aria-label="Sugestões"
         >
+          {brands &&
+            Object.entries(BRAND_ICONS).map(([key, { name }]) => (
+              <button
+                key={key}
+                type="button"
+                className={handles.symbolFieldPick}
+                aria-label={`Usar ícone do ${name}`}
+                aria-pressed={value === key}
+                onClick={() => onChange(key)}
+              >
+                <SocialGlyph icon={key} />
+              </button>
+            ))}
           {suggestions.map((symbol) => (
             <button
               key={symbol}

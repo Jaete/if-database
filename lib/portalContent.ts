@@ -459,22 +459,8 @@ export const PORTAL_CONTENT: IPortalContent = {
     {
       id: 'social-discord',
       name: 'Discord',
-      icon: '◈',
+      icon: 'discord',
       href: PORTAL_EXTERNAL_LINKS.discord,
     },
-    { id: 'social-forum', name: 'Fórum', icon: '◌', href: '#forum' },
-    {
-      id: 'social-instagram',
-      name: 'Instagram',
-      icon: '◎',
-      href: PORTAL_EXTERNAL_LINKS.instagram,
-    },
-    {
-      id: 'social-youtube',
-      name: 'YouTube',
-      icon: '▷',
-      href: PORTAL_EXTERNAL_LINKS.youtube,
-    },
-    { id: 'social-x', name: 'X', icon: '𝕏', href: PORTAL_EXTERNAL_LINKS.x },
   ],
 };

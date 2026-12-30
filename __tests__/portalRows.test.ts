@@ -769,6 +769,7 @@ test('takenIds counts blocks and dialog keys; a new id avoids both', () => {
 
 test('countLinksTo: nav, dialogs, socials and the actions of other blocks', () => {
   const content = base();
+  content.socials[0].href = '#forum';
   // nav-comece-aqui and the "Ler o guia" button of the Sistema dialog.
   assert.equal(countLinksTo(content, 'guia'), 2);
   assert.equal(countLinksTo(content, 'mundo'), 3); // nav, dialog, map button

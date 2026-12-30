@@ -7,6 +7,7 @@ import type { IPortalContent, IPortalDetail } from '@/db/portal/portal';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { resolvePortalHref } from '@/lib/portalView';
 
+import SocialGlyph from '../../SocialGlyph';
 import PortalFooterHandles from './handles';
 
 interface IProps {
@@ -68,7 +69,7 @@ const Footer = ({ content, forumOrigin, onSelect }: IProps) => {
                       })
                     }
                   >
-                    {social.icon}
+                    <SocialGlyph icon={social.icon} />
                   </button>
                 );
               }
@@ -83,7 +84,7 @@ const Footer = ({ content, forumOrigin, onSelect }: IProps) => {
                     rel: target.rel,
                   })}
                 >
-                  {social.icon}
+                  <SocialGlyph icon={social.icon} />
                 </a>
               );
             })}

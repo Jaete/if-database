@@ -30,7 +30,7 @@ interface IProps<T extends { id: string }> {
   itemTitle: (item: T) => string;
   itemSubtitle?: (item: T) => string;
   /** Símbolo ou imagem da miniatura (a imagem vence). */
-  itemGlyph?: (item: T) => string;
+  itemGlyph?: (item: T) => ReactNode;
   itemImage?: (item: T) => string;
   /** Erros visíveis do item, para o selo vermelho. */
   errorCount?: (item: T, index: number) => number;

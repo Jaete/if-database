@@ -7,6 +7,22 @@
   gap: $spacing-3;
 }
 
+.symbolFieldBox {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+.symbolFieldBrand {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: $color-accent;
+  pointer-events: none;
+}
+
 .symbolFieldInput {
   @include cinzel-xl($color-text, $font-weight-regular, 1);
   flex: none;
@@ -25,6 +41,9 @@
 
 .symbolFieldPick {
   @include btn-ghost;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   @include cinzel-md($color-text-muted, $font-weight-regular, 1);
   width: $spacing-8;
   height: $spacing-8;

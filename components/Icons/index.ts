@@ -131,3 +131,4 @@ export { default as UnansweredIcon } from './UnansweredIcon';
 export { default as GaugeIcon } from './GaugeIcon';
 export { default as ActivationIcon } from './ActivationIcon';
 export { default as MedalFrameIcon } from './MedalFrameIcon';
+export { default as DiscordIcon } from './DiscordIcon';
