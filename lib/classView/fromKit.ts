@@ -1,6 +1,7 @@
 import type {
   IClassKit,
   IKitArchetype,
+  IKitCastingRule,
   IKitChoiceSet,
   IKitLimit,
   IKitPower,
@@ -8,6 +9,7 @@ import type {
   IKitTable,
 } from '../../db/classes/classKit.d';
 import type { IKitEdit } from '../../db/classes/class.d';
+import { ABILITY_LABELS } from '../itemFormat';
 import { documentValue, targetExists } from '../classKitEdits';
 import { scrubCodes } from './scrub';
 import { pendingsOf } from '../classDoc/pendings';
@@ -95,6 +97,27 @@ const usageOf = (p: IKitPower) => ({
 });
 
 /** Facts that have their own header field. */
+/** What the casting rule says of a level, as table columns. */
+const castingColumns = (
+  casting: IKitCastingRule,
+  level: number
+): Record<string, string> => {
+  const open = casting.circles.filter((c) => c.fromLevel <= level);
+  const max = Math.max(0, ...open.map((c) => c.maxCircle));
+  const { known } = casting;
+  return {
+    ...(open.length ? { 'Círculo máximo': max ? `0–${max}` : 'Truques' } : {}),
+    ...(known
+      ? {
+          'Magias novas':
+            level === 1
+              ? `${known.cantrips} truques e ${known.spells} + MOD ${ABILITY_LABELS[casting.attribute]} de 1º`
+              : `+${known.perLevel}`,
+        }
+      : {}),
+  };
+};
+
 const DEDICATED = ['Dado de Vida', 'Dado de Energia', 'Atributos', 'Funções'];
 
 const tablesOf = (tables?: IKitTable[]) =>
@@ -332,7 +355,7 @@ export function viewFromKit(
         classOnly: 0,
         orArchetype: false,
       },
-      columns: {},
+      columns: kit.casting ? castingColumns(kit.casting, l.level) : {},
       ...staffOf(l),
     })),
     stances: visible(kit.stances).map((s) => ({

@@ -2,7 +2,6 @@
 
 import { Fragment, useEffect, useRef, type ReactNode } from 'react';
 import {
-  isMagicClass,
   MAX_CLASS_LEVEL,
   totalsUntil,
   type IRepItem,
@@ -42,7 +41,10 @@ const Levels = ({ screen }: IProps) => {
       on.offsetLeft - ruler.offsetLeft - ruler.clientWidth / 2 + 22;
   }, [n]);
 
-  const magic = isMagicClass(view);
+  // Edition 2 casters pay Mana: without slot data the column would be empty.
+  const hasSlots = rows.some(
+    (r) => r.magic?.spellSlots?.length || r.magic?.slotsRaw
+  );
   const hasCantrips = rows.some((r) => r.magic?.cantripsKnown);
   const columns = [...new Set(rows.flatMap((r) => Object.keys(r.columns)))];
   const edition2 = view.edition === 2;
@@ -356,7 +358,7 @@ const Levels = ({ screen }: IProps) => {
                 <th>Nível</th>
                 <th>Prof.</th>
                 {hasCantrips && <th>Truques</th>}
-                {magic && <th>Espaços por círculo</th>}
+                {hasSlots && <th>Espaços por círculo</th>}
                 {columns.map((c) => (
                   <th key={c}>{c}</th>
                 ))}
@@ -399,7 +401,7 @@ const Levels = ({ screen }: IProps) => {
                     {hasCantrips && (
                       <td data-label="Truques ">{r.magic?.cantripsKnown}</td>
                     )}
-                    {magic && <td>{slots(r)}</td>}
+                    {hasSlots && <td>{slots(r)}</td>}
                     {columns.map((c) => (
                       <td key={c} data-label={`${c} `}>
                         {r.columns[c]}
