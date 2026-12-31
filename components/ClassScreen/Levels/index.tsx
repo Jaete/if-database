@@ -11,6 +11,7 @@ import type { IClassViewLevel } from '@/lib/classView/types';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import type { IScreen } from '../useClassScreen';
 import { ChevronLeftIcon, ChevronRightIcon } from '../../Icons';
+import GlossaryText from '../../GlossaryText';
 import EditTools from '../EditTools';
 import Folio from '../Folio';
 import PagedTable from '../PagedTable';
@@ -245,11 +246,21 @@ const Levels = ({ screen }: IProps) => {
       gains.push(
         <>
           <h4>{item ? link(item, o.label) : o.label}</h4>
-          {item?.lead && <p className={handles.csLvLead}>{item.lead}</p>}
+          {item?.lead && (
+            <p className={handles.csLvLead}>
+              <GlossaryText text={item.lead} />
+            </p>
+          )}
         </>
       );
     });
-    if (row.summary) gains.push(<p>{row.summary}</p>);
+    if (row.summary) {
+      gains.push(
+        <p>
+          <GlossaryText text={row.summary} />
+        </p>
+      );
+    }
     const at = view.archetypeLevel;
     if (n === at && !arc && view.archetypes.length) {
       gains.push(
@@ -273,7 +284,9 @@ const Levels = ({ screen }: IProps) => {
             <p>
               {archetype.name}
               {labelOf(item.power).text ? `, ${labelOf(item.power).text}` : ''}
-              {item.power.cost ? `, ${item.power.cost}` : ''}
+              {item.power.cost && (
+                <GlossaryText text={`, ${item.power.cost}`} />
+              )}
             </p>
           </>
         )

@@ -23,6 +23,7 @@ import {
   SpellSchoolIcon,
 } from '../../Icons';
 import GameText from '../../GameText';
+import GlossaryText from '../../GlossaryText';
 import Folio from '../Folio';
 import { useSpell, type ISpellCache } from './useSpell';
 import { textDensities, useSpellLayout } from './useSpellLayout';
@@ -216,7 +217,9 @@ const SpellPage = ({ screen, slug, cache, seq, embed }: IProps) => {
               {opens > 1 ? ` · abre no nível ${opens}` : ''}
             </p>
             {spell.summary && (
-              <p className={handles.csSpellSummary}>{spell.summary}</p>
+              <p className={handles.csSpellSummary}>
+                <GlossaryText text={spell.summary} />
+              </p>
             )}
           </div>
         </div>
@@ -230,7 +233,7 @@ const SpellPage = ({ screen, slug, cache, seq, embed }: IProps) => {
                 {sheet.quad.map((f) => (
                   <div key={f.label}>
                     <span>{f.label}</span>
-                    {f.value}
+                    <GlossaryText text={f.value} />
                   </div>
                 ))}
               </div>
@@ -240,7 +243,9 @@ const SpellPage = ({ screen, slug, cache, seq, embed }: IProps) => {
                 {sheet.fields.map((f, i) => (
                   <div key={`${f.label}:${i}`} data-hd={f.label}>
                     <dt>{f.label}</dt>
-                    <dd>{f.value}</dd>
+                    <dd>
+                      <GlossaryText text={f.value} />
+                    </dd>
                   </div>
                 ))}
               </dl>

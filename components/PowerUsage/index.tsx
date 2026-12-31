@@ -11,6 +11,7 @@ import {
   type IUsageVariation,
 } from '@/lib/classView/usage';
 import { ActivationIcon } from '../Icons';
+import GlossaryText from '../GlossaryText';
 import PowerUsageHandles from './handles';
 import '@/styles/components/powerUsage.scss';
 
@@ -25,6 +26,9 @@ interface IProps {
   /** Replaces the meaning under each activation (e.g. who spends it). */
   meaning?: string;
 }
+
+const explain = (value: ReactNode) =>
+  typeof value === 'string' ? <GlossaryText text={value} /> : value;
 
 /** A short cost sits beside the only activation; a long one gets its line. */
 const SIDE_COST = 13;
@@ -99,7 +103,11 @@ const PowerUsage = ({
     [
       [
         'Custo',
-        !side && cost && <span className={handles.powerUsageCost}>{cost}</span>,
+        !side && cost && (
+          <span className={handles.powerUsageCost}>
+            <GlossaryText text={cost} />
+          </span>
+        ),
       ],
       ['Gatilho', usage.trigger],
       ['Duração', usage.duration],
@@ -114,7 +122,11 @@ const PowerUsage = ({
 
   return (
     <div className={handles.powerUsage}>
-      {head && <p className={handles.powerUsageHead}>{head}</p>}
+      {head && (
+        <p className={handles.powerUsageHead}>
+          <GlossaryText text={head} />
+        </p>
+      )}
       {parts.map((part, i) => (
         <Fragment key={i}>
           {i > 0 && <span className={handles.powerUsageJoin}>{join}</span>}
@@ -131,16 +143,18 @@ const PowerUsage = ({
               )}
               {part.meaning && (
                 <span className={handles.powerUsageMeaning}>
-                  {meaning ?? part.meaning}
+                  {explain(meaning ?? part.meaning)}
                 </span>
               )}
               {part.trigger && (
                 <span className={handles.powerUsageTrigger}>
-                  <span>Gatilho:</span> {part.trigger}
+                  <span>Gatilho:</span> {explain(part.trigger)}
                 </span>
               )}
             </div>
-            {side && <span className={handles.powerUsageCost}>{cost}</span>}
+            {side && (
+              <span className={handles.powerUsageCost}>{explain(cost)}</span>
+            )}
           </div>
         </Fragment>
       ))}
@@ -154,8 +168,8 @@ const PowerUsage = ({
         <dl className={handles.powerUsageFacts}>
           {facts.map(([term, value], i) => (
             <div key={`${term}-${i}`}>
-              <dt>{term}</dt>
-              <dd>{value}</dd>
+              <dt>{explain(term)}</dt>
+              <dd>{explain(value)}</dd>
             </div>
           ))}
         </dl>

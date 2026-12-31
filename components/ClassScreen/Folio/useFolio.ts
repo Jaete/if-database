@@ -68,20 +68,33 @@ const headerOf = (title: HTMLElement) =>
 function keepTitles(flow: HTMLElement) {
   flow.querySelectorAll<HTMLElement>(TITLES).forEach((title) => {
     const header = headerOf(title);
-    const next = after(header, flow);
+    let next = after(header, flow);
+    // A title and its subtitle stay together with what they open.
+    while (next?.matches(TITLES)) next = after(next, flow);
     if (!next) return;
     const here = leftOf(header);
     const there = leftOf(next);
     if (here !== undefined && there !== undefined && there - here > 1) {
       header.style.breakBefore = 'column';
+      // A forced break keeps the margin: drop it at the top of the column.
+      for (let el: HTMLElement = header; el !== flow; el = el.parentElement!) {
+        el.style.marginTop = '0';
+        el.dataset.kept = '';
+        if (el.previousElementSibling) break;
+      }
     }
   });
 }
 
-const release = (flow: HTMLElement) =>
+function release(flow: HTMLElement) {
   flow
     .querySelectorAll<HTMLElement>(TITLES)
     .forEach((title) => headerOf(title).style.removeProperty('break-before'));
+  flow.querySelectorAll<HTMLElement>('[data-kept]').forEach((el) => {
+    el.style.removeProperty('margin-top');
+    delete el.dataset.kept;
+  });
+}
 
 /**
  * Columns of a fixed height; what does not fit becomes a numbered page. Only

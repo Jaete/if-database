@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { ComponentProps } from 'react';
 import type { IFeatureTable } from '@/db/classes/class.d';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import GameText from '../GameText';
@@ -11,7 +11,7 @@ interface IProps {
   text?: string;
   tables?: IFeatureTable[];
   /** Turns a run of text into nodes (links between abilities). */
-  renderText?: (text: string) => ReactNode;
+  renderText?: ComponentProps<typeof GameText>['renderText'];
   staff?: boolean;
 }
 

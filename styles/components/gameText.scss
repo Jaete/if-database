@@ -1,30 +1,57 @@
 @use '../../styles/globals' as *;
 
 // Game text (classes, abilities, spells). Size and color come from the owner;
-// spacing is a gap, so an owner's `p` margins cannot double it.
+// the spacing is only `margin-top`, so it is the same as a flex column or as
+// the plain block of a folio (where a `gap` would not exist).
 .gt {
   display: flex;
   flex-direction: column;
-  gap: $spacing-3;
   min-width: 0;
   overflow-wrap: break-word;
 
+  // An owner's `p` margins must not add to the rhythm below.
   .gtText,
-  .gtList {
-    margin: 0;
-  }
-
+  .gtList,
   .gtHeading,
   .gtSubheading {
     margin: 0;
   }
 
   .gtHeading {
-    @include cinzel-md($color-text, $font-weight-bold, 1.3);
+    @include cinzel-lg($color-text, $font-weight-bold, 1.3);
   }
 
   .gtSubheading {
-    @include cinzel-sm($color-accent, $font-weight-bold, 1.3);
+    @include cinzel-md($color-accent, $font-weight-bold, 1.3);
+  }
+
+  // Rhythm. The order matters: these rules weigh about the same.
+  > :not(:first-child) {
+    margin-top: $spacing-3;
+  }
+
+  // Lists and tables are set apart from what follows.
+  > .gtList + *,
+  > .gtTableBox + * {
+    margin-top: $spacing-4;
+  }
+
+  // Much more room before a title than after it: it belongs to what it opens.
+  > .gtHeading:not(:first-child) {
+    margin-top: $spacing-8;
+  }
+
+  > .gtSubheading:not(:first-child) {
+    margin-top: $spacing-6;
+  }
+
+  > .gtHeading + *,
+  > .gtSubheading + * {
+    margin-top: $spacing-2;
+  }
+
+  > .gtHeading + .gtSubheading {
+    margin-top: $spacing-4;
   }
 }
 

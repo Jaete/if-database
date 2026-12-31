@@ -58,7 +58,10 @@ const Reader = ({ screen, item, variant = 'layer', seq, back }: IProps) => {
           .join('|')})`
       )
     : null;
-  const linkify = (text: string): ReactNode =>
+  const linkify = (
+    text: string,
+    rest: (text: string) => ReactNode
+  ): ReactNode =>
     nameRe
       ? text.split(nameRe).map((part, i) =>
           i % 2 ? (
@@ -71,10 +74,10 @@ const Reader = ({ screen, item, variant = 'layer', seq, back }: IProps) => {
               {part}
             </button>
           ) : (
-            <Fragment key={i}>{part}</Fragment>
+            <Fragment key={i}>{rest(part)}</Fragment>
           )
         )
-      : text;
+      : rest(text);
 
   const facts: [string, string][] = [];
   const fact = (label: string, value?: string) => {

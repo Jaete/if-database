@@ -10,6 +10,7 @@ import {
   type TLine,
 } from '@/lib/gameText/parse';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
+import { glossaryNodes } from '../GlossaryText';
 import GameTextHandles from './handles';
 import '@/styles/components/gameText.scss';
 
@@ -19,8 +20,11 @@ interface IProps {
   tables?: IFeatureTable[];
   /** Blocks already parsed (an excerpt); `text` is then ignored. */
   blocks?: TBlock[];
-  /** Turns a run of plain text into nodes (links between abilities). */
-  renderText?: (text: string) => ReactNode;
+  /**
+   * Turns a run of plain text into nodes (links between abilities). `rest`
+   * renders what is not turned into anything.
+   */
+  renderText?: (text: string, rest: (text: string) => ReactNode) => ReactNode;
   /** Staff are told about a marker that points at no table. */
   staff?: boolean;
   /** An extra handle of the owner. */
@@ -48,7 +52,12 @@ const GameText = ({
   );
   if (!blocks.length) return null;
 
-  const inline = (line: TLine, linkify?: IProps['renderText']) =>
+  // `seen` belongs to one block: each term is explained once in it.
+  const inline = (
+    line: TLine,
+    seen?: Set<string>,
+    linkify?: IProps['renderText']
+  ) =>
     line.map((part, i) => {
       let node: ReactNode = part.text;
       if (part.href) {
@@ -64,21 +73,26 @@ const GameText = ({
         );
       } else if (part.code) {
         node = <code className={handles.gtCode}>{part.text}</code>;
+      } else if (seen) {
+        const explain = (text: string) => glossaryNodes(text, seen);
+        node = linkify ? linkify(part.text, explain) : explain(part.text);
       } else if (linkify) {
-        node = linkify(part.text);
+        node = linkify(part.text, (text) => text);
       }
       if (part.italic) node = <em>{node}</em>;
       if (part.bold) node = <strong>{node}</strong>;
       return <Fragment key={i}>{node}</Fragment>;
     });
 
-  const lines = (list: TLine[], linkify?: IProps['renderText']) =>
-    list.map((line, i) => (
+  const lines = (list: TLine[], linkify?: IProps['renderText']) => {
+    const seen = new Set<string>();
+    return list.map((line, i) => (
       <Fragment key={i}>
         {i > 0 && <br />}
-        {inline(line, linkify)}
+        {inline(line, seen, linkify)}
       </Fragment>
     ));
+  };
 
   const list = (block: IListBlock, key: number) => {
     const Tag = block.ordered ? 'ol' : 'ul';
@@ -109,6 +123,7 @@ const GameText = ({
 
   const table = (head: TLine[], rows: TLine[][], key: number) => {
     const labelled = head.some((cell) => cell.length > 0);
+    const inHead = new Set<string>();
     return (
       <div key={key} className={handles.gtTableBox}>
         <table
@@ -123,25 +138,32 @@ const GameText = ({
               <tr>
                 {head.map((cell, i) => (
                   <th key={i} scope="col">
-                    {inline(cell)}
+                    {inline(cell, inHead)}
                   </th>
                 ))}
               </tr>
             </thead>
           )}
           <tbody>
-            {rows.map((row, i) => (
-              <tr key={i}>
-                {row.map((cell, c) => (
-                  <td key={c}>
-                    {labelled && head[c]?.length > 0 && (
-                      <span className={handles.gtLabel}>{inline(head[c])}</span>
-                    )}
-                    <span className={handles.gtValue}>{inline(cell)}</span>
-                  </td>
-                ))}
-              </tr>
-            ))}
+            {rows.map((row, i) => {
+              const seen = new Set<string>();
+              return (
+                <tr key={i}>
+                  {row.map((cell, c) => (
+                    <td key={c}>
+                      {labelled && head[c]?.length > 0 && (
+                        <span className={handles.gtLabel}>
+                          {inline(head[c])}
+                        </span>
+                      )}
+                      <span className={handles.gtValue}>
+                        {inline(cell, seen)}
+                      </span>
+                    </td>
+                  ))}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

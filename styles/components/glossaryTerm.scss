@@ -1,0 +1,32 @@
+@use '../../styles/globals' as *;
+
+// Discreet in the text: a dotted line, no change of size (folios measure it).
+.glTerm {
+  font-style: inherit;
+  cursor: help;
+  text-decoration: underline dotted $color-accent-line;
+  text-decoration-thickness: from-font;
+  text-underline-offset: 0.2em;
+  border-radius: $radius-sm;
+
+  @include focus-ring;
+}
+
+// A popover: the browser's centring and box are undone.
+.glTip {
+  @include main-sm($color-text, $font-weight-regular, 1.4);
+  @include elevation(3);
+  position: fixed;
+  inset: auto;
+  z-index: 10000;
+  width: max-content;
+  max-width: min(18rem, calc(100vw - #{$spacing-4}));
+  margin: 0;
+  padding: $spacing-2 $spacing-3;
+  overflow: visible;
+  background: $surface-float;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-md;
+  text-transform: none;
+  white-space: normal;
+}

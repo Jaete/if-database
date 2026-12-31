@@ -11,6 +11,7 @@ import type { IScreen } from '../useClassScreen';
 import type { IScreenMeta } from '../types';
 import { PencilIcon, PlusIcon } from '../../Icons';
 import GameText from '../../GameText';
+import GlossaryText from '../../GlossaryText';
 import EditTools from '../EditTools';
 import Folio from '../Folio';
 import type { IFolioFit } from '../Folio/useFolio';
@@ -320,9 +321,17 @@ const Overview = ({ screen, meta, about }: IProps) => {
             <dl className={handles.csOvFacts}>
               {facts.map((f, i) => (
                 <div key={`${f.label}-${i}`} className={handles.csOvFact}>
-                  <dt data-hd={f.label}>{f.label}</dt>
+                  <dt data-hd={f.label}>
+                    <GlossaryText text={f.label} />
+                  </dt>
                   <dd>
-                    <span>{f.value}</span>
+                    <span>
+                      {typeof f.value === 'string' ? (
+                        <GlossaryText text={f.value} />
+                      ) : (
+                        f.value
+                      )}
+                    </span>
                     {f.tool}
                   </dd>
                 </div>

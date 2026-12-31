@@ -34,10 +34,6 @@
   // Flex boxes and containers fragment badly across columns.
   .gt {
     display: block;
-
-    > * + * {
-      margin-top: $spacing-3;
-    }
   }
 
   p,

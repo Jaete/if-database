@@ -181,7 +181,16 @@
   }
 
   > h4 {
-    @include cinzel-sm($color-accent, $font-weight-bold);
+    margin-bottom: 0;
+    @include cinzel-md($color-accent, $font-weight-bold);
+  }
+
+  > * + h4 {
+    margin-top: $spacing-6;
+  }
+
+  > h4 + * {
+    margin-top: $spacing-2;
   }
 }
 
