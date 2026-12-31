@@ -1,23 +1,27 @@
 'use client';
 
-import { useCssHandles } from '@/hooks/useCssHandles';
+import type { ReactNode } from 'react';
+import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import { editLabel } from '@/lib/classKitEdits/screen';
 import { usageValueText } from '@/lib/classKitEdits/usageForm';
 import type { IScreen } from '../useClassScreen';
 import ScreenHandles from '../handles';
+import GameText from '../../GameText';
+import Folio from '../Folio';
 import PendingsHandles from './handles';
 
 interface IProps {
   screen: IScreen;
+  /** Edition 1: an imported text waiting for review. */
+  candidate?: ReactNode;
 }
 
 /** Staff only: it exists only when the server put `staff` in the view. */
-const Pendings = ({ screen }: IProps) => {
+const Pendings = ({ screen, candidate }: IProps) => {
   const handles = useCssHandles(PendingsHandles);
   const shared = useCssHandles(ScreenHandles);
   const { view, items, edit } = screen;
   const staff = view.staff;
-  if (!staff) return null;
 
   /** "nivel:3", "archetype:x", "stance:x", "power:x", "classe" or a code. */
   const target = (id: string): [string, (() => void) | undefined] => {
@@ -37,7 +41,7 @@ const Pendings = ({ screen }: IProps) => {
     }
     if (kind === 'stance') {
       const stance = view.stances.find((s) => s.id === value);
-      return [`Postura ${stance?.name ?? value}`, () => screen.go('classe')];
+      return [`Postura ${stance?.name ?? value}`, () => screen.go('regras')];
     }
     if (kind === 'classe') return ['Classe', () => screen.go('classe')];
     const item = items.find((i) =>
@@ -71,67 +75,77 @@ const Pendings = ({ screen }: IProps) => {
 
   return (
     <>
-      <div className={shared.csHead}>
+      <div
+        className={`${shared.csHead} ${applyModifiers(shared.csHead, 'tight')}`}
+      >
         <div>
           <h2>Pendências</h2>
           <p>
-            Só a staff vê esta lista.
-            {staff.docVersion ? ` Documento ${staff.docVersion}.` : ''}
+            Só a staff vê esta página.
+            {staff?.docVersion ? ` Documento ${staff.docVersion}.` : ''}
           </p>
         </div>
       </div>
-      <ul className={handles.csPendList}>
-        {staff.pendings.map((p, i) => entry(p.target, p.text, `p${i}`))}
-      </ul>
-      {!!staff.edits?.length && (
-        <>
-          <h3 className={shared.csSub}>Editado na tela</h3>
+      <Folio min={350} max={3}>
+        {candidate}
+        {staff && (
           <ul className={handles.csPendList}>
-            {staff.edits.map((e) => (
-              <li key={`${e.target}.${e.field}`}>
-                <b>{editLabel(view, e)}</b>
-                <p>
-                  Por {e.by} em{' '}
-                  {new Date(e.at).toLocaleDateString('pt-BR', {
-                    timeZone: 'America/Sao_Paulo',
-                  })}
-                  .
-                  {e.orphan &&
-                    ' Não aplicada: o que foi editado mudou ou saiu do documento.'}
-                </p>
-                {words(e.field, e.value) !== null && (
-                  <>
-                    <p>Na tela: {words(e.field, e.value)}</p>
-                    <p>No documento: {words(e.field, e.documentValue)}</p>
-                  </>
-                )}
-                {edit?.revert && (
-                  <button
-                    type="button"
-                    className={shared.csLink}
-                    onClick={() => edit.revert!(e.target, e.field)}
-                  >
-                    Voltar ao texto do documento
-                  </button>
-                )}
-              </li>
-            ))}
+            {staff.pendings.map((p, i) => entry(p.target, p.text, `p${i}`))}
+            {!staff.pendings.length && <li>Nenhuma pendência aberta.</li>}
           </ul>
-        </>
-      )}
-      {staff.notes.length > 0 && (
-        <details className={shared.csFold}>
-          <summary>Notas do documento ({staff.notes.length})</summary>
-          <ul className={handles.csPendList}>
-            {staff.notes.map((n, i) => (
-              <li key={i}>
-                <b>{n.section}</b>
-                <p>{n.text}</p>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
+        )}
+        {!!staff?.edits?.length && (
+          <>
+            <h3 className={shared.csSub}>Editado na tela</h3>
+            <ul className={handles.csPendList}>
+              {staff.edits.map((e) => (
+                <li key={`${e.target}.${e.field}`}>
+                  <b>{editLabel(view, e)}</b>
+                  <p>
+                    Por {e.by} em{' '}
+                    {new Date(e.at).toLocaleDateString('pt-BR', {
+                      timeZone: 'America/Sao_Paulo',
+                    })}
+                    .
+                    {e.orphan &&
+                      ' Não aplicada: o que foi editado mudou ou saiu do documento.'}
+                  </p>
+                  {words(e.field, e.value) !== null && (
+                    <>
+                      <p>Na tela: {words(e.field, e.value)}</p>
+                      <p>No documento: {words(e.field, e.documentValue)}</p>
+                    </>
+                  )}
+                  {edit?.revert && (
+                    <button
+                      type="button"
+                      className={shared.csLink}
+                      onClick={() => edit.revert!(e.target, e.field)}
+                    >
+                      Voltar ao texto do documento
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {!!staff?.notes.length && (
+          <>
+            <h3 className={shared.csSub}>
+              Notas do documento ({staff.notes.length})
+            </h3>
+            <ul className={handles.csPendList}>
+              {staff.notes.map((n, i) => (
+                <li key={i}>
+                  <b>{n.section}</b>
+                  <GameText text={n.text} staff />
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </Folio>
     </>
   );
 };

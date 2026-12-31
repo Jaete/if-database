@@ -1,0 +1,25 @@
+const OverviewHandles = [
+  'csOv',
+  'csOvId',
+  'csOvTitle',
+  'csOvName',
+  'csOvKicker',
+  'csOvBadge',
+  'csOvArt',
+  'csOvImage',
+  'csOvNoArt',
+  'csOvImageBtn',
+  'csOvPres',
+  'csOvPresTool',
+  'csOvFx',
+  'csOvVit',
+  'csOvFacts',
+  'csOvFact',
+  'csOvThumbs',
+  'csOvThumb',
+  'csOvGo',
+  'csOvCard',
+  'csOvCount',
+] as const;
+
+export default OverviewHandles;

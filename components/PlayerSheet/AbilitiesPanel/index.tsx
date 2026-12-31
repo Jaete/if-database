@@ -1,9 +1,11 @@
 'use client';
 
 import { useState } from 'react';
+import { stripMarks } from '@/lib/gameText/plain';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { EyeIcon, PencilIcon } from '../../Icons';
 import Modal from '@/components/Modal';
+import GameText from '../../GameText';
 import DetailCard from '../DetailCard';
 import { useSideReader } from '../useSideReader';
 import PromptModal from '@/components/PromptModal';
@@ -125,13 +127,15 @@ const AbilitiesPanel = ({ withoutClass }: IProps) => {
   // se editam aqui: trocar a raça é que as troca.
   const raceEntries: IEntry[] = raceAbilities
     .filter((a) => a?.name)
-    .map((a, at): IEntry => ({
-      ...(a as IAbility),
-      name: a.name ?? '',
-      group: RACE_GROUP,
-      path: 'race',
-      at,
-    }));
+    .map(
+      (a, at): IEntry => ({
+        ...(a as IAbility),
+        name: a.name ?? '',
+        group: RACE_GROUP,
+        path: 'race',
+        at,
+      })
+    );
   const everyEntry = [...raceEntries, ...evolutionEntries, ...entries];
 
   /** Owner and staff only: `heritage` is null for everyone else. */
@@ -280,9 +284,13 @@ const AbilitiesPanel = ({ withoutClass }: IProps) => {
               {kickerOf(reader.reading)}
             </span>
             {noteOf(reader.reading)}
-            <p className={handles.sheetReaderText}>
-              {reader.reading.description || 'Sem descrição.'}
-            </p>
+            <div className={handles.sheetReaderText}>
+              {reader.reading.description?.trim() ? (
+                <GameText text={reader.reading.description} />
+              ) : (
+                'Sem descrição.'
+              )}
+            </div>
           </div>
         )}
       </Modal>
@@ -379,7 +387,7 @@ const AbilitiesPanel = ({ withoutClass }: IProps) => {
           </span>
           {entry.description && (
             <span className={handles.sheetMasterSummary}>
-              {entry.description}
+              {stripMarks(entry.description)}
             </span>
           )}
         </span>

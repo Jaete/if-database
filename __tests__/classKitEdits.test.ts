@@ -339,6 +339,9 @@ test('keeps the phrase that opens a choice of known technique', () => {
   refusal(base, ...at, phrase, /Não acrescente o trecho/);
   accepts(asks, ...at, `${phrase} E mais.`);
   accepts(asks, 'power:ponto', 'summary', 'Curto.');
+  const marked = 'Escolha uma **técnica ativa** iniciante conhecida.';
+  accepts(asks, ...at, marked);
+  refusal(base, ...at, marked, /Não acrescente o trecho/);
 });
 
 test('keeps what decides the archetype save DC', () => {

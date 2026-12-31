@@ -3,7 +3,12 @@
 import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import type ISpell from '@/db/spells/spell.d';
-import { circleLabel, circleTitle, spellSchoolKey } from '@/db/l10n/spells';
+import {
+  circleLabel,
+  circleTitle,
+  spellSchoolKey,
+  spellSchools,
+} from '@/db/l10n/spells';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import {
   ArrowLeftIcon,
@@ -11,7 +16,8 @@ import {
   PencilIcon,
   SpellSchoolIcon,
 } from '../Icons';
-import { compendiumFacts } from '@/lib/compendiumDoc';
+import { spellSheet } from '@/lib/spellSheet';
+import GameText from '../GameText';
 import SpellDetailHandles from './handles';
 import '@/styles/components/spellDetail.scss';
 
@@ -34,53 +40,6 @@ interface IProps {
   action?: ReactNode;
 }
 
-// A ficha na ordem do sistema: quatro campos em quadro, o resto em lista.
-const PRIMARY_FIELDS = [
-  { name: 'castingTime', label: 'Tempo de conjuração' },
-  { name: 'range', label: 'Alcance' },
-  { name: 'components', label: 'Componentes' },
-  { name: 'duration', label: 'Duração' },
-] as const;
-
-const SECONDARY_FIELDS = [
-  { name: 'target', label: 'Alvo' },
-  { name: 'area', label: 'Área' },
-  { name: 'effect', label: 'Efeito' },
-  { name: 'save', label: 'Teste de resistência' },
-  { name: 'spellResistance', label: 'Resistência a magia' },
-  { name: 'use', label: 'Uso' },
-] as const;
-
-const BULLET = /^\s*[-•]\s+/;
-
-/** Parágrafos por linha em branco; um bloco só de "- " vira lista. */
-const renderDescription = (text: string): ReactNode[] =>
-  text
-    .split(/\n\s*\n/)
-    .filter((block) => block.trim())
-    .map((block, index) => {
-      const lines = block.split('\n');
-      if (lines.every((line) => BULLET.test(line))) {
-        return (
-          <ul key={index}>
-            {lines.map((line, i) => (
-              <li key={i}>{line.replace(BULLET, '')}</li>
-            ))}
-          </ul>
-        );
-      }
-      return (
-        <p key={index}>
-          {lines.map((line, i) => (
-            <span key={i}>
-              {i > 0 && <br />}
-              {line}
-            </span>
-          ))}
-        </p>
-      );
-    });
-
 /**
  * A magia aberta por cima do grimório, em tela cheia: arte, título, ficha e
  * descrição. O overlay, o scroll lock e o Esc são do `SpellGrid`.
@@ -98,44 +57,17 @@ const SpellDetail = ({
 }: IProps) => {
   const handles = useCssHandles(SpellDetailHandles);
   const backRef = useRef<HTMLButtonElement>(null);
-  const school = spellSchoolKey(spell.school);
+  const schools = spellSchools(spell);
+  const school = spellSchoolKey(schools[0]);
 
   useEffect(() => {
     backRef.current?.focus({ preventScroll: true });
   }, []);
 
-  const primary = PRIMARY_FIELDS.filter((f) => spell[f.name]);
-  const secondary = SECONDARY_FIELDS.filter((f) => spell[f.name]);
-  const facts = compendiumFacts('spells', spell);
-  // Classes vinculadas pelo id e as autorizadas por classe ou arquétipo.
-  const linked = [
-    ...new Set(
-      [
-        ...(spell.classIds ?? []).map(String),
-        ...(spell.access ?? []).map((a) =>
-          a.archetypeId ? `${a.classSlug}/${a.archetypeId}` : a.classSlug
-        ),
-      ]
-        .map((key) => classNames?.[key])
-        .filter((name): name is string => !!name)
-    ),
-  ];
-  // O texto do fórum só entra quando nenhuma classe foi vinculada.
-  const loose =
-    linked.length === 0 && spell.classes
-      ? spell.classes
-          .split(/[,;]/)
-          .map((part) => part.trim())
-          .filter(Boolean)
-      : [];
-  const source =
-    spell.sourceUrl && /^https?:\/\//i.test(spell.sourceUrl)
-      ? spell.sourceUrl
-      : null;
+  const { quad, fields, linked, loose, source } = spellSheet(spell, classNames);
   const hasSheet =
-    primary.length > 0 ||
-    secondary.length > 0 ||
-    facts.length > 0 ||
+    quad.length > 0 ||
+    fields.length > 0 ||
     linked.length > 0 ||
     loose.length > 0 ||
     !!source;
@@ -217,7 +149,7 @@ const SpellDetail = ({
                 className={handles.spellDetailSchoolGlyph}
               />
               <span className={handles.spellDetailSchoolText}>
-                {spell.school || 'Escola não informada'}
+                {schools.join(', ') || 'Escola não informada'}
               </span>
               <span aria-hidden="true">·</span>
               {circleTitle(spell.circle)}
@@ -240,33 +172,27 @@ const SpellDetail = ({
               className={handles.spellDetailSheet}
               aria-label="Ficha da magia"
             >
-              {primary.length > 0 && (
+              {quad.length > 0 && (
                 <div className={handles.spellDetailQuad}>
-                  {primary.map((field) => (
+                  {quad.map((field) => (
                     <div
-                      key={field.name}
+                      key={field.label}
                       className={handles.spellDetailQuadCell}
                     >
                       <span className={handles.spellDetailLabel}>
                         {field.label}
                       </span>
                       <span className={handles.spellDetailValue}>
-                        {spell[field.name]}
+                        {field.value}
                       </span>
                     </div>
                   ))}
                 </div>
               )}
 
-              {secondary.length + facts.length > 0 && (
+              {fields.length > 0 && (
                 <dl className={handles.spellDetailFields}>
-                  {[
-                    ...facts,
-                    ...secondary.map((field) => ({
-                      label: field.label,
-                      value: spell[field.name],
-                    })),
-                  ].map((field) => (
+                  {fields.map((field) => (
                     <div key={field.label} className={handles.spellDetailField}>
                       <dt className={handles.spellDetailFieldTerm}>
                         {field.label}
@@ -333,7 +259,7 @@ const SpellDetail = ({
 
           <div className={handles.spellDetailDescription}>
             {spell.description?.trim() ? (
-              renderDescription(spell.description)
+              <GameText text={spell.description} />
             ) : (
               <p className={handles.spellDetailEmpty}>
                 Sem descrição.

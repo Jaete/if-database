@@ -4,6 +4,7 @@ import type {
   IPlayerSpellLevel,
 } from '../db/citizens/citizen';
 import type ISpell from '../db/spells/spell.d';
+import { spellSchoolText } from '../db/l10n/spells';
 import SpellModel from '../db/spells/spells';
 
 /**
@@ -80,8 +81,10 @@ export async function resolveSpellRefs(
     void importedAt;
 
     const target = levelFor(Number(circle) || 0);
+    const school = spellSchoolText(spell);
     const resolved = {
       ...sheet,
+      ...(school ? { school } : {}),
       spellId: ref.spellId,
       prepared: ref.prepared,
     } as IPlayerSpell;

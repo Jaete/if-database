@@ -14,6 +14,7 @@ import {
   usageSearchText,
   type TUsageKind,
 } from './usage';
+import { plainOf } from '../gameText/plain';
 
 export const MAX_CLASS_LEVEL = 20;
 
@@ -95,11 +96,10 @@ export function highlight(text: string, query: string): [string, boolean][] {
 /** The description as one line of plain text. */
 export const plainText = (power: IClassViewPower) =>
   [
-    power.description.replace(/\[\[tabela:\d+\]\]/g, ' '),
-    ...power.tables.flatMap((t) => [t.head.join(' '), ...t.rows.flat()]),
+    plainOf(power.description),
+    ...power.tables.flatMap((t) => [...t.head, ...t.rows.flat()].map(plainOf)),
   ]
     .join(' ')
-    .replace(/(^|\n)\s*(-{1,4}|[*•])\s+/g, '$1')
     .replace(/\s+/g, ' ')
     .trim();
 
@@ -172,6 +172,8 @@ export function repertoireOf(view: IClassView): IRepItem[] {
             usageSearchText(power),
             power.cost ?? '',
             power.requirements.join(' '),
+            power.schools?.join(' ') ?? '',
+            power.functions?.join(' ') ?? '',
             power.summary ?? '',
             plainText(power),
           ].join(' ')
@@ -200,22 +202,6 @@ export function repertoireOf(view: IClassView): IRepItem[] {
     );
   }
   return out;
-}
-
-/** Tab order and labels; a tab with nothing in it is left to the caller. */
-export function tabsOf(view: IClassView): { id: string; label: string }[] {
-  return [
-    {
-      id: 'base',
-      label: view.edition === 2 ? 'Habilidades-base' : 'Características',
-    },
-    { id: 'arq', label: 'De arquétipo' },
-    { id: 'tec', label: 'Técnicas' },
-    { id: 'tal', label: 'Talentos da classe' },
-    ...view.lists
-      .filter((l) => l.kind !== 'relacao')
-      .map((l) => ({ id: `l.${l.id}`, label: l.name })),
-  ];
 }
 
 export const isMagicClass = (view: IClassView) =>

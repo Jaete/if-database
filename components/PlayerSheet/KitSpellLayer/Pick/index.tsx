@@ -14,6 +14,7 @@ import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import { useEscapeLayer } from '@/hooks/useEscapeLayer';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { LockIcon } from '../../../Icons';
+import { spellSchoolText } from '@/db/l10n/spells';
 import LevelUpButton from '../../../LevelUpButton';
 import SearchBox from '../../../SearchBox';
 import ToggleSwitch from '../../../ToggleSwitch';
@@ -51,7 +52,7 @@ const Pick = ({ spells, limits, known, staff, busy, onTake }: IProps) => {
   const shown = spells
     .filter(
       (s) =>
-        (!q || norm(`${s.name} ${s.school ?? ''}`).includes(q)) &&
+        (!q || norm(`${s.name} ${spellSchoolText(s)}`).includes(q)) &&
         (!onlyFree || (!known.has(String(s._id)) && !whyNotLearn(s, limits)))
     )
     .sort(
@@ -108,7 +109,7 @@ const Pick = ({ spells, limits, known, staff, busy, onTake }: IProps) => {
           <span className={list.ksRowMeta}>
             {[
               other(spell) && circleName(spell.circle),
-              spell.school,
+              spellSchoolText(spell),
               metaOf(sheet),
             ]
               .filter(Boolean)

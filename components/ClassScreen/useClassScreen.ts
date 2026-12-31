@@ -6,16 +6,35 @@ import type { IClassView } from '@/lib/classView/types';
 import {
   MAX_CLASS_LEVEL,
   repertoireOf,
+  totalsUntil,
   type IRepItem,
 } from '@/lib/classView/screen';
-import type { IScreenEdit, IScreenSheet, TChapter } from './types';
+import {
+  isSpellList,
+  pageOfItem,
+  rulesCount,
+  type TCatalogPage,
+} from '@/lib/classView/pages';
+import {
+  hasFilters,
+  isCatalogView,
+  NO_FILTERS,
+  passes,
+  tabOfItem,
+  type ICatalogFilters,
+  type TCatalogView,
+} from '@/lib/classView/catalog';
+import { useCatalog } from './Catalog/useCatalog';
+import type { IScreenEdit, IScreenPage, IScreenSheet, TChapter } from './types';
 
 export interface IScreenInput {
   view: IClassView;
   sheets: IScreenSheet[];
   edit?: IScreenEdit;
   choice?: IClassChoice | IArchetypeChoice;
-  /** Chapters and the open ability live in the URL hash. */
+  /** Edition 1: an imported text waiting for review (staff). */
+  hasCandidate?: boolean;
+  /** Pages and the open ability live in the URL hash. */
   syncHash: boolean;
   /** Embed: navigating does not add history entries. */
   replaceHistory: boolean;
@@ -23,26 +42,7 @@ export interface IScreenInput {
   onOpenRelation?: (listId: string) => void;
 }
 
-export interface IFilters {
-  tab: string;
-  only: boolean;
-  activation: string;
-  archetype: string;
-  cost: string;
-  tag: string;
-  /** '' follows the default for what the class has. */
-  group: string;
-}
-
-const NO_FILTERS: IFilters = {
-  tab: 'all',
-  only: false,
-  activation: '',
-  archetype: '',
-  cost: '',
-  tag: '',
-  group: '',
-};
+export type TScreenMode = 'fixed' | 'flow' | 'phone';
 
 const clamp = (n: number) => Math.min(MAX_CLASS_LEVEL, Math.max(1, n || 1));
 
@@ -51,11 +51,13 @@ export function useClassScreen({
   sheets,
   edit,
   choice,
+  hasCandidate = false,
   syncHash,
   replaceHistory,
   onOpenOrders,
   onOpenRelation,
 }: IScreenInput) {
+  const [open, setOpen] = useState('');
   const items = useMemo(() => repertoireOf(view), [view]);
   const byKey = useMemo(
     () => new Map(items.map((item) => [item.key, item])),
@@ -64,19 +66,34 @@ export function useClassScreen({
 
   const chapters = useMemo(() => {
     const name = view.header.name;
-    const list: { id: TChapter; label: string; question: string }[] = [
-      {
-        id: 'classe',
-        label: 'Classe',
-        question: `O que é um ${name}?`,
-      },
-    ];
+    const list: IScreenPage[] = [];
+    const page = (
+      id: TChapter,
+      label: string,
+      count: number,
+      question: string,
+      short = label
+    ) => list.push({ id, label, short, count, question });
+    const total = (of: TCatalogPage) =>
+      items.filter((i) => pageOfItem(view, i) === of).length;
+    const archetypes = view.archetypes.filter((a) => !a.reserved).length;
+    const relations = view.lists.some((l) => l.kind === 'relacao');
+
+    page('classe', 'Visão geral', 0, `O que é um ${name}?`, 'Classe');
+    if (
+      view.sharedRules.length ||
+      view.stances.length ||
+      (view.staff && edit?.fields)
+    ) {
+      page('regras', 'Regras', rulesCount(view), 'Leia antes de jogar');
+    }
     if (view.progression.length || edit?.level) {
-      list.push({
-        id: 'niveis',
-        label: 'Níveis',
-        question: 'O que eu ganho em cada nível?',
-      });
+      page(
+        'niveis',
+        'Níveis',
+        view.progression.length,
+        'O que entra em cada nível'
+      );
     }
     if (
       view.archetypes.length ||
@@ -84,39 +101,58 @@ export function useClassScreen({
       view.domains.length ||
       edit?.addArchetype
     ) {
-      list.push({
-        id: 'arquetipos',
-        label: 'Arquétipos',
-        question: `Que tipo de ${name.toLowerCase()} eu quero ser?`,
-      });
+      page(
+        'arquetipos',
+        'Arquétipos',
+        archetypes,
+        view.archetypeLevel
+          ? `Escolha no nível ${view.archetypeLevel}`
+          : 'Os caminhos da classe'
+      );
     }
-    if (items.length || view.lists.length || edit?.addPower) {
-      list.push({
-        id: 'repertorio',
-        label: 'Repertório',
-        question: items.some((i) => i.kind)
-          ? 'O que eu posso fazer no meu turno?'
-          : 'O que eu posso fazer?',
-      });
+    if (total('habilidades') || relations || edit?.addPower) {
+      page(
+        'habilidades',
+        'Habilidades',
+        total('habilidades'),
+        'O que a classe e o arquétipo dão'
+      );
     }
-    if (view.staff) {
-      list.push({
-        id: 'pendencias',
-        label: 'Pendências',
-        question: 'O que falta para publicar?',
-      });
+    if (total('tecnicas')) {
+      const picks = totalsUntil(view, MAX_CLASS_LEVEL).techniques;
+      page(
+        'tecnicas',
+        'Técnicas',
+        total('tecnicas'),
+        picks
+          ? `${picks} ${picks > 1 ? 'escolhas' : 'escolha'} até o nível ${MAX_CLASS_LEVEL}`
+          : 'Técnicas para escolher'
+      );
+    }
+    if (total('magias') || (edit?.addPower && view.lists.some(isSpellList))) {
+      page('magias', 'Magias', total('magias'), 'A lista inteira, por círculo');
+    }
+    if (view.staff || hasCandidate) {
+      page(
+        'pendencias',
+        'Pendências',
+        view.staff?.pendings.length ?? 0,
+        'Só a staff vê'
+      );
     }
     return list;
-  }, [view, items, edit]);
+  }, [view, items, edit, hasCandidate]);
 
   const picking = choice?.kind === 'archetype' ? choice : undefined;
 
   const [chapter, setChapter] = useState<TChapter>(
     picking ? 'arquetipos' : 'classe'
   );
-  const [open, setOpen] = useState('');
   const [stage, setStage] = useState('');
-  const [peek, setPeek] = useState<string | null>(null);
+  /** Slug of the spell that fills the content area. */
+  const [spell, setSpell] = useState('');
+  /** Bumped to give the list back after a spell. */
+  const [returns, setReturns] = useState(0);
   const [toast, setToast] = useState('');
 
   // ── "Meu <classe>": the sheet, or a level and archetype marked by hand ──
@@ -156,20 +192,44 @@ export function useClassScreen({
     setSeen(0);
   };
   const lookAt = (n: number) => {
+    setOpen('');
     // With a sheet, looking is not changing.
     if (!manual) setSeen(n === level ? 0 : n);
     else setLevel(n);
   };
 
-  // ── Repertoire ──
+  // ── Catalog: Habilidades, Técnicas, Magias and the search ──
   const [query, setQueryState] = useState('');
-  const [filters, setFilters] = useState<IFilters>(NO_FILTERS);
-  const patch = (next: Partial<IFilters>) =>
+  const [filters, setFilters] = useState<ICatalogFilters>(NO_FILTERS);
+  const [groups, setGroups] = useState<Record<string, string>>({});
+  const [chosen, setChosen] = useState<Record<string, string>>({});
+  /** The last spell opened, to mark it in the list. */
+  const [last, setLast] = useState('');
+  /** Bumped to have the list turn to the chosen item. */
+  const [reveal, setReveal] = useState(0);
+  /** Where the search goes back to. */
+  const [before, setBefore] = useState<TChapter>('classe');
+  const patch = (next: Partial<ICatalogFilters>) =>
     setFilters((prev) => ({ ...prev, ...next }));
-  const clearFilters = () => {
-    setQueryState('');
-    setFilters((prev) => ({ ...NO_FILTERS, group: prev.group }));
+
+  const catalog = useCatalog({
+    chapter,
+    chosen: chosen[chapter],
+    view,
+    items,
+    query,
+    filters,
+    group: groups[chapter] ?? 'all',
+    level,
+    arc,
+    keepEmpty: !!edit?.addPower,
+  });
+  const setGroup = (group: string) => {
+    setOpen('');
+    setGroups((prev) => ({ ...prev, [chapter]: group }));
   };
+  const choose = (key: string) =>
+    setChosen((prev) => ({ ...prev, [chapter]: key }));
 
   // ── Archetypes ──
   const [compare, setCompare] = useState(false);
@@ -180,62 +240,207 @@ export function useClassScreen({
   // ── Navigation ──
   const rootRef = useRef<HTMLDivElement>(null);
   const readerOpener = useRef<HTMLElement | null>(null);
-  const peekOpener = useRef<HTMLElement | null>(null);
+  /** Where the list was when the first spell opened over it. */
+  const spellReturn = useRef<{
+    opener: HTMLElement | null;
+    scroll: number[];
+  } | null>(null);
 
-  const apply = (target: string) => {
+  /** What the size of the box allows, as the stylesheet says it. */
+  const readMode = () => {
+    const frame = rootRef.current?.firstElementChild;
+    return (
+      frame ? getComputedStyle(frame).getPropertyValue('--cs-mode').trim() : ''
+    ) as TScreenMode;
+  };
+  const [mode, setMode] = useState<TScreenMode>('fixed');
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const sizes = new ResizeObserver(() => setMode(readMode()));
+    sizes.observe(root);
+    return () => sizes.disconnect();
+  }, []);
+
+  /** Pages where an ability is read over the page, not in a list. */
+  const readsOver = chapter === 'niveis' || chapter === 'arquetipos';
+
+  /** The hash already dealt with: one move in history fires two events. */
+  const seenHash = useRef('');
+  const write = (target: string, replace: boolean) => {
+    if (!syncHash) return;
+    seenHash.current = target;
+    const url = `${window.location.pathname}${window.location.search}#${target}`;
+    if (replace) {
+      window.history.replaceState(window.history.state, '', url);
+      return;
+    }
+    // Each new entry remembers the one under it, so closing can go back.
+    const csFrom = window.location.hash.slice(1) || 'classe';
+    window.history.pushState({ ...window.history.state, csFrom }, '', url);
+  };
+  /** "Back" was asked for and has not landed yet. */
+  const leavingSpell = useRef(false);
+
+  const scrollers = () => [
+    ...(rootRef.current?.querySelectorAll('[data-cs-scroll]') ?? []),
+  ];
+
+  /** A new page starts at its top, whichever box scrolls in this mode. */
+  const toTop = () => scrollers().forEach((box) => (box.scrollTop = 0));
+
+  /** Shows the spell over the list, which stays as it is underneath. */
+  const showSpell = (slug: string, key?: string) => {
+    setOpen('');
+    setSpell(slug);
+    if (key) setLast(key);
+    toTop();
+  };
+
+  /** Back to the list, at the same page, scroll and focus. */
+  const dismissSpell = () => {
+    setSpell('');
+    setReturns((n) => n + 1);
+  };
+
+  /** Opens the list of spells whole: what is shown then has every one. */
+  const toSpellList = () => {
+    resetList();
+    spellReturn.current = null;
+    setGroups((prev) => ({ ...prev, magias: 'all' }));
+    setChapter(chapters.some((c) => c.id === 'magias') ? 'magias' : 'classe');
+  };
+
+  const openSpell = (item: IRepItem) => {
+    const slug = item.power.spell!;
+    if (chapter !== 'magias' && chapter !== 'busca') toSpellList();
+    else if (!spell) {
+      spellReturn.current = {
+        opener: document.activeElement as HTMLElement | null,
+        scroll: scrollers().map((box) => box.scrollTop),
+      };
+    }
+    // Walking to the next one does not pile up history.
+    write(`magia-${slug}`, replaceHistory || !!spell);
+    showSpell(slug, item.key);
+  };
+
+  const resetList = () => {
+    setQueryState('');
+    setFilters(NO_FILTERS);
+  };
+
+  /** Selects the item in the list of its page, opening that page if needed. */
+  const showInCatalog = (item: IRepItem, phone: boolean) => {
+    const inSearch =
+      chapter === 'busca' && !!catalog?.found.some((i) => i.key === item.key);
+    const page: TCatalogView = inSearch ? 'busca' : pageOfItem(view, item);
+    setSpell('');
+    if (page !== chapter) {
+      resetList();
+      toTop();
+      setChapter(page);
+    } else if (!passes(item, filters, { level, arc })) {
+      setFilters(NO_FILTERS);
+    }
+    if (page !== 'busca') {
+      setGroups((prev) => ({
+        ...prev,
+        [page]: tabOfItem(item, page, arc, prev[page]),
+      }));
+    }
+    // A spell has no reading beside the list: it is only marked there.
+    if (item.power.spell) setLast(item.key);
+    else setChosen((prev) => ({ ...prev, [page]: item.key }));
+    setOpen(phone && !item.power.spell ? item.key : '');
+    setReveal((n) => n + 1);
+  };
+
+  /** What an address asks for: on load, back/forward and inner links. */
+  const apply = (target: string, fromHistory = false) => {
+    // "Back" over a reading opened in the search returns to the results.
+    if (fromHistory && chapter === 'busca' && open) {
+      setOpen('');
+      return;
+    }
+    if (target.startsWith('magia-')) {
+      const slug = target.slice(6);
+      const listed = catalog?.sections.some((s) =>
+        s.items.some((i) => i.power.spell === slug)
+      );
+      if (!listed) toSpellList();
+      else if (!spell) spellReturn.current = null;
+      showSpell(slug, items.find((i) => i.power.spell === slug)?.key);
+      return;
+    }
+    // "Back" over a spell returns to the list it was opened from.
+    if (spell && fromHistory && (chapter === 'busca' || target === chapter)) {
+      dismissSpell();
+      return;
+    }
+    setSpell('');
     if (target.startsWith('h-')) {
       const key = target.slice(2);
       const item = byKey.get(key);
       if (item) {
-        // Linked items (grimoire spells) have no reader: the hash is ignored.
-        if (!item.linked) setOpen(key);
+        if (!readsOver) showInCatalog(item, true);
+        else if (!item.power.spell) setOpen(key);
         return;
       }
     }
     setOpen('');
     if (target.startsWith('arq-')) {
+      resetList();
       setStage(target.slice(4));
       setCompare(false);
       setChapter('arquetipos');
       return;
     }
-    const found = chapters.find((c) => c.id === target);
-    setChapter(found?.id ?? 'classe');
-  };
-
-  const write = (target: string, replace: boolean) => {
-    if (!syncHash) return;
-    const url = `${window.location.pathname}${window.location.search}#${target}`;
-    window.history[replace ? 'replaceState' : 'pushState'](
-      window.history.state,
-      '',
-      url
-    );
-  };
-
-  const toTop = () => {
-    const root = rootRef.current;
-    if (root && root.getBoundingClientRect().top < 0) {
-      root.scrollIntoView({ block: 'start', behavior: 'instant' });
-    }
+    // The old single list: its abilities are now on their own page.
+    const id = target === 'repertorio' ? 'habilidades' : target;
+    if (id !== target) write(id, true);
+    const next = chapters.find((c) => c.id === id)?.id ?? 'classe';
+    if (next !== chapter) resetList();
+    setChapter(next);
   };
 
   const go = (target: string) => {
-    if (target.startsWith('h-') && !open) {
-      readerOpener.current = document.activeElement as HTMLElement | null;
+    if (target.startsWith('h-')) {
+      const item = byKey.get(target.slice(2));
+      if (!item) return;
+      const phone = readMode() === 'phone';
+      // A new history entry only when "back" should close or return.
+      const stays =
+        readsOver || chapter === 'busca' || chapter === pageOfItem(view, item);
+      if (!open) {
+        readerOpener.current = document.activeElement as HTMLElement | null;
+      }
+      write(
+        target,
+        replaceHistory || (stays && (!!open || (!readsOver && !phone)))
+      );
+      if (readsOver) setOpen(item.key);
+      else showInCatalog(item, phone);
+      return;
     }
     write(target, replaceHistory);
     apply(target);
-    if (!target.startsWith('h-')) {
-      setStage(target.startsWith('arq-') ? target.slice(4) : '');
-      toTop();
-    }
+    setStage(target.startsWith('arq-') ? target.slice(4) : '');
+    toTop();
   };
 
   const closeReader = () => {
-    write(stage && chapter === 'arquetipos' ? `arq-${stage}` : chapter, true);
+    const page = chapter === 'busca' ? before : chapter;
+    write(stage && page === 'arquetipos' ? `arq-${stage}` : page, true);
     setOpen('');
-    readerOpener.current?.focus({ preventScroll: true });
+    const opener = readerOpener.current;
+    requestAnimationFrame(() => {
+      // The opener may have left with the panel the reading replaced.
+      const home = opener?.isConnected
+        ? opener
+        : rootRef.current?.querySelector<HTMLElement>('[data-reader-home]');
+      home?.focus({ preventScroll: true });
+    });
   };
 
   // The hash the page was opened with, and back/forward.
@@ -245,8 +450,13 @@ export function useClassScreen({
   });
   useEffect(() => {
     if (!syncHash) return;
-    const fromUrl = () =>
-      applyRef.current(window.location.hash.slice(1) || 'classe');
+    const fromUrl = (event?: Event) => {
+      const hash = window.location.hash.slice(1);
+      if (event && hash === seenHash.current) return;
+      seenHash.current = hash;
+      leavingSpell.current = false;
+      applyRef.current(hash || 'classe', !!event);
+    };
     if (window.location.hash) fromUrl();
     window.addEventListener('popstate', fromUrl);
     window.addEventListener('hashchange', fromUrl);
@@ -256,30 +466,107 @@ export function useClassScreen({
     };
   }, [syncHash]);
 
-  const setQuery = (next: string) => {
-    setQueryState(next);
-    if (next && chapter !== 'repertorio') {
-      patch({ tab: 'all' });
-      go('repertorio');
+  const closeSpell = () => {
+    const list = chapter === 'busca' ? before : chapter;
+    // The list is the entry under this one: replacing instead would leave it
+    // there twice, and one "back" would do nothing.
+    if (syncHash && window.history.state?.csFrom === list) {
+      if (leavingSpell.current) return;
+      leavingSpell.current = true;
+      window.history.back();
+      return;
     }
+    write(list, true);
+    dismissSpell();
   };
 
-  /** Jumps to the repertoire with exactly these filters. */
-  const showRepertoire = (next: Partial<IFilters>) => {
+  // After the list is back on screen and measured again.
+  useEffect(() => {
+    if (!returns) return;
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        const root = rootRef.current;
+        const saved = spellReturn.current;
+        if (!root) return;
+        if (saved) {
+          root
+            .querySelectorAll('[data-cs-scroll]')
+            .forEach((box, i) => (box.scrollTop = saved.scroll[i] ?? 0));
+          saved.opener?.focus({ preventScroll: true });
+          return;
+        }
+        // Opened by its address: the list shows where it is.
+        const marked = root.querySelector<HTMLElement>(
+          '.csIx[aria-current], .csCatRowBtn[aria-current]'
+        );
+        marked?.focus();
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [returns]);
+
+  const leaveSearch = () => {
+    setSpell('');
+    resetList();
+    setOpen('');
+    setChapter(before);
+    toTop();
+  };
+
+  const enterSearch = () => {
+    setSpell('');
+    if (chapter === 'busca') return;
+    setBefore(chapter);
+    setOpen('');
+    setChapter('busca');
+    toTop();
+  };
+
+  const setQuery = (next: string) => {
+    if (next) {
+      if (chapter !== 'busca') setFilters(NO_FILTERS);
+      enterSearch();
+      setChosen((prev) => ({ ...prev, busca: '' }));
+    } else if (chapter === 'busca' && !hasFilters(filters)) {
+      leaveSearch();
+      return;
+    }
+    setQueryState(next);
+  };
+
+  const clearFilters = () => {
+    if (chapter === 'busca' && !query) leaveSearch();
+    else setFilters(NO_FILTERS);
+  };
+
+  /**
+   * Jumps to a list with exactly these filters. A keyword or a stance crosses
+   * the pages, so it opens the search.
+   */
+  const showCatalog = (
+    page: TCatalogView,
+    next: Partial<ICatalogFilters> = {}
+  ) => {
     setQueryState('');
-    setFilters((prev) => ({ ...NO_FILTERS, group: prev.group, ...next }));
-    go('repertorio');
+    setSpell('');
+    if (page === 'busca') enterSearch();
+    else {
+      go(page);
+      setGroups((prev) => ({ ...prev, [page]: 'all' }));
+    }
+    setOpen('');
+    setFilters({ ...NO_FILTERS, ...next });
+  };
+
+  /** A page chosen by name (rail, bar, cards): it starts unfiltered. */
+  const openPage = (id: TChapter) => {
+    resetList();
+    go(id);
   };
 
   const openItem = (item: IRepItem) => {
     if (!item.power.spell) return go(`h-${item.key}`);
-    peekOpener.current = document.activeElement as HTMLElement | null;
-    setPeek(item.power.spell);
-  };
-
-  const closePeek = () => {
-    setPeek(null);
-    peekOpener.current?.focus({ preventScroll: true });
+    openSpell(item);
   };
 
   const notify = (text: string) => setToast(text);
@@ -289,21 +576,52 @@ export function useClassScreen({
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  // "/" focuses the search; Escape closes the reading panel.
+  // What is being read over the page: everywhere on the phone, elsewhere only
+  // on the pages with no list to read it beside.
+  // With room, a page with no list reads it where its panel was.
+  const beside = open && byKey.has(open) && mode === 'fixed' && readsOver;
+  const layer =
+    !beside &&
+    open &&
+    byKey.has(open) &&
+    (mode === 'phone' || !isCatalogView(chapter))
+      ? open
+      : '';
+  const searching = chapter === 'busca';
+
+  // "Previous" and "next" walk the list as it is shown: circle and filters.
+  const spellSeq =
+    spell && catalog
+      ? [
+          ...new Map(
+            catalog.sections
+              .flatMap((s) => s.items)
+              .filter((i) => i.power.spell)
+              .map((i) => [i.power.spell!, i])
+          ).values(),
+        ]
+      : [];
+
+  // "/" focuses the search; Escape closes the reading, then the search.
   const searchRef = useRef<HTMLInputElement>(null);
   const closeRef = useRef(closeReader);
+  const leaveRef = useRef<() => void>(() => {});
+  const spellRef = useRef<() => void>(() => {});
   useEffect(() => {
+    spellRef.current = closeSpell;
     closeRef.current = closeReader;
+    leaveRef.current = leaveSearch;
   });
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (document.querySelector('.modal--open, [data-dd-open]')) return;
       const target = event.target as HTMLElement;
-      // With a spell open over the reader, Escape belongs to the spell.
-      if (event.key === 'Escape' && open && !peek) {
+      if (event.key === 'Escape' && (spell || layer || beside || searching)) {
         event.preventDefault();
         event.stopPropagation();
-        closeRef.current();
+        if (spell) spellRef.current();
+        else if (layer || beside) closeRef.current();
+        else leaveRef.current();
         return;
       }
       if (
@@ -317,7 +635,7 @@ export function useClassScreen({
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [open, peek]);
+  }, [layer, beside, searching, spell]);
 
   return {
     view,
@@ -326,10 +644,14 @@ export function useClassScreen({
     chapters,
     chapter,
     open,
+    layer,
+    beside: beside ? open : '',
+    mode,
     stage,
     setStage,
-    peek,
-    closePeek,
+    spell,
+    spellSeq,
+    closeSpell,
     toast,
     notify,
     edit,
@@ -351,7 +673,13 @@ export function useClassScreen({
     filters,
     patch,
     clearFilters,
-    showRepertoire,
+    catalog,
+    setGroup,
+    choose,
+    last,
+    reveal,
+    showCatalog,
+    openPage,
     compare,
     setCompare,
     axes,

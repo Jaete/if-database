@@ -308,7 +308,6 @@ $ks-cell-min: 8.5rem;
 
 .ksBody {
   margin: 0;
-  white-space: pre-line;
   @include main-sm($color-text, $font-weight-regular, 1.6);
 }
 

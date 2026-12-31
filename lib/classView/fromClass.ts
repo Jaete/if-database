@@ -8,6 +8,7 @@ import {
 } from '../../db/l10n/classes';
 import { talentSlotsOf } from '../../services/talentSlots';
 import { archetypeFeatureLevel } from '../archetypeFeatureLevel';
+import { shortText } from '../gameText/plain';
 import { talentRequirementText } from '../talentRequirement';
 import type {
   IClassAvailability,
@@ -61,7 +62,7 @@ function power(
 ): IClassViewPower {
   return {
     id,
-    name: entry.name,
+    name: shortText(entry.name),
     kind,
     origin,
     ...(entry.level ? { level: entry.level } : {}),
@@ -163,7 +164,7 @@ export function viewFromClass(klass: IClassViewSource): IClassView {
     const id = ids();
     return {
       id: a.slug,
-      name: a.name,
+      name: shortText(a.name),
       roles: [],
       description: a.description ? [a.description] : [],
       profile: null,
@@ -189,7 +190,7 @@ export function viewFromClass(klass: IClassViewSource): IClassView {
   const talents = (klass.talents ?? []).map((t) => {
     const requirement = talentRequirementText(t);
     return power(t, talentId(t.name), 'talent', 'talent', {
-      requirements: requirement ? [requirement] : [],
+      requirements: requirement ? [shortText(requirement)] : [],
       ...(t.group ? { group: t.group } : {}),
       ...(t.unlock ? { groupNote: t.unlock } : {}),
       ...(t.stackable ? { repeatable: { distinctChoice: false } } : {}),
@@ -206,7 +207,7 @@ export function viewFromClass(klass: IClassViewSource): IClassView {
       ...(c.description ? { description: c.description } : {}),
       items: (c.items ?? []).map((item) =>
         power(item, itemId(item.name), 'item', 'list', {
-          requirements: item.requirement ? [item.requirement] : [],
+          requirements: item.requirement ? [shortText(item.requirement)] : [],
           ...(item.spell ? { spell: item.spell } : {}),
         })
       ),
@@ -222,13 +223,13 @@ export function viewFromClass(klass: IClassViewSource): IClassView {
   const proficiencies: IClassViewFact[] = PROFICIENCY_LABELS.flatMap(
     ([key, label]) => {
       const value = klass.proficiencies?.[key];
-      return value ? [{ label, value }] : [];
+      return value ? [{ label, value: shortText(value) }] : [];
     }
   );
   if (!proficiencies.length && klass.proficiencies?.raw) {
     proficiencies.push({
       label: 'Proficiências',
-      value: klass.proficiencies.raw,
+      value: shortText(klass.proficiencies.raw),
     });
   }
   const archetypeLevel = progression.find((l) => l.archetypeMilestone)?.level;
@@ -240,15 +241,19 @@ export function viewFromClass(klass: IClassViewSource): IClassView {
       name: klass.name,
       ...(klass.image ? { image: { url: klass.image, alt: klass.name } } : {}),
       roles: (klass.roles ?? []).map(classRoleLabel),
-      ...(klass.shortDescription ? { tagline: klass.shortDescription } : {}),
+      ...(klass.shortDescription
+        ? { tagline: shortText(klass.shortDescription) }
+        : {}),
       presentation: klass.description ? [klass.description] : [],
       ...(klass.hitDie ? { hitDie: klass.hitDie } : {}),
-      ...(klass.hpAtFirstLevel ? { hpAtFirstLevel: klass.hpAtFirstLevel } : {}),
-      ...(klass.hpPerLevel ? { hpPerLevel: klass.hpPerLevel } : {}),
+      ...(klass.hpAtFirstLevel
+        ? { hpAtFirstLevel: shortText(klass.hpAtFirstLevel) }
+        : {}),
+      ...(klass.hpPerLevel ? { hpPerLevel: shortText(klass.hpPerLevel) } : {}),
       proficiencies,
-      equipment: klass.startingEquipment ?? [],
+      equipment: (klass.startingEquipment ?? []).map(shortText),
       facts: klass.startingGil
-        ? [{ label: 'Gil inicial', value: klass.startingGil }]
+        ? [{ label: 'Gil inicial', value: shortText(klass.startingGil) }]
         : [],
       selectable,
       ...(reason ? { unavailableReason: reason } : {}),

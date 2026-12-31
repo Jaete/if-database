@@ -90,8 +90,6 @@ const DivineCodexHandles = [
   // Texto renderizado
   'dvProse',
   'dvDescTable',
-  'dvDescBullets',
-  'dvDescText',
   // Estado
   'dvFlash',
 ] as const;

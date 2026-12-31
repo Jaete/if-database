@@ -239,6 +239,19 @@ export const spellSchoolKey = (school?: string): SpellSchoolKey => {
   );
 };
 
+interface ISchooled {
+  school?: string;
+  schools?: readonly string[];
+}
+
+/** Every school of a spell; `school` is the older single text. */
+export const spellSchools = ({ school, schools }: ISchooled): string[] =>
+  schools?.length ? [...schools] : school ? [school] : [];
+
+/** The schools as one line; empty when none is known. */
+export const spellSchoolText = (spell: ISchooled): string =>
+  spellSchools(spell).join(', ');
+
 /** Nome curto da escola para a linha da lista. */
 export const spellSchoolLabel = (school?: string): string => {
   const key = spellSchoolKey(school);

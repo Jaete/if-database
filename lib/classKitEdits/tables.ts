@@ -17,7 +17,7 @@ function rowText(cells: string[]): string {
   return row.startsWith('|') && row.endsWith('|') ? `| ${row} |` : row;
 }
 
-function readRow(line: string): string[] {
+export function readRow(line: string): string[] {
   const row = line.trim();
   const framed = row.length > 1 && row.startsWith('|') && row.endsWith('|');
   return (framed ? row.slice(1, -1) : row).split('|').map((c) => c.trim());

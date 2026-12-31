@@ -5,7 +5,6 @@ const AboutHandles = [
   'clsAboutBody',
   'clsAboutAdd',
   'clsAboutEditor',
-  'clsAboutInput',
   'clsAboutFoot',
   'clsAboutHint',
   'clsAboutEmpty',

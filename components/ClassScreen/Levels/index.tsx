@@ -12,6 +12,9 @@ import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import type { IScreen } from '../useClassScreen';
 import { ChevronLeftIcon, ChevronRightIcon } from '../../Icons';
 import EditTools from '../EditTools';
+import Folio from '../Folio';
+import PagedTable from '../PagedTable';
+import Reader from '../Reader';
 import ScreenHandles from '../handles';
 import LevelsHandles from './handles';
 import '@/styles/components/classLevels.scss';
@@ -26,7 +29,7 @@ const ordinal = (n: number) => `${n}º`;
 const Levels = ({ screen }: IProps) => {
   const handles = useCssHandles(LevelsHandles);
   const shared = useCssHandles(ScreenHandles);
-  const { view, items, edit, arc, level, seen } = screen;
+  const { view, items, edit, arc, level, seen, byKey } = screen;
   const rows = view.progression;
   const n = seen || level;
   const row = rows.find((r) => r.level === n);
@@ -49,15 +52,11 @@ const Levels = ({ screen }: IProps) => {
   const columns = [...new Set(rows.flatMap((r) => Object.keys(r.columns)))];
   const edition2 = view.edition === 2;
   const hasTechniques = rows.some((r) => r.techniquePicks);
-  const hasGains = rows.some(
-    (r) =>
-      r.gains.length ||
-      r.abilityScorePoints ||
-      r.abilityScoreOrTalent ||
-      r.talents.general ||
-      r.talents.classOnly ||
-      r.summary
+  const hasPoints = rows.some((r) => r.abilityScorePoints);
+  const hasTalents = rows.some(
+    (r) => r.abilityScoreOrTalent || r.talents.general || r.talents.classOnly
   );
+  const reading = screen.beside ? byKey.get(screen.beside) : undefined;
 
   const arcAt = (l: number) =>
     items.filter((i) => i.scope === `a.${arc}` && i.level === l);
@@ -100,7 +99,7 @@ const Levels = ({ screen }: IProps) => {
   const gainNames = (r: IClassViewLevel) =>
     r.gains.map((gain, i) => (
       <Fragment key={i}>
-        {i > 0 && ' + '}
+        {i > 0 && ', '}
         {gain.options.map((o, j) => {
           const item = byPower(o.powerId);
           return (
@@ -117,6 +116,59 @@ const Levels = ({ screen }: IProps) => {
         })}
       </Fragment>
     ));
+
+  /** "4·3·2": the slots of each circle, short enough for one row. */
+  const slotsBrief = (r: IClassViewLevel) => {
+    const counts = (r.magic?.spellSlots ?? []).map((c) => Number(c) || 0);
+    while (counts.length && !counts.at(-1)) counts.pop();
+    if (!counts.length) return r.magic?.slotsRaw ?? '';
+    const full = counts
+      .map((count, i) => `${count} de ${ordinal(i + 1)}`)
+      .join(', ');
+    return (
+      <span title={full}>
+        <span aria-hidden="true">{counts.join('·')}</span>
+        <span data-sr>{full}</span>
+      </span>
+    );
+  };
+
+  const talentCell = (r: IClassViewLevel) => {
+    if (r.abilityScoreOrTalent) return r.abilityScorePoints ? 'ou 1' : '1';
+    const extra = r.talents.general + r.talents.classOnly;
+    if (!extra) return '';
+    return `${extra}${r.talents.orArchetype ? ' ou arq.' : ''}`;
+  };
+
+  const namesCell = (r: IClassViewLevel) => {
+    const mine = arcAt(r.level);
+    const parts: ReactNode[] = [];
+    // The attribute choice written as a gain (with the talent as alternative,
+    // or not) already has its own columns; the panel lists it in full.
+    const inColumns = r.abilityScoreOrTalent
+      ? /atributo|talento/i
+      : /atributo/i;
+    const gains = r.gains.filter(
+      (g) =>
+        !r.abilityScorePoints ||
+        g.options.some((o) => o.powerId || !inColumns.test(o.label))
+    );
+    if (gains.length) parts.push(gainNames({ ...r, gains }));
+    if (r.summary) parts.push(r.summary);
+    if (mine.length) {
+      mine.forEach((i) => parts.push(link(i)));
+    } else if (edition2 && r.level === view.archetypeLevel) {
+      parts.push('Arquétipo: escolha e habilidade');
+    } else if (edition2 && r.archetypeMilestone) {
+      parts.push('Habilidade do arquétipo');
+    }
+    return parts.map((part, i) => (
+      <Fragment key={i}>
+        {i > 0 && ', '}
+        {part}
+      </Fragment>
+    ));
+  };
 
   const slots = (r: IClassViewLevel) => {
     const groups = (r.magic?.spellSlots ?? [])
@@ -193,7 +245,7 @@ const Levels = ({ screen }: IProps) => {
       gains.push(
         <>
           <h4>{item ? link(item, o.label) : o.label}</h4>
-          {item?.lead && <p>{item.lead}</p>}
+          {item?.lead && <p className={handles.csLvLead}>{item.lead}</p>}
         </>
       );
     });
@@ -232,8 +284,8 @@ const Levels = ({ screen }: IProps) => {
       );
       if (all.length) {
         gains.push(
-          <details>
-            <summary>O que cada arquétipo ganha aqui</summary>
+          <>
+            <h4>O que cada arquétipo ganha aqui</h4>
             <ul className={handles.csLvNames}>
               {all.map((item) => (
                 <li key={item.key}>
@@ -242,7 +294,7 @@ const Levels = ({ screen }: IProps) => {
                 </li>
               ))}
             </ul>
-          </details>
+          </>
         );
       }
     }
@@ -264,7 +316,7 @@ const Levels = ({ screen }: IProps) => {
             type="button"
             className={shared.csLink}
             onClick={() =>
-              screen.showRepertoire({ tab: 'tec', only: n === level })
+              screen.showCatalog('tecnicas', { only: n === level })
             }
           >
             {n === level
@@ -312,21 +364,116 @@ const Levels = ({ screen }: IProps) => {
 
   const totals = totalsUntil(view, n);
   const owned = items.filter(
-    (i) => i.scope === `a.${arc}` && i.level > 0 && i.level <= n
+    (i) => i.scope === `a.${arc}` && i.level > 0 && i.level < n
   );
+  if (owned.length) {
+    gains.push(
+      <>
+        <h4>O que você já tem</h4>
+        <p>
+          {owned.map((i, k) => (
+            <Fragment key={i.key}>
+              {k > 0 && ', '}
+              {link(i)} (N{i.level})
+            </Fragment>
+          ))}
+        </p>
+      </>
+    );
+  }
 
   const ruler = Array.from({ length: MAX_CLASS_LEVEL }, (_, i) => i + 1);
 
+  const panel = row && (
+    <div
+      className={handles.csLvPanel}
+      tabIndex={-1}
+      data-reader-home=""
+      aria-live="polite"
+    >
+      <header className={handles.csLvPanelHead}>
+        <h3>Nível {n}</h3>
+        <div className={handles.csLvArrows}>
+          {levelTools(n)}
+          {edit?.fields && (
+            <EditTools
+              name={`nível ${n}`}
+              onEdit={() =>
+                edit.fields!(
+                  `level:${n}`,
+                  [
+                    'summary',
+                    'proficiencyBonus',
+                    'techniquePicks',
+                    'abilityScorePoints',
+                    'generalTalents',
+                    'archetypeMilestone',
+                  ],
+                  `nível ${n}`
+                )
+              }
+            />
+          )}
+          <button
+            type="button"
+            aria-label="Nível anterior"
+            disabled={n <= 1}
+            onClick={() => screen.lookAt(n - 1)}
+          >
+            <ChevronLeftIcon />
+          </button>
+          <button
+            type="button"
+            aria-label="Próximo nível"
+            disabled={n >= MAX_CLASS_LEVEL}
+            onClick={() => screen.lookAt(n + 1)}
+          >
+            <ChevronRightIcon />
+          </button>
+        </div>
+      </header>
+      <Folio key={n} max={1} min={220} className={handles.csLvGains}>
+        {gains.map((gain, i) => (
+          <div key={i} className={handles.csLvGain}>
+            {gain}
+          </div>
+        ))}
+      </Folio>
+      <p className={handles.csLvSoFar}>
+        Até aqui:{' '}
+        {totals.proficiency !== undefined && (
+          <>
+            proficiência <b>+{totals.proficiency}</b>
+          </>
+        )}
+        {totals.techniques > 0 && (
+          <>
+            , <b>{totals.techniques}</b> técnicas escolhidas
+          </>
+        )}
+        {totals.talents > 0 && (
+          <>
+            , <b>{totals.talents}</b>{' '}
+            {totals.talents > 1 ? 'talentos' : 'talento'}
+          </>
+        )}
+        .
+      </p>
+    </div>
+  );
+
   return (
     <>
-      <div className={shared.csHead}>
+      <div
+        className={`${shared.csHead} ${applyModifiers(shared.csHead, 'tight')}`}
+      >
         <div>
           <h2>Níveis</h2>
-          <p>
-            Cada linha mostra só o que entra naquele nível. Escolha uma para ver
-            os detalhes.
-          </p>
+          <p>Escolha uma linha para ler o que entra nela.</p>
         </div>
+        {edit?.level && (
+          <EditTools add="Nível" onAdd={() => edit.level!(null)} />
+        )}
       </div>
 
       <div
@@ -350,184 +497,106 @@ const Levels = ({ screen }: IProps) => {
         ))}
       </div>
 
-      <div className={handles.csLvGrid}>
-        <div>
+      <div
+        className={`${handles.csLvGrid}${
+          reading ? ` ${applyModifiers(handles.csLvGrid, 'read')}` : ''
+        }`}
+      >
+        <PagedTable
+          label="Faixas de nível"
+          current={rows.findIndex((r) => r.level === n)}
+          pageLabel={(from, to) =>
+            `Níveis ${rows[from]?.level}–${rows[to]?.level}`
+          }
+        >
           <table className={handles.csLvTable}>
             <thead>
               <tr>
                 <th>Nível</th>
-                <th>Prof.</th>
-                {hasCantrips && <th>Truques</th>}
-                {hasSlots && <th>Espaços por círculo</th>}
+                <th title="Bônus de proficiência">Prof.</th>
+                {hasCantrips && <th title="Truques conhecidos">Truq.</th>}
+                {hasSlots && (
+                  <th title="Espaços de magia por círculo">Espaços</th>
+                )}
                 {columns.map((c) => (
                   <th key={c}>{c}</th>
                 ))}
-                {edition2 && hasTechniques && <th>Técnicas</th>}
-                {edition2 && <th>Arquétipo</th>}
-                {hasGains && <th>{edition2 ? 'Universal' : 'Ganhos'}</th>}
+                <th className={handles.csLvWhat}>Habilidades</th>
+                {hasTechniques && <th title="Técnicas à escolha">Técn.</th>}
+                {hasPoints && <th title="Pontos de atributo">Atr.</th>}
+                {hasTalents && <th title="Talentos">Tal.</th>}
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => {
-                const mine = arcAt(r.level);
-                return (
-                  <tr
-                    key={r.level}
-                    className={`${handles.csLvRow}${
-                      r.level === n
-                        ? ` ${applyModifiers(handles.csLvRow, 'on')}`
-                        : ''
-                    }`}
-                    onClick={() => screen.lookAt(r.level)}
-                  >
-                    <td>
-                      <button
-                        type="button"
-                        className={`${handles.csLvBadge}${
-                          r.level <= level
-                            ? ` ${applyModifiers(handles.csLvBadge, 'has')}`
-                            : ''
-                        }`}
-                        aria-label={`Ver o nível ${r.level}`}
-                        aria-current={r.level === n ? 'true' : undefined}
-                      >
-                        {r.level}
-                      </button>
+              {rows.map((r) => (
+                <tr
+                  key={r.level}
+                  className={`${handles.csLvRow}${
+                    r.level === n
+                      ? ` ${applyModifiers(handles.csLvRow, 'on')}`
+                      : ''
+                  }`}
+                  onClick={() => screen.lookAt(r.level)}
+                >
+                  <td>
+                    <button
+                      type="button"
+                      className={`${handles.csLvBadge}${
+                        r.level <= level
+                          ? ` ${applyModifiers(handles.csLvBadge, 'has')}`
+                          : ''
+                      }`}
+                      aria-label={`Ver o nível ${r.level}`}
+                      aria-current={r.level === n ? 'true' : undefined}
+                    >
+                      {r.level}
+                    </button>
+                  </td>
+                  <td data-label="Prof. ">
+                    {r.proficiencyBonus !== undefined &&
+                      `+${r.proficiencyBonus}`}
+                  </td>
+                  {hasCantrips && (
+                    <td data-label="Truques ">{r.magic?.cantripsKnown}</td>
+                  )}
+                  {hasSlots && <td data-label="Espaços ">{slotsBrief(r)}</td>}
+                  {columns.map((c) => (
+                    <td key={c} data-label={`${c} `}>
+                      {r.columns[c]}
                     </td>
-                    <td data-label="Prof. ">
-                      {r.proficiencyBonus !== undefined &&
-                        `+${r.proficiencyBonus}`}
+                  ))}
+                  <td>{namesCell(r)}</td>
+                  {hasTechniques && (
+                    <td data-label="Técnicas ">
+                      {r.techniquePicks ? `+${r.techniquePicks}` : ''}
                     </td>
-                    {hasCantrips && (
-                      <td data-label="Truques ">{r.magic?.cantripsKnown}</td>
-                    )}
-                    {hasSlots && <td>{slots(r)}</td>}
-                    {columns.map((c) => (
-                      <td key={c} data-label={`${c} `}>
-                        {r.columns[c]}
-                      </td>
-                    ))}
-                    {edition2 && hasTechniques && (
-                      <td data-label="Técnicas ">
-                        {r.techniquePicks ? `+${r.techniquePicks}` : ''}
-                      </td>
-                    )}
-                    {edition2 && (
-                      <td>
-                        {mine.length
-                          ? mine.map((i) => (
-                              <Fragment key={i.key}>{link(i)} </Fragment>
-                            ))
-                          : r.level === view.archetypeLevel
-                            ? 'Escolha e habilidade'
-                            : r.archetypeMilestone
-                              ? 'Habilidade'
-                              : ''}
-                      </td>
-                    )}
-                    {hasGains && (
-                      <td>
-                        {!edition2 && gainNames(r)}
-                        {!edition2 &&
-                          mine.map((i) => (
-                            <Fragment key={i.key}> {link(i)}</Fragment>
-                          ))}
-                        {!edition2 && universal(r) && r.gains.length > 0
-                          ? ' · '
-                          : ''}
-                        {universal(r)}
-                      </td>
-                    )}
-                  </tr>
-                );
-              })}
+                  )}
+                  {hasPoints && (
+                    <td data-label="Atributos ">
+                      {r.abilityScorePoints ? `+${r.abilityScorePoints}` : ''}
+                    </td>
+                  )}
+                  {hasTalents && (
+                    <td data-label="Talento " title={universal(r) || undefined}>
+                      {talentCell(r)}
+                    </td>
+                  )}
+                </tr>
+              ))}
             </tbody>
           </table>
-          {edit?.level && (
-            <EditTools add="Nível" onAdd={() => edit.level!(null)} />
-          )}
-        </div>
+        </PagedTable>
 
-        {row && (
-          <div className={handles.csLvPanel} aria-live="polite">
-            <header className={handles.csLvPanelHead}>
-              <h3>Nível {n}</h3>
-              <div className={handles.csLvArrows}>
-                {levelTools(n)}
-                {edit?.fields && (
-                  <EditTools
-                    name={`nível ${n}`}
-                    onEdit={() =>
-                      edit.fields!(
-                        `level:${n}`,
-                        [
-                          'summary',
-                          'proficiencyBonus',
-                          'techniquePicks',
-                          'abilityScorePoints',
-                          'generalTalents',
-                          'archetypeMilestone',
-                        ],
-                        `nível ${n}`
-                      )
-                    }
-                  />
-                )}
-                <button
-                  type="button"
-                  aria-label="Nível anterior"
-                  disabled={n <= 1}
-                  onClick={() => screen.lookAt(n - 1)}
-                >
-                  <ChevronLeftIcon />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Próximo nível"
-                  disabled={n >= MAX_CLASS_LEVEL}
-                  onClick={() => screen.lookAt(n + 1)}
-                >
-                  <ChevronRightIcon />
-                </button>
-              </div>
-            </header>
-            {gains.map((gain, i) => (
-              <div key={i} className={handles.csLvGain}>
-                {gain}
-              </div>
-            ))}
-            <div className={handles.csLvSoFar}>
-              Até aqui:{' '}
-              {totals.proficiency !== undefined && (
-                <>
-                  proficiência <b>+{totals.proficiency}</b>
-                </>
-              )}
-              {totals.techniques > 0 && (
-                <>
-                  , <b>{totals.techniques}</b> técnicas escolhidas
-                </>
-              )}
-              {totals.talents > 0 && (
-                <>
-                  , <b>{totals.talents}</b>{' '}
-                  {totals.talents > 1 ? 'talentos' : 'talento'}
-                </>
-              )}
-              {owned.length > 0 && (
-                <>
-                  , e{' '}
-                  {owned.map((i, k) => (
-                    <Fragment key={i.key}>
-                      {k > 0 && ', '}
-                      {link(i)}
-                    </Fragment>
-                  ))}
-                </>
-              )}
-              .
-            </div>
-          </div>
+        {reading ? (
+          <Reader
+            key={reading.key}
+            screen={screen}
+            item={reading}
+            variant="column"
+            back={`Voltar ao nível ${n}`}
+          />
+        ) : (
+          panel
         )}
       </div>
     </>

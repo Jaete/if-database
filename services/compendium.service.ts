@@ -11,6 +11,7 @@ import type ISpell from '../db/spells/spell.d';
 import type ITalentDoc from '../db/talents/talent.d';
 import { LISTED } from '../db/compendium/fields';
 import { spellSlug } from '../db/l10n/spells';
+import { normalize } from '../lib/gameText/normalize';
 import {
   planImport,
   type IImportContext,
@@ -88,8 +89,16 @@ export async function runImport(
   return { ...plan, applied: true };
 }
 
+/** The long texts of spells and talents, which are shown formatted. */
+const TEXT_FIELDS = ['description', 'benefit', 'normal', 'special'];
+
 /** The form's body, checked like an import entry (`access` gets resolved). */
-export async function checkedBody(kind: TCompendiumKind, body: TRecord) {
+export async function checkedBody(kind: TCompendiumKind, raw: TRecord) {
+  const body = { ...raw };
+  for (const key of TEXT_FIELDS) {
+    const value = body[key];
+    if (typeof value === 'string') body[key] = normalize(value);
+  }
   const context = await importContext(kind);
   // Alone, so every field is validated as if new.
   const plan = planImport(

@@ -9,12 +9,14 @@ import {
   toDraft,
   type IPowerDraft,
 } from '@/lib/classKitEdits/usageForm';
+import { parseTables } from '@/lib/classKitEdits/tables';
 import { NO_ACTIVATION } from '@/lib/classView/usage';
 import ActivationLabel, { ActivationWatch } from '../../ActivationLabel';
 import PowerUsage from '../../PowerUsage';
 import Segmented from '../../Segmented';
 import ActivationFields from '../../ActivationFields';
 import { TextField } from '../../PowerFields';
+import GameTextField from '../../GameTextField';
 import CostFields from './CostFields';
 import LimitFields, { type IPowerOption } from './LimitFields';
 import PowerFormHandles from './handles';
@@ -141,13 +143,15 @@ const PowerForm = ({
               value={draft.summary}
               onChange={(summary) => change({ summary })}
             />
-            <TextField
-              long
-              label="Descrição (linha em branco separa parágrafos)"
-              max={20000}
-              value={draft.description}
-              onChange={(description) => change({ description })}
-            />
+            <div className={handles.kpfField}>
+              <span>Descrição (linha em branco separa parágrafos)</span>
+              <GameTextField
+                label="Descrição"
+                value={draft.description}
+                tables={parseTables(draft.tables)}
+                onChange={(description) => change({ description })}
+              />
+            </div>
             <TextField
               long
               label="Tabelas (títulos na primeira linha, colunas separadas por |, linha em branco entre tabelas)"

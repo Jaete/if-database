@@ -7,6 +7,7 @@ import {
   circleTitle,
   spellSchoolKey,
   spellSchoolLabel,
+  spellSchools,
 } from '@/db/l10n/spells';
 import { statusLabel } from '@/lib/compendiumDoc';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
@@ -34,14 +35,16 @@ const rotationOf = (slug: string) =>
  */
 const SpellRow = ({ spell, isCurrent = false, onOpen }: IProps) => {
   const handles = useCssHandles(SpellRowHandles);
-  const school = spellSchoolKey(spell.school);
+  const schools = spellSchools(spell);
+  // The color and glyph are of the first one.
+  const school = spellSchoolKey(schools[0]);
   // Só a staff recebe o que não está publicado.
   const hidden =
     spell.status && spell.status !== 'published'
       ? statusLabel(spell.status)
       : '';
   const label = `${spell.name}, ${circleTitle(spell.circle).toLowerCase()}, ${
-    spell.school || 'escola não informada'
+    schools.join(', ') || 'escola não informada'
   }${hidden ? `, ${hidden.toLowerCase()}` : ''}`;
 
   return (
@@ -59,9 +62,9 @@ const SpellRow = ({ spell, isCurrent = false, onOpen }: IProps) => {
       <span className={handles.spellbookRowText} aria-hidden="true">
         <span className={handles.spellbookRowName}>{spell.name}</span>
         {hidden && <span className={handles.spellbookRowStatus}>{hidden}</span>}
-        {spell.school && (
+        {schools.length > 0 && (
           <span className={handles.spellbookRowSchool}>
-            {spellSchoolLabel(spell.school)}
+            {schools.map(spellSchoolLabel).join(', ')}
           </span>
         )}
       </span>

@@ -11,6 +11,8 @@ import type {
 import { derivedShortDescription } from '../classPublish';
 import { asksKnownGeneral, KNOWN_BEGINNER } from '../classRules/options';
 import { saveDcWordings, usesArchetypeDc } from '../classRules/saveDc';
+import { normalize } from '../gameText/normalize';
+import { plainOf } from '../gameText/plain';
 import { isImageUrl, uploadedImageId } from '../imageUrl';
 import {
   ACTIVATION_FIELDS,
@@ -389,7 +391,8 @@ export function assertEngineText(
     );
   }
 
-  const asks = (power: IKitPower) => KNOWN_BEGINNER.test(power.description);
+  const asks = (power: IKitPower) =>
+    KNOWN_BEGINNER.test(plainOf(power.description));
   if (field === 'description' && changes(asks)) {
     throw new KitEditError(
       asks(was)
@@ -450,7 +453,10 @@ export function validateKitEdit(
     throw new KitEditError('Esta peça não existe mais na classe.', 404);
   }
   if (typeof raw !== 'string') throw new KitEditError('Valor inválido.');
-  let value = canonical(spec.kind, raw);
+  // Pasted text is cleaned here and not in `canonical`, which also compares
+  // stored edits with a republished document.
+  const formatted = spec.kind === 'text' || spec.kind === 'paragraphs';
+  let value = canonical(spec.kind, formatted ? normalize(raw) : raw);
   if (spec.kind === 'json' && isUsageJsonField(key.field)) {
     if (raw.length > spec.max) {
       throw new KitEditError(`Texto longo demais (máximo ${spec.max}).`);

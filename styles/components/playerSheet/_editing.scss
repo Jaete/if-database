@@ -492,8 +492,6 @@ button.sheetSpellBadge {
 // `pre-line` preserva os parágrafos do texto da magia sem exigir que a
 // edição seja um editor rico.
 .sheetSpellText {
-  white-space: pre-line;
-
   @include main-sm($color-text, $font-weight-regular, 1.7);
 }
 

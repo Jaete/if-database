@@ -1,14 +1,15 @@
 const ReaderHandles = [
   'csRead',
   'csReadHead',
+  'csReadReturn',
   'csReadCrumb',
+  'csReadTools',
   'csReadClose',
   'csReadTags',
   'csReadUse',
   'csReadBody',
   'csReadOptions',
   'csReadFoot',
-  'csReadNav',
 ] as const;
 
 export default ReaderHandles;

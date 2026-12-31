@@ -1,0 +1,30 @@
+// Prefixed `csSpell`: handles are global.
+const SpellPageHandles = [
+  'csSpell',
+  'csSpellBar',
+  'csSpellBack',
+  'csSpellTools',
+  'csSpellWalks',
+  'csSpellWalk',
+  'csSpellCount',
+  'csSpellHero',
+  'csSpellArt',
+  'csSpellAstro',
+  'csSpellRing',
+  'csSpellGlyph',
+  'csSpellTitle',
+  'csSpellSeal',
+  'csSpellName',
+  'csSpellSchool',
+  'csSpellSummary',
+  'csSpellBody',
+  'csSpellSheet',
+  'csSpellQuad',
+  'csSpellFields',
+  'csSpellKnows',
+  'csSpellSource',
+  'csSpellText',
+  'csSpellStatus',
+] as const;
+
+export default SpellPageHandles;

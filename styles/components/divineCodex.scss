@@ -1385,7 +1385,8 @@
     margin-top: $spacing-2;
   }
 
-  .dvDescText {
+  .gtText,
+  .gtList {
     @include main-sm($color-text, $font-weight-regular, 1.6);
   }
 }
@@ -1458,7 +1459,8 @@
     margin-top: $spacing-1;
   }
 
-  .dvDescText {
+  .gtText,
+  .gtList {
     @include main-sm($color-text, $font-weight-regular, 1.65);
   }
 }
@@ -1514,7 +1516,7 @@
     min-width: 0;
   }
 
-  &--drop > div:first-child > .dvDescText:first-child::first-letter {
+  &--drop > .gt:first-child > .gtText:first-child::first-letter {
     float: left;
     margin: $spacing-1 $spacing-2 0 0;
     @include gold-gradient-text;
@@ -1522,29 +1524,9 @@
   }
 }
 
-.dvDescText {
-  margin: 0;
+.dvProse .gtText,
+.dvProse .gtList {
   @include main-md($color-text, $font-weight-regular, 1.75);
-
-  @include mobile {
-    font-size: 0.9375rem;
-  }
-}
-
-.dvDescBullets {
-  display: grid;
-  gap: $spacing-1;
-  margin: 0;
-  padding-left: $spacing-5;
-  @include main-md($color-text, $font-weight-regular, 1.6);
-
-  li::marker {
-    color: $color-accent-line-2;
-  }
-
-  .dvDescBullets {
-    margin-top: $spacing-1;
-  }
 
   @include mobile {
     font-size: 0.9375rem;

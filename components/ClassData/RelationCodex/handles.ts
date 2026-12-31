@@ -99,8 +99,6 @@ const RelationCodexHandles = [
 
   // prose
   'rcProse',
-  'rcDescText',
-  'rcDescBullets',
   'rcDescTable',
 
   // flash

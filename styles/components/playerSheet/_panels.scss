@@ -398,7 +398,6 @@
 }
 
 .sheetReaderText {
-  white-space: pre-line;
   @include main-sm($color-text, $font-weight-regular, 1.6);
 }
 

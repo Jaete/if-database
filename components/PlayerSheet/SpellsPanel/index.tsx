@@ -6,6 +6,7 @@ import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import { formatModifier, modifierOf, spellSaveDC } from '@/lib/stats';
 import { CloseIcon, EyeIcon, PencilIcon } from '../../Icons';
 import Modal from '@/components/Modal';
+import GameText from '../../GameText';
 import DetailCard from '../DetailCard';
 import { useSideReader } from '../useSideReader';
 import PromptModal from '@/components/PromptModal';
@@ -630,9 +631,9 @@ const SpellsPanel = () => {
           <>
             {metaList(reader.reading)}
             {reader.reading.description && (
-              <p className={handles.sheetSpellText}>
-                {reader.reading.description}
-              </p>
+              <div className={handles.sheetSpellText}>
+                <GameText text={reader.reading.description} />
+              </div>
             )}
           </>
         )}

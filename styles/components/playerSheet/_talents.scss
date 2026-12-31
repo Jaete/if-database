@@ -284,6 +284,10 @@
   p {
     margin: 0;
     white-space: pre-line;
+  }
+
+  p,
+  .gt li {
     @include main-xs($color-text, $font-weight-regular, 1.6);
   }
 }

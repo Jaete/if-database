@@ -1,5 +1,6 @@
 const ClassScreenHandles = [
   'cs',
+  'csFrame',
   'csTop',
   'csBack',
   'csBackLabel',
@@ -12,20 +13,18 @@ const ClassScreenHandles = [
   'csRailNav',
   'csRailLink',
   'csMain',
+  'csPage',
   'csBottom',
   'csBottomLink',
   'csScrim',
   'csToast',
   // shared by the chapters
   'csHead',
-  'csTitle',
-  'csLede',
   'csSub',
   'csBtn',
   'csLink',
   'csPend',
   'csNote',
-  'csFold',
   'csEmpty',
 ] as const;
 

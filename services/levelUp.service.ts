@@ -66,6 +66,7 @@ import {
 } from '../lib/talentLock';
 import type { IGrantPick } from '../lib/grantedTalents';
 import { archetypeBranchOf, talentScheduleOf } from './talentSlots';
+import { spellSchoolText } from '../db/l10n/spells';
 import { getTalentOptions } from './talent.service';
 import { getReservedArchetypeIds } from './classArchetypes.service';
 import { assertSpellLimits, deriveGrantsFor } from './playerSheetLinks.service';
@@ -868,7 +869,7 @@ async function buildPlanFor(
       id: String(d._id),
       name: d.name,
       circle: d.circle,
-      school: d.school ?? '',
+      school: spellSchoolText(d),
       castingTime: d.castingTime ?? '',
       range: d.range ?? '',
       duration: d.duration ?? '',
@@ -912,7 +913,7 @@ async function buildPlanFor(
       id: String(d._id),
       name: d.name,
       circle: 0,
-      school: d.school ?? '',
+      school: spellSchoolText(d),
       castingTime: d.castingTime ?? '',
       range: d.range ?? '',
       duration: d.duration ?? '',

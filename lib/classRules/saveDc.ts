@@ -1,13 +1,17 @@
 /** Whether a power is resolved against its archetype's save DC, from its text. */
 
 import type { IKitPower } from '../../db/classes/classKit.d';
+import { plainOf } from '../gameText/plain';
 
 const dcText = (power: IKitPower) =>
   [
-    power.summary,
+    power.summary ?? '',
     power.description,
     ...(power.tables ?? []).flatMap((t) => t.rows.flat()),
-  ].join('\n');
+  ]
+    // Marks must not hide a wording ("Falha em **DES**").
+    .map((text) => plainOf(text))
+    .join('\n');
 
 const ATTR = '(?:FOR|DES|CON|INT|SAB|CAR)';
 

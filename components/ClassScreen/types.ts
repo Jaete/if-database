@@ -40,9 +40,24 @@ export interface IScreenSheet {
   archetype?: string;
 }
 
+/** `busca` is not in the rail: it is the search and keyword results. */
 export type TChapter =
   | 'classe'
+  | 'regras'
   | 'niveis'
   | 'arquetipos'
-  | 'repertorio'
+  | 'habilidades'
+  | 'tecnicas'
+  | 'magias'
+  | 'busca'
   | 'pendencias';
+
+export interface IScreenPage {
+  id: TChapter;
+  label: string;
+  /** Shorter label of the phone bar. */
+  short: string;
+  /** What the page answers, under its name in the rail. */
+  question: string;
+  count: number;
+}

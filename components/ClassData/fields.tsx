@@ -13,6 +13,24 @@ import { formatSlotCell } from '@/db/l10n/classes';
 import { ATTRIBUTE_LABELS } from '@/lib/levelUp';
 import SlotsField from './SlotsField';
 import IconPicker from './IconPicker';
+import GameTextField from '../GameTextField';
+
+/** The description, with the toolbar and the preview of the game text. */
+const textField = (initialValue: string, placeholder: string) => ({
+  name: 'description',
+  label: 'Descrição',
+  type: 'multiline' as const,
+  required: false,
+  initialValue,
+  render: (value: string, onChange: (next: string) => void) => (
+    <GameTextField
+      label="Descrição"
+      value={value}
+      placeholder={placeholder}
+      onChange={onChange}
+    />
+  ),
+});
 
 /** Campos do modal do cabeçalho da classe. */
 export function overviewFields(k: ICharacterClass) {
@@ -133,14 +151,7 @@ export function overviewFields(k: ICharacterClass) {
       initialValue: (k.aliases ?? []).join(', '),
       placeholder: 'ex.: cavaleiro negro',
     },
-    {
-      name: 'description',
-      label: 'Descrição — "-" faz um item de lista, "--" faz um sub-item',
-      type: 'multiline' as const,
-      required: false,
-      initialValue: text(k.description),
-      placeholder: 'O que a classe é.',
-    },
+    textField(text(k.description), 'O que a classe é.'),
     {
       name: 'shortDescription',
       label: 'Descrição curta (texto do card)',
@@ -162,14 +173,7 @@ export function archetypeFields(archetype?: IArchetype) {
       initialValue: archetype?.name ?? '',
       placeholder: 'ex.: Controlador de Enxames',
     },
-    {
-      name: 'description',
-      label: 'Descrição — "-" faz um item de lista, "--" faz um sub-item',
-      type: 'multiline' as const,
-      required: false,
-      initialValue: archetype?.description ?? '',
-      placeholder: 'O que o arquétipo é.',
-    },
+    textField(archetype?.description ?? '', 'O que o arquétipo é.'),
   ];
 }
 
@@ -294,14 +298,7 @@ export function featureFields(
       initialValue: feature?.level === undefined ? '' : String(feature.level),
       placeholder: 'ex.: 8',
     },
-    {
-      name: 'description',
-      label: 'Descrição — "-" faz um item de lista, "--" faz um sub-item',
-      type: 'multiline' as const,
-      required: false,
-      initialValue: feature?.description ?? '',
-      placeholder: 'O que a característica faz.',
-    },
+    textField(feature?.description ?? '', 'O que a característica faz.'),
   ];
 }
 
@@ -340,14 +337,10 @@ export function catalogFields(catalog?: IClassCatalog, kind?: CatalogKind) {
           },
         ]
       : []),
-    {
-      name: 'description',
-      label: 'Descrição — "-" faz um item de lista, "--" faz um sub-item',
-      type: 'multiline' as const,
-      required: false,
-      initialValue: catalog?.description ?? '',
-      placeholder: 'Quando se escolhe um item, e o que a lista custa.',
-    },
+    textField(
+      catalog?.description ?? '',
+      'Quando se escolhe um item, e o que a lista custa.'
+    ),
     {
       name: 'icon',
       label: 'Ícone',
@@ -455,14 +448,7 @@ export function catalogItemFields(
   }
   return [
     name,
-    {
-      name: 'description',
-      label: 'Descrição — "-" faz um item de lista, "--" faz um sub-item',
-      type: 'multiline' as const,
-      required: false,
-      initialValue: item?.description ?? '',
-      placeholder: 'O que o item faz.',
-    },
+    textField(item?.description ?? '', 'O que o item faz.'),
     {
       name: 'requirement',
       label: 'Requisito',
@@ -490,14 +476,7 @@ export function talentFields(talent?: ITalent) {
       initialValue: talent?.requirement ?? '',
       placeholder: 'ex.: nível 8 de druida',
     },
-    {
-      name: 'description',
-      label: 'Descrição — "-" faz um item de lista, "--" faz um sub-item',
-      type: 'multiline' as const,
-      required: false,
-      initialValue: talent?.description ?? '',
-      placeholder: 'O que o talento faz.',
-    },
+    textField(talent?.description ?? '', 'O que o talento faz.'),
     {
       name: 'stackable',
       label: 'Pode ser escolhido mais de uma vez?',
@@ -628,13 +607,6 @@ export function relationEntityFields(entity?: IRelationEntity) {
       initialValue: entity?.subtitle ?? '',
       placeholder: 'ex.: Devotos de Alexander',
     },
-    {
-      name: 'description',
-      label: 'Descrição — "-" faz um item de lista, "--" faz um sub-item',
-      type: 'multiline' as const,
-      required: false,
-      initialValue: entity?.description ?? '',
-      placeholder: 'O que esta entidade é.',
-    },
+    textField(entity?.description ?? '', 'O que esta entidade é.'),
   ];
 }

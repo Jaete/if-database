@@ -112,6 +112,9 @@ export interface IClassViewPower {
   groupNote?: string;
   /** Grimoire slug, when a list item is a spell. */
   spell?: string;
+  /** Grimoire spells only. */
+  schools?: string[];
+  functions?: string[];
   staff?: IClassViewStaffPiece;
 }
 

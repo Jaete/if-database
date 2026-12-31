@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { stripMarks } from '@/lib/gameText/plain';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import LevelUpChoiceHandles from './handles';
 
@@ -45,7 +46,8 @@ const LevelUpChoice = ({
       </span>
       <span className={handles.luChoiceName}>{name}</span>
       <span className={handles.luChoiceDesc}>
-        {description || 'Sem descrição no catálogo.'}
+        {(description && stripMarks(description)) ||
+          'Sem descrição no catálogo.'}
       </span>
       {tags && <span className={handles.luChoiceTags}>{tags}</span>}
       {(requirement || reason) && (

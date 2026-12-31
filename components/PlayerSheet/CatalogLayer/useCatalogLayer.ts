@@ -11,6 +11,7 @@ import type ICharacterClass from '@/db/classes/class.d';
 import type { IClassView } from '@/lib/classView/types';
 import type { IRaceCatalogEntry } from '@/db/races/race.d';
 import type ISpell from '@/db/spells/spell.d';
+import { spellSchoolText } from '@/db/l10n/spells';
 import type {
   IArchetypeChoice,
   IClassChoice,
@@ -719,7 +720,7 @@ export const useCatalogLayerState = (
           pickedSpells.set(id, {
             name: spell.name,
             circle: spell.circle,
-            school: spell.school,
+            school: spellSchoolText(spell) || undefined,
             classes: spell.classes,
           });
         }

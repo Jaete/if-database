@@ -8,6 +8,7 @@ import type {
   IKitTable,
 } from '../../db/classes/classKit.d';
 import type { IKitEdit } from '../../db/classes/class.d';
+import { shortText } from '../gameText/plain';
 import { ABILITY_LABELS } from '../itemFormat';
 import {
   appliesTo,
@@ -137,7 +138,7 @@ const costOf = (p: IKitPower) => {
     .map((c) => c.text)
     .filter(Boolean)
     .join(' + ');
-  return cost ? { cost } : {};
+  return cost ? { cost: shortText(cost) } : {};
 };
 
 /** The fields a kit may not have; an edited empty value stays absent. */
@@ -148,10 +149,10 @@ const usageOf = (p: IKitPower) => ({
     ? { activationVariesBy: p.activationVariesBy }
     : {}),
   ...(p.feature ? { feature: true } : {}),
-  ...(p.trigger ? { trigger: p.trigger } : {}),
-  ...(p.duration ? { duration: p.duration } : {}),
-  ...(p.range ? { range: p.range } : {}),
-  ...(p.limitNote ? { limitNote: p.limitNote } : {}),
+  ...(p.trigger ? { trigger: shortText(p.trigger) } : {}),
+  ...(p.duration ? { duration: shortText(p.duration) } : {}),
+  ...(p.range ? { range: shortText(p.range) } : {}),
+  ...(p.limitNote ? { limitNote: shortText(p.limitNote) } : {}),
 });
 
 /** Facts that have their own header field. */
@@ -240,7 +241,7 @@ export function viewFromKit(
 
   const power = (p: IKitPower): IClassViewPower => ({
     id: p.id,
-    name: p.name,
+    name: shortText(p.name),
     kind:
       p.origin === 'general' || p.origin === 'exclusive'
         ? 'technique'
@@ -253,11 +254,11 @@ export function viewFromKit(
     ...costOf(p),
     ...usageOf(p),
     tags: p.tags,
-    requirements: (p.requires ?? []).flatMap(
-      (r) => requirementText(r, shownKit) ?? []
-    ),
+    requirements: (p.requires ?? [])
+      .flatMap((r) => requirementText(r, shownKit) ?? [])
+      .map(shortText),
     ...(p.requires ? { requires: p.requires } : {}),
-    ...(p.summary ? { summary: p.summary } : {}),
+    ...(p.summary ? { summary: shortText(p.summary) } : {}),
     description: p.description,
     tables: tablesOf(p.tables),
     ...(p.limits ? { limits: p.limits.map(limit) } : {}),
@@ -295,14 +296,14 @@ export function viewFromKit(
     return {
       id: a.id,
       index: a.index,
-      name: a.name,
+      name: shortText(a.name),
       ...(a.image ? { image: { url: a.image.url, alt: a.image.alt } } : {}),
       roles: a.roles,
-      ...(a.quote ? { quote: a.quote } : {}),
+      ...(a.quote ? { quote: shortText(a.quote) } : {}),
       description: a.description,
       profile: a.profile,
-      ...(a.profileNote ? { profileNote: a.profileNote } : {}),
-      ...(text ? { requirementText: text } : {}),
+      ...(a.profileNote ? { profileNote: shortText(a.profileNote) } : {}),
+      ...(text ? { requirementText: shortText(text) } : {}),
       requires: a.requires,
       eligibility: reserved
         ? { status: 'closed', reason: 'vaga reservada' }
@@ -311,7 +312,7 @@ export function viewFromKit(
           : a.requires.length
             ? { status: 'restricted', reason: text }
             : { status: 'open' },
-      ...(a.dc ? { dc: a.dc } : {}),
+      ...(a.dc ? { dc: shortText(a.dc) } : {}),
       abilities: where('archetype', a.id),
       sharedRules: where('shared', a.id),
       choices: choiceSets.filter((c) => c.archetypeId === a.id).map(choice),
@@ -323,7 +324,7 @@ export function viewFromKit(
 
   const fact = (i: IClassKit['info'][number]): IClassViewFact => ({
     label: i.label,
-    value: i.value,
+    value: shortText(i.value),
     ...(isStaff && i.pending.length ? { staff: { pending: i.pending } } : {}),
   });
   // A value still to be checked is editorial text, not a fact.
@@ -346,7 +347,7 @@ export function viewFromKit(
         ? { image: { url: kit.image.url, alt: kit.image.alt } }
         : {}),
       roles: kit.roles,
-      ...(kit.identity ? { tagline: kit.identity } : {}),
+      ...(kit.identity ? { tagline: shortText(kit.identity) } : {}),
       presentation: kit.description,
       ...(kit.hitDie ? { hitDie: kit.hitDie } : {}),
       ...(kit.energyDie
@@ -360,7 +361,7 @@ export function viewFromKit(
             },
           }
         : {}),
-      ...(attributes ? { attributes } : {}),
+      ...(attributes ? { attributes: shortText(attributes) } : {}),
       proficiencies: info.filter((i) => isProficiency(i.label)).map(fact),
       equipment: [],
       facts: info
@@ -379,7 +380,7 @@ export function viewFromKit(
       ...(l.baseAbilities &&
       !listed(l.level, l.baseAbilities) &&
       (isStaff || l.summarySettled || !l.pending.length)
-        ? { summary: l.baseAbilities }
+        ? { summary: shortText(l.baseAbilities) }
         : {}),
       gains: base
         .filter((p) => p.level === l.level)

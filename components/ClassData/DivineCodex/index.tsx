@@ -23,6 +23,7 @@ import {
   ExternalLinkIcon,
   SearchIcon,
 } from '../../Icons';
+import GameText from '../../GameText';
 import Modal from '../../Modal';
 import {
   castListOf,
@@ -106,8 +107,6 @@ interface IDescProps {
   attuned?: string | null;
 }
 
-const LIST_ITEM = /^(-{1,4}|[*•])\s+(.*)$/;
-
 function renderDesc({
   text,
   tables,
@@ -167,65 +166,7 @@ function renderDesc({
       return;
     }
 
-    const lines = part.split('\n');
-    const out: ReactNode[] = [];
-    let listItems: { depth: number; text: string }[] = [];
-
-    const flushList = () => {
-      if (!listItems.length) return;
-      const buildTree = (items: typeof listItems): ReactNode => {
-        interface INode {
-          text: string;
-          children: INode[];
-        }
-        const roots: INode[] = [];
-        const stack: { depth: number; node: INode }[] = [];
-        for (const item of items) {
-          const node: INode = { text: item.text, children: [] };
-          while (stack.length && stack[stack.length - 1].depth >= item.depth)
-            stack.pop();
-          if (!stack.length) roots.push(node);
-          else stack[stack.length - 1].node.children.push(node);
-          stack.push({ depth: item.depth, node });
-        }
-        const toJsx = (nodes: INode[], key: string): ReactNode => (
-          <ul key={key} className={handles.dvDescBullets}>
-            {nodes.map((n, idx) => (
-              <li key={idx}>
-                {n.text}
-                {n.children.length > 0 && toJsx(n.children, `${key}-${idx}`)}
-              </li>
-            ))}
-          </ul>
-        );
-        return toJsx(roots, 'root');
-      };
-      out.push(<div key={`l${out.length}`}>{buildTree(listItems)}</div>);
-      listItems = [];
-    };
-
-    lines.forEach((line, li) => {
-      const m = LIST_ITEM.exec(line.trim());
-      if (m) {
-        const marker = m[1];
-        listItems.push({
-          depth: marker.startsWith('-') ? marker.length : 1,
-          text: m[2].trim(),
-        });
-        return;
-      }
-      flushList();
-      if (line.trim()) {
-        out.push(
-          <p key={`p${out.length}-${li}`} className={handles.dvDescText}>
-            {line.trim()}
-          </p>
-        );
-      }
-    });
-    flushList();
-
-    blocks.push(<div key={`chunk${i}`}>{out}</div>);
+    blocks.push(<GameText key={`chunk${i}`} text={part} />);
   });
 
   return (

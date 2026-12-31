@@ -3,8 +3,8 @@ const LevelsHandles = [
   'csLvBadge',
   'csLvGrid',
   'csLvTable',
+  'csLvWhat',
   'csLvRow',
-  'csLvTools',
   'csSlots',
   'csSlotGroup',
   'csSlotGrid',
@@ -13,6 +13,8 @@ const LevelsHandles = [
   'csLvPanelHead',
   'csLvArrows',
   'csLvGain',
+  'csLvLead',
+  'csLvGains',
   'csLvSoFar',
   'csLvNames',
 ] as const;

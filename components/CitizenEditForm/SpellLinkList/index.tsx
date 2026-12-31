@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { IPlayerSpellRef } from '@/db/citizens/citizen.d';
 import type ISpell from '@/db/spells/spell.d';
-import { spellSlug } from '@/db/l10n/spells';
+import { spellSchoolText, spellSlug } from '@/db/l10n/spells';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import Modal from '../../Modal';
 import ArrayItemWrapper from '../../ArrayItemWrapper';
@@ -94,8 +94,10 @@ const SpellLinkList = ({ refs, onChange }: IProps) => {
                       assim que o seletor é aberto uma vez. */}
                   {spell?.name ?? 'Magia do grimório'}
                 </span>
-                {spell?.school && (
-                  <span className={handles.linkMeta}>{spell.school}</span>
+                {spell && spellSchoolText(spell) && (
+                  <span className={handles.linkMeta}>
+                    {spellSchoolText(spell)}
+                  </span>
                 )}
               </div>
             </ArrayItemWrapper>
@@ -149,7 +151,7 @@ const SpellLinkList = ({ refs, onChange }: IProps) => {
                       </span>
                       <span className={handles.linkName}>{spell.name}</span>
                       <span className={handles.linkOptionMeta}>
-                        {[spell.school, spell.classes]
+                        {[spellSchoolText(spell), spell.classes]
                           .filter(Boolean)
                           .join(' · ')}
                       </span>

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useCssHandles } from '@/hooks/useCssHandles';
+import GameText from '../../GameText';
 import DetailCardHandles from './handles';
 
 interface IProps {
@@ -38,7 +39,9 @@ const DetailCard = ({ id, kicker, title, text, meta, note }: IProps) => {
           </dl>
         )}
         {note}
-        <p className={handles.sheetDetailText}>{text || 'Sem descrição.'}</p>
+        <div className={handles.sheetDetailText}>
+          {text?.trim() ? <GameText text={text} /> : 'Sem descrição.'}
+        </div>
       </div>
     </div>
   );

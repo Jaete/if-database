@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import { ChevronDownIcon, CloseIcon } from '../../Icons';
 import Block from '../Block';
+import GameText from '../../GameText';
 import DetailCard from '../DetailCard';
 import { useSideReader } from '../useSideReader';
 import { useCatalogRequest } from '../CatalogLayerContext';
@@ -568,7 +569,11 @@ const Row = ({
 
       {open && (
         <div className={handles.sheetTalentMore}>
-          <p>{talent.description || 'Sem descrição.'}</p>
+          {talent.description?.trim() ? (
+            <GameText text={talent.description} />
+          ) : (
+            <p>Sem descrição.</p>
+          )}
         </div>
       )}
     </div>

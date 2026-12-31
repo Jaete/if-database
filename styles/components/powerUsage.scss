@@ -3,7 +3,6 @@
 // The use block of an ability (class reader, sheet and staff preview). The
 // doubled class outweighs the `dl` and `p` rules of the panes that hold it.
 .powerUsage.powerUsage {
-  overflow: hidden;
   border: 1px solid $color-border;
   border-radius: $radius-lg;
   background: $surface;

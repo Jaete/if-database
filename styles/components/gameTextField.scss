@@ -1,0 +1,79 @@
+@use '../../styles/globals' as *;
+
+// Staff text field: toolbar, textarea and preview. A modal label may style it
+// as a caption, so the text properties are reset here.
+.gtf {
+  display: grid;
+  gap: $spacing-2;
+  width: 100%;
+  min-width: 0;
+  text-transform: none;
+  letter-spacing: normal;
+  text-align: left;
+}
+
+.gtfBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.gtfTools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-1;
+}
+
+.gtfTool {
+  min-height: $spacing-10;
+  padding: $spacing-1 $spacing-3;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-md;
+  background: none;
+  cursor: pointer;
+  @include main-xs($color-text, $font-weight-semibold);
+  @include focus-ring;
+
+  &:hover:not(:disabled) {
+    border-color: $color-accent-line;
+    color: $color-accent;
+  }
+
+  &:disabled {
+    cursor: default;
+    color: $color-text-muted;
+  }
+}
+
+.gtfTool--italic {
+  font-style: italic;
+}
+
+.gtfInput {
+  @include field-input;
+  width: 100%;
+  min-height: $spacing-20 * 2;
+  max-height: $spacing-20 * 5;
+  padding: $spacing-2 $spacing-3;
+  border-radius: $radius-md;
+  @include main-sm($color-text, $font-weight-regular, 1.6);
+  field-sizing: content;
+  resize: vertical;
+}
+
+.gtfPreview {
+  min-height: $spacing-20 * 2;
+  max-height: $spacing-20 * 5;
+  overflow: auto;
+  padding: $spacing-3;
+  border: 1px dashed $color-border-strong;
+  border-radius: $radius-md;
+  @include main-sm($color-text, $font-weight-regular, 1.6);
+}
+
+.gtfEmpty {
+  margin: 0;
+  color: $color-text-muted;
+}

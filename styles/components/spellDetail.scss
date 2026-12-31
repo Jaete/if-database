@@ -386,7 +386,7 @@
   }
 
   // Capitular no primeiro parágrafo.
-  > p:first-child:not(.spellDetailEmpty)::first-letter {
+  > .gt:first-child > p:first-child::first-letter {
     float: left;
     padding: 0.08em $spacing-2 0 0;
     font-family: 'Cinzel', serif;

@@ -1,0 +1,64 @@
+@use '../../styles/globals' as *;
+
+// A table that fills its box; `useTablePages` cuts it in pages of whole rows.
+.csPaged {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.csPagedBox {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+
+  table[data-fill] {
+    height: 100%;
+  }
+
+  @container cs (max-width: 899px) {
+    flex: none;
+  }
+
+  @container cs (min-width: 900px) and (max-height: 599px) {
+    flex: none;
+  }
+}
+
+.csPagedPager {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: $spacing-1;
+  // Measured before its buttons exist: their room is already taken.
+  min-height: $spacing-10;
+  padding-top: $spacing-2;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.csPagedBtn {
+  min-height: $spacing-8;
+  padding: 0 $spacing-3;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-md;
+  background: transparent;
+  cursor: pointer;
+  @include focus-ring;
+
+  &[aria-current] {
+    border-color: $color-accent-fill;
+    background: $color-accent-fill;
+  }
+}
+
+.cs .csPagedBtn {
+  @include main-xs($color-text, $font-weight-semibold, 1);
+
+  &[aria-current] {
+    color: $color-text-on-accent;
+  }
+}

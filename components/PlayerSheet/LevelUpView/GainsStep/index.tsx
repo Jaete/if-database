@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { stripMarks } from '@/lib/gameText/plain';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import LevelUpDetail from '../../LevelUpDetail';
 import { sheetSounds } from '@/lib/sheetSounds';
@@ -85,8 +86,8 @@ const GainsStep = ({ plan, draft, patch }: IStepProps) => {
               <span className={handles.luGainKey}>Característica</span>
               <span className={handles.luGainValue}>{f.name}</span>
               <p>
-                {f.description.slice(0, 110)}
-                {f.description.length > 110 ? '…' : ''}
+                {stripMarks(f.description).slice(0, 110)}
+                {stripMarks(f.description).length > 110 ? '…' : ''}
               </p>
             </button>
           ))}

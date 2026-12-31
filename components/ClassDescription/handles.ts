@@ -1,8 +1,3 @@
-const DescriptionHandles = [
-  'clsDescText',
-  'clsDescBullets',
-  'clsDescTable',
-  'clsDescWide',
-] as const;
+const DescriptionHandles = ['clsDesc'] as const;
 
 export default DescriptionHandles;

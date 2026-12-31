@@ -6,6 +6,7 @@ import type {
   IKitPower,
 } from '../../db/classes/classKit.d';
 import { FREE_TEXT_MAX } from '../catalogPicks';
+import { plainOf } from '../gameText/plain';
 import { kindsOf } from '../classView/usage';
 import { clampLevel, isTechnique } from './slots';
 import type { IClassSheet, IOptionState, ISheetChoice } from './types';
@@ -58,7 +59,7 @@ function knownBeginnerSet(
   kit: IClassKit,
   power: IKitPower
 ): IRulesChoiceSet | undefined {
-  if (!KNOWN_BEGINNER.test(power.description)) return undefined;
+  if (!KNOWN_BEGINNER.test(plainOf(power.description))) return undefined;
   return {
     status: power.status,
     pending: [],
@@ -81,8 +82,8 @@ function knownBeginnerSet(
 }
 
 export const asksKnownGeneral = (power: IKitPower) =>
-  KNOWN_GENERAL.test(power.summary ?? '') ||
-  KNOWN_GENERAL.test(power.description);
+  KNOWN_GENERAL.test(plainOf(power.summary ?? '')) ||
+  KNOWN_GENERAL.test(plainOf(power.description));
 
 /** General techniques of any level that are paid in PC. */
 function knownGeneralSet(

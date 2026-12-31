@@ -1,11 +1,15 @@
 import CharacterClassModel from '@/db/classes/classes';
 import type ICharacterClass from '@/db/classes/class.d';
 import { publicClass } from '@/lib/classView/visibility';
+import { normalizeClassBody } from '@/lib/gameText/classBody';
 import { createEntityService } from '@/services/createEntityService';
 import { createSlugHandlers } from '@/app/api/_entity/handlers';
 
+const service = createEntityService<ICharacterClass>(CharacterClassModel);
+
 const handlers = createSlugHandlers({
-  service: createEntityService<ICharacterClass>(CharacterClassModel),
+  service,
+  update: (slug, body) => service.update(slug, normalizeClassBody(body)),
   notFoundLabel: 'Classe não encontrada',
   createErrorLabel: 'Falha ao criar classe',
   // Classe da edição 2 incompleta só a staff vê.

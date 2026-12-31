@@ -5,6 +5,7 @@ import type ICharacterClass from '@/db/classes/class.d';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { PencilIcon, PlusIcon } from '../../Icons';
 import Description from '../../ClassDescription';
+import GameTextField from '../../GameTextField';
 import ClassDataHandles from '../handles';
 import AboutHandles from './handles';
 
@@ -36,10 +37,10 @@ const About = ({ characterClass: k, canEdit, saving, onSave }: IProps) => {
   if (draft !== null) {
     body = (
       <div className={handles.clsAboutEditor}>
-        <textarea
-          className={handles.clsAboutInput}
+        <GameTextField
+          label="Descrição da classe"
           value={draft}
-          onChange={(event) => setDraft(event.target.value)}
+          onChange={setDraft}
           onKeyDown={(event) => {
             if (event.key === 'Escape') setDraft(null);
             if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
@@ -47,12 +48,10 @@ const About = ({ characterClass: k, canEdit, saving, onSave }: IProps) => {
             }
           }}
           placeholder="O que a classe é."
-          aria-label="Descrição da classe"
           autoFocus
         />
         <div className={handles.clsAboutFoot}>
           <span className={handles.clsAboutHint}>
-            &quot;-&quot; faz um item de lista, &quot;--&quot; um sub-item ·{' '}
             <kbd>Ctrl</kbd>+<kbd>Enter</kbd> salva · <kbd>Esc</kbd> cancela
           </span>
           <button

@@ -10,6 +10,7 @@ import {
   grimoireSpellFields,
   grimoireSpellFromPrompt,
 } from '@/db/l10n/spells';
+import { clearedSchool, withSchools } from '@/lib/spellForm';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import {
   compendiumFromPrompt,
@@ -26,6 +27,7 @@ import {
 import ChoiceTag from '../ChoiceTag';
 import CompendiumImport from '../CompendiumImport';
 import EmbedBackLink from '../EmbedBackLink';
+import GameTextField from '../GameTextField';
 import ImageField from '../ImageField';
 import PromptModal from '../PromptModal';
 import SpellDetail from '../SpellDetail';
@@ -264,15 +266,20 @@ const SpellGrid = ({
 
   const submitForm = async (values: Record<string, string>) => {
     const record = editing ?? undefined;
+    const shown = record && withSchools(record);
     let extra: Partial<ISpell>;
     try {
-      extra = compendiumFromPrompt('spells', values, record);
+      extra = compendiumFromPrompt('spells', values, shown);
     } catch (error) {
       setFormError((error as Error).message);
       return;
     }
     const error = await save(
-      { ...grimoireSpellFromPrompt(values), ...extra },
+      {
+        ...grimoireSpellFromPrompt(values),
+        ...extra,
+        ...clearedSchool(extra as Record<string, unknown>, record),
+      },
       record
     );
     if (error) setFormError(error);
@@ -282,14 +289,17 @@ const SpellGrid = ({
   const [nameField, ...oldFields] = grimoireSpellFields(editing ?? undefined);
   const [statusField, ...newFields] = compendiumPromptFields(
     'spells',
-    editing ?? undefined
+    editing ? withSchools(editing) : undefined
   );
   const formFields = [
     nameField,
     statusField,
-    ...oldFields.map((field) =>
-      field.name === 'image'
-        ? {
+    // "Escolas" (from the 2.0 fields) is the one the screens read.
+    ...oldFields
+      .filter((field) => field.name !== 'school')
+      .map((field) => {
+        if (field.name === 'image') {
+          return {
             ...field,
             render: (value: string, onChange: (next: string) => void) => (
               <ImageField
@@ -299,9 +309,22 @@ const SpellGrid = ({
                 hint="Paisagem, ~16:9. A linha mostra a faixa central; o detalhe, a imagem inteira. Vazio volta ao astrolábio."
               />
             ),
-          }
-        : field
-    ),
+          };
+        }
+        if (field.name === 'description') {
+          return {
+            ...field,
+            render: (value: string, onChange: (next: string) => void) => (
+              <GameTextField
+                label={field.label}
+                value={value}
+                onChange={onChange}
+              />
+            ),
+          };
+        }
+        return field;
+      }),
     ...newFields,
   ];
 

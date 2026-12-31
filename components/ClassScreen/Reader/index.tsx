@@ -2,16 +2,16 @@
 
 import { Fragment, useEffect, useRef, type ReactNode } from 'react';
 import { plainText, type IRepItem } from '@/lib/classView/screen';
-import { withLooseTables } from '@/lib/classKitEdits/tables';
+import { abilityPost } from '@/lib/classPost';
 import { labelOf } from '@/lib/classView/usage';
-import { useCssHandles } from '@/hooks/useCssHandles';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import { trapTab } from '@/lib/trapTab';
 import type { IScreen } from '../useClassScreen';
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from '../../Icons';
 import ClassDescription from '../../ClassDescription';
 import PowerUsage from '../../PowerUsage';
 import EditTools from '../EditTools';
+import Folio from '../Folio';
 import ScreenHandles from '../handles';
 import ReaderHandles from './handles';
 import '@/styles/components/classReader.scss';
@@ -19,23 +19,30 @@ import '@/styles/components/classReader.scss';
 interface IProps {
   screen: IScreen;
   item: IRepItem;
+  /** `column`: beside the list. `layer`: over the page (the phone too). */
+  variant?: 'column' | 'layer';
+  /** What "previous" and "next" walk; absent, the item's own group. */
+  seq?: IRepItem[];
+  /** Over a page with no list: the way back to what was there. */
+  back?: string;
 }
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** The reading panel (a bottom sheet on narrow screens) of one ability. */
-const Reader = ({ screen, item }: IProps) => {
+/** The reading of one ability: header, the text in pages and the way on. */
+const Reader = ({ screen, item, variant = 'layer', seq, back }: IProps) => {
   const handles = useCssHandles(ReaderHandles);
   const shared = useCssHandles(ScreenHandles);
   const { view, items, edit, level, byKey } = screen;
   const { power, archetype } = item;
   const ref = useRef<HTMLElement>(null);
-  // Same breakpoint as classReader.scss: below it the panel is modal.
-  const sheet = useMediaQuery('(max-width: 900px)');
+  const layer = variant === 'layer';
+  // On the phone the reading covers the screen and holds the focus.
+  const modal = layer && screen.mode === 'phone';
 
   useEffect(() => {
-    ref.current?.focus({ preventScroll: true });
-  }, []);
+    if (layer || back) ref.current?.focus({ preventScroll: true });
+  }, [layer, back, item.key]);
 
   // Other abilities named in the text become links.
   const named = items.filter(
@@ -107,27 +114,22 @@ const Reader = ({ screen, item }: IProps) => {
     ),
   ].filter((v, i, all) => all.indexOf(v) === i);
 
-  const siblings = items.filter((i) => i.scope === item.scope);
+  const siblings = seq ?? items.filter((i) => i.scope === item.scope);
   const at = siblings.indexOf(item);
   const previous = siblings[at - 1];
   const next = siblings[at + 1];
 
   const copy = async () => {
-    const head = [labelOf(power).text, power.cost].filter(Boolean).join(', ');
-    const tables = power.tables.map((t) =>
-      [t.head, ...t.rows].map((r) => r.join(' | ')).join('\n')
-    );
-    const summary =
-      power.summary && power.description ? `${power.summary}\n\n` : '';
-    const text = withLooseTables(power.description, tables.length)
-      .replace(/\[\[tabela:(\d+)\]\]/g, (_, n) => tables[Number(n)] ?? '')
-      .trim();
+    const text = abilityPost({
+      name: power.name,
+      head: [labelOf(power).text, power.cost].filter(Boolean).join(', '),
+      summary: power.summary,
+      description: power.description,
+      tables: power.tables,
+      fallback: plainText(power),
+    });
     try {
-      await navigator.clipboard.writeText(
-        `${power.name}${head ? ` (${head})` : ''}\n${summary}${
-          text || power.summary || plainText(power)
-        }`
-      );
+      await navigator.clipboard.writeText(text);
       screen.notify('Copiado.');
     } catch {
       screen.notify('O navegador bloqueou a cópia.');
@@ -149,91 +151,120 @@ const Reader = ({ screen, item }: IProps) => {
   return (
     <aside
       ref={ref}
-      className={handles.csRead}
+      className={`${handles.csRead} ${applyModifiers(handles.csRead, variant)}`}
       tabIndex={-1}
       aria-label={`Leitura: ${power.name}`}
-      {...(sheet && {
+      {...(modal && {
         role: 'dialog',
         'aria-modal': true,
         onKeyDown: (event) => trapTab(event, event.currentTarget),
       })}
       // The embed bridge: with the panel open, the forum modal keeps Escape.
-      data-inner-open
+      {...((layer || back) && { 'data-inner-open': true })}
     >
       <header className={handles.csReadHead}>
         <div>
+          {back && (
+            <button
+              type="button"
+              className={`${shared.csLink} ${handles.csReadReturn}`}
+              onClick={screen.closeReader}
+            >
+              <ChevronLeftIcon />
+              {back}
+            </button>
+          )}
           <p className={handles.csReadCrumb}>
             {crumbName}
             {item.level ? `, nível ${item.level}` : ''}
           </p>
-          <h2>{power.name}</h2>
+          <h3>{power.name}</h3>
         </div>
-        <button
-          type="button"
-          className={handles.csReadClose}
-          onClick={screen.closeReader}
-          aria-label="Fechar"
-        >
-          <CloseIcon />
-        </button>
+        <div className={handles.csReadTools}>
+          {edit && (
+            <EditTools
+              name={power.name}
+              onEdit={() => edit.power(item.scope, item.index)}
+              onRemove={
+                edit.removePower &&
+                (() => edit.removePower!(item.scope, item.index))
+              }
+            />
+          )}
+          {layer && (
+            <button
+              type="button"
+              className={handles.csReadClose}
+              onClick={screen.closeReader}
+              aria-label="Fechar"
+            >
+              <CloseIcon />
+            </button>
+          )}
+        </div>
       </header>
 
-      {power.tags.length > 0 && (
-        <div className={handles.csReadTags}>
-          {power.tags.map((tag) => (
-            <button
-              key={tag}
-              type="button"
-              title={`Ver tudo com ${tag}`}
-              onClick={() => screen.showRepertoire({ tag })}
-            >
-              [{tag}]
-            </button>
-          ))}
+      <Folio key={item.key} max={1} min={300} className={handles.csReadBody}>
+        {power.tags.length > 0 && (
+          <div className={handles.csReadTags}>
+            {power.tags.map((tag) => (
+              <button
+                key={tag}
+                type="button"
+                title={`Ver tudo com ${tag}`}
+                onClick={() => screen.showCatalog('busca', { tag })}
+              >
+                [{tag}]
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className={handles.csReadUse}>
+          <PowerUsage
+            usage={power}
+            extra={facts}
+            showNone={
+              view.edition === 2 &&
+              (power.kind === 'ability' || power.kind === 'technique')
+            }
+            openPower={(powerId) => {
+              const other = items.find((i) => i.power.id === powerId);
+              return other && (() => screen.openItem(other));
+            }}
+          />
         </div>
-      )}
 
-      <div className={handles.csReadUse}>
-        <PowerUsage
-          usage={power}
-          extra={facts}
-          showNone={
-            view.edition === 2 &&
-            (power.kind === 'ability' || power.kind === 'technique')
-          }
-          openPower={(powerId) => {
-            const other = items.find((i) => i.power.id === powerId);
-            return other && (() => screen.openItem(other));
-          }}
-        />
-      </div>
+        {item.level > level && (
+          <p className={shared.csNote}>
+            Seu {view.header.name} está no nível {level}. Isto chega no nível{' '}
+            {item.level}.
+          </p>
+        )}
 
-      {item.level > level && (
-        <p className={shared.csNote}>
-          Seu {view.header.name} está no nível {level}. Isto chega no nível{' '}
-          {item.level}.
-        </p>
-      )}
-
-      <div className={handles.csReadBody}>
         {power.summary && power.description && (
           <>
-            <h3>Resumo mecânico</h3>
-            <ClassDescription text={power.summary} renderText={linkify} />
-            <h3>Descrição completa</h3>
+            <h4>Resumo mecânico</h4>
+            <ClassDescription
+              text={power.summary}
+              renderText={linkify}
+              staff={!!view.staff}
+            />
+            <h4>Descrição completa</h4>
           </>
         )}
         <ClassDescription
           text={power.description || power.summary}
           tables={power.tables.map((t) => ({ headers: t.head, rows: t.rows }))}
           renderText={linkify}
+          staff={!!view.staff}
         />
         {!power.description && !power.summary && !power.tables.length && (
           <p className={shared.csNote}>Sem descrição registrada.</p>
         )}
         {choices.map((c) => (
           <div key={c.id} className={handles.csReadOptions}>
-            <h3>
+            <h4>
               {c.name}{' '}
               {edit?.fields && (
                 <EditTools
@@ -243,7 +274,7 @@ const Reader = ({ screen, item }: IProps) => {
                   }
                 />
               )}
-            </h3>
+            </h4>
             {c.options.length > 0 || c.freeText ? (
               <ul>
                 {c.options.map((o) => (
@@ -256,19 +287,17 @@ const Reader = ({ screen, item }: IProps) => {
             )}
           </div>
         ))}
-      </div>
 
-      {power.staff && (
-        <p className={shared.csPend}>
-          {power.staff.ref && <b>{power.staff.ref}. </b>}
-          {[...power.staff.pending, ...(power.staff.notes ?? [])].join(' ') ||
-            'Sem pendências.'}
-        </p>
-      )}
+        {power.staff && (
+          <p className={shared.csPend}>
+            {power.staff.ref && <b>{power.staff.ref}. </b>}
+            {[...power.staff.pending, ...(power.staff.notes ?? [])].join(' ') ||
+              'Sem pendências.'}
+          </p>
+        )}
 
-      <footer className={handles.csReadFoot}>
         {linked.length > 0 && (
-          <p>
+          <p className={shared.csNote}>
             Ligada a{' '}
             {linked.slice(0, 6).map((other, i) => (
               <Fragment key={other.key}>
@@ -284,43 +313,36 @@ const Reader = ({ screen, item }: IProps) => {
             ))}
           </p>
         )}
+      </Folio>
+
+      <footer className={handles.csReadFoot}>
+        {previous ? (
+          <button
+            type="button"
+            className={shared.csLink}
+            onClick={() => screen.openItem(previous)}
+          >
+            <ChevronLeftIcon />
+            {previous.power.name}
+          </button>
+        ) : (
+          <span />
+        )}
         <button type="button" className={shared.csBtn} onClick={copy}>
           Copiar para o post
         </button>
-        {edit && (
-          <EditTools
-            name={power.name}
-            onEdit={() => edit.power(item.scope, item.index)}
-            onRemove={
-              edit.removePower &&
-              (() => edit.removePower!(item.scope, item.index))
-            }
-          />
+        {next ? (
+          <button
+            type="button"
+            className={shared.csLink}
+            onClick={() => screen.openItem(next)}
+          >
+            {next.power.name}
+            <ChevronRightIcon />
+          </button>
+        ) : (
+          <span />
         )}
-        <div className={handles.csReadNav}>
-          {previous ? (
-            <button
-              type="button"
-              className={shared.csLink}
-              onClick={() => screen.openItem(previous)}
-            >
-              <ChevronLeftIcon />
-              {previous.power.name}
-            </button>
-          ) : (
-            <span />
-          )}
-          {next && (
-            <button
-              type="button"
-              className={shared.csLink}
-              onClick={() => screen.openItem(next)}
-            >
-              {next.power.name}
-              <ChevronRightIcon />
-            </button>
-          )}
-        </div>
       </footer>
     </aside>
   );

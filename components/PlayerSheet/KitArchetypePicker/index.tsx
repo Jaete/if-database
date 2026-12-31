@@ -11,6 +11,7 @@ import { sheetSounds } from '@/lib/sheetSounds';
 import { useEscapeLayer } from '@/hooks/useEscapeLayer';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import ActivationLabel from '../../ActivationLabel';
+import GameText from '../../GameText';
 import ClassDescription from '../../ClassDescription';
 import PowerUsage from '../../PowerUsage';
 import SearchBox from '../../SearchBox';
@@ -144,7 +145,7 @@ const KitArchetypePicker = ({
           </p>
         ))}
         {a.quote && <q>{a.quote}</q>}
-        {a.description[0] && <p>{a.description[0]}</p>}
+        {a.description[0] && <GameText text={a.description[0]} />}
         <h4>
           {now.length > 1 ? 'Entram agora, todas de uma vez' : 'Entra agora'}
         </h4>

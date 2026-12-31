@@ -880,6 +880,9 @@ $radiance: with-alpha($color-accent-line, 0.28);
   p {
     margin: 0;
     white-space: pre-line;
+  }
+  p,
+  .gt li {
     @include main-sm($color-text, $font-weight-regular);
   }
   dl {
@@ -914,6 +917,9 @@ $radiance: with-alpha($color-accent-line, 0.28);
   gap: $spacing-3;
   p {
     margin: 0;
+  }
+  p,
+  .gt li {
     @include main-md($color-text, $font-weight-regular, 1.6);
   }
 }
@@ -2209,7 +2215,8 @@ $radiance: with-alpha($color-accent-line, 0.28);
     h4 {
       @include cinzel-md($color-text, $font-weight-bold, 1.2, 0.04em);
     }
-    p {
+    p,
+    .gt li {
       @include main-xs($color-text, $font-weight-regular);
     }
   }

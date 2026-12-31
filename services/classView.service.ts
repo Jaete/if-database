@@ -27,7 +27,10 @@ export async function getClassView(slug: string): Promise<IClassView | null> {
       classIds: klass._id,
       ...(isStaff ? { status: { $ne: 'archived' } } : LISTED),
     })
-      .select('name slug circle summary')
+      // No description: the list only names them, the spell screen reads it.
+      .select(
+        'name slug circle summary schools school functions mpCost activations activationMode activationVariesBy feature'
+      )
       .lean<IClassSpellRow[]>();
     const list = spellListOf(spells, klass.kit?.casting);
     if (list) view.lists.push(list);

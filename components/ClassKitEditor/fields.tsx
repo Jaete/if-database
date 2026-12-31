@@ -1,6 +1,7 @@
 import type { TFormValues } from '@/lib/classKitEdits/screen';
 import { fieldSpec, parseTarget } from '@/lib/classKitEdits';
 import { archetypeFields } from '../ClassData/fields';
+import GameTextField from '../GameTextField';
 import ImageField from '../ImageField';
 import type { IPromptField } from '../PromptModal';
 
@@ -46,12 +47,29 @@ const line = (name: string, label: string): IPromptField => ({
   required: false,
 });
 
-const paragraphs = (name: string, label: string): IPromptField => ({
-  name,
-  label: `${label} (linha em branco separa parágrafos)`,
+/** A field whose text is formatted on screen: toolbar and preview. */
+const rich = (field: IPromptField, asParagraphs = false): IPromptField => ({
+  ...field,
   type: 'multiline',
-  required: false,
+  render: (value, onChange) => (
+    <GameTextField
+      label={field.label}
+      value={value}
+      paragraphs={asParagraphs}
+      onChange={onChange}
+    />
+  ),
 });
+
+const paragraphs = (name: string, label: string): IPromptField =>
+  rich(
+    {
+      name,
+      label: `${label} (linha em branco separa parágrafos)`,
+      required: false,
+    },
+    true
+  );
 
 const multiline = (name: string, label: string): IPromptField => ({
   name,
@@ -78,12 +96,12 @@ const inPlace = (target: string): IPromptField[] => {
         line('energyDie', 'Dado de Energia (ex.: d8 (Chi))'),
         line('resourceLabel', 'Recurso do dado (ex.: MP)'),
         number('archetypeLevel', 'Nível a partir do qual há arquétipo'),
-        multiline('stanceSwitch', 'Como se troca de postura'),
+        rich(multiline('stanceSwitch', 'Como se troca de postura')),
       ];
     case 'info':
       return [multiline('value', parsed.id)];
     case 'stance':
-      return [line('name', 'Nome'), multiline('summary', 'Efeito')];
+      return [line('name', 'Nome'), rich(multiline('summary', 'Efeito'))];
     case 'level':
       return [
         multiline('summary', 'Ganhos da classe-base (separados por ;)'),
@@ -191,7 +209,8 @@ export function formFields(
       imageField('image', 'Imagem do arquétipo', 'landscape', onUploading),
       line('tagline', 'Citação'),
       line('roles', 'Papéis (separados por vírgula)'),
-      description,
+      // The kit keeps it as paragraphs.
+      rich({ ...description, label: 'Descrição' }, true),
     ];
   }
   // Required only where there is something to lose: a piece that never had the
@@ -200,7 +219,8 @@ export function formFields(
     ...field,
     initialValue: values[field.name] ?? '',
     required:
-      !field.render &&
+      // An image can be removed; a text cannot be emptied where required.
+      (!field.render || field.type === 'multiline') &&
       !!values[field.name] &&
       !!fieldSpec({ target, field: field.name })?.required,
   }));

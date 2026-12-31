@@ -1,9 +1,11 @@
 'use client';
 
 import { useState } from 'react';
+import { stripMarks } from '@/lib/gameText/plain';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { CloseIcon, EyeIcon } from '../../Icons';
 import Modal from '@/components/Modal';
+import GameText from '../../GameText';
 import DetailCard from '../DetailCard';
 import { useSideReader } from '../useSideReader';
 import ArchetypePicker from './ArchetypePicker';
@@ -71,9 +73,9 @@ const ArchetypePanel = () => {
             )}
 
             {archetype.description && (
-              <p className={handles.sheetArchetypeNote}>
-                {archetype.description}
-              </p>
+              <div className={handles.sheetArchetypeNote}>
+                <GameText text={archetype.description} />
+              </div>
             )}
           </div>
 
@@ -136,7 +138,7 @@ const ArchetypePanel = () => {
                   <span>{row.name}</span>
                   {row.description && (
                     <span className={handles.sheetMasterSummary}>
-                      {row.description}
+                      {stripMarks(row.description)}
                     </span>
                   )}
                 </span>
@@ -215,9 +217,13 @@ const ArchetypePanel = () => {
             <span className={handles.sheetReaderKicker}>
               {archetype.name || 'Arquétipo'}
             </span>
-            <p className={handles.sheetReaderText}>
-              {reader.reading.description || 'Sem descrição.'}
-            </p>
+            <div className={handles.sheetReaderText}>
+              {reader.reading.description?.trim() ? (
+                <GameText text={reader.reading.description} />
+              ) : (
+                'Sem descrição.'
+              )}
+            </div>
           </div>
         )}
       </Modal>

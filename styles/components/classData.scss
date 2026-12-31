@@ -206,19 +206,14 @@
 .clsAboutBody {
   max-width: 68ch;
 
-  .clsDescText,
-  .clsDescBullets {
+  .clsDesc {
     @include main-md($color-text, $font-weight-regular, 1.7);
     max-width: none;
-    margin: 0 0 $spacing-4;
-  }
-
-  .clsDescBullets {
-    padding-left: $spacing-5;
+    gap: $spacing-4;
   }
 
   // Capitular: a primeira letra do texto.
-  > div:first-child > .clsDescText:first-child::first-letter {
+  > .clsDesc:first-child > .gtText:first-child::first-letter {
     float: left;
     padding: 0.08em $spacing-2 0 0;
     @include cinzel-3xl($color-accent, $font-weight-bold, 0.9);
@@ -262,17 +257,6 @@
 
 .clsAboutEditor {
   max-width: 68ch;
-}
-
-.clsAboutInput {
-  display: block;
-  width: 100%;
-  min-height: $spacing-20 * 3.6;
-  padding: $spacing-4;
-  border-radius: $radius-md;
-  resize: vertical;
-  @include main-md($color-text, $font-weight-regular, 1.7);
-  @include field-input;
 }
 
 .clsAboutFoot {

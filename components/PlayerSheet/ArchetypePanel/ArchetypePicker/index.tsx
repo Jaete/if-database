@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { featureKey } from '@/db/l10n/classes';
+import { stripMarks } from '@/lib/gameText/plain';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import Modal from '@/components/Modal';
 import ArchetypePickerHandles from './handles';
@@ -108,7 +109,7 @@ const ArchetypePicker = ({
                         reticências que diz que há mais para ler. */}
                     {feature.description && (
                       <span className={handles.sheetPickerDesc}>
-                        {feature.description}
+                        {stripMarks(feature.description)}
                       </span>
                     )}
                   </button>

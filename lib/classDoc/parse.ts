@@ -54,6 +54,29 @@ export const skip = (ctx: IParseContext, lines: number[], reason: string) =>
 
 export const textOf = (block: IBlock) => clean(block.raw.join(' '));
 
+const NUMBERED = /^\s*\d{1,3}[.)]\s/;
+
+/** A note keeps the line breaks that carry its tables and lists. */
+export function noteTextOf(block: IBlock): string {
+  const perLine = block.kind === 'table' || block.kind === 'bullets';
+  const numbered = NUMBERED.test(block.raw[0]);
+  if (!perLine && !numbered) return textOf(block);
+  // Lines that only wrap a numbered item stay with it.
+  const groups: string[][] = [];
+  for (const line of block.raw) {
+    if (perLine || NUMBERED.test(line)) groups.push([line]);
+    else groups[groups.length - 1].push(line);
+  }
+  return groups
+    .map((lines) => {
+      // The indent is what makes a sublist.
+      const indent = /^ */.exec(lines[0])![0];
+      return indent + clean(lines.join(' '));
+    })
+    .join('\n')
+    .trim();
+}
+
 export const error = (
   ctx: IParseContext,
   where: string,
@@ -63,7 +86,7 @@ export const error = (
 
 /** Staff only: editorial control, never a rule of the game. */
 export const note = (ctx: IParseContext, section: string, block: IBlock) => {
-  ctx.kit.notes.push({ section, text: textOf(block) });
+  ctx.kit.notes.push({ section, text: noteTextOf(block) });
   take(ctx, block);
 };
 

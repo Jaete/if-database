@@ -3,8 +3,9 @@
 import type { ReactNode } from 'react';
 import type { IPlayerSpell } from '@/db/citizens/citizen';
 import { useCssHandles } from '@/hooks/useCssHandles';
-import { SPELL_FIELDS } from '@/db/l10n/spells';
+import { SPELL_FIELDS, spellSchoolText } from '@/db/l10n/spells';
 import { circleName } from '@/lib/classRules/casting';
+import GameText from '../../GameText';
 import { CloseIcon, LockIcon } from '../../Icons';
 import { costText } from '../kitSpellsModel';
 import KitSpellsHandles from '../kitSpellsHandles';
@@ -22,6 +23,11 @@ interface IProps {
 /** The open spell, beside the list (in its place when narrow). */
 const Reading = ({ spell, circle, onClose, why, children }: IProps) => {
   const handles = useCssHandles(KitSpellsHandles);
+  // A grimoire spell lists `schools`; the sheet field is `school`.
+  const fields = {
+    ...spell,
+    school: spellSchoolText(spell) || undefined,
+  };
   return (
     <article
       className={handles.ksDetail}
@@ -53,14 +59,20 @@ const Reading = ({ spell, circle, onClose, why, children }: IProps) => {
           <dt>Custo</dt>
           <dd>{costText(spell.mpCost)}</dd>
         </div>
-        {SPELL_FIELDS.filter((f) => spell[f.name]).map((f) => (
+        {SPELL_FIELDS.filter((f) => fields[f.name]).map((f) => (
           <div key={f.name}>
             <dt>{f.label}</dt>
-            <dd>{String(spell[f.name])}</dd>
+            <dd>{String(fields[f.name])}</dd>
           </div>
         ))}
       </dl>
-      <p className={handles.ksBody}>{spell.description || 'Sem descrição.'}</p>
+      <div className={handles.ksBody}>
+        {spell.description?.trim() ? (
+          <GameText text={spell.description} />
+        ) : (
+          'Sem descrição.'
+        )}
+      </div>
       {children}
     </article>
   );
