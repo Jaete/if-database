@@ -263,6 +263,8 @@ export interface IClassView {
     supersededBy?: string;
     pendings: { target: string; text: string }[];
     notes: { section: string; text: string }[];
+    /** What the in-place forms open with, by edit target and field. */
+    values?: Record<string, Record<string, string>>;
     edits?: IClassViewEdit[];
     cardImage?: string;
     shortDescription?: string;

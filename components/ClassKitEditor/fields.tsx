@@ -1,5 +1,5 @@
 import type { TFormValues } from '@/lib/classKitEdits/screen';
-import { fieldSpec } from '@/lib/classKitEdits';
+import { fieldSpec, parseTarget } from '@/lib/classKitEdits';
 import { archetypeFields } from '../ClassData/fields';
 import ImageField from '../ImageField';
 import type { IPromptField } from '../PromptModal';
@@ -53,6 +53,74 @@ const paragraphs = (name: string, label: string): IPromptField => ({
   required: false,
 });
 
+const multiline = (name: string, label: string): IPromptField => ({
+  name,
+  label,
+  type: 'multiline',
+  required: false,
+});
+
+const number = (name: string, label: string): IPromptField => ({
+  name,
+  label,
+  type: 'number',
+  required: false,
+});
+
+/** Fields only reached by their own pencil, by target type. */
+const inPlace = (target: string): IPromptField[] => {
+  const parsed = parseTarget(target);
+  switch (parsed?.type) {
+    case 'class':
+      return [
+        line('name', 'Nome da classe'),
+        line('hitDie', 'Dado de Vida (ex.: d8)'),
+        line('energyDie', 'Dado de Energia (ex.: d8 (Chi))'),
+        line('resourceLabel', 'Recurso do dado (ex.: MP)'),
+        number('archetypeLevel', 'Nível a partir do qual há arquétipo'),
+        multiline('stanceSwitch', 'Como se troca de postura'),
+      ];
+    case 'info':
+      return [multiline('value', parsed.id)];
+    case 'stance':
+      return [line('name', 'Nome'), multiline('summary', 'Efeito')];
+    case 'level':
+      return [
+        multiline('summary', 'Ganhos da classe-base (separados por ;)'),
+        number('proficiencyBonus', 'Bônus de proficiência'),
+        number('techniquePicks', 'Técnicas novas neste nível'),
+        number('abilityScorePoints', 'Pontos de atributo'),
+        number('generalTalents', 'Talentos'),
+        {
+          name: 'archetypeMilestone',
+          label: 'Marco do arquétipo',
+          required: false,
+          options: [
+            { value: 'nao', label: 'Não' },
+            { value: 'sim', label: 'Sim' },
+          ],
+        },
+      ];
+    case 'choice':
+      return [
+        line('name', 'Nome'),
+        multiline('options', 'Opções (uma por linha, na mesma ordem)'),
+      ];
+    case 'archetype':
+      return [
+        line('requirement', 'Requisito'),
+        line('dc', 'CD'),
+        line(
+          'profile',
+          'Barras de 1 a 5: Ofensividade, Resistência, Controle, Mobilidade, Proteção (ex.: 3, 4, 2, 5, 1)'
+        ),
+        multiline('profileNote', 'Nota das barras'),
+      ];
+    default:
+      return [];
+  }
+};
+
 const classFields = (
   removeClass: string,
   onUploading: (uploading: boolean) => void
@@ -65,6 +133,10 @@ const classFields = (
     onUploading,
     removeClass
   ),
+  line('hitDie', 'Dado de Vida (ex.: d8)'),
+  line('energyDie', 'Dado de Energia (ex.: d8 (Chi))'),
+  line('resourceLabel', 'Recurso do dado (ex.: MP)'),
+  line('attributes', 'Atributos'),
   line('roles', 'Papéis (separados por vírgula)'),
   line('identity', 'Frase de identidade'),
   line('shortDescription', 'Descrição curta (card), vazia usa a identidade'),
@@ -89,16 +161,28 @@ const classFields = (
 
 /**
  * The fields of the class or of an archetype, filled with the values it opened
- * with. Abilities have their own form (`PowerForm`).
+ * with, or just the ones named in `only`. Abilities have their own form
+ * (`PowerForm`).
  */
 export function formFields(
   target: string,
   values: TFormValues,
   removeClass: string,
-  onUploading: (uploading: boolean) => void
+  onUploading: (uploading: boolean) => void,
+  only?: string[]
 ): IPromptField[] {
   let fields: IPromptField[];
-  if (target === 'class') {
+  if (only) {
+    const all = [
+      ...inPlace(target),
+      ...(target === 'class' ? classFields(removeClass, onUploading) : []),
+    ];
+    fields = only.flatMap((name) => {
+      const found = all.find((field) => field.name === name);
+      // A set with no options has none to rename.
+      return found && (name !== 'options' || values.options) ? [found] : [];
+    });
+  } else if (target === 'class') {
     fields = classFields(removeClass, onUploading);
   } else {
     const [name, description] = archetypeFields();

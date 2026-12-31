@@ -454,6 +454,25 @@ const Levels = ({ screen }: IProps) => {
               <h3>Nível {n}</h3>
               <div className={handles.csLvArrows}>
                 {levelTools(n)}
+                {edit?.fields && (
+                  <EditTools
+                    name={`nível ${n}`}
+                    onEdit={() =>
+                      edit.fields!(
+                        `level:${n}`,
+                        [
+                          'summary',
+                          'proficiencyBonus',
+                          'techniquePicks',
+                          'abilityScorePoints',
+                          'generalTalents',
+                          'archetypeMilestone',
+                        ],
+                        `nível ${n}`
+                      )
+                    }
+                  />
+                )}
                 <button
                   type="button"
                   aria-label="Nível anterior"

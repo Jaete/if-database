@@ -136,11 +136,11 @@ test('refuses fields outside the list, unknown pieces and bad values', () => {
       { name: 'KitEditError' },
       `${target} ${field}`
     );
-  refused('class', 'name', 'Outro');
-  refused('class', 'hitDie', 'd20');
+  refused('class', 'name', ' ');
+  refused('class', 'hitDie', 'nenhum');
   refused('class', 'constructor', 'x');
   refused('class', 'cardImage', 'x');
-  refused('power:ponto', 'level', '2');
+  refused('power:ponto', 'level', '99');
   refused('power:ponto', 'costs', '1');
   refused('archetype:tecelao', 'profile', 'x');
   refused('stance:firme', 'name', 'x');
@@ -149,6 +149,97 @@ test('refuses fields outside the list, unknown pieces and bad values', () => {
   refused('class', 'presentation', '\n\n');
   refused('class', 'image', 'javascript:alert(1)');
   refused('class', 'identity', 3);
+});
+
+const withPieces = {
+  ...base,
+  energyDie: 'd8 (Chi)',
+  info: [
+    ...base.info,
+    { label: 'CI', value: '4', pending: ['conferir'] },
+    { label: 'Dado de Energia', value: 'd8 (Chi)', pending: [] },
+  ],
+  stances: [
+    {
+      id: 'firme',
+      name: 'Firme',
+      summary: 'Fica.',
+      status: 'published' as const,
+      pending: [],
+    },
+  ],
+  choiceSets: [
+    {
+      id: 'cd',
+      name: 'CD',
+      options: [{ id: 'for', name: 'Forte' }],
+      status: 'published' as const,
+      pending: [],
+    },
+  ],
+  powers: base.powers.map((p) =>
+    p.id === 'ponto' ? { ...p, tags: ['Postura Firme'] } : p
+  ),
+};
+
+test('edits fact rows, stances, levels, choices and archetype rules', () => {
+  const edits = [
+    edit('info:CI', 'value', '5'),
+    edit('class', 'name', 'Outra'),
+    edit('class', 'energyDie', 'd10 (Chi)'),
+    edit('stance:firme', 'name', 'Rocha'),
+    edit('level:2', 'techniquePicks', '1'),
+    edit('level:2', 'summary', 'Outro ganho'),
+    edit('choice:cd', 'options', 'Vigor'),
+    edit('archetype:tecelao', 'profile', '1, 2, 3, 4, 5'),
+    edit('archetype:tecelao', 'requirement', 'Ter agulha.'),
+    edit('power:casa', 'level', '2'),
+  ];
+  const saved = edits.map((e) => ({
+    ...e,
+    value: validateKitEdit(withPieces, e, e.value),
+  }));
+  const { kit, orphans } = applyKitEdits(withPieces, saved);
+  assert.deepEqual(orphans, []);
+  assert.equal(kit.name, 'Outra');
+  const row = (label: string) => kit.info.find((i) => i.label === label);
+  assert.deepEqual(row('CI'), { label: 'CI', value: '5', pending: [] });
+  assert.equal(row('Dado de Energia')?.value, 'd10 (Chi)');
+  assert.deepEqual(kit.powers[0].tags, ['Postura Rocha']);
+  assert.equal(kit.progression[1].techniquePicks, 1);
+  assert.equal(kit.progression[0].baseAbilities, 'Nome nó');
+  assert.deepEqual(kit.choiceSets[0].options, [{ id: 'for', name: 'Vigor' }]);
+  assert.equal(kit.archetypes[0].profile?.protection, 5);
+  assert.equal(kit.archetypes[0].availability, 'Ter agulha.');
+  const view = selectClassView(
+    { edition: 2, slug: kit.slug, name: kit.name, kit, kitEdits: [] } as never,
+    { isStaff: true }
+  )!;
+  assert.equal(targetValues(view, 'info:CI')?.value, '5');
+  assert.equal(targetValues(view, 'level:2')?.techniquePicks, '1');
+  assert.equal(editLabel(view, edits[0]), 'CI · Valor');
+});
+
+test('confirming a pending row is an edit', () => {
+  assert.equal(
+    matchesDocument(withPieces, edit('info:CI', 'value', '4')),
+    false
+  );
+});
+
+test('refuses values the sheet could not read', () => {
+  const refused = (target: string, field: string, value: string) =>
+    assert.throws(
+      () => validateKitEdit(withPieces, { target, field }, value),
+      { name: 'KitEditError' },
+      `${target} ${field}`
+    );
+  refused('info:Proficiências em armas', 'value', 'Todas');
+  refused('class', 'energyDie', 'd8');
+  refused('level:2', 'techniquePicks', 'dois');
+  refused('level:2', 'archetypeMilestone', 'talvez');
+  refused('choice:cd', 'options', 'A\nB');
+  refused('archetype:tecelao', 'profile', '1, 2');
 });
 
 test('refuses a table marker that does not exist', () => {
@@ -474,6 +565,164 @@ test('screen values are the document values; only changes are sent', () => {
     editLabel(view, { target: 'power:ponto', field: 'name' }),
     'Alinhavo · Nome'
   );
+});
+
+const trio = () =>
+  changed((k) => {
+    k.choiceSets = [
+      {
+        id: 'cd',
+        name: 'CD',
+        options: [
+          { id: 'con', name: 'CON' },
+          { id: 'des', name: 'DES' },
+          { id: 'for', name: 'FOR' },
+        ],
+        status: 'published',
+        pending: [],
+      },
+      {
+        id: 'linha',
+        name: 'Linha',
+        options: [
+          { id: 'a', name: 'Algodão' },
+          { id: 'b', name: 'Seda' },
+        ],
+        status: 'published',
+        pending: [],
+      },
+    ];
+    k.powers[0].requires = [
+      { kind: 'text', text: 'Ter agulha.' },
+      { kind: 'level', min: 2 },
+      { kind: 'size', text: 'Ser pequeno.' } as never,
+    ];
+  });
+const saved = (kit: IClassKit, target: string, field: string, value: string) =>
+  edit(target, field, validateKitEdit(kit, { target, field }, value));
+
+test('option names follow their ids through a reimport', () => {
+  const kit = trio();
+  const rename = saved(kit, 'choice:linha', 'options', 'Juta\nSeda');
+  const reordered: IClassKit = JSON.parse(JSON.stringify(kit));
+  reordered.choiceSets[1].options.reverse();
+  assert.deepEqual(
+    applyKitEdits(reordered, [rename]).kit.choiceSets[1].options,
+    [
+      { id: 'b', name: 'Seda' },
+      { id: 'a', name: 'Juta' },
+    ]
+  );
+  const grown: IClassKit = JSON.parse(JSON.stringify(kit));
+  grown.choiceSets[1].options.unshift({ id: 'c', name: 'Lã' });
+  const { kit: after, orphans } = applyKitEdits(grown, [rename]);
+  assert.deepEqual(after.choiceSets, grown.choiceSets);
+  assert.deepEqual(orphans, [rename]);
+  assert.equal(classifyKitEdits(kit, grown, [rename])[0].fate, 'orphan');
+  const caught = applyKitEdits(kit, [rename]).kit;
+  assert.equal(classifyKitEdits(kit, caught, [rename])[0].fate, 'same');
+});
+
+test('requirement wordings follow the line they replaced', () => {
+  const kit = trio();
+  const typed = 'Levar agulha.\nSer pequeno.';
+  const rename = saved(kit, 'power:ponto', 'requirementText', typed);
+  const texts = (k: IClassKit) =>
+    k.powers[0].requires!.flatMap((r) => ('text' in r ? [r.text] : []));
+  const reordered: IClassKit = JSON.parse(JSON.stringify(kit));
+  reordered.powers[0].requires!.reverse();
+  assert.deepEqual(texts(applyKitEdits(reordered, [rename]).kit), [
+    'Ser pequeno.',
+    'Levar agulha.',
+  ]);
+  const replaced: IClassKit = JSON.parse(JSON.stringify(kit));
+  replaced.powers[0].requires![0] = { kind: 'text', text: 'Outro.' };
+  const { kit: after, orphans } = applyKitEdits(replaced, [rename]);
+  assert.deepEqual(after.powers[0].requires, replaced.powers[0].requires);
+  assert.deepEqual(orphans, [rename]);
+  // Editing again over the edited wording still binds to the document's.
+  const standing = applyKitEdits(kit, [rename]).kit;
+  const again = edit(
+    'power:ponto',
+    'requirementText',
+    validateKitEdit(kit, rename, 'Usar dedal.\nSer pequeno.', standing)
+  );
+  assert.equal(texts(applyKitEdits(kit, [again]).kit)[0], 'Usar dedal.');
+  const view = selectClassView(
+    {
+      edition: 2,
+      slug: kit.slug,
+      name: kit.name,
+      kit: standing,
+      kitBase: kit,
+      kitEdits: [{ ...rename, by: 'a', at: new Date() }],
+    } as never,
+    { isStaff: true }
+  )!;
+  assert.equal(view.staff?.edits?.[0].value, typed);
+});
+
+test('attribute options cannot trade places', () => {
+  const kit = trio();
+  const at = ['choice:cd', 'options'] as const;
+  refusal(kit, ...at, 'DES\nCON\nFOR', /não pode virar/);
+  refusal(kit, ...at, 'SAB\nDES\nFOR', /não pode virar/);
+  accepts(kit, ...at, 'CON\nDES\nFOR');
+});
+
+test('the DC guard reads abbreviations as the sheet does', () => {
+  const kit = changed((k) => (k.archetypes[0].dc = '8 + CON'));
+  const at = ['archetype:tecelao', 'dc'] as const;
+  refusal(kit, ...at, '8 + con', /Mantenha um atributo/);
+  accepts(kit, ...at, '8 + DES');
+  accepts(kit, ...at, '8 + MOD energético');
+});
+
+test('a summary edit settles only what was pending about it', () => {
+  const kit = changed((k) => {
+    k.progression[1].pending = [
+      'Desenvolvimento universal: x',
+      'Habilidades-base: a definir',
+    ];
+  });
+  const { kit: after } = applyKitEdits(kit, [
+    edit('level:2', 'summary', 'Ganho novo'),
+  ]);
+  assert.deepEqual(after.progression[1].pending, [
+    'Desenvolvimento universal: x',
+  ]);
+  const open = selectClassView(
+    {
+      edition: 2,
+      slug: kit.slug,
+      name: kit.name,
+      kit: { ...after, status: 'published' },
+    } as never,
+    { isStaff: false }
+  )!;
+  assert.equal(open.progression[1].summary, 'Ganho novo');
+});
+
+test('dice and attributes a class lacks can be filled', () => {
+  const kit = changed((k) => {
+    delete k.hitDie;
+    delete k.energyDie;
+    k.info = k.info.filter((i) => i.label !== 'Atributos');
+  });
+  const edits = [
+    saved(kit, 'class', 'hitDie', 'd10'),
+    saved(kit, 'class', 'energyDie', 'd6'),
+    saved(kit, 'class', 'attributes', 'DES e CON'),
+  ];
+  const { kit: after } = applyKitEdits(kit, edits);
+  const view = selectClassView(
+    { edition: 2, slug: kit.slug, name: kit.name, kit: after } as never,
+    { isStaff: true }
+  )!;
+  assert.equal(view.header.hitDie, 'd10');
+  assert.equal(view.header.energy?.die, 'd6');
+  assert.equal(view.header.attributes, 'DES e CON');
+  assert.equal(targetValues(view, 'class')?.attributes, 'DES e CON');
 });
 
 const asyncTest = async () => {

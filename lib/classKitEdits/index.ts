@@ -21,12 +21,34 @@ import {
   type TUsageJsonField,
 } from './usage';
 import { parseTables, tablesError, tablesText } from './tables';
+import { bindValue, isBoundField, plainValue, valueFor } from './bound';
+import { refusalOf } from './guards';
+import {
+  applyArchetypeRule,
+  applyClassValue,
+  applyPowerRule,
+  applyToChoice,
+  applyToInfo,
+  applyToLevel,
+  applyToStance,
+  archetypeRuleValue,
+  assign,
+  choiceValue,
+  classValue,
+  findInfo,
+  isSummaryPending,
+  levelValue,
+  lines,
+  powerRuleValue,
+  renameStanceTags,
+  stanceValue,
+} from './pieces';
 
 /**
  * `line`: one line of text. `text`: free text. `paragraphs`: a list, one
  * paragraph per blank-line block. `list`: comma separated. `image`: a URL.
  * `json`: a structure of the "Uso" part (see `./usage`). `tables`: see
- * `./tables`.
+ * `./tables`. `lines`: a list, one item per line. `int`: a whole number.
  */
 export type TKitFieldKind =
   | 'line'
@@ -35,16 +57,27 @@ export type TKitFieldKind =
   | 'list'
   | 'image'
   | 'json'
-  | 'tables';
+  | 'tables'
+  | 'lines'
+  | 'int';
 
 export interface IKitFieldSpec {
   kind: TKitFieldKind;
   required?: boolean;
   /** Longest canonical value. */
   max: number;
+  /** `int` only. */
+  range?: [number, number];
 }
 
-export type TKitTargetType = 'class' | 'archetype' | 'power';
+export type TKitTargetType =
+  | 'class'
+  | 'archetype'
+  | 'power'
+  | 'info'
+  | 'stance'
+  | 'level'
+  | 'choice';
 
 const image: IKitFieldSpec = { kind: 'image', required: true, max: 2000 };
 const name: IKitFieldSpec = { kind: 'line', required: true, max: 120 };
@@ -52,12 +85,24 @@ const line: IKitFieldSpec = { kind: 'line', max: 500 };
 const text: IKitFieldSpec = { kind: 'text', max: 20000 };
 const list: IKitFieldSpec = { kind: 'list', max: 300 };
 const json: IKitFieldSpec = { kind: 'json', max: 20000 };
+const many: IKitFieldSpec = { kind: 'lines', max: 5000 };
+const int = (min: number, max: number): IKitFieldSpec => ({
+  kind: 'int',
+  max: 3,
+  range: [min, max],
+});
 
 export const KIT_EDIT_FIELDS: Record<
   TKitTargetType,
   Record<string, IKitFieldSpec>
 > = {
   class: {
+    name,
+    hitDie: { kind: 'line', max: 200 },
+    energyDie: { kind: 'line', max: 200 },
+    resourceLabel: { kind: 'line', max: 80 },
+    archetypeLevel: int(1, 20),
+    stanceSwitch: text,
     image,
     presentation: { kind: 'paragraphs', required: true, max: 20000 },
     identity: line,
@@ -67,6 +112,7 @@ export const KIT_EDIT_FIELDS: Record<
     armor: line,
     weapons: line,
     shields: line,
+    attributes: line,
   },
   archetype: {
     name,
@@ -74,8 +120,27 @@ export const KIT_EDIT_FIELDS: Record<
     tagline: line,
     roles: list,
     description: { kind: 'paragraphs', required: true, max: 20000 },
+    profile: { kind: 'list', max: 20 },
+    profileNote: line,
+    dc: { kind: 'line', max: 500 },
+    requirement: line,
   },
+  info: { value: { kind: 'line', required: true, max: 5000 } },
+  stance: { name, summary: { kind: 'text', required: true, max: 5000 } },
+  level: {
+    proficiencyBonus: int(0, 20),
+    techniquePicks: int(0, 10),
+    abilityScorePoints: int(0, 20),
+    generalTalents: int(0, 10),
+    archetypeMilestone: { kind: 'line', max: 3 },
+    summary: { kind: 'line', max: 2000 },
+  },
+  choice: { name, options: many },
   power: {
+    level: int(1, 20),
+    tags: many,
+    requirementText: many,
+    repeatable: { kind: 'line', max: 5 },
     name,
     summary: line,
     description: text,
@@ -123,6 +188,12 @@ export const PROFICIENCY_LABELS: Record<string, string> = {
   shields: 'Proficiências em escudos',
 };
 
+/** Fact rows edited as fields of the class: one may have to be created. */
+export const ROW_FIELDS: Record<string, string> = {
+  ...PROFICIENCY_LABELS,
+  attributes: 'Atributos',
+};
+
 export interface IKitEditKey {
   target: string;
   field: string;
@@ -146,7 +217,9 @@ export function parseTarget(
   target: string
 ): { type: TKitTargetType; id: string } | null {
   if (target === 'class') return { type: 'class', id: '' };
-  const match = /^(archetype|power):(.+)$/.exec(target);
+  const match = /^(archetype|power|info|stance|level|choice):(.+)$/.exec(
+    target
+  );
   return match ? { type: match[1] as TKitTargetType, id: match[2] } : null;
 }
 
@@ -190,6 +263,12 @@ function canonical(kind: TKitFieldKind, raw: string): string {
   if (kind === 'list') return items(value).join(', ');
   if (kind === 'line') return value.replace(/\s*\n\s*/g, ' ').trim();
   if (kind === 'tables') return tablesText(parseTables(value));
+  if (kind === 'lines') return lines(value).join('\n');
+  // Not a number stays as typed, for validation to refuse.
+  if (kind === 'int') {
+    const digits = value.trim();
+    return /^\d+$/.test(digits) ? String(Number(digits)) : digits;
+  }
   return value.trim();
 }
 
@@ -197,14 +276,33 @@ const findArchetype = (kit: IClassKit, id: string) =>
   kit.archetypes.find((a) => a.id === id);
 const findPower = (kit: IClassKit, id: string) =>
   kit.powers.find((p) => p.id === id);
+const findStance = (kit: IClassKit, id: string) =>
+  kit.stances.find((s) => s.id === id);
+const findLevel = (kit: IClassKit, id: string) =>
+  kit.progression.find((l) => String(l.level) === id);
+const findChoice = (kit: IClassKit, id: string) =>
+  kit.choiceSets.find((c) => c.id === id);
+
+const PIECES = {
+  archetype: findArchetype,
+  power: findPower,
+  // Proficiency and attribute rows are edited as fields of the class.
+  info: (kit: IClassKit, id: string) =>
+    Object.values(ROW_FIELDS).includes(id) ? undefined : findInfo(kit, id),
+  stance: findStance,
+  level: findLevel,
+  choice: findChoice,
+};
+
+/** The piece is there and, for a list, still has the entries that were edited. */
+export const appliesTo = (kit: IClassKit, edit: IKitEditValue) =>
+  targetExists(kit, edit.target) && valueFor(kit, edit, edit.value) !== null;
 
 export function targetExists(kit: IClassKit, target: string): boolean {
   const parsed = parseTarget(target);
   if (!parsed) return false;
   if (parsed.type === 'class') return true;
-  return parsed.type === 'archetype'
-    ? !!findArchetype(kit, parsed.id)
-    : !!findPower(kit, parsed.id);
+  return !!PIECES[parsed.type](kit, parsed.id);
 }
 
 /** Markers of the text that point at no table of the piece. */
@@ -222,6 +320,8 @@ export function missingTables(
     .filter((m) => Number(m[1]) >= count)
     .map((m) => m[0]);
 }
+
+const ANATOMY_TAGS = ['anatomia', 'armas naturais'];
 
 const KNOWN_PHRASE = 'escolha uma técnica ativa iniciante conhecida';
 
@@ -262,7 +362,9 @@ export function assertEngineText(
   { target, field }: IKitEditKey
 ): void {
   const parsed = parseTarget(target);
-  if (!parsed || parsed.type === 'class') return;
+  if (!parsed || (parsed.type !== 'power' && parsed.type !== 'archetype')) {
+    return;
+  }
   const find = parsed.type === 'power' ? findPower : findArchetype;
   const [original, before, after] = [base, current, next].map((kit) =>
     find(kit, parsed.id)
@@ -276,6 +378,16 @@ export function assertEngineText(
   const [from, was, to] = [original, before, after] as IKitPower[];
   const changes = (read: (power: IKitPower) => boolean) =>
     read(to) !== read(was) && read(to) !== read(from);
+
+  const anatomy = (power: IKitPower) =>
+    power.tags.some((t) => ANATOMY_TAGS.includes(t.toLowerCase()));
+  if (field === 'tags' && changes(anatomy)) {
+    throw new KitEditError(
+      anatomy(was)
+        ? 'Mantenha a palavra-chave de anatomia: é por ela que a ficha confere a raça.'
+        : 'Não acrescente “Anatomia” nem “Armas Naturais”: a ficha passaria a conferir a raça.'
+    );
+  }
 
   const asks = (power: IKitPower) => KNOWN_BEGINNER.test(power.description);
   if (field === 'description' && changes(asks)) {
@@ -353,6 +465,15 @@ export function validateKitEdit(
   if (value.length > spec.max) {
     throw new KitEditError(`Texto longo demais (máximo ${spec.max}).`);
   }
+  if (spec.kind === 'int' && value) {
+    const [min, max] = spec.range!;
+    if (!/^\d+$/.test(value) || Number(value) < min || Number(value) > max) {
+      throw new KitEditError(`Escreva um número de ${min} a ${max}.`);
+    }
+  }
+  if (key.field === 'archetypeMilestone' && !['sim', 'nao'].includes(value)) {
+    throw new KitEditError('Valor inválido.');
+  }
   if (spec.kind === 'image' && !isImageUrl(value)) {
     throw new KitEditError('Imagem inválida.');
   }
@@ -378,7 +499,8 @@ export function validateKitEdit(
   ) {
     throw new KitEditError('O nome não pode ter ponto e vírgula (;).');
   }
-  const next = applyKitEdits(current, [{ ...key, value }]).kit;
+  const applied = isBoundField(key) ? bindValue(current, key, value) : value;
+  const next = applyKitEdits(current, [{ ...key, value: applied }]).kit;
   if (spec.kind === 'tables') {
     const text = documentValue(next, { ...key, field: 'description' });
     const left = missingTables(next, key.target, text);
@@ -388,8 +510,15 @@ export function validateKitEdit(
       );
     }
   }
+  const refusal = refusalOf(
+    current,
+    next,
+    { ...parseTarget(key.target)!, field: key.field },
+    value
+  );
+  if (refusal) throw new KitEditError(refusal);
   assertEngineText(base, current, next, key);
-  return value;
+  return isBoundField(key) ? bindValue(base, key, value) : value;
 }
 
 /**
@@ -428,7 +557,24 @@ export function cardFieldValue(
 export function documentValue(kit: IClassKit, key: IKitEditKey): string {
   const parsed = parseTarget(key.target);
   if (!parsed) return '';
+  if (parsed.type === 'info') {
+    return findInfo(kit, parsed.id)?.value ?? '';
+  }
+  if (parsed.type === 'stance') {
+    const stance = findStance(kit, parsed.id);
+    return stance ? stanceValue(stance, key.field) : '';
+  }
+  if (parsed.type === 'level') {
+    const row = findLevel(kit, parsed.id);
+    return row ? levelValue(row, key.field) : '';
+  }
+  if (parsed.type === 'choice') {
+    const set = findChoice(kit, parsed.id);
+    return set ? choiceValue(set, key.field) : '';
+  }
   if (parsed.type === 'class') {
+    const own = classValue(kit, key.field);
+    if (own !== null) return own;
     switch (key.field) {
       case 'image':
         return kit.image?.url ?? '';
@@ -444,14 +590,15 @@ export function documentValue(kit: IClassKit, key: IKitEditKey): string {
         return kit.shortDescription ?? derivedShortDescription(kit) ?? '';
       default:
         return (
-          kit.info.find((i) => i.label === PROFICIENCY_LABELS[key.field])
-            ?.value ?? ''
+          kit.info.find((i) => i.label === ROW_FIELDS[key.field])?.value ?? ''
         );
     }
   }
   if (parsed.type === 'archetype') {
     const piece = findArchetype(kit, parsed.id);
     if (!piece) return '';
+    const rule = archetypeRuleValue(kit, piece, key.field);
+    if (rule !== null) return rule;
     switch (key.field) {
       case 'name':
         return piece.name;
@@ -468,6 +615,8 @@ export function documentValue(kit: IClassKit, key: IKitEditKey): string {
   const power = findPower(kit, parsed.id);
   if (!power) return '';
   if (isUsageJsonField(key.field)) return documentUsage(power, key.field);
+  const rule = powerRuleValue(power, key.field);
+  if (rule !== null) return rule;
   if (key.field === 'name') return power.name;
   if (key.field === 'activationMode') return power.activationMode ?? '';
   if (key.field === 'tables') return tablesText(power.tables);
@@ -500,12 +649,26 @@ export function matchesDocument(
   const spec = fieldSpec(edit);
   if (!spec || !targetExists(kit, edit.target)) return false;
   // A value still to be checked is settled by the edit, even if unchanged.
+  const parsed = parseTarget(edit.target)!;
   const label =
-    edit.target === 'class' ? PROFICIENCY_LABELS[edit.field] : undefined;
-  if (label && kit.info.some((i) => i.label === label && i.pending.length)) {
+    parsed.type === 'class'
+      ? ROW_FIELDS[edit.field]
+      : parsed.type === 'info'
+        ? parsed.id
+        : undefined;
+  if (label && findInfo(kit, label)?.pending.length) return false;
+  if (
+    parsed.type === 'level' &&
+    edit.field === 'summary' &&
+    findLevel(kit, parsed.id)?.pending.some(isSummaryPending)
+  ) {
     return false;
   }
-  return canonical(spec.kind, documentValue(kit, edit)) === edit.value;
+  // A list the document caught up with reads the same, whatever its entries.
+  const value = isBoundField(edit)
+    ? (valueFor(kit, edit, edit.value) ?? plainValue(edit, edit.value))
+    : edit.value;
+  return canonical(spec.kind, documentValue(kit, edit)) === value;
 }
 
 const newImage = (
@@ -521,12 +684,6 @@ const newImage = (
     alt: previous?.alt ?? alt,
   };
 };
-
-/** Optional text: empty removes the key instead of storing "". */
-function assign<T extends object>(piece: T, key: keyof T, value: string) {
-  if (value) Object.assign(piece, { [key]: value });
-  else delete piece[key];
-}
 
 function applyToClass(kit: IClassKit, field: string, value: string) {
   switch (field) {
@@ -549,7 +706,8 @@ function applyToClass(kit: IClassKit, field: string, value: string) {
       assign(kit, 'shortDescription', value);
       break;
     default: {
-      const label = PROFICIENCY_LABELS[field];
+      const label = ROW_FIELDS[field];
+      if (!label) return applyClassValue(kit, field, value);
       const at = kit.info.findIndex((i) => i.label === label);
       const entry = { label, value, pending: [] };
       if (!value) {
@@ -560,7 +718,12 @@ function applyToClass(kit: IClassKit, field: string, value: string) {
   }
 }
 
-function applyToArchetype(piece: IKitArchetype, field: string, value: string) {
+function applyToArchetype(
+  kit: IClassKit,
+  piece: IKitArchetype,
+  field: string,
+  value: string
+) {
   switch (field) {
     case 'name':
       piece.name = value;
@@ -577,11 +740,14 @@ function applyToArchetype(piece: IKitArchetype, field: string, value: string) {
     case 'description':
       piece.description = paragraphs(value);
       break;
+    default:
+      applyArchetypeRule(kit, piece, field, value);
   }
 }
 
 function applyToPower(piece: IKitPower, field: string, value: string) {
   const line = POWER_LINES.find((f) => f === field);
+  if (applyPowerRule(piece, field, value)) return;
   if (field === 'name') piece.name = value;
   else if (field === 'description') piece.description = value;
   else if (field === 'tables') {
@@ -601,28 +767,35 @@ function applyToPower(piece: IKitPower, field: string, value: string) {
 }
 
 /**
- * A level's text lists its base abilities by name, so a rename goes there too.
- * All renames are read from the base at once: swapping two names works.
+ * A level's text lists its base abilities by name, so a rename goes there too,
+ * and an ability moved to another level leaves it. All changes are read from
+ * the base at once: swapping two names works.
  */
-function renameListed(base: IClassKit, kit: IClassKit) {
+function relist(base: IClassKit, kit: IClassKit) {
   for (const level of kit.progression) {
     if (!level.baseAbilities) continue;
-    const renamed = new Map<string, string>();
+    /** By old name; null when it is no longer of this level. */
+    const changed = new Map<string, string | null>();
     for (const before of base.powers) {
       if (before.origin !== 'base' || before.level !== level.level) continue;
       const after = findPower(kit, before.id);
-      if (after && after.name !== before.name) {
-        renamed.set(before.name, after.name);
+      if (!after) continue;
+      if (after.level !== before.level) changed.set(before.name, null);
+      else if (after.name !== before.name) {
+        changed.set(before.name, after.name);
       }
     }
-    if (!renamed.size) continue;
-    level.baseAbilities = level.baseAbilities
+    if (!changed.size) continue;
+    const text = level.baseAbilities
       .split(';')
-      .map((part) => {
-        const next = renamed.get(part.trim());
-        return next ? part.replace(part.trim(), () => next) : part;
+      .flatMap((part) => {
+        const next = changed.get(part.trim());
+        if (next === null) return [];
+        return [next ? part.replace(part.trim(), () => next) : part];
       })
-      .join(';');
+      .join(';')
+      .trim();
+    assign(level, 'baseAbilities', text);
   }
 }
 
@@ -638,17 +811,31 @@ export function applyKitEdits<E extends IKitEditValue>(
   const orphans: E[] = [];
   for (const edit of edits) {
     const parsed = parseTarget(edit.target);
-    if (!parsed || !fieldSpec(edit) || !targetExists(kit, edit.target)) {
+    const value =
+      parsed && fieldSpec(edit) && targetExists(kit, edit.target)
+        ? valueFor(kit, edit, edit.value)
+        : null;
+    if (!parsed || value === null) {
       orphans.push(edit);
     } else if (parsed.type === 'class') {
-      applyToClass(kit, edit.field, edit.value);
+      applyToClass(kit, edit.field, value);
     } else if (parsed.type === 'archetype') {
-      applyToArchetype(findArchetype(kit, parsed.id)!, edit.field, edit.value);
+      const piece = findArchetype(kit, parsed.id)!;
+      applyToArchetype(kit, piece, edit.field, value);
+    } else if (parsed.type === 'power') {
+      applyToPower(findPower(kit, parsed.id)!, edit.field, value);
+    } else if (parsed.type === 'info') {
+      applyToInfo(kit, parsed.id, value);
+    } else if (parsed.type === 'stance') {
+      applyToStance(findStance(kit, parsed.id)!, edit.field, value);
+    } else if (parsed.type === 'level') {
+      applyToLevel(findLevel(kit, parsed.id)!, edit.field, value);
     } else {
-      applyToPower(findPower(kit, parsed.id)!, edit.field, edit.value);
+      applyToChoice(findChoice(kit, parsed.id)!, edit.field, value);
     }
   }
-  renameListed(base, kit);
+  relist(base, kit);
+  renameStanceTags(base, kit);
   return { kit, orphans };
 }
 
@@ -679,9 +866,11 @@ export function classifyKitEdits<E extends IKitEditValue>(
       ? 'orphan'
       : matchesDocument(newBase, edit, edits)
         ? 'same'
-        : before !== after
-          ? 'changed'
-          : 'kept';
+        : !appliesTo(newBase, edit)
+          ? 'orphan'
+          : before !== after
+            ? 'changed'
+            : 'kept';
     return { edit, fate, before, after };
   });
 }

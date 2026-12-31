@@ -245,6 +245,13 @@ const Archetypes = ({ screen }: IProps) => {
       choice &&
       (choice.draftSlug === a.id ||
         (!choice.draftSlug && choice.currentSlug === a.id));
+    const pencil = (target: string, fields: string[], name: string) =>
+      edit?.fields && (
+        <EditTools
+          name={name}
+          onEdit={() => edit.fields!(target, fields, name)}
+        />
+      );
     return (
       <>
         {phone && (
@@ -303,6 +310,11 @@ const Archetypes = ({ screen }: IProps) => {
                   <b>CD:</b> {a.dc}
                 </span>
               )}
+              {pencil(
+                `archetype:${a.id}`,
+                ['requirement', 'dc'],
+                `requisito e CD de ${a.name}`
+              )}
             </div>
           </div>
           <div>
@@ -317,6 +329,11 @@ const Archetypes = ({ screen }: IProps) => {
               </div>
             )}
             {a.profileNote && <p className={shared.csNote}>{a.profileNote}</p>}
+            {pencil(
+              `archetype:${a.id}`,
+              ['profile', 'profileNote'],
+              `barras de ${a.name}`
+            )}
             <div className={handles.csStageActs}>
               {choice ? (
                 <button
@@ -382,9 +399,15 @@ const Archetypes = ({ screen }: IProps) => {
             )}
           </>
         )}
-        {a.sharedRules.map((rule) => (
+        {a.sharedRules.map((rule, index) => (
           <details key={rule.id} className={shared.csFold}>
             <summary>{rule.name}</summary>
+            {edit?.fields && (
+              <EditTools
+                name={rule.name}
+                onEdit={() => edit.power(`s.${a.id}`, index)}
+              />
+            )}
             <ClassDescription
               text={rule.description}
               tables={rule.tables.map((t) => ({
@@ -397,6 +420,7 @@ const Archetypes = ({ screen }: IProps) => {
         {a.choices.map((c) => (
           <details key={c.id} className={shared.csFold}>
             <summary>{c.name}</summary>
+            {pencil(`choice:${c.id}`, ['name', 'options'], c.name)}
             {c.options.length > 0 ? (
               <ul className={handles.csChoices}>
                 {c.options.map((o) => (

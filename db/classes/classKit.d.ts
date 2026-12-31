@@ -326,6 +326,8 @@ export interface IKitLevel extends IKitPiece {
   generalTalents: number;
   /** Base class gains, literal; absent when the level grants none. */
   baseAbilities?: string;
+  /** Edited on screen: shown to players whatever else is pending in the row. */
+  summarySettled?: boolean;
 }
 
 export interface IKitStance extends IKitPiece {

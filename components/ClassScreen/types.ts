@@ -18,6 +18,8 @@ export interface IScreenEdit {
   removeList?: (index: number) => void;
   /** Back to the text of the published document (2.0 classes). */
   revert?: (target: string, field: string) => void;
+  /** A form with only these fields of a kit edit target (2.0 classes). */
+  fields?: (target: string, fields: string[], name: string) => void;
 }
 
 /** Facts of the stored document that are not part of the class view. */

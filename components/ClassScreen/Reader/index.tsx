@@ -233,7 +233,17 @@ const Reader = ({ screen, item }: IProps) => {
         )}
         {choices.map((c) => (
           <div key={c.id} className={handles.csReadOptions}>
-            <h3>{c.name}</h3>
+            <h3>
+              {c.name}{' '}
+              {edit?.fields && (
+                <EditTools
+                  name={c.name}
+                  onEdit={() =>
+                    edit.fields!(`choice:${c.id}`, ['name', 'options'], c.name)
+                  }
+                />
+              )}
+            </h3>
             {c.options.length > 0 || c.freeText ? (
               <ul>
                 {c.options.map((o) => (

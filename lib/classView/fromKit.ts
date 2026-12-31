@@ -5,12 +5,21 @@ import type {
   IKitChoiceSet,
   IKitLimit,
   IKitPower,
-  IKitRequirement,
   IKitTable,
 } from '../../db/classes/classKit.d';
 import type { IKitEdit } from '../../db/classes/class.d';
 import { ABILITY_LABELS } from '../itemFormat';
-import { documentValue, targetExists } from '../classKitEdits';
+import {
+  appliesTo,
+  documentValue,
+  KIT_EDIT_FIELDS,
+  type TKitTargetType,
+} from '../classKitEdits';
+import { plainValue } from '../classKitEdits/bound';
+import {
+  archetypeRequirement,
+  requirementText,
+} from '../classKitEdits/requirements';
 import { scrubCodes } from './scrub';
 import { pendingsOf } from '../classDoc/pendings';
 import type {
@@ -22,7 +31,7 @@ import type {
   IClassViewPower,
   IClassViewStaffPiece,
 } from './types';
-import { DEFAULT_UNAVAILABLE_REASON, isOpenToAll } from './visibility';
+import { DEFAULT_UNAVAILABLE_REASON } from './visibility';
 
 export interface IKitViewOptions {
   isStaff: boolean;
@@ -42,6 +51,54 @@ export interface IKitViewOptions {
   };
 }
 
+/** Fields the screen edits in place, whose forms open with these values. */
+const IN_PLACE: Record<TKitTargetType, readonly string[]> = {
+  class: [
+    'name',
+    'hitDie',
+    'energyDie',
+    'resourceLabel',
+    'archetypeLevel',
+    'stanceSwitch',
+  ],
+  archetype: ['profile', 'profileNote', 'dc', 'requirement'],
+  power: ['level', 'tags', 'requirementText', 'repeatable'],
+  info: Object.keys(KIT_EDIT_FIELDS.info),
+  stance: Object.keys(KIT_EDIT_FIELDS.stance),
+  level: Object.keys(KIT_EDIT_FIELDS.level),
+  choice: Object.keys(KIT_EDIT_FIELDS.choice),
+};
+
+/** By target, then by field. */
+function valuesOf(kit: IClassKit): Record<string, Record<string, string>> {
+  const targets: [TKitTargetType, string][] = [
+    ['class', 'class'],
+    ...kit.info.map((i): [TKitTargetType, string] => ['info', i.label]),
+    ...kit.stances.map((s): [TKitTargetType, string] => ['stance', s.id]),
+    ...kit.progression.map((l): [TKitTargetType, string] => [
+      'level',
+      String(l.level),
+    ]),
+    ...kit.choiceSets.map((c): [TKitTargetType, string] => ['choice', c.id]),
+    ...kit.archetypes.map((a): [TKitTargetType, string] => ['archetype', a.id]),
+    ...kit.powers.map((p): [TKitTargetType, string] => ['power', p.id]),
+  ];
+  return Object.fromEntries(
+    targets.map(([type, id]) => {
+      const target = type === 'class' ? type : `${type}:${id}`;
+      return [
+        target,
+        Object.fromEntries(
+          IN_PLACE[type].map((field) => [
+            field,
+            documentValue(kit, { target, field }),
+          ])
+        ),
+      ];
+    })
+  );
+}
+
 /** The editable side of a stored class, for the staff block. */
 function editingOf(
   kit: IClassKit,
@@ -57,14 +114,15 @@ function editingOf(
 ) {
   const document = base ?? kit;
   return {
+    values: valuesOf(kit),
     edits: (edits ?? []).map((edit) => ({
       target: edit.target,
       field: edit.field,
-      value: edit.value,
+      value: plainValue(edit, edit.value),
       by: edit.by,
       at: new Date(edit.at).toISOString(),
       documentValue: documentValue(document, edit),
-      ...(targetExists(document, edit.target) ? {} : { orphan: true }),
+      ...(appliesTo(document, edit) ? {} : { orphan: true }),
     })),
     ...(cardImage ? { cardImage } : {}),
     ...(shortDescription ? { shortDescription } : {}),
@@ -165,26 +223,8 @@ export function viewFromKit(
   const owned = (id?: string) => !id || archetypeIds.has(id);
   const powers = visible(kit.powers).filter((p) => owned(p.archetypeId));
   const byId = new Map(powers.map((p) => [p.id, p]));
-  const nameOfArchetype = (id: string) =>
-    archetypes.find((a) => a.id === id)?.name;
-
-  const requirementText = (r: IKitRequirement): string | undefined => {
-    switch (r.kind) {
-      case 'level':
-        return `Nível ${r.min}`;
-      case 'archetype':
-        return nameOfArchetype(r.id);
-      case 'power':
-        return byId.get(r.id)?.name;
-      case 'size':
-      case 'text':
-        return r.text;
-      case 'choice':
-        return kit.choiceSets.find((c) => c.id === r.set)?.name;
-      case 'race':
-        return r.anyOf.map((x) => x.subrace ?? x.race).join(' ou ');
-    }
-  };
+  // What a requirement may name: hidden pieces are not named.
+  const shownKit = { ...kit, archetypes, powers };
 
   // A variation brought by a hidden ability is hidden with it; staff keeps
   // every one, or saving the list on screen would drop it.
@@ -213,7 +253,9 @@ export function viewFromKit(
     ...costOf(p),
     ...usageOf(p),
     tags: p.tags,
-    requirements: (p.requires ?? []).flatMap((r) => requirementText(r) ?? []),
+    requirements: (p.requires ?? []).flatMap(
+      (r) => requirementText(r, shownKit) ?? []
+    ),
     ...(p.requires ? { requires: p.requires } : {}),
     ...(p.summary ? { summary: p.summary } : {}),
     description: p.description,
@@ -248,11 +290,7 @@ export function viewFromKit(
       .map(power);
 
   const archetype = (a: IKitArchetype): IClassViewArchetype => {
-    const text =
-      a.availability && !isOpenToAll(a.availability)
-        ? a.availability
-        : a.requires.flatMap((r) => requirementText(r) ?? []).join('; ') ||
-          undefined;
+    const text = archetypeRequirement(a, shownKit);
     const reserved = a.status === 'reserved';
     return {
       id: a.id,
@@ -340,7 +378,7 @@ export function viewFromKit(
         : {}),
       ...(l.baseAbilities &&
       !listed(l.level, l.baseAbilities) &&
-      (isStaff || !l.pending.length)
+      (isStaff || l.summarySettled || !l.pending.length)
         ? { summary: l.baseAbilities }
         : {}),
       gains: base

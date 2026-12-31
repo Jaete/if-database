@@ -15,6 +15,7 @@ const CoverHandles = [
   'csImageBtn',
   'csStances',
   'csFacts',
+  'csEditable',
   'csFact',
   'csFactBig',
   'csEquip',

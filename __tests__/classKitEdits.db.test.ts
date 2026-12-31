@@ -119,7 +119,9 @@ async function main() {
 
   const cleanup = async () => {
     fs.rmSync(temp, { recursive: true, force: true });
-    await ClassModel.deleteMany({ slug: { $in: [SLUG, OLD_SLUG] } });
+    await ClassModel.deleteMany({
+      slug: { $in: [SLUG, OLD_SLUG, `${SLUG}-posturas`] },
+    });
     await ImageModel.deleteMany({ _id: { $in: images } });
   };
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {
@@ -211,7 +213,7 @@ async function main() {
 
     await test('refusals: forbidden field, edition 1, unknown class', async () => {
       const body = { action: 'set', target: 'class', value: 'x' };
-      assert.equal((await patch({ ...body, field: 'name' })).status, 400);
+      assert.equal((await patch({ ...body, field: 'slug' })).status, 400);
       assert.equal(
         (await patch({ ...body, field: 'identity' }, { slug: OLD_SLUG }))
           .status,
@@ -348,6 +350,62 @@ async function main() {
       assert.match((await refused.json()).error, /tela da classe/);
       assert.notEqual((await read())?.description, 'pelo modal');
       assert.equal((await put(OLD_SLUG)).status, 200);
+    });
+
+    await test('the class name, a fact row and the die can be edited and reverted', async () => {
+      await set('class', 'name', `${NAME} Novo`);
+      await set('class', 'hitDie', 'd10');
+      const view = await set('info:Salvaguardas', 'value', 'CON');
+      assert.equal(view.header.name, `${NAME} Novo`);
+      assert.equal(view.header.slug, SLUG);
+      const stored = await ClassModel.findOne({ slug: SLUG }).lean<Doc>();
+      assert.equal(stored?.name, `${NAME} Novo`);
+      assert.equal(stored?.hitDie, 'd10');
+      assert.equal((stored?.proficiencies as Doc).savingThrows, 'CON');
+      assert.deepEqual([...(stored?.aliases as string[])], [NAME]);
+      for (const [target, field] of [
+        ['class', 'name'],
+        ['class', 'hitDie'],
+        ['info:Salvaguardas', 'value'],
+      ]) {
+        const res = await patch({ action: 'revert', target, field });
+        assert.equal(res.status, 200);
+      }
+      const back = await ClassModel.findOne({ slug: SLUG }).lean<Doc>();
+      assert.equal(back?.name, NAME);
+      assert.equal(back?.hitDie, 'd8');
+      assert.deepEqual([...(back?.aliases as string[])], []);
+    });
+
+    await test('a revert cannot leave two stances with one name', async () => {
+      const slug = `${SLUG}-posturas`;
+      const kit = bordado(slug, `${NAME} Posturas`);
+      kit.stances = ['Firme', 'Solta'].map((name) => ({
+        id: name.toLowerCase(),
+        name,
+        summary: 'R.',
+        status: 'draft' as const,
+        pending: [],
+      }));
+      await ClassModel.create({
+        ...planKitPublish(kit).fields,
+        slug,
+        selectable: false,
+      });
+      const send = async (body: object) =>
+        patch({ field: 'name', ...body }, { slug });
+      for (const [target, value] of [
+        ['stance:firme', 'Rocha'],
+        ['stance:solta', 'Firme'],
+      ]) {
+        assert.equal(
+          (await send({ action: 'set', target, value })).status,
+          200
+        );
+      }
+      const res = await send({ action: 'revert', target: 'stance:firme' });
+      assert.equal(res.status, 400, JSON.stringify(res.body));
+      assert.match(res.body.error, /Já existe a postura/);
     });
 
     await test('public reads carry nothing of the trail', async () => {

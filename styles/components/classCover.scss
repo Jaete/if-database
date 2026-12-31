@@ -276,6 +276,14 @@
   }
 }
 
+// Staff: the pencil sits at the end of the value.
+.csFact dd.csEditable {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: $spacing-3;
+}
+
 .csFact dd.csFactBig {
   @include mono-lg($color-accent, $font-weight-semibold, 1.35);
 }

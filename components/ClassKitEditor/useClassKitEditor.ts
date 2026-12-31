@@ -17,6 +17,8 @@ import type { IScreenEdit } from '../ClassScreen/types';
 interface IForm {
   target: string;
   values: TFormValues;
+  /** A form opened by a pencil next to what it edits: only these fields. */
+  only?: { fields: string[]; name: string };
 }
 
 interface IRevert {
@@ -53,9 +55,9 @@ export function useClassKitEditor(initialView: IClassView) {
     setNotice('');
   };
 
-  const open = (target: string | null) => {
+  const open = (target: string | null, only?: IForm['only']) => {
     const values = target && targetValues(view, target);
-    if (target && values) show({ target, values });
+    if (target && values) show({ target, values, ...(only ? { only } : {}) });
   };
 
   /** Returns the server's message, or null when saved. */
@@ -150,6 +152,7 @@ export function useClassKitEditor(initialView: IClassView) {
     archetype: (index) => open(archetypeTarget(view, index)),
     power: (scope, index) => open(powerTarget(view, scope, index)),
     revert: (target, field) => setReverting({ target, field }),
+    fields: (target, fields, name) => open(target, { fields, name }),
   };
 
   return {

@@ -20,8 +20,10 @@ interface IProps {
   sheets?: IScreenSheet[];
 }
 
-const titleOf = (target: string) =>
-  target === 'class' ? 'Editar classe' : 'Editar arquétipo';
+const titleOf = (target: string, name?: string) => {
+  if (name) return `Editar ${name}`;
+  return target === 'class' ? 'Editar classe' : 'Editar arquétipo';
+};
 
 /** The 2.0 class screen with the staff pencils: texts, images and use. */
 const ClassKitEditor = ({ initialView, sheets }: IProps) => {
@@ -38,7 +40,7 @@ const ClassKitEditor = ({ initialView, sheets }: IProps) => {
       <PromptModal
         isOpen={promptForm !== null}
         onClose={editor.closeForm}
-        title={titleOf(form?.target ?? '')}
+        title={titleOf(form?.target ?? '', form?.only?.name)}
         confirmLabel={busy ? 'Salvando…' : idleLabel}
         fields={
           promptForm
@@ -46,7 +48,8 @@ const ClassKitEditor = ({ initialView, sheets }: IProps) => {
                 promptForm.target,
                 promptForm.values,
                 handles.ckeRemoveArt,
-                editor.trackUpload
+                editor.trackUpload,
+                promptForm.only?.fields
               )
             : []
         }
@@ -54,7 +57,9 @@ const ClassKitEditor = ({ initialView, sheets }: IProps) => {
         keepOpen
         busy={busy || uploading}
         error={editor.error}
-        onDelete={form?.target === 'class' ? editor.askDelete : undefined}
+        onDelete={
+          form?.target === 'class' && !form.only ? editor.askDelete : undefined
+        }
         deleteLabel="Excluir classe"
       />
 

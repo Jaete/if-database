@@ -14,9 +14,11 @@ import {
   fieldSpec,
   KitEditError,
   matchesDocument,
+  parseTarget,
   revertsWith,
   validateKitEdit,
 } from '../lib/classKitEdits';
+import { revertRefusalOf } from '../lib/classKitEdits/guards';
 import { classFields } from '../lib/classPublish';
 import { uploadedImageId } from '../lib/imageUrl';
 
@@ -27,12 +29,17 @@ export type TKitEditRequest =
 const ATTEMPTS = 4;
 /** Card fields an edit of the kit can reach, as paths of the document. */
 const DERIVED = [
+  'name',
+  'hitDie',
   'description',
   'shortDescription',
   'roles',
   'image',
   'proficiencies.armor',
   'proficiencies.weapons',
+  'proficiencies.tools',
+  'proficiencies.savingThrows',
+  'proficiencies.skills',
 ];
 
 interface IStored {
@@ -133,6 +140,15 @@ async function kitWrite(
   if (request.action === 'revert' || clearsSummary) {
     assertEngineText(base, standing, kit, request);
   }
+  if (request.action === 'revert') {
+    for (const edit of edits.filter((e) => revertsWith(e, request))) {
+      const parsed = parseTarget(edit.target);
+      const refusal =
+        parsed &&
+        revertRefusalOf(base, standing, kit, { ...parsed, field: edit.field });
+      if (refusal) throw new KitEditError(refusal);
+    }
+  }
   const before = classFields(stored.kit);
   const after = classFields(kit);
   const set: Record<string, unknown> = { kit };
@@ -147,7 +163,34 @@ async function kitWrite(
   if (next.length) Object.assign(set, { kitBase: base, kitEdits: next });
   else Object.assign(unset, { kitBase: '', kitEdits: '' });
 
+  if (typeof set.name === 'string') {
+    await assertFreeName(set.name, stored._id);
+    // Spell links and requirements find the class by its former names too. A
+    // revert drops the screen name instead of keeping it.
+    const others = (stored.aliases ?? []).filter((a) => a !== set.name);
+    set.aliases =
+      request.action === 'revert'
+        ? others
+        : [...new Set([...others, stored.kit.name])];
+  }
+
   return { set, unset };
+}
+
+async function assertFreeName(name: string, id: unknown) {
+  if (await CharacterClassModel.exists({ name, _id: { $ne: id } })) {
+    throw new KitEditError(`Já existe a classe “${name}”.`);
+  }
+}
+
+/** Sheets keep a copy of the class name. */
+async function renameSheets(id: unknown, name: unknown) {
+  if (typeof name !== 'string') return;
+  const classId = String(id);
+  const { default: CitizenModel } = await import('../db/citizens/citizens');
+  const { default: PlayerModel } = await import('../db/players/players');
+  await CitizenModel.updateMany({ classId }, { $set: { class: name } });
+  await PlayerModel.updateMany({ classId }, { $set: { class: name } });
 }
 
 /**
@@ -194,7 +237,7 @@ export async function saveClassKitEdit(
       { runValidators: true }
     );
     // Replaced art is kept: a backup of `importClassDoc` may still point at it.
-    if (matchedCount) return;
+    if (matchedCount) return renameSheets(stored._id, write.set.name);
   }
   throw new KitEditError(
     'A classe está sendo alterada por outra pessoa. Tente de novo.',

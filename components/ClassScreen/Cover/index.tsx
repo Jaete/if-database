@@ -10,10 +10,12 @@ import {
   totalsUntil,
 } from '@/lib/classView/screen';
 import { KIND_INFO } from '@/lib/classView/usage';
+import { ROW_FIELDS } from '@/lib/classKitEdits';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import type { IScreen } from '../useClassScreen';
 import type { IScreenMeta } from '../types';
 import { ChevronRightIcon, PencilIcon, PlusIcon } from '../../Icons';
+import EditTools from '../EditTools';
 import ScreenHandles from '../handles';
 import CoverHandles from './handles';
 import '@/styles/components/classCover.scss';
@@ -95,11 +97,40 @@ const Cover = ({ screen, meta, about, candidate }: IProps) => {
     </span>
   );
 
-  const facts: [string, ReactNode, boolean?][] = [];
-  const fact = (label: string, value: ReactNode, big?: boolean) => {
-    if (value) facts.push([label, value, big]);
+  const pencil = (target: string, fields: string[], name: string) =>
+    edit?.fields && (
+      <EditTools
+        name={name}
+        onEdit={() => edit.fields!(target, fields, name)}
+      />
+    );
+
+  const facts: [string, ReactNode, boolean?, ReactNode?][] = [];
+  const fact = (
+    label: string,
+    value: ReactNode,
+    big?: boolean,
+    tool?: ReactNode
+  ) => {
+    if (value) facts.push([label, value, big, tool]);
   };
-  fact('Dado de Vida', header.hitDie, true);
+  const classFact = (label: string, field: string) =>
+    pencil('class', [field], label);
+  /** A row of the class document; some are fields of the class. */
+  const rowFact = (label: string) => {
+    const field = Object.keys(ROW_FIELDS).find(
+      (key) => ROW_FIELDS[key] === label
+    );
+    return field
+      ? classFact(label, field)
+      : pencil(`info:${label}`, ['value'], label);
+  };
+  fact(
+    'Dado de Vida',
+    header.hitDie,
+    true,
+    classFact('Dado de Vida', 'hitDie')
+  );
   fact(
     'Dado de Energia',
     header.energy &&
@@ -108,17 +139,29 @@ const Cover = ({ screen, meta, about, candidate }: IProps) => {
           ? ` (${header.energy.resource})`
           : ''
       }`,
-    true
+    true,
+    pencil('class', ['energyDie', 'resourceLabel'], 'Dado de Energia')
   );
-  fact('PV no 1º nível', header.hpAtFirstLevel);
-  fact('PV por nível', header.hpPerLevel);
-  fact('Atributos', header.attributes);
+  fact(
+    'PV no 1º nível',
+    header.hpAtFirstLevel,
+    false,
+    classFact('PV no 1º nível', 'hpAtFirstLevel')
+  );
+  fact(
+    'PV por nível',
+    header.hpPerLevel,
+    false,
+    classFact('PV por nível', 'hpPerLevel')
+  );
+  fact('Atributos', header.attributes, false, rowFact('Atributos'));
   fact(
     'Conjuração',
     view.spellcastingAbility && attributeName(view.spellcastingAbility)
   );
-  header.proficiencies.forEach((p) => fact(p.label, p.value));
-  header.facts.forEach((f) => fact(f.label, f.value));
+  [...header.proficiencies, ...header.facts].forEach((f) =>
+    fact(f.label, f.value, false, rowFact(f.label))
+  );
   if (archetypes.length) {
     fact(
       'Arquétipo',
@@ -133,7 +176,9 @@ const Cover = ({ screen, meta, about, candidate }: IProps) => {
         {view.archetypeLevel
           ? `, a partir do nível ${view.archetypeLevel}`
           : ''}
-      </>
+      </>,
+      false,
+      classFact('nível do arquétipo', 'archetypeLevel')
     );
   }
   if (picks) {
@@ -173,6 +218,7 @@ const Cover = ({ screen, meta, about, candidate }: IProps) => {
       <div className={handles.csTitleRow}>
         <h1 className={shared.csTitle}>{header.name}</h1>
         {header.roles.length > 0 && <p>{header.roles.join(', ')}</p>}
+        {pencil('class', ['name', 'roles'], 'nome e papéis')}
       </div>
       {meta && (
         <ul className={handles.csKicker}>
@@ -272,7 +318,10 @@ const Cover = ({ screen, meta, about, candidate }: IProps) => {
                 <div className={handles.csStances}>
                   {view.stances.map((s) => (
                     <div key={s.id}>
-                      <h3>{s.name}</h3>
+                      <h3>
+                        {s.name}{' '}
+                        {pencil(`stance:${s.id}`, ['name', 'summary'], s.name)}
+                      </h3>
                       <p>
                         {s.summary}{' '}
                         {stanceUsers(s.name) > 0 && (
@@ -293,7 +342,10 @@ const Cover = ({ screen, meta, about, candidate }: IProps) => {
                   ))}
                 </div>
                 {view.stanceSwitch && (
-                  <p className={shared.csNote}>{view.stanceSwitch.text}</p>
+                  <p className={shared.csNote}>
+                    {view.stanceSwitch.text}{' '}
+                    {pencil('class', ['stanceSwitch'], 'troca de postura')}
+                  </p>
                 )}
                 {staffNotes.length > 0 && (
                   <p className={shared.csPend}>
@@ -306,12 +358,30 @@ const Cover = ({ screen, meta, about, candidate }: IProps) => {
         )}
 
         <div>
-          {lead && <p className={shared.csLede}>{lead}</p>}
+          {lead && (
+            <p className={shared.csLede}>
+              {lead}{' '}
+              {pencil(
+                'class',
+                ['identity', 'presentation'],
+                'identidade e apresentação'
+              )}
+            </p>
+          )}
           <dl className={handles.csFacts}>
-            {facts.map(([label, value, big], i) => (
+            {facts.map(([label, value, big, tool], i) => (
               <div key={`${label}-${i}`} className={handles.csFact}>
                 <dt>{label}</dt>
-                <dd className={big ? handles.csFactBig : undefined}>{value}</dd>
+                <dd
+                  className={
+                    [big && handles.csFactBig, tool && handles.csEditable]
+                      .filter(Boolean)
+                      .join(' ') || undefined
+                  }
+                >
+                  {tool ? <span>{value}</span> : value}
+                  {tool}
+                </dd>
               </div>
             ))}
           </dl>
@@ -345,6 +415,7 @@ const Cover = ({ screen, meta, about, candidate }: IProps) => {
           {rest.length > 0 && (
             <details className={shared.csFold}>
               <summary>Apresentação completa</summary>
+              {pencil('class', ['presentation'], 'apresentação')}
               {rest.map((p, i) => (
                 <p key={i}>{p}</p>
               ))}
@@ -353,6 +424,7 @@ const Cover = ({ screen, meta, about, candidate }: IProps) => {
           {view.sharedRules.length > 0 && (
             <details className={shared.csFold}>
               <summary>Regras que valem para toda a classe</summary>
+              {pencil('class', ['rules'], 'regras da classe')}
               <ul className={handles.csRules}>
                 {view.sharedRules.map((rule, i) => (
                   <li key={i}>{rule}</li>

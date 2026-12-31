@@ -97,7 +97,7 @@ const Pendings = ({ screen }: IProps) => {
                   })}
                   .
                   {e.orphan &&
-                    ' Não aplicada: a peça não está mais no documento.'}
+                    ' Não aplicada: o que foi editado mudou ou saiu do documento.'}
                 </p>
                 {words(e.field, e.value) !== null && (
                   <>

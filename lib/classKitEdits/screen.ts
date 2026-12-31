@@ -51,6 +51,7 @@ function classValues(view: IClassView): TFormValues {
     armor: proficiency('armor'),
     weapons: proficiency('weapons'),
     shields: proficiency('shields'),
+    attributes: header.attributes ?? '',
     hpAtFirstLevel: staff?.hpAtFirstLevel ?? '',
     hpPerLevel: staff?.hpPerLevel ?? '',
     isUnique: header.isUnique ? 'sim' : 'nao',
@@ -65,7 +66,8 @@ export function targetValues(
 ): TFormValues | null {
   const parsed = parseTarget(target);
   if (!parsed) return null;
-  if (parsed.type === 'class') return classValues(view);
+  const values = view.staff?.values?.[target];
+  if (parsed.type === 'class') return { ...classValues(view), ...values };
   if (parsed.type === 'archetype') {
     const a = view.archetypes.find((x) => x.id === parsed.id);
     return a
@@ -75,9 +77,11 @@ export function targetValues(
           tagline: a.quote ?? '',
           roles: a.roles.join(', '),
           description: a.description.join('\n\n'),
+          ...values,
         }
       : null;
   }
+  if (parsed.type !== 'power') return values ?? null;
   const power = repertoireOf(view).find((i) => i.power.id === parsed.id)?.power;
   return power
     ? {
@@ -86,6 +90,7 @@ export function targetValues(
         description: power.description,
         tables: tablesText(power.tables),
         ...usageValues(power),
+        ...values,
       }
     : null;
 }
@@ -143,6 +148,7 @@ const FIELD_LABELS: Record<string, string> = {
   armor: 'Armaduras',
   weapons: 'Armas',
   shields: 'Escudos',
+  attributes: 'Atributos',
   name: 'Nome',
   tagline: 'Citação',
   description: 'Descrição',
@@ -158,14 +164,42 @@ const FIELD_LABELS: Record<string, string> = {
   activations: 'Ativações',
   limits: 'Limites',
   costs: 'Custos',
+  hitDie: 'Dado de Vida',
+  energyDie: 'Dado de Energia',
+  resourceLabel: 'Recurso do dado',
+  archetypeLevel: 'Nível do arquétipo',
+  stanceSwitch: 'Troca de postura',
+  profile: 'Barras de estilo',
+  profileNote: 'Nota das barras',
+  dc: 'CD',
+  requirement: 'Requisito',
+  value: 'Valor',
+  proficiencyBonus: 'Bônus de proficiência',
+  techniquePicks: 'Técnicas',
+  abilityScorePoints: 'Pontos de atributo',
+  generalTalents: 'Talentos',
+  archetypeMilestone: 'Marco do arquétipo',
+  options: 'Opções',
+  level: 'Nível',
+  tags: 'Palavras-chave',
+  requirementText: 'Requisito',
+  repeatable: 'Repetição',
 };
+
+/** What a target is called in titles and in the list of edits. */
+export function pieceName(view: IClassView, target: string): string {
+  const parsed = parseTarget(target);
+  if (!parsed || parsed.type === 'class') return 'Classe';
+  const { type, id } = parsed;
+  if (type === 'info') return id;
+  if (type === 'level') return `Nível ${id}`;
+  const values = targetValues(view, target);
+  const name = values?.name;
+  if (type === 'stance') return `Postura ${name ?? id}`;
+  return name ?? view.archetypes.find((a) => a.id === id)?.name ?? id;
+}
 
 /** "Piece · Field" for the list of edits; an orphan has only its id. */
 export function editLabel(view: IClassView, { target, field }: IKitEditKey) {
-  const parsed = parseTarget(target);
-  const piece =
-    !parsed || parsed.type === 'class'
-      ? 'Classe'
-      : (targetValues(view, target)?.name ?? parsed.id);
-  return `${piece} · ${FIELD_LABELS[field] ?? field}`;
+  return `${pieceName(view, target)} · ${FIELD_LABELS[field] ?? field}`;
 }

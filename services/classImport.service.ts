@@ -18,6 +18,7 @@ import {
 } from '../db/l10n/classes';
 import { diffPaths } from '../lib/classDoc';
 import { missingTables } from '../lib/classKitEdits';
+import { plainValue } from '../lib/classKitEdits/bound';
 import { planKitPublish } from '../lib/classKitEdits/publish';
 import { keepCardChanges } from '../lib/classPublish';
 
@@ -174,10 +175,11 @@ function printEdits(
   console.log(`\nEdições feitas na tela: ${total}`);
   for (const { edit, fate, before, after } of plan.report) {
     const label = `  ${editName(edit)} (${edit.by})`;
+    const typed = plainValue(edit, edit.value);
     if (fate === 'kept') console.log(`${label}: mantida`);
     else if (fate === 'changed') {
       console.log(
-        `${label}: O DOCUMENTO MUDOU este campo (${preview(before)} -> ${preview(after)} -> tela ${preview(edit.value)}); a edição continua valendo`
+        `${label}: O DOCUMENTO MUDOU este campo (${preview(before)} -> ${preview(after)} -> tela ${preview(typed)}); a edição continua valendo`
       );
     } else if (fate === 'same') {
       console.log(
@@ -185,7 +187,7 @@ function printEdits(
       );
     } else {
       console.log(
-        `⚠ ${label}: órfã, a peça não está mais no documento; fica guardada e não é aplicada (${preview(edit.value)})`
+        `⚠ ${label}: órfã, a peça ou a lista editada não está mais no documento; fica guardada e não é aplicada (${preview(typed)})`
       );
       continue;
     }

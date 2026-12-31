@@ -49,6 +49,15 @@ const PowerForm = ({
   const handles = useCssHandles(PowerFormHandles);
   const [tab, setTab] = useState('use');
   const [draft, setDraft] = useState(() => toDraft(values, type));
+  // Not part of the use of the ability: kept as typed.
+  const [rules, setRules] = useState(() => ({
+    level: values.level ?? '',
+    tags: values.tags ?? '',
+    requirementText: values.requirementText ?? '',
+    repeatable: values.repeatable ?? '',
+  }));
+  const changeRule = (next: Partial<typeof rules>) =>
+    setRules((previous) => ({ ...previous, ...next }));
   const change = (next: Partial<IPowerDraft>) =>
     setDraft((previous) => ({ ...previous, ...next }));
 
@@ -147,6 +156,41 @@ const PowerForm = ({
               value={draft.tables}
               onChange={(tables) => change({ tables })}
             />
+            <TextField
+              numeric
+              label="Nível"
+              max={2}
+              value={rules.level}
+              onChange={(level) => changeRule({ level })}
+            />
+            <TextField
+              long
+              label="Palavras-chave (uma por linha)"
+              max={5000}
+              value={rules.tags}
+              onChange={(tags) => changeRule({ tags })}
+            />
+            {!!values.requirementText && (
+              <TextField
+                long
+                label="Requisitos escritos (um por linha)"
+                max={5000}
+                value={rules.requirementText}
+                onChange={(requirementText) => changeRule({ requirementText })}
+              />
+            )}
+            <div className={handles.kpfField}>
+              <Segmented
+                label="Repetição"
+                value={rules.repeatable}
+                onChange={(repeatable) => changeRule({ repeatable })}
+                options={[
+                  { value: '', label: 'Uma vez' },
+                  { value: 'sim', label: 'Pode repetir' },
+                  { value: 'outra', label: 'Com outra escolha' },
+                ]}
+              />
+            </div>
           </div>
         )}
 
@@ -179,7 +223,9 @@ const PowerForm = ({
           type="button"
           className={handles.kpfSave}
           disabled={busy || missing}
-          onClick={() => onSubmit(draftValues(values, draft, type))}
+          onClick={() =>
+            onSubmit({ ...draftValues(values, draft, type), ...rules })
+          }
         >
           {busy ? 'Salvando…' : 'Salvar'}
         </button>
