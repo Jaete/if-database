@@ -48,6 +48,8 @@ async function buildClassIndex(): Promise<Map<string, string>> {
  */
 export async function linkSpellsToClasses(options?: {
   dryRun?: boolean;
+  /** Only these spells; all of them when absent. */
+  slugs?: string[];
 }): Promise<IClassLinkReport> {
   const index = await buildClassIndex();
   if (index.size === 0) {
@@ -59,7 +61,9 @@ export async function linkSpellsToClasses(options?: {
     );
   }
 
-  const spells = await SpellModel.find()
+  const spells = await SpellModel.find(
+    options?.slugs ? { slug: { $in: options.slugs } } : {}
+  )
     .select('_id name classes classIds access')
     .lean<ISpell[]>();
 

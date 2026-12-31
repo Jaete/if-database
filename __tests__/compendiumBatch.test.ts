@@ -113,3 +113,35 @@ assert.deepEqual(
 assert.deepEqual(compendiumFacts('talents', {}), []);
 
 console.log('compendiumBatch ok');
+
+// Importing over an existing spell adds classes and never removes one.
+{
+  const classes = new Map([
+    ['mago', [{ id: 'abj', name: 'Abjurador' }]],
+    ['bardo', []],
+  ]);
+  const stored = {
+    _id: 'b1',
+    slug: 'luz',
+    name: 'Luz',
+    access: [{ classSlug: 'mago' }],
+  };
+  const merged = (access: unknown) =>
+    planImport('spells', [{ name: 'Luz', access }], [stored], {
+      ...context,
+      classes,
+    });
+
+  assert.deepEqual(
+    merged([{ classSlug: 'bardo' }, { classSlug: 'mago' }]).update[0].set
+      .access,
+    [{ classSlug: 'mago' }, { classSlug: 'bardo' }]
+  );
+  assert.deepEqual(
+    merged([{ classSlug: 'mago', archetypeId: 'Abjurador' }]).update[0].set
+      .access,
+    [{ classSlug: 'mago' }, { classSlug: 'mago', archetypeId: 'abj' }]
+  );
+  assert.equal(merged([{ classSlug: 'mago' }]).unchanged, 1);
+  assert.deepEqual(merged([{ classSlug: 'mago' }]).slugs, ['luz']);
+}

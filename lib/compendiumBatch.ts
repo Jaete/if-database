@@ -14,6 +14,8 @@ export interface IImportPlan {
   update: { id: string; slug: string; set: TRecord }[];
   unchanged: number;
   errors: string[];
+  /** Every record the file names, changed or not. */
+  slugs: string[];
 }
 
 export interface IImportContext {
@@ -150,6 +152,19 @@ const stable = (v: unknown): string =>
     isObject(value) ? Object.fromEntries(Object.entries(value).sort()) : value
   );
 
+/** The stored entries first, then the ones that are new. */
+function mergeAccess(stored: unknown, incoming: unknown[]): unknown[] {
+  const merged = new Map<string, unknown>();
+  for (const item of [
+    ...((stored ?? []) as TRecord[]),
+    ...(incoming as TRecord[]),
+  ]) {
+    const key = `${item.classSlug}/${item.archetypeId ?? ''}`;
+    if (!merged.has(key)) merged.set(key, item);
+  }
+  return [...merged.values()];
+}
+
 export function planImport(
   kind: TCompendiumKind,
   entries: unknown,
@@ -161,6 +176,7 @@ export function planImport(
     update: [],
     unchanged: 0,
     errors: [],
+    slugs: [],
   };
   if (!Array.isArray(entries)) {
     plan.errors.push('O arquivo precisa ser uma lista JSON.');
@@ -250,6 +266,10 @@ export function planImport(
       plan.create.push({ status: 'draft', ...data, slug });
     } else {
       const current = doc;
+      // A file adds authorisations: the ones it leaves out stay.
+      if (Array.isArray(data.access)) {
+        data.access = mergeAccess(current.access, data.access);
+      }
       const set = Object.fromEntries(
         Object.entries(data).filter(
           ([key, value]) => stable(current[key]) !== stable(value)
@@ -260,5 +280,6 @@ export function planImport(
     }
   });
 
+  plan.slugs = [...seen].filter(Boolean);
   return plan;
 }

@@ -18,6 +18,7 @@ import {
   type TCompendiumKind,
   type TRecord,
 } from '../lib/compendiumBatch';
+import { linkSpellsToClasses } from './classLink.service';
 import { talentSlug } from './talentCatalog';
 
 /** A refusal the person can fix. */
@@ -86,6 +87,8 @@ export async function runImport(
       { runValidators: true }
     );
   }
+  // The class screens read `classIds`, not `access`.
+  if (kind === 'spells') await linkSpellsToClasses({ slugs: plan.slugs });
   return { ...plan, applied: true };
 }
 
