@@ -36,6 +36,7 @@ import {
   conModOf,
   freeGoneSlots,
   gainsAt,
+  hasOpenLevel,
   kitSheetOf,
   kitStateOf,
   openSealedLevel,
@@ -59,7 +60,7 @@ import {
   type IVisibleIds,
   type TPool,
 } from '../lib/levelUpKit';
-import { faithToStore, type IFaithSource } from '../lib/classRules/faith';
+import { carryFaith, type IFaithSource } from '../lib/classRules/faith';
 import { opensAt } from '../lib/classRules/casting';
 import { classEnergyAttribute, energyAttributeAt } from '../lib/classRules/hp';
 import {
@@ -88,6 +89,7 @@ import {
 import { earnedLevel, xpToNext, MAX_LEVEL } from '../lib/xp';
 import { withDevotion } from './devotion.service';
 import { loadWeaponFamilies } from './kitCreation.service';
+import { lostSpells } from './kitSpells.service';
 import { getTalentOptions } from './talent.service';
 import { deriveGrantsFor } from './playerSheetLinks.service';
 import { rawSheet, recordAudit } from './sheetAudit';
@@ -234,13 +236,28 @@ const reserveMemory = (player: PlayerDoc, state: IKitState): Doc => ({
 /** A change of the maximum Faith goes with the points held, in one write. */
 const write = (kit: IClassKit, player: PlayerDoc, fields: Doc) => () => {
   const before = player as unknown as IFaithSource;
-  const faith = faithToStore(kit, before, {
-    ...before,
-    ...fields,
-  } as IFaithSource);
+  const after = { ...player, ...fields };
+  const stored = kitStateOf(player).held?.faith;
+  const { faith, held } = carryFaith(
+    kit,
+    before,
+    after as unknown as IFaithSource,
+    stored,
+    hasOpenLevel(kitStateOf(after))
+  );
+  const set: Doc = { ...fields, ...(faith ? { faith } : {}) };
+  if (faith && (held !== undefined || stored !== undefined)) {
+    const reserve = {
+      ...((('reserveHeld' in fields ? fields : player).reserveHeld ??
+        {}) as Doc),
+    };
+    delete reserve.faith;
+    if (held !== undefined) reserve.faith = held;
+    set.reserveHeld = Object.keys(reserve).length ? reserve : null;
+  }
   return PlayerModel.findOneAndUpdate(
     guardOf(player),
-    { $set: { ...fields, ...(faith ? { faith } : {}) } },
+    { $set: set },
     { returnDocument: 'after' }
   ).lean<PlayerDoc>();
 };
@@ -1069,12 +1086,42 @@ export async function editKitLevel(
   });
   edited.hp.gain = lock.hp.gain + (next.hp ?? 0) - (state.hp ?? next.hp ?? 0);
 
+  // A swapped Domain takes the spells only it authorized.
+  const refs =
+    (player.playerSpellcasting as { spellRefs?: { spellId: unknown }[] })
+      ?.spellRefs ?? [];
+  const lost = await lostSpells(
+    String(player.classId ?? ''),
+    player,
+    {
+      level: next.level,
+      archetype: next.archetypeSlug ? { slug: next.archetypeSlug } : null,
+      classPicks: next.picks,
+    },
+    refs.map((r) => String(r.spellId))
+  );
+  const gone = new Set(lost.map((s) => s.id));
+  const spells = lost.length
+    ? {
+        'playerSpellcasting.spellRefs': refs.filter(
+          (r) => !gone.has(String(r.spellId))
+        ),
+      }
+    : {};
+  const removed = lost.length
+    ? `. Magias removidas: ${lost.map((s) => s.name).join(', ')}`
+    : '';
+
   await withEvent(
     player._id,
     'edit',
     actor,
-    { level, reason: `Escolhas do nível ${level} editadas: ${why}` },
-    write(ctx.kit, player, fieldsOf(next, reserveMemory(player, next)))
+    { level, reason: `Escolhas do nível ${level} editadas: ${why}${removed}` },
+    write(
+      ctx.kit,
+      player,
+      fieldsOf(next, { ...reserveMemory(player, next), ...spells })
+    )
   );
   return { level };
 }

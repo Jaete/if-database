@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { buildClassDoc, type IClassOverlay } from '../lib/classDoc';
 import {
+  carryFaith,
   faithMaxOf,
   faithToStore,
   faithView,
@@ -104,6 +105,22 @@ assert.deepEqual(
 );
 // Joining the class starts full.
 assert.deepEqual(faithToStore(kit, null, sheet(1, 2)), { current: 5 });
+
+// A reopened level holds what does not fit; sealing it again gives it back.
+const opened = carryFaith(kit, sheet(6, 3), sheet(5, 3), undefined, true);
+assert.deepEqual(opened, { faith: { current: 8 }, held: 1 });
+assert.deepEqual(
+  carryFaith(kit, sheet(5, 3, opened.faith), sheet(6, 3), opened.held, false),
+  { faith: { current: 9 } }
+);
+// With no level open the excess is gone; spent points stay spent.
+assert.deepEqual(carryFaith(kit, sheet(6, 3), sheet(5, 3), undefined, false), {
+  faith: { current: 8 },
+});
+assert.deepEqual(
+  carryFaith(kit, sheet(5, 3, { current: 5 }), sheet(6, 3), undefined, false),
+  { faith: { current: 5 } }
+);
 
 assert.deepEqual(faithView(kit, sheet(8, 3), 3), {
   current: 10,

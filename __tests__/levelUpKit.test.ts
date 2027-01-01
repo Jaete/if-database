@@ -5,6 +5,10 @@
  */
 import assert from 'node:assert/strict';
 import CharacterClassModel from '../db/classes/classes';
+import DeificOrderModel from '../db/deificOrders/deificOrders';
+import DeityModel from '../db/deities/deities';
+import DomainModel from '../db/domains/domains';
+import SpellModel from '../db/spells/spells';
 import ItemCategoryModel from '../db/itemCategories/itemCategories';
 import EnergyRollModel from '../db/playerProgress/energyRolls';
 import HpRollModel from '../db/playerProgress/hpRolls';
@@ -1963,6 +1967,118 @@ async function main() {
         undefined,
         String(staff)
       );
+    }
+  });
+
+  await test('Faith held by a reopened level returns on the reseal', async () => {
+    kit.faith = { attribute: 'cha', base: 3, levelsPerPoint: 2, min: 3 };
+    try {
+      await seal({ techniques: [tech(2, 'geral-2')] });
+      await seal({});
+      await seal({ attributes: { str: 2 }, talentKeys: ['alerta'] });
+      // A higher maximum gives nothing back: still the 3 of level 1.
+      assert.deepEqual(sheet.faith, { current: 3 });
+      sheet.faith = { current: 5 };
+      await reopenLevel(PLAYER_ID, 4, 'teste', admin);
+      assert.deepEqual(sheet.faith, { current: 4 });
+      assert.deepEqual(sheet.reserveHeld, { faith: 1 });
+      await seal({ attributes: { str: 2 }, talentKeys: ['alerta'] });
+      assert.deepEqual(sheet.faith, { current: 5 });
+      assert.equal(sheet.reserveHeld, null);
+
+      // A value the staff typed while the level is open wins.
+      await reopenLevel(PLAYER_ID, 4, 'teste', admin);
+      const data: Doc = { faith: { current: 1 } };
+      await applyKitConPools(sheet, data);
+      assert.equal(data.reserveHeld, null);
+    } finally {
+      delete kit.faith;
+    }
+  });
+
+  await test('editing a level drops the spells of the old Domain', async () => {
+    const saved = kit.choiceSets;
+    const set = { status: 'published' as const, pending: [], picks: [] };
+    kit.choiceSets = [
+      ...saved,
+      {
+        ...set,
+        id: 'ordem',
+        name: 'Ordem',
+        optionsFrom: 'deific-orders',
+        options: [],
+      },
+      {
+        ...set,
+        id: 'extra',
+        name: 'Domínio adicional',
+        powerId: 'geral-2',
+        optionsFrom: 'deity-domains',
+        options: [],
+      },
+    ];
+    const ids = ['1', '2', '3'].map((n) => n.repeat(24));
+    const slugs = ['do-sol', 'da-cura', 'da-staff'];
+    fake(DeificOrderModel, 'find', () =>
+      query([{ deitySlug: 'zz', classSlug: kit.slug, name: 'Ordem' }])
+    );
+    fake(DeificOrderModel, 'findOne', () => query({ grantedSpells: [] }));
+    fake(DeityModel, 'find', () =>
+      query([
+        {
+          slug: 'zz',
+          name: 'zz',
+          domains: [{ slug: 'sol' }, { slug: 'cura' }],
+          favoriteWeapons: [],
+        },
+      ])
+    );
+    fake(DomainModel, 'find', (filter?: { slug: { $in: string[] } }) => {
+      const all = [
+        { slug: 'sol', name: 'Sol', grantedSpells: [{ spellSlug: 'do-sol' }] },
+        {
+          slug: 'cura',
+          name: 'Cura',
+          grantedSpells: [{ spellSlug: 'da-cura' }],
+        },
+      ];
+      return query(
+        filter ? all.filter((d) => filter.slug.$in.includes(d.slug)) : all
+      );
+    });
+    fake(SpellModel, 'find', () =>
+      query(slugs.map((slug, i) => ({ _id: ids[i], slug, name: slug })))
+    );
+    try {
+      reset({
+        classPicks: {
+          ...(sheet.classPicks as Doc),
+          choices: [{ setId: 'ordem', optionId: 'zz' }],
+        },
+        playerSpellcasting: {
+          spellRefs: ids.map((spellId) => ({ spellId, prepared: true })),
+        },
+      });
+      const domain = (option: string) => ({
+        techniques: [{ ...tech(2, 'geral-2'), option }],
+      });
+      await seal(domain('sol'), admin);
+      await editSealedLevel(
+        PLAYER_ID,
+        2,
+        { ...fixed, ...domain('cura') },
+        'teste',
+        admin
+      );
+      // What neither Domain authorizes was the staff's addition: it stays.
+      assert.deepEqual(
+        (sheet.playerSpellcasting as { spellRefs: Doc[] }).spellRefs.map(
+          (r) => r.spellId
+        ),
+        [ids[1], ids[2]]
+      );
+    } finally {
+      kit.choiceSets = saved;
     }
   });
 

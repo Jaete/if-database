@@ -139,3 +139,29 @@ export function faithToStore(
     current: Math.min(typed ?? held, max),
   };
 }
+
+/**
+ * `faithToStore` for a level sealed, reopened or edited, with the same memory
+ * as Chi and Mana (`carryReserve`): what does not fit under the maximum is
+ * held while a level is `open` and dropped otherwise. `held` in the result is
+ * the new `reserveHeld.faith`.
+ */
+export function carryFaith(
+  kit: IClassKit,
+  before: IFaithSource,
+  after: IFaithSource,
+  held: number | undefined,
+  open: boolean
+): { faith?: ISheetFaith; held?: number } {
+  const max = faithMaxOf(kit, after);
+  if (max === undefined) return {};
+  const was = faithMaxOf(kit, before);
+  const value =
+    was === undefined
+      ? (held ?? max)
+      : Math.min(storedFaith(before.faith).current ?? was, was) + (held ?? 0);
+  return {
+    faith: { ...storedFaith(after.faith), current: Math.min(value, max) },
+    ...(open && value > max ? { held: value - max } : {}),
+  };
+}

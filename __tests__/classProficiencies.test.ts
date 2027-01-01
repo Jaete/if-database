@@ -2,6 +2,7 @@
  * Proficiencies given by archetypes: `npm run test:class-proficiencies`.
  * Made-up class, no database.
  */
+import { isOneHandedMelee, isRangedWeapon } from '../lib/weaponRange';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -507,6 +508,21 @@ test('a melee only clause, by training and category', () => {
   assert.ok(!covers('bestas', 'Marcial', 'Besta Pesada'));
   assert.ok(!covers('armas-de-fogo', 'Exótica', 'Pistola'));
   assert.ok(!covers('chicotes', 'Exótica', 'Chicote de Couro'));
+});
+
+test('a thrown weapon is not melee; a melee one may be thrown', () => {
+  const melee = (category: string) =>
+    isOneHandedMelee({
+      categoryKey: `t17:${category}`,
+      properties: ['Arremesso'],
+      training: 'Marcial',
+    });
+  // Projétil Cortante, Azagaia.
+  assert.ok(!melee('armas-de-arremesso'));
+  assert.ok(melee('adagas-e-facas'));
+  assert.ok(melee('lancas-e-armas-de-haste'));
+  // The category is not ranged for the combat maths.
+  assert.ok(!isRangedWeapon({ categoryKey: 't17:armas-de-arremesso' }));
 });
 
 console.log(`\n${passed} testes passaram.`);

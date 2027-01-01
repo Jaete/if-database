@@ -89,8 +89,9 @@ export interface IKitState {
   /**
    * Points of a reserve that no maximum shows right now: what was clamped while
    * a level is open, or what a lost reserve held. Stored as `reserveHeld`.
+   * Faith is only carried along here (see `carryFaith`).
    */
-  held?: Partial<Record<TReserve, number>>;
+  held?: Partial<Record<TReserve | 'faith', number>>;
   proficiencyBonus?: number;
   skills: Record<string, unknown>[];
   locks: ILevelLock[];
@@ -149,7 +150,7 @@ export function kitStateOf(player: Record<string, unknown>): IKitState {
     : {};
   const stored = isRecord(player.reserveHeld) ? player.reserveHeld : {};
   const held = Object.fromEntries(
-    (['chi', 'mana'] as const).flatMap((name) =>
+    (['chi', 'mana', 'faith'] as const).flatMap((name) =>
       typeof stored[name] === 'number' ? [[name, stored[name]]] : []
     )
   ) as NonNullable<IKitState['held']>;

@@ -119,7 +119,7 @@ export default interface IPlayer extends ICitizen {
   /** Faith: `current` absent = full pool; `max` and `dc` are staff overrides. */
   faith?: { current?: number; max?: number; dc?: number } | null;
   /** Chi and Mana no maximum shows right now; server only, never read out. */
-  reserveHeld?: { chi?: number; mana?: number } | null;
+  reserveHeld?: { chi?: number; mana?: number; faith?: number } | null;
   // Chave para db/users, onde forumUserId é unique + sparse.
   ownerForumUserId?: number;
   // Desnormalizado para listar e buscar sem join.

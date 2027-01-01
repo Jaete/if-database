@@ -122,6 +122,14 @@ export async function applyKitConPools(
   await applyKitFaith(stored, data, picks);
 }
 
+function dropHeldFaith(stored: Doc, data: Doc) {
+  const held = 'reserveHeld' in data ? data.reserveHeld : stored.reserveHeld;
+  if (!isRecord(held) || !('faith' in held)) return;
+  const rest = { ...held };
+  delete rest.faith;
+  data.reserveHeld = Object.keys(rest).length ? rest : null;
+}
+
 /**
  * Faith of a staff save: the points held never grow with the maximum and are
  * cut to a lower one, unless the staff typed them. A class change drops the old
@@ -138,6 +146,8 @@ export async function applyKitFaith(
   const left = nextId !== classId;
   const touched = ['faith', 'playerStats', 'archetype'].some((k) => k in data);
   if (!left && !touched && picks === undefined) return;
+  // The held points belonged to the old class's pool.
+  if (left) dropHeldFaith(stored, data);
 
   const klass = /^[0-9a-f]{24}$/i.test(nextId)
     ? await CharacterClassModel.findById(nextId)
@@ -153,6 +163,8 @@ export async function applyKitFaith(
   const sent = 'faith' in data ? storedFaith(data.faith) : old;
   const typedCurrent =
     !left && sent.current !== old.current ? sent.current : undefined;
+  // A typed value replaces what a reopened level held.
+  if (typedCurrent !== undefined) dropHeldFaith(stored, data);
   const after = {
     ...stored,
     ...data,

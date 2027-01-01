@@ -11,6 +11,12 @@ const RANGED_CATEGORIES = new Set([
   'boomerang',
 ]);
 
+/**
+ * Thrown by nature (range "6/18 m", no reach). Not in `RANGED_CATEGORIES`,
+ * which would change the combat maths of every class.
+ */
+const THROWN_CATEGORY = 'armas-de-arremesso';
+
 interface IRangeTraits {
   categoryKey: string;
   properties?: readonly string[];
@@ -30,4 +36,5 @@ export const isOneHandedMelee = (
 ): boolean =>
   !weapon.twoHanded &&
   !isRangedWeapon(weapon) &&
+  weapon.categoryKey.split(':').pop() !== THROWN_CATEGORY &&
   !/^ex[oó]tica$/i.test(weapon.training ?? '');
