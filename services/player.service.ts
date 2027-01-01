@@ -5,6 +5,7 @@ import IPlayer from '../db/players/player';
 import type ICharacterClass from '../db/classes/class.d';
 import { stripHiddenArchetype, stripKitLocks } from '../db/players/redact';
 import { buildKitSheet } from '../lib/classRules/sheetView';
+import { loadSheetDevotion } from './devotion.service';
 import {
   PLAYER_PUBLIC_FIELDS,
   type IPublicPlayer,
@@ -302,7 +303,13 @@ async function resolveLinks<T extends IPublicPlayer | null>(
 
   // A classe é lida uma vez por leitura e passada a cada resolvedor: eram
   // quatro buscas do mesmo documento a cada visita ao embed.
-  const klass = await loadClass(player.classId);
+  const stored = await loadClass(player.classId);
+  // A class with an Order gets its options, and the texts of what is held.
+  const devotion =
+    stored?.edition === 2 && stored.kit
+      ? await loadSheetDevotion(stored.kit, player)
+      : null;
+  const klass = devotion ? { ...stored!, kit: devotion.kit } : stored;
   // Class 2.0: everything comes from the `kit`; the legacy tables of the
   // document, if any, are ignored.
   const isKit = klass?.edition === 2;
@@ -397,7 +404,7 @@ async function resolveLinks<T extends IPublicPlayer | null>(
 
   // Read before the raw picks are dropped below.
   const classSheet = isKit
-    ? buildKitSheet(player, klass, raceLink.lineage?.slug)
+    ? buildKitSheet(player, klass, raceLink.lineage?.slug, devotion?.data)
     : undefined;
 
   const resolved = {

@@ -10,11 +10,14 @@ import {
 } from './eligibility';
 import {
   freeTextError,
+  heldParent,
   optionError,
   optionSetOf,
   optionStates,
   replacementOf,
+  takenElsewhere,
   takenOptions,
+  withinReason,
 } from './options';
 import { isTechniquePick, shapeErrors } from './shape';
 import {
@@ -38,6 +41,15 @@ export interface IDueChoice {
   chosen: string[];
   missing: number;
   options: IOptionState[];
+  /** For a set with `within`: what the screen narrows the options by. */
+  within?: IChoiceParent;
+}
+
+export interface IChoiceParent {
+  setId: string;
+  name: string;
+  held?: string;
+  names: Record<string, string>;
 }
 
 function dueCount(
@@ -70,27 +82,58 @@ function dueCount(
 
 /**
  * Internal choices the level asks for, answered or not. `due` never exceeds what
- * can still be taken: an exhausted set must not keep a level open.
+ * can still be taken: an exhausted set must not keep a level open. A set within
+ * another is only due once the parent is held; `waiting` also lists it while the
+ * parent is pending, for screens that pick both at once.
  */
-export const dueChoices = (kit: IClassKit, sheet: IClassSheet): IDueChoice[] =>
+export const dueChoices = (
+  kit: IClassKit,
+  sheet: IClassSheet,
+  waiting?: boolean
+): IDueChoice[] =>
   kit.choiceSets.flatMap((set) => {
     let due = dueCount(kit, sheet, set);
     if (!due || (!set.freeText && set.options.length === 0)) return [];
+    const parentSet = set.within
+      ? kit.choiceSets.find((c) => c.id === set.within)
+      : undefined;
+    const held = parentSet && heldParent(sheet, set);
+    const pendingParent =
+      !!parentSet && !held && dueCount(kit, sheet, parentSet) > 0;
+    if (set.within && !held && !(waiting && pendingParent)) return [];
     const chosen = sheet.choices
       .filter((c) => c.setId === set.id)
       .map((c) => c.optionId);
-    if (!set.freeText) {
-      const taken = takenOptions(kit, sheet, set.id);
-      const free = set.options.filter((o) => !taken.includes(o.id)).length;
+    if (!set.freeText && !pendingParent) {
+      const taken = [
+        ...takenOptions(kit, sheet, set.id),
+        ...takenElsewhere(kit, sheet, set),
+      ];
+      const free = set.options.filter(
+        (o) => !taken.includes(o.id) && !withinReason(kit, sheet, set, o)
+      ).length;
       due = Math.min(due, chosen.length + free);
     }
+    if (!due) return [];
     return [
       {
         set,
         due,
         chosen,
         missing: Math.max(0, due - chosen.length),
-        options: optionStates(kit, sheet, set),
+        options: optionStates(kit, sheet, set, undefined, pendingParent).map(
+          (o, i) => (set.within ? { ...o, of: set.options[i].of ?? [] } : o)
+        ),
+        ...(parentSet
+          ? {
+              within: {
+                setId: parentSet.id,
+                name: parentSet.name,
+                ...(held ? { held } : {}),
+                names: set.ofNames ?? {},
+              },
+            }
+          : {}),
       },
     ];
   });
@@ -282,6 +325,11 @@ function choiceErrors(kit: IClassKit, sheet: IClassSheet): string[] {
     const before = seen.get(setId) ?? [];
     if (before.includes(value)) fail('opção repetida.');
     seen.set(setId, [...before, value]);
+
+    const chosenWithin = set.options.find((o) => o.id === optionId);
+    const notOffered =
+      chosenWithin && withinReason(kit, sheet, set, chosenWithin);
+    if (notOffered) fail(notOffered);
 
     if (set.freeText) {
       if (!value) fail('texto vazio.');

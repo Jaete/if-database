@@ -1,0 +1,253 @@
+/**
+ * Deific Order and Domains (classes 2.0), over the real Cleric document and a
+ * made-up Pantheon. No database: `npx tsx __tests__/devotionRules.test.ts`
+ */
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { buildClassDoc, type IClassOverlay } from '../lib/classDoc';
+import {
+  archetypeEligibility,
+  dueChoices,
+  pickChoice,
+  pickTechnique,
+  validateSheet,
+  type IClassSheet,
+} from '../lib/classRules';
+import { buildKitSheet } from '../lib/classRules/sheetView';
+import { usableKitPicks } from '../lib/creationKit';
+import { narrowChoice } from '../lib/kitDraft';
+import {
+  buildDevotion,
+  withDevotionOptions,
+  type IDevotionCatalog,
+  type IDevotionData,
+} from '../lib/pantheon/devotionRules';
+
+const dir = path.join(__dirname, '..', 'novas-classes');
+const overlay = JSON.parse(
+  fs.readFileSync(path.join(dir, 'clerigo.overlay.json'), 'utf8')
+) as IClassOverlay;
+const built = buildClassDoc(
+  fs.readFileSync(path.join(dir, overlay.document!), 'utf8'),
+  overlay
+);
+const stored = { ...built.kit!, status: 'published' as const };
+
+const deity = (
+  slug: string,
+  name: string,
+  domains: string[],
+  favoriteWeapons: string[]
+) => ({
+  slug,
+  name,
+  domains: domains.map((d) => ({ label: d, slug: d })),
+  favoriteWeapons,
+});
+const catalog: IDevotionCatalog = {
+  deities: [
+    deity('zz-luz', 'Luz', ['bem', 'cura', 'sol'], ['Maça']),
+    deity('zz-noite', 'Noite', ['morte', 'mal', 'bem'], ['Foice', 'Adaga']),
+    deity('zz-sem-ordem', 'Sem Ordem', ['caos'], ['Arco']),
+  ],
+  orders: [
+    {
+      deitySlug: 'zz-luz',
+      classSlug: 'clerigo',
+      name: 'Ordem da Luz',
+      affinity: 'sagrada',
+    },
+    {
+      deitySlug: 'zz-noite',
+      classSlug: 'clerigo',
+      name: 'Ordem da Noite',
+      affinity: 'sombria',
+    },
+  ],
+  domains: ['bem', 'cura', 'sol', 'morte', 'mal', 'caos'].map((slug) => ({
+    slug,
+    name: slug.toUpperCase(),
+  })),
+};
+const kit = withDevotionOptions(stored, catalog);
+
+const sheetAt = (
+  level: number,
+  choices: [string, string][] = [],
+  techniques: IClassSheet['techniques'] = []
+): IClassSheet => ({
+  level,
+  race: { race: 'humano' },
+  techniques,
+  choices: choices.map(([setId, optionId]) => ({ setId, optionId })),
+});
+const LIGHT: [string, string] = ['ordem-deifica', 'zz-luz'];
+const NIGHT: [string, string] = ['ordem-deifica', 'zz-noite'];
+const dom = (id: string): [string, string] => ['dominios-divinos', id];
+const pendingSets = (sheet: IClassSheet) =>
+  dueChoices(kit, sheet)
+    .filter((c) => c.missing)
+    .map((c) => c.set.id)
+    .filter((id) => id !== 'aprendizado-do-acolito');
+
+// Without an Order nothing else is asked.
+assert.deepEqual(pendingSets(sheetAt(1)), ['ordem-deifica']);
+assert.deepEqual(pendingSets(sheetAt(1, [LIGHT])), ['dominios-divinos']);
+// Two weapons ask for one; a single weapon asks nothing.
+assert.deepEqual(pendingSets(sheetAt(1, [NIGHT])), [
+  'dominios-divinos',
+  'arma-predileta',
+]);
+
+// Two distinct domains, both of the deity.
+const first = pickChoice(kit, sheetAt(1, [LIGHT]), 'dominios-divinos', 'cura');
+assert.ok(first.ok);
+const repeated = pickChoice(kit, first.sheet, 'dominios-divinos', 'cura');
+assert.ok(!repeated.ok);
+const foreign = pickChoice(kit, first.sheet, 'dominios-divinos', 'morte');
+assert.ok(!foreign.ok);
+assert.match(foreign.errors[0], /Não é oferecido por Luz/);
+assert.match(
+  validateSheet(kit, sheetAt(1, [LIGHT, dom('morte')])).join(),
+  /Não é oferecido por Luz/
+);
+
+// The third domain only with the technique, distinct from the first two.
+const full = sheetAt(7, [LIGHT, dom('bem'), dom('cura')]);
+assert.ok(!pickChoice(kit, full, 'dominios-divinos', 'sol').ok);
+const take = (sheet: IClassSheet, option: string) =>
+  pickTechnique(kit, sheet, {
+    slotLevel: 7,
+    powerId: 'dominio-adicional',
+    option,
+  });
+assert.ok(take(full, 'sol').ok);
+assert.ok(!take(full, 'cura').ok);
+assert.ok(!take(full, 'morte').ok);
+assert.ok(!take(sheetAt(7), 'sol').ok);
+
+// Guarda Negro asks for a Shadow Order.
+const guard = kit.archetypes.find((a) => a.id === 'guarda-negro')!;
+assert.ok(archetypeEligibility(kit, sheetAt(3, [NIGHT]), guard).eligible);
+assert.deepEqual(
+  archetypeEligibility(kit, sheetAt(3, [LIGHT]), guard).reasons,
+  ['Requer Ordem de afinidade Sombria.']
+);
+assert.ok(
+  !archetypeEligibility(
+    stored,
+    sheetAt(3, [NIGHT]),
+    stored.archetypes.find((a) => a.id === 'guarda-negro')!
+  ).eligible,
+  'without the catalog it stays locked'
+);
+
+// Powers at 1, 8 and 9; Channel Energy from 2; Aspect at 19.
+const data: IDevotionData = {
+  catalog,
+  order: {
+    levelOneAbility: { name: 'Clarão', text: 'Texto.' },
+    aspects: [{ kind: 'amparo', name: 'Aspecto do Amparo', text: 'Texto.' }],
+  },
+  domains: ['bem', 'cura', 'sol'].map((slug) => ({
+    slug,
+    powers: [
+      { level: 1, name: `${slug}-1`, text: 'Texto.' },
+      { level: 9, name: `${slug}-9`, text: 'Texto.' },
+    ],
+  })),
+};
+const held = (level: number) =>
+  buildDevotion(
+    kit,
+    sheetAt(level, [LIGHT, dom('bem'), dom('cura')]),
+    data,
+    3
+  )!;
+const earned = (level: number) =>
+  held(level).domains.flatMap((d) =>
+    d.powers.filter((p) => p.earned).map((p) => p.name)
+  );
+assert.deepEqual(earned(1), ['bem-1', 'cura-1']);
+assert.deepEqual(earned(8), ['bem-1', 'cura-1']);
+assert.deepEqual(earned(9), ['bem-1', 'bem-9', 'cura-1', 'cura-9']);
+assert.equal(held(1).channel, undefined);
+assert.equal(held(2).channel?.value, '1d6 + 3');
+assert.equal(held(17).channel?.value, '5d6 + 3');
+assert.equal(held(18).aspect, undefined);
+assert.equal(held(19).aspect?.name, 'Aspecto do Amparo');
+assert.equal(held(1).weapon, 'Maça');
+
+// The favorite weapon is a descriptive proficiency line.
+const view = buildKitSheet(
+  {
+    level: 1,
+    classPicks: { choices: sheetAt(1, [LIGHT]).choices },
+  },
+  { edition: 2, kit },
+  undefined,
+  data
+)!;
+assert.ok(
+  view.proficiencies?.some((p) => p.list?.label === 'Maça (arma predileta)')
+);
+
+// Adoration without an Order grants nothing.
+const adoring = { level: 20, deity: 'Luz', classPicks: {} };
+const plain = buildKitSheet(adoring, { edition: 2, kit }, undefined, data)!;
+assert.equal(plain.devotion, undefined);
+assert.ok(
+  !plain.proficiencies?.some((p) => p.list?.label.endsWith('(arma predileta)'))
+);
+
+// Changing the Order at creation drops what it does not offer.
+assert.deepEqual(
+  usableKitPicks(kit, {
+    choices: sheetAt(1, [
+      LIGHT,
+      dom('bem'),
+      dom('morte'),
+      ['arma-predileta', 'foice'],
+    ]).choices,
+  }).choices,
+  sheetAt(1, [LIGHT, dom('bem')]).choices
+);
+
+// On screen the domains follow the Order drafted; only the staff sees others.
+const waiting = dueChoices(kit, sheetAt(1), true).find(
+  (c) => c.set.id === 'dominios-divinos'
+)!;
+const choice = {
+  setId: waiting.set.id,
+  name: waiting.set.name,
+  due: waiting.due,
+  missing: waiting.missing,
+  chosen: waiting.chosen,
+  options: waiting.options,
+  within: waiting.within,
+  freeText: false,
+};
+assert.equal(narrowChoice(choice, {}).waiting, 'Ordem Deífica');
+const drafted = { 'ordem-deifica': ['zz-luz'] };
+assert.deepEqual(
+  narrowChoice(choice, drafted).options.map((o) => o.id),
+  ['bem', 'cura', 'sol']
+);
+const staffView = narrowChoice(choice, drafted, true).options;
+assert.equal(staffView.length, 5);
+assert.equal(staffView.filter((o) => o.locked).length, 2);
+
+// The Order and two domains close every devotion pending.
+assert.deepEqual(pendingSets(sheetAt(1, [LIGHT, dom('bem'), dom('cura')])), []);
+
+// Narrator rulings survive a re-import.
+assert.deepEqual(built.kit!.roles, ['Suporte', 'Controle', 'DPS']);
+for (const { ref, text } of overlay.addenda!) {
+  assert.ok(
+    built.kit!.powers.find((p) => p.ref === ref)!.description.endsWith(text),
+    ref
+  );
+}
+
+console.log('devotionRules: ok');

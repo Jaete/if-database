@@ -21,7 +21,7 @@ export function requirementText(
     case 'text':
       return r.text;
     case 'choice':
-      return choiceSets.find((c) => c.id === r.set)?.name;
+      return r.text ?? choiceSets.find((c) => c.id === r.set)?.name;
     case 'race':
       return r.anyOf.map((x) => x.subrace ?? x.race).join(' ou ');
   }

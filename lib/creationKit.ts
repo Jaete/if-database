@@ -156,6 +156,20 @@ export const creationSheetOf = (
  * The stored picks without what the class no longer offers: a removed or
  * reserved technique, and a removed set or option. They count as not chosen.
  */
+/** Drops what the parent chosen (the Order) does not offer. */
+function offeredChoices<T extends { setId: string; optionId: string }>(
+  kit: IClassKit,
+  choices: T[]
+): T[] {
+  return choices.filter((c) => {
+    const set = kit.choiceSets.find((s) => s.id === c.setId);
+    if (!set?.within) return true;
+    const parent = choices.find((p) => p.setId === set.within)?.optionId;
+    const of = set.options.find((o) => o.id === c.optionId)?.of;
+    return !!parent && !!of?.includes(parent);
+  });
+}
+
 export function usableKitPicks(
   kit: IClassKit,
   picks: ICreationKit
@@ -177,7 +191,7 @@ export function usableKitPicks(
       : {}),
     ...(picks.choices
       ? {
-          choices: picks.choices.filter((c) => {
+          choices: offeredChoices(kit, picks.choices).filter((c) => {
             const set = kit.choiceSets.find((s) => s.id === c.setId);
             return !!set && offered(set, c.optionId);
           }),
@@ -255,7 +269,7 @@ export function mergeKitDraft(
     const sheet = applyPicks(
       ctx.kit,
       creationSheetOf(ctx.race, undefined),
-      { techniques, choices: parsed.choices },
+      { techniques, choices: offeredChoices(ctx.kit, parsed.choices ?? []) },
       ctx.visible,
       ctx.isStaff
     );

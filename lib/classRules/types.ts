@@ -66,6 +66,10 @@ export interface IOptionState {
   note?: string;
   /** Locked until this set holds the option; a draft of that set unlocks it. */
   unlockedBy?: string;
+  /** Parent options that offer it (sets with `within`). */
+  of?: string[];
+  /** Not offered by the parent held: only the staff is shown it. */
+  outside?: boolean;
 }
 
 export interface ISheetPending {

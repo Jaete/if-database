@@ -822,7 +822,12 @@ export function applyPicks(
       };
     }
   }
-  for (const item of input.choices ?? []) {
+  // A set within another is judged once its parent is on the sheet.
+  const nested = (c: ISheetChoice) =>
+    Number(!!kit.choiceSets.find((s) => s.id === c.setId)?.within);
+  for (const item of [...(input.choices ?? [])].sort(
+    (a, b) => nested(a) - nested(b)
+  )) {
     next = isStaff
       ? { ...next, choices: [...next.choices, staffChoice(kit, item)] }
       : unwrap(pickChoice(kit, next, item.setId, item.optionId));

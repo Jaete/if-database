@@ -127,6 +127,52 @@ export function judgeChoice(
   };
 }
 
+/**
+ * The options of a set within another, as the parent on screen offers them.
+ * The staff also sees the others, locked. A no-op for any other choice.
+ */
+export function narrowChoice(
+  choice: IKitPlanChoice,
+  values: Readonly<Record<string, string[] | undefined>>,
+  staff?: boolean
+): IKitPlanChoice {
+  const { within } = choice;
+  if (!within) return choice;
+  const parent = values[within.setId]?.at(-1) ?? within.held;
+  if (!parent) return { ...choice, options: [], waiting: within.name };
+  const options = choice.options.flatMap((option): IOptionState[] => {
+    const { outside, ...rest } = option;
+    const base: IOptionState = outside
+      ? { id: rest.id, name: rest.name, locked: false, of: rest.of }
+      : rest;
+    if (!option.of || option.of.includes(parent)) return [base];
+    const name = within.names[parent] ?? parent;
+    return staff
+      ? [
+          {
+            ...base,
+            locked: true,
+            reason: `Não é oferecido por ${name}.`,
+            outside: true,
+          },
+        ]
+      : [];
+  });
+  const free = options.filter(
+    (o) => !o.outside && !choice.chosen.includes(o.id)
+  ).length;
+  return {
+    ...choice,
+    options,
+    missing: Math.min(choice.missing, free),
+    waiting: undefined,
+  };
+}
+
+/** Nothing to ask: the parent chosen offers no option of it. */
+export const isIdleChoice = (choice: IKitPlanChoice) =>
+  !!choice.within && !choice.waiting && !choice.missing;
+
 /** A pick is whole once the option its technique asks for is there. */
 export const isWholePick = (
   pick: IDraftPick | null | undefined,

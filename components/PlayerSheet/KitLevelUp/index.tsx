@@ -9,7 +9,9 @@ import type {
 import { ATTRIBUTE_CAP, ATTRIBUTE_LABELS } from '@/lib/levelUp';
 import {
   isWholePick,
+  isIdleChoice,
   judgeChoice,
+  narrowChoice,
   judgeTechnique,
   type ISlotPick,
 } from '@/lib/kitDraft';
@@ -149,21 +151,41 @@ const Inner = ({ plan }: { plan: IKitLevelPlan }) => {
   };
 
   const judged = (c: (typeof plan.choices)[number]) =>
-    judgeChoice(c, techniques, [...effective, ...freshPicks], draft.choices);
+    narrowChoice(
+      judgeChoice(c, techniques, [...effective, ...freshPicks], draft.choices),
+      draft.choices,
+      !!staff
+    );
   const inner = (
     chosen ? chosen.choices : plan.choices.filter((c) => c.archetypeId)
   ).map(judged);
-  const general = plan.choices.filter((c) => !c.archetypeId).map(judged);
+  const general = plan.choices
+    .filter((c) => !c.archetypeId)
+    .map(judged)
+    .filter((c) => staff || !isIdleChoice(c));
   const choiceDone = (c: (typeof inner)[number]) => {
     const takeable = c.freeText
       ? c.missing
       : c.options.filter((o) => !o.locked && !c.chosen.includes(o.id)).length;
     return (
+      !c.waiting &&
       (draft.choices[c.setId]?.length ?? 0) >= Math.min(c.missing, takeable)
     );
   };
-  const setChoice = (setId: string, next: string[]) =>
-    patch({ choices: { ...draft.choices, [setId]: next } });
+  const setChoice = (setId: string, next: string[]) => {
+    // What was chosen within the old parent goes with it.
+    const nested = new Set(
+      plan.choices.filter((c) => c.within?.setId === setId).map((c) => c.setId)
+    );
+    patch({
+      choices: {
+        ...Object.fromEntries(
+          Object.entries(draft.choices).filter(([id]) => !nested.has(id))
+        ),
+        [setId]: next,
+      },
+    });
+  };
   const optionLabels = (c: (typeof inner)[number]) =>
     (draft.choices[c.setId] ?? [])
       .map((v) => c.options.find((o) => o.id === v)?.name.split(' / ')[0] ?? v)

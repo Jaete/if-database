@@ -310,27 +310,29 @@ const KitTechniquePicker = ({
             aria-label="Opção da técnica"
           >
             <b>Escolha uma opção</b>
-            {options.options.map((o) => (
-              <button
-                key={o.id}
-                type="button"
-                role="radio"
-                className={handles.kfOpt}
-                aria-checked={chosen === o.id}
-                aria-disabled={(o.locked && !staff) || undefined}
-                onClick={() => {
-                  if (o.locked && !staff) return;
-                  setMarked(o.id);
-                  if ((why || o.locked) && !reasonOk) return;
-                  if (o.id === stored) return;
-                  onChange({ powerId: power.id, option: o.id });
-                  sheetSounds.play('pick');
-                }}
-              >
-                <span>{o.name}</span>
-                {(o.reason || o.note) && <small>{o.reason ?? o.note}</small>}
-              </button>
-            ))}
+            {options.options
+              .filter((o) => staff || !o.outside)
+              .map((o) => (
+                <button
+                  key={o.id}
+                  type="button"
+                  role="radio"
+                  className={handles.kfOpt}
+                  aria-checked={chosen === o.id}
+                  aria-disabled={(o.locked && !staff) || undefined}
+                  onClick={() => {
+                    if (o.locked && !staff) return;
+                    setMarked(o.id);
+                    if ((why || o.locked) && !reasonOk) return;
+                    if (o.id === stored) return;
+                    onChange({ powerId: power.id, option: o.id });
+                    sheetSounds.play('pick');
+                  }}
+                >
+                  <span>{o.name}</span>
+                  {(o.reason || o.note) && <small>{o.reason ?? o.note}</small>}
+                </button>
+              ))}
           </div>
         )}
         {usable && state.freeText && (

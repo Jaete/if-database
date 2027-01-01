@@ -5,6 +5,7 @@ import { useCssHandles } from '@/hooks/useCssHandles';
 import {
   judgeChoice,
   judgeTechnique,
+  narrowChoice,
   type IDraftPick,
   type ISlotPick,
 } from '@/lib/kitDraft';
@@ -232,24 +233,31 @@ const StaffPick = ({ request }: { request: TSheetPick }) => {
   if (request.kind === 'choice') {
     const found = data.choices.find((c) => c.setId === request.setId);
     const stored = draft.choices ?? [];
-    const values = {
+    const values: Record<string, string[]> = {
       [request.setId]: stored
         .filter((c) => c.setId === request.setId)
         .map((c) => c.optionId),
     };
+    // A set within another follows the parent of the draft.
+    const parent = found?.within?.setId;
+    if (parent && marked[parent]) values[parent] = marked[parent];
     // Judged with the draft included: the reason typed follows these locks.
     const choice =
       found &&
-      judgeChoice(
-        found,
-        {
-          openSlots: [],
-          current: [],
-          powers: data.powers,
-          bySlot: data.bySlot,
-        },
-        draft.techniques ?? [],
-        values
+      narrowChoice(
+        judgeChoice(
+          found,
+          {
+            openSlots: [],
+            current: [],
+            powers: data.powers,
+            bySlot: data.bySlot,
+          },
+          draft.techniques ?? [],
+          values
+        ),
+        values,
+        true
       );
     return (
       <Frame title={`Escolhas de ${name}`}>

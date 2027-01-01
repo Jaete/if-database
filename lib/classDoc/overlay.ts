@@ -559,7 +559,15 @@ export function applyOverlay(
     ) {
       fail(entry.id, `Conjunto "${entry.masteredIn}" não existe antes deste.`);
     }
+    for (const parent of [entry.within, entry.distinctFrom]) {
+      if (parent && !kit.choiceSets.some((c) => c.id === parent)) {
+        fail(entry.id, `Conjunto "${parent}" não existe antes deste.`);
+      }
+    }
     kit.choiceSets.push({
+      ...(entry.optionsFrom ? { optionsFrom: entry.optionsFrom } : {}),
+      ...(entry.within ? { within: entry.within } : {}),
+      ...(entry.distinctFrom ? { distinctFrom: entry.distinctFrom } : {}),
       ...(learnsAllAt ? { learnsAllAt } : {}),
       ...(entry.masteredIn ? { masteredIn: entry.masteredIn } : {}),
       ...(entry.grantsSkill ? { grantsSkill: true } : {}),
@@ -705,6 +713,14 @@ export function applyOverlay(
     const piece = pieceOf(target);
     if (piece) piece.pending.push(text);
     else loose.push({ target, text });
+  }
+
+  // Last, so no quote above is judged against added text.
+  if (overlay.roles) kit.roles = [...overlay.roles];
+  for (const { ref, text } of overlay.addenda ?? []) {
+    const power = byRef(ref);
+    if (!power) fail(ref, 'Alvo do esclarecimento não existe.');
+    else power.description = `${power.description}\n\n${text}`;
   }
   return loose;
 }

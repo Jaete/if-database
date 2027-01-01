@@ -12,6 +12,7 @@ import {
 import { raceSizeOf, type IRaceSizeSource } from '../lib/classRules/size';
 import { isPublicClass } from '../lib/classView/visibility';
 import { WEAPON_FAMILY_SET, withWeaponFamilies } from '../lib/levelUpKit';
+import { withDevotion } from './devotion.service';
 
 const OBJECT_ID = /^[0-9a-f]{24}$/i;
 
@@ -38,7 +39,7 @@ export async function getKitSheetNotes(
   if (!isStaff && !isPublicClass(klass)) return NO_NOTES;
   if (player.status && player.status !== 'approved') return NO_NOTES;
 
-  let { kit } = klass;
+  let kit = await withDevotion(klass.kit);
   if (kit.choiceSets.some((s) => s.id === WEAPON_FAMILY_SET)) {
     const categories = await ItemCategoryModel.find({
       kind: 'weapon',

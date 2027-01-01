@@ -52,7 +52,18 @@ export type IKitRequirement =
   | { kind: 'level'; min: number }
   | { kind: 'archetype'; id: string }
   | { kind: 'power'; id: string }
-  | { kind: 'choice'; set: string; anyOf?: string[] }
+  | {
+      kind: 'choice';
+      set: string;
+      anyOf?: string[];
+      /**
+       * Only Orders of this channeling affinity meet it; `anyOf` is filled
+       * from the catalog when the kit is loaded.
+       */
+      affinity?: 'sagrada' | 'sombria';
+      /** Said when it is not met, instead of naming the set. */
+      text?: string;
+    }
   /**
    * Natural size category of the race, inclusive. Locks only when the race
    * states a category; otherwise it warns and the staff decides.
@@ -346,7 +357,19 @@ export interface IKitChoiceSet extends IKitPiece {
   /** How many options are picked at each level. */
   picks?: { level: number; count: number }[];
   picksFormula?: string;
-  options: { id: string; name: string }[];
+  /** `of`: the parent options that offer it (loaded sets with `within`). */
+  options: { id: string; name: string; of?: string[] }[];
+  /**
+   * The options come from the Pantheon when the kit is loaded
+   * (`withDevotionOptions`); the stored list is empty.
+   */
+  optionsFrom?: 'deific-orders' | 'deity-domains' | 'favorite-weapons';
+  /** Set whose held option decides which of these are offered. */
+  within?: string;
+  /** Set whose held options cannot be taken here. */
+  distinctFrom?: string;
+  /** Loaded: name of each parent option, for "Não é oferecido por X". */
+  ofNames?: Record<string, string>;
   freeText?: boolean;
   /**
    * The option taken in the technique is a skill: proficiency, or

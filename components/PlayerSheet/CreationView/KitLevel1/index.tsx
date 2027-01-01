@@ -39,10 +39,15 @@ const KitLevel1 = ({ view }: IProps) => {
     options: c.options,
     freeText: c.freeText,
     ...(c.power ? { powerId: c.power.id } : {}),
+    ...(c.within ? { within: c.within } : {}),
   }));
 
   const setChoice = (setId: string, next: string[]) => {
     if (!creation.canEdit) return;
+    // A new Order drops the domains and the weapon of the old one.
+    const nested = new Set(
+      view.choices.filter((c) => c.within?.setId === setId).map((c) => c.setId)
+    );
     creation.patch({
       creation: {
         kit: {
@@ -50,7 +55,9 @@ const KitLevel1 = ({ view }: IProps) => {
           // left the class would be refused.
           techniques: heldTechniques(view, picks),
           choices: [
-            ...(picks?.choices ?? []).filter((c) => c.setId !== setId),
+            ...(picks?.choices ?? []).filter(
+              (c) => c.setId !== setId && !nested.has(c.setId)
+            ),
             ...next.map((optionId) => ({ setId, optionId })),
           ],
         },

@@ -26,6 +26,7 @@ import {
   grantOptions,
   type IKitItem,
 } from '../lib/creationKit';
+import { withDevotion } from './devotion.service';
 import {
   WEAPON_FAMILY_SET,
   poolDie,
@@ -113,14 +114,18 @@ export async function loadCreationKit(
     .select('edition kit')
     .lean<{ edition?: number; kit?: IClassKit }>();
   if (klass?.edition !== 2 || !klass.kit) return null;
-  const kit = klass.kit.choiceSets.some((s) => s.id === WEAPON_FAMILY_SET)
-    ? withWeaponFamilies(klass.kit, await loadWeaponFamilies())
-    : klass.kit;
-  const race = OBJECT_ID.test(String(raceId ?? ''))
-    ? await RaceModel.findById(String(raceId))
-        .select('slug size traits subraces')
-        .lean<IRaceEnergySource & { slug?: string }>()
-    : null;
+  const [families, devoted, race] = await Promise.all([
+    klass.kit.choiceSets.some((s) => s.id === WEAPON_FAMILY_SET)
+      ? loadWeaponFamilies()
+      : null,
+    withDevotion(klass.kit),
+    OBJECT_ID.test(String(raceId ?? ''))
+      ? RaceModel.findById(String(raceId))
+          .select('slug size traits subraces')
+          .lean<IRaceEnergySource & { slug?: string }>()
+      : null,
+  ]);
+  const kit = families ? withWeaponFamilies(devoted, families) : devoted;
   const choice = raceChoice as ICitizenRaceChoice | undefined;
   const noChi = raceLacksChi(race, choice?.subrace);
   const size = raceSizeOf(race, choice);
@@ -201,21 +206,24 @@ export function kitCreationView(
           : [];
       }),
     },
-    choices: dueChoices(kit, empty).map(({ set, due, options }) => {
-      // The ability that asks for it, to head the choice.
-      const power =
-        set.powerId && visible.powers.has(set.powerId)
-          ? powers.get(set.powerId)
-          : undefined;
-      return {
-        setId: set.id,
-        name: set.name,
-        due,
-        options,
-        freeText: !!set.freeText,
-        ...(power ? { power } : {}),
-      };
-    }),
+    choices: dueChoices(kit, empty, true).map(
+      ({ set, due, options, within }) => {
+        // The ability that asks for it, to head the choice.
+        const power =
+          set.powerId && visible.powers.has(set.powerId)
+            ? powers.get(set.powerId)
+            : undefined;
+        return {
+          setId: set.id,
+          name: set.name,
+          due,
+          options,
+          freeText: !!set.freeText,
+          ...(within ? { within } : {}),
+          ...(power ? { power } : {}),
+        };
+      }
+    ),
     equipment: {
       grants: creation.equipment.grants.map((grant) => ({
         id: grant.id,

@@ -9,6 +9,11 @@ import type {
   IKitChoiceSet,
   IKitPower,
 } from '../../db/classes/classKit.d';
+import {
+  buildDevotion,
+  type IDevotionData,
+  type IKitSheetDevotion,
+} from '../pantheon/devotionRules';
 import { leadOf } from '../classView/screen';
 import type { IClassViewPower, IClassViewTable } from '../classView/types';
 import type { IPowerUsage } from '../classView/usage';
@@ -118,6 +123,7 @@ export interface IKitSheetView {
   combat?: ISheetCombatRules;
   /** Level choices of the class itself (weapon family), made or due. */
   levelSets?: { id: string; name: string; values: string[] }[];
+  devotion?: IKitSheetDevotion;
 }
 
 export { usesArchetypeDc };
@@ -340,7 +346,8 @@ export interface IKitSheetSource extends IPlayerClassSource {
 export function buildKitSheet(
   player: IKitSheetSource,
   klass: { edition?: number; kit?: IClassKit },
-  raceSlug?: string
+  raceSlug?: string,
+  devotionData?: IDevotionData
 ): IKitSheetView | undefined {
   const { kit } = klass;
   if (klass.edition !== 2 || !kit) return undefined;
@@ -587,7 +594,25 @@ export function buildKitSheet(
       : [];
   });
 
-  const proficiencies = published ? sheetProficiencies(kit, sheet) : [];
+  const devotion =
+    published && devotionData
+      ? buildDevotion(
+          kit,
+          sheet,
+          devotionData,
+          player.playerStats?.cha?.modifier
+        )
+      : undefined;
+  const proficiencies: ISheetProficiency[] = published
+    ? sheetProficiencies(kit, sheet)
+    : [];
+  if (devotion?.weapon) {
+    proficiencies.push({
+      origin: devotion.deity,
+      base: true,
+      list: { field: 'weapons', label: `${devotion.weapon} (arma predileta)` },
+    });
+  }
 
   const combat = published ? combatRules(kit, sheet) : undefined;
 
@@ -625,5 +650,6 @@ export function buildKitSheet(
     ...(proficiencies.length ? { proficiencies } : {}),
     ...(combat ? { combat } : {}),
     ...(levelSets.length ? { levelSets } : {}),
+    ...(devotion ? { devotion } : {}),
   };
 }

@@ -406,6 +406,15 @@ export interface IKitPlanChoice {
   freeText: boolean;
   /** Ability that asks for the choice. */
   powerId?: string;
+  /** Set this one lives within: see `narrowChoice`. */
+  within?: {
+    setId: string;
+    name: string;
+    held?: string;
+    names: Record<string, string>;
+  };
+  /** Name of the parent set still to be chosen. */
+  waiting?: string;
 }
 
 export interface IKitTechniqueState {

@@ -281,8 +281,9 @@ export function viewFromKit(
     ...staffOf(c),
   });
 
-  const choiceSets = visible(kit.choiceSets).filter((c) =>
-    owned(c.archetypeId)
+  // A catalog set not loaded from the catalog has nothing to show.
+  const choiceSets = visible(kit.choiceSets).filter(
+    (c) => owned(c.archetypeId) && !(c.optionsFrom && !c.options.length)
   );
   const where = (origin: IKitPower['origin'], archetypeId?: string) =>
     powers

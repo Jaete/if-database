@@ -192,13 +192,54 @@ export function takenOptions(
   ];
 }
 
-export function optionStates(
+/** The option held in the set that `set` lives within. */
+export const heldParent = (
+  sheet: IClassSheet,
+  set: IKitChoiceSet
+): string | undefined =>
+  sheet.choices.filter((c) => c.setId === set.within).at(-1)?.optionId;
+
+/** Why the parent held does not offer `option`; for sets with `within`. */
+export function withinReason(
+  kit: IClassKit,
+  sheet: IClassSheet,
+  set: IKitChoiceSet,
+  option: { of?: string[] }
+): string | undefined {
+  if (!set.within) return undefined;
+  const parent = heldParent(sheet, set);
+  if (!parent) {
+    const name = kit.choiceSets.find((c) => c.id === set.within)?.name;
+    return `Escolha antes: ${name ?? set.within}.`;
+  }
+  return option.of?.includes(parent)
+    ? undefined
+    : `Não é oferecido por ${set.ofNames?.[parent] ?? parent}.`;
+}
+
+/** Options the sets tied by `distinctFrom`, either way, already hold. */
+export const takenElsewhere = (
   kit: IClassKit,
   sheet: IClassSheet,
   set: IKitChoiceSet,
   ignore?: number
+): string[] =>
+  kit.choiceSets
+    .filter((c) => c.id === set.distinctFrom || c.distinctFrom === set.id)
+    .flatMap((c) => takenOptions(kit, sheet, c.id, ignore));
+
+export function optionStates(
+  kit: IClassKit,
+  sheet: IClassSheet,
+  set: IKitChoiceSet,
+  ignore?: number,
+  /** The parent is still being chosen on screen: do not judge `within`. */
+  anyParent?: boolean
 ): IOptionState[] {
-  const taken = takenOptions(kit, sheet, set.id, ignore);
+  const taken = [
+    ...takenOptions(kit, sheet, set.id, ignore),
+    ...takenElsewhere(kit, sheet, set, ignore),
+  ];
   const known = isKnownTechniqueSet(set)
     ? sheet.techniques.flatMap((t, i) => (i === ignore ? [] : [t.powerId]))
     : null;
@@ -212,17 +253,22 @@ export function optionStates(
     : null;
   return set.options.map((o) => {
     const unmastered = !!mastered && !mastered.includes(o.id);
+    const notOffered = anyParent ? undefined : withinReason(kit, sheet, set, o);
+    const outside = !!notOffered && !!heldParent(sheet, set);
     const reason = taken.includes(o.id)
       ? 'Já escolhida.'
-      : known && !known.includes(o.id)
-        ? 'Técnica ainda não conhecida.'
-        : unmastered
-          ? NOT_MASTERED
-          : undefined;
+      : notOffered
+        ? notOffered
+        : known && !known.includes(o.id)
+          ? 'Técnica ainda não conhecida.'
+          : unmastered
+            ? NOT_MASTERED
+            : undefined;
     return {
       ...o,
       locked: !!reason,
       ...(reason ? { reason } : {}),
+      ...(outside ? { outside } : {}),
       ...(reason === NOT_MASTERED ? { unlockedBy: set.masteredIn } : {}),
       ...(anatomical ? { note: ANATOMY_NOTE } : {}),
     };

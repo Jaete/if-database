@@ -10,6 +10,7 @@ import type {
   IKitLimitVariation,
   IKitProficiencyGrant,
   IKitRequirement,
+  IKitChoiceSet,
 } from '../../db/classes/classKit.d';
 import type { AttributeKey } from '../stats';
 
@@ -187,6 +188,9 @@ export interface IClassOverlay {
     options?: string[];
     optionsFromTable?: { ref: string; column: number };
     freeText?: boolean;
+    optionsFrom?: IKitChoiceSet['optionsFrom'];
+    within?: string;
+    distinctFrom?: string;
     /** The options are skills the sheet becomes proficient in. */
     grantsSkill?: boolean;
     replaces?: string;
@@ -209,6 +213,13 @@ export interface IClassOverlay {
     quote: string;
   }[];
   pendings?: { target: string; text: string; quote: string }[];
+  /**
+   * Narrator rulings given outside the document, so nothing in it can be
+   * quoted: the card functions (first = main) and sentences added, as written,
+   * after the text of a power.
+   */
+  roles?: string[];
+  addenda?: { ref: string; text: string }[];
 }
 
 export interface IDocPending {

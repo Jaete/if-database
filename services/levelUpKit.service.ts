@@ -84,6 +84,7 @@ import {
   talentLockReasons,
 } from '../lib/talentLock';
 import { earnedLevel, xpToNext, MAX_LEVEL } from '../lib/xp';
+import { withDevotion } from './devotion.service';
 import { loadWeaponFamilies } from './kitCreation.service';
 import { getTalentOptions } from './talent.service';
 import { deriveGrantsFor } from './playerSheetLinks.service';
@@ -150,15 +151,17 @@ async function contextOf(
   const needsFamilies = klass.kit.choiceSets.some(
     (s) => s.id === WEAPON_FAMILY_SET
   );
-  const full = needsFamilies
-    ? withWeaponFamilies(klass.kit, await loadWeaponFamilies())
-    : klass.kit;
   const raceId = String(player.raceId ?? '');
-  const race = OBJECT_ID.test(raceId)
-    ? await RaceModel.findById(raceId)
-        .select('slug size traits subraces')
-        .lean<IRaceEnergySource & { slug?: string }>()
-    : null;
+  const [families, devoted, race] = await Promise.all([
+    needsFamilies ? loadWeaponFamilies() : null,
+    withDevotion(klass.kit),
+    OBJECT_ID.test(raceId)
+      ? RaceModel.findById(raceId)
+          .select('slug size traits subraces')
+          .lean<IRaceEnergySource & { slug?: string }>()
+      : null,
+  ]);
+  const full = families ? withWeaponFamilies(devoted, families) : devoted;
   const choice = player.raceChoice as IKitRace['choice'];
   const noChi = raceLacksChi(race, choice?.subrace);
   const size = raceSizeOf(race, choice);
@@ -452,8 +455,8 @@ async function talentOptionsFor(
 }
 
 const choicesOf = (ctx: IKitContext, sheet: IClassSheet): IKitPlanChoice[] =>
-  dueChoices(ctx.kit, sheet).flatMap(
-    ({ set, due, missing, chosen, options }) =>
+  dueChoices(ctx.kit, sheet, true).flatMap(
+    ({ set, due, missing, chosen, options, within }) =>
       missing
         ? [
             {
@@ -466,6 +469,7 @@ const choicesOf = (ctx: IKitContext, sheet: IClassSheet): IKitPlanChoice[] =>
               options,
               freeText: !!set.freeText,
               ...(set.powerId ? { powerId: set.powerId } : {}),
+              ...(within ? { within } : {}),
             },
           ]
         : []
@@ -1232,7 +1236,7 @@ export async function getKitStaffOptions(
     // nothing and only the real requirements stay.
     archetypes: archetypeStates(ctx, { ...stored, archetype: undefined }),
     choices: dueChoices(kit, sheet).map(
-      ({ set, due, chosen, options }): IKitPlanChoice => ({
+      ({ set, due, chosen, options, within }): IKitPlanChoice => ({
         setId: set.id,
         name: set.name,
         ...(set.archetypeId ? { archetypeId: set.archetypeId } : {}),
@@ -1242,9 +1246,12 @@ export async function getKitStaffOptions(
         // The staff draft replaces the whole list: what this set holds is not
         // taken. Other locks stay, to be justified.
         options: options.map((o) =>
-          chosen.includes(o.id) ? { id: o.id, name: o.name, locked: false } : o
+          chosen.includes(o.id)
+            ? { id: o.id, name: o.name, locked: false, of: o.of }
+            : o
         ),
         freeText: !!set.freeText,
+        ...(within ? { within } : {}),
         ...(set.powerId ? { powerId: set.powerId } : {}),
       })
     ),

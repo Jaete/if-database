@@ -5,6 +5,7 @@ import type { IKitPlanChoice } from '@/lib/levelUp';
 import type { IClassViewPower } from '@/lib/classView/types';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { sheetSounds } from '@/lib/sheetSounds';
+import { isIdleChoice, narrowChoice } from '@/lib/kitDraft';
 import { leadOf } from '@/lib/classView/screen';
 import { withoutPreamble } from '@/lib/classRules/sheetView';
 import Dropdown from '../../Dropdown';
@@ -89,7 +90,7 @@ const FreeSet = ({
 
 /** The internal choices due: element, school, patron, weapon family. */
 const KitChoiceSets = ({
-  choices,
+  choices: all,
   values,
   onChange,
   powers,
@@ -98,6 +99,9 @@ const KitChoiceSets = ({
 }: IProps) => {
   const handles = useCssHandles(KitFlowHandles);
   const lu = useCssHandles(LevelUpViewHandles);
+  const choices = all
+    .map((c) => narrowChoice(c, values, !!staff))
+    .filter((c) => staff || !isIdleChoice(c));
 
   if (choices.length === 0) {
     return <p className={handles.kfMuted}>Nenhuma outra escolha aqui.</p>;
@@ -131,7 +135,9 @@ const KitChoiceSets = ({
           </h3>
           {power && <p>{withoutPreamble(leadOf(power))}</p>}
         </div>
-        {choice.freeText ? (
+        {choice.waiting ? (
+          <p className={handles.kfMuted}>Escolha antes: {choice.waiting}.</p>
+        ) : choice.freeText ? (
           <FreeSet choice={choice} values={chosen} onChange={set} />
         ) : choice.options.length > CARDS_UP_TO ? (
           Array.from({ length: choice.missing }, (_, i) => (

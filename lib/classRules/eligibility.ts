@@ -11,8 +11,10 @@ import { originEntries } from '../hybrid/origins';
 import {
   isKnownTechniqueSet,
   noneKnownReason,
+  heldParent,
   optionStates,
   optionSetOf,
+  withinReason,
   replacementOf,
   heldChoices,
   NONE_MASTERED,
@@ -114,10 +116,14 @@ function unmet(requirement: IKitRequirement, ctx: IContext): string | null {
             : [];
         }),
       ];
-      const met = requirement.anyOf
-        ? requirement.anyOf.some((o) => picked.includes(o))
+      // An affinity with no list is a kit loaded without the catalog: locked.
+      const anyOf =
+        requirement.anyOf ?? (requirement.affinity ? [] : undefined);
+      const met = anyOf
+        ? anyOf.some((o) => picked.includes(o))
         : picked.length > 0;
       if (met) return null;
+      if (requirement.text) return `${requirement.text}.`;
       const options = requirement.anyOf?.map(
         (id) => set?.options.find((o) => o.id === id)?.name ?? id
       );
@@ -355,14 +361,20 @@ export function techniqueEligibility(
     !set.freeText &&
     optionStates(kit, sheet, set, ignore).every((o) => o.locked)
   ) {
+    const parentless =
+      set.within && !heldParent(sheet, set)
+        ? withinReason(kit, sheet, set, {})
+        : undefined;
     reasons.push(
-      isKnownTechniqueSet(set)
-        ? noneKnownReason(set)!
-        : set.masteredIn
-          ? NONE_MASTERED
-          : set.options.length
-            ? 'Todas as opções já foram escolhidas.'
-            : `Ainda sem conteúdo cadastrado: ${set.name}.`
+      parentless
+        ? parentless
+        : isKnownTechniqueSet(set)
+          ? noneKnownReason(set)!
+          : set.masteredIn
+            ? NONE_MASTERED
+            : set.options.length
+              ? 'Todas as opções já foram escolhidas.'
+              : `Ainda sem conteúdo cadastrado: ${set.name}.`
     );
   }
   if (!keepRace && sheet.race.noChi && needsChi(power)) {

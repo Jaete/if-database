@@ -9,6 +9,7 @@ import type { IKitStaffDraft } from '../KitPickLayer/draft';
 import KitReader from '../KitReader';
 import { useLevelUp } from '../LevelUpContext';
 import { useKitNotes } from '../KitNotesContext';
+import KitDevotion from './KitDevotion';
 import KitAbilitiesHandles from './handles';
 
 interface IProps {
@@ -88,6 +89,7 @@ const KitAbilities = ({ sheet }: IProps) => {
           })}
         </dl>
       )}
+      {sheet.devotion && <KitDevotion devotion={sheet.devotion} />}
       <KitReader
         label="Habilidades-base"
         rows={sheet.abilities.map((entry) => ({
