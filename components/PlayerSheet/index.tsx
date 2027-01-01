@@ -23,6 +23,7 @@ import CreationBar from './CreationBar';
 import type { IEventView } from '@/services/levelUp.service';
 import CatalogLayerHost from './CatalogLayerHost';
 import SaveBar from './SaveBar';
+import ConfirmModal from '../ConfirmModal';
 import KitAbilities from './KitAbilities';
 import KitArchetype from './KitArchetype';
 import KitPendingStrip from './KitPendingStrip';
@@ -100,6 +101,8 @@ const PlayerSheet = ({
     revertField,
     dirtyPaths,
     save,
+    spellRemoval,
+    dismissSpellRemoval,
     cancel,
     notifySaved,
   } = useSheetEditing(initialPlayer, forumOrigin);
@@ -456,6 +459,18 @@ const PlayerSheet = ({
                           saveLabel={
                             creation.adjusting ? 'Salvar e aprovar' : undefined
                           }
+                        />
+                        <ConfirmModal
+                          isOpen={spellRemoval !== null}
+                          onClose={dismissSpellRemoval}
+                          onConfirm={() =>
+                            void save({
+                              confirmSpellRemoval: spellRemoval?.ids,
+                            })
+                          }
+                          title="Remover magias?"
+                          message={spellRemoval?.message}
+                          confirmLabel="Salvar e remover"
                         />
                       </article>
                     </div>

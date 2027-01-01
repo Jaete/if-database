@@ -404,6 +404,7 @@ export const useCatalogLayerState = (
   const spellChoice: ISpellChoice = {
     kind: 'spells',
     classId,
+    granted: repertoire?.granted,
     known,
     saved: savedKnown,
     limits,

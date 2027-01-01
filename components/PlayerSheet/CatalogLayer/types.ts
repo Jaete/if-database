@@ -46,6 +46,7 @@ export type ClassicRequest =
         spells: number;
         maxCircle: number;
         opensAt: number[];
+        granted?: Record<string, string[]>;
       };
     }
   | { kind: 'talents'; at: number };

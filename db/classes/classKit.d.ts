@@ -267,6 +267,8 @@ export interface IKitWeaponClause {
   categories?: string[];
   /** Catalog property names, parentheses left out. */
   properties?: string[];
+  /** Melee weapons used with one hand, exotic ones left out. */
+  oneHandedMelee?: boolean;
 }
 
 /** Which catalog weapons a grant covers. */
@@ -412,6 +414,8 @@ export interface IKitStartingGrant {
     categories?: string[];
     /** Accepted values of the catalog's weapon "Categoria" column. */
     training?: string[];
+    /** Melee weapons used with one hand, exotic ones left out. */
+    oneHandedMelee?: boolean;
   }[];
   /** Catalog item names left out. */
   except?: string[];

@@ -612,9 +612,17 @@ export function applyOverlay(
       // already reported
     } else if (
       !clauses?.length ||
-      clauses.some((c) => !c.training && !c.categories && !c.properties)
+      clauses.some(
+        (c) =>
+          !c.training && !c.categories && !c.properties && !c.oneHandedMelee
+      )
     ) {
       fail(where, 'Cláusula vazia.');
+    } else if (
+      clauses.some((c) => c.oneHandedMelee) &&
+      !fold(quote).includes('corpo a corpo de uma mao')
+    ) {
+      fail(where, 'Armas de uma mão fora do trecho citado.');
     } else if (
       clauses.some((c) =>
         [...(c.training ?? []), ...(c.properties ?? [])].some(

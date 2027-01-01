@@ -80,6 +80,8 @@ export interface IPlayerSpell {
    * para que o vínculo não se transforme numa cópia embutida.
    */
   spellId?: string;
+  /** Resolved with `spellId`, never stored. */
+  slug?: string;
   name: string;
   prepared: boolean; // true = preparada, false = conhecida mas não preparada
   /** Class 2.0: personal Mana cost. */

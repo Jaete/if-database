@@ -18,7 +18,7 @@ import type { IClassKit } from '../db/classes/classKit.d';
 import type { IClassPicks } from '../db/players/player.d';
 import { KitRuleError } from '../lib/levelUpKit';
 import { staffClassPicks } from './levelUpKit.service';
-import { staffOutsideSpells } from './kitSpells.service';
+import { lostSpells, staffOutsideSpells } from './kitSpells.service';
 import { normalizeStats } from '../lib/staffStats';
 import { attributeKeyOf, modifierOf, spellSaveDC } from '../lib/stats';
 
@@ -90,8 +90,11 @@ export function normalizeSkills(data: Record<string, unknown>) {
 
 export class SheetEditError extends Error {
   status: number;
-  constructor(message: string, status = 400) {
+  /** Spell ids the save would remove: the staff sends them back to confirm. */
+  removal?: string[];
+  constructor(message: string, status = 400, removal?: string[]) {
     super(message);
+    if (removal) this.removal = removal;
     this.name = 'SheetEditError';
     this.status = status;
   }
@@ -150,6 +153,50 @@ async function planStaffClassPicks(
   }
 }
 
+async function dropReconvertedSpells(
+  before: Record<string, unknown>,
+  data: Record<string, unknown>,
+  classPicks: unknown,
+  confirmed: unknown
+) {
+  const casting = (data.playerSpellcasting ?? before.playerSpellcasting) as
+    | { spellRefs?: { spellId: unknown }[] }
+    | undefined;
+  const refs = casting?.spellRefs ?? [];
+  // A spell added in this same draft was judged as an addition.
+  const had = new Set(
+    (before.playerSpellcasting as typeof casting | undefined)?.spellRefs?.map(
+      (r) => String(r.spellId)
+    )
+  );
+  const lost = await lostSpells(
+    String(before.classId ?? ''),
+    before,
+    {
+      level: before.level,
+      archetype: ('archetype' in data ? data.archetype : before.archetype) as {
+        slug?: string;
+      } | null,
+      classPicks,
+    },
+    refs.map((r) => String(r.spellId)).filter((id) => had.has(id))
+  );
+  if (!lost.length) return;
+  const seen = new Set(Array.isArray(confirmed) ? confirmed.map(String) : []);
+  if (lost.some((s) => !seen.has(s.id))) {
+    throw new SheetEditError(
+      `Salvar remove da ficha as magias que vinham só da Ordem ou dos Domínios perdidos: ${lost.map((s) => s.name).join(', ')}.`,
+      409,
+      lost.map((s) => s.id)
+    );
+  }
+  const gone = new Set(lost.map((s) => s.id));
+  data.playerSpellcasting = {
+    ...casting,
+    spellRefs: refs.filter((r) => !gone.has(String(r.spellId))),
+  };
+}
+
 /**
  * A edição livre da ficha pela staff (o PUT do embed): grava os campos
  * graváveis, confere raça, classe, magias e talentos, e audita o antes → depois.
@@ -157,7 +204,11 @@ async function planStaffClassPicks(
  */
 export async function staffEditSheet(
   id: string,
-  body: { fields?: unknown; updatedAt?: unknown },
+  body: {
+    fields?: unknown;
+    updatedAt?: unknown;
+    confirmSpellRemoval?: unknown;
+  },
   actor: IAuditActor
 ) {
   const data = pickWritablePlayerFields(body?.fields);
@@ -245,20 +296,35 @@ export async function staffEditSheet(
   // cliente que mandou uma escolha inválida.
   const before = await rawSheet(id);
   assertHiddenPoolsUntouched(current, before, data);
-  const outside = before ? await staffOutsideSpells(before, data) : [];
+  // Before the spells: Order and spells saved together are judged together.
+  const classPicks =
+    hasClassPicks && before
+      ? await planStaffClassPicks(before, data, fields.classPicks)
+      : {};
+  const nextPicks =
+    'classPicks' in classPicks ? classPicks.classPicks : before?.classPicks;
+  const outside = before
+    ? await staffOutsideSpells(before, data, nextPicks)
+    : [];
   if (outside.length && !spellReason) {
     throw new SheetEditError(
       `Fora da regra, falta a justificativa: ${outside.join(', ')}.`
+    );
+  }
+  // Reconversion: what only the lost Order or Domains taught leaves the sheet,
+  // once the staff has seen the list.
+  if (before && (hasClassPicks || 'archetype' in data)) {
+    await dropReconvertedSpells(
+      before,
+      data,
+      nextPicks,
+      body.confirmSpellRemoval
     );
   }
   let updated;
   let speed: Awaited<ReturnType<typeof planSheetSpeed>> | null = null;
   try {
     // Before the speed plan, which merges into `data.combat` when there is one.
-    const classPicks =
-      hasClassPicks && before
-        ? await planStaffClassPicks(before, data, fields.classPicks)
-        : {};
     if (before) {
       await applyKitConPools(
         before,

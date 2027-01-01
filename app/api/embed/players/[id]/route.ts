@@ -60,7 +60,10 @@ export async function PUT(
   } catch (error) {
     if (error instanceof SheetEditError) {
       return NextResponse.json(
-        { error: error.message },
+        {
+          error: error.message,
+          ...(error.removal ? { removal: error.removal } : {}),
+        },
         { status: error.status }
       );
     }

@@ -17,6 +17,8 @@ import '@/styles/components/spellRow.scss';
 
 interface IProps {
   spell: ISpell;
+  /** Who authorizes it beyond the class list, at creation. */
+  origin?: string;
   /** A última magia aberta no detalhe: fica marcada ao voltar à lista. */
   isCurrent?: boolean;
   onOpen: (spell: ISpell) => void;
@@ -33,7 +35,7 @@ const rotationOf = (slug: string) =>
  * ~590 linhas na página, sem virtualização: a arte é `loading="lazy"` e, sem
  * ela, o placeholder é só CSS e SVG.
  */
-const SpellRow = ({ spell, isCurrent = false, onOpen }: IProps) => {
+const SpellRow = ({ spell, origin, isCurrent = false, onOpen }: IProps) => {
   const handles = useCssHandles(SpellRowHandles);
   const schools = spellSchools(spell);
   // The color and glyph are of the first one.
@@ -45,7 +47,10 @@ const SpellRow = ({ spell, isCurrent = false, onOpen }: IProps) => {
       : '';
   const label = `${spell.name}, ${circleTitle(spell.circle).toLowerCase()}, ${
     schools.join(', ') || 'escola não informada'
-  }${hidden ? `, ${hidden.toLowerCase()}` : ''}`;
+  }${hidden ? `, ${hidden.toLowerCase()}` : ''}${origin ? `, ${origin}` : ''}`;
+  const detail = [schools.map(spellSchoolLabel).join(', '), origin]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <button
@@ -62,11 +67,7 @@ const SpellRow = ({ spell, isCurrent = false, onOpen }: IProps) => {
       <span className={handles.spellbookRowText} aria-hidden="true">
         <span className={handles.spellbookRowName}>{spell.name}</span>
         {hidden && <span className={handles.spellbookRowStatus}>{hidden}</span>}
-        {schools.length > 0 && (
-          <span className={handles.spellbookRowSchool}>
-            {schools.map(spellSchoolLabel).join(', ')}
-          </span>
-        )}
+        {detail && <span className={handles.spellbookRowSchool}>{detail}</span>}
       </span>
       <span className={handles.spellbookRowArt} aria-hidden="true">
         {spell.image ? (

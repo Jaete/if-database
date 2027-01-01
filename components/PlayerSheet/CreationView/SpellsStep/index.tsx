@@ -111,6 +111,7 @@ const SpellsStep = () => {
                         spells: k.preparedLimit,
                         maxCircle: k.maxCircle,
                         opensAt: repertoire.opensAt,
+                        granted: player.classSheet?.casting?.granted,
                       },
                     }
                   : {}),

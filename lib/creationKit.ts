@@ -37,6 +37,7 @@ import {
   type IItemSnapshot,
 } from './sheetItems';
 import { ATTRIBUTE_LABELS } from './levelUp';
+import { isOneHandedMelee } from './weaponRange';
 
 export interface IKitItem {
   itemId: string;
@@ -107,7 +108,9 @@ export const grantOptions = (
           f.kind === item.kind &&
           (!f.categories || f.categories.includes(item.category)) &&
           (!f.training ||
-            f.training.some((t) => fold(t) === fold(item.training ?? '')))
+            f.training.some((t) => fold(t) === fold(item.training ?? ''))) &&
+          (!f.oneHandedMelee ||
+            isOneHandedMelee({ ...item, categoryKey: item.category }))
       ) &&
       !(grant.except ?? []).some((name) => namedAfter(item.name, name)) &&
       !barredBy(grant, item)

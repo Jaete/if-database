@@ -11,6 +11,7 @@ import type { TSkillGrant } from '../skills';
 import { optionSetOf } from './options';
 import { grantedPowers, slotLevels } from './slots';
 import type { IClassSheet } from './types';
+import { isOneHandedMelee } from '../weaponRange';
 
 export interface ISheetProficiency extends Omit<
   IKitProficiencyGrant,
@@ -141,6 +142,7 @@ export const listGrants = (
 interface IWeaponTraits {
   categoryKey: string;
   name: string;
+  twoHanded?: boolean;
   properties?: readonly string[];
   /** Catalog columns; "categoria" holds the weapon training. */
   extra?: Readonly<Record<string, unknown>>;
@@ -158,13 +160,14 @@ const hasAnyProperty = (
   );
 
 function clauseCovers(
-  { training, categories, properties }: IKitWeaponClause,
+  { training, categories, properties, oneHandedMelee }: IKitWeaponClause,
   weapon: IWeaponTraits,
   category: string
 ): boolean {
-  if (!training && !categories && !properties) return false;
+  if (!training && !categories && !properties && !oneHandedMelee) return false;
   const trained = fold(String(weapon.extra?.categoria ?? ''));
   return (
+    (!oneHandedMelee || isOneHandedMelee({ ...weapon, training: trained })) &&
     (!training || training.some((t) => fold(t) === trained)) &&
     (!categories || categories.includes(category)) &&
     (!properties || hasAnyProperty(weapon, properties))

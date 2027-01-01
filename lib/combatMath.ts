@@ -1,5 +1,6 @@
 import type { IKitWeaponMatch } from '../db/classes/classKit.d';
 import { weaponMatches, weaponRestricted } from './classRules/proficiencies';
+import { isRangedWeapon } from './weaponRange';
 import type { ItemAbility, ItemEffect } from '../services/itemTopic.service';
 import type { IAcClassRule } from './armorClassRules';
 import { flatBonusAt } from './armorClassRules';
@@ -701,23 +702,7 @@ export function isProficientWith(
   );
 }
 
-const RANGED_CATEGORIES = new Set([
-  'arcos',
-  'bestas',
-  'rifles',
-  'fuzil',
-  'pistolas',
-  'armas-de-fogo-antigas-e-modernas',
-  'armas-de-fogo',
-  'boomerang',
-]);
-
-/** Arma à distância: categoria de disparo ou propriedade "Distância: …". */
-export const isRangedWeapon = (
-  snapshot: Pick<IItemSnapshot, 'categoryKey' | 'properties'>
-): boolean =>
-  RANGED_CATEGORIES.has(snapshot.categoryKey.split(':').pop() ?? '') ||
-  snapshot.properties.some((p) => /^dist[aâ]ncia\b/i.test(p));
+export { isRangedWeapon };
 
 const hasProperty = (
   snapshot: Pick<IItemSnapshot, 'properties'>,

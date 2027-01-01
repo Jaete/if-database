@@ -77,6 +77,8 @@ export interface ICastingLimits {
   classId?: string;
   /** With `classId`: spells open to this archetype alone are on the list too. */
   archetype?: ISpellArchetype;
+  /** With `classId`: spell slugs also authorized, with their origins. */
+  granted?: Record<string, string[]>;
   budget?: IKnownBudget;
   /** Circles of the spells already known, for `budget`. */
   held?: number[];
@@ -89,17 +91,30 @@ export interface ISpellArchetype {
 
 /** What of a catalog spell says who may learn it. */
 export interface IListedSpell {
+  slug?: string;
   classIds?: unknown[];
   access?: { classSlug: string; archetypeId?: string | null }[];
 }
 
-/** Linked to the class, or opened to the sheet's archetype alone. */
+/** Who authorizes the spell beyond the class list, if anyone. */
+export const grantOrigins = (
+  { slug }: Pick<IListedSpell, 'slug'>,
+  { granted }: Pick<ICastingLimits, 'granted'>
+): string[] =>
+  slug && granted && Object.hasOwn(granted, slug) ? granted[slug] : [];
+
+/** Linked to the class, opened to the archetype alone, or authorized. */
 export const isOnClassList = (
   spell: IListedSpell,
-  { classId, archetype }: Pick<ICastingLimits, 'classId' | 'archetype'>
+  {
+    classId,
+    archetype,
+    granted,
+  }: Pick<ICastingLimits, 'classId' | 'archetype' | 'granted'>
 ) =>
   !classId ||
   (spell.classIds ?? []).map(String).includes(classId) ||
+  grantOrigins(spell, { granted }).length > 0 ||
   (!!archetype &&
     !!spell.access?.some(
       (a) =>

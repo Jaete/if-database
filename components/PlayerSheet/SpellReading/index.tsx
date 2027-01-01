@@ -14,6 +14,8 @@ interface IProps {
   spell: IPlayerSpell;
   circle: number;
   onClose: () => void;
+  /** Who authorizes it beyond the class list. */
+  origins?: string[];
   /** Why it is outside the rules. */
   why?: string;
   /** Actions under the text (learn, add). */
@@ -21,7 +23,14 @@ interface IProps {
 }
 
 /** The open spell, beside the list (in its place when narrow). */
-const Reading = ({ spell, circle, onClose, why, children }: IProps) => {
+const Reading = ({
+  spell,
+  circle,
+  onClose,
+  origins = [],
+  why,
+  children,
+}: IProps) => {
   const handles = useCssHandles(KitSpellsHandles);
   // A grimoire spell lists `schools`; the sheet field is `school`.
   const fields = {
@@ -46,6 +55,7 @@ const Reading = ({ spell, circle, onClose, why, children }: IProps) => {
       <span className={handles.ksKind}>
         {circleName(circle)}
         {spell.protection ? ' · Proteção' : ''}
+        {origins.map((origin) => ` · ${origin}`)}
       </span>
       <h3 className={handles.ksDetailTitle}>{spell.name}</h3>
       {why && (

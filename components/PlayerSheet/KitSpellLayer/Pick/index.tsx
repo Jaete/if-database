@@ -5,6 +5,7 @@ import type ISpell from '@/db/spells/spell.d';
 import type { IPlayerSpell } from '@/db/citizens/citizen';
 import {
   circleName,
+  grantOrigins,
   isCircleOpen,
   whyNotLearn,
   isOnClassList,
@@ -110,6 +111,7 @@ const Pick = ({ spells, limits, known, staff, busy, onTake }: IProps) => {
               other(spell) && circleName(spell.circle),
               spellSchoolText(spell),
               metaOf(sheet),
+              ...grantOrigins(spell, limits),
             ]
               .filter(Boolean)
               .join(' · ')}
@@ -182,6 +184,7 @@ const Pick = ({ spells, limits, known, staff, busy, onTake }: IProps) => {
             key={focus}
             spell={current as unknown as IPlayerSpell}
             circle={current.circle}
+            origins={grantOrigins(current, limits)}
             why={why || undefined}
             onClose={() => setOpen(false)}
           >

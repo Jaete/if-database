@@ -90,6 +90,16 @@ export function buildKitNotes(
       `O arquétipo ${archetype.name} é uma vaga reservada: só a staff o vê.`
     );
   }
+  // An archetype kept after the Order changed (Guarda Negro).
+  for (const r of archetype?.requires ?? []) {
+    if (r.kind !== 'choice' || !r.affinity) continue;
+    const order = sheet.choices.find((c) => c.setId === r.set)?.optionId;
+    if (order && !r.anyOf?.includes(order)) {
+      flags.push(
+        `O arquétipo ${archetype!.name} deixou de cumprir o requisito: ${r.text ?? 'afinidade da Ordem'}. Os níveis são mantidos; troque o arquétipo e retreine as técnicas exclusivas pela edição, sem acumular os dois.`
+      );
+    }
+  }
   const race = raceWarnings(kit, sheet);
   if (race.length) {
     flags.push(

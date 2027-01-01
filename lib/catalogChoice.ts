@@ -64,6 +64,8 @@ export interface IArchetypeChoice {
 export interface ISpellChoice {
   kind: 'spells';
   classId: string;
+  /** Spells the Order and Domains authorize beyond the class list, by slug. */
+  granted?: Record<string, string[]>;
   /** Ids (`_id`) das magias já preparadas, rascunho incluído. */
   known: string[];
   /** Ids preparados na ficha gravada, para marcar o que mudou. */

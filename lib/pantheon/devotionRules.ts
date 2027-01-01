@@ -27,8 +27,11 @@ export interface IDevotionCatalog {
 /** The catalog plus the full texts of the Order and Domains held. */
 export interface IDevotionData {
   catalog: IDevotionCatalog;
-  order?: Pick<IDeificOrder, 'levelOneAbility' | 'aspects'> | null;
-  domains: Pick<IDomain, 'slug' | 'powers'>[];
+  order?:
+    | (Pick<IDeificOrder, 'levelOneAbility' | 'aspects'> &
+        Partial<Pick<IDeificOrder, 'grantedSpells'>>)
+    | null;
+  domains: Pick<IDomain, 'slug' | 'powers' | 'grantedSpells'>[];
 }
 
 export interface IKitSheetDevotion {
@@ -46,8 +49,36 @@ export interface IKitSheetDevotion {
   aspect?: { level: number; name: string; text: string };
 }
 
+const foldName = (text: string) => slugify(text.trim());
+
+/** "Adoração" lists the principal faith first; the others are interpretive. */
+export const isPrincipalFaith = (written: unknown, deity: string) =>
+  foldName(String(written ?? '').split(',')[0]) === foldName(deity);
+
+/**
+ * `written` with `deity` as the principal faith, the others kept after it;
+ * `left`, the deity of the Order being replaced, goes.
+ */
+export function withPrincipalFaith(
+  written: unknown,
+  deity: string,
+  left?: string
+): string {
+  if (isPrincipalFaith(written, deity)) return String(written);
+  const others = String(written ?? '')
+    .split(',')
+    .map((name) => name.trim())
+    .filter(
+      (name) =>
+        name &&
+        foldName(name) !== foldName(deity) &&
+        (!left || foldName(name) !== foldName(left))
+    );
+  return [deity, ...others].join(', ').slice(0, 120);
+}
+
 export const hasDevotion = (kit: IClassKit) =>
-  kit.choiceSets.some((s) => s.optionsFrom);
+  !!kit.choiceSets?.some((s) => s.optionsFrom);
 
 /**
  * Level in the class that holds the Order. The character level until there is
@@ -187,6 +218,62 @@ export function heldDevotion(kit: IClassKit, sheet: IClassSheet) {
     domainSlugs: [...new Set([...chosenIn('deity-domains'), ...taught])],
     weaponId: chosenIn('favorite-weapons').at(-1),
   };
+}
+
+// Domains whose name does not take "do".
+const DOMAIN_ARTICLES: Record<string, string> = Object.fromEntries(
+  Object.entries({
+    da: 'Comunidade Escuridão Morte Destruição Terra Erosão Glória Cura Lei Libertação Sorte Loucura Magia Nobreza Proteção Força Trapaça Viagem Guerra Água',
+    das: 'Plantas Ruínas Runas Sombras Pragas',
+    dos: 'Animais Escamosos',
+  }).flatMap(([article, names]) =>
+    names.split(' ').map((name) => [name, article])
+  )
+);
+
+/**
+ * Spells the Order and the Domains held add to what the sheet may learn, by
+ * slug, with their origins. Nothing without an Order; never teaches anything.
+ */
+export function grantedSpellsOf(
+  kit: IClassKit,
+  sheet: IClassSheet,
+  { catalog, order, domains }: IDevotionData
+): Record<string, string[]> | undefined {
+  const held = heldDevotion(kit, sheet);
+  const found =
+    held &&
+    devotionsOf(kit.slug, catalog).find((d) => d.deity.slug === held.deitySlug);
+  if (!held || !found || !order) return undefined;
+
+  const sources = [
+    {
+      origin: `Ordem de ${found.deity.name}`,
+      spells: order.grantedSpells ?? [],
+    },
+    ...held.domainSlugs.flatMap((slug) => {
+      const name = catalog.domains.find((d) => d.slug === slug)?.name;
+      const spells = domains.find((d) => d.slug === slug)?.grantedSpells ?? [];
+      return name
+        ? [
+            {
+              origin: `Domínio ${DOMAIN_ARTICLES[name] ?? 'do'} ${name}`,
+              spells,
+            },
+          ]
+        : [];
+    }),
+  ];
+  const granted = new Map<string, Set<string>>();
+  for (const { origin, spells } of sources) {
+    for (const { spellSlug } of spells) {
+      if (!spellSlug) continue;
+      granted.set(spellSlug, (granted.get(spellSlug) ?? new Set()).add(origin));
+    }
+  }
+  return Object.fromEntries(
+    [...granted].map(([slug, origins]) => [slug, [...origins]])
+  );
 }
 
 const signed = (cell: string, modifier: number | undefined) =>

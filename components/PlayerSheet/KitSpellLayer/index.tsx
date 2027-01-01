@@ -56,6 +56,7 @@ const KitSpellLayer = () => {
     only: casting.only,
     classId: casting.classId,
     archetype: casting.archetype,
+    granted: casting.granted,
     budget: casting.budget,
     held: held.map((k) => k.circle),
   };

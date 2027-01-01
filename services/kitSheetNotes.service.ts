@@ -11,8 +11,10 @@ import {
 } from '../lib/classRules/sheetNotes';
 import { raceSizeOf, type IRaceSizeSource } from '../lib/classRules/size';
 import { isPublicClass } from '../lib/classView/visibility';
+import { isPrincipalFaith } from '../lib/pantheon/devotionRules';
 import { WEAPON_FAMILY_SET, withWeaponFamilies } from '../lib/levelUpKit';
-import { withDevotion } from './devotion.service';
+import { orderDeityName, withDevotion } from './devotion.service';
+import { unlistedKnownSpells } from './kitSpells.service';
 
 const OBJECT_ID = /^[0-9a-f]{24}$/i;
 
@@ -26,7 +28,9 @@ export async function getKitSheetNotes(
 ): Promise<IKitNotes | null> {
   if (!OBJECT_ID.test(playerId)) return null;
   const player = await PlayerModel.findById(playerId)
-    .select('classId level raceId raceChoice archetype classPicks status')
+    .select(
+      'classId level raceId raceChoice archetype classPicks status deity playerSpellcasting'
+    )
     .lean<Record<string, unknown>>();
   const classId = String(player?.classId ?? '');
   if (!player || !OBJECT_ID.test(classId)) return null;
@@ -60,5 +64,22 @@ export async function getKitSheetNotes(
   const sheet = toClassSheet(kit, player, race?.slug);
   const size = raceSizeOf(race, sheet.race.choice);
   if (size) sheet.race.size = size;
-  return buildKitNotes(kit, sheet, isStaff);
+  const notes = buildKitNotes(kit, sheet, isStaff);
+  if (notes.staff) {
+    const [deity, unlisted] = await Promise.all([
+      orderDeityName(classId, player),
+      unlistedKnownSpells(klass.kit, player),
+    ]);
+    if (deity && !isPrincipalFaith(player.deity, deity)) {
+      notes.staff.flags.push(
+        `A fé principal em Adoração (${String(player.deity ?? '').trim() || 'em branco'}) não é a divindade da Ordem (${deity}).`
+      );
+    }
+    if (unlisted.length) {
+      notes.staff.flags.push(
+        `Magias conhecidas fora da lista da classe e sem autorização da Ordem ou dos Domínios atuais: ${unlisted.join(', ')}.`
+      );
+    }
+  }
+  return notes;
 }

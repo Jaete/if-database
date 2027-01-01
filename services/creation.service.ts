@@ -18,7 +18,17 @@ import { stripUnsafeKeys } from '../lib/sanitize';
 import { hitDieSides, maxHp } from '../lib/classRules';
 import { opensAt } from '../lib/classRules/casting';
 import { classEnergyAttribute, manaRuleOf } from '../lib/classRules/hp';
-import { assertCreationSpells, listedRepertoire } from './kitSpells.service';
+import {
+  assertCreationSpells,
+  creationSource,
+  listedRepertoire,
+  lostSpells,
+} from './kitSpells.service';
+import { orderDeityName } from './devotion.service';
+import {
+  isPrincipalFaith,
+  withPrincipalFaith,
+} from '../lib/pantheon/devotionRules';
 import { LevelUpError } from './levelUp.service';
 import { readerView } from '../lib/classRules/readerView';
 import { KitRuleError, poolDie } from '../lib/levelUpKit';
@@ -1779,46 +1789,6 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
     update.archetypeOrTalent = [];
   }
 
-  // Magias: truques e preparadas juntos em `spellRefs`, dentro dos limites.
-  // Class 2.0: a player picks here only for a class that casts from level 1.
-  // Otherwise the owner learns on the approved sheet (`learnSpell`), what a
-  // player sends is ignored and what the staff stored stays.
-  const kitClass = await isKitClass(nextClass);
-  const castingIn =
-    isRecord(fields.playerSpellcasting) &&
-    (actor.isStaff ||
-      !kitClass ||
-      (await assertCreationSpells(nextClass, sheet, null)))
-      ? fields.playerSpellcasting
-      : null;
-  let nextRefs: { spellId: string; prepared: boolean }[] | null = null;
-  if (castingIn && Array.isArray(castingIn.spellRefs)) {
-    nextRefs = (castingIn.spellRefs as unknown[]).flatMap((ref) => {
-      const spellId = isRecord(ref) ? String(ref.spellId ?? '') : '';
-      return OBJECT_ID.test(spellId) ? [{ spellId, prepared: true }] : [];
-    });
-  }
-  if (classChanged) nextRefs = [];
-  if (nextRefs) {
-    try {
-      if (kitClass && !actor.isStaff) {
-        await assertCreationSpells(nextClass, sheet, nextRefs);
-      }
-      await assertSpellLimits({
-        classId: nextClass || null,
-        level: 1,
-        nextRefs,
-        storedRefs: sheet.playerSpellcasting?.spellRefs,
-      });
-    } catch (error) {
-      if (error instanceof PlayerSheetError || error instanceof LevelUpError) {
-        throw new CreationError(error.message, 400);
-      }
-      throw error;
-    }
-    update['playerSpellcasting.spellRefs'] = nextRefs;
-  }
-
   // ── O que é estado da criação ──
   const incoming = isRecord(body?.creation) ? body.creation : {};
   // `creation` é lido para validar, mas gravado por caminho ponto
@@ -1911,6 +1881,86 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
       continue;
     if (nextKit[key] === undefined) unset[`creation.kit.${key}`] = '';
     else update[`creation.kit.${key}`] = nextKit[key];
+  }
+
+  // Magias: truques e preparadas juntos em `spellRefs`, dentro dos limites.
+  // Class 2.0: a player picks here only for a class that casts from level 1.
+  // Otherwise the owner learns on the approved sheet (`learnSpell`), what a
+  // player sends is ignored and what the staff stored stays.
+  const kitClass = await isKitClass(nextClass);
+  const castingIn =
+    isRecord(fields.playerSpellcasting) &&
+    (actor.isStaff ||
+      !kitClass ||
+      (await assertCreationSpells(nextClass, sheet, null)))
+      ? fields.playerSpellcasting
+      : null;
+  let nextRefs: { spellId: string; prepared: boolean }[] | null = null;
+  if (castingIn && Array.isArray(castingIn.spellRefs)) {
+    nextRefs = (castingIn.spellRefs as unknown[]).flatMap((ref) => {
+      const spellId = isRecord(ref) ? String(ref.spellId ?? '') : '';
+      return OBJECT_ID.test(spellId) ? [{ spellId, prepared: true }] : [];
+    });
+  }
+  if (classChanged) nextRefs = [];
+  const devotionChanged =
+    kitClass &&
+    !classChanged &&
+    ['choices', 'techniques'].some(
+      (k) => `creation.kit.${k}` in update || `creation.kit.${k}` in unset
+    );
+  // A change of Order or Domains takes the spells only they authorized.
+  if (devotionChanged) {
+    const refs = (nextRefs ?? sheet.playerSpellcasting?.spellRefs ?? []) as {
+      spellId: string;
+      prepared: boolean;
+    }[];
+    const lost = new Set(
+      (
+        await lostSpells(
+          nextClass,
+          creationSource(storedKit),
+          creationSource(nextKit),
+          refs.map((r) => String(r.spellId))
+        )
+      ).map((s) => s.id)
+    );
+    if (lost.size) {
+      nextRefs = refs.filter((r) => !lost.has(String(r.spellId)));
+    }
+  }
+  const judged = { ...sheet, creation: { ...sheet.creation, kit: nextKit } };
+  if (nextRefs) {
+    try {
+      if (kitClass && !actor.isStaff) {
+        await assertCreationSpells(nextClass, judged, nextRefs);
+      }
+      await assertSpellLimits({
+        classId: nextClass || null,
+        level: 1,
+        nextRefs,
+        storedRefs: sheet.playerSpellcasting?.spellRefs,
+      });
+    } catch (error) {
+      if (error instanceof PlayerSheetError || error instanceof LevelUpError) {
+        throw new CreationError(error.message, 400);
+      }
+      throw error;
+    }
+    update['playerSpellcasting.spellRefs'] = nextRefs;
+  }
+
+  // The principal faith follows the Order. The staff edits it freely: theirs is
+  // only filled in when they change the Order without writing it.
+  if (kitClass && nextKit.choices?.length) {
+    const deity = await orderDeityName(nextClass, creationSource(nextKit));
+    const written = update.deity ?? ('deity' in unset ? '' : sheet.deity);
+    const staffKeeps = actor.isStaff && ('deity' in fields || !devotionChanged);
+    if (deity && !staffKeeps && !isPrincipalFaith(written, deity)) {
+      const left = await orderDeityName(nextClass, creationSource(storedKit));
+      update.deity = withPrincipalFaith(written, deity, left);
+      delete unset.deity;
+    }
   }
 
   if ('method' in incoming) {

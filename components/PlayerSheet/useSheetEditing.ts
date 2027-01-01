@@ -84,6 +84,11 @@ export const useSheetEditing = (
   // gravação e fica junto do botão de salvar, onde a ação aconteceu.
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
+  // Spells a reconversion would remove, waiting for the staff to confirm.
+  const [spellRemoval, setSpellRemoval] = useState<{
+    message: string;
+    ids: string[];
+  } | null>(null);
 
   const hostOrigin = useRef<string>('');
   const requestId = useRef<string>('');
@@ -382,7 +387,9 @@ export const useSheetEditing = (
    * em curso é a criação (`adjusting`), a única fonte dessa verdade.
    */
   const save = useCallback(
-    async (options: { approve?: boolean } = {}) => {
+    async (
+      options: { approve?: boolean; confirmSpellRemoval?: string[] } = {}
+    ) => {
       const approveMode = !!options.approve;
       if (!isDirty || isSaving) return;
       setIsSaving(true);
@@ -405,7 +412,11 @@ export const useSheetEditing = (
           {
             method: approveMode ? 'POST' : 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ fields, updatedAt: player.updatedAt }),
+            body: JSON.stringify({
+              fields,
+              updatedAt: player.updatedAt,
+              confirmSpellRemoval: options.confirmSpellRemoval,
+            }),
           }
         );
 
@@ -417,6 +428,10 @@ export const useSheetEditing = (
         if (!res.ok) {
           const body = await res.json().catch(() => null);
           const message = body?.error ?? 'Não foi possível salvar.';
+          if (Array.isArray(body?.removal)) {
+            setSpellRemoval({ message, ids: body.removal });
+            return;
+          }
           // A ficha mudou de estado ou de conteúdo: segue nos ajustes, com o
           // erro à vista, e dá para tentar de novo ou cancelar e reabrir a revisão.
           setError(
@@ -470,6 +485,8 @@ export const useSheetEditing = (
     setField,
     isFieldDirty,
     save,
+    spellRemoval,
+    dismissSpellRemoval: () => setSpellRemoval(null),
     cancel,
     notifySaved,
   };

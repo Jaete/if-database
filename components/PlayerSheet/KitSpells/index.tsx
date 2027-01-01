@@ -5,6 +5,7 @@ import type { IPlayerSpellLevel, IPlayerSpellRef } from '@/db/citizens/citizen';
 import type { IKitSheetCasting } from '@/lib/classRules/sheetView';
 import {
   circleName,
+  grantOrigins,
   isCircleOpen,
   isOnClassList,
   whyNotLearn,
@@ -59,6 +60,7 @@ const KitSpells = ({ casting }: IProps) => {
     only: casting.only,
     classId: casting.classId,
     archetype: casting.archetype,
+    granted: casting.granted,
   };
   const { budget } = casting;
   const full = !!budget && known.length >= budget.total;
@@ -72,6 +74,7 @@ const KitSpells = ({ casting }: IProps) => {
           {
             circle: k.circle,
             protection: k.spellId ? k.spell.protection : true,
+            slug: k.spell.slug,
             classIds: (k.spell as IListedSpell).classIds,
             access: (k.spell as IListedSpell).access,
             byHand: !k.spellId,
@@ -79,6 +82,11 @@ const KitSpells = ({ casting }: IProps) => {
           limits
         )
       : '';
+
+  const metaLine = (k: IKnownSpell) =>
+    [metaOf(k.spell), ...grantOrigins(k.spell, limits)]
+      .filter(Boolean)
+      .join(' · ');
 
   const remove = (k: IKnownSpell) => {
     if (openKey === k.key) setOpenKey('');
@@ -150,8 +158,8 @@ const KitSpells = ({ casting }: IProps) => {
         onClick={() => setOpenKey(k.key === openKey ? '' : k.key)}
       >
         <b className={handles.ksRowTitle}>{k.spell.name}</b>
-        {metaOf(k.spell) && (
-          <span className={handles.ksRowMeta}>{metaOf(k.spell)}</span>
+        {metaLine(k) && (
+          <span className={handles.ksRowMeta}>{metaLine(k)}</span>
         )}
         {outside(k) && <em className={handles.ksTag}>Fora da regra</em>}
       </button>
@@ -278,6 +286,7 @@ const KitSpells = ({ casting }: IProps) => {
             key={open.key}
             spell={open.spell}
             circle={open.circle}
+            origins={grantOrigins(open.spell, limits)}
             onClose={() => setOpenKey('')}
             why={
               outside(open)

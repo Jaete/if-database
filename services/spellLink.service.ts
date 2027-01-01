@@ -65,7 +65,6 @@ export async function resolveSpellRefs(
 
     const {
       _id,
-      slug,
       circle,
       createdAt,
       updatedAt,
@@ -74,7 +73,6 @@ export async function resolveSpellRefs(
       ...sheet
     } = spell as unknown as Record<string, unknown>;
     void _id;
-    void slug;
     void createdAt;
     void updatedAt;
     void sourceUrl;

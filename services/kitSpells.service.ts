@@ -6,14 +6,20 @@ import PlayerModel from '../db/players/players';
 import SpellModel from '../db/spells/spells';
 import {
   castingRuleOf,
+  isOnClassList,
   knownBudget,
   opensAt,
   whyNotLearn,
   type ICastingLimits,
   type IListedSpell,
 } from '../lib/classRules/casting';
+import type { IPlayerClassSource } from '../lib/classRules/fromPlayer';
 import { isPublicClass } from '../lib/classView/visibility';
+import { creationSheetOf } from '../lib/creationKit';
+import { hasDevotion } from '../lib/pantheon/devotionRules';
 import { modifierOf } from '../lib/stats';
+import type { ICreationKit } from '../db/players/player.d';
+import { loadGrantedSpells } from './devotion.service';
 import { rawSheet, recordAudit } from './sheetAudit';
 import {
   LevelUpError,
@@ -40,7 +46,7 @@ interface ICatalogSpell extends IListedSpell {
   status?: string;
 }
 
-const CATALOG_FIELDS = 'name circle protection classIds access status';
+const CATALOG_FIELDS = 'name slug circle protection classIds access status';
 
 type TStats = Record<string, { total?: number; base?: number } | undefined>;
 
@@ -54,6 +60,8 @@ export function castingLimitsOf(
     /** Class and archetype slugs, for the spells of the archetype alone. */
     classSlug?: string;
     archetypeId?: string;
+    /** What the Order and Domains authorize (`loadGrantedSpells`). */
+    granted?: Record<string, string[]>;
   }
 ): ICastingLimits {
   const level = Number(sheet.level) || 1;
@@ -70,6 +78,7 @@ export function castingLimitsOf(
     ...(rule.list
       ? {
           classId: String(sheet.classId),
+          ...(sheet.granted ? { granted: sheet.granted } : {}),
           ...(sheet.classSlug && sheet.archetypeId
             ? {
                 archetype: {
@@ -162,7 +171,9 @@ export function outsideAdditions(
 /** Names the staff draft adds outside the rules, read from the database. */
 export async function staffOutsideSpells(
   before: Record<string, unknown>,
-  data: Record<string, unknown>
+  data: Record<string, unknown>,
+  /** The picks the same save stores, when it changes them. */
+  classPicks: unknown = before.classPicks
 ): Promise<string[]> {
   const next = data.playerSpellcasting as IStoredCasting | undefined;
   const classId = String(before.classId ?? '');
@@ -183,6 +194,13 @@ export async function staffOutsideSpells(
   const catalog = await SpellModel.find({ _id: { $in: ids } })
     .select(CATALOG_FIELDS)
     .lean<ICatalogSpell[]>();
+  const granted = klass.kit
+    ? await loadGrantedSpells(klass.kit, {
+        level: before.level,
+        archetype,
+        classPicks,
+      })
+    : undefined;
   return outsideAdditions(
     before.playerSpellcasting as IStoredCasting | undefined,
     next,
@@ -193,6 +211,7 @@ export async function staffOutsideSpells(
       classId,
       classSlug: klass.kit?.slug,
       archetypeId: archetype?.slug,
+      granted,
     })
   );
 }
@@ -224,7 +243,78 @@ async function classRepertoire(classId: string) {
     .lean<{ edition?: number; kit?: IClassKit }>();
   if (klass?.edition !== 2 || !isPublicClass(klass)) return undefined;
   const rule = klass.kit?.casting;
-  return rule?.known ? rule : undefined;
+  return rule?.known ? { rule, kit: klass.kit! } : undefined;
+}
+
+/** The picks of a level 1 sheet still in creation, as `toClassSheet` reads. */
+export const creationSource = (
+  picks: ICreationKit | undefined
+): IPlayerClassSource => ({
+  level: 1,
+  classPicks: creationSheetOf({}, picks),
+});
+
+/**
+ * The known spells that only the Order or Domains held `before` authorized and
+ * `after` no longer does. What the staff added beyond the rules is not here.
+ */
+export async function lostSpells(
+  classId: string,
+  before: IPlayerClassSource,
+  after: IPlayerClassSource,
+  ids: string[]
+): Promise<{ id: string; name: string }[]> {
+  if (!ids.length || !OBJECT_ID.test(classId)) return [];
+  const klass = await CharacterClassModel.findById(classId)
+    .select('kit')
+    .lean<{ kit?: IClassKit }>();
+  if (!klass?.kit || !hasDevotion(klass.kit)) return [];
+  const [was, granted] = await Promise.all([
+    loadGrantedSpells(klass.kit, before),
+    loadGrantedSpells(klass.kit, after),
+  ]);
+  if (!was) return [];
+  const docs = await SpellModel.find({ _id: { $in: ids } })
+    .select(CATALOG_FIELDS)
+    .lean<ICatalogSpell[]>();
+  const archetypeId = String(after.archetype?.slug ?? '');
+  const limits = {
+    classId,
+    granted,
+    ...(archetypeId
+      ? { archetype: { classSlug: klass.kit.slug, archetypeId } }
+      : {}),
+  };
+  return docs
+    .filter(
+      (s) => Object.hasOwn(was, String(s.slug)) && !isOnClassList(s, limits)
+    )
+    .map((s) => ({ id: String(s._id), name: s.name }));
+}
+
+/** Known grimoire spells neither listed for the class nor authorized now. */
+export async function unlistedKnownSpells(
+  kit: IClassKit,
+  player: Record<string, unknown>
+): Promise<string[]> {
+  const source = player as IPlayerClassSource;
+  const archetypeId = source.archetype?.slug as string | undefined;
+  const refs =
+    (player.playerSpellcasting as IStoredCasting | undefined)?.spellRefs ?? [];
+  if (!refs.length || !hasDevotion(kit)) return [];
+  if (!castingRuleOf(kit, archetypeId)?.list) return [];
+  const [granted, docs] = await Promise.all([
+    loadGrantedSpells(kit, source),
+    SpellModel.find({ _id: { $in: refs.map((r) => String(r.spellId)) } })
+      .select(CATALOG_FIELDS)
+      .lean<ICatalogSpell[]>(),
+  ]);
+  const limits = {
+    classId: String(player.classId),
+    granted,
+    ...(archetypeId ? { archetype: { classSlug: kit.slug, archetypeId } } : {}),
+  };
+  return docs.filter((s) => !isOnClassList(s, limits)).map((s) => s.name);
 }
 
 /**
@@ -233,11 +323,16 @@ async function classRepertoire(classId: string) {
  */
 export async function assertCreationSpells(
   classId: string,
-  sheet: { playerStats?: unknown; playerSpellcasting?: unknown },
+  sheet: {
+    playerStats?: unknown;
+    playerSpellcasting?: unknown;
+    creation?: { kit?: ICreationKit };
+  },
   nextRefs: IPlayerSpellRef[] | null
 ): Promise<boolean> {
-  const rule = await classRepertoire(classId);
-  if (!rule) return false;
+  const repertoire = await classRepertoire(classId);
+  if (!repertoire) return false;
+  const { rule, kit } = repertoire;
   if (!nextRefs) return true;
   const stored = sheet.playerSpellcasting as IStoredCasting | undefined;
   const had = new Set((stored?.spellRefs ?? []).map((r) => String(r.spellId)));
@@ -262,6 +357,10 @@ export async function assertCreationSpells(
       level: 1,
       playerStats: sheet.playerStats,
       classId,
+      granted: await loadGrantedSpells(
+        kit,
+        creationSource(sheet.creation?.kit)
+      ),
     })
   );
   if (outside.length) {
@@ -327,6 +426,7 @@ export async function learnSpell(id: string, spellId: string, actor: IActor) {
     classId: player.classId,
     classSlug: klass.kit?.slug,
     archetypeId: (player.archetype as { slug?: string } | undefined)?.slug,
+    granted: klass.kit ? await loadGrantedSpells(klass.kit, player) : undefined,
   });
   const refusal = learnRefusal(
     spell,

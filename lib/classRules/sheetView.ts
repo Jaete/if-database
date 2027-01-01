@@ -11,6 +11,7 @@ import type {
 } from '../../db/classes/classKit.d';
 import {
   buildDevotion,
+  grantedSpellsOf,
   type IDevotionData,
   type IKitSheetDevotion,
 } from '../pantheon/devotionRules';
@@ -102,6 +103,8 @@ export interface IKitSheetCasting {
   classId?: string;
   /** With `classId`: also those open to this archetype alone. */
   archetype?: ISpellArchetype;
+  /** With `classId`: also those the Order and Domains authorize, by slug. */
+  granted?: Record<string, string[]>;
   /** Most spells known at the sheet's level. */
   budget?: IKnownBudget;
 }
@@ -436,10 +439,12 @@ export function buildKitSheet(
     if (!published || !rule) return undefined;
     const modifier = player.playerStats?.[rule.attribute]?.modifier;
     const budget = knownBudget(rule, sheet.level, modifier ?? 0);
+    const granted = devotionData && grantedSpellsOf(kit, sheet, devotionData);
     return {
       ...(rule.list && player.classId
         ? {
             classId: String(player.classId),
+            ...(granted ? { granted } : {}),
             ...(chosen
               ? { archetype: { classSlug: kit.slug, archetypeId: chosen.id } }
               : {}),

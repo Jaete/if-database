@@ -16,6 +16,7 @@ import {
   compendiumFromPrompt,
   compendiumPromptFields,
 } from '@/lib/compendiumDoc';
+import { grantOrigins, isOnClassList } from '@/lib/classRules/casting';
 import { useOptionalAuth } from '@/app/context/AuthContext';
 import {
   CheckIcon,
@@ -72,7 +73,7 @@ type SpellState =
 
 /** Em que pé a magia está para a ficha: preparada, livre, cheio, trancada. */
 function spellState(choice: ISpellChoice, spell: ISpell): SpellState {
-  if (!(spell.classIds ?? []).map(String).includes(choice.classId)) {
+  if (!isOnClassList(spell, choice)) {
     return { kind: 'outside' };
   }
   const id = String(spell._id);
@@ -230,9 +231,7 @@ const SpellGrid = ({
         .map((group) => ({
           ...group,
           spells: group.spells.filter(
-            (spell) =>
-              wholeBook ||
-              (spell.classIds ?? []).map(String).includes(choice.classId)
+            (spell) => wholeBook || isOnClassList(spell, choice)
           ),
         }))
         .filter((group) => group.spells.length > 0)
@@ -491,6 +490,9 @@ const SpellGrid = ({
                     const row = (
                       <SpellRow
                         spell={spell}
+                        origin={
+                          choice && grantOrigins(spell, choice).join(', ')
+                        }
                         isCurrent={spell.slug === currentSlug}
                         onOpen={openSpell}
                       />

@@ -15,7 +15,9 @@ import {
   validateSheet,
   type IClassSheet,
 } from '../lib/classRules';
+import { isOnClassList, whyNotLearn } from '../lib/classRules/casting';
 import { staffChoices } from '../lib/classRules/choices';
+import { weaponMatches } from '../lib/classRules/proficiencies';
 import { buildKitNotes } from '../lib/classRules/sheetNotes';
 import { buildKitSheet } from '../lib/classRules/sheetView';
 import { kitRows } from '../components/PlayerSheet/CreationView/kit';
@@ -24,7 +26,10 @@ import type { IKitPlanChoice } from '../lib/levelUp';
 import { dropUnoffered, narrowChoice } from '../lib/kitDraft';
 import {
   buildDevotion,
+  grantedSpellsOf,
+  isPrincipalFaith,
   withDevotionOptions,
+  withPrincipalFaith,
   type IDevotionCatalog,
   type IDevotionData,
 } from '../lib/pantheon/devotionRules';
@@ -353,5 +358,91 @@ for (const { ref, text } of overlay.addenda!) {
     ref
   );
 }
+
+// ── Spells the Order and Domains authorize ──
+const authorizing: IDevotionData = {
+  catalog,
+  order: {
+    aspects: [],
+    grantedSpells: [
+      { name: 'A', level: 1, spellSlug: 'zz-a' },
+      { name: 'C', level: 3, spellSlug: 'zz-c' },
+      { name: 'Sem registro', level: 1 },
+    ],
+  },
+  domains: [
+    {
+      slug: 'bem',
+      grantedSpells: [{ name: 'A', level: 1, spellSlug: 'zz-a' }],
+    },
+  ],
+};
+const faithful = sheetAt(1, [
+  ['ordem-deifica', 'zz-luz'],
+  ['dominios-divinos', 'bem'],
+]);
+const granted = grantedSpellsOf(kit, faithful, authorizing)!;
+assert.deepEqual(granted, {
+  'zz-a': ['Ordem de Luz', 'Domínio do BEM'],
+  'zz-c': ['Ordem de Luz'],
+});
+// Adoration, or a Domain without an Order, authorizes nothing.
+assert.equal(grantedSpellsOf(kit, sheetAt(1), authorizing), undefined);
+assert.equal(
+  grantedSpellsOf(kit, sheetAt(1, [['dominios-divinos', 'bem']]), authorizing),
+  undefined
+);
+assert.equal(
+  grantedSpellsOf(kit, faithful, { ...authorizing, order: null }),
+  undefined
+);
+
+const limits = {
+  level: 1,
+  opensAt: [1, 1, 4, 7],
+  classId: 'clerigo-id',
+  granted,
+  budget: { cantrips: 1, spells: 1, total: 2 },
+};
+const authorized = { slug: 'zz-a', circle: 1, classIds: [] };
+assert.equal(whyNotLearn(authorized, limits), '');
+// Authorization opens no circle and gives no room.
+assert.match(
+  whyNotLearn({ slug: 'zz-c', circle: 3, classIds: [] }, limits),
+  /3º círculo abre no nível 7/
+);
+assert.match(whyNotLearn(authorized, { ...limits, held: [1] }), /Limite/);
+assert.match(
+  whyNotLearn({ slug: 'zz-b', circle: 1, classIds: [] }, limits),
+  /lista da classe/
+);
+assert.ok(!isOnClassList({ slug: 'constructor' }, limits));
+// A class without grants is judged by its own list alone.
+assert.ok(!isOnClassList(authorized, { classId: 'outra' }));
+assert.ok(isOnClassList({ classIds: ['outra'] }, { classId: 'outra' }));
+
+assert.ok(isPrincipalFaith('Luz, Noite', 'Luz'));
+assert.ok(!isPrincipalFaith('Noite, Luz', 'Luz'));
+assert.equal(withPrincipalFaith('Noite, Luz', 'Luz'), 'Luz, Noite');
+assert.equal(withPrincipalFaith(undefined, 'Luz'), 'Luz');
+
+// One-handed melee: versatile yes; two hands, ranged and exotic no.
+const clauses = kit.combat!.weaponProficiency!.clauses;
+const covers = (training: string, twoHanded = false, category = 'espadas') =>
+  weaponMatches(
+    { categories: [], clauses },
+    {
+      name: 'zz',
+      categoryKey: category,
+      twoHanded,
+      properties: ['Versátil (1d10)'],
+      extra: { categoria: training },
+    }
+  );
+assert.ok(covers('Marcial'));
+assert.ok(covers('Simples', true));
+assert.ok(!covers('Marcial', true));
+assert.ok(!covers('Exótica'));
+assert.ok(!covers('Marcial', false, 'arcos'));
 
 console.log('devotionRules: ok');
