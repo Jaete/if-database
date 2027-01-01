@@ -1,0 +1,530 @@
+@use '../../styles/globals' as *;
+
+// The deity pages, inside the class screen's shell. Prefix `deity`.
+
+.cs.deity {
+  // GameText lists (ul.gtList) keep their bullets and indent.
+  ul:not(.gtList),
+  dl,
+  dd,
+  figure {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  // The class screen turns long text into pages; here the lore just scrolls.
+  .csMain {
+    display: block;
+    overflow: auto;
+    padding-block: $spacing-7;
+
+    @container cs (max-width: 899px) {
+      overflow: visible;
+      padding: $spacing-4 $spacing-4 $spacing-8;
+    }
+  }
+
+  // Terms explained in the lore keep the text's own size.
+  .gtText {
+    margin: 0;
+  }
+
+  .gtText + .gtText {
+    margin-top: 1.1em;
+  }
+
+  dt {
+    @include main-sm($color-text-muted, $font-weight-regular, 1.4);
+  }
+}
+
+.deityTopic {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: $spacing-2;
+  min-height: $spacing-10;
+  margin-left: auto;
+  padding: $spacing-1 $spacing-4;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-full;
+  background: $surface-raised;
+  text-decoration: none;
+  @include cinzel-sm($color-text, $font-weight-bold, 1, 0.04em);
+  @include focus-ring;
+
+  svg {
+    width: $spacing-4;
+    height: $spacing-4;
+  }
+
+  &:hover {
+    border-color: $color-accent-line;
+    color: $color-accent;
+  }
+
+  @container cs (max-width: 899px) {
+    min-height: $spacing-11;
+  }
+}
+
+// ── Divindade ───────────────────────────────────────────────
+
+.deityFace {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: $spacing-10;
+  max-width: 80rem;
+
+  @container cs (max-width: 1099px) {
+    gap: $spacing-7;
+  }
+
+  @container cs (max-width: 640px) {
+    display: block;
+  }
+
+  // Without art the text takes the row.
+  > div:only-child {
+    grid-column: 1 / -1;
+  }
+}
+
+.cs.deity .deityArt {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: calc(100cqh - var(--cs-top) - #{$spacing-14});
+  min-height: 30rem;
+  max-height: 56rem;
+  overflow: hidden;
+  border: 1px solid $color-border-strong;
+  border-radius: $radius-lg;
+
+  @container cs (max-width: 640px) {
+    position: relative;
+    height: auto;
+    min-height: 0;
+    aspect-ratio: 1;
+    margin: -#{$spacing-4} -#{$spacing-4} $spacing-5;
+    border-width: 0 0 1px;
+    border-radius: 0;
+  }
+}
+
+.deityArtBox {
+  position: relative;
+  display: block;
+  height: 100%;
+}
+
+.deityArtImg {
+  object-fit: cover;
+  object-position: 50% 0;
+}
+
+.cs .deityName {
+  @include cinzel-3xl($color-accent, $font-weight-bold, 1);
+  font-size: $font-size-display;
+}
+
+.cs .deitySummary {
+  margin-top: $spacing-3;
+  @include main-xl($color-text, $font-weight-regular, 1.45);
+}
+
+.cs.deity .deityVitals {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  justify-content: space-between;
+  gap: $spacing-4 $spacing-5;
+  margin-top: $spacing-6;
+  padding-block: $spacing-4;
+  border-block: 1px solid $color-border-strong;
+
+  @container cs (max-width: 1099px) {
+    grid-template-columns: 1fr 1fr;
+    justify-content: stretch;
+  }
+
+  dd {
+    @include cinzel-lg($color-text, $font-weight-bold, 1.3);
+  }
+}
+
+.deityBlock {
+  padding-block: $spacing-5;
+  border-bottom: 1px solid $color-border;
+
+  &:last-of-type {
+    border-bottom: 0;
+  }
+
+  h2 {
+    margin-bottom: $spacing-2;
+    @include cinzel-lg($color-accent, $font-weight-bold, 1.2);
+  }
+}
+
+.deityTitles li {
+  @include cinzel-md($color-text, $font-weight-semibold, 1.7);
+}
+
+.cs.deity .deityChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2;
+
+  li {
+    padding: $spacing-1 $spacing-3;
+    border: 1px solid $color-border;
+    border-radius: $radius-md;
+    background: $surface;
+  }
+}
+
+.deityRelations {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: $spacing-4 $spacing-8;
+}
+
+.deityNames a {
+  color: $color-accent;
+  @include focus-ring;
+}
+
+.cs .deityHint {
+  margin-top: $spacing-3;
+  @include main-sm($color-text-muted, $font-weight-regular);
+}
+
+.cs.deity .deitySacred {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: $spacing-3 $spacing-8;
+
+  dd {
+    font-weight: $font-weight-semibold;
+  }
+}
+
+// ── Lore ────────────────────────────────────────────────────
+
+.deityLore {
+  display: grid;
+  grid-template-columns: minmax(0, 44rem) 11rem;
+  justify-content: center;
+  gap: $spacing-14;
+
+  @container cs (max-width: 1099px) {
+    grid-template-columns: minmax(0, 44rem);
+    gap: $spacing-6;
+  }
+}
+
+.cs .deityHeading {
+  @include cinzel-3xl($color-accent, $font-weight-bold, 1.2);
+}
+
+.deityLoreSection {
+  padding-top: $spacing-8;
+  scroll-margin-top: $spacing-14;
+
+  h2 {
+    margin-bottom: $spacing-3;
+    @include cinzel-2xl($color-text, $font-weight-bold, 1.2);
+  }
+
+  h3 {
+    margin: $spacing-6 0 $spacing-2;
+    @include cinzel-lg($color-accent, $font-weight-bold, 1.2);
+  }
+
+  .gt,
+  .gtText {
+    @include main-md($color-text, $font-weight-regular, 1.75);
+  }
+}
+
+.deityToc {
+  position: sticky;
+  top: 0;
+  display: grid;
+  align-self: start;
+  border-left: 1px solid $color-border;
+
+  a {
+    margin-left: -1px;
+    padding: $spacing-2 $spacing-3;
+    border-left: 1px solid transparent;
+    text-decoration: none;
+    @include main-sm($color-text-muted, $font-weight-regular);
+    @include focus-ring;
+
+    &:hover {
+      color: $color-text;
+    }
+
+    &[aria-current] {
+      border-color: $color-accent;
+      color: $color-accent;
+      font-weight: $font-weight-semibold;
+    }
+  }
+
+  // A row above the text, stuck to the top of what scrolls.
+  @container cs (max-width: 1099px) {
+    grid-row: 1;
+    z-index: 2;
+    top: -#{$spacing-7};
+    display: flex;
+    overflow-x: auto;
+    margin: -#{$spacing-7} -#{$spacing-5} 0;
+    padding: 0 $spacing-3;
+    border-left: 0;
+    border-bottom: 1px solid $color-border;
+    background: $color-bg;
+    scrollbar-width: none;
+
+    a {
+      flex: none;
+      margin: 0;
+      padding: $spacing-3;
+      border-left: 0;
+      border-bottom: 2px solid transparent;
+
+      &:focus-visible {
+        outline-offset: -2px;
+      }
+    }
+  }
+
+  @container cs (max-width: 899px) {
+    top: 0;
+    margin: -#{$spacing-4} -#{$spacing-4} 0;
+  }
+}
+
+// ── Devoção and Ordem ───────────────────────────────────────
+
+.deityPage,
+.deityOrderPage {
+  max-width: 66rem;
+  margin: 0 auto;
+}
+
+.cs .deityOrderEyebrow {
+  @include cinzel-md($color-text-muted, $font-weight-regular, 1.3);
+}
+
+.cs .deityPageTitle,
+.cs .deityOrderTitle {
+  @include cinzel-3xl($color-accent, $font-weight-bold, 1.2);
+}
+
+.cs .deityLead,
+.cs .deityOrderLead {
+  max-width: 68ch;
+  margin-top: $spacing-2;
+  color: $color-text-muted;
+}
+
+.deityDevotion {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  margin-top: $spacing-7;
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+  background: $surface;
+
+  > section {
+    padding: $spacing-6;
+  }
+
+  > section + section {
+    border-left: 1px solid $color-border;
+  }
+
+  > .deityTrait {
+    grid-column: 1 / -1;
+    border-left: 0;
+    border-top: 1px solid $color-border;
+  }
+
+  h2 {
+    margin-bottom: $spacing-3;
+    @include cinzel-xl($color-text, $font-weight-bold, 1.2);
+  }
+
+  h3 {
+    margin: $spacing-4 0 $spacing-2;
+    @include cinzel-md($color-text-muted, $font-weight-bold, 1.2);
+  }
+
+  @container cs (max-width: 640px) {
+    grid-template-columns: minmax(0, 1fr);
+
+    > section {
+      padding: $spacing-5 $spacing-4;
+    }
+
+    > section + section {
+      border-left: 0;
+      border-top: 1px solid $color-border;
+    }
+  }
+}
+
+.cs.deity .deityDomains {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2;
+
+  li {
+    padding: $spacing-3 $spacing-4;
+    border: 1px solid $color-border-strong;
+    border-radius: $radius-md;
+    background: $surface-raised;
+    @include cinzel-md($color-text, $font-weight-semibold, 1.2);
+  }
+}
+
+.cs .deityDomainsHint {
+  margin-top: $spacing-3;
+  @include main-sm($color-text-muted, $font-weight-regular);
+}
+
+.cs .deityWeapon,
+.cs .deityTraitName {
+  @include cinzel-2xl($color-accent, $font-weight-bold, 1.3);
+}
+
+.cs .deityTraitName {
+  margin-top: $spacing-4;
+}
+
+.deityTraitHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-2 $spacing-4;
+
+  h2 {
+    margin-bottom: 0;
+  }
+
+  + .deityDomainsHint {
+    margin-top: $spacing-1;
+  }
+}
+
+.deityTraitTag {
+  padding: $spacing-1 $spacing-3;
+  border: 1px solid $warning-border;
+  border-radius: $radius-full;
+  background: $warning-bg;
+  @include main-sm($color-warning, $font-weight-semibold, 1.3);
+}
+
+.deityTraitBody {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: $spacing-4 $spacing-10;
+  margin-top: $spacing-4;
+
+  > .gt:only-child {
+    grid-column: 1 / -1;
+  }
+
+  h3 {
+    margin-top: 0;
+  }
+
+  @container cs (max-width: 640px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.deityOrder {
+  margin-top: $spacing-7;
+  border: 1px dashed $color-border-strong;
+  border-radius: $radius-lg;
+  background: $surface;
+
+  &--written {
+    border-style: solid;
+  }
+}
+
+.deityOrderEmpty {
+  padding: $spacing-6;
+  border-bottom: 1px dashed $color-border-strong;
+
+  h2 {
+    @include cinzel-2xl($color-text, $font-weight-bold, 1.2);
+  }
+
+  p {
+    max-width: 64ch;
+    margin-top: $spacing-2;
+    color: $color-text-muted;
+  }
+
+  a {
+    color: $color-accent;
+    @include focus-ring;
+  }
+
+  @container cs (max-width: 640px) {
+    padding: $spacing-5 $spacing-4;
+  }
+}
+
+.cs.deity .deityOrderList {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+
+  > li {
+    padding: $spacing-5 $spacing-6;
+
+    &:nth-child(even) {
+      border-left: 1px dashed $color-border;
+    }
+
+    &:nth-child(n + 3) {
+      border-top: 1px dashed $color-border;
+    }
+  }
+
+  > li > b {
+    display: block;
+    @include cinzel-md($color-text, $font-weight-semibold, 1.3);
+  }
+
+  @container cs (max-width: 640px) {
+    grid-template-columns: minmax(0, 1fr);
+
+    > li {
+      padding: $spacing-4;
+
+      &:nth-child(even) {
+        border-left: 0;
+      }
+
+      & + li {
+        border-top: 1px dashed $color-border;
+      }
+    }
+  }
+}
+
+.deityOrderNone {
+  @include main-sm($color-text-muted, $font-weight-regular);
+}
+
+// Four pages always have room for their questions, however short the window.
+.cs.deity .csRailLink small {
+  display: block;
+}

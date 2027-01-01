@@ -38,6 +38,7 @@ const NAV_ENTRIES: readonly TNavEntry[] = [
       { href: '/animals', label: 'Animais e Companheiros' },
       { href: '/citizens', label: 'Cidadãos' },
       { href: '/races', label: 'Raças' },
+      { href: '/pantheon', label: 'Panteão' },
       { href: '/taverna', label: 'Taverna' },
     ],
   },

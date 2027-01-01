@@ -1,0 +1,279 @@
+@use '../../styles/globals' as *;
+
+// The pantheon: every deity in an arched niche, by category. Prefix `pantheon`.
+.pantheon {
+  min-height: 100dvh;
+  background-color: $color-bg;
+  background-image: var(--page-texture);
+  color: $color-text;
+  @include main-md($color-text, $font-weight-regular, 1.6);
+
+  h1,
+  h2,
+  p {
+    margin: 0;
+  }
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+    min-width: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      transition: none !important;
+    }
+  }
+}
+
+.pantheonBar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  height: $spacing-14;
+  border-bottom: 1px solid $color-border;
+  background: $color-bg;
+
+  @include mobile {
+    // The floating menu button sits a step higher here.
+    height: $spacing-17;
+  }
+}
+
+.pantheonBody {
+  max-width: 78rem;
+  margin: 0 auto;
+  padding: $spacing-8 $spacing-6 $spacing-16;
+
+  @media (max-width: 640px) {
+    padding: $spacing-6 $spacing-4 $spacing-12;
+  }
+}
+
+.pantheonHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: $spacing-5 $spacing-8;
+}
+
+.pantheon .pantheonTitle {
+  @include cinzel-3xl($color-accent, $font-weight-bold, 1);
+  font-size: $font-size-display;
+}
+
+.pantheon .pantheonCount {
+  margin-top: $spacing-3;
+  color: $color-text-muted;
+}
+
+.pantheonTools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-3;
+
+  @media (max-width: 640px) {
+    width: 100%;
+
+    .segmented {
+      display: flex;
+      width: 100%;
+    }
+  }
+}
+
+.pantheonSearch {
+  width: 20rem;
+
+  @media (max-width: 640px) {
+    width: 100%;
+  }
+}
+
+.pantheonGroup {
+  padding-top: $spacing-12;
+
+  @media (max-width: 640px) {
+    padding-top: $spacing-9;
+  }
+}
+
+.pantheonGroupHead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: start;
+  gap: $spacing-2 $spacing-8;
+  margin-bottom: $spacing-7;
+  padding-top: $spacing-4;
+  border-top: 1px solid $color-border-strong;
+
+  @media (max-width: 899px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.pantheon .pantheonGroupTitle {
+  display: flex;
+  align-items: baseline;
+  gap: $spacing-3;
+  @include cinzel-2xl($color-text, $font-weight-bold, 1.2);
+}
+
+.pantheonGroupTotal {
+  @include mono-md($color-accent, $font-weight-bold, 1);
+}
+
+.pantheon .pantheonGroupText {
+  max-width: 78ch;
+  @include main-sm($color-text-muted, $font-weight-regular, 1.6);
+}
+
+.pantheonWall {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: $spacing-8 $spacing-5;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  &--six {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  @media (max-width: 899px) {
+    &--six {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 640px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: $spacing-6 $spacing-4;
+
+    &--six {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: $spacing-6 $spacing-3;
+    }
+  }
+}
+
+// An empty arch until the deity gets a page.
+.pantheonGod {
+  display: block;
+  color: inherit;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  @include focus-ring;
+}
+
+.pantheonNiche {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 5;
+  margin-bottom: $spacing-3;
+  overflow: hidden;
+  border: 1px solid $color-border;
+  border-radius: $radius-full $radius-full $radius-md $radius-md;
+  background: $color-code;
+  box-shadow:
+    inset 0 0 0 $spacing-2 $surface,
+    inset 0 0 0 calc(#{$spacing-2} + 1px) $color-border;
+}
+
+.pantheonInitial {
+  @include cinzel-3xl($color-border, $font-weight-regular, 1);
+  font-size: $font-size-display;
+  font-style: normal;
+}
+
+.pantheonArt {
+  object-fit: cover;
+  object-position: 50% 8%;
+  transition: transform 0.4s;
+}
+
+.pantheonName {
+  display: block;
+  @include cinzel-lg($color-text-muted, $font-weight-bold, 1.25, 0, center);
+
+  .pantheonWall--six & {
+    @include cinzel-md($color-text-muted, $font-weight-bold, 1.25, 0, center);
+
+    @media (max-width: 640px) {
+      @include cinzel-sm($color-text-muted, $font-weight-bold, 1.25, 0, center);
+    }
+  }
+}
+
+.pantheonEpithet,
+.pantheonSubtitle {
+  display: block;
+  text-wrap: balance;
+  @include main-sm($color-text-subtle, $font-weight-regular, 1.4, 0, center);
+  font-style: normal;
+}
+
+.pantheonEpithet {
+  color: $color-text-muted;
+}
+
+.pantheonGod--open {
+  .pantheonNiche {
+    border: 2px solid $color-accent-line;
+    box-shadow: none;
+  }
+
+  .pantheonName {
+    color: $color-accent;
+  }
+
+  .pantheonSubtitle {
+    color: $color-text;
+  }
+
+  &:hover .pantheonNiche {
+    border-color: $color-accent;
+  }
+
+  &:hover .pantheonArt {
+    transform: scale(1.03);
+  }
+}
+
+.pantheonSr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.pantheon .pantheonEmpty {
+  padding: $spacing-12 0;
+  color: $color-text-muted;
+}
+
+.pantheonAbout {
+  margin-top: $spacing-14;
+  border-block: 1px solid $color-border;
+
+  summary {
+    padding: $spacing-4 0;
+    cursor: pointer;
+    @include cinzel-lg($color-accent, $font-weight-bold, 1.3);
+    @include focus-ring;
+  }
+}
+
+.pantheonAboutText {
+  display: grid;
+  gap: $spacing-4;
+  max-width: 72ch;
+  padding-bottom: $spacing-6;
+}
