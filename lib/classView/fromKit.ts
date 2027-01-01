@@ -285,6 +285,9 @@ export function viewFromKit(
   const choiceSets = visible(kit.choiceSets).filter(
     (c) => owned(c.archetypeId) && !(c.optionsFrom && !c.options.length)
   );
+  const devotion = visible(kit.choiceSets).find(
+    (c) => c.optionsFrom === 'deific-orders'
+  );
   const where = (origin: IKitPower['origin'], archetypeId?: string) =>
     powers
       .filter((p) => p.origin === origin && p.archetypeId === archetypeId)
@@ -354,6 +357,7 @@ export function viewFromKit(
   };
   const view: IClassView = {
     edition: 2,
+    ...(devotion ? { devotion: { powerId: devotion.powerId } } : {}),
     header: {
       slug: kit.slug,
       name: kit.name,

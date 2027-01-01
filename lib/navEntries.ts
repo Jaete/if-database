@@ -29,6 +29,7 @@ export const isNavGroup = (entry: TNavEntry): entry is INavGroup =>
 
 const NAV_ENTRIES: readonly TNavEntry[] = [
   { href: '/', label: 'Início' },
+  { href: '/pantheon', label: 'Divindades' },
   {
     key: 'mundo',
     label: 'Mundo',
@@ -38,7 +39,6 @@ const NAV_ENTRIES: readonly TNavEntry[] = [
       { href: '/animals', label: 'Animais e Companheiros' },
       { href: '/citizens', label: 'Cidadãos' },
       { href: '/races', label: 'Raças' },
-      { href: '/pantheon', label: 'Panteão' },
       { href: '/taverna', label: 'Taverna' },
     ],
   },

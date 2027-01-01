@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import type { IRosterDeity, IRosterGroup } from '@/lib/pantheon/roster';
@@ -23,6 +23,10 @@ export interface IPantheonGroup extends Omit<IRosterGroup, 'deities'> {
 
 interface IProps {
   groups: IPantheonGroup[];
+  /** Where the deity pages live. The embed uses `/embed/pantheon`. */
+  basePath?: string;
+  /** Controls of the top bar, which otherwise only holds the menu button. */
+  bar?: ReactNode;
 }
 
 const CATEGORIES = [
@@ -38,7 +42,7 @@ const fold = (text: string) =>
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
 
-const PantheonIndex = ({ groups }: IProps) => {
+const PantheonIndex = ({ groups, basePath = '/pantheon', bar }: IProps) => {
   const handles = useCssHandles(PantheonIndexHandles);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
@@ -87,8 +91,8 @@ const PantheonIndex = ({ groups }: IProps) => {
 
   return (
     <div className={handles.pantheon}>
-      {/* Only holds the app's floating menu button. */}
-      <div className={handles.pantheonBar} />
+      {/* Without controls it only holds the app's floating menu button. */}
+      <div className={handles.pantheonBar}>{bar}</div>
       <div className={handles.pantheonBody}>
         <header className={handles.pantheonHead}>
           <div>
@@ -138,7 +142,7 @@ const PantheonIndex = ({ groups }: IProps) => {
                 <li key={deity.slug}>
                   {deity.page ? (
                     <Link
-                      href={`/pantheon/${deity.slug}`}
+                      href={`${basePath}/${deity.slug}`}
                       prefetch={false}
                       className={`${handles.pantheonGod} ${applyModifiers(handles.pantheonGod, 'open')}`}
                     >

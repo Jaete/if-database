@@ -13,6 +13,7 @@ export const PORTAL_VIEWERS: Record<
   },
   spells: { label: 'Grimório', path: '/embed/spells' },
   races: { label: 'Raças', path: '/embed/races' },
+  pantheon: { label: 'Divindades', path: '/embed/pantheon' },
 };
 
 export const PORTAL_VIEWER_KEYS = Object.keys(PORTAL_VIEWERS) as PortalViewer[];

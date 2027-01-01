@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import type { IArchetypeChoice, IClassChoice } from '@/lib/catalogChoice';
 import type { IClassView } from '@/lib/classView/types';
@@ -8,7 +9,9 @@ import { isCatalogView } from '@/lib/classView/catalog';
 import { pageOfItem } from '@/lib/classView/pages';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import { useClassScreen } from './useClassScreen';
+import { useDeityOverlay } from './useDeityOverlay';
 import type { IScreenEdit, IScreenMeta, IScreenSheet } from './types';
+import { TextLinkContext } from '../GameText/textLink';
 import { ArrowLeftIcon, PencilIcon } from '../Icons';
 import SearchBox from '../SearchBox';
 import Archetypes from './Archetypes';
@@ -20,9 +23,13 @@ import Pendings from './Pendings';
 import Reader from './Reader';
 import Rules from './Rules';
 import SpellPage from './SpellPage';
+import { deityLink } from './deityMentions';
 import { newSpellCache } from './SpellPage/useSpell';
 import ClassScreenHandles from './handles';
 import '@/styles/components/classScreen.scss';
+
+// Only classes that follow a deity ever load it.
+const DeityLayer = dynamic(() => import('./DeityLayer'), { ssr: false });
 
 interface IProps {
   view: IClassView;
@@ -77,6 +84,9 @@ const ClassScreen = ({
     onOpenRelation,
   });
   const { chapter, chapters, layer, mode, catalog, go, openPage } = screen;
+  // The embed's modal can be closed at any time: no history entries there.
+  const deity = useDeityOverlay(!compact);
+  const mentions = view.devotion ? deityLink(deity.open, handles.csLink) : null;
   const { name } = view.header;
 
   const back = (
@@ -124,130 +134,142 @@ const ClassScreen = ({
     .join('');
 
   return (
-    <div ref={rootRef} className={`${handles.cs}${modifiers}`}>
-      <div className={handles.csFrame}>
-        <div className={handles.csTop}>
-          {onBack ? (
-            <button
-              type="button"
-              className={handles.csBack}
-              onClick={onBack}
-              aria-label="Voltar para as classes"
-            >
-              {back}
-            </button>
-          ) : (
-            <Link
-              href={basePath}
-              className={handles.csBack}
-              prefetch={false}
-              aria-label="Voltar para as classes"
-            >
-              {back}
-            </Link>
-          )}
-          {edit && (
-            <button
-              type="button"
-              className={handles.csEditBtn}
-              onClick={edit.overview}
-              aria-label="Editar classe"
-            >
-              <PencilIcon />
-              <span className={handles.csBackLabel}>Editar classe</span>
-            </button>
-          )}
-          <div className={handles.csFind}>
-            <SearchBox
-              ref={searchRef}
-              value={screen.query}
-              onChange={screen.setQuery}
-              label={`Buscar em ${name}`}
-              placeholder="Buscar habilidade, magia ou palavra-chave"
-              shortcut="/"
-            />
-          </div>
-        </div>
-
-        <div className={handles.csLensBar}>
-          <Lens screen={screen} compact />
-        </div>
-
-        <div className={handles.csShell} data-cs-scroll="">
-          <aside className={handles.csRail}>
-            <b className={handles.csRailName}>{name}</b>
-            <nav className={handles.csRailNav} aria-label="Páginas da classe">
-              {links(handles.csRailLink, true)}
-            </nav>
-            <Lens screen={screen} />
-          </aside>
-
-          <div className={handles.csMain} data-cs-scroll="">
-            {strip?.(() => go('arquetipos'))}
-            {screen.spell && (
-              <SpellPage
-                screen={screen}
-                slug={screen.spell}
-                cache={spellCache}
-                seq={screen.spellSeq}
-                embed={compact}
-              />
+    <TextLinkContext value={mentions}>
+      <div ref={rootRef} className={`${handles.cs}${modifiers}`}>
+        <div className={handles.csFrame}>
+          <div className={handles.csTop}>
+            {onBack ? (
+              <button
+                type="button"
+                className={handles.csBack}
+                onClick={onBack}
+                aria-label="Voltar para as classes"
+              >
+                {back}
+              </button>
+            ) : (
+              <Link
+                href={basePath}
+                className={handles.csBack}
+                prefetch={false}
+                aria-label="Voltar para as classes"
+              >
+                {back}
+              </Link>
             )}
-            {/* Kept under a spell, so the list comes back as it was. */}
-            <div
-              className={`${handles.csPage}${
-                screen.spell
-                  ? ` ${applyModifiers(handles.csPage, 'under')}`
-                  : ''
-              }`}
-              data-cs-frame=""
-              data-cs-scroll=""
-            >
-              {chapter === 'classe' && (
-                <Overview screen={screen} meta={meta} about={about} />
-              )}
-              {chapter === 'regras' && <Rules screen={screen} />}
-              {isCatalogView(chapter) && <Catalog screen={screen} />}
-              {chapter === 'niveis' && <Levels screen={screen} />}
-              {chapter === 'arquetipos' && <Archetypes screen={screen} />}
-              {chapter === 'pendencias' && (
-                <Pendings screen={screen} candidate={candidate} />
-              )}
+            {edit && (
+              <button
+                type="button"
+                className={handles.csEditBtn}
+                onClick={edit.overview}
+                aria-label="Editar classe"
+              >
+                <PencilIcon />
+                <span className={handles.csBackLabel}>Editar classe</span>
+              </button>
+            )}
+            <div className={handles.csFind}>
+              <SearchBox
+                ref={searchRef}
+                value={screen.query}
+                onChange={screen.setQuery}
+                label={`Buscar em ${name}`}
+                placeholder="Buscar habilidade, magia ou palavra-chave"
+                shortcut="/"
+              />
             </div>
           </div>
-        </div>
 
-        <nav className={handles.csBottom} aria-label="Páginas da classe">
-          {links(handles.csBottomLink, false)}
-        </nav>
-
-        {reading && (
-          <>
-            <div
-              className={handles.csScrim}
-              onClick={screen.closeReader}
-              aria-hidden="true"
-            />
-            <Reader
-              key={reading.key}
-              screen={screen}
-              item={reading}
-              // On the phone the list keeps giving "previous" and "next".
-              seq={
-                mode === 'phone' && catalog?.seq.includes(reading)
-                  ? catalog.seq
-                  : undefined
-              }
-            />
-          </>
-        )}
-        {screen.toast && (
-          <div className={handles.csToast} role="status">
-            {screen.toast}
+          <div className={handles.csLensBar}>
+            <Lens screen={screen} compact />
           </div>
+
+          <div className={handles.csShell} data-cs-scroll="">
+            <aside className={handles.csRail}>
+              <b className={handles.csRailName}>{name}</b>
+              <nav className={handles.csRailNav} aria-label="Páginas da classe">
+                {links(handles.csRailLink, true)}
+              </nav>
+              <Lens screen={screen} />
+            </aside>
+
+            <div className={handles.csMain} data-cs-scroll="">
+              {strip?.(() => go('arquetipos'))}
+              {screen.spell && (
+                <SpellPage
+                  screen={screen}
+                  slug={screen.spell}
+                  cache={spellCache}
+                  seq={screen.spellSeq}
+                  embed={compact}
+                />
+              )}
+              {/* Kept under a spell, so the list comes back as it was. */}
+              <div
+                className={`${handles.csPage}${
+                  screen.spell
+                    ? ` ${applyModifiers(handles.csPage, 'under')}`
+                    : ''
+                }`}
+                data-cs-frame=""
+                data-cs-scroll=""
+              >
+                {chapter === 'classe' && (
+                  <Overview screen={screen} meta={meta} about={about} />
+                )}
+                {chapter === 'regras' && <Rules screen={screen} />}
+                {isCatalogView(chapter) && <Catalog screen={screen} />}
+                {chapter === 'niveis' && <Levels screen={screen} />}
+                {chapter === 'arquetipos' && <Archetypes screen={screen} />}
+                {chapter === 'pendencias' && (
+                  <Pendings screen={screen} candidate={candidate} />
+                )}
+              </div>
+            </div>
+          </div>
+
+          <nav className={handles.csBottom} aria-label="Páginas da classe">
+            {links(handles.csBottomLink, false)}
+          </nav>
+
+          {reading && (
+            <>
+              <div
+                className={handles.csScrim}
+                onClick={screen.closeReader}
+                aria-hidden="true"
+              />
+              <Reader
+                key={reading.key}
+                screen={screen}
+                item={reading}
+                // On the phone the list keeps giving "previous" and "next".
+                seq={
+                  mode === 'phone' && catalog?.seq.includes(reading)
+                    ? catalog.seq
+                    : undefined
+                }
+              />
+            </>
+          )}
+          {screen.toast && (
+            <div className={handles.csToast} role="status">
+              {screen.toast}
+            </div>
+          )}
+        </div>
+        {deity.slug !== null && (
+          // Its own texts are the Pantheon's: no class links in them.
+          <TextLinkContext value={null}>
+            <DeityLayer
+              slug={deity.slug}
+              onSlugChange={deity.change}
+              onClose={deity.close}
+            />
+          </TextLinkContext>
         )}
       </div>
-    </div>
+    </TextLinkContext>
   );
 };
 

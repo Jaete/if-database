@@ -13,6 +13,9 @@ const HomeSceneHandles = [
   'homeSceneListTitle',
   'homeSceneListLink',
   'homeSceneListCount',
+  'homeSceneDirect',
+  'homeSceneDirectLink',
+  'homeSceneListDirect',
 ] as const;
 
 export default HomeSceneHandles;

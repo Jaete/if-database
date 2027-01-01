@@ -176,6 +176,41 @@ a.homeScenePlateLink:hover {
   display: none;
 }
 
+// Menu links that stand on their own, over the painting's free corner.
+.homeSceneDirect {
+  position: absolute;
+  z-index: 4;
+  top: $spacing-4;
+  right: $spacing-4;
+  display: flex;
+  gap: $spacing-2;
+}
+
+.homeSceneDirectLink,
+.homeSceneListDirect {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-2;
+  min-height: $spacing-10;
+  padding: $spacing-1 $spacing-4;
+  background: $surface;
+  border: 1px solid $color-accent-line;
+  border-radius: $radius-md;
+  text-decoration: none;
+  @include cinzel-lg($color-accent, $font-weight-semibold, 1.1);
+  @include focus-ring();
+}
+
+a.homeSceneDirectLink:hover,
+a.homeSceneListDirect:hover {
+  background: $surface-raised;
+}
+
+.homeSceneListDirect {
+  grid-column: 1 / -1;
+}
+
 // Narrower than this the plates crowd each other. Container query, so the
 // editor can preview any width.
 @container home-scene (max-width: 999px) {
@@ -203,7 +238,8 @@ a.homeScenePlateLink:hover {
     transform: translateX(-50%);
   }
 
-  .homeScenePlate {
+  .homeScenePlate,
+  .homeSceneDirect {
     display: none;
   }
 
@@ -217,7 +253,7 @@ a.homeScenePlateLink:hover {
     padding: $spacing-1 $spacing-4 0;
 
     // The fifth group (Administração) would sit alone on its row.
-    .homeSceneListGroup:nth-child(5) {
+    .homeSceneListGroup:nth-of-type(5) {
       grid-column: 1 / -1;
     }
 

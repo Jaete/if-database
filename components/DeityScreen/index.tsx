@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import type { MouseEvent, ReactNode } from 'react';
 import type IDeificOrder from '@/db/deificOrders/deificOrder';
 import type IDeity from '@/db/deities/deity';
 import { DEITY_TOPIC_URL } from '@/lib/pantheon/roster';
@@ -21,13 +22,37 @@ interface IProps {
   order?: IDeificOrder;
   /** Slugs of the deities that have a page. */
   registered: string[];
+  /** Where the Pantheon lives. The embed uses `/embed/pantheon`. */
+  basePath?: string;
+  /** `page`: with the app menu. `layer`: over another page. */
+  variant?: 'page' | 'embed' | 'layer';
+  /** The open page, when the URL hash belongs to the page underneath. */
+  hash?: string;
+  /** Takes the place of the link back to the Pantheon. */
+  lead?: ReactNode;
 }
 
 /** The deity page: the class screen's shell with four pages. */
-const DeityScreen = ({ deity, order, registered }: IProps) => {
+const DeityScreen = ({
+  deity,
+  order,
+  registered,
+  basePath = '/pantheon',
+  variant = 'page',
+  hash,
+  lead,
+}: IProps) => {
   const shell = useCssHandles(ClassScreenHandles);
   const handles = useCssHandles(DeityScreenHandles);
-  const { rootRef, page } = useDeityScreen();
+  const { rootRef, page } = useDeityScreen(hash);
+  const modifier = { page: 'inset', embed: 'compact', layer: '' }[variant];
+  // Inside the forum's modal, changing pages must not pile up history.
+  const replaceHash = (event: MouseEvent<HTMLElement>) => {
+    const href = (event.target as Element).closest('a')?.getAttribute('href');
+    if (variant !== 'embed' || !href?.startsWith('#')) return;
+    event.preventDefault();
+    window.location.replace(href);
+  };
 
   const links = (className: string, rail: boolean) =>
     DEITY_PAGES.map((p) => (
@@ -45,19 +70,22 @@ const DeityScreen = ({ deity, order, registered }: IProps) => {
   return (
     <div
       ref={rootRef}
-      className={`${shell.cs} ${applyModifiers(shell.cs, 'inset')} ${handles.deity}`}
+      className={`${shell.cs}${modifier ? ` ${applyModifiers(shell.cs, modifier)}` : ''} ${handles.deity}`}
+      onClick={replaceHash}
     >
       <div className={shell.csFrame}>
         <div className={shell.csTop}>
-          <Link
-            href="/pantheon"
-            className={shell.csBack}
-            prefetch={false}
-            aria-label="Voltar para o Panteão"
-          >
-            <ArrowLeftIcon />
-            <span className={shell.csBackLabel}>Panteão</span>
-          </Link>
+          {lead ?? (
+            <Link
+              href={basePath}
+              className={shell.csBack}
+              prefetch={false}
+              aria-label="Voltar para o Panteão"
+            >
+              <ArrowLeftIcon />
+              <span className={shell.csBackLabel}>Panteão</span>
+            </Link>
+          )}
           <a
             className={handles.deityTopic}
             href={`${DEITY_TOPIC_URL}${deity.sourcePostId ? `#${deity.sourcePostId}` : ''}`}
@@ -79,11 +107,21 @@ const DeityScreen = ({ deity, order, registered }: IProps) => {
 
           <div className={shell.csMain} data-deity-scroll="">
             {page === 'divindade' && (
-              <Overview deity={deity} registered={registered} />
+              <Overview
+                deity={deity}
+                registered={registered}
+                basePath={basePath}
+              />
             )}
             {page === 'lore' && <Lore deity={deity} />}
             {page === 'devocao' && <Devotion deity={deity} />}
-            {page === 'ordem' && <Order deity={deity} order={order} />}
+            {page === 'ordem' && (
+              <Order
+                deity={deity}
+                order={order}
+                newTabLinks={variant !== 'page'}
+              />
+            )}
           </div>
         </div>
 

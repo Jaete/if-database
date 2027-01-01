@@ -1,0 +1,52 @@
+@use '../../styles/globals' as *;
+
+// The Pantheon opened over the class page. Prefix `deityLayer`.
+
+.deityLayer {
+  width: 100%;
+  max-width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: $color-bg;
+  color: $color-text;
+
+  // "Back to the class" keeps its words on the phone: it is the way out.
+  .csTop .csBack,
+  .pantheonBar .csBack {
+    width: auto;
+    padding-inline: $spacing-4;
+  }
+
+  .pantheonBar .csBack {
+    @include cinzel-sm($color-text, $font-weight-bold, 1, 0.04em);
+  }
+
+  .pantheonBar {
+    display: flex;
+    align-items: center;
+    padding-inline: $spacing-4;
+  }
+}
+
+.cs.deityLayerState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: $spacing-4;
+}
+
+// On the phone the bar has no room for the topic link's words.
+@include mobile {
+  .deityLayer .deityTopic {
+    width: $spacing-11;
+    padding: 0;
+    justify-content: center;
+    font-size: 0;
+  }
+}

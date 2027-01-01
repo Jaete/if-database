@@ -235,6 +235,8 @@ export interface IClassViewHeader {
 
 export interface IClassView {
   edition: 1 | 2;
+  /** The class follows a deity; `powerId` is where it is chosen. */
+  devotion?: { powerId?: string };
   header: IClassViewHeader;
   /** First level at which an archetype may be chosen. */
   archetypeLevel?: number;

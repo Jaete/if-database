@@ -6,7 +6,12 @@ import type { IForumOnlineSnapshot } from '../../lib/forumOnline';
 // handle). Validation of images and hrefs: lib/portalValidate.ts.
 
 export type PortalTone =
-  'oxblood' | 'slate' | 'forest' | 'steel' | 'indigo' | 'rust';
+  | 'oxblood'
+  | 'slate'
+  | 'forest'
+  | 'steel'
+  | 'indigo'
+  | 'rust';
 
 export interface IPortalAction {
   label: string;
@@ -14,7 +19,12 @@ export interface IPortalAction {
 }
 
 // App embeds a menu item can open in a modal (lib/portalViewers.ts).
-export type PortalViewer = 'classes' | 'class-or-spell' | 'spells' | 'races';
+export type PortalViewer =
+  | 'classes'
+  | 'class-or-spell'
+  | 'spells'
+  | 'races'
+  | 'pantheon';
 
 export interface IPortalNavItem {
   id: string;

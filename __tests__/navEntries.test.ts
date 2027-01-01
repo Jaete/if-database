@@ -36,6 +36,16 @@ test('Início vem primeiro e não é grupo', () => {
   assert.deepEqual(first, { href: '/', label: 'Início' });
 });
 
+test('Divindades fica no topo do menu, sem repetir em Mundo', () => {
+  const [, second] = navEntriesFor();
+  assert.deepEqual(second, { href: '/pantheon', label: 'Divindades' });
+  assert.ok(
+    groupsOf().every((group) =>
+      group.items.every((item) => item.href !== '/pantheon')
+    )
+  );
+});
+
 test('cada permissão libera só os seus links, na ordem do menu', () => {
   const links: [keyof INavFlags, string[]][] = [
     ['canManageAdventures', ['/aventuras']],

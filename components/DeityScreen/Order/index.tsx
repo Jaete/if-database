@@ -16,6 +16,8 @@ import OrderHandles from './handles';
 interface IProps {
   deity: IDeity;
   order?: IDeificOrder;
+  /** Away from the app, a spell opens without replacing what is on screen. */
+  newTabLinks?: boolean;
 }
 
 const AFFINITY_LABELS: Record<TChannelingAffinity, string> = {
@@ -24,7 +26,7 @@ const AFFINITY_LABELS: Record<TChannelingAffinity, string> = {
 };
 
 /** Cleric-only benefits; shows what is registered and invents nothing. */
-const Order = ({ deity, order }: IProps) => {
+const Order = ({ deity, order, newTabLinks }: IProps) => {
   const handles = useCssHandles(OrderHandles);
   // The forum's names are not all "Ordem X" (e.g. "Caóticos", "As Fiandeiras
   // do Véu"), so the name is shown as written and "Ordem Deífica" goes above it.
@@ -56,6 +58,10 @@ const Order = ({ deity, order }: IProps) => {
                   href={`/spells?magia=${encodeURIComponent(spell.spellSlug)}`}
                   className={handles.deityOrderSpell}
                   prefetch={false}
+                  {...(newTabLinks && {
+                    target: '_blank',
+                    rel: 'noopener noreferrer',
+                  })}
                 >
                   {spell.name}
                 </Link>

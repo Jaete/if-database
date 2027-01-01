@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import Image from 'next/image';
 import { ATTRIBUTE_LABELS } from '@/lib/levelUp';
 import { thumbImageUrl } from '@/lib/imageUrl';
@@ -12,6 +12,7 @@ import type { IScreenMeta } from '../types';
 import { PencilIcon, PlusIcon } from '../../Icons';
 import GameText from '../../GameText';
 import GlossaryText from '../../GlossaryText';
+import { TextLinkContext } from '../../GameText/textLink';
 import EditTools from '../EditTools';
 import Folio from '../Folio';
 import type { IFolioFit } from '../Folio/useFolio';
@@ -61,6 +62,7 @@ const presentationFit: IFolioFit = {
 /** "Visão geral": identity, art, the facts and the way to each page. */
 const Overview = ({ screen, meta, about }: IProps) => {
   const handles = useCssHandles(OverviewHandles);
+  const mentions = useContext(TextLinkContext);
   const shared = useCssHandles(ScreenHandles);
   const { view, edit, chapters, openPage } = screen;
   const { header } = view;
@@ -322,7 +324,11 @@ const Overview = ({ screen, meta, about }: IProps) => {
               {facts.map((f, i) => (
                 <div key={`${f.label}-${i}`} className={handles.csOvFact}>
                   <dt data-hd={f.label}>
-                    <GlossaryText text={f.label} />
+                    {mentions ? (
+                      mentions(f.label, (rest) => <GlossaryText text={rest} />)
+                    ) : (
+                      <GlossaryText text={f.label} />
+                    )}
                   </dt>
                   <dd>
                     <span>

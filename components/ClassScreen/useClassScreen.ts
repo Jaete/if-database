@@ -614,7 +614,9 @@ export function useClassScreen({
   });
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (document.querySelector('.modal--open, [data-dd-open]')) return;
+      // A deity page over the class keeps the keys to itself.
+      const over = '.modal--open, [data-dd-open], [data-deity-layer]';
+      if (document.querySelector(over)) return;
       const target = event.target as HTMLElement;
       if (event.key === 'Escape' && (spell || layer || beside || searching)) {
         event.preventDefault();

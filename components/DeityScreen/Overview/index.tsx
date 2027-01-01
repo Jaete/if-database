@@ -10,6 +10,7 @@ import OverviewHandles from './handles';
 interface IProps {
   deity: IDeity;
   registered: string[];
+  basePath: string;
 }
 
 // [goddess, god, unknown]
@@ -26,7 +27,7 @@ const categoryLabel = ({ category, gender }: IDeity) =>
 const splitRelations = (text: string) =>
   text.split(/,(?![^()]*\))(?!\s*(?:o|a)\s)/).map((item) => item.trim());
 
-const Overview = ({ deity, registered }: IProps) => {
+const Overview = ({ deity, registered, basePath }: IProps) => {
   const handles = useCssHandles(OverviewHandles);
   const filled = (list: [string, string | undefined][]) =>
     list.filter(([, value]) => value);
@@ -63,7 +64,7 @@ const Overview = ({ deity, registered }: IProps) => {
         {pieces.map((piece, i) => (
           <li key={piece}>
             {registered.includes(list[i].slug) ? (
-              <Link href={`/pantheon/${list[i].slug}`} prefetch={false}>
+              <Link href={`${basePath}/${list[i].slug}`} prefetch={false}>
                 {piece}
               </Link>
             ) : (

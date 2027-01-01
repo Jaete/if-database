@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useContext, type ReactNode } from 'react';
 import type { IFeatureTable } from '@/db/classes/class.d';
 import {
   parse,
@@ -11,6 +11,7 @@ import {
 } from '@/lib/gameText/parse';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import { glossaryNodes } from '../GlossaryText';
+import { TextLinkContext, type TTextLink } from './textLink';
 import GameTextHandles from './handles';
 import '@/styles/components/gameText.scss';
 
@@ -42,11 +43,18 @@ const GameText = ({
   text,
   tables,
   blocks: given,
-  renderText,
+  renderText: ownRenderText,
   staff,
   className,
 }: IProps) => {
   const handles = useCssHandles(GameTextHandles);
+  const pageLink = useContext(TextLinkContext);
+  const renderText: TTextLink | undefined = pageLink
+    ? (text, rest) =>
+        pageLink(text, (part) =>
+          ownRenderText ? ownRenderText(part, rest) : rest(part)
+        )
+    : ownRenderText;
   const blocks = (given ?? parse(text ?? '', tables?.length ?? 0)).filter(
     (b) => b.type !== 'tableRef' || staff || !!tables?.[b.index]
   );

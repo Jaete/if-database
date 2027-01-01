@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useEffect, useRef, type ReactNode } from 'react';
+import { Fragment, useContext, useEffect, useRef, type ReactNode } from 'react';
 import { plainText, type IRepItem } from '@/lib/classView/screen';
 import { abilityPost } from '@/lib/classPost';
 import { labelOf } from '@/lib/classView/usage';
@@ -11,6 +11,7 @@ import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from '../../Icons';
 import ClassDescription from '../../ClassDescription';
 import PowerUsage from '../../PowerUsage';
 import EditTools from '../EditTools';
+import { TextLinkContext } from '../../GameText/textLink';
 import Folio from '../Folio';
 import ScreenHandles from '../handles';
 import ReaderHandles from './handles';
@@ -36,6 +37,7 @@ const Reader = ({ screen, item, variant = 'layer', seq, back }: IProps) => {
   const { view, items, edit, level, byKey } = screen;
   const { power, archetype } = item;
   const ref = useRef<HTMLElement>(null);
+  const mentions = useContext(TextLinkContext);
   const layer = variant === 'layer';
   // On the phone the reading covers the screen and holds the focus.
   const modal = layer && screen.mode === 'phone';
@@ -223,6 +225,12 @@ const Reader = ({ screen, item, variant = 'layer', seq, back }: IProps) => {
           </div>
         )}
 
+        {mentions && view.devotion?.powerId === power.id && (
+          <p className={shared.csNote}>
+            Escolha a sua: {mentions('divindades', (rest) => rest)} e suas
+            Ordens.
+          </p>
+        )}
         <div className={handles.csReadUse}>
           <PowerUsage
             usage={power}

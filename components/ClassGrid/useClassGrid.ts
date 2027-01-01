@@ -156,7 +156,7 @@ export function useClassGrid(initial: IClassOption[]) {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       // Um modal da própria classe (a roda, um editor) fica com o Esc.
-      if (document.querySelector('.modal--open')) return;
+      if (document.querySelector('.modal--open, [data-deity-layer]')) return;
       // Consumido aqui: no embed, o Esc não chega a fechar o modal do fórum.
       event.preventDefault();
       closeClass();

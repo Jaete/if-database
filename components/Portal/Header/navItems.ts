@@ -14,6 +14,7 @@ import {
   PowerOffIcon,
   SearchIcon,
   SlidersIcon,
+  SunIcon,
   UserNurseIcon,
   UserPlusIcon,
   UsersIcon,
@@ -119,6 +120,13 @@ export const SITE_ITEMS: IHeaderItem[] = [
     href: '/f26-',
     icon: HandSparklesIcon,
     viewer: 'spells',
+  },
+  {
+    id: 'divindades',
+    label: 'Divindades',
+    href: '/t72-deuses',
+    icon: SunIcon,
+    viewer: 'pantheon',
   },
   { id: 'narracoes', label: 'Narrações', href: '/c3-', icon: FoldedMapIcon },
 ];

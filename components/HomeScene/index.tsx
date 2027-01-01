@@ -1,14 +1,24 @@
 'use client';
 
-import type { CSSProperties } from 'react';
+import { Fragment, type CSSProperties } from 'react';
 import Link from 'next/link';
 
 import type { IHomeContent } from '@/db/home/home';
-import type { INavGroup, INavLink } from '@/lib/navEntries';
+import {
+  isNavGroup,
+  navEntriesFor,
+  type INavGroup,
+  type INavLink,
+} from '@/lib/navEntries';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import { HOME_LOGO } from '@/lib/homeContent';
 import HomeSceneHandles from './handles';
 import '@/styles/components/homeScene.scss';
+
+// Top-level menu links (besides home itself) have no plate of their own.
+const DIRECT_LINKS = navEntriesFor().filter(
+  (entry): entry is INavLink => !isNavGroup(entry) && entry.href !== '/'
+);
 
 interface IProps {
   content: IHomeContent;
@@ -84,6 +94,14 @@ const HomeScene = ({ content, groups, counts, editing = false }: IProps) => {
           draggable={false}
         />
 
+        <nav className={handles.homeSceneDirect} aria-label="Atalhos">
+          {DIRECT_LINKS.map((link) => (
+            <Fragment key={link.href}>
+              {renderLink(link, handles.homeSceneDirectLink)}
+            </Fragment>
+          ))}
+        </nav>
+
         <nav aria-label="Seções">
           {groups.map((group) => (
             <div
@@ -121,6 +139,11 @@ const HomeScene = ({ content, groups, counts, editing = false }: IProps) => {
       </div>
 
       <nav className={handles.homeSceneList} aria-label="Seções">
+        {DIRECT_LINKS.map((link) => (
+          <Fragment key={link.href}>
+            {renderLink(link, handles.homeSceneListDirect, counts?.[link.href])}
+          </Fragment>
+        ))}
         {groups.map((group) => (
           <div key={group.key} className={handles.homeSceneListGroup}>
             <h2 className={handles.homeSceneListTitle}>{group.label}</h2>

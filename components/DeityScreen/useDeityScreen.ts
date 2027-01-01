@@ -45,14 +45,18 @@ const subscribe = (onChange: () => void) => {
   };
 };
 
-/** The open page lives in the URL hash; `#lore-<seção>` is a lore anchor. */
-export function useDeityScreen() {
+/**
+ * The open page lives in the URL hash; `#lore-<seção>` is a lore anchor. Over
+ * another page the caller keeps that hash itself (`local`).
+ */
+export function useDeityScreen(local?: string) {
   const rootRef = useRef<HTMLDivElement>(null);
-  const hash = useSyncExternalStore(
+  const urlHash = useSyncExternalStore(
     subscribe,
     () => window.location.hash.slice(1),
     () => ''
   );
+  const hash = local ?? urlHash;
   const anchor = hash.startsWith('lore-') ? hash : '';
   const page: TDeityPage = anchor
     ? 'lore'
