@@ -4,6 +4,7 @@ const LevelsHandles = [
   'csLvGrid',
   'csLvTable',
   'csLvWhat',
+  'csLvLong',
   'csLvRow',
   'csSlots',
   'csSlotGroup',

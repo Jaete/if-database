@@ -15,6 +15,12 @@ import { parseClassTopic } from './classTopic.service';
 
 const service = createEntityService<ICharacterClass>(CharacterClassModel);
 
+/** A 2.0 class with casting rules is a magic one, hybrid or not. */
+const withKind = <T>(klass: T): T => {
+  const { kit } = klass as { kit?: { casting?: unknown } };
+  return kit?.casting ? { ...klass, isSpellcaster: true } : klass;
+};
+
 export async function getAllClasses() {
   const staff = await isClassStaff();
   const all = await service.getAll();
@@ -29,7 +35,7 @@ export async function getClassBySlug(slug: string) {
     JSON.parse(JSON.stringify(result.data)) as ICharacterClass,
     await isClassStaff()
   );
-  return data ? { success: true, data } : { success: false };
+  return data ? { success: true, data: withKind(data) } : { success: false };
 }
 
 /**
@@ -120,7 +126,7 @@ export async function getClassOptions(holderId?: string) {
   const [classes, holders] = await Promise.all([
     CharacterClassModel.find(staff ? {} : PUBLIC_CLASS_FILTER)
       .select(
-        '_id kit.archetypes.id kit.archetypes.name edition selectable unavailableReason name slug hitDie isSpellcaster isUnique talentLevels playerCount shortDescription roles image cardImage hpAtFirstLevel hpPerLevel proficiencies.armor proficiencies.weapons proficiencies.tools proficiencies.savingThrows proficiencies.skills'
+        '_id kit.archetypes.id kit.archetypes.name edition selectable unavailableReason name slug hitDie isSpellcaster kit.casting.attribute isUnique talentLevels playerCount shortDescription roles image cardImage hpAtFirstLevel hpPerLevel proficiencies.armor proficiencies.weapons proficiencies.tools proficiencies.savingThrows proficiencies.skills'
       )
       .sort({ name: 1 })
       .lean<Record<string, unknown>[]>(),
@@ -132,7 +138,7 @@ export async function getClassOptions(holderId?: string) {
       const holder = klass.isUnique
         ? holders.get(String(klass._id))
         : undefined;
-      return holder ? { ...klass, takenBy: holder } : klass;
+      return withKind(holder ? { ...klass, takenBy: holder } : klass);
     })
     .filter((klass) => {
       const holder = (klass as { takenBy?: { id: string } }).takenBy;

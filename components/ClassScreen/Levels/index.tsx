@@ -25,6 +25,8 @@ interface IProps {
 }
 
 const ordinal = (n: number) => `${n}º`;
+/** A column value this long would wrap word by word in a narrow column. */
+const LONG_VALUE = 12;
 
 /** Level by level: the table and what enters at the chosen one. */
 const Levels = ({ screen }: IProps) => {
@@ -577,7 +579,11 @@ const Levels = ({ screen }: IProps) => {
                   {hasSlots && <td data-label="Espaços ">{slotsBrief(r)}</td>}
                   {columns.map((c) => (
                     <td key={c} data-label={`${c} `}>
-                      {r.columns[c]}
+                      {(r.columns[c]?.length ?? 0) > LONG_VALUE ? (
+                        <span className={handles.csLvLong}>{r.columns[c]}</span>
+                      ) : (
+                        r.columns[c]
+                      )}
                     </td>
                   ))}
                   <td>{namesCell(r)}</td>

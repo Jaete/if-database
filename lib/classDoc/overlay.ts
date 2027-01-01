@@ -755,5 +755,16 @@ export function applyOverlay(
     if (!power) fail(ref, 'Alvo do esclarecimento não existe.');
     else power.description = `${power.description}\n\n${text}`;
   }
+  for (const rewrite of overlay.rewrites ?? []) {
+    if ('info' in rewrite) {
+      const row = kit.info.find((i) => i.label === rewrite.info);
+      if (!row) fail(rewrite.info, 'Campo a reescrever não existe.');
+      else row.value = rewrite.value;
+    } else {
+      const power = byRef(rewrite.limitOf);
+      if (!power) fail(rewrite.limitOf, 'Alvo da reescrita não existe.');
+      else power.limitNote = rewrite.value;
+    }
+  }
   return loose;
 }

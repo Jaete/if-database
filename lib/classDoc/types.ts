@@ -226,6 +226,8 @@ export interface IClassOverlay {
    */
   roles?: string[];
   addenda?: { ref: string; text: string }[];
+  /** A narrator's ruling that replaces a whole field of the document. */
+  rewrites?: ({ value: string } & ({ info: string } | { limitOf: string }))[];
 }
 
 export interface IDocPending {
