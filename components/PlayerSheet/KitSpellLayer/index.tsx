@@ -55,6 +55,7 @@ const KitSpellLayer = () => {
     opensAt: casting.opensAt,
     only: casting.only,
     classId: casting.classId,
+    archetype: casting.archetype,
     budget: casting.budget,
     held: held.map((k) => k.circle),
   };

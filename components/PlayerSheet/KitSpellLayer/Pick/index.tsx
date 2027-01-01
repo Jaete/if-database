@@ -7,6 +7,7 @@ import {
   circleName,
   isCircleOpen,
   whyNotLearn,
+  isOnClassList,
   type ICastingLimits,
 } from '@/lib/classRules/casting';
 import { norm } from '@/lib/classView/screen';
@@ -58,11 +59,9 @@ const Pick = ({ spells, limits, known, staff, busy, onTake }: IProps) => {
     .sort(
       (a, b) => a.circle - b.circle || a.name.localeCompare(b.name, 'pt-BR')
     );
-  const unlisted = (s: ISpell) =>
-    !!limits.classId &&
-    !(s.classIds ?? []).map(String).includes(limits.classId);
   const other = (s: ISpell) =>
-    (limits.only === 'protection' && !s.protection) || unlisted(s);
+    (limits.only === 'protection' && !s.protection) ||
+    !isOnClassList(s, limits);
   const circles = [
     ...new Set(shown.filter((s) => !other(s)).map((s) => s.circle)),
   ];

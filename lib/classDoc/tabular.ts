@@ -41,10 +41,10 @@ import { applyFields, limitOf, parseCosts } from './powers';
  * "Especialidades:", "Requisito:" and "Barras:".
  */
 
-const BASE_HEADING = /^([A-Z]{2,5}-B\d+) [—-] (.+?) \(n[íi]vel (\d+)\)$/;
-const ABILITY_HEADING =
+export const BASE_HEADING = /^([A-Z]{2,5}-B\d+) [—-] (.+?) \(n[íi]vel (\d+)\)$/;
+export const ABILITY_HEADING =
   /^([A-Z]{2,5}-(?:A\d+-N\d+|[A-Z]{2}-\d{2}|[A-Z]{3}-N\d+)) [—-] (.+?) \(n[íi]vel (\d+)\)$/;
-const TECHNIQUE_HEADING =
+export const TECHNIQUE_HEADING =
   /^([A-Z]{2,5}(?:-[A-Z]{2,3})?-T\d+|[A-Z]{2,5}-TG-\d+) [—-] (.+?) \(n[íi]vel (\d+)\)$/;
 const TECHNIQUE_START = /^[A-Z]{2,5}(?:(?:-[A-Z]{2,3})?-T|-TG-)\d+/;
 /** "01/11 — Name", or "4.1. NAME — 01/11". */
@@ -166,6 +166,8 @@ const powerText = (
 // ── Headed abilities ───────────────────────────────────────
 
 const LABELLED = /^\*\*Ativaç(?:ão|ões):\*\*/;
+/** The flat layout opens its data with the name, repeating the heading. */
+const NAMED = /^\*\*Nome:\*\*/;
 /** Labels that may follow the text before them with no blank line between. */
 const STARTS_OWN_PARAGRAPH =
   /^\*\*(?:Descrição completa|Estado editorial(?: \(admin\))?):\*\*/;
@@ -192,12 +194,14 @@ const STRAY_LABEL =
   /\*\*|\b(?:Gatilho|Custo|Limite|Duração|Alcance|Requisitos?)\s*\**\s*:/i;
 
 /** A power under a heading of its own: ability or technique. */
-function headedAbility(
+export function headedAbility(
   ctx: IParseContext,
   section: ISection,
   heading: RegExp,
   origin: IKitPower['origin'],
-  archetypeId?: string
+  archetypeId?: string,
+  /** The data block repeats name and level, and labels the summary. */
+  named?: boolean
 ) {
   const [, ref, name, level] = section.title.match(heading)!;
   ctx.used.add(section.line);
@@ -214,13 +218,28 @@ function headedAbility(
       skip(ctx, block.lines, 'estado editorial da habilidade');
       continue;
     }
-    if (LABELLED.test(block.raw[0])) {
+    if ((named ? NAMED : LABELLED).test(block.raw[0])) {
       labelled = true;
       const parts = block.raw
         .join(' ')
         .split(/\*\*([^*:]+):\*\*/)
         .slice(1);
       for (let i = 0; i < parts.length; i += 2) {
+        if (named) {
+          const label = fold(parts[i]);
+          const value = clean(parts[i + 1]);
+          const repeated = { nome: name, 'nivel minimo': level }[label];
+          if (repeated !== undefined) {
+            if (value !== repeated) {
+              error(ctx, ref, `"${parts[i]}" diverge do título.`);
+            }
+            continue;
+          }
+          if (label === 'resumo') {
+            summary = value;
+            continue;
+          }
+        }
         const field = FIELD_OF[fold(parts[i])];
         if (!field) error(ctx, ref, `Rótulo desconhecido: "${parts[i]}".`);
         else if (fields[field] !== undefined) {
@@ -231,9 +250,14 @@ function headedAbility(
       }
     } else {
       const text = textOf(block);
-      const short = text.match(/^Resumo mecânico: *(.+)$/);
-      if (!short) paragraphs.push(text.replace(/^Descrição completa: */, ''));
-      else if (summary) error(ctx, ref, 'Resumo repetido.');
+      const short = text.match(
+        named ? /^Resumo: *(.+)$/ : /^Resumo mecânico: *(.+)$/
+      );
+      const body = text.replace(/^Descrição completa: */, '');
+      // The label may stand alone, in a paragraph of its own.
+      if (!short) {
+        if (body) paragraphs.push(body);
+      } else if (summary) error(ctx, ref, 'Resumo repetido.');
       else summary = short[1];
     }
     take(ctx, block);
@@ -248,6 +272,8 @@ function headedAbility(
       error(ctx, ref, `Rótulos ausentes: ${absent.join(', ')}.`);
     }
   }
+  // Written out in this layout; elsewhere a cost of nothing is "—".
+  if (named && fields.custo === 'Nenhum') fields.custo = '—';
   const power = newPower(
     ctx,
     powerText(name, Number(level), paragraphs.join('\n\n'), summary),

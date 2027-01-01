@@ -10,6 +10,7 @@ import {
   opensAt,
   whyNotLearn,
   type ICastingLimits,
+  type IListedSpell,
 } from '../lib/classRules/casting';
 import { isPublicClass } from '../lib/classView/visibility';
 import { modifierOf } from '../lib/stats';
@@ -31,23 +32,29 @@ import {
 
 const OBJECT_ID = /^[0-9a-f]{24}$/i;
 
-interface ICatalogSpell {
+interface ICatalogSpell extends IListedSpell {
   _id?: unknown;
   name: string;
   circle: number;
   protection?: boolean;
-  classIds?: unknown[];
   status?: string;
 }
 
-const CATALOG_FIELDS = 'name circle protection classIds status';
+const CATALOG_FIELDS = 'name circle protection classIds access status';
 
 type TStats = Record<string, { total?: number; base?: number } | undefined>;
 
 /** The limits of a sheet under a casting rule. */
 export function castingLimitsOf(
   rule: IKitCastingRule,
-  sheet: { level?: unknown; playerStats?: unknown; classId?: unknown }
+  sheet: {
+    level?: unknown;
+    playerStats?: unknown;
+    classId?: unknown;
+    /** Class and archetype slugs, for the spells of the archetype alone. */
+    classSlug?: string;
+    archetypeId?: string;
+  }
 ): ICastingLimits {
   const level = Number(sheet.level) || 1;
   const stat = (sheet.playerStats as TStats | undefined)?.[rule.attribute];
@@ -60,7 +67,19 @@ export function castingLimitsOf(
     level,
     opensAt: opensAt(rule),
     ...(rule.only ? { only: rule.only } : {}),
-    ...(rule.list ? { classId: String(sheet.classId) } : {}),
+    ...(rule.list
+      ? {
+          classId: String(sheet.classId),
+          ...(sheet.classSlug && sheet.archetypeId
+            ? {
+                archetype: {
+                  classSlug: sheet.classSlug,
+                  archetypeId: sheet.archetypeId,
+                },
+              }
+            : {}),
+        }
+      : {}),
     ...(budget ? { budget } : {}),
   };
 }
@@ -172,6 +191,8 @@ export async function staffOutsideSpells(
       level: before.level,
       playerStats: data.playerStats ?? before.playerStats,
       classId,
+      classSlug: klass.kit?.slug,
+      archetypeId: archetype?.slug,
     })
   );
 }
@@ -304,6 +325,8 @@ export async function learnSpell(id: string, spellId: string, actor: IActor) {
     level: player.level,
     playerStats: player.playerStats,
     classId: player.classId,
+    classSlug: klass.kit?.slug,
+    archetypeId: (player.archetype as { slug?: string } | undefined)?.slug,
   });
   const refusal = learnRefusal(
     spell,

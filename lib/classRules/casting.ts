@@ -75,10 +75,37 @@ export interface ICastingLimits {
   only?: 'protection';
   /** Only spells linked to this class. */
   classId?: string;
+  /** With `classId`: spells open to this archetype alone are on the list too. */
+  archetype?: ISpellArchetype;
   budget?: IKnownBudget;
   /** Circles of the spells already known, for `budget`. */
   held?: number[];
 }
+
+export interface ISpellArchetype {
+  classSlug: string;
+  archetypeId: string;
+}
+
+/** What of a catalog spell says who may learn it. */
+export interface IListedSpell {
+  classIds?: unknown[];
+  access?: { classSlug: string; archetypeId?: string | null }[];
+}
+
+/** Linked to the class, or opened to the sheet's archetype alone. */
+export const isOnClassList = (
+  spell: IListedSpell,
+  { classId, archetype }: Pick<ICastingLimits, 'classId' | 'archetype'>
+) =>
+  !classId ||
+  (spell.classIds ?? []).map(String).includes(classId) ||
+  (!!archetype &&
+    !!spell.access?.some(
+      (a) =>
+        a.classSlug === archetype.classSlug &&
+        a.archetypeId === archetype.archetypeId
+    ));
 
 export const isCircleOpen = (circle: number, limits: ICastingLimits) =>
   circle < limits.opensAt.length && limits.level >= limits.opensAt[circle];
@@ -89,10 +116,9 @@ export const isCircleOpen = (circle: number, limits: ICastingLimits) =>
  * circle and the room for it only.
  */
 export function whyNotLearn(
-  spell: {
+  spell: IListedSpell & {
     circle: number;
     protection?: boolean;
-    classIds?: unknown[];
     byHand?: boolean;
   },
   limits: ICastingLimits
@@ -100,11 +126,7 @@ export function whyNotLearn(
   if (limits.only === 'protection' && !spell.protection) {
     return 'Não é magia de Proteção.';
   }
-  if (
-    limits.classId &&
-    !spell.byHand &&
-    !(spell.classIds ?? []).map(String).includes(limits.classId)
-  ) {
+  if (!spell.byHand && !isOnClassList(spell, limits)) {
     return 'Não está na lista da classe.';
   }
   if (isCircleOpen(spell.circle, limits)) {

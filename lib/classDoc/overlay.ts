@@ -287,8 +287,12 @@ export function applyOverlay(
     []) {
     const where = `archetype:${id}`;
     const power = byRef(ref);
-    if (!quoted(where, quote, power)) continue;
     const archetype = archetypeOf(id);
+    // The archetype's own text may state what `ref` only dates.
+    const stated = archetype?.description.some((t) =>
+      loosely(t).includes(loosely(quote))
+    );
+    if (!quoted(where, quote, stated ? undefined : power)) continue;
     if (!archetype || power?.archetypeId !== id) {
       fail(where, 'Alvo da proficiência não existe.');
     } else if (!!grant.skill === !!grant.list) {
@@ -365,6 +369,31 @@ export function applyOverlay(
       ...(entry.only ? { only: entry.only } : {}),
       ...(referenceCosts.length ? { referenceCosts } : {}),
     };
+  }
+
+  for (const { id, ref, circles, quote } of overlay.archetypeCircles ?? []) {
+    const where = `archetype:${id}`;
+    const power = byRef(ref);
+    if (!quoted(where, quote, power)) continue;
+    const archetype = archetypeOf(id);
+    const own = kit.casting;
+    if (!archetype || power?.archetypeId !== id || !own) {
+      fail(where, 'Alvo da progressão de círculos não existe.');
+      continue;
+    }
+    const unstated = circles.filter(
+      (c) =>
+        !own.circles.some(
+          (o) => o.fromLevel === c.fromLevel && o.maxCircle === c.maxCircle
+        ) &&
+        !(
+          quote.includes(`nível ${c.fromLevel}`) &&
+          quote.includes(`${c.maxCircle}º`)
+        )
+    );
+    if (unstated.length) {
+      fail(where, 'Nível ou círculo fora do trecho citado.');
+    } else archetype.casting = { ...own, circles };
   }
 
   for (const entry of overlay.powers ?? []) {

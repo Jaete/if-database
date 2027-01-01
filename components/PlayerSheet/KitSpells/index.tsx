@@ -6,7 +6,9 @@ import type { IKitSheetCasting } from '@/lib/classRules/sheetView';
 import {
   circleName,
   isCircleOpen,
+  isOnClassList,
   whyNotLearn,
+  type IListedSpell,
 } from '@/lib/classRules/casting';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import { useEscapeLayer } from '@/hooks/useEscapeLayer';
@@ -56,6 +58,7 @@ const KitSpells = ({ casting }: IProps) => {
     opensAt: casting.opensAt,
     only: casting.only,
     classId: casting.classId,
+    archetype: casting.archetype,
   };
   const { budget } = casting;
   const full = !!budget && known.length >= budget.total;
@@ -69,7 +72,8 @@ const KitSpells = ({ casting }: IProps) => {
           {
             circle: k.circle,
             protection: k.spellId ? k.spell.protection : true,
-            classIds: (k.spell as { classIds?: unknown[] }).classIds,
+            classIds: (k.spell as IListedSpell).classIds,
+            access: (k.spell as IListedSpell).access,
             byHand: !k.spellId,
           },
           limits
@@ -102,9 +106,7 @@ const KitSpells = ({ casting }: IProps) => {
     (casting.only === 'protection'
       ? !grimoire.spells.some((s) => s.protection)
       : !!casting.classId &&
-        !grimoire.spells.some((s) =>
-          (s.classIds ?? []).map(String).includes(casting.classId!)
-        ));
+        !grimoire.spells.some((s) => isOnClassList(s, limits)));
 
   const actions = editable ? (
     <div className={handles.ksActs}>

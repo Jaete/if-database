@@ -52,6 +52,26 @@ test('only Proteção spells may be learned', () => {
   assert.match(whyNotLearn({ circle: 1 }, limits(20)), /Proteção/);
 });
 
+test('a spell of one archetype alone is listed for that archetype only', () => {
+  const spell = {
+    circle: 1,
+    protection: true,
+    classIds: [],
+    access: [{ classSlug: 'classe', archetypeId: 'um' }],
+  };
+  const of = (archetypeId: string) => ({
+    ...limits(3),
+    classId: 'abc',
+    archetype: { classSlug: 'classe', archetypeId },
+  });
+  assert.equal(whyNotLearn(spell, of('um')), '');
+  assert.match(whyNotLearn(spell, of('outro')), /lista da classe/);
+  assert.match(
+    whyNotLearn(spell, { ...limits(3), classId: 'abc' }),
+    /lista da classe/
+  );
+});
+
 test('DC and attack derive from INT and the staff overrides win', () => {
   const source = { attribute: 'int' as const, proficiency: 3 };
   const stats = (key: string) => (key === 'int' ? 3 : 1);

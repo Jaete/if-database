@@ -23,6 +23,7 @@ import {
   knownBudget,
   opensAt,
   type IKnownBudget,
+  type ISpellArchetype,
 } from './casting';
 import { ENERGY_ATTRIBUTE_SET, energyAttributeAt } from './hp';
 import { toClassSheet, type IPlayerClassSource } from './fromPlayer';
@@ -94,6 +95,8 @@ export interface IKitSheetCasting {
   referenceCosts?: number[];
   /** Only spells linked to this class. */
   classId?: string;
+  /** With `classId`: also those open to this archetype alone. */
+  archetype?: ISpellArchetype;
   /** Most spells known at the sheet's level. */
   budget?: IKnownBudget;
 }
@@ -420,7 +423,12 @@ export function buildKitSheet(
     const budget = knownBudget(rule, sheet.level, modifier ?? 0);
     return {
       ...(rule.list && player.classId
-        ? { classId: String(player.classId) }
+        ? {
+            classId: String(player.classId),
+            ...(chosen
+              ? { archetype: { classSlug: kit.slug, archetypeId: chosen.id } }
+              : {}),
+          }
         : {}),
       ...(budget ? { budget } : {}),
       attribute: rule.attribute,

@@ -24,15 +24,27 @@ export async function getClassView(slug: string): Promise<IClassView | null> {
   const view = selectClassView(klass, { isStaff });
   if (klass && view?.edition === 2) {
     const spells = await SpellModel.find({
-      classIds: klass._id,
+      // Spells open to one archetype alone are not linked to the class.
+      $or: [
+        { classIds: klass._id },
+        {
+          access: {
+            $elemMatch: { classSlug: slug, archetypeId: { $nin: [null, ''] } },
+          },
+        },
+      ],
       ...(isStaff ? { status: { $ne: 'archived' } } : LISTED),
     })
       // No description: the list only names them, the spell screen reads it.
       .select(
-        'name slug circle summary schools school functions mpCost activations activationMode activationVariesBy feature'
+        'name slug circle summary schools school functions mpCost activations activationMode activationVariesBy feature classIds access'
       )
       .lean<IClassSpellRow[]>();
-    const list = spellListOf(spells, klass.kit?.casting);
+    const list = spellListOf(spells, klass.kit?.casting, {
+      classSlug: slug,
+      classId: String(klass._id),
+      archetypes: klass.kit?.archetypes ?? [],
+    });
     if (list) view.lists.push(list);
   }
   return view ? (JSON.parse(JSON.stringify(view)) as IClassView) : null;

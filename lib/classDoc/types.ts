@@ -99,8 +99,19 @@ export interface IClassOverlay {
     onlyQuote?: string;
   }[];
   /**
-   * Proficiencies an archetype ability gives. The quote is in the power `ref`
-   * and names the skill.
+   * An archetype that casts as its class does, further on. `circles` is its
+   * whole table; the quote, in the power `ref`, states each level and circle
+   * that differ from the class's.
+   */
+  archetypeCircles?: {
+    id: string;
+    ref: string;
+    circles: IKitCastingRule['circles'];
+    quote: string;
+  }[];
+  /**
+   * Proficiencies an archetype ability gives. The quote is in the power `ref`,
+   * or in the archetype's own text, and names the skill.
    */
   archetypeProficiencies?: (Omit<IKitProficiencyGrant, 'powerId'> & {
     id: string;

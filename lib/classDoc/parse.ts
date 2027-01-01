@@ -7,6 +7,7 @@ import type {
 } from '../../db/classes/classKit.d';
 import { clean, fold, slugify } from '../raceDoc/text';
 import { isCompact, parseCompact } from './compact';
+import { isFlat, parseFlat } from './flat';
 import { tableOf, type IBlock, type ISection } from './lines';
 import {
   applyFields,
@@ -821,6 +822,10 @@ function media(ctx: IParseContext, section: ISection) {
 export function parseSections(ctx: IParseContext, sections: ISection[]) {
   if (isCompact(sections)) {
     parseCompact(ctx, sections);
+    return;
+  }
+  if (isFlat(sections)) {
+    parseFlat(ctx, sections);
     return;
   }
   if (isTabular(sections)) {
