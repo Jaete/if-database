@@ -21,6 +21,7 @@ const load = () => {
 export const useDevotionDeities = (enabled: boolean) => {
   const [deities, setDeities] = useState<IDevotionDeity[]>([]);
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     if (!enabled) return;
@@ -29,6 +30,7 @@ export const useDevotionDeities = (enabled: boolean) => {
       (next) => {
         if (!alive) return;
         setDeities(next);
+        setLoaded(true);
         setFailed(false);
       },
       () => alive && setFailed(true)
@@ -38,5 +40,5 @@ export const useDevotionDeities = (enabled: boolean) => {
     };
   }, [enabled]);
 
-  return { deities, failed };
+  return { deities, loaded, failed };
 };

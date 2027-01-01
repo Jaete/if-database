@@ -19,10 +19,13 @@ const DevotionRow = () => {
   const field = useCssHandles(EditableTextHandles);
   const { editable, value, setField, isFieldDirty } = useEditing();
   const current = String(value('deity') ?? '');
-  const { deities, failed } = useDevotionDeities(editable || !!current);
+  const { deities, loaded, failed } = useDevotionDeities(editable || !!current);
   const deity = findDevotionDeity(current, deities);
-  // Text that is not exactly a registered name stays as written until replaced.
-  const freeText = !!current && !deities.some((d) => d.name === current);
+  // Judged only after the Panteão has loaded; text that is not exactly a
+  // registered name stays as written until replaced.
+  const freeText =
+    loaded && !!current && !deities.some((d) => d.name === current);
+  const showCurrent = !!current && (!loaded || freeText);
 
   return (
     <div className={`${panel.sheetIdentityItem} ${handles.sheetDevotion}`}>
@@ -43,8 +46,10 @@ const DevotionRow = () => {
               onChange={(event) => setField('deity', event.target.value)}
             >
               <option value="">Nenhuma</option>
-              {freeText && (
-                <option value={current}>{current} (texto atual)</option>
+              {showCurrent && (
+                <option value={current}>
+                  {freeText ? `${current} (texto atual)` : current}
+                </option>
               )}
               {deities.map((option) => (
                 <option key={option.slug} value={option.name}>

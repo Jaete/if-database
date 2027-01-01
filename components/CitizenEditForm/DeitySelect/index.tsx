@@ -12,8 +12,10 @@ interface IProps {
 /** "Adoração": a pick from the Panteão; older free text stays until replaced. */
 const DeitySelect = ({ value, onChange }: IProps) => {
   const handles = useCssHandles(DeitySelectHandles);
-  const { deities, failed } = useDevotionDeities(true);
-  const freeText = !!value && !deities.some((d) => d.name === value);
+  const { deities, loaded, failed } = useDevotionDeities(true);
+  // Only judged once the Panteão has loaded; before that the stored value stays as is.
+  const freeText = loaded && !!value && !deities.some((d) => d.name === value);
+  const showCurrent = !!value && (!loaded || freeText);
 
   return (
     <div className={handles.fieldGroup}>
@@ -27,7 +29,11 @@ const DeitySelect = ({ value, onChange }: IProps) => {
         onChange={(event) => onChange(event.target.value)}
       >
         <option value="">Nenhuma</option>
-        {freeText && <option value={value}>{value} (texto atual)</option>}
+        {showCurrent && (
+          <option value={value}>
+            {freeText ? `${value} (texto atual)` : value}
+          </option>
+        )}
         {deities.map((deity) => (
           <option key={deity.slug} value={deity.name}>
             {deity.name}
