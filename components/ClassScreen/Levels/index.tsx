@@ -257,7 +257,9 @@ const Levels = ({ screen }: IProps) => {
     if (row.summary) {
       gains.push(
         <p>
-          <GlossaryText text={row.summary} />
+          <GlossaryText
+            text={row.summary.charAt(0).toUpperCase() + row.summary.slice(1)}
+          />
         </p>
       );
     }

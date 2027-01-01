@@ -334,10 +334,23 @@ export function viewFromKit(
   const attributes = info.find((i) => i.label === 'Atributos')?.value;
 
   const base = where('base');
-  /** The level's text adds nothing when it only names what is listed below. */
-  const listed = (level: number, text: string) => {
+  /**
+   * The level's text without what the row already shows: the abilities listed
+   * by name and, at level 1, the spell count of "Magias novas".
+   */
+  const ownSummary = (level: number, text: string) => {
     const names = base.filter((p) => p.level === level).map((p) => p.name);
-    return text.split(';').every((part) => names.includes(part.trim()));
+    const counted = level === 1 && !!kit.casting?.known;
+    return text
+      .split(';')
+      .map((part) => part.trim())
+      .filter(
+        (part) =>
+          part &&
+          !names.includes(part.replace(/\.$/, '')) &&
+          !(counted && /^\d+ truques\b/i.test(part))
+      )
+      .join('; ');
   };
   const view: IClassView = {
     edition: 2,
@@ -373,31 +386,33 @@ export function viewFromKit(
       isUnique: options.isUnique === true,
     },
     ...(kit.archetypeLevel ? { archetypeLevel: kit.archetypeLevel } : {}),
-    progression: kit.progression.map((l) => ({
-      level: l.level,
-      ...(l.proficiencyBonus !== undefined
-        ? { proficiencyBonus: l.proficiencyBonus }
-        : {}),
-      ...(l.baseAbilities &&
-      !listed(l.level, l.baseAbilities) &&
-      (isStaff || l.summarySettled || !l.pending.length)
-        ? { summary: shortText(l.baseAbilities) }
-        : {}),
-      gains: base
-        .filter((p) => p.level === l.level)
-        .map((p) => ({ options: [{ label: p.name, powerId: p.id }] })),
-      techniquePicks: l.techniquePicks,
-      archetypeMilestone: l.archetypeMilestone,
-      abilityScorePoints: l.abilityScorePoints,
-      abilityScoreOrTalent: false,
-      talents: {
-        general: l.generalTalents,
-        classOnly: 0,
-        orArchetype: false,
-      },
-      columns: kit.casting ? castingColumns(kit.casting, l.level) : {},
-      ...staffOf(l),
-    })),
+    progression: kit.progression.map((l) => {
+      const summary =
+        isStaff || l.summarySettled || !l.pending.length
+          ? ownSummary(l.level, l.baseAbilities ?? '')
+          : '';
+      return {
+        level: l.level,
+        ...(l.proficiencyBonus !== undefined
+          ? { proficiencyBonus: l.proficiencyBonus }
+          : {}),
+        ...(summary ? { summary: shortText(summary) } : {}),
+        gains: base
+          .filter((p) => p.level === l.level)
+          .map((p) => ({ options: [{ label: p.name, powerId: p.id }] })),
+        techniquePicks: l.techniquePicks,
+        archetypeMilestone: l.archetypeMilestone,
+        abilityScorePoints: l.abilityScorePoints,
+        abilityScoreOrTalent: false,
+        talents: {
+          general: l.generalTalents,
+          classOnly: 0,
+          orArchetype: false,
+        },
+        columns: kit.casting ? castingColumns(kit.casting, l.level) : {},
+        ...staffOf(l),
+      };
+    }),
     stances: visible(kit.stances).map((s) => ({
       id: s.id,
       name: s.name,
