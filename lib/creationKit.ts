@@ -152,10 +152,6 @@ export const creationSheetOf = (
   choices: picks?.choices ?? [],
 });
 
-/**
- * The stored picks without what the class no longer offers: a removed or
- * reserved technique, and a removed set or option. They count as not chosen.
- */
 /** Drops what the parent chosen (the Order) does not offer. */
 function offeredChoices<T extends { setId: string; optionId: string }>(
   kit: IClassKit,
@@ -170,6 +166,10 @@ function offeredChoices<T extends { setId: string; optionId: string }>(
   });
 }
 
+/**
+ * The stored picks without what the class no longer offers: a removed or
+ * reserved technique, and a removed set or option. They count as not chosen.
+ */
 export function usableKitPicks(
   kit: IClassKit,
   picks: ICreationKit

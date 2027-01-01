@@ -4,14 +4,14 @@
  * caller decides who is asking.
  */
 
-import type { IClassKit } from '../../db/classes/classKit.d';
+import type { IClassKit, IKitChoiceSet } from '../../db/classes/classKit.d';
 import { dueChoices } from './choices';
 import {
   raceWarnings,
   sizeWarnings,
   techniqueEligibility,
 } from './eligibility';
-import { optionError, optionSetOf } from './options';
+import { optionError, optionSetOf, withinReason } from './options';
 import { assignSlots } from './sheetView';
 import { isTechnique, openSlots } from './slots';
 import type { IClassSheet } from './types';
@@ -97,6 +97,18 @@ export function buildKitNotes(
     );
   }
   flags.push(...sizeWarnings(kit, sheet));
+  // The staff may keep what the Order (the parent) does not offer; it is told.
+  const outside = (set: IKitChoiceSet, optionId: string) => {
+    const option = set.options.find((o) => o.id === optionId);
+    const reason = option && withinReason(kit, sheet, set, option);
+    if (reason) {
+      flags.push(`${set.name}: ${option.name.split(' / ')[0]}. ${reason}`);
+    }
+  };
+  for (const { setId, optionId } of sheet.choices) {
+    const set = kit.choiceSets.find((s) => s.id === setId);
+    if (set) outside(set, optionId);
+  }
   assignSlots(kit, sheet).forEach(({ slotLevel, pick }, i) => {
     if (!pick) return;
     const power = kit.powers.find((p) => p.id === pick.powerId);
@@ -123,6 +135,7 @@ export function buildKitNotes(
       true
     );
     const set = optionSetOf(kit, power);
+    if (set && pick.option) outside(set, pick.option);
     const option = set
       ? optionError(kit, sheet, set, pick.option, index)
       : null;

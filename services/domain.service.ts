@@ -8,7 +8,10 @@ import {
   type IImportResult,
 } from './importGuard';
 
-/** Identity only: the imported powers and spells are not released yet. */
+/**
+ * Identity only: powers are served on published-kit sheets that hold the domain
+ * (see `loadSheetDevotion`), spells are not released yet.
+ */
 export async function getAllDomains() {
   return Domain.find()
     .sort({ name: 1 })

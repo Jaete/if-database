@@ -21,7 +21,7 @@ import { isPublicClass } from '../classView/visibility';
 import { ATTRIBUTE_LABELS } from '../levelUp';
 import type { AttributeKey } from '../stats';
 import { MAX_LEVEL } from '../xp';
-import { dueChoices } from './choices';
+import { dueChoices, staffChoices } from './choices';
 import { awaitedAbilities, awaitedText, raceWarnings } from './eligibility';
 import {
   castingRuleOf,
@@ -32,7 +32,7 @@ import {
 } from './casting';
 import { ENERGY_ATTRIBUTE_SET, energyAttributeAt } from './hp';
 import { toClassSheet, type IPlayerClassSource } from './fromPlayer';
-import { heldChoices, optionSetOf, replacementOf } from './options';
+import { heldChoices, heldParent, optionSetOf, replacementOf } from './options';
 import { sheetProficiencies, type ISheetProficiency } from './proficiencies';
 import { readerView } from './readerView';
 import { usesArchetypeDc } from './saveDc';
@@ -106,6 +106,14 @@ export interface IKitSheetCasting {
   budget?: IKnownBudget;
 }
 
+export interface IKitSheetLevelSet {
+  id: string;
+  name: string;
+  values: string[];
+  /** The parent options under which the set asks for something. */
+  within?: { setId: string; held?: string; offering: string[] };
+}
+
 export interface IKitSheetView {
   /** Only for a class or archetype that casts, on a published class. */
   casting?: IKitSheetCasting;
@@ -122,7 +130,7 @@ export interface IKitSheetView {
   /** Class rules of the AC and of the unarmed attack. */
   combat?: ISheetCombatRules;
   /** Level choices of the class itself (weapon family), made or due. */
-  levelSets?: { id: string; name: string; values: string[] }[];
+  levelSets?: IKitSheetLevelSet[];
   devotion?: IKitSheetDevotion;
 }
 
@@ -581,7 +589,8 @@ export function buildKitSheet(
   };
   const archetype = archetypeView();
 
-  const dueSets = new Set(dueChoices(kit, sheet).map((c) => c.set.id));
+  // The staff edit may pick a parent and what is within it at once.
+  const dueSets = new Set(staffChoices(kit, sheet).map((c) => c.set.id));
   const levelSets = kit.choiceSets.flatMap((set) => {
     const power = kit.powers.find((p) => p.id === set.powerId);
     // A technique asks for its own; reserved sets are not in the reader view.
@@ -589,9 +598,24 @@ export function buildKitSheet(
     if (!choiceViews.has(set.id)) return [];
     if (replacementOf(kit, sheet, set.id)) return [];
     const values = chosenIn(set);
-    return values.length || dueSets.has(set.id)
-      ? [{ id: set.id, name: set.name, values: published ? values : [] }]
-      : [];
+    if (!values.length && !dueSets.has(set.id)) return [];
+    const held = heldParent(sheet, set);
+    return [
+      {
+        id: set.id,
+        name: set.name,
+        values: published ? values : [],
+        ...(published && set.within
+          ? {
+              within: {
+                setId: set.within,
+                ...(held ? { held } : {}),
+                offering: [...new Set(set.options.flatMap((o) => o.of ?? []))],
+              },
+            }
+          : {}),
+      },
+    ];
   });
 
   const devotion =

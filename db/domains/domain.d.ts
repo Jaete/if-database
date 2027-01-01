@@ -19,7 +19,10 @@ export default interface IDomain {
   /** Catalog chapter; organizes the list, restricts nothing. */
   group?: string;
   description?: string;
-  /** Narrator content still subject to balancing: not served to players. */
+  /**
+   * Narrator content still subject to balancing: served to players only on the
+   * sheets of a published class that hold the domain.
+   */
   powers?: IDomainPower[];
   grantedSpells?: IDomainSpell[];
   importHash?: string;

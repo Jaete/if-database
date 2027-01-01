@@ -11,12 +11,17 @@ import {
   dueChoices,
   pickChoice,
   pickTechnique,
+  techniqueCatalog,
   validateSheet,
   type IClassSheet,
 } from '../lib/classRules';
+import { staffChoices } from '../lib/classRules/choices';
+import { buildKitNotes } from '../lib/classRules/sheetNotes';
 import { buildKitSheet } from '../lib/classRules/sheetView';
+import { kitRows } from '../components/PlayerSheet/CreationView/kit';
 import { usableKitPicks } from '../lib/creationKit';
-import { narrowChoice } from '../lib/kitDraft';
+import type { IKitPlanChoice } from '../lib/levelUp';
+import { dropUnoffered, narrowChoice } from '../lib/kitDraft';
 import {
   buildDevotion,
   withDevotionOptions,
@@ -240,6 +245,105 @@ assert.equal(staffView.filter((o) => o.locked).length, 2);
 
 // The Order and two domains close every devotion pending.
 assert.deepEqual(pendingSets(sheetAt(1, [LIGHT, dom('bem'), dom('cura')])), []);
+
+// The staff picks the Order and what is within it in one edit.
+const staffSets = (sheet: IClassSheet) =>
+  staffChoices(kit, sheet).map(
+    ({ set, due, chosen, options, within }): IKitPlanChoice => ({
+      setId: set.id,
+      name: set.name,
+      due,
+      missing: due,
+      chosen,
+      options,
+      freeText: false,
+      within,
+    })
+  );
+for (const sheet of [sheetAt(1), sheetAt(1, [LIGHT])]) {
+  const listed = staffSets(sheet);
+  for (const id of ['dominios-divinos', 'arma-predileta']) {
+    const set = listed.find((c) => c.setId === id)!;
+    assert.ok(
+      narrowChoice(set, { 'ordem-deifica': ['zz-noite'] }, true).missing
+    );
+  }
+}
+const levelSets = buildKitSheet(
+  { level: 1, classPicks: {} },
+  { edition: 2, kit },
+  undefined,
+  data
+)!.levelSets!;
+assert.deepEqual(
+  levelSets.find((s) => s.id === 'arma-predileta')?.within?.offering,
+  ['zz-noite']
+);
+assert.ok(levelSets.some((s) => s.id === 'dominios-divinos'));
+
+// Another Order drops what it does not offer, the third domain included.
+const night = sheetAt(
+  7,
+  [NIGHT, dom('bem'), dom('morte'), ['arma-predileta', 'foice']],
+  [
+    {
+      slotLevel: 7,
+      powerId: 'dominio-adicional',
+      option: 'mal',
+      acquiredAtLevel: 7,
+    },
+  ]
+);
+const bySlot = {
+  7: techniqueCatalog(kit, night, 7).map(({ power, ...state }) => ({
+    ...state,
+    powerId: power.id,
+  })),
+};
+const swap = (to?: string) =>
+  dropUnoffered('ordem-deifica', to, staffSets(night), bySlot, night);
+const toLight = swap('zz-luz');
+assert.deepEqual(toLight.choices, sheetAt(7, [NIGHT, dom('bem')]).choices);
+assert.deepEqual(toLight.techniques, []);
+assert.deepEqual(
+  toLight.dropped.map((d) => d.id),
+  ['morte', 'foice', 'mal']
+);
+assert.deepEqual(swap('zz-noite').dropped, []);
+assert.equal(swap().choices.length, 1);
+
+// A domain kept outside the Order is shown, and the staff is told.
+const outsideSheet = sheetAt(1, [LIGHT, dom('bem'), dom('morte')]);
+const staffFlags = buildKitNotes(kit, outsideSheet, true).staff!.flags.join();
+assert.match(staffFlags, /Domínios Divinos: MORTE\. Não é oferecido por Luz/);
+assert.doesNotMatch(staffFlags, /BEM/);
+assert.ok(
+  buildDevotion(kit, outsideSheet, data)!.domains.some(
+    (d) => d.slug === 'morte'
+  )
+);
+
+// The review asks nothing of a single favorite weapon.
+const reviewView = {
+  choices: staffChoices(kit, sheetAt(1)).map(
+    ({ set, due, options, within }) => ({
+      setId: set.id,
+      name: set.name,
+      due,
+      options,
+      freeText: false,
+      within,
+    })
+  ),
+  savingThrows: { fixed: [], choose: [] },
+  equipment: { grants: [], extras: [], extraChoices: [] },
+} as unknown as Parameters<typeof kitRows>[0];
+const asksWeapon = (order: string) =>
+  kitRows(reviewView, {
+    choices: [{ setId: 'ordem-deifica', optionId: order }],
+  }).some((r) => r.label === 'Arma predileta');
+assert.ok(!asksWeapon('zz-luz'));
+assert.ok(asksWeapon('zz-noite'));
 
 // Narrator rulings survive a re-import.
 assert.deepEqual(built.kit!.roles, ['Suporte', 'Controle', 'DPS']);

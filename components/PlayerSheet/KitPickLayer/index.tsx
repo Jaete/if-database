@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import {
+  dropUnoffered,
   judgeChoice,
   judgeTechnique,
   narrowChoice,
@@ -19,7 +20,13 @@ import Frame from '../KitLayerFrame';
 import LevelUpViewHandles from '../LevelUpView/handles';
 import { useEditing } from '../EditingContext';
 import { useLevelUp, type TPickRequest } from '../LevelUpContext';
-import { addReason, bySlot, replaceAt, type IKitStaffDraft } from './draft';
+import {
+  addReason,
+  bySlot,
+  droppedNotice,
+  replaceAt,
+  type IKitStaffDraft,
+} from './draft';
 import {
   useKitPicks,
   type IKitPending,
@@ -259,10 +266,12 @@ const StaffPick = ({ request }: { request: TSheetPick }) => {
         values,
         true
       );
+    const dropped = droppedNotice(draft);
     return (
       <Frame title={`Escolhas de ${name}`}>
         <div className={`${lu.luContent} ${lu.luContent}--single`}>
           <div className={lu.luPane}>
+            {dropped && <InlineNotice tone="info">{dropped}</InlineNotice>}
             <KitChoiceSets
               choices={choice ? [choice] : []}
               values={values}
@@ -275,18 +284,54 @@ const StaffPick = ({ request }: { request: TSheetPick }) => {
                   .filter((id) => !values[setId].includes(id))
                   .map(option)
                   .find((o) => o?.locked);
+                const named = (id: string, set = choice) =>
+                  set?.options.find((o) => o.id === id)?.name.split(' / ')[0] ??
+                  id;
+                const held = draft.techniques ?? [];
+                const picked = [
+                  ...stored.filter((c) => c.setId !== setId),
+                  ...next.map((optionId) => ({ setId, optionId })),
+                ];
+                const kept =
+                  next.at(-1) === values[setId].at(-1)
+                    ? { choices: picked, techniques: held, dropped: [] }
+                    : dropUnoffered(
+                        setId,
+                        next.at(-1),
+                        data.choices,
+                        data.bySlot,
+                        { choices: picked, techniques: held }
+                      );
+                const preview: Record<string, string> = {
+                  ...draft.preview,
+                  [`set:${setId}`]: next.map((id) => named(id)).join(', '),
+                };
+                for (const child of data.choices) {
+                  if (child.within?.setId !== setId) continue;
+                  const left = kept.choices.filter(
+                    (c) => c.setId === child.setId
+                  );
+                  if (
+                    left.length ===
+                    picked.filter((c) => c.setId === child.setId).length
+                  ) {
+                    continue;
+                  }
+                  preview[`set:${child.setId}`] = left
+                    .map((c) => named(c.optionId, child))
+                    .join(', ');
+                }
+                bySlot(data.slots, held).forEach((t, i) => {
+                  if (t && !kept.techniques.includes(t)) {
+                    preview[`v${i}`] = 'Vaga em aberto';
+                  }
+                });
                 write({
                   ...draft,
-                  choices: [
-                    ...stored.filter((c) => c.setId !== setId),
-                    ...next.map((optionId) => ({ setId, optionId })),
-                  ],
-                  preview: {
-                    ...draft.preview,
-                    [`set:${setId}`]: next
-                      .map((id) => option(id)?.name.split(' / ')[0] ?? id)
-                      .join(', '),
-                  },
+                  choices: kept.choices,
+                  techniques: kept.techniques,
+                  preview,
+                  dropped: [...(draft.dropped ?? []), ...kept.dropped],
                   reason: locked(
                     added?.reason ? [added.reason] : [],
                     added?.name ?? ''

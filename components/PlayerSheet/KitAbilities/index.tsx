@@ -2,10 +2,11 @@
 
 import type { IKitSheetView } from '@/lib/classRules/sheetView';
 import { useCssHandles } from '@/hooks/useCssHandles';
+import InlineNotice from '../../InlineNotice';
 import LevelUpButton from '../../LevelUpButton';
 import { useEditing } from '../EditingContext';
 import KitArchetypeHandles from '../KitArchetype/handles';
-import type { IKitStaffDraft } from '../KitPickLayer/draft';
+import { droppedNotice, type IKitStaffDraft } from '../KitPickLayer/draft';
 import KitReader from '../KitReader';
 import { useLevelUp } from '../LevelUpContext';
 import { useKitNotes } from '../KitNotesContext';
@@ -22,9 +23,17 @@ const KitAbilities = ({ sheet }: IProps) => {
   const own = useCssHandles(KitArchetypeHandles);
   const { access, openPick } = useLevelUp();
   const { editable, read } = useEditing();
-  const preview = editable
-    ? read<IKitStaffDraft>('classPicks')?.preview
-    : undefined;
+  const draft = editable ? read<IKitStaffDraft>('classPicks') : undefined;
+  const preview = draft?.preview;
+  const dropped = droppedNotice(draft);
+  // A set the parent on screen offers nothing of is not listed.
+  const levelSets = sheet.levelSets?.filter(({ values, within }) => {
+    if (!within || values.length) return true;
+    const parent = draft
+      ? draft.choices?.filter((c) => c.setId === within.setId).at(-1)?.optionId
+      : within.held;
+    return !parent || within.offering.includes(parent);
+  });
   // Only the owner and the staff receive notes.
   const due = useKitNotes()?.pendings.filter((p) => p.to === 'habilidades');
   return (
@@ -64,16 +73,17 @@ const KitAbilities = ({ sheet }: IProps) => {
           )}
         </p>
       ))}
-      {editable && sheet.levelSets && (
+      {dropped && <InlineNotice tone="info">{dropped}</InlineNotice>}
+      {editable && levelSets && (
         <dl className={own.kitChoices}>
-          {sheet.levelSets.map((set) => {
-            const draft = preview?.[`set:${set.id}`];
+          {levelSets.map((set) => {
+            const changed = preview?.[`set:${set.id}`];
             return (
               <div key={set.id}>
                 <dt>{set.name}</dt>
                 <dd>
-                  {draft !== undefined
-                    ? `${draft || '—'} (não salvo)`
+                  {changed !== undefined
+                    ? `${changed || '—'} (não salvo)`
                     : set.values.map((v) => v.split(' / ')[0]).join(', ') ||
                       '—'}
                   <LevelUpButton

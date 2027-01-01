@@ -11,6 +11,7 @@ import type { IClassPicks } from '../db/players/player.d';
 import {
   archetypeEligibility,
   dueChoices,
+  staffChoices,
   fixedHpGain,
   isTechnique,
   manaRuleOf,
@@ -1235,7 +1236,7 @@ export async function getKitStaffOptions(
     // As if none were taken: the staff swaps it, so "already chosen" says
     // nothing and only the real requirements stay.
     archetypes: archetypeStates(ctx, { ...stored, archetype: undefined }),
-    choices: dueChoices(kit, sheet).map(
+    choices: staffChoices(kit, sheet).map(
       ({ set, due, chosen, options, within }): IKitPlanChoice => ({
         setId: set.id,
         name: set.name,

@@ -3,6 +3,7 @@ import type { ICreationKit } from '@/db/players/player.d';
 import type { IKitTechniqueState } from '@/lib/levelUp';
 import { DECLINED_GRANT } from '@/lib/creationKit';
 import { ATTRIBUTE_LABELS } from '@/lib/levelUp';
+import { isIdleChoice, narrowChoice } from '@/lib/kitDraft';
 import type { WizardStepId } from '@/lib/creation';
 import type { IKitCreationView } from '@/services/kitCreation.service';
 import type { CreationPayload } from '../CreationContext';
@@ -103,7 +104,13 @@ export function kitRows(
   const saves = [...view.savingThrows.fixed];
   const chosen = view.savingThrows.choose.find((k) => k === picks?.saveChoice);
   if (chosen) saves.push(chosen);
-  const sets = view.choices.map(
+  // A set within another may ask nothing (a single favorite weapon).
+  const asked = view.choices.filter(
+    (c) =>
+      !!values[c.setId]?.length ||
+      !isIdleChoice(narrowChoice({ ...c, missing: c.due, chosen: [] }, values))
+  );
+  const sets = asked.map(
     (c): IKitRow => ({
       label: c.name,
       value: (values[c.setId] ?? [])

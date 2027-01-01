@@ -1,6 +1,7 @@
 /** The staff draft of `classPicks`: rebuilt by slot, as the sheet reads it. */
 
 import type { IClassPicks } from '@/db/players/player.d';
+import type { IDroppedPick } from '@/lib/kitDraft';
 
 export type TTechniquePick = NonNullable<IClassPicks['techniques']>[number];
 
@@ -11,6 +12,22 @@ export interface IKitStaffDraft extends IClassPicks {
   archetypeName?: string;
   /** Why a locked option was used; goes to the audit. */
   reason?: string;
+  /** What left when the Order changed, to be told before saving. */
+  dropped?: IDroppedPick[];
+}
+
+/** Names what left with the Order and was not picked again. */
+export function droppedNotice(draft: IKitStaffDraft | undefined) {
+  const back = new Set([
+    ...(draft?.choices ?? []).map((c) => c.optionId),
+    ...(draft?.techniques ?? []).map((t) => t.option),
+  ]);
+  const names = (draft?.dropped ?? [])
+    .filter((d) => !back.has(d.id))
+    .map((d) => d.name);
+  return names.length
+    ? `Saíram com a troca de Ordem: ${[...new Set(names)].join(', ')}. Nada muda até salvar a ficha.`
+    : '';
 }
 
 /** The stored pick of each slot, in the order of `slots` (see `assignSlots`). */

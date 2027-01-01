@@ -138,6 +138,19 @@ export const dueChoices = (
     ];
   });
 
+/**
+ * Every level choice, for the staff edit: it may draft another parent, so the
+ * sets `within` are listed whatever the stored one offers.
+ */
+export function staffChoices(kit: IClassKit, sheet: IClassSheet): IDueChoice[] {
+  const parents = new Set(kit.choiceSets.flatMap((s) => s.within ?? []));
+  return dueChoices(
+    kit,
+    { ...sheet, choices: sheet.choices.filter((c) => !parents.has(c.setId)) },
+    true
+  );
+}
+
 export function pickChoice(
   kit: IClassKit,
   sheet: IClassSheet,

@@ -169,6 +169,57 @@ export function narrowChoice(
   };
 }
 
+export interface IDroppedPick {
+  id: string;
+  name: string;
+}
+
+/**
+ * The staff draft after another parent (the Order) is taken: what the sets
+ * within it and their techniques held, and the new one does not offer, leaves.
+ * A pick made afterwards, outside the list, is not judged here.
+ */
+export function dropUnoffered<
+  C extends { setId: string; optionId: string },
+  T extends ISlotPick,
+>(
+  parentSetId: string,
+  parent: string | undefined,
+  sets: readonly IKitPlanChoice[],
+  bySlot: IKitPicksView['techniques']['bySlot'],
+  picks: { choices: readonly C[]; techniques: readonly T[] }
+): { choices: C[]; techniques: T[]; dropped: IDroppedPick[] } {
+  const children = sets.filter((s) => s.within?.setId === parentSetId);
+  const dropped: IDroppedPick[] = [];
+  const stays = (option: IOptionState | undefined) => {
+    if (!option?.of || (parent && option.of.includes(parent))) return true;
+    dropped.push({ id: option.id, name: option.name.split(' / ')[0] });
+    return false;
+  };
+  if (!children.length) {
+    return {
+      choices: [...picks.choices],
+      techniques: [...picks.techniques],
+      dropped,
+    };
+  }
+  const choices = picks.choices.filter((c) =>
+    stays(
+      children
+        .find((s) => s.setId === c.setId)
+        ?.options.find((o) => o.id === c.optionId)
+    )
+  );
+  const techniques = picks.techniques.filter((t) =>
+    stays(
+      bySlot[t.slotLevel]
+        ?.find((s) => s.powerId === t.powerId)
+        ?.options?.find((o) => o.id === t.option)
+    )
+  );
+  return { choices, techniques, dropped };
+}
+
 /** Nothing to ask: the parent chosen offers no option of it. */
 export const isIdleChoice = (choice: IKitPlanChoice) =>
   !!choice.within && !choice.waiting && !choice.missing;
