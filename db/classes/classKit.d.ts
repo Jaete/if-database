@@ -341,6 +341,8 @@ export interface IKitArchetype extends IKitPiece {
   energy?: IKitEnergyRule[];
   casting?: IKitCastingRule;
   proficiencies?: IKitProficiencyGrant[];
+  /** Replaces the class's Hit Die on every level while the archetype is held. */
+  hitDie?: string;
 }
 
 export interface IKitLevel extends IKitPiece {

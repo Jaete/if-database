@@ -240,7 +240,7 @@ async function movePools(
     picks === undefined ? state.picks : (picks ?? {})
   );
 
-  if (hp !== undefined && isRecord(data.playerStats)) {
+  if (hp !== undefined) {
     const before = isRecord(stored.combat) ? stored.combat : {};
     const combat = isRecord(data.combat) ? data.combat : before;
     const oldHp = isRecord(before.hp) ? before.hp : {};

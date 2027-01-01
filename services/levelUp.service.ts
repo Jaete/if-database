@@ -1226,7 +1226,9 @@ export async function rollHp(
   playerId: string,
   actor: IActor,
   /** Class 2.0: the sealed level being edited. */
-  sealed?: number
+  sealed?: number,
+  /** Class 2.0: the draft's archetype, which may change the die. */
+  archetypeId?: string
 ) {
   assertLevelPermission(actor);
   const player = await loadPlayer(playerId);
@@ -1237,7 +1239,8 @@ export async function rollHp(
       await loadClass(player),
       'hp',
       actor,
-      sealed
+      sealed,
+      archetypeId
     );
   }
   const snap = snapshotOf(player);

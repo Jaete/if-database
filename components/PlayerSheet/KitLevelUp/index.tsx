@@ -304,7 +304,7 @@ const Inner = ({ plan }: { plan: IKitLevelPlan }) => {
   const doRoll = async (id: IPoolView['id']) => {
     setAsking(null);
     setStage({ pool: id, phase: 'tumble' });
-    const result = await roll(id, id === 'hp' ? undefined : draft.archetypeId);
+    const result = await roll(id, draft.archetypeId);
     if (!result) {
       setStage(null);
       return;

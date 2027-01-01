@@ -2082,6 +2082,71 @@ async function main() {
     }
   });
 
+  /** 'livre' with its own Hit Die over the class's d10, as Mago de Batalha. */
+  const withHitDie = async (fn: () => Promise<void>) => {
+    const archetype = kit.archetypes.find((a) => a.id === 'livre')!;
+    archetype.hitDie = 'd12';
+    try {
+      await fn();
+    } finally {
+      delete archetype.hitDie;
+    }
+  };
+
+  await test('archetype Hit Die: every level, rolls kept', () =>
+    withHitDie(async () => {
+      rolls.hp.set(2, {
+        rollId: 'r2',
+        result: 3,
+        die: 10,
+        at: new Date(),
+        byUsername: 'dono',
+      });
+      await seal({ techniques: [tech(2, 'geral-2')], hp: { mode: 'roll' } });
+      assert.equal(hp(), 12 + 3 + 2);
+      // The die of the level follows the draft: +2 on level 1, the roll stays.
+      const plan = (await getLevelPlan(
+        PLAYER_ID,
+        owner,
+        'livre'
+      )) as unknown as IKitLevelPlan;
+      assert.deepEqual([plan.hp.die, plan.hp.fixed, plan.hp.retro], [12, 6, 2]);
+      await seal({ archetypeId: 'livre', choices: elements });
+      assert.equal(hp(), 12 + 2 + (3 + 2) + (6 + 2));
+      assert.equal(locks()[1].hp.base, 6);
+      await reopenLevel(PLAYER_ID, 3, 'teste', admin);
+      assert.equal(hp(), 12 + 3 + 2);
+    }));
+
+  await test('archetype Hit Die: late choice, swap and removal', () =>
+    withHitDie(async () => {
+      await seal({ techniques: [tech(2, 'geral-2')] });
+      await seal({});
+      const before = hp();
+      assert.equal(before, 12 + 7 + 7);
+      await chooseLateArchetype(
+        PLAYER_ID,
+        {
+          archetypeId: 'livre',
+          choices: elements,
+          updatedAt: sheet.updatedAt,
+        },
+        owner
+      );
+      // d12: +2 on level 1 and +1 on each half.
+      assert.equal(hp(), before + 4);
+      const save: Doc = { archetype: null };
+      await applyKitConPools(sheet, save);
+      assert.equal((save.combat as { hp: { value: number } }).hp.value, before);
+    }));
+
+  await test('archetype Hit Die: the draft gives the die of the roll', () =>
+    withHitDie(async () => {
+      await seal({ techniques: [tech(2, 'geral-2')] });
+      const roll = await rollHp(PLAYER_ID, owner, undefined, 'livre');
+      assert.equal(roll.die, 12);
+    }));
+
   console.log(`${passed} passed`);
 }
 

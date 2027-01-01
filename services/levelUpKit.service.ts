@@ -15,6 +15,7 @@ import {
   fixedHpGain,
   isTechnique,
   manaRuleOf,
+  hpDieOf,
   openSlots,
   pickChoice,
   pickTechnique,
@@ -46,6 +47,7 @@ import {
   rebalancePools,
   sealKitLevel,
   shiftEnergyMax,
+  shiftHpMax,
   shiftManaMax,
   staffTechnique,
   takeLateArchetype,
@@ -398,11 +400,14 @@ export async function rollKitPool(
 
   const { model, label } = POOLS[pool];
   const ctx = await contextOf(player, klass, actor);
-  // A staff edit of a sealed level may be swapping into a Mana archetype.
-  const swapping = pool === 'mana' && sealed !== undefined && !!archetypeId;
+  // The draft archetype changes the HP die only in a class where one does.
+  const counts = pool !== 'hp' || ctx.kit.archetypes.some((a) => !!a.hitDie);
+  // A staff edit of a sealed level may be swapping the Mana or HP die.
+  const swapping =
+    pool !== 'energy' && counts && sealed !== undefined && !!archetypeId;
   const slug =
     (swapping ? null : state.archetypeSlug) ??
-    (pool !== 'hp' && archetypeId
+    (counts && archetypeId
       ? draftArchetype(ctx, state, level, archetypeId, actor)
       : null);
   const die = poolDieAt(ctx.kit, pool, level, slug);
@@ -587,8 +592,14 @@ function poolChanges(
   kit: IClassKit,
   state: IKitState,
   archetypeSlug: string
-): Pick<IKitArchetypeOption, 'chiMax' | 'chiDie' | 'mana'> {
+): Pick<
+  IKitArchetypeOption,
+  'hpMax' | 'hitDie' | 'chiMax' | 'chiDie' | 'mana'
+> {
   const taken = { ...state, archetypeSlug };
+  const hp = shiftHpMax(kit, state, taken).hp;
+  const hpDie = hpDieOf(kit, archetypeSlug);
+  const ownHpDie = poolDie(kit, 'hp');
   const chi = shiftEnergyMax(kit, state, taken).chi?.max;
   const classDie = poolDie(kit, 'energy');
   const rule = kit.archetypes
@@ -602,6 +613,12 @@ function poolChanges(
   const reserve = ownMana ? manaRuleOf(kit, archetypeSlug) : null;
   const own = classEnergyAttribute(state.picks?.choices);
   return {
+    ...(state.hp && hp !== undefined && hp !== state.hp
+      ? { hpMax: { from: state.hp, to: hp } }
+      : {}),
+    ...(hpDie && ownHpDie && hpDie !== ownHpDie
+      ? { hitDie: { from: ownHpDie, to: hpDie } }
+      : {}),
     ...(state.chi && chi !== undefined && chi !== state.chi.max
       ? { chiMax: { from: state.chi.max, to: chi } }
       : {}),
@@ -767,6 +784,12 @@ async function planFor(
   };
   const hp = pool('hp', original.hp ?? 0);
   if (!hp) throw new LevelUpError('A classe não tem dado de vida.', 409);
+  // What the previewed archetype's die adds to the levels already concluded.
+  const hpRetro =
+    !state.archetypeSlug && slug && state.hp
+      ? (shiftHpMax(kit, state, { ...state, archetypeSlug: slug }).hp ?? 0) -
+        state.hp
+      : 0;
   const energy = pool('energy', original.chi?.max ?? 0);
   const ownAttribute = classEnergyAttribute(state.picks?.choices);
   const chiAttribute = energyAttributeAt(
@@ -841,7 +864,7 @@ async function planFor(
     autoFeatures,
     universal,
     attributes,
-    hp,
+    hp: { ...hp, ...(hpRetro ? { retro: hpRetro } : {}) },
     energy: energy
       ? {
           ...energy,
@@ -1197,6 +1220,9 @@ export async function chooseLateArchetype(
       archetype: { slug: next.archetypeSlug },
       classPicks: next.picks,
       levelLocks: next.locks,
+      ...(next.hp !== undefined && next.hp !== state.hp
+        ? { 'combat.hp.value': next.hp }
+        : {}),
       ...(next.chi ? { chi: next.chi } : {}),
       ...(next.mana ? { mana: next.mana } : {}),
       ...reserveMemory(player, next),

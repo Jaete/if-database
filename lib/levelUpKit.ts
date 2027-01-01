@@ -11,7 +11,7 @@ import {
   isTechnique,
   maxHp,
   hitDieSides,
-  applyConChange,
+  hpDieOf,
   classEnergyAttribute,
   energyAttributeAt,
   energyDieAt,
@@ -224,6 +224,7 @@ export function poolDieAt(
     const rule = manaRuleOf(kit, archetypeSlug);
     return rule && level > rule.fromLevel ? rule.die : null;
   }
+  if (pool === 'hp') return hpDieOf(kit, archetypeSlug);
   const die = poolDie(kit, pool);
   return die && pool === 'energy'
     ? energyDieAt(kit, die, archetypeSlug, level)
@@ -249,8 +250,26 @@ const hpRollsOf = (state: IKitState, die: number) =>
     return isRoll(record, die) ? Number(record!.base) : null;
   });
 
-const theoreticalHp = (state: IKitState, die: number) =>
-  maxHp(die, hpRollsOf(state, die), conModOf(state.stats));
+/** Maximum HP of the state, every level on the die of its archetype. */
+function theoreticalHp(kit: IClassKit, state: IKitState): number | null {
+  const die = hpDieOf(kit, state.archetypeSlug);
+  return die ? maxHp(die, hpRollsOf(state, die), conModOf(state.stats)) : null;
+}
+
+/**
+ * The stored maximum HP moved by what the theoretical one moves from `before`
+ * to `after` (CON, archetype die), keeping a manual adjustment.
+ */
+export function shiftHpMax(
+  kit: IClassKit,
+  before: IKitState,
+  after: IKitState
+): IKitState {
+  const was = theoreticalHp(kit, before);
+  const now = theoreticalHp(kit, after);
+  if (!before.hp || was === null || now === null) return after;
+  return { ...after, hp: Math.max(0, before.hp + now - was) };
+}
 
 /** The attribute of the Chi of `level` on this state. */
 export const chiAttributeAt = (
@@ -449,16 +468,8 @@ export function conEditPools(
   if (oldMod === newMod && archetypeSlug === state.archetypeSlug && !chiMoved) {
     return out;
   }
-  const hpDie = poolDie(kit, 'hp');
-  if (hpDie && state.hp && oldMod !== newMod) {
-    out.hp = applyConChange(
-      { current: state.hp, max: state.hp },
-      hpDie,
-      hpRollsOf(state, hpDie),
-      oldMod,
-      newMod
-    ).max;
-  }
+  const { hp } = shiftHpMax(kit, state, moved);
+  if (state.hp && hp !== state.hp) out.hp = hp;
   if (state.chi?.max) {
     const { chi } = shiftEnergyMax(kit, state, moved);
     if (poolDie(kit, 'energy')) out.chi = chi;
@@ -477,14 +488,9 @@ export function rebalancePools(
   after: IKitState
 ): IKitState {
   let next = { ...after };
-  const hpDie = poolDie(kit, 'hp');
-  if (hpDie) {
-    next.hp = before.hp
-      ? Math.max(
-          0,
-          before.hp + theoreticalHp(after, hpDie) - theoreticalHp(before, hpDie)
-        )
-      : theoreticalHp(after, hpDie);
+  const max = theoreticalHp(kit, after);
+  if (max !== null) {
+    next.hp = before.hp ? shiftHpMax(kit, before, after).hp : max;
   }
   const die = poolDie(kit, 'energy');
   if (die) {
@@ -1350,8 +1356,14 @@ export function sealKitLevel(
     }
     const roll = ctx.rolls[name];
     // A Chi roll binds on any die: the archetype changes it, and the result is
-    // converted. An HP die only differs if the class itself changed.
-    const binds = !!roll && (name === 'energy' || roll.die === die);
+    // converted. An HP die differs if the class or the archetype changed it: a
+    // sealed level being edited keeps what it rolled on the class die.
+    const raised =
+      name === 'hp' &&
+      !!ctx.isEdit &&
+      die !== poolDie(kit, 'hp') &&
+      roll?.die === poolDie(kit, 'hp');
+    const binds = !!roll && (name === 'energy' || roll.die === die || raised);
     if (mode === 'roll') {
       if (!roll) throw new KitRuleError(`${label}: role o dado antes.`);
       if (!binds) {
@@ -1531,9 +1543,13 @@ export function takeLateArchetype(
       };
     }),
   };
-  // An archetype with its own Chi die raises the levels already concluded, and
-  // one with Mana gives the reserve for them.
-  return shiftManaMax(kit, state, shiftEnergyMax(kit, state, taken));
+  // An archetype with its own HP or Chi die raises the levels already concluded,
+  // and one with Mana gives the reserve for them.
+  return shiftManaMax(
+    kit,
+    state,
+    shiftEnergyMax(kit, state, shiftHpMax(kit, state, taken))
+  );
 }
 
 /** How many attribute points and general talents one level gives. */

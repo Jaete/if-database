@@ -46,8 +46,8 @@ const castingNote = (opensAt: number[], level: number) => {
 /** Before and after of the reserves the archetype touches. */
 const Changes = ({ option, level, givesMana }: IProps) => {
   const handles = useCssHandles(KitFlowHandles);
-  const { mana, chiMax, chiDie, casting } = option;
-  if (!mana && !chiMax && !chiDie && !casting) return null;
+  const { hpMax, hitDie, mana, chiMax, chiDie, casting } = option;
+  if (!hitDie && !mana && !chiMax && !chiDie && !casting) return null;
   const spells = casting && castingNote(casting.opensAt, level);
   const perLevel = chiDie
     ? fixedHpGain(chiDie.to) - fixedHpGain(chiDie.from)
@@ -65,6 +65,29 @@ const Changes = ({ option, level, givesMana }: IProps) => {
           </tr>
         </thead>
         <tbody>
+          {hpMax && (
+            <tr>
+              <th scope="row">Vida máxima</th>
+              <td>{hpMax.from} PV</td>
+              <td>
+                <b>{hpMax.to} PV</b>
+                <small>Conta os níveis já concluídos.</small>
+              </td>
+            </tr>
+          )}
+          {hitDie && (
+            <tr>
+              <th scope="row">Dado de Vida</th>
+              <td>d{hitDie.from}</td>
+              <td>
+                <b>d{hitDie.to}</b>
+                <small>
+                  Metade fixa de {fixedHpGain(hitDie.to)}, em todos os níveis.
+                  As rolagens antigas ficam como estão.
+                </small>
+              </td>
+            </tr>
+          )}
           {mana && (
             <tr>
               <th scope="row">Mana</th>
@@ -136,11 +159,13 @@ const Changes = ({ option, level, givesMana }: IProps) => {
           )}
         </tbody>
       </table>
-      <p className={handles.kfChangesSame}>
-        {chiMax || chiDie
-          ? `A vida não muda${!mana && givesMana ? ', e ele não recebe Mana' : ''}.`
-          : 'Vida e Chi não mudam.'}
-      </p>
+      {!hitDie && (
+        <p className={handles.kfChangesSame}>
+          {chiMax || chiDie
+            ? `A vida não muda${!mana && givesMana ? ', e ele não recebe Mana' : ''}.`
+            : 'Vida e Chi não mudam.'}
+        </p>
+      )}
     </>
   );
 };

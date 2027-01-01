@@ -74,6 +74,8 @@ export interface IClassOverlay {
   };
   /** An archetype's own energy die; the quote states die, level and attribute. */
   archetypeEnergy?: (IKitEnergyRule & { id: string; quote: string })[];
+  /** An archetype's own Hit Die; the quote names the archetype and the die. */
+  archetypeHitDie?: { id: string; die: string; quote: string }[];
   /** The class's own energy die; the quote states die and attribute. */
   classEnergy?: IKitEnergyRule & { quote: string };
   /**

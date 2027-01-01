@@ -114,7 +114,7 @@ export async function POST(
         return NextResponse.json(
           roll
             ? await roll(id, actor, sealed, archetypeId)
-            : await rollHp(id, actor, sealed)
+            : await rollHp(id, actor, sealed, archetypeId)
         );
       }
       // Class 2.0: the archetype taken after its level.

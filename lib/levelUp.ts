@@ -446,6 +446,10 @@ export interface IKitArchetypeOption {
   roles: string[];
   quote?: string;
   description: string[];
+  /** Maximum HP before and after taking it, when it moves. */
+  hpMax?: { from: number; to: number };
+  /** The Hit Die it changes, on every level. */
+  hitDie?: { from: number; to: number };
   /** Maximum Chi before and after taking it, when it moves. */
   chiMax?: { from: number; to: number };
   /** The Chi die it changes, from `fromLevel` on. */

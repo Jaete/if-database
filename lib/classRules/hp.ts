@@ -15,6 +15,14 @@ export function hitDieSides(hitDie: string | undefined): number | null {
   return Number.isFinite(sides) && sides >= 2 ? sides : null;
 }
 
+/** HP die of the sheet: the archetype's own, else the class's. */
+export const hpDieOf = (
+  kit: Pick<IClassKit, 'archetypes' | 'hitDie'>,
+  archetypeId: string | null | undefined
+): number | null =>
+  hitDieSides(kit.archetypes.find((a) => a.id === archetypeId)?.hitDie) ??
+  hitDieSides(kit.hitDie);
+
 /** The fixed value offered instead of rolling: half the die (d10 → 5). */
 export const fixedHpGain = (die: number) => Math.floor(die / 2);
 

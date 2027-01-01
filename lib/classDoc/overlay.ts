@@ -283,6 +283,19 @@ export function applyOverlay(
     } else archetype.energy = [...(archetype.energy ?? []), rule];
   }
 
+  for (const { id, die, quote } of overlay.archetypeHitDie ?? []) {
+    const where = `archetype:${id}`;
+    if (!quoted(where, quote)) continue;
+    const archetype = archetypeOf(id);
+    if (!archetype) fail(where, 'Alvo do Dado de Vida não existe.');
+    else if (
+      !new RegExp(`\\b${die}\\b`).test(quote) ||
+      !loosely(quote).includes(loosely(archetype.name))
+    ) {
+      fail(where, 'Dado de Vida ou arquétipo fora do trecho citado.');
+    } else archetype.hitDie = die;
+  }
+
   for (const { id, ref, quote, ...grant } of overlay.archetypeProficiencies ??
     []) {
     const where = `archetype:${id}`;
