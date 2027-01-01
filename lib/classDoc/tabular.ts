@@ -43,7 +43,7 @@ import { applyFields, limitOf, parseCosts } from './powers';
 
 export const BASE_HEADING = /^([A-Z]{2,5}-B\d+) [—-] (.+?) \(n[íi]vel (\d+)\)$/;
 export const ABILITY_HEADING =
-  /^([A-Z]{2,5}-(?:A\d+-N\d+|[A-Z]{2}-\d{2}|[A-Z]{3}-N\d+)) [—-] (.+?) \(n[íi]vel (\d+)\)$/;
+  /^([A-Z]{2,5}-(?:A\d+-N\d+|[A-Z]{2}-\d{2}|[A-Z]{3,4}-N\d+)) [—-] (.+?) \(n[íi]vel (\d+)\)$/;
 export const TECHNIQUE_HEADING =
   /^([A-Z]{2,5}(?:-[A-Z]{2,3})?-T\d+|[A-Z]{2,5}-TG-\d+) [—-] (.+?) \(n[íi]vel (\d+)\)$/;
 const TECHNIQUE_START = /^[A-Z]{2,5}(?:(?:-[A-Z]{2,3})?-T|-TG-)\d+/;

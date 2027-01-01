@@ -202,6 +202,7 @@ export const INFO_LABELS: Record<string, string> = {
   'Proficiência em armas': 'Proficiências em armas',
   'Proficiência em armaduras': 'Proficiências em armaduras',
   Armaduras: 'Proficiências em armaduras',
+  'Armaduras e vestimentas': 'Proficiências em armaduras',
   Escudos: 'Proficiências em escudos',
 };
 

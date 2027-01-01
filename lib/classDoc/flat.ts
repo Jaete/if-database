@@ -29,7 +29,7 @@ import {
  * table of "Benefícios" and an appendix that numbers the archetypes.
  */
 
-const APPENDIX = /^Apêndice privado\b/;
+const APPENDIX = /^Apêndice (?:privado\b|administrativo [—-] Não publicar$)/;
 
 export const isFlat = (sections: ISection[]) =>
   isTabular(sections) &&
@@ -240,8 +240,15 @@ export function parseFlat(ctx: IParseContext, sections: ISection[]) {
       } else if (/^(?:Habilidades-base$|Técnicas )/.test(title)) {
         archetypes = false;
         rules(section);
+      } else if (
+        /^(?:Recursos e conjuração|Aprendizado e utilização)$/.test(title)
+      ) {
+        rules(section);
       } else if (archetypes) {
-        const index = slots.get(fold(title));
+        // With no order table, the sections themselves are the order.
+        const index = slots.size
+          ? slots.get(fold(title))
+          : String(ctx.kit.archetypes.length + 1).padStart(2, '0');
         if (!index) {
           error(ctx, title, 'Arquétipo fora da ordem de desenvolvimento.');
         }
@@ -275,9 +282,12 @@ export function parseFlat(ctx: IParseContext, sections: ISection[]) {
       headed(section, BASE_HEADING, 'base');
     } else if (current && ABILITY_HEADING.test(title)) {
       headed(section, ABILITY_HEADING, 'archetype', current.id);
-    } else if (area === 'Técnicas gerais' && TECHNIQUE_HEADING.test(title)) {
+    } else if (
+      /^Técnicas gerais(?: \(\d+\))?$/.test(area) &&
+      TECHNIQUE_HEADING.test(title)
+    ) {
       headed(section, TECHNIQUE_HEADING, 'general');
-    } else if (area === 'Técnicas exclusivas de arquétipo') {
+    } else if (/^Técnicas exclusivas(?: de arquétipo| \(\d+\))$/.test(area)) {
       if (owner && TECHNIQUE_HEADING.test(title)) {
         headed(section, TECHNIQUE_HEADING, 'exclusive', owner.id);
       } else {
@@ -285,7 +295,10 @@ export function parseFlat(ctx: IParseContext, sections: ISection[]) {
         if (owner) rules(section);
         else error(ctx, title, 'Arquétipo desconhecido.', section.line);
       }
-    } else if (area === 'Técnicas gerais e exclusivas') {
+    } else if (
+      area === 'Técnicas gerais e exclusivas' ||
+      area === 'Aprendizado e utilização'
+    ) {
       rules(section);
     }
   }
