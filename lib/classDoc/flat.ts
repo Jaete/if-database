@@ -73,7 +73,7 @@ function classTitle(ctx: IParseContext, section: ISection) {
 }
 
 /** The shared info table, plus what this document names differently. */
-function fundamentals(ctx: IParseContext, section: ISection) {
+export function fundamentals(ctx: IParseContext, section: ISection) {
   info(ctx, section);
   const row = (label: string) => ctx.kit.info.find((i) => i.label === label);
   const weapons = row('Armas');
@@ -83,7 +83,7 @@ function fundamentals(ctx: IParseContext, section: ISection) {
     ctx.kit.classType = `Classe ${type.value.toLocaleLowerCase('pt-BR')}`;
   // Mana is the class's own reserve rule (overlay): the die named here is Chi's.
   const chi = row('Dado de Chi');
-  if (chi) {
+  if (chi && /^d\d+$/.test(chi.value)) {
     ctx.kit.energyDie = `${chi.value} (Chi)`;
     ctx.kit.resourceLabel = 'Chi (PC)';
   }
@@ -94,7 +94,7 @@ const DEVELOPMENT = /^\+(\d+) pontos de atributo e (\d+) talento universal$/;
 const MILESTONE = /^(?:escolha de arquétipo\b|habilidade de arquétipo$)/i;
 
 /** "Nível | Prof / círculo máximo | Benefícios", gains split by ";". */
-function progression(ctx: IParseContext, section: ISection) {
+export function progression(ctx: IParseContext, section: ISection) {
   for (const block of section.blocks) {
     if (block.kind !== 'table') {
       rule(ctx, section.title, block);
@@ -154,7 +154,7 @@ function slotsOf(sections: ISection[]) {
   return slots;
 }
 
-function archetypeBlock(
+export function archetypeBlock(
   ctx: IParseContext,
   entry: IKitArchetype,
   block: IBlock

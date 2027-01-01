@@ -209,7 +209,20 @@ export function headedAbility(
   const paragraphs: string[] = [];
   let summary: string | undefined;
   let labelled = false;
+  const tables: IKitTable[] = [];
   for (const block of section.blocks.flatMap(ownParagraphs)) {
+    // Lists and tables of the full text, in the layouts that name every power.
+    if (named && labelled && block.kind === 'bullets') {
+      paragraphs.push(block.raw.map(clean).join('\n'));
+      take(ctx, block);
+      continue;
+    }
+    if (named && labelled && block.kind === 'table') {
+      paragraphs.push(`[[tabela:${tables.length}]]`);
+      tables.push(tableOf(block.raw));
+      take(ctx, block);
+      continue;
+    }
     if (block.kind !== 'p') {
       error(ctx, ref, 'Bloco não reconhecido na habilidade.');
       continue;
@@ -280,6 +293,7 @@ export function headedAbility(
     origin
   );
   power.ref = ref;
+  if (tables.length) power.tables = tables;
   if (archetypeId) power.archetypeId = archetypeId;
   applyData(ctx, power, fields);
   ctx.kit.powers.push(power);

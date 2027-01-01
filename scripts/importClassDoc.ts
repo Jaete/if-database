@@ -53,6 +53,7 @@ const IMPORTABLE: Record<string, IClassImportConfig> = {
   invocador: { replacesSameSlug: true },
   necromante: { replacesSameSlug: true },
   'cavaleiro-das-trevas': { replacesSameSlug: true },
+  clerigo: { replacesSameSlug: true },
 };
 
 const DOCS_DIR =

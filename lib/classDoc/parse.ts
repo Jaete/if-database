@@ -17,6 +17,7 @@ import {
   type IPowerText,
 } from './powers';
 import { isTabular, parseTabular } from './tabular';
+import { isTitled, parseTitled } from './titled';
 import type { IClassDocIssue } from './types';
 
 const UNSETTLED = /conferir/i;
@@ -822,6 +823,10 @@ function media(ctx: IParseContext, section: ISection) {
 export function parseSections(ctx: IParseContext, sections: ISection[]) {
   if (isCompact(sections)) {
     parseCompact(ctx, sections);
+    return;
+  }
+  if (isTitled(sections)) {
+    parseTitled(ctx, sections);
     return;
   }
   if (isFlat(sections)) {
