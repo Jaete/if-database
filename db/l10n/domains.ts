@@ -1,6 +1,6 @@
 import { classSlug } from './classes';
 
-/** The 43 canonical domains: identity only, powers are still to be rewritten. */
+/** The 43 canonical domains. */
 export const DOMAIN_NAMES = [
   'Ar',
   'Animais',
@@ -52,7 +52,8 @@ export const domainSlug = (name: string): string => classSlug(name);
 /**
  * Other names seen in the forum posts and in earlier records, keyed by slug:
  * typos, singular/plural and the renames the narrator approved ("Trevas",
- * "Eletricidade", "Escamados").
+ * "Eletricidade", "Escamados"), plus the headings of the domain catalog
+ * ("Sombra", and "Vermes" for what is listed here as "Pragas").
  */
 export const DOMAIN_ALIASES: Record<string, string> = {
   reposo: 'repouso',
@@ -62,6 +63,8 @@ export const DOMAIN_ALIASES: Record<string, string> = {
   escamados: 'escamosos',
   trevas: 'escuridao',
   eletricidade: 'relampago',
+  sombra: 'sombras',
+  vermes: 'pragas',
 };
 
 const BY_SLUG = new Map<string, string>(

@@ -4,20 +4,16 @@ import { isDeepStrictEqual } from 'node:util';
 import mongoose from 'mongoose';
 import { getConnectionString } from '../lib/db';
 import Domain from '../db/domains/domains';
-import Spell from '../db/spells/spells';
-import type ISpell from '../db/spells/spell.d';
 import { DOMAIN_ALIASES, resolveDomain } from '../db/l10n/domains';
 import { ORDER_SHARED_RULES } from '../lib/pantheon/orderRules';
-import {
-  parseOrdersDocument,
-  type IParsedOrder,
-} from '../services/deificOrderDoc.service';
+import { parseOrdersDocument } from '../services/deificOrderDoc.service';
 import {
   getDeificOrderByDeity,
   saveImportedOrder,
 } from '../services/deificOrder.service';
 import { getAllDeities } from '../services/deity.service';
 import { syncCanonicalDomains } from '../services/domain.service';
+import { linkGrantedSpells } from '../services/grantedSpellLink.service';
 
 /**
  * Imports the Deific Orders of the narrator's document. Dry run unless
@@ -36,30 +32,6 @@ const FILE =
 
 const option = (args: string[], name: string): string | undefined =>
   args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
-
-/** Links each spell to its record by exact name, when the circle agrees. */
-async function linkSpells(parsed: IParsedOrder[]): Promise<string[]> {
-  const names = parsed.flatMap((p) => p.order.grantedSpells.map((s) => s.name));
-  const records = await Spell.find({ name: { $in: names } })
-    .select('name slug circle status')
-    .lean<Pick<ISpell, 'name' | 'slug' | 'circle' | 'status'>[]>();
-  const byName = new Map(records.map((r) => [r.name, r]));
-
-  return parsed.flatMap(({ order, deityName }) =>
-    order.grantedSpells.flatMap((spell) => {
-      const found = byName.get(spell.name);
-      const where = `${deityName}, ${spell.level}º círculo: ${spell.name}`;
-      if (!found) return [`${where} (sem registro)`];
-      if (found.circle !== spell.level) {
-        return [`${where} (registro é de ${found.circle}º círculo)`];
-      }
-      spell.spellSlug = found.slug;
-      return found.status === 'draft' || found.status === 'archived'
-        ? [`${where} (vinculada, mas não publicada)`]
-        : [];
-    })
-  );
-}
 
 async function main() {
   const args = process.argv.slice(2);
@@ -82,7 +54,12 @@ async function main() {
   }
 
   await mongoose.connect(getConnectionString());
-  const unresolved = await linkSpells(orders);
+  const unresolved = await linkGrantedSpells(
+    orders.map(({ order, deityName }) => ({
+      owner: deityName,
+      spells: order.grantedSpells,
+    }))
+  );
   const deities = new Map((await getAllDeities()).map((d) => [d.slug, d]));
 
   console.log(`${orders.length} Ordens no documento\n`);
