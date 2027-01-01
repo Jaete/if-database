@@ -21,7 +21,16 @@ export interface IImportOptions {
   dryRun?: boolean;
 }
 
-const VOLATILE = ['_id', '__v', 'createdAt', 'updatedAt', 'importHash'];
+/** Written by the app around the imported content: never part of the hash. */
+const APP_FIELDS = ['art'];
+const VOLATILE = [
+  '_id',
+  '__v',
+  'createdAt',
+  'updatedAt',
+  'importHash',
+  ...APP_FIELDS,
+];
 
 const sorted = (value: unknown): unknown => {
   if (Array.isArray(value)) return value.map(sorted);
@@ -87,7 +96,13 @@ export async function saveImported<T>(
   }
 
   if (!dryRun) {
-    doc.overwrite({ ...data, importHash, createdAt: doc.get('createdAt') });
+    const kept = APP_FIELDS.filter((field) => doc.get(field) !== undefined);
+    doc.overwrite({
+      ...data,
+      ...Object.fromEntries(kept.map((field) => [field, doc.get(field)])),
+      importHash,
+      createdAt: doc.get('createdAt'),
+    });
     await doc.save();
   }
   return { result: 'updated' };

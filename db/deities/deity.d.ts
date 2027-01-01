@@ -58,6 +58,8 @@ export default interface IDeity {
   /** "o guardião", "a fúria"... */
   epithet?: string;
   image?: string;
+  /** Reduced local copy of `image`; `from` is the address it was made from. */
+  art?: { src: string; from: string };
   summary: string;
   category: TDeityCategory;
   /** Absent when the post does not settle it. */

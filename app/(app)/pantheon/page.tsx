@@ -1,4 +1,5 @@
 import { connectDB } from '@/lib/db';
+import { deityArt } from '@/lib/pantheon/art';
 import { DEITY_ROSTER } from '@/lib/pantheon/roster';
 import { getDeityCards } from '@/services/deity.service';
 import { deitySlug } from '@/services/deityTopic.service';
@@ -21,7 +22,7 @@ export default async function PantheonPage() {
         ...entry,
         slug,
         page: deity && {
-          image: deity.image,
+          image: deityArt(slug, deity),
           keywords: [
             ...deity.titles,
             ...deity.portfolio,

@@ -67,6 +67,15 @@ const DeitySchema = new Schema<IDeity>(
         message: 'Use um link http(s) ou uma imagem enviada.',
       },
     },
+    art: {
+      type: new Schema(
+        {
+          src: { type: String, required: true },
+          from: { type: String, required: true },
+        },
+        { _id: false }
+      ),
+    },
     summary: { type: String, default: '' },
     category: {
       type: String,

@@ -68,6 +68,8 @@ const PantheonIndex = ({ groups }: IProps) => {
             alt=""
             fill
             sizes="(max-width: 600px) 50vw, 240px"
+            // The route that makes a missing copy answers with a redirect.
+            unoptimized={deity.page.image.startsWith('/api/deities/')}
           />
         ) : (
           <i className={handles.pantheonInitial} aria-hidden="true">

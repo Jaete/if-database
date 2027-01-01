@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { connectDB } from '@/lib/db';
+import { deityArt } from '@/lib/pantheon/art';
 import {
   getDeificOrderByDeity,
   withListedSpellLinks,
@@ -27,7 +28,9 @@ export default async function DeityPage({
   return (
     <main>
       <DeityScreen
-        deity={JSON.parse(JSON.stringify(deity))}
+        deity={JSON.parse(
+          JSON.stringify({ ...deity, image: deityArt(slug, deity) })
+        )}
         order={
           order
             ? JSON.parse(JSON.stringify(await withListedSpellLinks(order)))

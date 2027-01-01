@@ -17,11 +17,11 @@ export async function getAllDeities() {
 /** What the Pantheon index shows and searches; the lore stays in the database. */
 export async function getDeityCards() {
   return Deity.find()
-    .select('-_id slug name image titles portfolio domains.label orderName')
+    .select('-_id slug name image art titles portfolio domains.label orderName')
     .lean<
       (Pick<
         IDeity,
-        'slug' | 'name' | 'image' | 'titles' | 'portfolio' | 'orderName'
+        'slug' | 'name' | 'image' | 'art' | 'titles' | 'portfolio' | 'orderName'
       > & { domains: { label: string }[] })[]
     >();
 }
