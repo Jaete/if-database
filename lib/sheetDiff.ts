@@ -49,6 +49,7 @@ export const FIELD_LABELS: Record<string, string> = {
   experience: 'Experiência',
   chi: 'Chi',
   mana: 'Mana',
+  faith: 'Fé',
   proficiencyBonus: 'Proficiência',
   combat: 'Combate',
   stats: 'Atributos',

@@ -324,6 +324,31 @@ export function applyOverlay(
     }
   }
 
+  if (overlay.faith) {
+    const { quote, bonuses, ...rule } = overlay.faith;
+    if (quoted('faith', quote)) {
+      if (
+        !quote.includes(ATTRIBUTE_ABBR[rule.attribute]) ||
+        !quote.includes(String(rule.base))
+      ) {
+        fail('faith', 'Base ou atributo fora do trecho citado.');
+      } else {
+        const found = (bonuses ?? []).flatMap((bonus) => {
+          const power = byRef(bonus.ref);
+          if (!power) fail(bonus.ref, 'Habilidade não existe.');
+          else if (
+            quoted(bonus.ref, bonus.quote, power) &&
+            bonus.quote.includes(String(bonus.amount))
+          ) {
+            return [{ powerId: power.id, amount: bonus.amount }];
+          } else fail(bonus.ref, 'Bônus de Fé fora do trecho citado.');
+          return [];
+        });
+        kit.faith = { ...rule, ...(found.length ? { bonuses: found } : {}) };
+      }
+    }
+  }
+
   if (overlay.classCasting) {
     const { quote, circlesQuote, knownQuote, ...rule } = overlay.classCasting;
     const where = 'classCasting';

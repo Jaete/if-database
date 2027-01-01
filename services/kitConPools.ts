@@ -1,5 +1,10 @@
 import CharacterClassModel from '../db/classes/classes';
 import type { IClassKit } from '../db/classes/classKit.d';
+import {
+  faithToStore,
+  storedFaith,
+  type IFaithSource,
+} from '../lib/classRules/faith';
 import { classEnergyAttribute } from '../lib/classRules/hp';
 import type { IClassPicks } from '../db/players/player.d';
 import {
@@ -114,6 +119,59 @@ export async function applyKitConPools(
   const moved = await movePools(stored, data, picks);
   heldAfter(stored, typedIn, data, moved);
   clampToMax(stored, typedIn, data);
+  await applyKitFaith(stored, data, picks);
+}
+
+/**
+ * Faith of a staff save: the points held never grow with the maximum and are
+ * cut to a lower one, unless the staff typed them. A class change drops the old
+ * pool. `full` is for a sheet still in creation, where nothing was spent.
+ */
+export async function applyKitFaith(
+  stored: Doc,
+  data: Doc,
+  picks?: IClassPicks | null,
+  { full = false } = {}
+): Promise<void> {
+  const classId = String(stored.classId ?? '');
+  const nextId = 'classId' in data ? String(data.classId ?? '') : classId;
+  const left = nextId !== classId;
+  const touched = ['faith', 'playerStats', 'archetype'].some((k) => k in data);
+  if (!left && !touched && picks === undefined) return;
+
+  const klass = /^[0-9a-f]{24}$/i.test(nextId)
+    ? await CharacterClassModel.findById(nextId)
+        .select('edition kit')
+        .lean<{ edition?: number; kit?: IClassKit }>()
+    : null;
+  if (klass?.edition !== 2 || !klass.kit?.faith) {
+    if (left && (stored.faith || data.faith)) data.faith = null;
+    return;
+  }
+
+  const old = storedFaith(stored.faith);
+  const sent = 'faith' in data ? storedFaith(data.faith) : old;
+  const typedCurrent =
+    !left && sent.current !== old.current ? sent.current : undefined;
+  const after = {
+    ...stored,
+    ...data,
+    ...(picks === undefined ? {} : { classPicks: picks }),
+    faith: left ? {} : sent,
+  } as IFaithSource;
+  const faith = faithToStore(
+    klass.kit,
+    left || full ? null : (stored as IFaithSource),
+    after,
+    typedCurrent
+  );
+  if (
+    'faith' in data ||
+    left ||
+    JSON.stringify(faith) !== JSON.stringify(old)
+  ) {
+    data.faith = faith;
+  }
 }
 
 /** A lowered maximum cuts the current value, unless the staff typed one. */

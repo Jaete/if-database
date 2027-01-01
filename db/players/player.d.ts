@@ -116,6 +116,8 @@ export interface IClassPicks {
 export default interface IPlayer extends ICitizen {
   /** Mana reserve of a class 2.0 archetype; `null` once lost. */
   mana?: { current: number; max: number } | null;
+  /** Faith: `current` absent = full pool; `max` and `dc` are staff overrides. */
+  faith?: { current?: number; max?: number; dc?: number } | null;
   /** Chi and Mana no maximum shows right now; server only, never read out. */
   reserveHeld?: { chi?: number; mana?: number } | null;
   // Chave para db/users, onde forumUserId é unique + sparse.

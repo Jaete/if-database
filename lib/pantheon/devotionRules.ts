@@ -10,7 +10,7 @@ import type { TChannelingAffinity } from '../../db/deificOrders/deificOrder.d';
 import type IDeity from '../../db/deities/deity';
 import type IDomain from '../../db/domains/domain';
 import { optionSetOf } from '../classRules/options';
-import { grantedPowers, slotLevels } from '../classRules/slots';
+import { grantedPowers, slottedTechniques } from '../classRules/slots';
 import type { IClassSheet } from '../classRules/types';
 import { slugify } from '../raceDoc/text';
 
@@ -204,11 +204,7 @@ export function heldDevotion(kit: IClassKit, sheet: IClassSheet) {
 
   const domainSets = setsFrom('deity-domains');
   // Only a technique that holds a slot now counts.
-  const free = slotLevels(kit, sheet.level, sheet.archetype?.id);
-  const taught = sheet.techniques.flatMap((pick) => {
-    const at = free.indexOf(pick.slotLevel);
-    if (at < 0) return [];
-    free.splice(at, 1);
+  const taught = slottedTechniques(kit, sheet).flatMap((pick) => {
     const power = kit.powers.find((p) => p.id === pick.powerId);
     const set = power && optionSetOf(kit, power);
     return set && domainSets.has(set.id) && pick.option ? [pick.option] : [];

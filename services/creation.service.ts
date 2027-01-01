@@ -170,7 +170,10 @@ import {
   normalizeSpellDC,
   SheetEditError,
   assertHiddenPoolsUntouched,
+  normalizeFaith,
 } from './sheetEdit';
+import { applyKitFaith } from './kitConPools';
+import { faithMaxOf } from '../lib/classRules/faith';
 import { pickWritablePlayerFields } from '../db/players/publicFields';
 import {
   parseStaffSpeed,
@@ -1251,6 +1254,7 @@ async function recomputeKit(
   // it had there was acquired yet.
   unset.mana = '';
   unset.reserveHeld = '';
+  unset.faith = '';
 
   if (loaded) {
     if (picks?.techniques || picks?.choices) {
@@ -1283,6 +1287,20 @@ async function recomputeKit(
     set.mana = { current: max, max };
     // Mongo refuses to set and unset the same path.
     delete unset.mana;
+  }
+
+  if (loaded?.kit.faith && totals) {
+    const max = faithMaxOf(loaded.kit, {
+      level: 1,
+      classPicks: set.classPicks,
+      playerStats: {
+        [loaded.kit.faith.attribute]: {
+          total: totals[loaded.kit.faith.attribute].total,
+        },
+      },
+    });
+    set.faith = { current: max };
+    delete unset.faith;
   }
 
   const grants = loaded?.kit.creation?.equipment.grants ?? [];
@@ -2807,6 +2825,7 @@ const FIELD_LABELS: Record<string, string> = {
   alignment: 'Tendência',
   chi: 'Chi',
   mana: 'Mana',
+  faith: 'Fé',
   proficiencyBonus: 'Proficiência',
   combat: 'Combate',
   stats: 'Atributos',
@@ -2899,6 +2918,14 @@ export async function approveSheet(
 
   const data = pickWritablePlayerFields(edits.fields);
   normalizeSkills(data);
+  try {
+    normalizeFaith(data);
+  } catch (error) {
+    if (error instanceof SheetEditError) {
+      throw new CreationError(error.message, error.status);
+    }
+    throw error;
+  }
   // `staffSpeed` lives in `creation`, so it is not a writable field.
   const fieldsIn = isRecord(edits.fields) ? edits.fields : {};
   const hasSpeed = 'staffSpeed' in fieldsIn;
@@ -2952,6 +2979,11 @@ export async function approveSheet(
       throw error;
     }
   }
+
+  // Nothing was spent yet: the pool of a sheet in creation is full.
+  await applyKitFaith(sheet as unknown as Doc, data, undefined, {
+    full: true,
+  });
 
   // Os rótulos do que mudou (nunca os valores).
   const labels = [

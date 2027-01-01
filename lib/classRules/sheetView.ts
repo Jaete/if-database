@@ -31,6 +31,7 @@ import {
   type IKnownBudget,
   type ISpellArchetype,
 } from './casting';
+import { faithView, type IKitSheetFaith } from './faith';
 import { ENERGY_ATTRIBUTE_SET, energyAttributeAt } from './hp';
 import { toClassSheet, type IPlayerClassSource } from './fromPlayer';
 import { heldChoices, heldParent, optionSetOf, replacementOf } from './options';
@@ -135,6 +136,8 @@ export interface IKitSheetView {
   /** Level choices of the class itself (weapon family), made or due. */
   levelSets?: IKitSheetLevelSet[];
   devotion?: IKitSheetDevotion;
+  /** Only for a published class with a faith rule. */
+  faith?: IKitSheetFaith;
 }
 
 export { usesArchetypeDc };
@@ -352,6 +355,8 @@ function combatRules(
 export interface IKitSheetSource extends IPlayerClassSource {
   classId?: unknown;
   playerStats?: Partial<Record<AttributeKey, { modifier?: number }>>;
+  proficiencyBonus?: number;
+  faith?: unknown;
 }
 
 export function buildKitSheet(
@@ -644,6 +649,9 @@ export function buildKitSheet(
   }
 
   const combat = published ? combatRules(kit, sheet) : undefined;
+  const faith = published
+    ? faithView(kit, player, player.proficiencyBonus ?? pb)
+    : undefined;
 
   const nextSlotLevel = slotLevels(kit, MAX_LEVEL, sheet.archetype?.id).find(
     (level) => level > sheet.level
@@ -680,5 +688,6 @@ export function buildKitSheet(
     ...(combat ? { combat } : {}),
     ...(levelSets.length ? { levelSets } : {}),
     ...(devotion ? { devotion } : {}),
+    ...(faith ? { faith } : {}),
   };
 }

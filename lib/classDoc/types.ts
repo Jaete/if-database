@@ -11,6 +11,7 @@ import type {
   IKitProficiencyGrant,
   IKitRequirement,
   IKitChoiceSet,
+  IKitFaithRule,
 } from '../../db/classes/classKit.d';
 import type { AttributeKey } from '../stats';
 
@@ -201,6 +202,11 @@ export interface IClassOverlay {
     pending?: string[];
     quote: string;
   }[];
+  /** Faith pool; each bonus quotes the technique that gives it. */
+  faith?: Omit<IKitFaithRule, 'bonuses'> & {
+    quote: string;
+    bonuses?: { ref: string; amount: number; quote: string }[];
+  };
   resources?: {
     id: string;
     name: string;

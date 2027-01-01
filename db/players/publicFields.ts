@@ -34,6 +34,7 @@ export const PLAYER_PUBLIC_FIELDS = [
   'experience',
   'chi',
   'mana',
+  'faith',
   'proficiencyBonus',
   'combat',
   'stats',

@@ -59,6 +59,7 @@ import {
   type IVisibleIds,
   type TPool,
 } from '../lib/levelUpKit';
+import { faithToStore, type IFaithSource } from '../lib/classRules/faith';
 import { opensAt } from '../lib/classRules/casting';
 import { classEnergyAttribute, energyAttributeAt } from '../lib/classRules/hp';
 import {
@@ -230,12 +231,19 @@ const reserveMemory = (player: PlayerDoc, state: IKitState): Doc => ({
     : {}),
 });
 
-const write = (player: PlayerDoc, fields: Doc) => () =>
-  PlayerModel.findOneAndUpdate(
+/** A change of the maximum Faith goes with the points held, in one write. */
+const write = (kit: IClassKit, player: PlayerDoc, fields: Doc) => () => {
+  const before = player as unknown as IFaithSource;
+  const faith = faithToStore(kit, before, {
+    ...before,
+    ...fields,
+  } as IFaithSource);
+  return PlayerModel.findOneAndUpdate(
     guardOf(player),
-    { $set: fields },
+    { $set: { ...fields, ...(faith ? { faith } : {}) } },
     { returnDocument: 'after' }
   ).lean<PlayerDoc>();
+};
 
 const noveltiesWith = (
   player: PlayerDoc,
@@ -945,6 +953,7 @@ export async function sealKit(
     actor,
     { level, reason: `Nível ${level} selado: ${lock.summary}` },
     write(
+      ctx.kit,
       player,
       fieldsOf(next, {
         ...reserveMemory(player, next),
@@ -1004,6 +1013,7 @@ export async function reopenKit(
     actor,
     { level, reason: `Nível ${level} reaberto: ${why}` },
     write(
+      ctx.kit,
       player,
       fieldsOf(next, {
         ...reserveMemory(player, next),
@@ -1064,7 +1074,7 @@ export async function editKitLevel(
     'edit',
     actor,
     { level, reason: `Escolhas do nível ${level} editadas: ${why}` },
-    write(player, fieldsOf(next, reserveMemory(player, next)))
+    write(ctx.kit, player, fieldsOf(next, reserveMemory(player, next)))
   );
   return { level };
 }
@@ -1090,13 +1100,14 @@ async function loadOwned(playerId: string, actor: IActor) {
 }
 
 async function writeOwned(
+  kit: IClassKit,
   player: PlayerDoc,
   fields: Doc,
   actor: IActor,
   reason: string
 ) {
   const before = await rawSheet(player._id);
-  const saved = await write(player, fields)();
+  const saved = await write(kit, player, fields)();
   if (!saved) {
     throw new LevelUpError('A ficha mudou. Recarregue e tente de novo.', 409);
   }
@@ -1133,6 +1144,7 @@ export async function chooseLateArchetype(
   const name =
     ctx.kit.archetypes.find((a) => a.id === next.archetypeSlug)?.name ?? '';
   await writeOwned(
+    ctx.kit,
     player,
     {
       archetype: { slug: next.archetypeSlug },
@@ -1306,6 +1318,7 @@ export async function answerKitPicks(
   const picks = picksOf(sheet);
   const { chi } = shiftEnergyMax(ctx.kit, state, { ...state, picks });
   await writeOwned(
+    ctx.kit,
     player,
     {
       classPicks: picks,

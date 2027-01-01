@@ -241,6 +241,19 @@ export interface IKitEnergyRule {
   fromLevel: number;
 }
 
+/**
+ * Faith pool of the class: `base` + one point per `levelsPerPoint` class levels
+ * + the attribute modifier, at least `min`; `bonuses` come on top of that.
+ */
+export interface IKitFaithRule {
+  attribute: AttributeKey;
+  base: number;
+  levelsPerPoint: number;
+  min: number;
+  /** Techniques that raise the maximum while they hold a slot. */
+  bonuses?: { powerId: string; amount: number }[];
+}
+
 /** How a class or archetype casts: individual known spells paid with Mana. */
 export interface IKitCastingRule {
   attribute: AttributeKey;
@@ -508,6 +521,7 @@ export interface IClassKit {
   energy?: IKitEnergyRule[];
   /** The class casts; an archetype's own rule wins. */
   casting?: IKitCastingRule;
+  faith?: IKitFaithRule;
   choiceSets: IKitChoiceSet[];
   resources: IKitResource[];
   notes: IKitNote[];

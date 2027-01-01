@@ -99,7 +99,9 @@ const KitAbilities = ({ sheet }: IProps) => {
           })}
         </dl>
       )}
-      {sheet.devotion && <KitDevotion devotion={sheet.devotion} />}
+      {sheet.devotion && (
+        <KitDevotion devotion={sheet.devotion} faith={sheet.faith} />
+      )}
       <KitReader
         label="Habilidades-base"
         rows={sheet.abilities.map((entry) => ({

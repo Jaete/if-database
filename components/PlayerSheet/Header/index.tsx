@@ -53,12 +53,24 @@ const Header = ({ player, onOpenScreen }: IProps) => {
   // Only a class 2.0 archetype gives Mana; the staff may add it by hand.
   const hasMana = editable ? value('mana.max') !== undefined : !!mana;
   const addsMana = editable && !hasMana && !!classSheet;
+  // Only a class with a faith rule has it; what is stored may be absent.
+  const faith = classSheet?.faith;
+  const faithMax = faith
+    ? editable
+      ? Number(value('faith.max') ?? faith.ruleMax)
+      : faith.max
+    : 0;
+  const faithCurrent = faith
+    ? editable
+      ? Number(value('faith.current') ?? faith.current)
+      : faith.current
+    : 0;
   const manaRatio =
     mana && mana.max > 0
       ? Math.min(1, Math.max(0, mana.current / mana.max))
       : 0;
   // An emptied field keeps what was there.
-  const writeMana = (path: string) => (next: string | number | undefined) => {
+  const writeKeep = (path: string) => (next: string | number | undefined) => {
     if (next !== undefined) setField(path, next);
   };
   const hpValue = combat?.hp?.value;
@@ -188,7 +200,7 @@ const Header = ({ player, onOpenScreen }: IProps) => {
 
       <div
         className={`${handles.sheetResources}${
-          hasMana || addsMana
+          hasMana || addsMana || (hasChi && faith)
             ? ` ${applyModifiers(handles.sheetResources, 'three')}`
             : ''
         }`}
@@ -243,7 +255,7 @@ const Header = ({ player, onOpenScreen }: IProps) => {
                 path="mana.current"
                 label="Mana atual"
                 as="number"
-                onWrite={writeMana('mana.current')}
+                onWrite={writeKeep('mana.current')}
               >
                 {mana?.current}
               </EditableText>
@@ -253,7 +265,7 @@ const Header = ({ player, onOpenScreen }: IProps) => {
                   path="mana.max"
                   label="Mana máxima"
                   as="number"
-                  onWrite={writeMana('mana.max')}
+                  onWrite={writeKeep('mana.max')}
                 >
                   {mana?.max}
                 </EditableText>
@@ -269,6 +281,63 @@ const Header = ({ player, onOpenScreen }: IProps) => {
                 max={Number(value('mana.max'))}
                 onApply={(rule) => setField('mana.max', rule)}
               />
+            )}
+          </div>
+        )}
+        {faith && (
+          <div className={handles.sheetResource}>
+            <span className={handles.sheetResourceKey}>Fé</span>
+            <span className={handles.sheetResourceValue}>
+              <EditableText
+                path="faith.current"
+                label="Fé atual"
+                as="number"
+                placeholder={String(faith.current)}
+                onWrite={writeKeep('faith.current')}
+              >
+                {faith.current}
+              </EditableText>
+              <small className={handles.sheetResourceTotal}>
+                {' / '}
+                <EditableText
+                  path="faith.max"
+                  label="Fé máxima"
+                  as="number"
+                  placeholder={String(faith.ruleMax)}
+                >
+                  {faith.max}
+                </EditableText>
+              </small>
+            </span>
+            {faithMax > 0 &&
+              bar(
+                Math.min(1, faithCurrent / faithMax),
+                'Fé',
+                Math.min(faithCurrent, faithMax),
+                faithMax
+              )}
+            {editable && faithMax !== faith.ruleMax && (
+              <span className={handles.sheetResourceNote}>
+                Pela regra seria {faith.ruleMax}.{' '}
+                <button
+                  type="button"
+                  className={handles.sheetResourceRule}
+                  onClick={() => setField('faith.max', undefined)}
+                >
+                  Voltar ao da regra
+                </button>
+              </span>
+            )}
+            {editable && faithCurrent !== faithMax && (
+              <span className={handles.sheetResourceNote}>
+                <button
+                  type="button"
+                  className={handles.sheetResourceRule}
+                  onClick={() => setField('faith.current', faithMax)}
+                >
+                  Voltar ao máximo
+                </button>
+              </span>
             )}
           </div>
         )}

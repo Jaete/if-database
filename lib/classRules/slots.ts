@@ -6,7 +6,7 @@ import type {
   IKitPower,
 } from '../../db/classes/classKit.d';
 import { MAX_LEVEL } from '../xp';
-import type { IClassSheet } from './types';
+import type { IClassSheet, ISheetTechnique } from './types';
 
 export const clampLevel = (level: number) =>
   Math.min(MAX_LEVEL, Math.max(1, Math.trunc(level) || 1));
@@ -41,6 +41,20 @@ export const slotLevels = (
 /** Whether the slots at this level come from an ability: general ones only. */
 export const isGeneralSlot = (kit: IClassKit, slotLevel: number): boolean =>
   kit.powers.some((p) => !!p.generalPicks && (p.level ?? 1) === slotLevel);
+
+/** The stored techniques that hold one of the slots open now. */
+export function slottedTechniques(
+  kit: IClassKit,
+  sheet: IClassSheet
+): ISheetTechnique[] {
+  const free = slotLevels(kit, sheet.level, sheet.archetype?.id);
+  return sheet.techniques.filter((pick) => {
+    const at = free.indexOf(pick.slotLevel);
+    if (at < 0) return false;
+    free.splice(at, 1);
+    return true;
+  });
+}
 
 /** Slots still empty, as slot levels. */
 export function openSlots(kit: IClassKit, sheet: IClassSheet): number[] {

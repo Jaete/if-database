@@ -1,21 +1,28 @@
 'use client';
 
+import type { IKitSheetFaith } from '@/lib/classRules/faith';
 import type { IKitSheetDevotion } from '@/lib/pantheon/devotionRules';
 import { useCssHandles } from '@/hooks/useCssHandles';
+import LevelUpButton from '../../../LevelUpButton';
+import EditableText from '../../EditableText';
+import { useEditing } from '../../EditingContext';
 import KitArchetypeHandles from '../../KitArchetype/handles';
 import KitReader, { type IKitRow } from '../../KitReader';
 import KitAbilitiesHandles from '../handles';
 
 interface IProps {
   devotion: IKitSheetDevotion;
+  faith?: IKitSheetFaith;
 }
 
 const AFFINITY = { sagrada: 'Sagrada', sombria: 'Sombria' };
 
 /** The Deific Order, the Domains and what they give. */
-const KitDevotion = ({ devotion }: IProps) => {
+const KitDevotion = ({ devotion, faith }: IProps) => {
   const handles = useCssHandles(KitAbilitiesHandles);
   const own = useCssHandles(KitArchetypeHandles);
+  const { editable, value, setField } = useEditing();
+  const draftDc = editable ? value('faith.dc') : undefined;
   const { ability, channel, aspect, domains } = devotion;
 
   const row = (
@@ -74,6 +81,33 @@ const KitDevotion = ({ devotion }: IProps) => {
             <dd>{value}</dd>
           </div>
         ))}
+        {faith?.dc !== undefined && (
+          <div>
+            <dt>CD de Fé</dt>
+            <dd>
+              <EditableText
+                path="faith.dc"
+                label="CD de Fé"
+                as="number"
+                placeholder={String(faith.ruleDc ?? faith.dc)}
+              >
+                {faith.dc}
+              </EditableText>
+              {draftDc !== undefined && Number(draftDc) !== faith.ruleDc && (
+                <>
+                  {' '}
+                  Pela regra seria {faith.ruleDc}.
+                  <LevelUpButton
+                    variant="ghost"
+                    onClick={() => setField('faith.dc', undefined)}
+                  >
+                    Voltar ao da regra
+                  </LevelUpButton>
+                </>
+              )}
+            </dd>
+          </div>
+        )}
       </dl>
       <KitReader label="Poderes da devoção" rows={rows} />
     </section>
