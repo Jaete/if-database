@@ -5,6 +5,7 @@ import type {
   IDeitySection,
   IDivineTrait,
   TDeityCategory,
+  TDeityGender,
 } from '../db/deities/deity';
 import { classSlug } from '../db/l10n/classes';
 import { resolveDomain } from '../db/l10n/domains';
@@ -323,6 +324,17 @@ export function findDeityPost(
   return linked && named(linked) ? linked : posts.find(named);
 }
 
+/**
+ * "Deusa ..." or "Deus ..." opening the summary. Further in, only "deusa" says
+ * anything: "Neutro e Bom deus da vida" is written of Hydaelyn, whom the lore
+ * calls a goddess.
+ */
+export function summaryGender(summary: string): TDeityGender | undefined {
+  const text = plain(summary);
+  if (/\bdeusa\b/i.test(text)) return 'f';
+  return /^deus\b/i.test(text) ? 'm' : undefined;
+}
+
 export function parseDeityPost(
   post: IDeityPost,
   category: TDeityCategory
@@ -418,6 +430,9 @@ export function parseDeityPost(
   const optional = <K extends TFieldKey>(key: K) =>
     fields[key] ? { [key]: fields[key] } : {};
 
+  const gender = summaryGender(summary);
+  if (!gender) warnings.push(`gênero não definido pelo resumo: "${summary}"`);
+
   const deity: IDeity = {
     slug: deitySlug(name),
     name,
@@ -425,6 +440,7 @@ export function parseDeityPost(
     ...(image ? { image } : {}),
     summary,
     category,
+    ...(gender ? { gender } : {}),
     sections: sections.map(({ lines: body, ...section }) => ({
       ...section,
       text: joinText(body),

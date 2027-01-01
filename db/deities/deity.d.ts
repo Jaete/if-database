@@ -49,6 +49,9 @@ export interface IDivineTrait {
   needsReview: boolean;
 }
 
+/** Grammatical gender the post uses for the deity. */
+export type TDeityGender = 'f' | 'm';
+
 export default interface IDeity {
   slug: string;
   name: string;
@@ -57,6 +60,8 @@ export default interface IDeity {
   image?: string;
   summary: string;
   category: TDeityCategory;
+  /** Absent when the post does not settle it. */
+  gender?: TDeityGender;
   sections: IDeitySection[];
 
   powerLevel?: string;
@@ -81,4 +86,6 @@ export default interface IDeity {
 
   /** Forum post the record came from. */
   sourcePostId?: number;
+  /** Hash of what the importer last wrote; see `services/importGuard`. */
+  importHash?: string;
 }

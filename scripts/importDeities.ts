@@ -23,6 +23,9 @@ import { fetchTopicHtml } from '../services/forumSheet.service';
  *   npx tsx ./scripts/importDeities.ts
  *   npx tsx ./scripts/importDeities.ts --only=bahamut --apply
  *   npx tsx ./scripts/importDeities.ts --all --apply
+ *
+ * Records edited after the import, or with an approved Divine Trait, are kept
+ * and reported; `--force` overwrites them.
  */
 
 const TOPIC = 'https://isekaifantasy.forumbrasil.net';
@@ -46,6 +49,7 @@ async function main() {
   const args = process.argv.slice(2);
   const apply = args.includes('--apply');
   const all = args.includes('--all');
+  const force = args.includes('--force');
   const only = args
     .find((a) => a.startsWith('--only='))
     ?.slice('--only='.length)
@@ -97,28 +101,35 @@ async function main() {
     throw new Error(`Divindade não encontrada: ${unknown.join(', ')}`);
   }
 
-  if (!apply) {
-    console.log(
-      `\nNada gravado (${DOMAIN_NAMES.length} domínios canônicos). ` +
-        'Rode com --only=<slug> --apply para gravar.'
-    );
-    return;
-  }
-
   await mongoose.connect(getConnectionString());
-  const domains = await syncCanonicalDomains();
-  console.log(
-    `\nDomínios: ${domains.created} criados, ${domains.updated} corrigidos, ` +
-      `${(await getAllDomains()).length} no banco`
-  );
-  for (const { deity } of selected) {
-    const result = await saveImportedDeity(deity);
+  if (apply) {
+    const domains = await syncCanonicalDomains();
+    console.log(
+      `\nDomínios: ${domains.created} criados, ${domains.updated} corrigidos, ` +
+        `${(await getAllDomains()).length} no banco`
+    );
+  } else {
+    console.log(`\nPrévia (${DOMAIN_NAMES.length} domínios canônicos):`);
+  }
+  const tally: Record<string, number> = {};
+  for (const { deity } of apply ? selected : parsed) {
+    const { result, reason } = await saveImportedDeity(deity, {
+      force,
+      dryRun: !apply,
+    });
+    tally[result] = (tally[result] ?? 0) + 1;
+    console.log(`${deity.name}: ${result}${reason ? ` (${reason})` : ''}`);
+    if (!apply) continue;
     const saved = await getDeityBySlug(deity.slug);
     console.log(
-      `${deity.name}: ${result}; lido do banco: ${saved?.sections.length} seções, ` +
+      `    no banco: ${saved?.sections.length} seções, ` +
         `traço "${saved?.divineTrait?.name}", domínios ` +
         `${saved?.domains.map((d) => d.slug ?? `?${d.label}`).join(', ')}`
     );
+  }
+  console.log(`\n${JSON.stringify(tally)}`);
+  if (!apply) {
+    console.log('Nada gravado. Rode com --only=<slug> --apply para gravar.');
   }
   await mongoose.disconnect();
 }

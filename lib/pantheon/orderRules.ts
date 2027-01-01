@@ -1,0 +1,13 @@
+/**
+ * Rules shared by every Deific Order, literal from the approved Orders
+ * document (section "Conteúdo de classe — regras compartilhadas"). The Order
+ * importer warns when the document no longer matches.
+ */
+export const ORDER_SHARED_RULES: readonly string[] = [
+  'Ao adquirir o primeiro nível de Clérigo, escolha a divindade e a Ordem Deífica à qual dedica sua fé. Você recebe a habilidade inicial da Ordem e proficiência com sua arma predileta. Quando houver mais de uma arma predileta indicada para a divindade, escolha uma dentre as armas indicadas ao ingressar na Ordem. A proficiência corresponde ao tipo de arma elegível, não concede um item, relíquia, material especial, encantamento ou Especialização automática.',
+  'Escolha dois dos Domínios permitidos pela divindade. A técnica Domínio Adicional poderá conceder uma terceira escolha quando seus requisitos forem cumpridos. O poder inicial de cada Domínio é recebido no nível 1 e seu segundo poder no nível 9 de Clérigo. Escolher um Domínio ou uma Ordem não ensina automaticamente as magias que autorizam.',
+  'O poder inicial utiliza a reserva de Fé do Clérigo conforme indicado na descrição. A CD de salvaguarda de habilidades abastecidas por Fé é 8 + bônus de Proficiência + MOD CAR, salvo indicação expressa em contrário. A ativação obedece à economia normal de ações e nenhum efeito concede recursos de ação extras, salvo quando sua descrição permitir o gasto de uma ação já disponível. Os efeitos de Ordem não criam uma segunda reserva de Fé.',
+  'Cada Ordem determina a afinidade Sagrada ou Sombria de Canalizar Energia. A afinidade é uma forma de expressão divina, não uma determinação automática da moralidade. Outras manifestações elementais expressamente descritas pelos poderes ou magias seguem suas próprias regras; não substituem a afinidade de canalização.',
+  'As magias autorizadas pela Ordem podem ser aprendidas nas vagas normais de Conjuração Divina após o acesso ao círculo correspondente. O acesso aos círculos ocorre nos níveis de Clérigo 1, 4, 7, 10, 13 e 16, respectivamente, para os círculos 1º a 6º. Respeite os custos em Mana, os requisitos e as regras de cada magia. Uma autorização adicional não cria uma nova versão da magia, não gera aprendizado gratuito e não permite conjurar acima do círculo acessível.',
+  'A partir do nível 19 de Clérigo, a Ordem determina qual Aspecto da Divindade se manifesta. Sua ativação é uma Ação Bônus, custa 4 pontos de Fé, pode ser feita uma vez por Descanso Longo e dura três rodadas, contando o turno de ativação. A aparência descrita de cada Aspecto é uma representação sobrenatural de sua identidade; não concede anatomia, transformações, deslocamento, voo ou efeitos mecânicos adicionais além da descrição.',
+];

@@ -1,9 +1,14 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import Link from 'next/link';
 import type IDeificOrder from '@/db/deificOrders/deificOrder';
-import type { IOrderAbility, TAspectKind } from '@/db/deificOrders/deificOrder';
+import type {
+  IOrderAbility,
+  TChannelingAffinity,
+} from '@/db/deificOrders/deificOrder';
 import type IDeity from '@/db/deities/deity';
+import { ORDER_SHARED_RULES } from '@/lib/pantheon/orderRules';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import GameText from '../../GameText';
 import OrderHandles from './handles';
@@ -13,10 +18,9 @@ interface IProps {
   order?: IDeificOrder;
 }
 
-const ASPECT_LABELS: Record<TAspectKind, string> = {
-  impeto: 'Ímpeto',
-  amparo: 'Amparo',
-  revelacao: 'Revelação',
+const AFFINITY_LABELS: Record<TChannelingAffinity, string> = {
+  sagrada: 'Sagrada',
+  sombria: 'Sombria',
 };
 
 /** Cleric-only benefits; shows what is registered and invents nothing. */
@@ -26,14 +30,13 @@ const Order = ({ deity, order }: IProps) => {
   // do Véu"), so the name is shown as written and "Ordem Deífica" goes above it.
   const name = order?.name ?? deity.orderName;
 
-  const ability = (item: IOrderAbility, prefix?: string): ReactNode => (
-    <div key={`${prefix ?? ''}${item.name}`}>
-      <strong>{prefix ? `${prefix}: ${item.name}` : item.name}</strong>
+  const ability = (item: IOrderAbility): ReactNode => (
+    <div key={item.name}>
+      <strong>{item.name}</strong>
       <GameText text={item.text} />
     </div>
   );
 
-  const { sagrada, sombria } = order?.channeling ?? {};
   const boxes: [title: string, empty: string, content: ReactNode][] = [
     [
       'Habilidade inicial',
@@ -47,28 +50,32 @@ const Order = ({ deity, order }: IProps) => {
         <ul>
           {order.grantedSpells.map((spell) => (
             <li key={spell.name}>
-              {spell.name}
-              {spell.level !== undefined && ` (${spell.level}º círculo)`}
+              {spell.level !== undefined && `${spell.level}º círculo: `}
+              {spell.spellSlug ? (
+                <Link
+                  href={`/spells?magia=${encodeURIComponent(spell.spellSlug)}`}
+                  className={handles.deityOrderSpell}
+                  prefetch={false}
+                >
+                  {spell.name}
+                </Link>
+              ) : (
+                spell.name
+              )}
             </li>
           ))}
         </ul>
       ),
     ],
     [
-      'Canalização',
+      'Canalizar Energia',
       'Sem registro',
-      (sagrada || sombria) && (
-        <>
-          {sagrada && ability(sagrada, 'Sagrada')}
-          {sombria && ability(sombria, 'Sombria')}
-        </>
-      ),
+      order?.affinity && <p>Afinidade {AFFINITY_LABELS[order.affinity]}</p>,
     ],
     [
       'Aspecto da Divindade',
       'Sem registro',
-      !!order?.aspects.length &&
-        order.aspects.map((a) => ability(a, ASPECT_LABELS[a.kind])),
+      !!order?.aspects.length && order.aspects.map(ability),
     ],
   ];
 
@@ -76,9 +83,18 @@ const Order = ({ deity, order }: IProps) => {
     <article className={handles.deityOrderPage}>
       {name && <p className={handles.deityOrderEyebrow}>Ordem Deífica</p>}
       <h1 className={handles.deityOrderTitle}>{name ?? 'Ordem Deífica'}</h1>
+      {order?.presentation && (
+        <p className={handles.deityOrderLead}>{order.presentation}</p>
+      )}
       <p className={handles.deityOrderLead}>
         A Ordem Deífica de {deity.name}. Seus benefícios são exclusivos do
         Clérigo.
+        {order && (
+          <>
+            {' '}
+            Domínios e arma predileta estão em <a href="#devocao">Devoção</a>.
+          </>
+        )}
       </p>
       <div
         className={`${handles.deityOrder}${
@@ -106,6 +122,14 @@ const Order = ({ deity, order }: IProps) => {
           ))}
         </ul>
       </div>
+      {order && (
+        <details className={handles.deityOrderRules}>
+          <summary>Regras comuns às Ordens Deíficas</summary>
+          {ORDER_SHARED_RULES.map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
+        </details>
+      )}
     </article>
   );
 };

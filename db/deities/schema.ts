@@ -73,6 +73,7 @@ const DeitySchema = new Schema<IDeity>(
       enum: ['maior', 'antigo', 'novo'],
       required: true,
     },
+    gender: { type: String, enum: ['f', 'm'] },
     sections: { type: [SectionSchema], default: [] },
     powerLevel: { type: String },
     tendency: { type: String },
@@ -93,6 +94,7 @@ const DeitySchema = new Schema<IDeity>(
     favoriteWeapons: { type: [String], default: [] },
     orderName: { type: String },
     sourcePostId: { type: Number },
+    importHash: { type: String },
   },
   { timestamps: true }
 );

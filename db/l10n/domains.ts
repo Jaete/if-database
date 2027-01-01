@@ -33,7 +33,7 @@ export const DOMAIN_NAMES = [
   'Repouso',
   'Ruínas',
   'Runas',
-  'Escamados',
+  'Escamosos',
   'Sombras',
   'Força',
   'Sol',
@@ -50,15 +50,18 @@ export const DOMAIN_NAMES = [
 export const domainSlug = (name: string): string => classSlug(name);
 
 /**
- * Spelling mistakes seen in the forum posts, keyed by slug. Only typos and
- * singular/plural: a different word ("Trevas", "Eletricidade") stays
- * unresolved until the narrator says what it is.
+ * Other names seen in the forum posts and in earlier records, keyed by slug:
+ * typos, singular/plural and the renames the narrator approved ("Trevas",
+ * "Eletricidade", "Escamados").
  */
 export const DOMAIN_ALIASES: Record<string, string> = {
   reposo: 'repouso',
   animal: 'animais',
   planta: 'plantas',
   runa: 'runas',
+  escamados: 'escamosos',
+  trevas: 'escuridao',
+  eletricidade: 'relampago',
 };
 
 const BY_SLUG = new Map<string, string>(

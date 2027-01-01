@@ -38,18 +38,12 @@ const DeificOrderSchema = new Schema<IDeificOrder>(
     name: { type: String, required: true },
     deitySlug: { type: String, required: true, index: true },
     classSlug: { type: String, required: true },
+    presentation: { type: String },
+    affinity: { type: String, enum: ['sagrada', 'sombria'] },
     levelOneAbility: { type: AbilitySchema },
     grantedSpells: { type: [SpellSchema], default: [] },
-    channeling: {
-      type: new Schema(
-        {
-          sagrada: { type: AbilitySchema },
-          sombria: { type: AbilitySchema },
-        },
-        { _id: false }
-      ),
-    },
     aspects: { type: [AspectSchema], default: [] },
+    importHash: { type: String },
   },
   { timestamps: true }
 );

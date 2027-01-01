@@ -7,8 +7,11 @@ export interface IOrderSpell {
   name: string;
   /** Spell circle. */
   level?: number;
+  /** The canonical spell record; absent when the name does not resolve. */
   spellSlug?: string;
 }
+
+export type TChannelingAffinity = 'sagrada' | 'sombria';
 
 export type TAspectKind = 'impeto' | 'amparo' | 'revelacao';
 
@@ -25,11 +28,12 @@ export default interface IDeificOrder {
   name: string;
   deitySlug: string;
   classSlug: string;
+  presentation?: string;
+  /** Channel Energy affinity; the channeling rules are the class's. */
+  affinity?: TChannelingAffinity;
   levelOneAbility?: IOrderAbility;
   grantedSpells: IOrderSpell[];
-  channeling?: {
-    sagrada?: IOrderAbility;
-    sombria?: IOrderAbility;
-  };
   aspects: IOrderAspect[];
+  /** Hash of what the importer last wrote; see `services/importGuard`. */
+  importHash?: string;
 }

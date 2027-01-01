@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import type IDeity from '@/db/deities/deity';
-import type { IDeityRelations } from '@/db/deities/deity';
+import type { IDeityRelations, TDeityCategory } from '@/db/deities/deity';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import OverviewHandles from './handles';
 
@@ -12,11 +12,15 @@ interface IProps {
   registered: string[];
 }
 
-const CATEGORY_LABELS = {
-  maior: 'Deus Maior',
-  antigo: 'Deus Antigo',
-  novo: 'Deus Novo',
+// [goddess, god, unknown]
+const CATEGORY_LABELS: Record<TDeityCategory, [string, string, string]> = {
+  maior: ['Deusa Maior', 'Deus Maior', 'Maior'],
+  antigo: ['Deusa Antiga', 'Deus Antigo', 'Antigo'],
+  novo: ['Deusa Nova', 'Deus Novo', 'Novo'],
 };
+
+const categoryLabel = ({ category, gender }: IDeity) =>
+  CATEGORY_LABELS[category][gender === 'f' ? 0 : gender === 'm' ? 1 : 2];
 
 /** Commas outside parentheses, epithets ("..., o Destruidor") kept. */
 const splitRelations = (text: string) =>
@@ -28,7 +32,7 @@ const Overview = ({ deity, registered }: IProps) => {
     list.filter(([, value]) => value);
 
   const vitals = filled([
-    ['Categoria', CATEGORY_LABELS[deity.category]],
+    ['Categoria', categoryLabel(deity)],
     ['Nível de Poder', deity.powerLevel],
     ['Tendência', deity.tendency],
     ['Plano de Origem', deity.plane],

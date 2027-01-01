@@ -7,6 +7,8 @@ const OrderHandles = [
   'deityOrderEmpty',
   'deityOrderList',
   'deityOrderNone',
+  'deityOrderSpell',
+  'deityOrderRules',
 ] as const;
 
 export default OrderHandles;

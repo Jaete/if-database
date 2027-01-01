@@ -16,6 +16,7 @@ import {
   findDeityPost,
   parseDeityPost,
   parseDeitySummary,
+  summaryGender,
   topicMessages,
 } from '../services/deityTopic.service';
 
@@ -69,6 +70,14 @@ test('Bahamut parses with nothing missing', () => {
   assert.equal(deity.image, 'https://2img.net/i.imgur.com/lCUXWP1.jpeg');
 });
 
+test('gender comes from the summary, unknown when it does not settle', () => {
+  assert.equal(deity.gender, 'm');
+  assert.equal(summaryGender('Deusa neutra do gelo.'), 'f');
+  assert.equal(summaryGender('Verdadeira neutra deusa da vida'), 'f');
+  assert.equal(summaryGender('deus antigo neutro'), 'm');
+  assert.equal(summaryGender('Neutro e Bom deus da vida'), undefined);
+});
+
 test('lore sections keep order and paragraphs', () => {
   assert.deepEqual(
     deity.sections.map((s) => s.title),
@@ -100,7 +109,7 @@ test('fields', () => {
   assert.deepEqual(deity.favoriteWeapons, ['Espada de Cavaleiro']);
   assert.deepEqual(
     deity.domains.map((d) => d.slug),
-    ['destruicao', 'bem', 'conhecimento', 'lei', 'nobreza', 'escamados']
+    ['destruicao', 'bem', 'conhecimento', 'lei', 'nobreza', 'escamosos']
   );
 });
 
@@ -143,7 +152,7 @@ test('label variants', () => {
   ]);
   assert.deepEqual(parsed.deity.domains, [
     { label: 'Reposo', slug: 'repouso' },
-    { label: 'Trevas' },
+    { label: 'Trevas', slug: 'escuridao' },
   ]);
 });
 
@@ -175,10 +184,18 @@ test('the canonical domains are the 43 of .cursor/dominios.md', () => {
   )
     .split('\n')
     .flatMap((line) => /^Domínio (?:d[aoe]s? )?(.+)$/.exec(line)?.[1] ?? [])
-    .map((name) => name.trim());
+    .map((name) => name.trim())
+    // Renamed with the narrator's approval; the list file keeps the old word.
+    .map((name) => (name === 'Escamados' ? 'Escamosos' : name));
   assert.equal(DOMAIN_NAMES.length, 43);
   assert.deepEqual([...DOMAIN_NAMES], listed);
-  assert.equal(resolveDomain('Eletricidade'), undefined);
+  for (const [written, slug] of [
+    ['Escamados', 'escamosos'],
+    ['Trevas', 'escuridao'],
+    ['Eletricidade', 'relampago'],
+  ]) {
+    assert.equal(resolveDomain(written)?.slug, slug);
+  }
 });
 
 if (failed) process.exit(1);

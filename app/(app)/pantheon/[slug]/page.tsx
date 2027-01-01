@@ -1,6 +1,9 @@
 import { notFound } from 'next/navigation';
 import { connectDB } from '@/lib/db';
-import { getDeificOrderByDeity } from '@/services/deificOrder.service';
+import {
+  getDeificOrderByDeity,
+  withListedSpellLinks,
+} from '@/services/deificOrder.service';
 import { getAllDeities, getDeityBySlug } from '@/services/deity.service';
 import DeityScreen from '@/components/DeityScreen';
 
@@ -25,7 +28,11 @@ export default async function DeityPage({
     <main>
       <DeityScreen
         deity={JSON.parse(JSON.stringify(deity))}
-        order={order ? JSON.parse(JSON.stringify(order)) : undefined}
+        order={
+          order
+            ? JSON.parse(JSON.stringify(await withListedSpellLinks(order)))
+            : undefined
+        }
         registered={deities.map((other) => other.slug)}
       />
     </main>

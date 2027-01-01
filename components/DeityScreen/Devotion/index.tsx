@@ -6,6 +6,10 @@ import { useCssHandles } from '@/hooks/useCssHandles';
 import GameText from '../../GameText';
 import DevotionHandles from './handles';
 
+// "Trevas" is a Cleric-catalog equivalence only; the Pantheon keeps the word.
+const domainName = (label: string) =>
+  label === 'Trevas' ? label : (resolveDomain(label)?.name ?? label);
+
 interface IProps {
   deity: IDeity;
 }
@@ -32,9 +36,7 @@ const Devotion = ({ deity }: IProps) => {
           <h2>Domínios</h2>
           <ul className={handles.deityDomains}>
             {deity.domains.map((domain) => (
-              <li key={domain.label}>
-                {resolveDomain(domain.label)?.name ?? domain.label}
-              </li>
+              <li key={domain.label}>{domainName(domain.label)}</li>
             ))}
           </ul>
           {deity.subdomains.length > 0 && (
