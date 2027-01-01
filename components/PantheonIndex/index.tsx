@@ -67,7 +67,7 @@ const PantheonIndex = ({ groups }: IProps) => {
             src={deity.page.image}
             alt=""
             fill
-            unoptimized
+            sizes="(max-width: 600px) 50vw, 240px"
           />
         ) : (
           <i className={handles.pantheonInitial} aria-hidden="true">

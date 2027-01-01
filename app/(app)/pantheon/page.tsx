@@ -1,6 +1,6 @@
 import { connectDB } from '@/lib/db';
 import { DEITY_ROSTER } from '@/lib/pantheon/roster';
-import { getAllDeities } from '@/services/deity.service';
+import { getDeityCards } from '@/services/deity.service';
 import { deitySlug } from '@/services/deityTopic.service';
 import PantheonIndex from '@/components/PantheonIndex';
 import type { IPantheonGroup } from '@/components/PantheonIndex';
@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function PantheonPage() {
   await connectDB();
-  const deities = await getAllDeities();
+  const deities = await getDeityCards();
   const bySlug = new Map(deities.map((deity) => [deity.slug, deity]));
 
   const groups: IPantheonGroup[] = DEITY_ROSTER.map((group) => ({

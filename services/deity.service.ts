@@ -14,6 +14,25 @@ export async function getAllDeities() {
     .lean<IDeity[]>();
 }
 
+/** What the Pantheon index shows and searches; the lore stays in the database. */
+export async function getDeityCards() {
+  return Deity.find()
+    .select('-_id slug name image titles portfolio domains.label orderName')
+    .lean<
+      (Pick<
+        IDeity,
+        'slug' | 'name' | 'image' | 'titles' | 'portfolio' | 'orderName'
+      > & { domains: { label: string }[] })[]
+    >();
+}
+
+export async function getDeitySlugs() {
+  const deities = await Deity.find()
+    .select('-_id slug')
+    .lean<{ slug: string }[]>();
+  return deities.map((deity) => deity.slug);
+}
+
 /** What a character sheet needs of each deity. */
 export async function getDevotionDeities() {
   return Deity.find()

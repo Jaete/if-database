@@ -4,7 +4,7 @@ import {
   getDeificOrderByDeity,
   withListedSpellLinks,
 } from '@/services/deificOrder.service';
-import { getAllDeities, getDeityBySlug } from '@/services/deity.service';
+import { getDeityBySlug, getDeitySlugs } from '@/services/deity.service';
 import DeityScreen from '@/components/DeityScreen';
 
 export const dynamic = 'force-dynamic';
@@ -19,9 +19,9 @@ export default async function DeityPage({
   const deity = await getDeityBySlug(slug);
   if (!deity) notFound();
 
-  const [order, deities] = await Promise.all([
+  const [order, registered] = await Promise.all([
     getDeificOrderByDeity(slug),
-    getAllDeities(),
+    getDeitySlugs(),
   ]);
 
   return (
@@ -33,7 +33,7 @@ export default async function DeityPage({
             ? JSON.parse(JSON.stringify(await withListedSpellLinks(order)))
             : undefined
         }
-        registered={deities.map((other) => other.slug)}
+        registered={registered}
       />
     </main>
   );
