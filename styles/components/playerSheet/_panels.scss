@@ -1080,3 +1080,23 @@
   @include btn-secondary;
   @include main-xs($color-text, $font-weight-semibold, 1.3);
 }
+
+.sheetDevotion {
+  grid-column: 1 / -1;
+}
+
+.sheetDevotionLink {
+  color: $color-accent;
+  text-decoration: underline;
+  @include focus-ring;
+
+  &:hover {
+    color: $color-accent-hover;
+  }
+}
+
+.sheetDevotionNote {
+  display: block;
+  margin-top: $spacing-1;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+}

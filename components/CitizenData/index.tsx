@@ -10,6 +10,7 @@ import EntityImage from '@/components/EntityImage';
 import EntityDescription from '@/components/EntityDescription';
 import StatSection from '@/components/StatSection';
 import InfoRow from '@/components/InfoRow';
+import Devotion from './Devotion';
 import AttributesGrid from '@/components/AttributesGrid';
 import AbilityCard from '@/components/AbilityCard';
 import StatTable from '@/components/StatTable';
@@ -93,6 +94,9 @@ const CitizenData = ({ citizen }: IProps) => {
           const value = citizen[field];
           if (value === undefined || value === null || value === '')
             return null;
+          if (field === 'deity') {
+            return <Devotion key={field} value={String(value)} />;
+          }
           return (
             <InfoRow key={field} label={`${label}: `}>
               {value}

@@ -24,6 +24,7 @@ import { useEditing } from '../EditingContext';
 import EditableText from '../EditableText';
 import EditableTagList from '../EditableTagList';
 import { useCrossEvolutions, useEvolutionDraft } from '../useCrossEvolutions';
+import DevotionRow from './DevotionRow';
 import LocationRow from './LocationRow';
 import OriginRow from './OriginRow';
 import StatusPanelHandles from './handles';
@@ -139,6 +140,8 @@ const StatusPanel = ({ player, onOpenScreen }: IProps) => {
             {identity.map(({ path, label }) =>
               path === 'originCity' ? (
                 <OriginRow key={path} player={player} />
+              ) : path === 'deity' ? (
+                <DevotionRow key={path} />
               ) : (
                 <div key={path} className={handles.sheetIdentityItem}>
                   <dt className={handles.sheetIdentityTerm}>{label}</dt>

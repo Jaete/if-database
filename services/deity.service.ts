@@ -1,5 +1,6 @@
 import Deity from '../db/deities/deities';
 import type IDeity from '../db/deities/deity';
+import type { IDevotionDeity } from '../lib/pantheon/devotion';
 import {
   saveImported,
   type IImportOptions,
@@ -11,6 +12,14 @@ export async function getAllDeities() {
     .sort({ name: 1 })
     .select('-__v -importHash')
     .lean<IDeity[]>();
+}
+
+/** What a character sheet needs of each deity. */
+export async function getDevotionDeities() {
+  return Deity.find()
+    .sort({ name: 1 })
+    .select('-_id slug name divineTrait')
+    .lean<IDevotionDeity[]>();
 }
 
 export async function getDeityBySlug(slug: string) {

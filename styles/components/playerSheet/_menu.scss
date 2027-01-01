@@ -245,3 +245,14 @@ $menu-item-height-compact: 3.75rem;
   background: $color-accent-fill;
   vertical-align: middle;
 }
+
+.sheetRailLink {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: $color-accent-line;
+  @include focus-ring;
+
+  &:hover {
+    color: $color-accent;
+  }
+}

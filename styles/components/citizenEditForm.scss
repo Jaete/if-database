@@ -57,7 +57,8 @@
 
   // O seletor de classe usa `.fieldGroup`/`.label`/`.select` acima; só a
   // linha de aviso do modo texto livre é dele.
-  .classSelectHint {
+  .classSelectHint,
+  .deitySelectHint {
     margin-top: $spacing-1;
     @include main-xs($color-text-muted, $font-weight-regular, 1.4);
   }

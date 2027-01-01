@@ -25,3 +25,13 @@
 .citizenCantrips {
   margin-top: $spacing-2;
 }
+
+.citizenDevotionLink {
+  color: $color-accent;
+  text-decoration: underline;
+  @include focus-ring;
+
+  &:hover {
+    color: $color-accent-hover;
+  }
+}

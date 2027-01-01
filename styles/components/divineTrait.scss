@@ -1,0 +1,32 @@
+@use '../../styles/globals' as *;
+
+.divineTrait {
+  @include flex-col-start();
+  gap: $spacing-2;
+  width: 100%;
+  @include main-sm($color-text, $font-weight-regular, 1.5);
+}
+
+.divineTraitHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-1 $spacing-3;
+}
+
+.divineTraitLabel {
+  text-transform: uppercase;
+  @include caption($color-text-muted, $font-weight-semibold);
+}
+
+.divineTraitName {
+  @include main-sm($color-text, $font-weight-bold, 1.4);
+}
+
+.divineTraitTag {
+  padding: $spacing-1 $spacing-3;
+  border: 1px solid $warning-border;
+  border-radius: $radius-full;
+  background: $warning-bg;
+  @include main-xs($color-warning, $font-weight-semibold, 1.3);
+}

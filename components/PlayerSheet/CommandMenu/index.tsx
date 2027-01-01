@@ -4,6 +4,8 @@ import type { KeyboardEvent, MouseEvent, Ref } from 'react';
 import type { IPublicPlayer } from '@/db/players/publicFields';
 import { CoinIcon } from '../../Icons';
 import { useCssHandles } from '@/hooks/useCssHandles';
+import { useDevotionDeities } from '@/hooks/useDevotionDeities';
+import { findDevotionDeity } from '@/lib/pantheon/devotion';
 import { useEditing } from '../EditingContext';
 import { DASH, formatNumber, tabId } from '../sheetData';
 import type { IMenuItem } from '../sheetData';
@@ -61,7 +63,10 @@ const CommandMenu = ({
       (n) => n.section === section && noveltyActive(n)
     );
   const gil = player.equipment?.gil;
-  const deity = player.deity?.split(',')[0]?.trim();
+  // A registered deity links to its page; older free text is shown as before.
+  const { deities } = useDevotionDeities(!!player.deity);
+  const registered = findDevotionDeity(player.deity, deities);
+  const deity = registered?.name ?? player.deity?.split(',')[0]?.trim();
 
   return (
     <nav className={handles.sheetRail} aria-label="Seções da ficha">
@@ -142,7 +147,18 @@ const CommandMenu = ({
           <div
             className={`${handles.sheetRailValue} ${handles.sheetRailValue}--text`}
           >
-            {deity || DASH}
+            {registered ? (
+              <a
+                className={handles.sheetRailLink}
+                href={`/pantheon/${registered.slug}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {registered.name}
+              </a>
+            ) : (
+              deity || DASH
+            )}
           </div>
         </div>
       </div>

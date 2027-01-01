@@ -883,7 +883,8 @@ export const useCitizenEditForm = ({
       family: formData.family || undefined,
       kingdom: formData.kingdom || undefined,
       clan: formData.clan || undefined,
-      deity: formData.deity || undefined,
+      // '' clears a stored deity; undefined would be dropped from the body.
+      deity: formData.deity || (citizen?.deity ? '' : undefined),
       alignment: formData.alignment || undefined,
       image: formData.image || undefined,
       icon: formData.icon || undefined,

@@ -16,6 +16,7 @@ import SpellList from './SpellList';
 import SpellLinkList from './SpellLinkList';
 import ArchetypeSelect from './ArchetypeSelect';
 import ClassSelect from './ClassSelect';
+import DeitySelect from './DeitySelect';
 import ArrayItemWrapper from '../ArrayItemWrapper';
 import { attrMapping } from '@/db/l10n/attributesMapping';
 import AlertModal from '../AlertModal';
@@ -248,12 +249,9 @@ const CitizenEditForm = ({
             />
           </div>
           <div className={handles.grid3}>
-            <FormField
-              label="Adoração"
-              id="deity"
-              name="deity"
+            <DeitySelect
               value={formData.deity || ''}
-              onChange={handleChange}
+              onChange={(deity) => setFormData((prev) => ({ ...prev, deity }))}
             />
           </div>
         </div>

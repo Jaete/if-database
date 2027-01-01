@@ -12,6 +12,7 @@ const CommandMenuHandles = [
   'sheetRailFoot',
   'sheetRailKey',
   'sheetRailValue',
+  'sheetRailLink',
 ] as const;
 
 export default CommandMenuHandles;
