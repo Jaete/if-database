@@ -8,11 +8,14 @@ import {
 import { createFixedWindowLimiter } from '@/lib/fixedWindowLimiter';
 import { adventureEvents } from '@/lib/adventureEvents';
 import { getAlertStateForUser } from '@/services/adventureAlerts.service';
+import { sheetEvents } from '@/lib/sheetEvents';
+import { getSheetAlertStateForUser } from '@/services/sheetAlerts.service';
 
 // Server-sent events for one forum user's alerts: `changed` means "read
 // /alerts again". No payload. Public and cookie-less; CORS only FORUM_ORIGIN.
 // The topics are fixed at connect time: an adventure joined later is picked
-// up when the script reconnects or reads /alerts again.
+// up when the script reconnects or reads /alerts again. The user's own sheets
+// changing state (sent, approved, returned) are heard too.
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
@@ -61,9 +64,13 @@ export async function GET(
   let topicIds: number[];
   try {
     await connectDB();
-    const state = await getAlertStateForUser(Number(raw));
-    // Not in an active adventure: no stream (a 204 closes the EventSource).
-    if (!state.live) {
+    const [state, sheets] = await Promise.all([
+      getAlertStateForUser(Number(raw)),
+      getSheetAlertStateForUser(Number(raw)),
+    ]);
+    // No active adventure and no sheet under review: no stream (a 204 closes
+    // the EventSource).
+    if (!state.live && !sheets.live) {
       return new Response(null, {
         status: 204,
         headers: {
@@ -83,12 +90,17 @@ export async function GET(
   let send = (text: string) => {
     void text;
   };
-  const unsubscribe = adventureEvents().subscribeUser(
+  const changed = () => send('event: changed\ndata: {}\n\n');
+  const offAdventures = adventureEvents().subscribeUser(
     Number(raw),
     topicIds,
-    () => send('event: changed\ndata: {}\n\n')
+    changed
   );
-  if (!unsubscribe) {
+  const offSheets =
+    offAdventures &&
+    sheetEvents().subscribeUser(Number(raw), [Number(raw)], changed);
+  if (!offAdventures || !offSheets) {
+    offAdventures?.();
     return new Response(JSON.stringify({ error: 'Muitas conexões.' }), {
       status: 503,
       headers: {
@@ -107,7 +119,8 @@ export async function GET(
         if (done) return;
         done = true;
         if (pingTimer) clearInterval(pingTimer);
-        unsubscribe();
+        offAdventures();
+        offSheets();
         request.signal.removeEventListener('abort', cleanup);
         try {
           controller.close();

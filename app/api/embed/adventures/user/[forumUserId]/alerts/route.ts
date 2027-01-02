@@ -3,6 +3,7 @@ import { connectDB } from '@/lib/db';
 import { forumCorsOptions, forumCorsResponse } from '@/lib/cors';
 import { createFixedWindowLimiter } from '@/lib/fixedWindowLimiter';
 import { getAlertStateForUser } from '@/services/adventureAlerts.service';
+import { getSheetAlertStateForUser } from '@/services/sheetAlerts.service';
 
 // Public, cookie-less: the alerts of one forum user, who is already public on
 // the forum. CORS is restricted to FORUM_ORIGIN like the neighbour routes.
@@ -43,8 +44,14 @@ export async function GET(
   }
   try {
     await connectDB();
-    const { live, alerts } = await getAlertStateForUser(Number(raw));
-    return respond({ live, alerts });
+    const [adventures, sheets] = await Promise.all([
+      getAlertStateForUser(Number(raw)),
+      getSheetAlertStateForUser(Number(raw)),
+    ]);
+    return respond({
+      live: adventures.live || sheets.live,
+      alerts: [...sheets.alerts, ...adventures.alerts],
+    });
   } catch (error) {
     console.error('Adventure alerts error:', error);
     return respond({ error: 'Erro interno' }, 500);

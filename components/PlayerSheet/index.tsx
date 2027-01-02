@@ -16,6 +16,7 @@ import { useCreationState } from './useCreationState';
 import { useLevelUpState } from './useLevelUpState';
 import { useSheetSounds } from './useSheetSounds';
 import { useSheetSoundEvents } from './useSheetSoundEvents';
+import { useSheetStatusWatch } from './useSheetStatusWatch';
 import LevelUpLayerHost from './LevelUpLayerHost';
 import CreationLayerHost from './CreationLayerHost';
 import CreationFrame from './CreationFrame';
@@ -137,6 +138,13 @@ const PlayerSheet = ({
     forumOrigin,
   });
   const inCreation = !!player.status && player.status !== 'approved';
+  useSheetStatusWatch({
+    id: String(player._id),
+    isOwner: levelUp.access.isOwner,
+    status: creation.status,
+    busy: creation.busy,
+    saving: creation.saving,
+  });
   // Só a staff, na ficha dos outros, e em criação só nos ajustes do narrador.
   const canEdit =
     permission === 'granted' &&
