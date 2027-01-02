@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { useCssHandles } from '@/hooks/useCssHandles';
+import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import { useEscapeLayer } from '@/hooks/useEscapeLayer';
 import { useDeityLayer } from './useDeityLayer';
 import { ArrowLeftIcon } from '../../Icons';
 import DeityScreen from '../../DeityScreen';
 import PantheonIndex from '../../PantheonIndex';
+import Skeleton, { SkeletonStatus } from '../../Skeleton';
 import ScreenHandles from '../handles';
 import DeityLayerHandles from './handles';
 import '@/styles/components/classScreen.scss';
@@ -90,16 +91,41 @@ const DeityLayer = ({ slug, onSlugChange, onClose }: IProps) => {
         />
       );
     }
-    return (
-      <div className={`${shared.cs} ${handles.deityLayerState}`}>
-        <p role="status">
-          {failed ? 'Não foi possível carregar.' : 'Carregando...'}
-        </p>
-        {failed && (
+    if (failed) {
+      return (
+        <div className={`${shared.cs} ${handles.deityLayerState}`}>
+          <p role="status">Não foi possível carregar.</p>
           <button type="button" className={shared.csBtn} onClick={retry}>
             Tentar de novo
           </button>
-        )}
+          {back}
+        </div>
+      );
+    }
+    // The shape of the deity page, so the wait does not leave a hole.
+    return (
+      <div className={`${shared.cs} ${handles.deityLayerState}`}>
+        <div className={handles.deityLayerSkeleton} aria-hidden="true">
+          <span className={handles.deityLayerArt}>
+            <Skeleton />
+          </span>
+          <span
+            className={`${handles.deityLayerBar} ${applyModifiers(handles.deityLayerBar, 'title')}`}
+          >
+            <Skeleton />
+          </span>
+          <span
+            className={`${handles.deityLayerBar} ${applyModifiers(handles.deityLayerBar, 'line')}`}
+          >
+            <Skeleton />
+          </span>
+          <span
+            className={`${handles.deityLayerBar} ${applyModifiers(handles.deityLayerBar, 'short')}`}
+          >
+            <Skeleton />
+          </span>
+        </div>
+        <SkeletonStatus>Carregando...</SkeletonStatus>
         {back}
       </div>
     );

@@ -41,6 +41,45 @@
   gap: $spacing-4;
 }
 
+// Loading placeholder: the deity page's shape (art, then name and lines).
+.deityLayerSkeleton {
+  display: grid;
+  gap: $spacing-3;
+  width: 100%;
+  max-width: 32rem;
+  padding-inline: $spacing-4;
+}
+
+.deityLayerArt {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 5;
+  border-radius: $radius-lg;
+  overflow: hidden;
+}
+
+.deityLayerBar {
+  position: relative;
+  display: block;
+  height: $spacing-4;
+  border-radius: $radius-sm;
+  overflow: hidden;
+
+  &--title {
+    height: $spacing-8;
+    width: 60%;
+    margin-top: $spacing-3;
+  }
+
+  &--line {
+    width: 90%;
+  }
+
+  &--short {
+    width: 45%;
+  }
+}
+
 // On the phone the bar has no room for the topic link's words.
 @include mobile {
   .deityLayer .deityTopic {

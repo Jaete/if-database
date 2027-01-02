@@ -1,11 +1,10 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import Image from 'next/image';
 import type { IRosterDeity, IRosterGroup } from '@/lib/pantheon/roster';
 import { DEITY_INTRO } from '@/lib/pantheon/roster';
-import { imageSourceProps } from '@/lib/imageUrl';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
+import DeityArt from '../DeityArt';
 import HoverPrefetchLink from '../HoverPrefetchLink';
 import SearchBox from '../SearchBox';
 import Segmented from '../Segmented';
@@ -67,13 +66,11 @@ const PantheonIndex = ({ groups, basePath = '/pantheon', bar }: IProps) => {
     <>
       <span className={handles.pantheonNiche}>
         {deity.page?.image ? (
-          <Image
+          <DeityArt
             className={handles.pantheonArt}
             src={deity.page.image}
             alt=""
-            fill
             sizes="(max-width: 600px) 50vw, 240px"
-            {...imageSourceProps(deity.page.image)}
           />
         ) : (
           <i className={handles.pantheonInitial} aria-hidden="true">

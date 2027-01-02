@@ -1,11 +1,10 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import type IDeity from '@/db/deities/deity';
 import type { IDeityRelations, TDeityCategory } from '@/db/deities/deity';
 import { useCssHandles } from '@/hooks/useCssHandles';
-import { imageSourceProps } from '@/lib/imageUrl';
+import DeityArt from '../../DeityArt';
 import OverviewHandles from './handles';
 
 interface IProps {
@@ -83,15 +82,12 @@ const Overview = ({ deity, registered, basePath }: IProps) => {
         <figure className={handles.deityArt}>
           {/* `fill` needs a relative box, and the figure is sticky. */}
           <span className={handles.deityArtBox}>
-            <Image
+            <DeityArt
               className={handles.deityArtImg}
               src={deity.image}
               alt={`Arte de ${deity.name}`}
-              fill
               sizes="(max-width: 640px) 100vw, 640px"
-              {...imageSourceProps(deity.image)}
-              loading="eager"
-              fetchPriority="high"
+              priority
             />
           </span>
         </figure>
