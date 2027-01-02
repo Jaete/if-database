@@ -79,7 +79,8 @@ const DeityScreen = ({
             <Link
               href={basePath}
               className={shell.csBack}
-              prefetch={false}
+              // One small page, fetched ahead: going back is instant.
+              prefetch={true}
               aria-label="Voltar para o Panteão"
             >
               <ArrowLeftIcon />

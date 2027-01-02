@@ -5,6 +5,7 @@ import Link from 'next/link';
 import type IDeity from '@/db/deities/deity';
 import type { IDeityRelations, TDeityCategory } from '@/db/deities/deity';
 import { useCssHandles } from '@/hooks/useCssHandles';
+import { imageSourceProps } from '@/lib/imageUrl';
 import OverviewHandles from './handles';
 
 interface IProps {
@@ -87,8 +88,10 @@ const Overview = ({ deity, registered, basePath }: IProps) => {
               src={deity.image}
               alt={`Arte de ${deity.name}`}
               fill
-              unoptimized
+              sizes="(max-width: 640px) 100vw, 640px"
+              {...imageSourceProps(deity.image)}
               loading="eager"
+              fetchPriority="high"
             />
           </span>
         </figure>

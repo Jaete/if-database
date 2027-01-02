@@ -15,6 +15,9 @@ export type TLayerData =
   | { slug: ''; groups: IPantheonGroup[] }
   | ({ slug: string } & IDeityData);
 
+// What was already opened shows at once, and is reloaded underneath.
+const seen = new Map<string, TLayerData>();
+
 /** Loads the Pantheon index (`slug` empty) or one deity, on demand. */
 export function useDeityLayer(slug: string) {
   const [loaded, setLoaded] = useState<TLayerData>();
@@ -29,9 +32,13 @@ export function useDeityLayer(slug: string) {
         if (!res.ok) throw new Error(`http ${res.status}`);
         return res.json();
       })
-      .then((data) =>
-        setLoaded(slug ? { ...data, slug } : { slug, groups: data })
-      )
+      .then((data) => {
+        const next: TLayerData = slug
+          ? { ...data, slug }
+          : { slug, groups: data };
+        seen.set(slug, next);
+        setLoaded(next);
+      })
       .catch(() => {
         if (!request.signal.aborted) setFailed(slug);
       });
@@ -39,7 +46,7 @@ export function useDeityLayer(slug: string) {
   }, [slug, attempt]);
 
   return {
-    data: loaded?.slug === slug ? loaded : undefined,
+    data: loaded?.slug === slug ? loaded : seen.get(slug),
     failed: failed === slug,
     retry: () => {
       setFailed(undefined);

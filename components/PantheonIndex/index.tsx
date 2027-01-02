@@ -2,10 +2,11 @@
 
 import { useState, type ReactNode } from 'react';
 import Image from 'next/image';
-import Link from 'next/link';
 import type { IRosterDeity, IRosterGroup } from '@/lib/pantheon/roster';
 import { DEITY_INTRO } from '@/lib/pantheon/roster';
+import { imageSourceProps } from '@/lib/imageUrl';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
+import HoverPrefetchLink from '../HoverPrefetchLink';
 import SearchBox from '../SearchBox';
 import Segmented from '../Segmented';
 import PantheonIndexHandles from './handles';
@@ -72,8 +73,7 @@ const PantheonIndex = ({ groups, basePath = '/pantheon', bar }: IProps) => {
             alt=""
             fill
             sizes="(max-width: 600px) 50vw, 240px"
-            // The route that makes a missing copy answers with a redirect.
-            unoptimized={deity.page.image.startsWith('/api/deities/')}
+            {...imageSourceProps(deity.page.image)}
           />
         ) : (
           <i className={handles.pantheonInitial} aria-hidden="true">
@@ -141,13 +141,12 @@ const PantheonIndex = ({ groups, basePath = '/pantheon', bar }: IProps) => {
               {group.deities.map((deity) => (
                 <li key={deity.slug}>
                   {deity.page ? (
-                    <Link
+                    <HoverPrefetchLink
                       href={`${basePath}/${deity.slug}`}
-                      prefetch={false}
                       className={`${handles.pantheonGod} ${applyModifiers(handles.pantheonGod, 'open')}`}
                     >
                       {card(deity)}
-                    </Link>
+                    </HoverPrefetchLink>
                   ) : (
                     <div className={handles.pantheonGod}>
                       {card(deity)}

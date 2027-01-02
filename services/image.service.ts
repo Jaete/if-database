@@ -15,7 +15,8 @@ import PortalRevisionModel from '../db/portalRevisions/portalRevisions';
 import RaceModel from '../db/races/races';
 import SpellModel from '../db/spells/spells';
 import SummonModel from '../db/summons/summons';
-import { IMAGE_ID, uploadedImageId } from '../lib/imageUrl';
+import { createByteCache } from '../lib/byteCache';
+import { IMAGE_ID, uploadedImageId, type ThumbWidth } from '../lib/imageUrl';
 
 export const MAX_INPUT_BYTES = 10 * 1024 * 1024;
 const MAX_SIDE = 1600;
@@ -104,6 +105,15 @@ export async function createImage(
   };
 }
 
+interface IServedImage {
+  data: Buffer;
+  contentType: string;
+}
+
+// `lean` devolve o Binary do driver, não um Buffer.
+const toBuffer = (raw: { buffer: Uint8Array } | Uint8Array) =>
+  Buffer.from(raw instanceof Uint8Array ? raw : raw.buffer);
+
 /** Os bytes de uma imagem, ou null para id inválido/inexistente. */
 export async function getImageData(id: string) {
   if (!IMAGE_ID.test(id)) return null;
@@ -111,9 +121,64 @@ export async function getImageData(id: string) {
     .select('+data contentType')
     .lean<{ data: { buffer: Uint8Array } | Uint8Array; contentType: string }>();
   if (!doc) return null;
-  // `lean` devolve o Binary do driver, não um Buffer.
-  const raw = doc.data instanceof Uint8Array ? doc.data : doc.data.buffer;
-  return { data: Buffer.from(raw), contentType: doc.contentType };
+  return { data: toBuffer(doc.data), contentType: doc.contentType };
+}
+
+// Images never change, and reading one from the database takes seconds: the
+// ones served are kept in memory. Bounded: the Render instance is small.
+const served = createByteCache<IServedImage>(
+  32 * 1024 * 1024,
+  (image) => image.data.length
+);
+const serving = new Map<string, Promise<IServedImage | null>>();
+
+async function loadVariant(
+  id: string,
+  width: ThumbWidth | null
+): Promise<IServedImage | null> {
+  if (!width) return getImageData(id);
+  if (!IMAGE_ID.test(id)) return null;
+
+  const field = `w${width}` as const;
+  const doc = await ImageModel.findById(id)
+    .select(`+thumbs.${field} contentType`)
+    .lean<{ thumbs?: Record<string, { buffer: Uint8Array } | Uint8Array> }>();
+  if (!doc) return null;
+  const stored = doc.thumbs?.[field];
+  if (stored) return { data: toBuffer(stored), contentType: 'image/webp' };
+
+  const original = await getImageVariant(id, null);
+  if (!original) return null;
+  const resized = await resizeImage(original.data, width);
+  if (!resized) return original;
+  // Kept in the database so a restart doesn't read the original again.
+  await ImageModel.updateOne(
+    { _id: id },
+    { $set: { [`thumbs.${field}`]: resized.data } }
+  ).catch((error) => console.error(`Miniatura de ${id} não gravada`, error));
+  return resized;
+}
+
+/** An image as served: at its size, or at most `width` pixels wide. */
+export function getImageVariant(
+  id: string,
+  width: ThumbWidth | null
+): Promise<IServedImage | null> {
+  const key = `${id}:${width ?? 0}`;
+  const cached = served.get(key);
+  if (cached) return Promise.resolve(cached);
+
+  let pending = serving.get(key);
+  if (!pending) {
+    pending = loadVariant(id, width)
+      .then((image) => {
+        if (image) served.set(key, image);
+        return image;
+      })
+      .finally(() => serving.delete(key));
+    serving.set(key, pending);
+  }
+  return pending;
 }
 
 /** A copy at most `width` pixels wide; the original if that isn't smaller. */
@@ -195,6 +260,7 @@ export async function deleteUnreferencedImages(ids: Iterable<string>) {
       ]);
       if (used.some(Boolean)) continue;
       await ImageModel.deleteOne({ _id: id });
+      served.deletePrefix(`${id}:`);
     }
   } catch (error) {
     console.error('Falha ao apagar imagens órfãs', error);

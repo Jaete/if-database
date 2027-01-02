@@ -3,6 +3,7 @@ import type IDeity from '../db/deities/deity';
 import type { TDeityCategory } from '../db/deities/deity';
 import { deityArt } from '../lib/pantheon/art';
 import { DEITY_ROSTER } from '../lib/pantheon/roster';
+import { swr } from '../lib/swrCache';
 import {
   getDeificOrderByDeity,
   withListedSpellLinks,
@@ -10,8 +11,10 @@ import {
 import { getDeityBySlug, getDeityCards, getDeitySlugs } from './deity.service';
 import { deitySlug } from './deityTopic.service';
 
-/** The Pantheon index: the static roster plus what the database has of each. */
-export async function getPantheonGroups() {
+// How old a cached answer may be before it is reloaded in the background.
+const FRESH_MS = 30_000;
+
+async function loadPantheonGroups() {
   const deities = await getDeityCards();
   const bySlug = new Map(deities.map((deity) => [deity.slug, deity]));
 
@@ -47,18 +50,23 @@ export async function getPantheonGroups() {
   );
 }
 
-/** Everything a deity page shows, as plain data; `null` without a page. */
-export async function getDeityPage(slug: string): Promise<{
+/** The Pantheon index: the static roster plus what the database has of each. */
+export function getPantheonGroups() {
+  return swr('pantheon', FRESH_MS, loadPantheonGroups);
+}
+
+async function loadDeityPage(slug: string): Promise<{
   deity: IDeity;
   order?: IDeificOrder;
   registered: string[];
 } | null> {
-  const deity = await getDeityBySlug(slug);
-  if (!deity) return null;
-  const [order, registered] = await Promise.all([
+  // Together: each round trip to the database is slow.
+  const [deity, order, registered] = await Promise.all([
+    getDeityBySlug(slug),
     getDeificOrderByDeity(slug),
     getDeitySlugs(),
   ]);
+  if (!deity) return null;
   return JSON.parse(
     JSON.stringify({
       deity: { ...deity, image: deityArt(slug, deity) },
@@ -66,4 +74,9 @@ export async function getDeityPage(slug: string): Promise<{
       registered,
     })
   );
+}
+
+/** Everything a deity page shows, as plain data; `null` without a page. */
+export function getDeityPage(slug: string) {
+  return swr(`deity:${slug}`, FRESH_MS, () => loadDeityPage(slug));
 }

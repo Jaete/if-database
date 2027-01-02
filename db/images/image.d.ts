@@ -7,4 +7,5 @@ export default interface IImage {
   bytes: number;
   uploadedBy: string;
   createdAt: Date;
+  thumbs?: Partial<Record<'w320' | 'w640' | 'w960', Buffer>>;
 }

@@ -35,3 +35,15 @@ export const parseThumbWidth = (value: string | null) =>
 /** A smaller copy of an uploaded image; external links are returned as they are. */
 export const thumbImageUrl = (value: string, width: ThumbWidth) =>
   UPLOADED_IMAGE.test(value) ? `${value}?w=${width}` : value;
+
+// A thumb slightly narrower than asked beats the next one up, which weighs
+// more than twice as much (a 240px card asks for 384).
+const thumbLoader = ({ src, width }: { src: string; width: number }) =>
+  thumbImageUrl(src, THUMB_WIDTHS.find((w) => w >= width * 0.8) ?? 960);
+
+/**
+ * `next/image` props for a stored image: the app resizes and caches its own, so
+ * the optimizer is skipped. Anything else loads from its address as it is.
+ */
+export const imageSourceProps = (src: string) =>
+  isUploadedImageUrl(src) ? { loader: thumbLoader } : { unoptimized: true };

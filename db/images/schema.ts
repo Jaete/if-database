@@ -12,6 +12,12 @@ const ImageSchema = new Schema<IImage>({
   bytes: { type: Number, required: true },
   uploadedBy: { type: String, required: true },
   createdAt: { type: Date, default: Date.now },
+  // Reduced copies, made on the first request of each width.
+  thumbs: {
+    w320: { type: Buffer, select: false },
+    w640: { type: Buffer, select: false },
+    w960: { type: Buffer, select: false },
+  },
 });
 
 export default ImageSchema;
