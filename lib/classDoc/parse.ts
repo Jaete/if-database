@@ -16,6 +16,7 @@ import {
   typeFromText,
   type IPowerText,
 } from './powers';
+import { isRecords, parseRecords } from './records';
 import { isTabular, parseTabular } from './tabular';
 import { isTitled, parseTitled } from './titled';
 import type { IClassDocIssue } from './types';
@@ -822,6 +823,10 @@ function media(ctx: IParseContext, section: ISection) {
 
 /** Routes every section by its heading; unknown ones stay unconsumed. */
 export function parseSections(ctx: IParseContext, sections: ISection[]) {
+  if (isRecords(sections)) {
+    parseRecords(ctx, sections);
+    return;
+  }
   if (isCompact(sections)) {
     parseCompact(ctx, sections);
     return;

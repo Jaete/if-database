@@ -55,6 +55,7 @@ const IMPORTABLE: Record<string, IClassImportConfig> = {
   'cavaleiro-das-trevas': { replacesSameSlug: true },
   clerigo: { replacesSameSlug: true },
   'mago-negro': { replacesSameSlug: true },
+  'mago-do-tempo': { replacesSameSlug: true },
 };
 
 const DOCS_DIR =
