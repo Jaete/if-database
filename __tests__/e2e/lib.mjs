@@ -103,7 +103,7 @@ export async function codexPick(s, open, card, use) {
   await s.page.waitForTimeout(900);
   await f.getByRole('button', { name: use }).click();
   await s.page.waitForTimeout(300);
-  await f.getByRole('button', { name: 'Aplicar à ficha' }).click();
+  await f.getByRole('button', { name: 'Confirmar', exact: true }).click();
   await s.page.waitForTimeout(1500);
 }
 export async function pickClass(s, name) {

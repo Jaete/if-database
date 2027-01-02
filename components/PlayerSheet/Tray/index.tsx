@@ -124,7 +124,12 @@ const Tray = ({
           </>
         ) : (
           <>
-            {button('Desfazer', onUndo, 'ghost', !tray.changed)}
+            {button(
+              'Desfazer',
+              onUndo,
+              'ghost',
+              !(tray.pending ?? tray.changed)
+            )}
             {tray.confirmRemoval
               ? button(
                   'Confirmar a troca e o que sai',

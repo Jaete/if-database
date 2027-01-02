@@ -50,7 +50,12 @@ const noErrors = (s, what) =>
   await f.getByLabel('Nome do personagem *').fill('Zz Smoke');
   await s.page.waitForTimeout(900);
   await stepBtn(s, 2).click();
-  await codexPick(s, 'Abrir o códice de raças', 'Centauros', /Usar Centauros/);
+  await codexPick(
+    s,
+    'Abrir o códice de raças',
+    'Centauros',
+    /Escolher Centauros/
+  );
   await stepBtn(s, 3).click();
   await pickClass(s, 'Mago Branco');
   await stepBtn(s, 4).click();
@@ -150,7 +155,7 @@ const noErrors = (s, what) =>
   await f.getByLabel('Nome do personagem *').fill('Zz Arranjo');
   await s.page.waitForTimeout(900);
   await stepBtn(s, 2).click();
-  await codexPick(s, 'Abrir o códice de raças', 'Humanos', /Usar Humanos/);
+  await codexPick(s, 'Abrir o códice de raças', 'Humanos', /Escolher Humanos/);
   await stepBtn(s, 3).click();
   await pickClass(s, 'Mago Branco');
   await stepBtn(s, 4).click();

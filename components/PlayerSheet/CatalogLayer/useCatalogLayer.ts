@@ -196,7 +196,8 @@ export const useCatalogLayerState = (
 
   const [raceDraft, setRaceDraft] = useState<IRaceDraft | undefined>(undefined);
   const [raceTouched, setRaceTouched] = useState(false);
-  const draftRace: IRaceDraft | undefined = raceTouched
+  // What the player picked by hand; the sheet's race while nothing was.
+  const pickedRace: IRaceDraft | undefined = raceTouched
     ? raceDraft
     : currentRaceDraft && {
         slug: currentRaceDraft.slug,
@@ -289,6 +290,21 @@ export const useCatalogLayerState = (
       active = false;
     };
   }, [needsView, topSlug]);
+
+  // An open race page is the tray's candidate, without becoming a pick: going
+  // back to the grid drops it.
+  const viewedSlug =
+    request.kind === 'race' && top.mode === 'pick' ? top.slug : undefined;
+  const draftRace: IRaceDraft | undefined =
+    !viewedSlug || pickedRace?.slug === viewedSlug
+      ? pickedRace
+      : {
+          slug: viewedSlug,
+          choice:
+            currentRaceDraft?.slug === viewedSlug
+              ? currentRaceDraft.choice
+              : {},
+        };
 
   // ── Props `choice` de cada catálogo ─────────────────────────────────────
   const raceChoice: IRaceChoice | undefined = raceCatalog
@@ -511,9 +527,10 @@ export const useCatalogLayerState = (
     if (kind === 'race') {
       const race = draftRace ? bySlug.get(draftRace.slug) : undefined;
       if (!race || !draftRace) return base;
-      const same =
-        draftRace.slug === currentRaceDraft?.slug &&
-        sameChoice(draftRace.choice, currentRaceDraft?.choice);
+      const isCurrent = (d: IRaceDraft) =>
+        d.slug === currentRaceDraft?.slug &&
+        sameChoice(d.choice, currentRaceDraft?.choice);
+      const same = isCurrent(draftRace);
       // Built outside the codex, which has nothing to report about it.
       const built = isMixedRace(race) && hybridPointsOf(race) !== null;
       const resolved = built ? [] : resolveRaceTraits(race, draftRace.choice);
@@ -526,10 +543,14 @@ export const useCatalogLayerState = (
           isMixedRace(race) &&
           hybridPointsOf(race) === null &&
           race.slug !== currentRaceDraft?.slug);
+      const after = raceLabelOf(race, draftRace.choice, bySlug);
       return {
         ...base,
         before: currentRaceDraft?.label ?? 'Sem raça ligada ao códice',
-        after: raceLabelOf(race, draftRace.choice, bySlug),
+        after,
+        pending:
+          (!!raceTouched && !!raceDraft && !isCurrent(raceDraft)) ||
+          keep.touched,
         gains: resolved.map((t) => ({
           text: t.chosen ? `${t.name} · ${t.chosen.name}` : t.name,
           hint:
@@ -571,9 +592,9 @@ export const useCatalogLayerState = (
           ? 'Trocar e perder as concessões'
           : built && !request.creation
             ? 'Montar a mistura'
-            : issues.length > 0
-              ? 'Aplicar (incompleta)'
-              : 'Aplicar à ficha',
+            : same && !top.slug
+              ? 'Escolher raça'
+              : `Escolher ${after}${issues.length > 0 ? ' (incompleta)' : ''}`,
       };
     }
 
@@ -682,16 +703,20 @@ export const useCatalogLayerState = (
     setConfirmedRemoval(false);
   };
 
+  // Building a point-based mix only opens the review, which applies on its own.
+  const draftEntry = draftRace ? bySlug.get(draftRace.slug) : undefined;
+  const opensMixReview =
+    !(request.kind === 'race' && request.creation) &&
+    !!draftEntry &&
+    isMixedRace(draftEntry) &&
+    hybridPointsOf(draftEntry) !== null;
+
   const apply = () => {
     sheetSounds.play('stampLight');
     if (kind === 'race' && draftRace) {
       const race = bySlug.get(draftRace.slug);
       if (!race) return;
-      if (
-        !(request.kind === 'race' && request.creation) &&
-        isMixedRace(race) &&
-        hybridPointsOf(race) !== null
-      ) {
+      if (opensMixReview) {
         // The review drafts and applies the race and its mix together.
         openRequest({ kind: 'race', focus: 'mixed' });
         return;
@@ -772,6 +797,9 @@ export const useCatalogLayerState = (
 
   return {
     controls: kind === 'race' ? keep.controls : undefined,
+    confirmsApply: kind === 'race' && !opensMixReview,
+    grantsLeaving: kind === 'race' ? keep.removed : [],
+    inCreation: request.kind === 'race' && !!request.creation,
     title: TITLE[kind],
     playerName,
     stack,

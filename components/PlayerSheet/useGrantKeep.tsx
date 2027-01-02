@@ -113,7 +113,16 @@ export const useGrantKeep = ({
     ? items.length > 0 || lost.length > 0 || !!wait
     : lost.length > 0;
 
+  const removed = [
+    ...lost,
+    ...items.filter((i) => dropped.has(i.key)).map((i) => i.name),
+  ];
+
   return {
+    /** Grants (and set speed) that applying takes off the sheet. */
+    removed,
+    /** The staff changed what stays. */
+    touched: shown && dropped.size > 0,
     controls: shown ? (
       <GrantKeep
         staff={staff}

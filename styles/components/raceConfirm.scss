@@ -1,0 +1,36 @@
+@use '../../styles/globals' as *;
+
+.raceConfirmChange {
+  margin: 0;
+  @include main-md($color-text-muted, $font-weight-regular, 1.5);
+
+  b {
+    color: $color-text;
+    font-weight: $font-weight-semibold;
+  }
+}
+
+.raceConfirmGroup ul {
+  margin: $spacing-1 0 0;
+  padding-left: $spacing-5;
+  @include main-sm($color-text, $font-weight-regular, 1.5);
+}
+
+.raceConfirmTitle {
+  @include caption($color-text-muted, $font-weight-semibold);
+}
+
+.raceConfirmWarn {
+  margin: 0;
+  padding: $spacing-2 $spacing-3;
+  list-style: none;
+  border: 1px solid $warning-border;
+  border-radius: $radius-md;
+  background: $warning-bg;
+  @include main-sm($color-warning, $font-weight-regular, 1.5);
+}
+
+.raceConfirmNote {
+  margin: 0;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.5);
+}

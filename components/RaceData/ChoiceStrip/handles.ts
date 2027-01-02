@@ -5,8 +5,6 @@ const ChoiceStripHandles = [
   'raceStripNote',
   'raceStripSubs',
   'raceStripSub',
-  'raceStripActs',
-  'raceStripBtn',
   'raceStripWarn',
 ] as const;
 

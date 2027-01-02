@@ -13,6 +13,7 @@ import SpellGrid from '../../SpellGrid';
 import TalentGrid from '../../TalentGrid';
 import ChoiceBar from '../ChoiceBar';
 import Tray from '../Tray';
+import RaceConfirm from './RaceConfirm';
 import { useCatalogLayerState } from './useCatalogLayer';
 import { useLayerFrame } from './useLayerFrame';
 import CatalogLayerHandles from './handles';
@@ -37,9 +38,11 @@ const CatalogLayer = ({ request, onClose }: IProps) => {
   const state = useCatalogLayerState(request, onClose);
   const { stack, tray } = state;
   const [leaving, setLeaving] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const labelId = useId();
 
-  const leave = () => (tray.changed ? setLeaving(true) : onClose());
+  const leave = () =>
+    (tray.pending ?? tray.changed) ? setLeaving(true) : onClose();
   const back = () => {
     if (stack.length > 1) state.pop();
     else leave();
@@ -164,11 +167,21 @@ const CatalogLayer = ({ request, onClose }: IProps) => {
         controls={state.controls}
         leaving={leaving}
         onUndo={state.undo}
-        onApply={state.apply}
+        onApply={state.confirmsApply ? () => setConfirming(true) : state.apply}
         onConfirmRemoval={state.confirmRemoval}
         onKeep={() => setLeaving(false)}
         onDiscardAndLeave={onClose}
       />
+      {request.kind === 'race' && (
+        <RaceConfirm
+          isOpen={confirming}
+          tray={tray}
+          grantsLeaving={state.grantsLeaving}
+          inCreation={state.inCreation}
+          onClose={() => setConfirming(false)}
+          onConfirm={state.apply}
+        />
+      )}
     </div>
   );
 };

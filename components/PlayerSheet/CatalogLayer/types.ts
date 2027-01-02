@@ -74,6 +74,11 @@ export interface ITrayInfo {
   removes: ITrayLine[];
   warnings: string[];
   changed: boolean;
+  /**
+   * Leaving now drops something picked by hand. Absent means `changed`; a race
+   * page that is only being read changes the tray without leaving it pending.
+   */
+  pending?: boolean;
   /** O botão de aplicar fica desligado (nada mudou, ou falta o essencial). */
   canApply: boolean;
   applyLabel: string;

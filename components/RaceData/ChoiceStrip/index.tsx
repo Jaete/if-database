@@ -1,6 +1,5 @@
 'use client';
 
-import { useId } from 'react';
 import type { IRaceChoice } from '@/lib/catalogChoice';
 import { MIXED_PAUSED_MESSAGE } from '@/lib/hybrid/client';
 import { hybridPointsOf } from '@/lib/hybrid/rules';
@@ -23,12 +22,12 @@ interface IProps {
 }
 
 /**
- * A faixa de escolha no topo da página da raça (modo escolha): usar esta raça,
- * a sub-raça, a linhagem e as opções das habilidades.
+ * A faixa de escolha no topo da página da raça (modo escolha): a sub-raça, a
+ * linhagem e as opções das habilidades. Quem escolhe a raça é o botão da
+ * bandeja.
  */
 const ChoiceStrip = ({ race, choice, focusedSub, onFocusSub }: IProps) => {
   const handles = useCssHandles(ChoiceStripHandles);
-  const pausedId = useId();
   const entry = choice.catalog.find((r) => r.slug === race.slug);
   const bySlug = new Map(choice.catalog.map((r) => [r.slug, r]));
   const mixed = isMixedRace(race);
@@ -47,7 +46,7 @@ const ChoiceStrip = ({ race, choice, focusedSub, onFocusSub }: IProps) => {
   const warnSub = race.subraces.find(
     (s) =>
       s.availability?.sex &&
-      (using ? draft?.choice.subrace === s.slug : focusedSub === s.slug)
+      s.slug === ((using && draft.choice.subrace) || focusedSub)
   );
 
   // A race opened from the mixed builder ("ver raça").
@@ -63,12 +62,6 @@ const ChoiceStrip = ({ race, choice, focusedSub, onFocusSub }: IProps) => {
       </div>
     );
   }
-
-  const pickWhole = () =>
-    choice.onChange({
-      slug: race.slug,
-      choice: using ? draft.choice : isCurrent ? choice.current!.choice : {},
-    });
 
   const pickSub = (slug: string | undefined) => {
     if (slug) onFocusSub(slug);
@@ -90,7 +83,6 @@ const ChoiceStrip = ({ race, choice, focusedSub, onFocusSub }: IProps) => {
           {mixed ? 'Mestiço' : race.name}
         </h2>
         {isCurrent && <ChoiceTag kind="current">Atual</ChoiceTag>}
-        {using && !isCurrent && <ChoiceTag kind="chosen">Escolhida</ChoiceTag>}
         {race.unique && (
           <ChoiceTag kind={taken ? 'blocked' : 'unique'}>
             {taken ? `Raça única · ${taken.name}` : 'Raça única'}
@@ -157,27 +149,8 @@ const ChoiceStrip = ({ race, choice, focusedSub, onFocusSub }: IProps) => {
           }
         />
       )}
-      {!taken && (
-        <div className={handles.raceStripActs}>
-          <button
-            type="button"
-            className={handles.raceStripBtn}
-            disabled={
-              paused || (using && (mixed || race.subraces.length === 0))
-            }
-            aria-describedby={paused ? pausedId : undefined}
-            onClick={pickWhole}
-          >
-            {using
-              ? 'Raça escolhida'
-              : mixed
-                ? 'Usar Mestiço e montar a mistura'
-                : `Usar ${race.name}`}
-          </button>
-        </div>
-      )}
       {!taken && paused && (
-        <p id={pausedId} className={handles.raceStripWarn} role="note">
+        <p className={handles.raceStripWarn} role="note">
           {MIXED_PAUSED_MESSAGE}
         </p>
       )}

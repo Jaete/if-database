@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { applyModifiers, useCssHandles } from '@/hooks/useCssHandles';
 import Modal from '../Modal';
 import ConfirmModalHandles from './handles';
@@ -13,6 +14,8 @@ interface IProps {
   cancelLabel?: string;
   /** `primary` para ações que não destroem nada (publicar, salvar). */
   variant?: 'danger' | 'primary';
+  /** Extra detail under the message. */
+  children?: ReactNode;
 }
 
 const ConfirmModal = ({
@@ -24,6 +27,7 @@ const ConfirmModal = ({
   confirmLabel = 'Excluir',
   cancelLabel = 'Cancelar',
   variant = 'danger',
+  children,
 }: IProps) => {
   const handles = useCssHandles(ConfirmModalHandles);
 
@@ -38,6 +42,7 @@ const ConfirmModal = ({
         <p className={handles.message}>
           {message ?? 'Tem certeza que deseja realizar esta ação?'}
         </p>
+        {children}
         <div className={handles.actions}>
           <button className={handles.cancelButton} onClick={onClose}>
             {cancelLabel}

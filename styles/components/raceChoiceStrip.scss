@@ -54,26 +54,6 @@
   }
 }
 
-.raceStripActs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: $spacing-2;
-}
-
-.raceStripBtn {
-  padding: $spacing-2 $spacing-5;
-  border-radius: $radius-md;
-  cursor: pointer;
-  @include btn-primary;
-  @include main-sm($color-text-on-accent, $font-weight-semibold);
-  @include focus-ring;
-
-  &:disabled {
-    opacity: 0.55;
-    cursor: default;
-  }
-}
-
 .raceStripSub small {
   @include caption($color-info, $font-weight-semibold, 1, 1px);
 }
