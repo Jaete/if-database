@@ -9,7 +9,7 @@ import { CheckIcon } from '../../../Icons';
 import LevelUpChoice from '../../LevelUpChoice';
 import LevelUpViewHandles from '../../LevelUpView/handles';
 import CreationViewHandles from '../handles';
-import { chosenExtra, chosenItem, declinedGrant } from '../kit';
+import { chosenByName, chosenExtra, chosenItem, declinedGrant } from '../kit';
 import { useStep } from '../useStep';
 
 interface IProps {
@@ -32,7 +32,10 @@ const KitEquipmentStep = ({ view }: IProps) => {
   const nextOpen = (done: string) =>
     [
       ...grants
-        .filter((g) => g.options.length && !picks?.equipment?.[g.id])
+        .filter(
+          (g) =>
+            (g.options.length || g.byName.length) && !picks?.equipment?.[g.id]
+        )
         .map((g) => g.id),
       ...extraChoices
         .filter((c) => !chosenExtra(view, picks, c.id))
@@ -69,9 +72,13 @@ const KitEquipmentStep = ({ view }: IProps) => {
         <ul className={handles.crEquip}>
           {grants.map((grant) => {
             const current = chosenItem(view, picks, grant.id);
+            const named = chosenByName(view, picks, grant.id);
             const declined = declinedGrant(view, picks, grant.id);
             const expanded = open === grant.id;
-            const none = !grant.options.length && !grant.excluded.length;
+            const none =
+              !grant.options.length &&
+              !grant.byName.length &&
+              !grant.excluded.length;
             return (
               <li key={grant.id} className={handles.crEquipItem}>
                 <button
@@ -86,19 +93,21 @@ const KitEquipmentStep = ({ view }: IProps) => {
                     <small>
                       {current
                         ? `${current.name} · ${itemText(current)}`
-                        : declined
-                          ? 'Dispensada, sem compensação'
-                          : none
-                            ? 'O catálogo não tem item disponível, a staff acerta.'
-                            : `Rank ${grant.tier}`}
+                        : named
+                          ? named
+                          : declined
+                            ? 'Dispensada, sem compensação'
+                            : none
+                              ? 'O catálogo não tem item disponível, a staff acerta.'
+                              : `Rank ${grant.tier}`}
                     </small>
                   </span>
-                  {(current || declined) && <CheckIcon />}
+                  {(current || named || declined) && <CheckIcon />}
                   {!none && (
                     <em>
                       {expanded
                         ? 'Fechar'
-                        : current || declined
+                        : current || named || declined
                           ? 'Trocar'
                           : 'Escolher'}
                     </em>
@@ -125,6 +134,18 @@ const KitEquipmentStep = ({ view }: IProps) => {
                         />
                       );
                     })}
+                    {grant.byName.map((name) => (
+                      <LevelUpChoice
+                        key={name}
+                        name={name}
+                        description="Incluso, sem custo"
+                        selected={named === name}
+                        onHover={() => {}}
+                        onSelect={() =>
+                          choose(grant.id, named === name ? '' : name)
+                        }
+                      />
+                    ))}
                     {grant.optional && (
                       <LevelUpChoice
                         name="Dispensar"

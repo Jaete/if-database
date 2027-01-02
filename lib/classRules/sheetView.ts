@@ -32,6 +32,7 @@ import {
   type ISpellArchetype,
 } from './casting';
 import { faithView, type IKitSheetFaith } from './faith';
+import { fragmentsView, type IKitSheetFragments } from './fragments';
 import { ENERGY_ATTRIBUTE_SET, energyAttributeAt } from './hp';
 import { toClassSheet, type IPlayerClassSource } from './fromPlayer';
 import { heldChoices, heldParent, optionSetOf, replacementOf } from './options';
@@ -138,6 +139,8 @@ export interface IKitSheetView {
   devotion?: IKitSheetDevotion;
   /** Only for a published class with a faith rule. */
   faith?: IKitSheetFaith;
+  /** Only for a published class with the Temporal Fragments resource. */
+  fragments?: IKitSheetFragments;
 }
 
 export { usesArchetypeDc };
@@ -357,6 +360,7 @@ export interface IKitSheetSource extends IPlayerClassSource {
   playerStats?: Partial<Record<AttributeKey, { modifier?: number }>>;
   proficiencyBonus?: number;
   faith?: unknown;
+  fragments?: unknown;
 }
 
 export function buildKitSheet(
@@ -652,6 +656,9 @@ export function buildKitSheet(
   const faith = published
     ? faithView(kit, player, player.proficiencyBonus ?? pb)
     : undefined;
+  const fragments = published
+    ? fragmentsView(kit, sheet.level, player.fragments)
+    : undefined;
 
   const nextSlotLevel = slotLevels(kit, MAX_LEVEL, sheet.archetype?.id).find(
     (level) => level > sheet.level
@@ -689,5 +696,6 @@ export function buildKitSheet(
     ...(levelSets.length ? { levelSets } : {}),
     ...(devotion ? { devotion } : {}),
     ...(faith ? { faith } : {}),
+    ...(fragments ? { fragments } : {}),
   };
 }

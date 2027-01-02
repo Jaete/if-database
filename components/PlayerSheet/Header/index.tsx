@@ -66,6 +66,17 @@ const Header = ({ player, onOpenScreen }: IProps) => {
       ? Number(value('faith.current') ?? faith.current)
       : faith.current
     : 0;
+  const fragments = classSheet?.fragments;
+  const fragmentsMax = fragments
+    ? editable
+      ? Number(value('fragments.max') ?? fragments.ruleMax)
+      : fragments.max
+    : 0;
+  const fragmentsCurrent = fragments
+    ? editable
+      ? Number(value('fragments.current') ?? fragments.current)
+      : fragments.current
+    : 0;
   const manaRatio =
     mana && mana.max > 0
       ? Math.min(1, Math.max(0, mana.current / mana.max))
@@ -203,7 +214,7 @@ const Header = ({ player, onOpenScreen }: IProps) => {
 
       <div
         className={`${handles.sheetResources}${
-          hasMana || addsMana || (hasChi && faith)
+          hasMana || addsMana || (hasChi && (faith || fragments))
             ? ` ${applyModifiers(handles.sheetResources, 'three')}`
             : ''
         }`}
@@ -339,6 +350,69 @@ const Header = ({ player, onOpenScreen }: IProps) => {
                   onClick={() => setField('faith.current', faithMax)}
                 >
                   Voltar ao máximo
+                </button>
+              </span>
+            )}
+          </div>
+        )}
+        {fragments && (
+          <div className={handles.sheetResource}>
+            <span className={handles.sheetResourceKey}>Fragmentos</span>
+            <span className={handles.sheetResourceValue}>
+              <EditableText
+                path="fragments.current"
+                label="Fragmentos Temporais atuais"
+                as="number"
+                placeholder={String(fragments.current)}
+                onWrite={writeKeep('fragments.current')}
+              >
+                {fragments.current}
+              </EditableText>
+              <small className={handles.sheetResourceTotal}>
+                {' / '}
+                <EditableText
+                  path="fragments.max"
+                  label="Máximo de Fragmentos Temporais"
+                  as="number"
+                  placeholder={String(fragments.ruleMax)}
+                >
+                  {fragments.max}
+                </EditableText>
+              </small>
+            </span>
+            {fragmentsMax > 0 &&
+              bar(
+                Math.min(1, fragmentsCurrent / fragmentsMax),
+                'Fragmentos Temporais',
+                Math.min(fragmentsCurrent, fragmentsMax),
+                fragmentsMax
+              )}
+            <span className={handles.sheetResourceNote}>
+              {fragments.usesPerRound > 1
+                ? `${fragments.usesPerRound} usos por rodada, sem repetir a habilidade.`
+                : '1 uso por rodada.'}{' '}
+              Voltam no Descanso Longo.
+            </span>
+            {editable && fragmentsMax !== fragments.ruleMax && (
+              <span className={handles.sheetResourceNote}>
+                Pela regra seria {fragments.ruleMax}.{' '}
+                <button
+                  type="button"
+                  className={handles.sheetResourceRule}
+                  onClick={() => setField('fragments.max', undefined)}
+                >
+                  Voltar ao da regra
+                </button>
+              </span>
+            )}
+            {editable && fragmentsCurrent !== fragmentsMax && (
+              <span className={handles.sheetResourceNote}>
+                <button
+                  type="button"
+                  className={handles.sheetResourceRule}
+                  onClick={() => setField('fragments.current', fragmentsMax)}
+                >
+                  Descanso Longo: recuperar tudo
                 </button>
               </span>
             )}

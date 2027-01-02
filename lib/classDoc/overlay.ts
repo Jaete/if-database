@@ -213,6 +213,11 @@ export function applyOverlay(
         }
       }
     }
+    for (const option of equipment.grants.flatMap((g) => g.byName ?? [])) {
+      if (!written.includes(loosely(option))) {
+        fail('creation', `Opção "${option}" não está no trecho citado.`);
+      }
+    }
     if (found.every(Boolean)) {
       kit.creation = {
         savingThrows: {

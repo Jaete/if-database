@@ -70,6 +70,16 @@ export const chosenItem = (
     .find((g) => g.id === grantId)
     ?.options.find((o) => o.itemId === picks?.equipment?.[grantId]);
 
+/** The by-name alternative taken instead of a grant's item. */
+export const chosenByName = (
+  view: IKitCreationView,
+  picks: ICreationKit | undefined,
+  grantId: string
+) =>
+  view.equipment.grants
+    .find((g) => g.id === grantId)
+    ?.byName.find((name) => name === picks?.equipment?.[grantId]);
+
 /** The option taken in an extra choice, while the class still offers it. */
 export const chosenExtra = (
   view: IKitCreationView,
@@ -122,7 +132,10 @@ export function kitRows(
     })
   );
   const items = view.equipment.grants.flatMap(
-    (g) => chosenItem(view, picks, g.id)?.name ?? []
+    (g) =>
+      chosenItem(view, picks, g.id)?.name ??
+      chosenByName(view, picks, g.id) ??
+      []
   );
   return [
     ...sets,

@@ -432,6 +432,11 @@ export interface IKitStartingGrant {
     /** Melee weapons used with one hand, exotic ones left out. */
     oneHandedMelee?: boolean;
   }[];
+  /**
+   * Alternatives with no catalog entry, taken instead of the item and written
+   * on the sheet by name.
+   */
+  byName?: string[];
   /** Catalog item names left out. */
   except?: string[];
   /** Items with any of these catalog properties are left out. */

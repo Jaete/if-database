@@ -92,6 +92,8 @@ const PlayerSchema = new Schema<IPlayer>(
     mana: { type: Schema.Types.Mixed },
     // Spent points and staff overrides only (lib/classRules/faith.ts).
     faith: { type: Schema.Types.Mixed },
+    // Spent points and staff override only (lib/classRules/fragments.ts).
+    fragments: { type: Schema.Types.Mixed },
     // Server bookkeeping of the two above (lib/levelUpKit.ts `held`).
     reserveHeld: { type: Schema.Types.Mixed },
     proficiencyBonus: { type: Number },

@@ -119,6 +119,8 @@ export default interface IPlayer extends ICitizen {
   mana?: { current: number; max: number } | null;
   /** Faith: `current` absent = full pool; `max` and `dc` are staff overrides. */
   faith?: { current?: number; max?: number; dc?: number } | null;
+  /** Temporal Fragments: `current` absent = full; `max` is a staff override. */
+  fragments?: { current?: number; max?: number } | null;
   /** Chi and Mana no maximum shows right now; server only, never read out. */
   reserveHeld?: { chi?: number; mana?: number; faith?: number } | null;
   // Chave para db/users, onde forumUserId é unique + sparse.

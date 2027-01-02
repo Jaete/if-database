@@ -125,12 +125,19 @@ const offersExtra = (
     (c) => c.id === id && c.options.some((o) => o === value)
   );
 
+const takenByName = (grant: IKitStartingGrant, value: unknown) =>
+  !!grant.byName?.some((name) => name === value);
+
 /** What the class writes on the sheet: the fixed extras and the chosen ones. */
 export const startingExtras = (
   creation: IKitCreation | undefined,
   picks: ICreationKit | undefined
 ): string[] => [
   ...(creation?.equipment.extras ?? []),
+  ...(creation?.equipment.grants ?? []).flatMap((g) => {
+    const value = picks?.equipment?.[g.id];
+    return value && takenByName(g, value) ? [value] : [];
+  }),
   ...(creation?.equipment.extraChoices ?? []).flatMap((c) => {
     const value = picks?.extraChoices?.[c.id];
     return value && offersExtra(creation, c.id, value) ? [value] : [];
@@ -298,7 +305,10 @@ export function mergeKitDraft(
         equipment[grant.id] = DECLINED_GRANT;
         continue;
       }
-      if (!grantOptions(grant, ctx.items).some((i) => i.itemId === value)) {
+      if (
+        !takenByName(grant, value) &&
+        !grantOptions(grant, ctx.items).some((i) => i.itemId === value)
+      ) {
         throw new KitRuleError(`${grant.label}: item não disponível.`);
       }
       equipment[grant.id] = String(value);
@@ -384,6 +394,7 @@ export function kitCreationIssues(
   for (const grant of equipment.grants) {
     const chosen = picks?.equipment?.[grant.id];
     if (grant.optional && chosen === DECLINED_GRANT) continue;
+    if (takenByName(grant, chosen)) continue;
     const options = grantOptions(grant, items);
     if (chosen && options.some((i) => i.itemId === chosen)) continue;
     // Already on the sheet: a catalog change does not take it back.
@@ -397,10 +408,11 @@ export function kitCreationIssues(
     }
     out.push({
       step: 'equipamento',
-      kind: options.length ? 'required' : 'recommended',
-      message: options.length
-        ? `Falta escolher: ${grant.label} (Rank ${grant.tier}).`
-        : `${grant.label}: o catálogo não tem item disponível, a staff acerta.`,
+      kind: options.length || grant.byName?.length ? 'required' : 'recommended',
+      message:
+        options.length || grant.byName?.length
+          ? `Falta escolher: ${grant.label} (Rank ${grant.tier}).`
+          : `${grant.label}: o catálogo não tem item disponível, a staff acerta.`,
     });
   }
   for (const choice of equipment.extraChoices ?? []) {

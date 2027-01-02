@@ -113,6 +113,28 @@ export function normalizeFaith(data: Record<string, unknown>) {
   );
 }
 
+/** Same contract as `normalizeFaith`, for the Temporal Fragments. */
+export function normalizeFragments(data: Record<string, unknown>) {
+  const sent = data.fragments;
+  if (sent === undefined || sent === null) return;
+  if (typeof sent !== 'object' || Array.isArray(sent)) {
+    throw new SheetEditError('Fragmentos Temporais inválidos.');
+  }
+  data.fragments = Object.fromEntries(
+    (['current', 'max'] as const).flatMap((key) => {
+      const value = (sent as Record<string, unknown>)[key];
+      if (value === undefined || value === null || value === '') return [];
+      const number = Number(value);
+      if (!Number.isInteger(number) || number < 0 || number > 999) {
+        throw new SheetEditError(
+          'Os Fragmentos Temporais aceitam apenas números inteiros, de 0 a 999.'
+        );
+      }
+      return [[key, number]];
+    })
+  );
+}
+
 export class SheetEditError extends Error {
   status: number;
   /** Spell ids the save would remove: the staff sends them back to confirm. */
@@ -253,6 +275,7 @@ export async function staffEditSheet(
   const hasOrigin = 'originCity' in fields || 'crossEvolution' in fields;
   normalizeSkills(data);
   normalizeFaith(data);
+  normalizeFragments(data);
   // Class 2.0 picks: not a writable field either.
   const hasClassPicks = 'classPicks' in fields;
   if (

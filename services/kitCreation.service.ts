@@ -232,6 +232,7 @@ export function kitCreationView(
         tier: grant.tier,
         optional: !!grant.optional,
         options: grantOptions(grant, items),
+        byName: grant.byName ?? [],
         excluded: excludedOptions(grant, items, kit.name),
       })),
       extras: creation.equipment.extras,

@@ -38,6 +38,7 @@ export const PLAYER_PUBLIC_FIELDS = [
   'chi',
   'mana',
   'faith',
+  'fragments',
   'proficiencyBonus',
   'combat',
   'stats',

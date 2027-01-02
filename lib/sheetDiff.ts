@@ -51,6 +51,7 @@ export const FIELD_LABELS: Record<string, string> = {
   chi: 'Chi',
   mana: 'Mana',
   faith: 'Fé',
+  fragments: 'Fragmentos Temporais',
   proficiencyBonus: 'Proficiência',
   combat: 'Combate',
   stats: 'Atributos',

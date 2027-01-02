@@ -34,6 +34,7 @@ import KitLocked from './KitLocked';
 import KitTechniqueStep from './KitTechniqueStep';
 import {
   chosenExtra,
+  chosenByName,
   chosenItem,
   declinedGrant,
   heldTechniques,
@@ -164,7 +165,9 @@ const CreationView = () => {
   const items = kit
     ? kit.equipment.grants.filter(
         (g) =>
-          chosenItem(kit, kitPicks, g.id) || declinedGrant(kit, kitPicks, g.id)
+          chosenItem(kit, kitPicks, g.id) ||
+          chosenByName(kit, kitPicks, g.id) ||
+          declinedGrant(kit, kitPicks, g.id)
       ).length +
       kit.equipment.extraChoices.filter((c) => chosenExtra(kit, kitPicks, c.id))
         .length

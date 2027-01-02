@@ -120,6 +120,14 @@ export async function applyKitConPools(
   heldAfter(stored, typedIn, data, moved);
   clampToMax(stored, typedIn, data);
   await applyKitFaith(stored, data, picks);
+  // The reserve belongs to the class left behind.
+  if (
+    stored.fragments &&
+    'classId' in data &&
+    String(data.classId ?? '') !== String(stored.classId ?? '')
+  ) {
+    data.fragments = null;
+  }
 }
 
 function dropHeldFaith(stored: Doc, data: Doc) {

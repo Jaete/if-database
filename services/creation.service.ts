@@ -172,6 +172,7 @@ import {
   SheetEditError,
   assertHiddenPoolsUntouched,
   normalizeFaith,
+  normalizeFragments,
 } from './sheetEdit';
 import { applyKitFaith } from './kitConPools';
 import { faithMaxOf } from '../lib/classRules/faith';
@@ -1256,6 +1257,7 @@ async function recomputeKit(
   unset.mana = '';
   unset.reserveHeld = '';
   unset.faith = '';
+  unset.fragments = '';
 
   if (loaded) {
     if (picks?.techniques || picks?.choices) {
@@ -3000,6 +3002,7 @@ export async function approveSheet(
   normalizeSkills(data);
   try {
     normalizeFaith(data);
+    normalizeFragments(data);
   } catch (error) {
     if (error instanceof SheetEditError) {
       throw new CreationError(error.message, error.status);
