@@ -1,6 +1,7 @@
 import type { AttributeKey } from '../../lib/stats';
 import type { ItemSlot } from '../items/item.d';
 import ICitizen from '../citizens/citizen';
+import type { IDivinePick } from '../../lib/pantheon/divineGrants';
 import type { ICatalogPick } from '../../lib/catalogPicks';
 import type { IGrantPick } from '../../lib/grantedTalents';
 import type { ISheetChoice, ISheetTechnique } from '../../lib/classRules/types';
@@ -136,6 +137,7 @@ export default interface IPlayer extends ICitizen {
   status?: PlayerStatus;
   creation?: ICreationState;
   review?: IReviewEntry[];
+  divinePick?: IDivinePick;
   originCity?: ISheetOriginCity;
   crossEvolution?: ISheetCrossEvolution;
   /** Derived on read from `crossEvolution`; never stored. */

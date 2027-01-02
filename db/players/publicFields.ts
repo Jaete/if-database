@@ -1,6 +1,7 @@
 import type { IKitSheetView } from '../../lib/classRules/sheetView';
 import { stripUnsafeKeys } from '@/lib/sanitize';
 import type IPlayer from './player';
+import type { IDivineSheet } from '../../lib/pantheon/divineGrants';
 
 // Whitelist of what the public embed (components/PlayerSheet) renders. New
 // schema fields stay private until added here on purpose.
@@ -28,6 +29,8 @@ export const PLAYER_PUBLIC_FIELDS = [
   // A refusal is removed for anyone but the owner and the staff.
   'crossEvolution',
   'deity',
+  // The proficiency picked for the deity's trait; its own route writes it.
+  'divinePick',
   'subtitle',
   'image',
   'level',
@@ -103,6 +106,8 @@ export type IPublicPlayer = Pick<
   > & {
     /** Class 2.0: derived at read time, never stored or written. */
     classSheet?: IKitSheetView;
+    /** What the deity's trait gives: derived at read time. */
+    divine?: IDivineSheet;
   };
 
 // Campos que a edição embutida pode gravar: a projeção pública menos as chaves
@@ -129,6 +134,7 @@ export const PLAYER_WRITABLE_FIELDS = PLAYER_PUBLIC_FIELDS.filter(
       'featurePicks',
       'classPicks',
       'novelties',
+      'divinePick',
       // Rolled or granted: only the creation services and the staff edit.
       'originCity',
       'crossEvolution',

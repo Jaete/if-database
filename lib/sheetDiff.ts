@@ -40,6 +40,7 @@ export const FIELD_LABELS: Record<string, string> = {
   kingdom: 'Reino',
   clan: 'Clã',
   deity: 'Divindade',
+  divinePick: 'Perícia do Traço Divino',
   subtitle: 'Epíteto',
   image: 'Retrato',
   size: 'Tamanho',

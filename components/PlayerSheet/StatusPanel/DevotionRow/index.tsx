@@ -1,19 +1,26 @@
 'use client';
 
+import type { IPublicPlayer } from '@/db/players/publicFields';
 import { useCssHandles } from '@/hooks/useCssHandles';
 import { useDevotionDeities } from '@/hooks/useDevotionDeities';
 import { findDevotionDeity } from '@/lib/pantheon/devotion';
+import { divineGrantsOf, pickedProficiency } from '@/lib/pantheon/divineGrants';
 import DivineTrait from '../../../DivineTrait';
 import EditableText from '../../EditableText';
 import EditableTextHandles from '../../EditableText/handles';
 import { useEditing } from '../../EditingContext';
 import DevotionRowHandles from './handles';
+import { useDivinePick } from './useDivinePick';
 import StatusPanelHandles from '../handles';
 
 const LABEL = 'Adoração';
 
+interface IProps {
+  player: IPublicPlayer;
+}
+
 /** The "Adoração" line of Identidade: a pick from the Panteão. */
-const DevotionRow = () => {
+const DevotionRow = ({ player }: IProps) => {
   const handles = useCssHandles(DevotionRowHandles);
   const panel = useCssHandles(StatusPanelHandles);
   const field = useCssHandles(EditableTextHandles);
@@ -26,6 +33,14 @@ const DevotionRow = () => {
   const freeText =
     loaded && !!current && !deities.some((d) => d.name === current);
   const showCurrent = !!current && (!loaded || freeText);
+  const picked = deity && pickedProficiency(deity.slug, player.divinePick);
+  const pick = useDivinePick(player);
+  // Only for the saved deity: a drafted one has nothing to pick yet.
+  const canPick =
+    !editable &&
+    !!deity &&
+    player.divine?.slug === deity.slug &&
+    (pick.isStaff || (pick.isOwner && !picked));
 
   return (
     <div className={`${panel.sheetIdentityItem} ${handles.sheetDevotion}`}>
@@ -95,7 +110,16 @@ const DevotionRow = () => {
       </dd>
       {deity?.divineTrait && (
         <dd>
-          <DivineTrait trait={deity.divineTrait} />
+          <DivineTrait
+            trait={deity.divineTrait}
+            sheet={{
+              grants: divineGrantsOf(deity.slug),
+              picked,
+              onPick: canPick ? pick.choose : undefined,
+              busy: pick.busy,
+              error: pick.error,
+            }}
+          />
         </dd>
       )}
     </div>

@@ -23,10 +23,49 @@
   @include main-sm($color-text, $font-weight-bold, 1.4);
 }
 
-.divineTraitTag {
+.divineTraitApplied {
+  @include flex-col-start();
+  gap: $spacing-2;
+  width: 100%;
+  padding-top: $spacing-3;
+  border-top: 1px solid $color-border;
+}
+
+.divineTraitList {
+  margin: 0;
+  padding-left: $spacing-5;
+}
+
+.divineTraitChoice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-2;
+}
+
+.divineTraitOption {
   padding: $spacing-1 $spacing-3;
-  border: 1px solid $warning-border;
+  border: 1px solid $color-border;
   border-radius: $radius-full;
-  background: $warning-bg;
-  @include main-xs($color-warning, $font-weight-semibold, 1.3);
+  background: transparent;
+  cursor: pointer;
+  @include main-sm($color-text, $font-weight-semibold, 1.3);
+  @include focus-ring;
+
+  &--on {
+    border-color: $color-accent;
+    color: $color-accent;
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+.divineTraitNote {
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+}
+
+.divineTraitError {
+  @include main-xs($color-warning, $font-weight-semibold, 1.4);
 }

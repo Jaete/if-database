@@ -15,6 +15,7 @@ import {
   staffSkillChange,
 } from '@/lib/skills';
 import { listGrants, skillGrantOrigins } from '@/lib/classRules/proficiencies';
+import { divineSkillNumbers } from '@/lib/pantheon/divineGrants';
 import Block from '../Block';
 import Field from '../Field';
 import {
@@ -175,25 +176,32 @@ const SkillsPanel = ({ player }: IProps) => {
   ) => {
     const sources = sourcesFor(name, entry);
     const level = proficiencyLevel({ proficiencySources: sources });
-    const proficient = level > 0;
-    const caption = sourceCaption(sources);
     // The stored value only counts the stored sources.
     const total =
       value === undefined
         ? undefined
         : value + pb * (level - proficiencyLevel(entry));
+    // The deity's trait goes on top for display only; edits keep `level`.
+    const shown = divineSkillNumbers(player.divine, name, {
+      entry,
+      level,
+      sources,
+      total,
+      proficiencyBonus: pb,
+    });
+    const shownCaption = sourceCaption(shown.sources);
     return (
       <div
         key={name}
         className={`${handles.sheetSkill}${
-          proficient ? ` ${handles.sheetSkill}--prof` : ''
+          shown.level > 0 ? ` ${handles.sheetSkill}--prof` : ''
         }`}
       >
         {editable ? (
           <button
             type="button"
             className={`${handles.sheetSkillPip} ${handles.sheetSkillPip}--button`}
-            data-level={level}
+            data-level={shown.level}
             onClick={() => setLevel(name, mod, ((level + 1) % 3) as 0 | 1 | 2)}
             aria-label={`${name}: ${LEVEL_TEXT[level]}. Clique para ${LEVEL_TEXT[((level + 1) % 3) as 0 | 1 | 2]}`}
             title={`${name}: ${LEVEL_TEXT[level]}. Clique para ${LEVEL_TEXT[((level + 1) % 3) as 0 | 1 | 2]}`}
@@ -201,30 +209,46 @@ const SkillsPanel = ({ player }: IProps) => {
         ) : (
           <span
             className={handles.sheetSkillPip}
-            data-level={level}
+            data-level={shown.level}
             aria-hidden="true"
           />
         )}
         <span>
           {name}
-          {level === 2 && (
+          {shown.level === 2 && (
             <span
               className={handles.sheetSkillExp}
-              title={caption ? `Especialização: ${caption}` : 'Especialização'}
+              title={
+                shownCaption
+                  ? `Especialização: ${shownCaption}`
+                  : 'Especialização'
+              }
             >
               Esp.
             </span>
           )}
-          {proficient && (
+          {shown.level > 0 && (
             <span className={handles.sheetSrOnly}>
-              {level === 2
+              {shown.level === 2
                 ? ' (especialização, bônus em dobro)'
                 : ' (proficiente)'}
-              {caption ? `, fontes: ${caption}` : ''}
+              {shownCaption ? `, fontes: ${shownCaption}` : ''}
             </span>
           )}
-          {proficient && caption && (
-            <small className={handles.sheetSkillSrc}>{caption}</small>
+          {shown.level > 0 && shownCaption && (
+            <small className={handles.sheetSkillSrc}>{shownCaption}</small>
+          )}
+          {shown.bonus !== 0 && (
+            <span
+              className={handles.sheetSkillBonus}
+              title="Traço Divino"
+              tabIndex={0}
+            >
+              {formatModifier(shown.bonus)}
+              <span className={handles.sheetBonusPop} role="tooltip">
+                Traço Divino
+              </span>
+            </span>
           )}
           {bonuses.map((b, i) => (
             <span
@@ -269,7 +293,7 @@ const SkillsPanel = ({ player }: IProps) => {
           )}
         </span>
         <span className={handles.sheetSkillValue}>
-          {total !== undefined ? formatModifier(total) : DASH}
+          {shown.total !== undefined ? formatModifier(shown.total) : DASH}
         </span>
       </div>
     );

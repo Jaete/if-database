@@ -133,9 +133,11 @@ export function sourceCaption(sources: readonly ISkillSource[]): string {
               ? 'Narrador'
               : s.source === 'background'
                 ? 'Antecedente'
-                : s.source === 'legacy'
-                  ? 'Ficha'
-                  : (s.label ?? s.source);
+                : s.source === 'deity'
+                  ? 'Traço Divino'
+                  : s.source === 'legacy'
+                    ? 'Ficha'
+                    : (s.label ?? s.source);
   return sources.map(name).join(' + ');
 }
 

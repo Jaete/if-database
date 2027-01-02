@@ -15,6 +15,7 @@ import XpBlock from '../XpBlock';
 import LevelUpPill from '../LevelUpPill';
 import ManaRule from './ManaRule';
 import { noveltyActive } from '@/lib/levelUp';
+import { divineSwim } from '@/lib/pantheon/divineGrants';
 import { useLevelUp } from '../LevelUpContext';
 import type { ScreenId } from '../sheetData';
 
@@ -81,9 +82,11 @@ const Header = ({ player, onOpenScreen }: IProps) => {
     : 0;
 
   const speedNote = speed.note || (speed.walk !== undefined ? 'caminhada' : '');
+  const swim = divineSwim(player.divine, speed);
   const speedExtras = [
     speed.fly && `voo ${formatMeters(speed.fly)}`,
-    speed.swim && `natação ${formatMeters(speed.swim)}`,
+    swim &&
+      `natação ${formatMeters(swim)}${swim === speed.swim ? '' : ' (Traço Divino)'}`,
     speed.climb && `escalada ${formatMeters(speed.climb)}`,
     speed.burrow && `escavação ${formatMeters(speed.burrow)}`,
     ...reasons,

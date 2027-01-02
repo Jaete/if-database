@@ -6,6 +6,7 @@ import { evolutionBonusOf } from '@/lib/crossEvolution';
 import { abilityChips } from '@/lib/raceAbilityChips';
 import { ATTRIBUTE_CAP } from '@/lib/levelUp';
 import { formatModifier, modifierOf } from '@/lib/stats';
+import { divineResistances } from '@/lib/pantheon/divineGrants';
 import { useRaceChoice } from '../useRaceChoice';
 import Block from '../Block';
 import LineagePlate from '../LineagePlate';
@@ -43,7 +44,7 @@ const SEX_OPTIONS = [
 
 const StatusPanel = ({ player, onOpenScreen }: IProps) => {
   const handles = useCssHandles(StatusPanelHandles);
-  const { editable, value, read, isFieldDirty } = useEditing();
+  const { editable, value, list, read, isFieldDirty } = useEditing();
   const { lineage } = useRaceChoice();
 
   // Em leitura, só as linhas preenchidas. Em edição, todas — senão um campo
@@ -141,7 +142,7 @@ const StatusPanel = ({ player, onOpenScreen }: IProps) => {
               path === 'originCity' ? (
                 <OriginRow key={path} player={player} />
               ) : path === 'deity' ? (
-                <DevotionRow key={path} />
+                <DevotionRow key={path} player={player} />
               ) : (
                 <div key={path} className={handles.sheetIdentityItem}>
                   <dt className={handles.sheetIdentityTerm}>{label}</dt>
@@ -344,6 +345,10 @@ const StatusPanel = ({ player, onOpenScreen }: IProps) => {
               <EditableTagList
                 path="defenses.resistances"
                 label="Resistências"
+                derived={divineResistances(
+                  player.divine,
+                  list('defenses.resistances')
+                ).map((type) => `${type} · Traço Divino`)}
               />
             </Field>
             <Field label="Vulnerabilidades">

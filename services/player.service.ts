@@ -6,6 +6,7 @@ import type ICharacterClass from '../db/classes/class.d';
 import { stripHiddenArchetype, stripKitLocks } from '../db/players/redact';
 import { buildKitSheet } from '../lib/classRules/sheetView';
 import { loadSheetDevotion } from './devotion.service';
+import { resolveDivineSheet } from './divineTrait.service';
 import {
   PLAYER_PUBLIC_FIELDS,
   type IPublicPlayer,
@@ -407,8 +408,11 @@ async function resolveLinks<T extends IPublicPlayer | null>(
     ? buildKitSheet(player, klass, raceLink.lineage?.slug, devotion?.data)
     : undefined;
 
+  const divine = await resolveDivineSheet(player);
+
   const resolved = {
     ...player,
+    ...(divine ? { divine } : {}),
     ...(classSheet ? { classSheet } : {}),
     ...(pendingFeaturePicks.length > 0 ? { pendingFeaturePicks } : {}),
     ...(acRules.length > 0 ? { acRules } : {}),

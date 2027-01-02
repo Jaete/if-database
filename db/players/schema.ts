@@ -43,6 +43,10 @@ const PlayerSchema = new Schema<IPlayer>(
     kingdom: { type: String },
     clan: { type: String },
     deity: { type: String },
+    divinePick: {
+      type: { deity: { type: String }, skill: { type: String } },
+      _id: false,
+    },
 
     // ── Geral (herdado de ICreature) ──
     size: { type: String },
