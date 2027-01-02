@@ -61,9 +61,6 @@ const ReviewStep = ({ onGo }: IProps) => {
   ).filter((r) => r.value);
   const required = data.issues.filter((i) => i.kind === 'required');
   const soft = data.issues.filter((i) => i.kind === 'recommended');
-  const lastReturn = [...data.review]
-    .reverse()
-    .find((r) => r.kind === 'return');
 
   return (
     <div className={lu.luContent}>
@@ -80,11 +77,6 @@ const ReviewStep = ({ onGo }: IProps) => {
             )}
           </p>
         </div>
-        {creation.status === 'returned' && lastReturn?.notes && (
-          <div className={lu.luNote} role="status">
-            <b>Observações da staff ({lastReturn.by}):</b> {lastReturn.notes}
-          </div>
-        )}
         {required.length === 0 && soft.length === 0 && (
           <div className={handles.crEmpty}>
             <CheckIcon width={14} height={14} /> Nada pendente.

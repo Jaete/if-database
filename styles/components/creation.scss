@@ -1600,3 +1600,45 @@
 button.crEquipHead:not(:disabled) {
   cursor: pointer;
 }
+
+// Aviso de ficha devolvida: fica no topo, em todos os passos da criação.
+.crReturned {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: $spacing-2 $spacing-3;
+  align-items: start;
+  margin: $spacing-3 $spacing-4 0;
+  padding: $spacing-3 $spacing-4;
+  border-radius: $radius-md;
+  border: 1px solid $warning-border;
+  background: $warning-bg;
+  color: $color-text;
+}
+
+.crReturnedIcon {
+  margin-top: 0.125rem;
+  color: $color-warning;
+}
+
+.crReturnedBody {
+  display: grid;
+  gap: $spacing-1;
+  min-width: 0;
+}
+
+.crReturnedTitle {
+  margin: 0;
+  @include main-sm($color-warning, $font-weight-semibold, 1.3);
+}
+
+.crReturnedBy {
+  margin: 0;
+  @include main-xs($color-text-muted, $font-weight-regular, 1.4);
+}
+
+.crReturnedText {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  @include main-sm($color-text, $font-weight-regular, 1.5);
+}

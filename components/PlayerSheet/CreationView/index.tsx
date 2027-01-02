@@ -8,7 +8,7 @@ import { BUILDER_PARTS, type TBuilderPart } from '@/lib/hybrid/builder';
 import { hybridPointsOf } from '@/lib/hybrid/rules';
 import { ATTRIBUTE_CAP, ATTRIBUTE_LABELS } from '@/lib/levelUp';
 import { isMixed } from '@/lib/raceRules';
-import { ClassSigilIcon, CheckIcon } from '../../Icons';
+import { AlertIcon, ClassSigilIcon, CheckIcon } from '../../Icons';
 import LevelUpButton from '@/components/LevelUpButton';
 import Spinner from '@/components/Spinner';
 import LevelUpPill from '../LevelUpPill';
@@ -334,6 +334,10 @@ const CreationView = () => {
   const doneCount = required.filter((s) => s.done).length;
   const ready = !data.issues.some((i) => i.kind === 'required');
   const last = at === steps.length - 1;
+  const returnNote =
+    creation.status === 'returned'
+      ? [...data.review].reverse().find((r) => r.kind === 'return')
+      : undefined;
 
   const nextIndex = () => {
     let n = at + 1;
@@ -427,6 +431,21 @@ const CreationView = () => {
             </LevelUpButton>
           </div>
         </div>
+        {returnNote?.notes && (
+          <section
+            className={own.crReturned}
+            aria-label="Ficha devolvida pela staff"
+          >
+            <AlertIcon className={own.crReturnedIcon} width={18} height={18} />
+            <div className={own.crReturnedBody}>
+              <h3 className={own.crReturnedTitle}>
+                Ficha devolvida pela staff
+              </h3>
+              <p className={own.crReturnedBy}>Por {returnNote.by}</p>
+              <p className={own.crReturnedText}>{returnNote.notes}</p>
+            </div>
+          </section>
+        )}
         <div className={handles.luMain} inert={blocked || undefined}>
           <ol className={handles.luSteps} aria-label="Passos da criação">
             {steps.map((s, i) => (

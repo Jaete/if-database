@@ -92,6 +92,12 @@ const CreationViewHandles = [
   'crEquip',
   'crEquipItem',
   'crEquipHead',
+  'crReturned',
+  'crReturnedIcon',
+  'crReturnedBody',
+  'crReturnedTitle',
+  'crReturnedBy',
+  'crReturnedText',
 ] as const;
 
 export default CreationViewHandles;
