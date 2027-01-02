@@ -114,12 +114,7 @@ const KitAbilities = ({ sheet }: IProps) => {
           warn: !!entry.unusable,
           entry,
         }))}
-      >
-        {sheet.nextAbilities.length > 0 &&
-          `Ainda por vir: ${sheet.nextAbilities
-            .map((a) => `${a.name} (nível ${a.level})`)
-            .join(', ')}.`}
-      </KitReader>
+      />
     </>
   );
 };
