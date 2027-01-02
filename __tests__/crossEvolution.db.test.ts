@@ -173,6 +173,54 @@ async function main() {
     assert.equal(again.origin.roll?.rollId, results[0].origin.roll?.rollId);
   });
 
+  await test('choosing: the nine cities only, no offer even for a female', async () => {
+    const id = await female();
+    for (const slug of ['ilha-das-amazonas', 'andarilho', 'nada', undefined]) {
+      await refuses(() => svc.chooseOrigin(id, { slug }, player), 400);
+    }
+    const view = await svc.chooseOrigin(id, { slug: CITY }, player);
+    assert.deepEqual((await raw(id)).originCity, { slug: CITY, by: 'choice' });
+    assert.equal(view.origin.city?.by, 'choice');
+    assert.equal(view.origin.offer, null);
+    assert.equal(view.origin.pending, false);
+    assert.ok(!view.issues.some((i) => i.step === 'origem'));
+    await refuses(() => svc.answerEvolution(id, { accept: true }, player), 409);
+    // The same city is a retry; another one, or the die, is refused.
+    await svc.chooseOrigin(id, { slug: CITY }, player);
+    await refuses(() => svc.chooseOrigin(id, { slug: 'luvret' }, player), 409);
+    await refuses(() => svc.rollOrigin(id, player), 409);
+    assert.equal(
+      await Roll.countDocuments({ playerId: id, kind: 'origin' }),
+      0
+    );
+  });
+
+  await test('choosing needs no sex and does not lock it', async () => {
+    const id = await blank();
+    await svc.chooseOrigin(id, { slug: CITY }, player);
+    assert.equal((await raw(id)).status, 'draft');
+    await svc.saveDraft(id, { fields: { sex: 'F' } }, player);
+    const view = await svc.saveDraft(id, { fields: { sex: 'M' } }, player);
+    assert.equal(view.origin.sexLocked, false);
+    assert.equal((await raw(id)).sex, 'M');
+  });
+
+  await test('after the roll there is no choosing', async () => {
+    const id = await offered();
+    await refuses(() => svc.chooseOrigin(id, { slug: CITY }, player), 409);
+    // Not even when the sheet write of the roll was lost.
+    await Player.updateOne({ _id: id }, { $unset: { originCity: '' } });
+    await refuses(() => svc.chooseOrigin(id, { slug: CITY }, player), 409);
+  });
+
+  await test('a chosen city the staff removed gives no die back', async () => {
+    const id = await female();
+    await svc.chooseOrigin(id, { slug: CITY }, player);
+    await svc.saveDraft(id, { fields: { originCity: null } }, admin);
+    await refuses(() => svc.rollOrigin(id, player), 409);
+    await refuses(() => svc.chooseOrigin(id, { slug: CITY }, player), 409);
+  });
+
   await test('the sex locks for the player; the staff corrects it', async () => {
     const id = await offered();
     await refuses(

@@ -98,6 +98,7 @@ import {
   type ISheetOriginCity,
 } from '../lib/crossEvolution';
 import {
+  CHOOSABLE_ORIGINS,
   ORIGIN_DIE,
   originBySlug,
   originForRoll,
@@ -2371,9 +2372,10 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
     return getCreation(id, actor);
   }
   // A sex change racing the roll loses: the filter is part of the write.
+  // A city chosen meanwhile does not lock the sex.
   const beforeRoll =
     sexChanged && !actor.isStaff && !sheet.originCity
-      ? { originCity: { $exists: false } }
+      ? { 'originCity.by': { $ne: 'roll' } }
       : {};
   const written = await PlayerModel.updateOne(
     { ...writeFilter(id, actor), ...beforeRoll },
@@ -2612,7 +2614,12 @@ export async function rollOrigin(id: string, actor: IActor) {
   });
   if (!rolled) {
     if (sheet.originCity) {
-      throw new CreationError('A origem já foi definida pela staff.', 409);
+      throw new CreationError(
+        sheet.originCity.by === 'choice'
+          ? 'A origem já foi escolhida: não há rolagem.'
+          : 'A origem já foi definida pela staff.',
+        409
+      );
     }
     if (!sheet.sex) {
       throw new CreationError('Escolha o sexo antes de rolar a origem.', 409);
@@ -2681,6 +2688,79 @@ export async function rollOrigin(id: string, actor: IActor) {
       }
     );
   }
+  return getCreation(id, actor);
+}
+
+/**
+ * The player picks the city instead of rolling: once, without the tenth result
+ * and without any evolution offer. The same city again is a safe retry.
+ */
+export async function chooseOrigin(
+  id: string,
+  body: { slug?: unknown },
+  actor: IActor
+) {
+  const sheet = await loadSheet(id);
+  assertWritable(actor, sheet);
+  if (!sheet.creation?.originRoll) {
+    throw new CreationError('Esta ficha não escolhe a origem.', 409);
+  }
+  const city = CHOOSABLE_ORIGINS.find((c) => c.slug === body?.slug);
+  if (!city) {
+    throw new CreationError('Escolha uma das nove cidades.');
+  }
+  const sameChoice = (current: ISheet) =>
+    current.originCity?.by === 'choice' &&
+    current.originCity.slug === city.slug;
+  const taken = () => new CreationError('A origem já foi definida.', 409);
+  if (sheet.originCity) {
+    if (sameChoice(sheet)) return getCreation(id, actor);
+    throw taken();
+  }
+  if (sheet.creation.originCleared) {
+    throw new CreationError('A origem foi removida pela staff.', 409);
+  }
+  if (await CreationRollModel.exists({ playerId: sheet._id, kind: 'origin' })) {
+    throw new CreationError(
+      'A origem já foi rolada: não dá para escolher.',
+      409
+    );
+  }
+  const written = await PlayerModel.updateOne(
+    {
+      ...writeFilter(id, actor),
+      originCity: { $exists: false },
+      'creation.originCleared': { $ne: true },
+    },
+    {
+      $set: {
+        originCity: { slug: city.slug, by: 'choice' },
+        ...(sheet.status === 'blank' ? { status: 'draft' } : {}),
+      },
+    }
+  );
+  if (written.matchedCount === 0) {
+    if (sameChoice(await loadSheet(id))) return getCreation(id, actor);
+    throw taken();
+  }
+  await recordAudit(
+    id,
+    sheet,
+    () => rawSheet(id),
+    auditActor(actor),
+    'creation-draft',
+    {
+      extra: [
+        {
+          path: 'choice.origin',
+          label: 'Origem escolhida (sem rolagem)',
+          before: null,
+          after: city.name,
+        },
+      ],
+      force: true,
+    }
+  );
   return getCreation(id, actor);
 }
 

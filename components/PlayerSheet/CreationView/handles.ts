@@ -75,6 +75,7 @@ const CreationViewHandles = [
   'crErrorBar',
   'crSexOpts',
   'crOriginRoll',
+  'crOriginActs',
   'crOriginNeed',
   'crOriginPlate',
   'crEvoPlate',

@@ -553,6 +553,12 @@ export const useCreationState = (args: {
     [guarded, originCall]
   );
 
+  const chooseOrigin = useCallback(
+    async (slug: string) =>
+      !!(await guarded(() => originCall('draft/choose-origin', { slug }))),
+    [guarded, originCall]
+  );
+
   const answerEvolution = useCallback(
     async (accept: boolean) =>
       !!(await guarded(() => originCall('draft/evolution', { accept }))),
@@ -651,6 +657,7 @@ export const useCreationState = (args: {
       rollAttributes: () => roll('roll-attributes'),
       rollGil: () => roll('roll-gil'),
       rollOrigin,
+      chooseOrigin,
       answerEvolution,
       submit: async () =>
         !!(await transition('submit', {}, () => {
@@ -693,6 +700,7 @@ export const useCreationState = (args: {
       error,
       roll,
       rollOrigin,
+      chooseOrigin,
       answerEvolution,
       transition,
       busy,

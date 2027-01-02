@@ -42,6 +42,11 @@ export const ORIGIN_TABLE: readonly IOriginRow[] = [
   },
 ];
 
+/** The player may pick one of these instead of rolling: never the tenth face. */
+export const CHOOSABLE_ORIGINS: readonly IOriginCity[] = ORIGIN_TABLE.filter(
+  (row) => row.face < ORIGIN_DIE
+).map((row) => row.F);
+
 export const originForRoll = (face: number, sex: Sex): IOriginCity | null =>
   ORIGIN_TABLE.find((row) => row.face === face)?.[sex] ?? null;
 

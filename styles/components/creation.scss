@@ -1090,6 +1090,23 @@
   flex-wrap: wrap;
 }
 
+.crOriginActs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-2;
+}
+
+.crOriginChoices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  gap: $spacing-2;
+  width: 100%;
+
+  .crPickBtn {
+    min-height: $spacing-11;
+  }
+}
+
 .crOriginPlate {
   padding: $spacing-4;
 

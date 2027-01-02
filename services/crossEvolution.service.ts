@@ -77,7 +77,10 @@ export async function planStaffOrigin(
         playerId: String(sheet._id),
         kind: 'origin',
       });
-      if (rolled) set['creation.originCleared'] = true;
+      // A chosen city gave the die up: removing it does not give it back.
+      if (rolled || stored?.by === 'choice') {
+        set['creation.originCleared'] = true;
+      }
     } else {
       const city = originBySlug(value);
       if (!city) throw new PlayerSheetError('Cidade de origem inválida.');

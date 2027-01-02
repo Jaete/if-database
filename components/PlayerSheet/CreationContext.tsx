@@ -72,6 +72,8 @@ export interface ICreation {
   rollGil: () => Promise<AttributeRoll | null>;
   /** Repeating it returns the same result. */
   rollOrigin: () => Promise<CreationPayload | null>;
+  /** The city picked instead of rolling; final for the player. */
+  chooseOrigin: (slug: string) => Promise<boolean>;
   /** Accepts or refuses the offered evolution; final for the player. */
   answerEvolution: (accept: boolean) => Promise<boolean>;
   submit: () => Promise<boolean>;
@@ -116,6 +118,7 @@ const CreationContext = createContext<ICreation>({
   rollAttributes: noop,
   rollGil: noop,
   rollOrigin: noop,
+  chooseOrigin: async () => false,
   answerEvolution: async () => false,
   submit: async () => false,
   approve: async () => false,

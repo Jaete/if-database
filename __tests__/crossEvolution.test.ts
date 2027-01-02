@@ -78,6 +78,9 @@ test('offer: only the rolled city, with the trigger sex', () => {
     !offerApplies({ sex: 'F', originCity: { ...rolled, by: 'staff' } }, EVO)
   );
   assert.ok(
+    !offerApplies({ sex: 'F', originCity: { ...rolled, by: 'choice' } }, EVO)
+  );
+  assert.ok(
     !offerApplies({ sex: 'F', originCity: { slug: 'luvret', by: 'roll' } }, EVO)
   );
 });

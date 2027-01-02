@@ -10,7 +10,7 @@ export type EvolutionBonus = Partial<Record<AttributeKey, number>>;
 /** `originCity` of a sheet; `name` is added on read, never stored. */
 export interface ISheetOriginCity {
   slug: string;
-  by: 'roll' | 'staff';
+  by: 'roll' | 'staff' | 'choice';
   name?: string;
 }
 
@@ -77,8 +77,8 @@ export const evolutionBonusOf = (
 });
 
 /**
- * The offer comes only from the ROLL (a city the staff sets opens none), and a
- * later sex correction opens none either.
+ * The offer comes only from the ROLL (a city the player picks or the staff sets
+ * opens none), and a later sex correction opens none either.
  */
 export const offerApplies = (
   sheet: { sex?: unknown; originCity?: ISheetOriginCity },
@@ -110,7 +110,7 @@ export interface IOriginView {
   sex: Sex | null;
   /** The player can no longer change the sex (the origin was rolled). */
   sexLocked: boolean;
-  city: (IOriginCity & { by: 'roll' | 'staff' }) | null;
+  city: (IOriginCity & { by: ISheetOriginCity['by'] }) | null;
   roll: {
     rollId: string;
     face: number;

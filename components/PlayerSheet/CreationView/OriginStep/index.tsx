@@ -13,6 +13,7 @@ import EvolutionChips from '../EvolutionChips';
 import { useStep } from '../useStep';
 import OfferPane from './OfferPane';
 import OriginAudit from './OriginAudit';
+import OriginChooseAsk from './OriginChooseAsk';
 import OriginRollAsk from './OriginRollAsk';
 import OriginRollStage from './OriginRollStage';
 import OriginTable from './OriginTable';
@@ -28,7 +29,7 @@ const reducedMotion = () =>
   typeof window !== 'undefined' &&
   window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** Where the character was born: 1d10 once, and the evolution it may offer. */
+/** Where the character was born: 1d10 once (or a chosen city, without offer). */
 const OriginStep = ({ onGo }: IProps) => {
   const lu = useCssHandles(LevelUpViewHandles);
   const handles = useCssHandles(CreationViewHandles);
@@ -37,6 +38,7 @@ const OriginStep = ({ onGo }: IProps) => {
   const sex = ((player as { sex?: string }).sex ?? null) as Sex | null;
   const { city, cleared, roll, offer, decision } = origin;
   const [ask, setAsk] = useState(false);
+  const [picking, setPicking] = useState(false);
   const [stage, setStage] = useState<null | 'tumble' | 'settled'>(null);
   // The roll was asked and no answer came: the next click repeats it.
   const [failed, setFailed] = useState(false);
@@ -62,6 +64,20 @@ const OriginStep = ({ onGo }: IProps) => {
     sheetSounds.play('dieBell');
     setStage('settled');
   };
+
+  // A roll that was asked and not answered may already exist on the server.
+  const chooseButton = !failed && !roll && (
+    <LevelUpButton
+      size="lg"
+      disabled={!creation.canEdit || creation.busy}
+      onClick={() => {
+        setPicking(true);
+        sheetSounds.play('paperSlide');
+      }}
+    >
+      Escolher a origem
+    </LevelUpButton>
+  );
 
   const staffFix = creation.isStaff ? <StaffFix /> : null;
   const overlay = stage && (
@@ -98,18 +114,28 @@ const OriginStep = ({ onGo }: IProps) => {
         <div className={lu.luPaneHead}>
           <h3>Origem</h3>
           <p>
-            Onde a personagem nasceu. Sai em <b>1d10</b>, uma vez só por ficha.
+            Onde a personagem nasceu. Sai em <b>1d10</b> ou você escolhe uma das
+            nove cidades, uma vez só por ficha. Só o dado pode dar o décimo
+            resultado: Amazona ou Andarilho.
           </p>
         </div>
 
         {!city && !cleared && !sex && (
           <div className={`${handles.crEmpty} ${handles.crOriginNeed}`}>
             <span>
-              <b>Falta o sexo da personagem.</b> A rolagem depende dele.
+              <b>Falta o sexo da personagem.</b> A rolagem depende dele; a
+              escolha da cidade, não.
             </span>
-            <LevelUpButton variant="primary" onClick={() => onGo('identidade')}>
-              Escolher em Identidade
-            </LevelUpButton>
+            <div className={handles.crOriginActs}>
+              <LevelUpButton
+                variant="primary"
+                size="lg"
+                onClick={() => onGo('identidade')}
+              >
+                Informar o sexo
+              </LevelUpButton>
+              {chooseButton}
+            </div>
           </div>
         )}
         {!city && !cleared && sex && (
@@ -118,21 +144,24 @@ const OriginStep = ({ onGo }: IProps) => {
               <D10Icon />
             </div>
             <div>
-              <LevelUpButton
-                variant="primary"
-                size="lg"
-                disabled={!creation.canEdit || creation.busy}
-                onClick={() => {
-                  if (failed || roll) {
-                    void doRoll();
-                    return;
-                  }
-                  setAsk(true);
-                  sheetSounds.play('paperSlide');
-                }}
-              >
-                {failed ? 'Tentar de novo' : 'Rolar a origem'}
-              </LevelUpButton>
+              <div className={handles.crOriginActs}>
+                <LevelUpButton
+                  variant="primary"
+                  size="lg"
+                  disabled={!creation.canEdit || creation.busy}
+                  onClick={() => {
+                    if (failed || roll) {
+                      void doRoll();
+                      return;
+                    }
+                    setAsk(true);
+                    sheetSounds.play('paperSlide');
+                  }}
+                >
+                  {failed ? 'Tentar de novo' : 'Rolar a origem'}
+                </LevelUpButton>
+                {chooseButton}
+              </div>
               <small className={handles.crHint}>
                 O resultado vale para sempre: não há segunda rolagem.
               </small>
@@ -153,7 +182,7 @@ const OriginStep = ({ onGo }: IProps) => {
           <div className={`${handles.crPlate} ${handles.crOriginPlate}`}>
             <div className={lu.luDie} aria-hidden="true">
               <D10Icon />
-              {roll && <b>{roll.face}</b>}
+              {roll && city.by !== 'choice' && <b>{roll.face}</b>}
             </div>
             <div className={handles.crPlateBody}>
               <span className={handles.crPlateName}>{originName(city)}</span>
@@ -162,9 +191,11 @@ const OriginStep = ({ onGo }: IProps) => {
                   ? `Definida pela staff.${
                       roll ? ` A rolagem deu ${roll.city.name}.` : ''
                     }`
-                  : city.slug === 'andarilho'
-                    ? 'O personagem não nasceu em nenhuma das nove cidades. Conte de onde ele veio no passo História.'
-                    : 'Cidade de nascimento da personagem.'}
+                  : city.by === 'choice'
+                    ? 'Escolhida pelo jogador, sem rolagem.'
+                    : city.slug === 'andarilho'
+                      ? 'O personagem não nasceu em nenhuma das nove cidades. Conte de onde ele veio no passo História.'
+                      : 'Cidade de nascimento da personagem.'}
               </small>
               {roll && <OriginAudit roll={roll} />}
             </div>
@@ -229,6 +260,16 @@ const OriginStep = ({ onGo }: IProps) => {
           busy={creation.busy}
           onCancel={() => setAsk(false)}
           onRoll={() => void doRoll()}
+        />
+      )}
+      {picking && (
+        <OriginChooseAsk
+          busy={creation.busy}
+          onCancel={() => setPicking(false)}
+          onChoose={(slug) => {
+            setPicking(false);
+            void creation.chooseOrigin(slug);
+          }}
         />
       )}
       {overlay}

@@ -100,7 +100,13 @@ const CreationReview = () => {
           ['Sexo', sexName(sheet.sex)],
           [
             'Origem',
-            origin.city?.name ?? (origin.cleared ? 'Removida pela staff' : ''),
+            origin.city
+              ? `${origin.city.name}${
+                  origin.city.by === 'choice' ? ' (escolhida, sem rolagem)' : ''
+                }`
+              : origin.cleared
+                ? 'Removida pela staff'
+                : '',
           ],
           ['Evolução', evolutionText],
           ['Reino', sheet.kingdom ?? ''],
