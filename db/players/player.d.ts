@@ -1,3 +1,4 @@
+import type { IShopDelivery } from '../../lib/creationShop';
 import type { AttributeKey } from '../../lib/stats';
 import type { ItemSlot } from '../items/item.d';
 import ICitizen from '../citizens/citizen';
@@ -43,6 +44,14 @@ export interface ICreationKit {
 /** O que a dona escolheu na criação e que a ficha pronta não mostra sozinha. */
 export interface ICreationState {
   kit?: ICreationKit;
+  /**
+   * Shop of the creation: the cart the player wants and what was delivered and
+   * charged from the starting Gil (`lib/creationShop.ts`).
+   */
+  shop?: {
+    cart?: { itemId: string; packs: number }[];
+    granted?: IShopDelivery[];
+  };
   /** This sheet rolls its origin city (set on new and marked sheets). */
   originRoll?: boolean;
   /** The staff removed a rolled origin: the roll never restores it. */

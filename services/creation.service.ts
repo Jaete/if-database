@@ -52,6 +52,17 @@ import {
   type IKitLoaded,
 } from './kitCreation.service';
 import { loadSnapshots } from './sheetEquipment';
+import ItemModel from '../db/items/items';
+import {
+  applyShopDelivery,
+  cartRefusal,
+  parseCreationCart,
+  planCreationShop,
+  sameDelivery,
+  spentOf,
+} from '../lib/creationShop';
+import type { IShopItem } from '../lib/sheetPurchase';
+import { readInventory } from '../lib/sheetItems';
 import { MAX_PROFICIENCY, setStaffLevel, skillTotal } from '../lib/skills';
 import { OWN_SHEET_MESSAGE } from '../lib/sheetAccess';
 import { isImageUrl, isUploadedImageUrl } from '../lib/imageUrl';
@@ -252,6 +263,7 @@ interface ISheet extends Doc {
   review?: IReviewEntry[];
   equipment?: Doc;
   level?: number;
+  updatedAt?: unknown;
   featurePicks?: unknown;
   grantPicks?: unknown;
   proficiencies?: Doc;
@@ -784,6 +796,77 @@ const lockedFor = (ctx: IServerContext, viewer?: Pick<IActor, 'isStaff'>) =>
 const unavailableMessage = (name?: string) =>
   `${name ?? 'Esta classe'} está em reformulação: escolha outra classe.`;
 
+// ── Shop of the creation ─────────────────────────────────
+
+async function shopItems(
+  cart: readonly { itemId: string }[]
+): Promise<Map<string, IShopItem>> {
+  const ids = cart.map((l) => l.itemId).filter((i) => OBJECT_ID.test(i));
+  if (!ids.length) return new Map();
+  const docs = await ItemModel.find({ _id: { $in: ids } })
+    .select('name kind price offShop packSize')
+    .lean<(IShopItem & { _id: unknown })[]>();
+  return new Map(docs.map((d) => [String(d._id), d]));
+}
+
+/** The starting Gil of a class for this sheet: fixed (2.0) or the stored roll. */
+async function shopBudget(
+  sheetId: Types.ObjectId,
+  classId: string
+): Promise<number | undefined> {
+  if (!OBJECT_ID.test(classId)) return undefined;
+  const klass = await CharacterClassModel.findById(classId)
+    .select('slug edition kit.creation.gil')
+    .lean<{
+      slug: string;
+      edition?: number;
+      kit?: { creation?: { gil?: number } };
+    }>();
+  if (!klass) return undefined;
+  const fixed = klass.edition === 2 ? klass.kit?.creation?.gil : undefined;
+  if (fixed !== undefined) return fixed;
+  const roll = await CreationRollModel.findOne({
+    playerId: sheetId,
+    kind: 'gil',
+    classSlug: klass.slug,
+  }).lean();
+  return roll?.sums[0];
+}
+
+/** The cart priced with today's catalog. */
+async function shopPlanOf(sheet: ISheet) {
+  const cart = sheet.creation?.shop?.cart ?? [];
+  const budget = await shopBudget(sheet._id, String(sheet.classId ?? ''));
+  return {
+    ...planCreationShop(cart, await shopItems(cart), budget),
+    budget,
+  };
+}
+
+/**
+ * Before submitting or approving: a price or an item of the shop may have
+ * changed since the last save. The sheet is recalculated and the step refused,
+ * so nobody sends or approves a balance they have not seen.
+ */
+async function settleShop(id: string, sheet: ISheet, actor: IActor) {
+  const shop = sheet.creation?.shop;
+  if (sheet.status === 'approved' || (!shop?.cart && !shop?.granted)) return;
+  const { lines } = await shopPlanOf(sheet);
+  if (sameDelivery(shop.granted, lines)) return;
+  await recompute(id);
+  await recordAudit(
+    id,
+    sheet,
+    () => rawSheet(id),
+    auditActor(actor),
+    'creation-draft'
+  );
+  throw new CreationError(
+    'A loja mudou desde a compra e o saldo foi recalculado. Confira o carrinho e tente de novo.',
+    422
+  );
+}
+
 /**
  * O que falta, no servidor, com as MESMAS regras que a tela usa. `viewer` só
  * importa numa classe 2.0 não publicada: sem ele, avalia como a staff.
@@ -935,6 +1018,23 @@ export async function evaluateSheet(
         : 'Deslocamento: a raça não define, a staff confirma.',
     });
   }
+  if (sheet.status !== 'approved' && creation.shop?.cart?.length) {
+    const plan = await shopPlanOf(sheet);
+    for (const gone of plan.gone) {
+      issues.push({
+        step: 'equipamento',
+        kind: 'required',
+        message: `${gone.name ?? 'Um item'} saiu da loja: tire do carrinho.`,
+      });
+    }
+    if (plan.over) {
+      issues.push({
+        step: 'equipamento',
+        kind: 'required',
+        message: `O carrinho da loja (${plan.total} gil) passa do Gil inicial (${plan.budget ?? 0}).`,
+      });
+    }
+  }
   // O gil, quando a classe tem fórmula, vale o da rolagem gravada PARA ELA.
   // Depois da aprovação o gil é da ficha: a staff pode ter dado mais.
   if (
@@ -954,7 +1054,7 @@ export async function evaluateSheet(
         kind: 'recommended',
         message: 'O gil inicial da classe ainda não foi rolado.',
       });
-    } else if (gil !== roll.sums[0]) {
+    } else if (gil !== roll.sums[0] - spentOf(creation.shop?.granted)) {
       issues.push({
         step: 'equipamento',
         kind: 'required',
@@ -1218,6 +1318,7 @@ async function recomputeOnce(id: string): Promise<boolean> {
     set,
     unset: unsetGil,
   });
+  const shopWrites = await recomputeShop(sheet, set);
 
   // The write only lands over the class and the granted record it was derived
   // from; otherwise a copy could end up on the sheet outside the record.
@@ -1229,6 +1330,16 @@ async function recomputeOnce(id: string): Promise<boolean> {
       'creation.kit.equipment': read(sheet.creation?.kit?.equipment),
       'creation.kit.extraChoices': read(sheet.creation?.kit?.extraChoices),
       'creation.kit.granted': read(sheet.creation?.kit?.granted),
+      // `$eq`: Mongoose would turn a bare array into `$in`.
+      'creation.shop.cart': read(
+        sheet.creation?.shop?.cart && { $eq: sheet.creation.shop.cart }
+      ),
+      'creation.shop.granted': read(
+        sheet.creation?.shop?.granted && { $eq: sheet.creation.shop.granted }
+      ),
+      ...(shopWrites && sheet.updatedAt
+        ? { updatedAt: sheet.updatedAt as Date }
+        : {}),
     },
     {
       $set: set,
@@ -1342,6 +1453,37 @@ async function recomputeKit(
 
   if (loaded) set['creation.kit.granted'] = { items, extras: bag.extras };
   else unset['creation.kit'] = '';
+}
+
+/**
+ * Delivers the cart into the backpack and charges the starting Gil, over what
+ * the derivation already wrote. True when it rewrites the backpack.
+ */
+async function recomputeShop(sheet: ISheet, set: Doc): Promise<boolean> {
+  const shop = sheet.creation?.shop;
+  if (!shop?.cart && !shop?.granted) return false;
+  const cart = shop.cart ?? [];
+  const before = shop.granted ?? [];
+  // Set by the Gil block above: absent when the class gives none (yet).
+  const budget = set['creation.startingGil'] as number | undefined;
+  const plan = planCreationShop(cart, await shopItems(cart), budget);
+  let writes = false;
+  if (!sameDelivery(before, plan.lines)) {
+    const equipment = (sheet.equipment ?? {}) as Doc;
+    const snapshots = await loadSnapshots(plan.lines.map((l) => l.itemId));
+    set['equipment.inventory'] = applyShopDelivery(
+      readInventory(set['equipment.inventory'] ?? equipment.inventory),
+      before,
+      plan.lines,
+      snapshots
+    );
+    writes = true;
+  }
+  set['creation.shop.granted'] = plan.lines;
+  if (budget !== undefined) {
+    set['equipment.gil'] = budget - spentOf(plan.lines);
+  }
+  return writes;
 }
 
 // ── Eventos ──────────────────────────────────────────────
@@ -1984,6 +2126,29 @@ export async function saveDraft(id: string, body: IDraftBody, actor: IActor) {
     }
   }
 
+  // ── Shop: the cart is replaced whole and priced here ──
+  if (classChanged) {
+    if (sheet.creation?.shop?.cart) {
+      creation.shop = { ...creation.shop, cart: [] };
+      update['creation.shop.cart'] = [];
+    }
+  } else if ('shop' in incoming) {
+    const cart = parseCreationCart(
+      isRecord(incoming.shop) ? incoming.shop.cart : null
+    );
+    if (!cart) throw new CreationError('Carrinho inválido.');
+    const before = sheet.creation?.shop?.cart ?? [];
+    const refusal = cartRefusal(
+      before,
+      cart,
+      await shopItems(cart),
+      await shopBudget(sheet._id, nextClass)
+    );
+    if (refusal) throw new CreationError(refusal);
+    creation.shop = { ...creation.shop, cart };
+    update['creation.shop.cart'] = cart;
+  }
+
   if ('method' in incoming) {
     const method = incoming.method as AttributeMethod | undefined;
     if (method && !['pointBuy', 'standardArray', 'roll'].includes(method)) {
@@ -2568,6 +2733,8 @@ export async function rollStartingGil(id: string, actor: IActor) {
       ...(sheet.status === 'blank' ? { status: 'draft' } : {}),
     },
   });
+  // The shop takes its part of the roll back out.
+  if (sheet.creation?.shop) await recompute(id);
   if (!result.alreadyRolled) {
     await recordAudit(
       id,
@@ -2846,6 +3013,7 @@ const REASON_RETURN = 'Ficha devolvida';
 export async function submitSheet(id: string, actor: IActor) {
   const sheet = await loadSheet(id);
   assertWritable(actor, sheet);
+  await settleShop(id, sheet, actor);
   const issues = await evaluateSheet(sheet, undefined, actor);
   if (issues.some((i) => i.kind === 'required')) {
     throw new CreationError('Ainda falta o que é obrigatório.', 422, issues);
@@ -2964,6 +3132,7 @@ export async function approveSheet(
       409
     );
   }
+  await settleShop(id, sheet, actor);
   const issues = await evaluateSheet(sheet);
   if (issues.some((i) => i.kind === 'required')) {
     throw new CreationError('Ainda falta o que é obrigatório.', 422, issues);

@@ -13,6 +13,8 @@ import { GilRollAsk } from '../RollDialog';
 import { useStep } from '../useStep';
 import KitEquipmentStep from '../KitEquipmentStep';
 import KitLocked from '../KitLocked';
+import Shop from '../Shop';
+import { spentOf } from '@/lib/creationShop';
 import { kitViewOf } from '../kit';
 
 /**
@@ -31,7 +33,9 @@ const GilEquipmentStep = () => {
   const roll = data.rolls.find(
     (r) => r.kind === 'gil' && r.classSlug === k?.slug
   );
-  const gil = Number(player.equipment?.gil) || 0;
+  // What was rolled, not what is left after the shop.
+  const gil = roll?.sums[0] ?? 0;
+  const spent = spentOf(data.creation.shop?.granted);
 
   const doRoll = async () => {
     setAsking(false);
@@ -110,6 +114,10 @@ const GilEquipmentStep = () => {
             </div>
           )
         )}
+        {spent > 0 && (
+          <p className={handles.crHint}>Gastos na loja: {spent} gil.</p>
+        )}
+        <Shop />
         {asking && (
           <GilRollAsk
             formula={k?.startingGil ?? ''}

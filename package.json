@@ -65,7 +65,7 @@
     "test:branchpanel": "npx tsx __tests__/talentProgressBranch.test.ts",
     "test:levelup": "npx tsx __tests__/levelUp.test.ts",
     "test:pendingpicks": "npx tsx __tests__/pendingPicks.test.ts",
-    "test:creation": "npx tsx __tests__/creation.test.ts && npx tsx __tests__/creationKit.test.ts",
+    "test:creation": "npx tsx __tests__/creation.test.ts && npx tsx __tests__/creationKit.test.ts && npx tsx __tests__/creationShop.test.ts",
     "test:races": "npx tsx __tests__/raceChoice.test.ts && npx tsx __tests__/speedConditions.test.ts",
     "test:origin": "npx tsx __tests__/crossEvolution.test.ts",
     "test:origin:db": "ALLOW_DB_TESTS=1 npx tsx __tests__/crossEvolution.db.test.ts",

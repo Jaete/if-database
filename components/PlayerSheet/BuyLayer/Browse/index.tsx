@@ -38,6 +38,8 @@ interface IProps {
   detailId: string | null;
   onDetail: (id: string | null) => void;
   headingRef: RefObject<HTMLHeadingElement | null>;
+  /** What does not fit the Gil left cannot be added. */
+  strict?: boolean;
 }
 
 const statOf = (item: IItemView): string =>
@@ -64,6 +66,7 @@ const Browse = ({
   detailId,
   onDetail,
   headingRef,
+  strict = false,
 }: IProps) => {
   const handles = useCssHandles(BrowseHandles);
   const pick = useCssHandles(ItemLayerHandles);
@@ -130,6 +133,7 @@ const Browse = ({
           primary ? ` ${applyModifiers(pick.sheetPickBtn, 'primary')}` : ''
         }`}
         aria-label={`Pôr ${item.name} no carrinho`}
+        disabled={strict && Number(item.price) > left}
         onClick={(event) => {
           keepFocus(event.currentTarget.parentElement);
           setPacks(item._id, 1);

@@ -103,6 +103,10 @@ function applyBody(data: CreationPayload, body: IDraftBody): CreationPayload {
   const kit = mergeKit(creation.kit as ICreationKit, body.creation?.kit);
   Object.assign(creation, body.creation ?? {});
   if (kit) creation.kit = kit;
+  // The delivered record is the server's: only the cart is written here.
+  if (body.creation?.shop) {
+    creation.shop = { ...data.creation.shop, ...body.creation.shop };
+  }
   if (body.skills) creation.classSkills = body.skills;
   if (body.staffSkills) {
     creation.staffSkills = body.staffSkills as typeof creation.staffSkills;
@@ -121,13 +125,15 @@ function applyBody(data: CreationPayload, body: IDraftBody): CreationPayload {
 }
 
 const mergeBodies = (a: IDraftBody, b: IDraftBody): IDraftBody => {
-  const { kit: waiting, ...creation } = a.creation ?? {};
+  const { kit: waiting, shop: cart, ...creation } = a.creation ?? {};
   // Picks of the previous class would have the whole body refused.
-  const kit = b.fields && 'classId' in b.fields ? undefined : waiting;
+  const newClass = !!b.fields && 'classId' in b.fields;
+  const kit = newClass ? undefined : waiting;
   return {
     fields: { ...a.fields, ...b.fields },
     creation: {
       ...creation,
+      ...(cart && !newClass ? { shop: cart } : {}),
       ...b.creation,
       ...(kit || b.creation?.kit
         ? { kit: mergeKit(kit, b.creation?.kit) }
@@ -576,13 +582,17 @@ export const useCreationState = (args: {
           // A 409 here means the sheet already moved on (often an earlier
           // attempt that did go through): show what it is now.
           const conflict = (e as { status?: number })?.status === 409;
+          // 422 may mean the shop was recalculated: show the new balance.
+          if ((e as { status?: number })?.status === 422) {
+            await reload().catch(() => setRefreshFailed(true));
+          }
           if (path === 'submit' || !conflict) throw e;
         }
         tellForum();
         window.location.reload();
         return true;
       }, true),
-    [guarded, id, tellForum]
+    [guarded, id, reload, tellForum]
   );
 
   const canEdit =

@@ -19,6 +19,7 @@ import { derive } from '../CreationView/derive';
 import { useCreation } from '../CreationContext';
 import { useCatalogRequest } from '../CatalogLayerContext';
 import MixSummary from './MixSummary';
+import { deliveryText } from '@/lib/creationShop';
 import '@/styles/components/levelUp.scss';
 import '@/styles/components/creation.scss';
 
@@ -207,6 +208,7 @@ const CreationReview = () => {
           .map((r): [string, string] => [r.label, r.value])
       : []),
     ['Equipamento', String(player.equipment?.backpack ?? '')],
+    ['Compras na loja', deliveryText(data.creation.shop?.granted)],
     ['Gil', gil || kit ? String(player.equipment?.gil ?? '') : ''],
     ['Aparência', String(player.appearance ?? '')],
     ['História', String(player.backstory ?? '')],

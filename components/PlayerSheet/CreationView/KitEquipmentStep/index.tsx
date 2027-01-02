@@ -11,6 +11,7 @@ import LevelUpViewHandles from '../../LevelUpView/handles';
 import CreationViewHandles from '../handles';
 import { chosenByName, chosenExtra, chosenItem, declinedGrant } from '../kit';
 import { useStep } from '../useStep';
+import Shop from '../Shop';
 
 interface IProps {
   view: IKitCreationView;
@@ -233,6 +234,7 @@ const KitEquipmentStep = ({ view }: IProps) => {
             </li>
           ))}
         </ul>
+        <Shop />
       </div>
     </div>
   );

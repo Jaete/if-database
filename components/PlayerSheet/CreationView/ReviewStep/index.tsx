@@ -9,6 +9,7 @@ import LevelUpViewHandles from '../../LevelUpView/handles';
 import CreationViewHandles from '../handles';
 import { useStep } from '../useStep';
 import { kitRows, kitViewOf, skipsSpells } from '../kit';
+import { deliveryText } from '@/lib/creationShop';
 
 interface IProps {
   onGo: (step: WizardStepId) => void;
@@ -34,17 +35,30 @@ const ReviewStep = ({ onGo }: IProps) => {
   const handles = useCssHandles(CreationViewHandles);
   const { data, creation, d } = useStep();
   const kit = kitViewOf(d.klass);
-  const rows = kit
-    ? [
-        ...kitRows(kit, data.creation.kit),
-        {
-          label: 'Perícias',
-          value: d.classSkills.join(', '),
-          step: 'pericias' as const,
-        },
-        { label: 'Gil', value: String(kit.gil), step: 'equipamento' as const },
-      ].filter((r) => r.value)
-    : [];
+  const bought = deliveryText(data.creation.shop?.granted);
+  const shopRow = {
+    label: 'Compras na loja',
+    value: bought,
+    step: 'equipamento' as const,
+  };
+  const rows = (
+    kit
+      ? [
+          ...kitRows(kit, data.creation.kit),
+          {
+            label: 'Perícias',
+            value: d.classSkills.join(', '),
+            step: 'pericias' as const,
+          },
+          shopRow,
+          {
+            label: 'Gil',
+            value: String(data.player?.equipment?.gil ?? kit.gil),
+            step: 'equipamento' as const,
+          },
+        ]
+      : [shopRow]
+  ).filter((r) => r.value);
   const required = data.issues.filter((i) => i.kind === 'required');
   const soft = data.issues.filter((i) => i.kind === 'recommended');
   const lastReturn = [...data.review]
